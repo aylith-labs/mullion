@@ -34,6 +34,7 @@ with at most four nesting levels. The complete popover has a configurable maximu
 Absolute POSIX paths on Windows use the producing WSL distribution. If it is unknown,
 registered distributions are probed off the UI thread and only a unique existing match is
 accepted. Explicit drive paths such as `Z:\home\stevenp\x.png` remain Windows paths.
+A path in quotes keeps its spaces: `'/mnt/g/My Drive/a.mp4'` is one link, not `/mnt/g/My`.
 Lintel owns the shared detection patterns, path policy, language mappings and icons.
 
 
