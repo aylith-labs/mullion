@@ -863,7 +863,7 @@ namespace ControlUnitTests
     // keeps its exact color, while ordinary text in the same colors is still adjusted.
     void ControlCoreTests::TestShapeGlyphsKeepTheirColor()
     {
-        using Microsoft::Console::Render::RenderSettings;
+        using ::Microsoft::Console::Render::RenderSettings;
 
         Log::Comment(L"Which glyphs count as shapes");
         for (const auto ch : { 0xE0A0, 0xE0A3, 0xE0B0, 0xE0B4, 0xE0D7, 0x2580, 0x2588, 0x259F })
