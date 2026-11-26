@@ -216,6 +216,7 @@ std::pair<COLORREF, COLORREF> RenderSettings::GetAttributeColors(const TextAttri
         if (
             _renderMode.any(Mode::IndexedDistinguishableColors, Mode::AlwaysDistinguishableColors) &&
             fg != bg &&
+            !_shapeGlyphRun &&
             (_renderMode.test(Mode::AlwaysDistinguishableColors) || (fgTextColor.IsDefaultOrLegacy() && bgTextColor.IsDefaultOrLegacy())))
         {
             fg = ColorFix::GetPerceivableColor(fg, bg, 0.5f * 0.5f);
@@ -223,6 +224,29 @@ std::pair<COLORREF, COLORREF> RenderSettings::GetAttributeColors(const TextAttri
     }
 
     return { fg, bg };
+}
+
+// Mullion: a cell whose glyph is a shape rather than text -- a powerline or Nerd
+// Font separator (U+E0A0-U+E0A3, U+E0B0-U+E0D7) or a block element (U+2580-U+259F).
+// Its foreground is the neighbouring segment's color, so "adjusting" it for
+// contrast breaks the shape. xterm.js exempts the same glyphs from its minimum
+// contrast ratio.
+bool RenderSettings::IsShapeGlyph(const std::wstring_view glyph) noexcept
+{
+    if (glyph.size() != 1)
+    {
+        return false;
+    }
+    const auto ch = til::at(glyph, 0);
+    return (ch >= 0xE0A0 && ch <= 0xE0A3) || (ch >= 0xE0B0 && ch <= 0xE0D7) || (ch >= 0x2580 && ch <= 0x259F);
+}
+
+// Mullion: set by the renderer around the brush update for a run of shape glyphs
+// (see IsShapeGlyph), so every engine's GetAttributeColors call for that run
+// skips the indistinguishable-color adjustment.
+void RenderSettings::SetShapeGlyphRun(const bool shapeGlyphRun) noexcept
+{
+    _shapeGlyphRun = shapeGlyphRun;
 }
 
 // Routine Description:

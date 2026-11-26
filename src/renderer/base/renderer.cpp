@@ -1282,6 +1282,11 @@ void Renderer::_PaintBufferOutputHelper(_In_ IRenderEngine* const pEngine,
         auto patternIds = _pData->GetPatternId(target);
         // Determine whether we're using a soft font.
         auto usingSoftFont = s_IsSoftFontChar(it->Chars(), _firstSoftFontChar, _lastSoftFontChar);
+        // Mullion: shape glyphs get a run of their own while colors are being adjusted,
+        // so that run can skip the adjustment (RenderSettings::IsShapeGlyph).
+        const auto splitShapeGlyphs = _renderSettings.GetRenderMode(RenderSettings::Mode::IndexedDistinguishableColors) ||
+                                      _renderSettings.GetRenderMode(RenderSettings::Mode::AlwaysDistinguishableColors);
+        auto shapeGlyph = splitShapeGlyphs && RenderSettings::IsShapeGlyph(it->Chars());
 
         // And hold the point where we should start drawing.
         auto screenPoint = target;
@@ -1299,7 +1304,12 @@ void Renderer::_PaintBufferOutputHelper(_In_ IRenderEngine* const pEngine,
             const auto currentPatternId = patternIds;
 
             // Update the drawing brushes with our color and font usage.
-            THROW_IF_FAILED(_UpdateDrawingBrushes(pEngine, currentRunColor, usingSoftFont, false));
+            // Engines resolve the run's colors here, so the shape-glyph flag only has to
+            // hold for this call.
+            _renderSettings.SetShapeGlyphRun(shapeGlyph);
+            const auto brushesUpdated = _UpdateDrawingBrushes(pEngine, currentRunColor, usingSoftFont, false);
+            _renderSettings.SetShapeGlyphRun(false);
+            THROW_IF_FAILED(brushesUpdated);
 
             // Advance the point by however many columns we've just outputted and reset the accumulator.
             screenPoint.x += cols;
@@ -1329,7 +1339,8 @@ void Renderer::_PaintBufferOutputHelper(_In_ IRenderEngine* const pEngine,
                 til::point thisPoint{ screenPoint.x + cols, screenPoint.y };
                 const auto thisPointPatterns = _pData->GetPatternId(thisPoint);
                 const auto thisUsingSoftFont = s_IsSoftFontChar(it->Chars(), _firstSoftFontChar, _lastSoftFontChar);
-                const auto changedPatternOrFont = patternIds != thisPointPatterns || usingSoftFont != thisUsingSoftFont;
+                const auto thisShapeGlyph = splitShapeGlyphs && RenderSettings::IsShapeGlyph(it->Chars());
+                const auto changedPatternOrFont = patternIds != thisPointPatterns || usingSoftFont != thisUsingSoftFont || shapeGlyph != thisShapeGlyph;
                 if (color != it->TextAttr() || changedPatternOrFont)
                 {
                     auto newAttr{ it->TextAttr() };
@@ -1340,6 +1351,7 @@ void Renderer::_PaintBufferOutputHelper(_In_ IRenderEngine* const pEngine,
                         color = newAttr;
                         patternIds = thisPointPatterns;
                         usingSoftFont = thisUsingSoftFont;
+                        shapeGlyph = thisShapeGlyph;
                         break; // vend this run
                     }
                 }

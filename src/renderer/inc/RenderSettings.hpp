@@ -50,6 +50,12 @@ namespace Microsoft::Console::Render
         COLORREF GetAttributeUnderlineColor(const TextAttribute& attr) const noexcept;
         void ToggleBlinkRendition() noexcept;
 
+        // Mullion: powerline separators and block elements are shapes, not text.
+        // Their color is the neighbouring segment's on purpose, so the renderer
+        // marks their runs and GetAttributeColors leaves those colors as they are.
+        static bool IsShapeGlyph(std::wstring_view glyph) noexcept;
+        void SetShapeGlyphRun(const bool shapeGlyphRun) noexcept;
+
     private:
         til::enumset<Mode> _renderMode{ Mode::IntenseIsBright };
         std::array<COLORREF, TextColor::TABLE_SIZE> _colorTable;
@@ -57,5 +63,6 @@ namespace Microsoft::Console::Render
         std::array<COLORREF, TextColor::TABLE_SIZE> _defaultColorTable;
         std::array<size_t, static_cast<size_t>(ColorAlias::ENUM_COUNT)> _defaultColorAliasIndices;
         bool _blinkShouldBeFaint = false;
+        bool _shapeGlyphRun = false;
     };
 }

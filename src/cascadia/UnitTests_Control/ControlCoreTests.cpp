@@ -50,6 +50,8 @@ namespace ControlUnitTests
 
         TEST_METHOD(TestLinksSurviveAppearanceChanges);
 
+        TEST_METHOD(TestShapeGlyphsKeepTheirColor);
+
         TEST_CLASS_SETUP(ModuleSetup)
         {
             winrt::init_apartment(winrt::apartment_type::single_threaded);
@@ -854,5 +856,49 @@ namespace ControlUnitTests
             core->_terminal->ClearAllMarks();
         }
         VERIFY_ARE_EQUAL(L"https://example.com/", core->GetHyperlink(onTheLink));
+    }
+
+    // Powerline separators and block elements are drawn in the neighbouring segment's
+    // color on purpose. With adjustIndistinguishableColors "always", a run of them
+    // keeps its exact color, while ordinary text in the same colors is still adjusted.
+    void ControlCoreTests::TestShapeGlyphsKeepTheirColor()
+    {
+        using Microsoft::Console::Render::RenderSettings;
+
+        Log::Comment(L"Which glyphs count as shapes");
+        for (const auto ch : { 0xE0A0, 0xE0A3, 0xE0B0, 0xE0B4, 0xE0D7, 0x2580, 0x2588, 0x259F })
+        {
+            const auto glyph = static_cast<wchar_t>(ch);
+            VERIFY_IS_TRUE(RenderSettings::IsShapeGlyph({ &glyph, 1 }), NoThrowString().Format(L"U+%04X", ch));
+        }
+        for (const auto ch : { 0xE09F, 0xE0A4, 0xE0AF, 0xE0D8, 0x257F, 0x25A0, 0x2502, 0x41, 0x20 })
+        {
+            const auto glyph = static_cast<wchar_t>(ch);
+            VERIFY_IS_FALSE(RenderSettings::IsShapeGlyph({ &glyph, 1 }), NoThrowString().Format(L"U+%04X", ch));
+        }
+        VERIFY_IS_FALSE(RenderSettings::IsShapeGlyph(L""));
+        VERIFY_IS_FALSE(RenderSettings::IsShapeGlyph(L"\xE0B0\xE0B0"));
+
+        Log::Comment(L"An arrow in #005f87 on a #00875f segment");
+        const auto arrow = RGB(0x00, 0x5f, 0x87);
+        const auto segment = RGB(0x00, 0x87, 0x5f);
+        const TextAttribute attr{ arrow, segment };
+        RenderSettings settings;
+        settings.SetRenderMode(RenderSettings::Mode::AlwaysDistinguishableColors, true);
+
+        Log::Comment(L"Ordinary text in those colors is adjusted");
+        const auto [textFg, textBg] = settings.GetAttributeColors(attr);
+        VERIFY_ARE_NOT_EQUAL(arrow, textFg);
+        VERIFY_ARE_EQUAL(segment, textBg);
+
+        Log::Comment(L"A shape-glyph run keeps the exact colors");
+        settings.SetShapeGlyphRun(true);
+        const auto [shapeFg, shapeBg] = settings.GetAttributeColors(attr);
+        VERIFY_ARE_EQUAL(arrow, shapeFg);
+        VERIFY_ARE_EQUAL(segment, shapeBg);
+
+        Log::Comment(L"Clearing the run restores the adjustment");
+        settings.SetShapeGlyphRun(false);
+        VERIFY_ARE_EQUAL(textFg, settings.GetAttributeColors(attr).first);
     }
 }
