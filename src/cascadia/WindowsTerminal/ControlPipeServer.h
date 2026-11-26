@@ -115,6 +115,7 @@ private:
     wil::unique_hfile _createInstance(bool first) const noexcept;
     void _serve(HANDLE pipe) noexcept;
     std::string _dispatch(const ControlPipe::Request& request, Outcome& outcome) const;
+    std::string _agentSkill(const ControlPipe::Request& request, Outcome& outcome) const;
     static Client _identifyClient(HANDLE pipe) noexcept;
     void _report(const Client& client, ControlPipe::CallDescription description, const Outcome& outcome) const noexcept;
 

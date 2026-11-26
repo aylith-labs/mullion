@@ -3,6 +3,8 @@
 
 #include "pch.h"
 #include "ControlPipeServer.h"
+#include "AgentSkill.h"
+#include "../../types/inc/utils.hpp"
 
 #include <sddl.h>
 #include <tlhelp32.h>
@@ -507,6 +509,13 @@ CATCH_LOG()
 // line. Everything expensive - JSON, UTF-8, process names - stays out here.
 std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Outcome& outcome) const
 {
+    // Files, not panes: served right here, so a slow WSL share never holds up
+    // the UI thread.
+    if (request.op == ControlPipe::Op::Skill || request.op == ControlPipe::Op::InstallSkill)
+    {
+        return _agentSkill(request, outcome);
+    }
+
     ControlPipeExchange exchange;
     exchange.request = &request;
 
@@ -591,6 +600,75 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
     default:
         return ControlPipe::OkResponse();
     }
+}
+
+// skill prints the packaged SKILL.md; install-skill copies the packaged skill
+// into every Claude Code config folder on this machine: the Windows profile's,
+// CLAUDE_CONFIG_DIR's, and each WSL distribution's default user's. Reaching a
+// distribution's home over \\wsl.localhost starts it if it was stopped, which
+// is acceptable for an install someone asked for and is why nothing else here
+// does it. Docker Desktop's distributions have no user to install for.
+std::string ControlPipeServer::_agentSkill(const ControlPipe::Request& request, Outcome& outcome) const
+{
+    std::filesystem::path binaries{ wil::GetModuleFileNameW<std::wstring>(nullptr) };
+    binaries.remove_filename();
+    const auto source = AgentSkill::PackagedDir(binaries);
+
+    const auto skill = AgentSkill::ReadBytes(source / L"SKILL.md");
+    if (!skill)
+    {
+        outcome.error = ControlPipe::Error::SkillMissing;
+        return ControlPipe::ErrorResponse(*outcome.error);
+    }
+    if (request.op == ControlPipe::Op::Skill)
+    {
+        outcome.note = std::to_wstring(skill->size()) + L" bytes";
+        return ControlPipe::SkillResponse(*skill);
+    }
+
+    std::vector<std::filesystem::path> homes;
+    homes.emplace_back(::Microsoft::Console::Utils::WindowsHomeDirectory());
+    for (const auto& distro : ::Microsoft::Console::Utils::RegisteredWslDistros())
+    {
+        if (_wcsnicmp(distro.c_str(), L"docker-desktop", 14) == 0)
+        {
+            continue;
+        }
+        auto home = ::Microsoft::Console::Utils::WslHomeDirectory(distro, true);
+        if (!home.empty())
+        {
+            std::replace(home.begin(), home.end(), L'/', L'\\');
+            homes.emplace_back(L"\\\\wsl.localhost\\" + distro + home);
+        }
+    }
+
+    std::vector<std::filesystem::path> skillsDirs;
+    std::error_code configDirError;
+    if (const auto configDir = wil::TryGetEnvironmentVariableW<std::wstring>(L"CLAUDE_CONFIG_DIR"); !configDir.empty() && std::filesystem::is_directory(configDir, configDirError))
+    {
+        skillsDirs.push_back(std::filesystem::path{ configDir } / L"skills");
+    }
+    for (const auto& home : homes)
+    {
+        for (auto& dir : AgentSkill::ClaudeSkillsDirs(home))
+        {
+            if (std::find(skillsDirs.begin(), skillsDirs.end(), dir) == skillsDirs.end())
+            {
+                skillsDirs.push_back(std::move(dir));
+            }
+        }
+    }
+
+    std::vector<ControlPipe::SkillInstallEntry> entries;
+    size_t installed = 0;
+    for (const auto& dir : skillsDirs)
+    {
+        const auto result = AgentSkill::Install(source, dir);
+        installed += result.ok ? 1 : 0;
+        entries.push_back({ result.path.wstring(), result.ok, result.why });
+    }
+    outcome.note = std::to_wstring(installed) + L" of " + std::to_wstring(entries.size()) + L" installed";
+    return ControlPipe::InstallSkillResponse(entries);
 }
 
 // Pull bytes until we have a whole line. Once a line is over the limit we stop

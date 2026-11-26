@@ -41,6 +41,10 @@ namespace ControlPipe
         SendInput,
         FocusPane,
         RunAction,
+        // Mullion's agent skill (AgentSkill.h): print it, or install it into the
+        // agent harnesses found. Served on the pipe thread; no window is involved.
+        Skill,
+        InstallSkill,
     };
 
     enum class Error
@@ -53,12 +57,15 @@ namespace ControlPipe
         BadAction,
         ActionNotAllowed,
         ActionFailed,
+        SkillMissing,
     };
 
     inline std::string_view ErrorCode(Error error) noexcept
     {
         switch (error)
         {
+        case Error::SkillMissing:
+            return "skill-missing";
         case Error::MissingReason:
             return "missing-reason";
         case Error::BadAction:
@@ -388,6 +395,14 @@ namespace ControlPipe
         {
             request.op = Op::RunAction;
         }
+        else if (op == "skill")
+        {
+            request.op = Op::Skill;
+        }
+        else if (op == "install-skill")
+        {
+            request.op = Op::InstallSkill;
+        }
         else
         {
             return std::nullopt;
@@ -577,7 +592,55 @@ namespace ControlPipe
             ids.append(Json::Value::UInt64{ id });
         }
         root["windows"] = std::move(ids);
+        // How an agent that has never heard of this pipe learns to drive it,
+        // the way `shefrd --skill` is advertised in shefrd's help.
+        root["skill"] = R"(send {"op":"skill"} for the agent skill that drives this pipe; skip it if you already have the mullion skill)";
 
+        return details::Serialize(root);
+    }
+
+    // skill: SKILL.md exactly as the package carries it, as UTF-8.
+    inline std::string SkillResponse(std::string_view skillMarkdown)
+    {
+        Json::Value root{ Json::objectValue };
+        root["ok"] = true;
+        root["name"] = "mullion";
+        root["text"] = std::string{ skillMarkdown };
+        return details::Serialize(root);
+    }
+
+    // install-skill: one entry per skills folder found. A folder that could not
+    // be written is listed with why rather than failing the request, so one
+    // unreachable WSL distribution doesn't hide the folders that did install.
+    struct SkillInstallEntry
+    {
+        std::wstring path;
+        bool ok{};
+        std::wstring why;
+    };
+
+    inline std::string InstallSkillResponse(const std::vector<SkillInstallEntry>& entries)
+    {
+        Json::Value root{ Json::objectValue };
+        root["ok"] = true;
+        Json::Value installed{ Json::arrayValue };
+        Json::Value skipped{ Json::arrayValue };
+        for (const auto& entry : entries)
+        {
+            Json::Value item{ Json::objectValue };
+            item["path"] = details::Narrow(entry.path);
+            if (entry.ok)
+            {
+                installed.append(std::move(item));
+            }
+            else
+            {
+                item["why"] = details::Narrow(entry.why);
+                skipped.append(std::move(item));
+            }
+        }
+        root["installed"] = std::move(installed);
+        root["skipped"] = std::move(skipped);
         return details::Serialize(root);
     }
 
@@ -677,6 +740,10 @@ namespace ControlPipe
             return L"focus-pane";
         case Op::RunAction:
             return L"run-action";
+        case Op::Skill:
+            return L"skill";
+        case Op::InstallSkill:
+            return L"install-skill";
         case Op::Ping:
         default:
             return L"ping";

@@ -52,6 +52,7 @@
     <ClInclude Include="resource.h" />
     <ClInclude Include="AppHost.h" />
     <ClInclude Include="BaseWindow.h" />
+    <ClInclude Include="AgentSkill.h" />
     <ClInclude Include="ControlPipeProtocol.h" />
     <ClInclude Include="ControlPipeServer.h" />
     <ClInclude Include="IslandWindow.h" />

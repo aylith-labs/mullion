@@ -1,0 +1,173 @@
+# Talk to Mullion's control pipe (\\.\pipe\wt-control-<pid>, doc/control-pipe.md).
+# Runs under Windows PowerShell 5.1 and PowerShell 7.
+#
+#   mullion-pipe.ps1 list [text]                 panes, one JSON line each
+#   mullion-pipe.ps1 read <pane> [lines]         screen text of a pane (default 40 lines)
+#   mullion-pipe.ps1 send <pane> <guard> <text>  type <text>, then Enter as a separate write;
+#                                                nothing is written unless <guard> is on screen
+#   mullion-pipe.ps1 focus <pane|session-guid>   select the pane's tab and raise its window
+#   mullion-pipe.ps1 skill                       print the agent skill the running Mullion ships
+#   mullion-pipe.ps1 install-skill               install that skill into the agent harnesses found
+#
+# A pane is <window>.<tab>.<pane>, or <terminal>:<window>.<tab>.<pane> to talk to one Mullion
+# process only. Every request carries `reason` ($env:MULLION_REASON) and `caller`
+# ($env:MULLION_CALLER, or this script and its pid).
+#
+# The WSL front end (mullion-pipe) passes its arguments as `--args-file <path>`: one base64 line
+# each for reason, caller and every argument, so no quoting survives a trip through wsl.exe.
+
+$ErrorActionPreference = 'Stop'
+# Pane text is UTF-8 on the wire and stays UTF-8 on the way out; the console default is a code page.
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+$argv = @($args)
+$reason = $env:MULLION_REASON
+$caller = $env:MULLION_CALLER
+if ($argv.Count -ge 2 -and $argv[0] -eq '--args-file') {
+    $lines = @(Get-Content -LiteralPath $argv[1] -Encoding Ascii | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
+    $reason = $lines[0]
+    $caller = $lines[1]
+    $argv = @($lines | Select-Object -Skip 2)
+}
+if (-not $caller) { $caller = "mullion-pipe.ps1 (pid $PID, Windows)" }
+
+function Write-Usage {
+    Get-Content -LiteralPath $PSCommandPath | Select-Object -Skip 3 -First 7 | ForEach-Object { $_.Substring(2) } | Write-Host
+    exit 2
+}
+
+$command = if ($argv.Count -gt 0) { $argv[0] } else { '' }
+$rest = @($argv | Select-Object -Skip 1)
+
+# "<terminal>:<pane>" names one Mullion process; a bare pane goes to every one.
+$onlyPipe = $null
+if ($rest.Count -gt 0 -and $rest[0] -match '^(\d+):(.+)$') {
+    $onlyPipe = "wt-control-$($Matches[1])"
+    $rest[0] = $Matches[2]
+}
+
+function New-Request([string]$op, [hashtable]$fields, [string]$why) {
+    $request = [ordered]@{ op = $op }
+    foreach ($key in $fields.Keys) { $request[$key] = $fields[$key] }
+    $request['reason'] = if ($reason) { $reason } else { $why }
+    $request['caller'] = $caller
+    return ($request | ConvertTo-Json -Compress)
+}
+
+function Get-Pipes {
+    $names = [System.IO.Directory]::GetFiles('\\.\pipe\') | ForEach-Object { $_.Substring($_.LastIndexOf('\') + 1) } |
+        Where-Object { $_ -like 'wt-control-*' }
+    if ($onlyPipe) { $names = $names | Where-Object { $_ -eq $onlyPipe } }
+    return @($names)
+}
+
+# Sends the requests in order on one connection and returns one parsed response per request.
+# With -StopUnlessOk, a request that is not answered ok ends the conversation, so Enter is never
+# sent after a text write that was refused.
+function Invoke-Pipe([string]$name, [string[]]$requests, [switch]$StopUnlessOk) {
+    $responses = @()
+    $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut)
+    try {
+        $client.Connect(2000)
+        $encoding = New-Object System.Text.UTF8Encoding($false)
+        $writer = New-Object System.IO.StreamWriter($client, $encoding)
+        $writer.AutoFlush = $true
+        $reader = New-Object System.IO.StreamReader($client, $encoding)
+        foreach ($request in $requests) {
+            $writer.WriteLine($request)
+            $response = $reader.ReadLine() | ConvertFrom-Json
+            $responses += $response
+            if ($StopUnlessOk -and -not $response.ok) { break }
+        }
+    } catch {
+        $responses += [pscustomobject]@{ ok = $false; error = $_.Exception.Message }
+    } finally {
+        $client.Dispose()
+    }
+    return $responses
+}
+
+function Get-Terminal([string]$name) { return [int]$name.Substring('wt-control-'.Length) }
+
+$pipes = Get-Pipes
+if ($pipes.Count -eq 0) {
+    [Console]::Error.WriteLine('No Mullion control pipe: Mullion is not running, or "controlPipe" is false in its settings.')
+    exit 1
+}
+
+switch ($command) {
+    'list' {
+        $fields = @{}
+        if ($rest.Count -gt 0 -and $rest[0]) { $fields['containing'] = $rest[0] }
+        $request = New-Request 'list-panes' $fields 'list panes'
+        foreach ($name in $pipes) {
+            foreach ($response in Invoke-Pipe $name @($request)) {
+                if (-not $response.ok) { [Console]::Error.WriteLine("${name}: $($response.error)"); continue }
+                foreach ($pane in $response.panes) {
+                    [ordered]@{ terminal = Get-Terminal $name; id = $pane.id; title = $pane.title; process = $pane.process
+                                alive = $pane.alive; focused = $pane.focused; session = $pane.session } | ConvertTo-Json -Compress
+                }
+            }
+        }
+    }
+    'read' {
+        if ($rest.Count -lt 1) { Write-Usage }
+        $lines = if ($rest.Count -gt 1) { [int]$rest[1] } else { 40 }
+        $request = New-Request 'capture-pane' @{ pane = $rest[0]; lines = $lines } "read pane $($rest[0])"
+        $found = $false
+        foreach ($name in $pipes) {
+            $response = @(Invoke-Pipe $name @($request))[0]
+            if ($response.ok) {
+                if ($pipes.Count -gt 1) { "--- terminal $(Get-Terminal $name)" }
+                $response.text
+                $found = $true
+            }
+        }
+        if (-not $found) { [Console]::Error.WriteLine("No pane $($rest[0])."); exit 1 }
+    }
+    'send' {
+        if ($rest.Count -lt 3 -or -not $rest[1]) { Write-Usage }
+        $text = New-Request 'send-input' @{ pane = $rest[0]; text = $rest[2]; requireContains = $rest[1] } "type into pane $($rest[0])"
+        $enter = New-Request 'send-input' @{ pane = $rest[0]; text = "`r"; requireContains = $rest[1] } "submit in pane $($rest[0])"
+        $sent = $false
+        foreach ($name in $pipes) {
+            $responses = @(Invoke-Pipe $name @($text, $enter) -StopUnlessOk)
+            if ($responses.Count -eq 2 -and $responses[1].ok) {
+                "sent to terminal $(Get-Terminal $name) pane $($rest[0])"
+                $sent = $true
+            } elseif ($responses[0].error -ne 'no-such-pane') {
+                [Console]::Error.WriteLine("terminal $(Get-Terminal $name): $(@($responses | Where-Object { -not $_.ok })[0].error)")
+            }
+        }
+        if (-not $sent) { exit 1 }
+    }
+    'focus' {
+        if ($rest.Count -lt 1) { Write-Usage }
+        $target = $rest[0]
+        $fields = if ($target -match '^\{?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}?$') { @{ session = $target } } else { @{ pane = $target } }
+        $request = New-Request 'focus-pane' $fields "focus $target"
+        $focused = $false
+        foreach ($name in $pipes) {
+            $response = @(Invoke-Pipe $name @($request))[0]
+            if ($response.ok) { "focused terminal $(Get-Terminal $name) pane $($response.id)"; $focused = $true; break }
+        }
+        if (-not $focused) { [Console]::Error.WriteLine("No pane $target."); exit 1 }
+    }
+    { $_ -in 'skill', 'install-skill' } {
+        $why = if ($command -eq 'skill') { 'print the agent skill' } else { 'install the agent skill' }
+        $request = New-Request $command @{} $why
+        foreach ($name in $pipes) {
+            $response = @(Invoke-Pipe $name @($request))[0]
+            if (-not $response.ok) { [Console]::Error.WriteLine("terminal $(Get-Terminal $name): $($response.error)"); continue }
+            if ($command -eq 'skill') {
+                [Console]::Out.Write($response.text)
+            } else {
+                foreach ($entry in $response.installed) { "installed  $($entry.path)" }
+                foreach ($entry in $response.skipped) { "skipped    $($entry.path)  ($($entry.why))" }
+                if (@($response.installed).Count -eq 0 -and @($response.skipped).Count -eq 0) { 'No Claude Code config folder found.' }
+            }
+            exit 0
+        }
+        exit 1
+    }
+    default { Write-Usage }
+}

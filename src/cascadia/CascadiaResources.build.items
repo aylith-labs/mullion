@@ -51,6 +51,14 @@
       <DeploymentContent>true</DeploymentContent>
       <Link>Docs\%(FileName)%(Extension)</Link>
     </Content>
+    <!-- The agent skill (skills\mullion): the control pipe's `skill` op prints
+         Skills\mullion\SKILL.md and `install-skill` copies the whole folder, both
+         read from beside the binaries. build.yml checks that each staged payload
+         carries it byte for byte, since a miss here is otherwise silent. -->
+    <Content Include="$(OpenConsoleDir)skills\mullion\**\*">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>Skills\mullion\%(RecursiveDir)%(FileName)%(Extension)</Link>
+    </Content>
     <!-- WebView2's loader, beside the binaries, for the link card's HTML host and its
          Details page (HyperlinkHtmlHost). It is loaded by name at runtime (nothing
          links it), so a package without it still runs, it just never offers Details.

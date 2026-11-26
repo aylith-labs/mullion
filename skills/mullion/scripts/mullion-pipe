@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# WSL front end for mullion-pipe.ps1. WSL cannot open a Windows named pipe, so each call hands
+# its request to Windows PowerShell. Same commands; run `mullion-pipe` alone for the list.
+#
+# Arguments travel as a file of base64 lines (reason, caller, then each argument), because
+# quotes and backslashes do not survive wsl.exe's command line intact.
+set -euo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+caller=${MULLION_CALLER:-"mullion-pipe (${CLAUDE_SESSION_ID:-shell} pid $$, WSL ${WSL_DISTRO_NAME:-})"}
+argsfile=$(mktemp)
+trap 'rm -f "$argsfile"' EXIT
+{
+	printf '%s' "${MULLION_REASON:-}" | base64 -w0; echo
+	printf '%s' "$caller" | base64 -w0; echo
+	for arg in "$@"; do printf '%s' "$arg" | base64 -w0; echo; done
+} >"$argsfile"
+
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+	-File "$(wslpath -w "$here/mullion-pipe.ps1")" --args-file "$(wslpath -w "$argsfile")" | tr -d '\r'

@@ -109,8 +109,11 @@ out for brevity; a real request has them:
 
 ```json
 {"op":"ping"}
-{"ok":true,"version":2,"pid":24680,"windows":[1,2]}
+{"ok":true,"version":2,"pid":24680,"windows":[1,2],"skill":"send {\"op\":\"skill\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill"}
 ```
+
+`skill` is how an agent that has never seen this pipe finds out how to drive it; see
+[skill](#skill-and-install-skill).
 
 ### list-panes
 
@@ -276,6 +279,41 @@ These are answered `action-not-allowed` with nothing done. The list lives in one
 ExecuteCommandline actions to be called straight from the commandline", tracked in #4632), which
 asks for the same reach from `wt.exe`. Nothing upstream runs an arbitrary action against a running
 window.
+
+### skill and install-skill
+
+Mullion carries an agent skill for this pipe: `skills/mullion` in the repo, `Skills\mullion`
+beside the binaries once packaged. It is a `SKILL.md` that says when and how an agent should use
+the pipe, and `scripts/mullion-pipe.ps1` (Windows PowerShell 5.1 or 7) plus `scripts/mullion-pipe`
+(bash, for WSL, which hands each request to `powershell.exe`).
+
+```json
+{"op":"skill","reason":"…","caller":"…"}
+{"ok":true,"name":"mullion","text":"---\nname: mullion\n…"}
+
+{"op":"install-skill","reason":"…","caller":"…"}
+{"ok":true,"installed":[{"path":"C:\\Users\\me\\.claude\\skills\\mullion"},{"path":"\\\\wsl.localhost\\Ubuntu\\home\\me\\.claude\\skills\\mullion"}],"skipped":[{"path":"\\\\wsl.localhost\\Ubuntu\\home\\me\\.claude-profiles\\api\\skills\\mullion","why":"skills folder is a link to another folder"}]}
+```
+
+`skill` answers with `SKILL.md` exactly as the package carries it. `install-skill` copies the
+whole folder into every Claude Code config folder it finds and reads each copy back:
+
+- `~\.claude\skills\mullion` in the Windows profile, and in each WSL distribution's default user's
+  home, reached over `\\wsl.localhost`. A home counts only if it has a `.claude` folder.
+- `<profile>\skills\mullion` for every folder in `.claude-profiles` beside it, and
+  `%CLAUDE_CONFIG_DIR%\skills\mullion` when Mullion's environment sets that.
+
+An existing `mullion` folder is replaced, not merged, so a file an older version shipped does not
+survive. A `skills` folder that is a link to another folder is skipped (it is nearly always a link
+to one installed anyway), and so is a `mullion` that is itself a link. A folder that could not be
+written is listed under `skipped` with why; the request still answers `ok`. Without the packaged
+files, as in a build run from an unpackaged layout, both ops answer `skill-missing`.
+
+Both are served on the pipe thread, with no window involved, so a slow share never holds up the
+UI. Reaching a WSL home starts that distribution if it was stopped; that is acceptable for an
+install that was asked for, and nothing else here does it. Docker Desktop's distributions are
+skipped. Nothing installs the skill on its own: only this request does. Run it again after
+updating Mullion.
 
 ## Guarantees
 

@@ -147,6 +147,25 @@ jobs:
           msbuild .\OpenConsole.slnx /t:Restore /p:Configuration=Release /p:Platform=x64 /v:m /nologo
           .\tools\Deploy-TerminalSlots.ps1 -StageOnly
 
+      # What the control pipe's `skill` op prints and `install-skill` copies is
+      # read from Skills\mullion in the installed package, so the package has to
+      # carry skills\mullion exactly. A missing build-items entry would be green.
+      - name: Packaged agent skill matches the source
+        shell: pwsh
+        run: |
+          $source = Resolve-Path .\skills\mullion
+          $want = Get-ChildItem $source -Recurse -File | ForEach-Object { $_.FullName.Substring($source.Path.Length + 1) } | Sort-Object
+          foreach ($payload in 'C:\TerminalSlots\dev-staged', 'C:\TerminalSlots\test-staged') {
+            $packaged = Join-Path $payload 'Skills\mullion'
+            if (-not (Test-Path $packaged)) { throw "$packaged is missing" }
+            $have = Get-ChildItem $packaged -Recurse -File | ForEach-Object { $_.FullName.Substring($packaged.Length + 1) } | Sort-Object
+            if (Compare-Object @($want) @($have)) { throw "$packaged has [$($have -join ', ')], source has [$($want -join ', ')]" }
+            foreach ($file in $want) {
+              if ((Get-FileHash (Join-Path $source $file)).Hash -ne (Get-FileHash (Join-Path $packaged $file)).Hash) { throw "$packaged\$file differs from skills\mullion\$file" }
+            }
+            Write-Host "$packaged matches skills\mullion ($($want.Count) files)"
+          }
+
       # Builds happen here now, so this is the only thing that runs the tests at
       # all -- without it "CI green" means nothing more than "it compiled".
       #
