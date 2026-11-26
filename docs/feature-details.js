@@ -897,9 +897,10 @@ window.FEATURE_DETAILS = {
     ],
     notes: [
       "An unfocused appearance that sets nothing takes the scheme's value, even when the focused appearance set its own.",
+      "Powerline and Nerd Font separators (U+E0A0–U+E0A3, U+E0B0–U+E0D7) and block elements (U+2580–U+259F) are shapes drawn in the neighbouring segment's color, so the adjustment skips them in every mode. Upstream lightened a segment's arrow tip or rounded cap until it no longer matched the segment. Text in the same colors is still adjusted. xterm.js exempts the same glyphs from its minimum contrast ratio.",
     ],
     upstream:
-      "microsoft/terminal#14940 and #15452 (both open) are about the adjustment misfiring, #15452 on a light scheme. Neither proposes letting the scheme decide.",
+      "microsoft/terminal#14940 and #15452 (both open) are about the adjustment misfiring, #15452 on a light scheme. Neither proposes letting the scheme decide. #15489 (powerline glyphs recolored) was closed with advice to turn the adjustment off; #18617 (block-element progress bars) closed with no change.",
   },
 
   "profile-order": {

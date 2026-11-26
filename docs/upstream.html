@@ -162,7 +162,7 @@
     { n: 14116, k: "feature", d: "2022-10-02", t: "Improve file:// hyperlink support: local and remote hostname", f: "wsl-links",
       note: "URIs naming this machine are accepted, a <code>#fragment</code> is dropped, and WSL panes resolve to <code>\\\\wsl.localhost\\&lt;distro&gt;</code>. Remote hosts are still rejected." },
     { n: 14940, rel: [15415, 18617], k: "bug", d: "2023-03-02", t: "Refine customization around text color adjustment", f: "scheme-contrast",
-      note: "Each color scheme can set its own adjustment mode. The adjustment itself is unchanged." },
+      note: "Each color scheme can set its own adjustment mode, and powerline separators and block elements (the progress bars of #18617) are never recolored. The adjustment for text is unchanged." },
     { n: 15452, rel: [18758, 19433], k: "bug", d: "2023-05-26", t: "Something is, well, probably fine with One Half Light", f: "scheme-contrast",
       note: "A light scheme can turn the adjustment off for itself. The adjustment itself is unchanged." },
     { n: 16067, k: "bug", d: "2023-09-29", t: "Quake mode drop-down doesn't handle SPI_SETWORKAREA", f: "dock-fit", full: true,
@@ -190,7 +190,9 @@
     { n: 9368, rel: [10416, 12487, 12925], k: "task", d: "2021-03-03", c: "2026-04-13", t: "Add support for a send-input subcommand", f: "control-pipe",
       note: "Declined upstream, as was <a href='https://github.com/microsoft/terminal/pull/20106'>PR #20106</a>. A per-process control pipe sends input to a chosen pane; it is not a <code>wt</code> subcommand." },
     { n: 9863, k: "question", d: "2021-04-16", c: "2021-04-20", t: "Terminal settings UI should open in a new window", f: "settings-window", full: true,
-      note: "Upstream pointed to tab tear-off. <code>settingsUIHost</code> also opens Settings as a dialog or in a window of its own." }
+      note: "Upstream pointed to tab tear-off. <code>settingsUIHost</code> also opens Settings as a dialog or in a window of its own." },
+    { n: 15489, k: "bug", d: "2023-05-31", c: "2023-07-12", t: "Black powerline / nerd font glyphs", f: "scheme-contrast", full: true,
+      note: "Closed upstream with \"turn the adjustment off\". Powerline separators and block elements now keep their exact color under any adjustment mode, while text around them is still adjusted." }
   ];
 
   // Upstream issues filed for the same ask as a row (rel): duplicates, and

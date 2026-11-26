@@ -294,8 +294,8 @@ window.FEATURES = [
     id: "scheme-contrast", title: "Contrast adjustment per color scheme",
     cat: "ui", catLabel: "UI & theming", kind: "improvement",
     dateAdded: "2026-09-28",
-    commits: ["8d0a55bc7"], files: 11, ins: 163, del: 0,
-    desc: "A color scheme can say how text too close to its background is adjusted, with the same never / indexed / always / automatic choice the profile has. A low-contrast scheme can ask for it, a carefully tuned one can refuse it, and a profile that switches schemes with the OS theme gets the right answer for each.",
+    commits: ["8d0a55bc7", "65c900cab"], files: 15, ins: 254, del: 2,
+    desc: "A color scheme can say how text too close to its background is adjusted, with the same never / indexed / always / automatic choice the profile has. A low-contrast scheme can ask for it, a carefully tuned one can refuse it, and a profile that switches schemes with the OS theme gets the right answer for each. Powerline separators and block elements are never recolored, so prompt segments keep their shape (#15489).",
   },
   {
     id: "profile-order", title: "Reorder profiles, and Ctrl+Shift+N follows the menu",
