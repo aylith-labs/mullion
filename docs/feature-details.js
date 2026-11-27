@@ -297,6 +297,80 @@ window.FEATURE_DETAILS = {
       "Microsoft considered this capability twice — issue #9368 and PR #20106 — and passed on both. For <code>run-action</code> the nearest upstream ask is #9994, running actions from <code>wt.exe</code>, which is still open; nothing upstream runs an action against a window that is already open.",
   },
 
+  "agent-skill": {
+    problem:
+      "The control pipe lets a coding agent reach another session's pane, but an agent only uses what it knows about. Each one had to be taught the protocol, the rule that Enter goes as its own write, and how not to type into the wrong tab, and the copy of that know-how lived on one machine, out of step with the Mullion it described.",
+    how:
+      "The skill lives in the repo (<code>skills/mullion</code>) and ships in the package: a <code>SKILL.md</code> saying when and how to use the pipe, <code>mullion-pipe.ps1</code> for Windows PowerShell 5.1 or 7, and <code>mullion-pipe</code> for WSL, which hands each request to <code>powershell.exe</code> since WSL cannot open a Windows pipe. Two pipe requests serve it: <code>skill</code> answers with <code>SKILL.md</code> exactly as this Mullion carries it, and <code>install-skill</code> copies the folder into every Claude Code config folder it finds (<code>~/.claude</code> and each folder in <code>~/.claude-profiles</code>, in the Windows profile and in each WSL distribution), replacing what was there and reading every copy back. <code>ping</code> says where the skill is, so an agent that has never seen the pipe can find it. Nothing installs on its own.",
+    steps: [
+      "With Mullion running, run the script Mullion ships, from PowerShell: <code>&amp; \"&lt;Mullion's install folder&gt;\\Skills\\mullion\\scripts\\mullion-pipe.ps1\" install-skill</code>. Any copy of the script works, including one in a checkout of the repo.",
+      "It lists each folder it installed to, and any it skipped with the reason.",
+      "Start a new agent session. Ask it to read or message a pane in Mullion; it picks up the <code>mullion</code> skill.",
+      "After updating Mullion, run <code>install-skill</code> again to bring the installed copies up to date.",
+    ],
+    settings: [
+      { key: "controlPipe", def: "true", note: "Both requests go through the control pipe, so it has to be on." },
+    ],
+    media: [
+      {
+        kind: "evidence",
+        caption: "The same three requests to a Mullion built before the skill and to one built with it: ping now points at the skill, and skill and install-skill exist.",
+        source: "one request per line to \\\\.\\pipe\\wt-control-<pid>, each with a reason and caller",
+        columns: ["Request", "Answer"],
+        before: {
+          label: "Mullion before this change (Dev slot)",
+          rows: [
+            ["ping", "{\"ok\":true,\"pid\":81676,\"version\":2,\"windows\":[1]}"],
+            ["skill", "{\"error\":\"bad-request\",\"ok\":false}"],
+            ["install-skill", "{\"error\":\"bad-request\",\"ok\":false}"],
+          ],
+          mark: [1, 2],
+        },
+        after: {
+          label: "Mullion (Test slot, build 8438aafb8)",
+          rows: [
+            ["ping", "{\"ok\":true,\"pid\":53664,\"skill\":\"send {\\\"op\\\":\\\"skill\\\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill\",\"version\":2,\"windows\":[1]}"],
+            ["skill", "{\"name\":\"mullion\",\"ok\":true,\"text\":\"---\\nname: mullion\\ndescription: Use to reach a tab or pane in Mullion (a Windows Terminal fork) from ou…\"}"],
+            ["install-skill", "{\"installed\":[…8 folders…],\"ok\":true,\"skipped\":[…2 folders…]} (below)"],
+          ],
+          mark: [0, 1, 2],
+        },
+        note: "Upstream has no pipe to ask, so the before side is Mullion without this change. The skill answer is cut here; in full it is the 4,311-byte <code>SKILL.md</code>, identical to the source.",
+      },
+      {
+        kind: "evidence",
+        caption: "install-skill on this machine: every Claude Code config folder in Windows and two WSL distributions, with the two profiles whose skills folder is a link to ~/.claude/skills left alone.",
+        source: "mullion-pipe.ps1 install-skill, answered by the Test slot (build 8438aafb8)",
+        columns: ["Folder", "Result"],
+        after: {
+          label: "Mullion (Test slot)",
+          rows: [
+            ["C:\\Users\\steve\\.claude\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\automation\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\personal\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\stith-assistant\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\work\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\work-connectors\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Debian\\home\\stevenp\\.claude\\skills\\mullion", "installed"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\aylith-api\\skills\\mullion", "skipped: skills folder is a link to another folder"],
+            ["\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\.claude-profiles\\personal-api\\skills\\mullion", "skipped: skills folder is a link to another folder"],
+          ],
+          mark: [8, 9],
+        },
+        note: "Each installed copy was compared with <code>skills/mullion</code> afterwards and matched byte for byte. In the same run, <code>skill</code> printed a <code>SKILL.md</code> identical to the source, and <code>ping</code> answered with <code>\"skill\":\"send {\\\"op\\\":\\\"skill\\\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill\"</code>.",
+      },
+    ],
+    notes: [
+      "The WSL script is run as <code>bash &lt;path&gt;/mullion-pipe</code>, so it works whether or not the copy kept its executable bit.",
+      "A pane id such as <code>1.1.0</code> can exist in two Mullion processes at once, so <code>list</code> prints the process too and every command accepts <code>&lt;terminal&gt;:&lt;pane&gt;</code>.",
+      "Reaching a WSL home starts that distribution if it was stopped. Docker Desktop's distributions are skipped.",
+      "The unit tests pin the printed text and the installed files to <code>skills/mullion</code>, and CI checks both packaged slots carry an identical copy.",
+    ],
+    upstream:
+      "Nothing comparable upstream. Their automation work (#19818, PR #20461 <code>wtcli</code>) lists sessions and reads buffers over COM and leaves input out; it ships no guidance for agents.",
+  },
+
   "link-card": {
     problem:
       "The hover card for a link could open past the edge of the window, so the thing you hovered to read was partly off screen — worst exactly when a pane was narrow, which is when you most need to know where a link goes.",

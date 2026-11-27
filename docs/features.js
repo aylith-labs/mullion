@@ -92,6 +92,13 @@ window.FEATURES = [
     desc: "Every window opens a local pipe another program can use: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
   },
   {
+    id: "agent-skill", title: "An agent skill for driving it, shipped with it",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    dateAdded: "2026-11-27",
+    commits: ["8438aafb8"], files: 13, ins: 845, del: 1,
+    desc: "Mullion carries the skill a coding agent needs to use the control pipe: when to reach for it, how to find a session, how to type a task into one safely, and scripts that work from Windows PowerShell and from WSL. Ask any Mullion for it over the pipe, or have Mullion install it into every Claude Code config folder on the machine, Windows and WSL alike.",
+  },
+  {
     id: "slot-system", title: "Slot badge, build info & update banner",
     cat: "deploy", catLabel: "Deploy system", kind: "feature",
     dateAdded: "2026-08-15",
@@ -294,7 +301,7 @@ window.FEATURES = [
     id: "scheme-contrast", title: "Contrast adjustment per color scheme",
     cat: "ui", catLabel: "UI & theming", kind: "improvement",
     dateAdded: "2026-09-28",
-    commits: ["8d0a55bc7", "65c900cab"], files: 15, ins: 254, del: 2,
+    commits: ["8d0a55bc7", "65c900cab", "0c85aba0f"], files: 15, ins: 255, del: 3,
     desc: "A color scheme can say how text too close to its background is adjusted, with the same never / indexed / always / automatic choice the profile has. A low-contrast scheme can ask for it, a carefully tuned one can refuse it, and a profile that switches schemes with the OS theme gets the right answer for each. Powerline separators and block elements are never recolored, so prompt segments keep their shape (#15489).",
   },
   {
