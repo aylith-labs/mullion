@@ -412,6 +412,7 @@ namespace winrt::TerminalApp::implementation
         Windows::Foundation::Collections::IObservableVector<TerminalApp::Tab> _mruTabs;
         static winrt::com_ptr<Tab> _GetTabImpl(const TerminalApp::Tab& tab);
         std::shared_ptr<Pane> _controlPipeFindPane(uint32_t tabIndex, uint32_t paneId) const;
+        void _controlPipeForEachTerminalPane(const std::function<void(uint32_t, uint32_t, const winrt::guid&)>& visit);
 
         hstring _describePromotionCost();
         bool _armPromotionHelper(bool relaunch, const ::TerminalApp::SlotPromotion::StagedBuild& staged);

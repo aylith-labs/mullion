@@ -428,6 +428,14 @@ namespace winrt::TerminalApp::implementation
             tabImpl->FocusPane(paneId);
         }
 
+        // Every terminal pane's connection session before the action, so a pane
+        // the action opened is the one whose session is new afterwards. Ids
+        // cannot answer that: a closed pane's id is reused.
+        std::vector<winrt::guid> before;
+        _controlPipeForEachTerminalPane([&](uint32_t, uint32_t, const winrt::guid& session) {
+            before.push_back(session);
+        });
+
         // A handler that throws must not read back as "parsed, nothing took
         // it": the action may have done part of its work, and the client
         // should be told it failed rather than that it was declined.
@@ -442,7 +450,46 @@ namespace winrt::TerminalApp::implementation
             result.Handled = false;
             result.Status = TerminalApp::ControlPipeStatus::ActionFailed;
         }
+
+        if (result.Status == TerminalApp::ControlPipeStatus::Ok && result.Handled)
+        {
+            _controlPipeForEachTerminalPane([&](uint32_t openedTab, uint32_t openedPane, const winrt::guid& session) {
+                if (result.Opened || session == winrt::guid{} ||
+                    std::find(before.begin(), before.end(), session) != before.end())
+                {
+                    return;
+                }
+                result.Opened = true;
+                result.OpenedTabIndex = openedTab;
+                result.OpenedPaneId = openedPane;
+                result.OpenedSessionId = session;
+            });
+        }
         return result;
+    }
+
+    // Every terminal pane in this window that has a connection: its tab index,
+    // pane id and connection session id.
+    void TerminalPage::_controlPipeForEachTerminalPane(const std::function<void(uint32_t, uint32_t, const winrt::guid&)>& visit)
+    {
+        for (uint32_t tabIndex = 0; tabIndex < _tabs.Size(); tabIndex++)
+        {
+            const auto tabImpl = _GetTabImpl(_tabs.GetAt(tabIndex));
+            const auto rootPane = tabImpl ? tabImpl->GetRootPane() : nullptr;
+            if (!rootPane)
+            {
+                continue;
+            }
+            rootPane->WalkTree([&](const auto& pane) {
+                const auto id = pane->Id();
+                const auto control = id ? pane->GetTerminalControl() : nullptr;
+                const auto connection = control ? control.Connection() : nullptr;
+                if (connection)
+                {
+                    visit(tabIndex, id.value(), connection.SessionId());
+                }
+            });
+        }
     }
 
     // A request was answered on this process's pipe. The tab row counts it and

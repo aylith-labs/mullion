@@ -702,12 +702,25 @@ namespace ControlPipe
     // false is an action that parsed but did nothing here (copy with no
     // selection, say), which is not an error. `id` is the pane it ran in, so a
     // client that asked by session learns the address, as with focus-pane.
-    inline std::string RunActionResponse(const PaneAddress& address, bool handled)
+    // `opened` is the terminal pane a newTab or splitPane created, with its
+    // session, so a launcher can watch it in list-panes - `alive:false` there
+    // is a launch that exited - instead of guessing which tab it was.
+    inline std::string RunActionResponse(const PaneAddress& address,
+                                         bool handled,
+                                         const std::optional<PaneAddress>& opened = std::nullopt,
+                                         const std::wstring& openedSession = {})
     {
         Json::Value root{ Json::objectValue };
         root["ok"] = true;
         root["id"] = FormatPaneAddress(address);
         root["handled"] = handled;
+        if (opened)
+        {
+            Json::Value created{ Json::objectValue };
+            created["id"] = FormatPaneAddress(*opened);
+            created["session"] = details::Narrow(openedSession);
+            root["opened"] = created;
+        }
         return details::Serialize(root);
     }
 

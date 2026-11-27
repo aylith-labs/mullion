@@ -258,6 +258,19 @@ decline on purpose, so over the pipe they do nothing. An action that opens UI �
 a dialog, the settings tab — returns as soon as the UI is up; it does not wait for it to close. An
 action that throws while it runs is `action-failed`, never `handled:false`.
 
+An action that opens a terminal pane in the window — `newTab`, `splitPane` — also answers `opened`,
+the new pane's address and its connection session (the `WT_SESSION` its shell sees):
+
+```json
+{"op":"run-action","pane":"1.0.0","requireContains":"$ ","action":{"action":"newTab","commandline":"wsl.exe -d Ubuntu -- shefrd"}}
+{"ok":true,"id":"1.0.0","handled":true,"opened":{"id":"1.3.0","session":"{6f1a2b3c-....}"}}
+```
+
+That is what a launcher needs to follow what it started rather than guess at it: `list-panes` reports
+that session `alive:false` once its process exits, and `capture-pane` then shows why (a `wsl.exe -d`
+naming a distribution that does not exist exits at once with its error on screen). The pane is the
+one whose session was not there before the action ran; an action that opened none has no `opened`.
+
 #### Refused actions
 
 These are answered `action-not-allowed` with nothing done. The list lives in one place,

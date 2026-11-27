@@ -692,6 +692,11 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
         case winrt::TerminalApp::ControlPipeStatus::Ok:
             exchange.focused = address;
             exchange.handled = result.Handled;
+            if (result.Opened)
+            {
+                exchange.opened = ControlPipe::PaneAddress{ address.window, result.OpenedTabIndex, result.OpenedPaneId };
+                exchange.openedSession = ::Microsoft::Console::Utils::GuidToString(result.OpenedSessionId);
+            }
             return;
         case winrt::TerminalApp::ControlPipeStatus::NeedleGone:
             exchange.error = ControlPipe::Error::NeedleGone;

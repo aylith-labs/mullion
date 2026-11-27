@@ -299,6 +299,8 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::string{ R"({"error":"action-failed","ok":false})" }, ControlPipe::ErrorResponse(ControlPipe::Error::ActionFailed));
         VERIFY_ARE_EQUAL(std::string{ R"({"handled":true,"id":"1.0.3","ok":true})" }, ControlPipe::RunActionResponse({ 1, 0, 3 }, true));
         VERIFY_ARE_EQUAL(std::string{ R"({"handled":false,"id":"2.1.4","ok":true})" }, ControlPipe::RunActionResponse({ 2, 1, 4 }, false));
+        VERIFY_ARE_EQUAL(std::string{ R"({"handled":true,"id":"1.0.3","ok":true,"opened":{"id":"1.2.0","session":"{6f1a2b3c-0000-4000-8000-000000000001}"}})" },
+                         ControlPipe::RunActionResponse({ 1, 0, 3 }, true, ControlPipe::PaneAddress{ 1, 2, 0 }, L"{6f1a2b3c-0000-4000-8000-000000000001}"));
 
         const auto ping = ControlPipe::PingResponse(24680, { 1, 2 });
         VERIFY_IS_TRUE(singleLine(ping));

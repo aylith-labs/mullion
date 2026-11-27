@@ -69,6 +69,10 @@ struct ControlPipeExchange
     ControlPipe::PaneAddress focused;
     // run-action: whether anything handled the action.
     bool handled{};
+    // run-action: the terminal pane the action opened (newTab, splitPane), and
+    // its connection session as list-panes spells it.
+    std::optional<ControlPipe::PaneAddress> opened;
+    std::wstring openedSession;
 };
 
 class ControlPipeServer

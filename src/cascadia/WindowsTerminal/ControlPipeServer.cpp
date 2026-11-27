@@ -593,7 +593,13 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
         const auto ran = ControlPipe::FormatPaneAddress(exchange.focused);
         outcome.note.assign(ran.begin(), ran.end());
         outcome.note += exchange.handled ? L" handled" : L" not handled";
-        return ControlPipe::RunActionResponse(exchange.focused, exchange.handled);
+        if (exchange.opened)
+        {
+            const auto opened = ControlPipe::FormatPaneAddress(*exchange.opened);
+            outcome.note += L", opened ";
+            outcome.note.append(opened.begin(), opened.end());
+        }
+        return ControlPipe::RunActionResponse(exchange.focused, exchange.handled, exchange.opened, exchange.openedSession);
     }
 
     case ControlPipe::Op::SendInput:

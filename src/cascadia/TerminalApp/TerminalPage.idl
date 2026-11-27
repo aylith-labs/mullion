@@ -106,6 +106,13 @@ namespace TerminalApp
         // Only meaningful when Status is Ok: whether a handler took the action,
         // the same answer a key binding gets.
         Boolean Handled;
+        // True when the action opened a terminal pane in this window (newTab,
+        // splitPane): the new pane's tab, id and connection session, so a
+        // launcher can follow what it started instead of guessing.
+        Boolean Opened;
+        UInt32 OpenedTabIndex;
+        UInt32 OpenedPaneId;
+        Guid OpenedSessionId;
     };
 
     // Deliberately carries no pane text: enumerating panes is on the caller's
