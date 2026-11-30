@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "ShortcutActionDispatch.h"
 #include "WtExeUtils.h"
+#include "ActivityRecord.h"
 
 #include "ShortcutActionDispatch.g.cpp"
 
@@ -40,6 +41,10 @@ namespace winrt::TerminalApp::implementation
         const auto& args = actionAndArgs.Args();
         auto eventArgs = args ? ActionEventArgs{ args } :
                                 ActionEventArgs{};
+
+        // Anything this action closes or opens is recorded under its name. Who
+        // dispatched it (a key, the palette, the pipe) is the caller's scope.
+        ::TerminalApp::ActivityCause::Scope activityScope{ ::TerminalApp::ActivityRecord::ForAction(action) };
 
         switch (action)
         {

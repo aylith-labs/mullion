@@ -19,6 +19,7 @@
 #include "WindowListRequest.g.h"
 #include "Toast.h"
 #include "JumplistIconCache.h"
+#include "ActivityRecord.h"
 
 #include "WindowsPackageManagerFactory.h"
 
@@ -220,7 +221,7 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeCaptureResult ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines);
         TerminalApp::ControlPipeStatus ControlPipeSendInput(uint32_t tabIndex, uint32_t paneId, hstring text, hstring requireContains);
         TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
-        TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains);
+        TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);
 
         void ToggleFocusMode();
@@ -237,6 +238,10 @@ namespace winrt::TerminalApp::implementation
         void RequestSetMaximized(bool newMaximized);
 
         void SetStartupActions(std::vector<Microsoft::Terminal::Settings::Model::ActionAndArgs> actions);
+        // Where those actions came from, for the activity log's paneOpen rows:
+        // "restore", "commandline", "startupActions", "moveContent". Not in
+        // the IDL; TerminalWindow calls it on the implementation.
+        void SetStartupOrigin(std::wstring origin, std::wstring detail);
         void SetStartupConnection(winrt::Microsoft::Terminal::TerminalConnection::ITerminalConnection connection);
 
         static std::vector<Microsoft::Terminal::Settings::Model::ActionAndArgs> ConvertExecuteCommandlineToActions(const Microsoft::Terminal::Settings::Model::ExecuteCommandlineArgs& args);
@@ -592,6 +597,17 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::IAsyncAction _HandleCloseTabRequested(winrt::TerminalApp::Tab tab, bool skipConfirmClose = false);
         void _CloseTabAtIndex(uint32_t index);
         void _RemoveTab(const winrt::TerminalApp::Tab& tab, const bool allowReplacementTab = false);
+
+        // The activity log's tab and window rows (ActivityRecord.h). Every
+        // CloseWindowRequested goes through _raiseCloseWindowRequested, so a
+        // window never closes without saying why.
+        void _recordTabRemoved(const winrt::TerminalApp::Tab& tab, uint32_t tabIndex) noexcept;
+        void _raiseCloseWindowRequested(std::wstring_view detail);
+        void _recordWindowClose(std::wstring_view detail) noexcept;
+        void _recordPaneOpened(const std::shared_ptr<Pane>& pane) noexcept;
+        // SetStartupOrigin's value: where the startup actions came from.
+        std::wstring _startupOrigin;
+        std::wstring _startupOriginDetail;
         safe_void_coroutine _RemoveTabs(const std::vector<winrt::TerminalApp::Tab> tabs);
         void _SaveWorkspaceIfNeeded();
 

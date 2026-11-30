@@ -36,6 +36,7 @@
     <ClCompile Include="ControlInteractivityTests.cpp" />
     <ClCompile Include="ControlPipeProtocolTests.cpp" />
     <ClCompile Include="AgentSkillTests.cpp" />
+    <ClCompile Include="ActivityLogTests.cpp" />
     <!-- Shared with the standalone preflight, like FilePreviewTests. -->
     <ClCompile Include="ProcessCaptureTests.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -73,7 +74,7 @@
   <!-- ====================== Compiler & Linker Flags ===================== -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(OpenConsoleDir)src\inc;$(OpenConsoleDir)src\cascadia\inc;$(OpenConsoleDir)src\inc\test;$(WinRT_IncludePath)\..\cppwinrt\winrt;"$(OpenConsoleDir)\src\cascadia\TerminalControl\Generated Files";%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(OpenConsoleDir)src\inc;$(OpenConsoleDir)src\cascadia\inc;$(OpenConsoleDir)src\inc\test;$(WinRT_IncludePath)\..\cppwinrt\winrt;"$(OpenConsoleDir)\src\cascadia\TerminalControl\Generated Files";$(OpenConsoleDir)src\cascadia\WinRTUtils\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
 
       <!-- Manually disable unreachable code warning, because jconcpp has a ton of that. -->

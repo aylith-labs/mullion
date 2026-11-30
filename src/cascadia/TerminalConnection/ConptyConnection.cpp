@@ -612,6 +612,40 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         DWORD exitCode{ 0 };
         GetExitCodeProcess(_piClient.hProcess, &exitCode);
 
+        // The one place that knows how the pane's process ended. A pane that
+        // closes on its own is closeOnExit acting on this; without the code
+        // there is no telling "the shell exited 0" from "wsl.exe died" from
+        // "we closed its console" (CTRL_CLOSE_EVENT, 0xc000013a).
+        if (_piClient.hProcess)
+        {
+            try
+            {
+                std::wstring exe;
+                try
+                {
+                    exe = wil::QueryFullProcessImageNameW<std::wstring>(_piClient.hProcess);
+                }
+                catch (...)
+                {
+                    exe = std::wstring{ _clientName };
+                }
+                const auto stillRunning = exitCode == STILL_ACTIVE;
+                const auto weClosedIt = _isStateAtOrBeyond(ConnectionState::Closing);
+                ::Microsoft::Terminal::ActivityLog::Record({
+                    .kind = ::Microsoft::Terminal::ActivityLog::Kind::ProcessExit,
+                    .exe = std::move(exe),
+                    .pid = gsl::narrow_cast<uint32_t>(GetProcessId(_piClient.hProcess)),
+                    .sessionId = Utils::GuidToString(_sessionId),
+                    .reason = weClosedIt ? L"the Terminal closed the console" :
+                              stillRunning ? L"the process left the console and is still running" :
+                                             L"the process exited",
+                    .detail = stillRunning ? std::wstring{ L"still running" } : fmt::format(FMT_COMPILE(L"exit code {:#010x}"), exitCode),
+                    .exitCode = stillRunning ? std::nullopt : std::optional<uint32_t>{ exitCode },
+                });
+            }
+            CATCH_LOG()
+        }
+
         _piClient.reset();
 
         // Signal the closing or failure of the process.
@@ -947,6 +981,11 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         return S_OK;
     }
     CATCH_RETURN()
+
+    void ConptyConnection::FlushActivityLog() noexcept
+    {
+        ::Microsoft::Terminal::ActivityLog::Flush();
+    }
 
     void ConptyConnection::StartInboundListener()
     {

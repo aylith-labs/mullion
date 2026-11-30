@@ -173,7 +173,7 @@ namespace TerminalApp
         // screen still contains requireContains. It selects the tab and
         // focuses the pane inside the window, but never raises or activates
         // the window itself.
-        ControlPipeActionResult ControlPipeRunAction(UInt32 tabIndex, UInt32 paneId, String action, String requireContains);
+        ControlPipeActionResult ControlPipeRunAction(UInt32 tabIndex, UInt32 paneId, String action, String requireContains, String caller, String reason);
         // A request any client made of this process's pipe, after it was
         // answered. Every window gets every call: the badge is there to say the
         // pipe is being used at all, not which window it was used on.

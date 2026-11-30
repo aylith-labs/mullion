@@ -15,6 +15,41 @@ that turns recording on already lives.
 For each event: the time, the program, its **full command line**, its working directory, and
 what started it.
 
+It also records what happens to your tabs: every pane, tab and window that opens or closes,
+and **why**. A tab that vanished on its own has an answer: its process exited with code
+`0xc000013a` and `closeOnExit` closed the pane, or a key binding closed it, or a script asked
+the control pipe to.
+
+| Event | When | What it says |
+|---|---|---|
+| `paneOpen` | A terminal pane is created | Who asked: a key binding, the command palette, the new-tab button, the control pipe, a restored layout, the command line, a handed-off console |
+| `paneClose` | A pane's content is closed | The cause, the action that ran, the session, and whether its process was still connected |
+| `tabClose`, `tabMove` | A tab leaves the tab strip | Closed, or moved to another window |
+| `paneMove` | A pane moves to another window | Where it went |
+| `windowClose` | A window asks to close | The cause, and every session that goes with it |
+| `processExit` | The process a pane hosts ends | Its exit code, and whether the Terminal closed its console first |
+| `layoutRestore` | A window starts from the previous session's layout | Which saved layout, and how many tabs |
+| `appStart`, `appExit` | The Terminal process starts, and ends | The sessions still open when it ended |
+
+Each of these carries a `cause`, one word saying which path started it:
+
+| Cause | Meaning |
+|---|---|
+| `keybinding` | A key binding (the chord is in `detail`) |
+| `commandPalette`, `commandUi` | The command palette, or the suggestions or snippets UI |
+| `closeButton`, `middleClick`, `tabMenu` | The tab's X, a middle click on the tab, the tab's context menu |
+| `newTabButton`, `tabDrag` | The new-tab button or its menu; a tab dragged out to another window |
+| `controlPipe` | A control pipe `run-action`; `caller` and `reason` are the client's |
+| `closeOnExit` | The process ended and the profile's `closeOnExit` closed the pane |
+| `exitedPaneKey` | A key pressed in a pane whose process had already exited |
+| `windowClose`, `quit`, `slotPromotion` | The window's own close, the quit action, a build promotion |
+| `restore`, `commandline`, `startupActions`, `handoff`, `moveContent`, `startup` | Why a window's first panes opened |
+| `lastTabReplaced`, `paneContent`, `action`, `unknown` | A replacement tab, a non-terminal pane closing itself, an action dispatched from elsewhere, and a path nothing named |
+
+`action` names the action that ran, as `settings.json` spells it (`closePane`). The
+`sessionId` on a `paneOpen`, `paneClose` or `processExit` row is the same `WT_SESSION` its
+shell saw and the same id on its `profileLaunch` row, so one search finds a pane's whole life.
+
 > [!WARNING]
 > Command lines are recorded in full. An argument containing a password, a token or an API
 > key is written to that file in plain text. The log lives beside your settings, readable by

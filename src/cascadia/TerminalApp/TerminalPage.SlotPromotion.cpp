@@ -343,6 +343,7 @@ namespace winrt::TerminalApp::implementation
             // The helper is now waiting on our process id. Quitting takes the
             // normal path, so layouts persist exactly as they would on any
             // other quit and come back when the new build starts.
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"slotPromotion", .detail = L"apply now: quit so the promotion helper can swap the build" } };
             strong->RequestQuit();
         }
     }

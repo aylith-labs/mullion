@@ -27,6 +27,7 @@
     <ClInclude Include="inc\Utils.h" />
     <ClInclude Include="inc\WtExeUtils.h" />
     <ClInclude Include="inc\ActivityLog.h" />
+    <ClInclude Include="inc\ActivityLogFormat.h" />
   </ItemGroup>
   <!-- ========================= Cpp Files ======================== -->
   <ItemGroup>

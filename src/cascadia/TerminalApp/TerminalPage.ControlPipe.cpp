@@ -361,7 +361,7 @@ namespace winrt::TerminalApp::implementation
     // move, and closePane or sendInput aimed at the wrong pane is somebody
     // else's shell gone or typed into. Then the action has to parse, and must
     // not be one the pipe refuses (IsRefusedOverPipe, above).
-    TerminalApp::ControlPipeActionResult TerminalPage::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains)
+    TerminalApp::ControlPipeActionResult TerminalPage::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason)
     {
         TerminalApp::ControlPipeActionResult result{};
         result.Status = TerminalApp::ControlPipeStatus::NoSuchPane;
@@ -441,6 +441,13 @@ namespace winrt::TerminalApp::implementation
         // should be told it failed rather than that it was declined.
         try
         {
+            // Whatever this action closes or opens is recorded as the pipe's
+            // doing, with the client's own caller and reason: the same two
+            // strings as on the controlPipe row for this request.
+            ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"controlPipe",
+                                                                 .detail = fmt::format(FMT_COMPILE(L"run-action on pane {}.{}"), tabIndex, paneId),
+                                                                 .caller = std::wstring{ caller },
+                                                                 .reason = std::wstring{ reason } } };
             result.Handled = _actionDispatch->DoAction(parsed);
             result.Status = TerminalApp::ControlPipeStatus::Ok;
         }

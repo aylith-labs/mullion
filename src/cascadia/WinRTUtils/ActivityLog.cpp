@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "ActivityLog.h"
+#include "ActivityLogFormat.h"
 
 #include <til/throttled_func.h>
 
@@ -49,68 +50,6 @@ namespace Microsoft::Terminal::ActivityLog
         {
             static State s;
             return s;
-        }
-
-        // Escape for a JSON string. Control characters have to go somewhere, and
-        // a command line can legitimately contain quotes and backslashes -- which
-        // on Windows it almost always does.
-        void appendEscaped(std::string& out, std::string_view value)
-        {
-            for (const auto ch : value)
-            {
-                switch (ch)
-                {
-                case '"':
-                    out += "\\\"";
-                    break;
-                case '\\':
-                    out += "\\\\";
-                    break;
-                case '\n':
-                    out += "\\n";
-                    break;
-                case '\r':
-                    out += "\\r";
-                    break;
-                case '\t':
-                    out += "\\t";
-                    break;
-                default:
-                    if (static_cast<unsigned char>(ch) < 0x20)
-                    {
-                        // \u00XX. fmt rather than a stringstream: this runs on a
-                        // launch path and the rest of this codebase uses fmt.
-                        out += fmt::format("\\u{:04x}", static_cast<unsigned int>(static_cast<unsigned char>(ch)));
-                    }
-                    else
-                    {
-                        out += ch;
-                    }
-                    break;
-                }
-            }
-        }
-
-        void appendField(std::string& out, std::string_view name, std::wstring_view value)
-        {
-            if (value.empty())
-            {
-                return;
-            }
-            out += ",\"";
-            out += name;
-            out += "\":\"";
-            appendEscaped(out, til::u16u8(value));
-            out += '"';
-        }
-
-        void appendField(std::string& out, std::string_view name, uint32_t value)
-        {
-            if (value == 0)
-            {
-                return;
-            }
-            out += fmt::format(",\"{}\":{}", name, value);
         }
 
         std::string timestamp()
@@ -435,35 +374,7 @@ namespace Microsoft::Terminal::ActivityLog
             return;
         }
 
-        std::string line;
-        line.reserve(512);
-        line += "{\"ts\":\"";
-        line += timestamp();
-        line += "\",\"kind\":\"";
-        appendEscaped(line, til::u16u8(entry.kind));
-        line += '"';
-
-        appendField(line, "exe", entry.exe);
-        appendField(line, "commandLine", entry.commandLine);
-        appendField(line, "cwd", entry.cwd);
-        appendField(line, "pid", entry.pid);
-        appendField(line, "parentPid", entry.parentPid);
-        appendField(line, "parentExe", entry.parentExe);
-        appendField(line, "profileName", entry.profileName);
-        appendField(line, "profileGuid", entry.profileGuid);
-        appendField(line, "sessionId", entry.sessionId);
-        appendField(line, "reason", entry.reason);
-        appendField(line, "op", entry.op);
-        appendField(line, "target", entry.target);
-        appendField(line, "result", entry.result);
-        appendField(line, "outcome", entry.outcome);
-        appendField(line, "caller", entry.caller);
-        appendField(line, "ancestry", entry.ancestry);
-
-        // Which Terminal wrote this. With two slots registered and several
-        // windows open, "which process was this" is half the question.
-        line += fmt::format(",\"loggerPid\":{}", GetCurrentProcessId());
-        line += "}\n";
+        const auto line{ FormatLine(entry, timestamp(), GetCurrentProcessId()) };
 
         {
             std::lock_guard guard{ state().mutex };

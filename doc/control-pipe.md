@@ -399,6 +399,11 @@ filters and needles up to 256; an unparsed line's first 512 bytes. The log is go
 `activityLog` and `activityLogMaxKilobytes` settings like every other event - turning the activity
 log off stops recording pipe requests too.
 
+What a `run-action` does to tabs and panes is recorded as well: a pane, tab or window it closes, and
+a pane it opens, gets its own `paneClose`/`tabClose`/`windowClose`/`paneOpen` row with
+`cause: "controlPipe"`, the action's settings name in `action`, and this request's `caller` and
+`reason` copied onto it, so "who closed my tab" is answered on the close row itself.
+
 **The tab row** grows a small badge the first time a window sees a pipe request, and keeps it for
 the rest of that window's life. The number beside it counts requests since its list was last
 opened; the list holds the latest ten rows, newest first: the op, the pane and the result, the

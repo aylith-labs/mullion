@@ -6,6 +6,8 @@
 
 #include "AppLogic.h"
 
+#include <ActivityLog.h>
+
 #include <til/env.h>
 
 #include "TerminalWindow.g.cpp"
@@ -158,22 +160,45 @@ namespace winrt::TerminalApp::implementation
         //   instead.
         // * if we have commandline arguments, Pass commandline args into the
         //   TerminalPage.
+        // Each branch also says where its actions came from, so the activity
+        // log's paneOpen rows can tell a restored tab from one the user asked
+        // for. A restore gets a layoutRestore row of its own.
         if (_startupConnection)
         {
+            _root->SetStartupOrigin(L"handoff", {});
             _root->SetStartupConnection(std::move(_startupConnection));
         }
         else if (!_initialContentArgs.empty())
         {
+            _root->SetStartupOrigin(L"moveContent", L"tab or pane arriving from another window");
             _root->SetStartupActions(std::move(_initialContentArgs));
         }
         else if (const auto& layout = LoadPersistedLayout())
         {
             // layout will only ever be non-null if there were >0 tabs persisted in
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
-            _root->SetStartupActions(wil::to_vector(layout.TabLayout()));
+            const auto actions = wil::to_vector(layout.TabLayout());
+            const auto idx = LoadPersistedLayoutIdx().value_or(0);
+            const auto detail = fmt::format(FMT_COMPILE(L"persisted layout {}"), idx);
+            try
+            {
+                namespace AL = ::Microsoft::Terminal::ActivityLog;
+                AL::Record({
+                    .kind = AL::Kind::LayoutRestore,
+                    .reason = L"firstWindowPreference restores the previous session's windows",
+                    .cause = L"restore",
+                    .detail = fmt::format(FMT_COMPILE(L"{}, {} startup actions"), detail, actions.size()),
+                    .windowId = _WindowProperties ? std::optional<uint64_t>{ _WindowProperties->WindowId() } : std::nullopt,
+                    .tabCount = gsl::narrow_cast<uint32_t>(actions.size()),
+                });
+            }
+            CATCH_LOG();
+            _root->SetStartupOrigin(L"restore", detail);
+            _root->SetStartupActions(actions);
         }
         else if (_appArgs)
         {
+            _root->SetStartupOrigin(L"commandline", {});
             _root->SetStartupActions(_appArgs->ParsedArgs().GetStartupActions());
         }
 
@@ -203,6 +228,7 @@ namespace winrt::TerminalApp::implementation
             _initialContentArgs.empty() &&
             _gotSettingsStartupActions)
         {
+            _root->SetStartupOrigin(L"startupActions", L"the startupActions setting");
             _root->SetStartupActions(_settingsStartupArgs);
         }
 
@@ -1442,13 +1468,13 @@ namespace winrt::TerminalApp::implementation
         return _root->ControlPipeFocusPane(tabIndex, paneId);
     }
 
-    winrt::TerminalApp::ControlPipeActionResult TerminalWindow::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains)
+    winrt::TerminalApp::ControlPipeActionResult TerminalWindow::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason)
     {
         if (!_root)
         {
             return { winrt::TerminalApp::ControlPipeStatus::NoSuchPane, false };
         }
-        return _root->ControlPipeRunAction(tabIndex, paneId, std::move(action), std::move(requireContains));
+        return _root->ControlPipeRunAction(tabIndex, paneId, std::move(action), std::move(requireContains), std::move(caller), std::move(reason));
     }
 
     void TerminalWindow::ControlPipeCallRecorded(const winrt::TerminalApp::ControlPipeCall& call)

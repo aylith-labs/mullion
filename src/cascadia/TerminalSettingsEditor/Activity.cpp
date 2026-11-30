@@ -355,6 +355,31 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             appendLine(RS_fmt(L"Activity_HoverReason/Text", read.reason));
         }
+        // The tab and pane lifecycle rows: what did it, with which action, and
+        // the session that joins it to its profileLaunch and processExit.
+        if (!entry->_isGroup)
+        {
+            if (!read.cause.empty())
+            {
+                std::wstring why{ read.cause };
+                for (const auto* part : { &read.action, &read.detail })
+                {
+                    if (!part->empty())
+                    {
+                        why.append(L" · ").append(*part);
+                    }
+                }
+                appendLine(RS_fmt(L"Activity_HoverCause/Text", why));
+            }
+            if (!read.exitCode.empty())
+            {
+                appendLine(RS_fmt(L"Activity_HoverExitCode/Text", read.exitCode));
+            }
+            if (!read.sessionId.empty())
+            {
+                appendLine(RS_fmt(L"Activity_HoverSession/Text", read.sessionId));
+            }
+        }
         entry->_hoverSummary = winrt::hstring{ summary };
 
         return entry;

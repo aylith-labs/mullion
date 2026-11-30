@@ -490,6 +490,11 @@ namespace winrt::TerminalApp::implementation
     {
         winrt::com_ptr<TerminalPage> strong;
 
+        // Why this tab is closing, taken now: a confirmation dialog below
+        // suspends this coroutine, and the caller's scope is gone by the time
+        // it resumes. Re-established around tab.Close().
+        const auto cause{ ::TerminalApp::ActivityCause::Current() };
+
         if (const auto tabImpl{ _GetTabImpl(tab) }; tabImpl && _SettingsRefusesClose(tabImpl->GetRootPane()))
         {
             co_return;
@@ -540,7 +545,136 @@ namespace winrt::TerminalApp::implementation
             _SaveWorkspaceIfNeeded();
         }
 
+        ::TerminalApp::ActivityCause::Scope scope{ cause };
         tab.Close();
+    }
+
+    // A tab leaving the strip: tabClose, or tabMove when it is going to another
+    // window (ActivityCause's `moving`). Its panes each write their own
+    // paneClose as Shutdown closes them; this row ties them together.
+    void TerminalPage::_recordTabRemoved(const winrt::TerminalApp::Tab& tab, const uint32_t tabIndex) noexcept
+    try
+    {
+        namespace AL = ::Microsoft::Terminal::ActivityLog;
+        if (!AL::Enabled())
+        {
+            return;
+        }
+
+        const auto cause{ ::TerminalApp::ActivityCause::Current() };
+        AL::Entry entry;
+        entry.kind = cause.moving ? AL::Kind::TabMove : AL::Kind::TabClose;
+        if (_WindowProperties)
+        {
+            entry.windowId = _WindowProperties.WindowId();
+        }
+        entry.tabIndex = tabIndex;
+        entry.title = tab.Title();
+        if (const auto tabImpl{ _GetTabImpl(tab) })
+        {
+            // Zero panes when the tab's last pane closed first and took the
+            // tab with it: that pane's paneClose is the row just before.
+            uint32_t panes{ 0 };
+            entry.sessions = ::TerminalApp::ActivityRecord::SessionsOf(tabImpl->GetRootPane(), panes);
+            entry.paneCount = panes;
+        }
+        ::TerminalApp::ActivityRecord::ApplyCause(entry, cause);
+        AL::Record(entry);
+    }
+    CATCH_LOG()
+
+    // A terminal pane was just made: paneOpen, with whoever asked for it. The
+    // process itself starts later, when the control connects, and writes its
+    // own profileLaunch with the same sessionId.
+    void TerminalPage::_recordPaneOpened(const std::shared_ptr<Pane>& pane) noexcept
+    try
+    {
+        namespace AL = ::Microsoft::Terminal::ActivityLog;
+        if (!pane || !AL::Enabled())
+        {
+            return;
+        }
+
+        const auto cause{ ::TerminalApp::ActivityCause::Current() };
+        pane->WalkTree([&](const auto& p) {
+            if (const auto content = p->GetContent())
+            {
+                AL::Entry entry;
+                entry.kind = AL::Kind::PaneOpen;
+                if (_WindowProperties)
+                {
+                    entry.windowId = _WindowProperties.WindowId();
+                }
+                ::TerminalApp::ActivityRecord::DescribeContent(entry, content);
+                // Always "notConnected" this early, except for a pane moved
+                // in from another window, whose process is already running.
+                if (entry.connectionState == L"notConnected")
+                {
+                    entry.connectionState.clear();
+                }
+                ::TerminalApp::ActivityRecord::ApplyCause(entry, cause);
+                AL::Record(entry);
+            }
+        });
+    }
+    CATCH_LOG()
+
+    // Every request to close this window goes through here, so it is recorded
+    // with its cause: the tabs and sessions still in it go with the window.
+    // They get no paneClose rows of their own; `sessions` names them.
+    void TerminalPage::_raiseCloseWindowRequested(const std::wstring_view detail)
+    {
+        _recordWindowClose(detail);
+        CloseWindowRequested.raise(*this, nullptr);
+    }
+
+    void TerminalPage::_recordWindowClose(const std::wstring_view detail) noexcept
+    {
+        try
+        {
+            namespace AL = ::Microsoft::Terminal::ActivityLog;
+            if (AL::Enabled())
+            {
+                // Nothing more specific in scope means the window's own close:
+                // its X button, Alt+F4, the system menu.
+                const auto cause{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
+                                                                        ::TerminalApp::ActivityCause::Cause{ .cause = L"windowClose" } };
+                AL::Entry entry;
+                entry.kind = AL::Kind::WindowClose;
+                if (_WindowProperties)
+                {
+                    entry.windowId = _WindowProperties.WindowId();
+                    entry.title = _WindowProperties.WindowName();
+                }
+                entry.tabCount = _tabs.Size();
+                uint32_t panes{ 0 };
+                for (const auto& tab : _tabs)
+                {
+                    if (const auto tabImpl{ _GetTabImpl(tab) })
+                    {
+                        uint32_t tabPanes{ 0 };
+                        const auto sessions{ ::TerminalApp::ActivityRecord::SessionsOf(tabImpl->GetRootPane(), tabPanes) };
+                        panes += tabPanes;
+                        if (!sessions.empty())
+                        {
+                            if (!entry.sessions.empty())
+                            {
+                                entry.sessions += L',';
+                            }
+                            entry.sessions += sessions;
+                        }
+                    }
+                }
+                entry.paneCount = panes;
+                ::TerminalApp::ActivityRecord::ApplyCause(entry, cause);
+                if (!detail.empty())
+                {
+                    entry.detail = entry.detail.empty() ? std::wstring{ detail } : entry.detail + L"; " + std::wstring{ detail };
+                }
+                AL::Record(entry);
+            }
+        }
+        CATCH_LOG();
     }
 
     // Removes the tab (both TerminalControl and XAML).
@@ -566,6 +700,9 @@ namespace winrt::TerminalApp::implementation
         auto unsetRemoving = wil::scope_exit([&]() noexcept { _removing = false; });
 
         const auto focusedTabIndex{ _GetFocusedTabIndex() };
+
+        // Before Shutdown, while the panes still say what they were.
+        _recordTabRemoved(tab, tabIndex);
 
         // NOTE: Workspace persistence for named windows used to live here,
         // but by the time _RemoveTab runs the pane content may already be
@@ -607,6 +744,7 @@ namespace winrt::TerminalApp::implementation
                 // empty window would be worse than either alternative: there is
                 // no UI for a tabless Terminal, so it would sit there as a blank
                 // rectangle with no way back other than the command palette.
+                ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"lastTabReplaced", .detail = L"closeWindowOnLastTab is off" } };
                 LOG_IF_FAILED(_OpenNewTab(nullptr));
             }
             else
@@ -615,7 +753,7 @@ namespace winrt::TerminalApp::implementation
                 // if the user manually closed all tabs.
                 // Do this only if we are the last window; the monarch will notice
                 // we are missing and remove us that way otherwise.
-                CloseWindowRequested.raise(*this, nullptr);
+                _raiseCloseWindowRequested(L"its last tab closed");
             }
         }
         else if (focusedTabIndex.has_value() && focusedTabIndex.value() == gsl::narrow_cast<uint32_t>(tabIndex))
@@ -933,6 +1071,8 @@ namespace winrt::TerminalApp::implementation
     //   tab's Closed event.
     safe_void_coroutine TerminalPage::_CloseFocusedPane()
     {
+        // Taken before the confirmation can suspend us; see _HandleCloseTabRequested.
+        const auto cause{ ::TerminalApp::ActivityCause::Current() };
         if (const auto activeTab{ _GetFocusedTabImpl() })
         {
             _UnZoomIfNeeded();
@@ -964,6 +1104,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     if (const auto strong = weak.get())
                     {
+                        ::TerminalApp::ActivityCause::Scope scope{ cause };
                         _HandleClosePaneRequested(pane);
                     }
                 }
@@ -979,6 +1120,8 @@ namespace winrt::TerminalApp::implementation
     // - paneIds: collection of the IDs of the panes that are marked for removal.
     safe_void_coroutine TerminalPage::_ClosePanes(weak_ref<Tab> weakTab, std::vector<uint32_t> paneIds)
     {
+        const auto cause{ ::TerminalApp::ActivityCause::Current() };
+
         // Show a single aggregate confirmation for closing multiple panes.
         if (_settings.GlobalSettings().ConfirmOnClose() != ConfirmOnClose::Never)
         {
@@ -993,6 +1136,7 @@ namespace winrt::TerminalApp::implementation
                 co_return;
             }
         }
+        ::TerminalApp::ActivityCause::Scope scope{ cause };
         _CloseRemainingPanes(weakTab, std::move(paneIds));
     }
 
@@ -1015,9 +1159,12 @@ namespace winrt::TerminalApp::implementation
 
                 if (const auto pane{ strongTab->GetRootPane()->FindPane(id) })
                 {
-                    pane->ClosedByParent([ids{ std::move(paneIds) }, weakThis{ get_weak() }, weakTab]() {
+                    // The next pane closes from this callback, later, once the
+                    // parent has finished with this one; it carries the cause.
+                    pane->ClosedByParent([ids{ std::move(paneIds) }, weakThis{ get_weak() }, weakTab, cause{ ::TerminalApp::ActivityCause::Current() }]() {
                         if (auto strongThis{ weakThis.get() })
                         {
+                            ::TerminalApp::ActivityCause::Scope scope{ cause };
                             strongThis->_CloseRemainingPanes(weakTab, std::move(ids));
                         }
                     });
@@ -1055,6 +1202,8 @@ namespace winrt::TerminalApp::implementation
             co_return;
         }
 
+        const auto cause{ ::TerminalApp::ActivityCause::Current() };
+
         // Show a single aggregate confirmation instead of per-tab dialogs.
         const auto weak = get_weak();
         if (_settings.GlobalSettings().ConfirmOnClose() != ConfirmOnClose::Never)
@@ -1075,6 +1224,9 @@ namespace winrt::TerminalApp::implementation
             winrt::Windows::Foundation::IAsyncAction action{ nullptr };
             if (const auto strong = weak.get())
             {
+                // Scoped to the call only: _HandleCloseTabRequested takes the
+                // cause on entry, and the co_await below must not hold it.
+                ::TerminalApp::ActivityCause::Scope scope{ cause };
                 action = _HandleCloseTabRequested(tab, /*skipConfirmClose*/ true);
             }
 
@@ -1184,6 +1336,7 @@ namespace winrt::TerminalApp::implementation
         // `tab.Shutdown()` in `_RemoveTab()` sets the content to null = This checks if the tab is closed.
         if (tab.Content())
         {
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"middleClick" } };
             _HandleCloseTabRequested(tab);
         }
     }

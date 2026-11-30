@@ -37,6 +37,7 @@ namespace winrt::TerminalApp::implementation
         bool CanDragDrop() const noexcept;
         void ReloadSettings();
         void ReloadSettingsThrottled();
+        void FlushActivityLog();
         void NotifyRootInitialized();
 
         Microsoft::Terminal::Settings::Model::CascadiaSettings Settings() const noexcept;

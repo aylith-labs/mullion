@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "AppKeyBindings.h"
+#include "ActivityCause.h"
 
 #include "AppKeyBindings.g.cpp"
 
@@ -16,6 +17,9 @@ namespace winrt::TerminalApp::implementation
     {
         if (const auto cmd{ _actionMap.GetActionByKeyChord(kc) })
         {
+            // The path a key binding pressed inside a terminal pane takes.
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding",
+                                                         .detail = std::wstring{ winrt::Microsoft::Terminal::Settings::Model::KeyChordSerialization::ToString(kc) } } };
             return _dispatch.DoAction(cmd.ActionAndArgs());
         }
         return false;

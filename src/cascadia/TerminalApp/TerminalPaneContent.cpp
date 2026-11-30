@@ -7,6 +7,7 @@
 #include <mmsystem.h>
 
 #include "TerminalSettingsCache.h"
+#include "ActivityCause.h"
 #include "../../types/inc/utils.hpp"
 
 #include "BellEventArgs.g.cpp"
@@ -254,6 +255,20 @@ namespace winrt::TerminalApp::implementation
                 // See GH #13325 for discussion.
                 (mode == CloseOnExitMode::Automatic && _isDefTermSession))
             {
+                // The pane is closing because its process ended. The
+                // processExit row just before this one (same sessionId) has
+                // the exit code; this says which rule acted on it.
+                const auto modeName = mode == CloseOnExitMode::Always    ? L"always" :
+                                      mode == CloseOnExitMode::Graceful  ? L"graceful" :
+                                      mode == CloseOnExitMode::Automatic ? L"automatic" :
+                                                                           L"never";
+                ::TerminalApp::ActivityCause::Scope scope{ {
+                    .cause = L"closeOnExit",
+                    .detail = fmt::format(FMT_COMPILE(L"closeOnExit {}, connection {}{}"),
+                                          modeName,
+                                          newConnectionState == ConnectionState::Failed ? L"failed" : L"closed",
+                                          _isDefTermSession ? L", handed-off console" : L""),
+                } };
                 CloseRequested.raise(nullptr, nullptr);
             }
         }
@@ -310,6 +325,10 @@ namespace winrt::TerminalApp::implementation
     void TerminalPaneContent::_closeTerminalRequestedHandler(const winrt::Windows::Foundation::IInspectable& /*sender*/,
                                                              const winrt::Windows::Foundation::IInspectable& /*args*/)
     {
+        // The control asks for this when a key is pressed in a pane whose
+        // process has already exited ("You can now close this terminal with
+        // Ctrl+D"), so the user closed it, but not with a key binding.
+        ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"exitedPaneKey" } };
         CloseRequested.raise(nullptr, nullptr);
     }
 

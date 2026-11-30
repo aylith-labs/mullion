@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "Pane.h"
+#include "ActivityRecord.h"
 
 using namespace winrt::Windows::Foundation;
 using namespace winrt::Windows::Graphics::Display;
@@ -1088,6 +1089,9 @@ void Pane::_ContentLostFocusHandler(const winrt::Windows::Foundation::IInspectab
 // - <none>
 void Pane::Close()
 {
+    // The two places a pane's content is closed for good are here and
+    // Shutdown(); each records why (ActivityCause.h) before the content goes.
+    ::TerminalApp::ActivityRecord::PaneClosing(_content, _id);
     _setPaneContent(nullptr);
     // Fire our Closed event to tell our parent that we should be removed.
     Closed.raise(nullptr, nullptr);
@@ -1100,6 +1104,7 @@ void Pane::Shutdown()
 {
     if (_IsLeaf())
     {
+        ::TerminalApp::ActivityRecord::PaneClosing(_content, _id);
         _setPaneContent(nullptr);
     }
     else
@@ -1851,7 +1856,17 @@ void Pane::_setPaneContent(IPaneContent content)
     if (content)
     {
         _content = std::move(content);
-        _closeRequestedRevoker = _content.CloseRequested(winrt::auto_revoke, [this](auto&&, auto&&) { Close(); });
+        _closeRequestedRevoker = _content.CloseRequested(winrt::auto_revoke, [this](auto&&, auto&&) {
+            // The content asked to close. A terminal says why itself
+            // (closeOnExit, a key on an exited pane); anything else is a pane
+            // closing itself from its own UI: settings, markdown, snippets.
+            std::optional<::TerminalApp::ActivityCause::Scope> scope;
+            if (!::TerminalApp::ActivityCause::Any())
+            {
+                scope.emplace(::TerminalApp::ActivityCause::Cause{ .cause = L"paneContent" });
+            }
+            Close();
+        });
 
         // GH#4717: keep the pane's own title header in step with the content.
         // Capture the WinRT objects rather than `this`: the Pane can be closed and

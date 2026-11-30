@@ -35,6 +35,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -61,6 +62,35 @@ namespace Microsoft::Terminal::ActivityLog
         // process fields name the CLIENT that asked, and commandLine says what it
         // asked for -- for send-input, the text it typed into a pane.
         inline constexpr std::wstring_view ControlPipe{ L"controlPipe" };
+
+        // The tab and pane lifecycle. A profileLaunch row says a process
+        // started; these say what happened to the pane around it, so "where did
+        // my tab go" has an answer. Every one carries `cause`: the path that
+        // started it (a key, the tab's close button, the control pipe,
+        // closeOnExit, a restored layout...), and `action` when an action ran.
+        //
+        // A terminal pane was created. Joined to its profileLaunch (or handoff)
+        // by sessionId; this row is the one that says who asked for it.
+        inline constexpr std::wstring_view PaneOpen{ L"paneOpen" };
+        // A pane's content was closed: its connection is torn down with it.
+        inline constexpr std::wstring_view PaneClose{ L"paneClose" };
+        // A tab was removed because it closed. Its panes each get a paneClose.
+        inline constexpr std::wstring_view TabClose{ L"tabClose" };
+        // A tab or pane left this window for another one. Nothing was closed:
+        // the content lives on in the target window.
+        inline constexpr std::wstring_view TabMove{ L"tabMove" };
+        inline constexpr std::wstring_view PaneMove{ L"paneMove" };
+        // A window asked to be closed, and why.
+        inline constexpr std::wstring_view WindowClose{ L"windowClose" };
+        // The process a pane hosts ended, with its exit code. Written from the
+        // connection, so it is there whether or not the pane then closed.
+        inline constexpr std::wstring_view ProcessExit{ L"processExit" };
+        // A window is starting from a persisted layout. The paneOpen rows that
+        // follow it say cause "restore".
+        inline constexpr std::wstring_view LayoutRestore{ L"layoutRestore" };
+        // The Terminal process started, and is about to exit.
+        inline constexpr std::wstring_view AppStart{ L"appStart" };
+        inline constexpr std::wstring_view AppExit{ L"appExit" };
     }
 
     // One record. Every field is optional: fill in what the call site actually
@@ -100,7 +130,47 @@ namespace Microsoft::Terminal::ActivityLog
         std::wstring outcome;
         std::wstring caller;
         std::wstring ancestry;
+
+        // The lifecycle kinds (paneOpen ... appExit). Declared after every
+        // field above so existing designated initializers keep compiling, and
+        // written after them in the line so an existing reader sees the same
+        // prefix it always did.
+        //
+        // `cause` is what started it, as a short stable word: "keybinding",
+        // "commandPalette", "closeButton", "middleClick", "tabMenu",
+        // "controlPipe", "closeOnExit", "exitedPaneKey", "windowClose",
+        // "quit", "restore", "commandline", "handoff", "startupActions",
+        // "moveContent", "action" (an action nothing more specific claimed),
+        // or "unknown". On a controlPipe cause, `caller` and `reason` above
+        // are the client's, as on the controlPipe row for the same request.
+        std::wstring cause;
+        // The action that ran, as settings.json names it: "closePane".
+        std::wstring action;
+        // Free text the cause needs: the key chord, closeOnExit's mode and the
+        // connection's end state, "last tab in the window".
+        std::wstring detail;
+        // Written as a number even when it is 0: 0 is an answer here.
+        std::optional<uint32_t> exitCode;
+        std::optional<uint64_t> windowId;
+        std::optional<uint32_t> tabIndex;
+        std::optional<uint32_t> paneId;
+        std::optional<uint32_t> paneCount;
+        std::optional<uint32_t> tabCount;
+        std::wstring title;
+        // For a tab or a window: every terminal session closed with it,
+        // comma-separated, so each one's paneClose and profileLaunch can be
+        // found.
+        std::wstring sessions;
+        // paneClose: the connection's state as the pane went ("connected",
+        // "closed", "failed"), and what the pane held ("terminal",
+        // "settings", ...).
+        std::wstring connectionState;
+        std::wstring content;
     };
+
+    // FormatLine, the JSON line Record() writes for an entry, is in
+    // ActivityLogFormat.h: header-only so a unit test can check the shape the
+    // file promises without linking this library, a disk or a clock.
 
     // Queue a record. Cheap, non-throwing, and safe from any thread. Does no
     // disk I/O on the calling thread. A no-op when logging is disabled.

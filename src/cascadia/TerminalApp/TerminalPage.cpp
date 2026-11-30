@@ -1776,6 +1776,10 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_OnDispatchCommandRequested(const IInspectable& sender, const Microsoft::Terminal::Settings::Model::Command& command)
     {
         const auto& actionAndArgs = command.ActionAndArgs();
+        // Three things raise this: the command palette, the suggestions
+        // control and the snippets pane. The palette passes itself.
+        ::TerminalApp::ActivityCause::Scope scope{ { .cause = sender.try_as<winrt::TerminalApp::CommandPalette>() ? L"commandPalette" : L"commandUi",
+                                                     .detail = std::wstring{ command.Name() } } };
         _actionDispatch->DoAction(sender, actionAndArgs);
     }
 
@@ -1790,6 +1794,7 @@ namespace winrt::TerminalApp::implementation
     {
         ExecuteCommandlineArgs args{ commandLine };
         ActionAndArgs actionAndArgs{ ShortcutAction::ExecuteCommandline, args };
+        ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"commandPalette", .detail = std::wstring{ commandLine } } };
         _actionDispatch->DoAction(actionAndArgs);
     }
 
@@ -1818,6 +1823,12 @@ namespace winrt::TerminalApp::implementation
         if (_startupState == StartupState::NotInitialized)
         {
             _startupState = StartupState::InStartup;
+
+            // What the first panes are opened for: a restored layout, the
+            // command line, the startupActions setting, a moved tab. Both
+            // calls below take it on entry, before they can suspend.
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = _startupOrigin.empty() ? std::wstring{ L"startup" } : _startupOrigin,
+                                                         .detail = _startupOriginDetail } };
 
             if (_startupConnection)
             {
@@ -1849,6 +1860,12 @@ namespace winrt::TerminalApp::implementation
     safe_void_coroutine TerminalPage::ProcessStartupActions(std::vector<ActionAndArgs> actions, const winrt::hstring cwd, const winrt::hstring env)
     {
         const auto strong = get_strong();
+
+        // Why these actions are running, taken before the first suspension and
+        // put back around each one. Nothing in scope is `wt` arriving from
+        // another process.
+        const auto origin{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
+                                                                 ::TerminalApp::ActivityCause::Cause{ .cause = L"commandline" } };
 
         // If the caller provided a CWD, "switch" to that directory, then switch
         // back once we're done.
@@ -1894,7 +1911,10 @@ namespace winrt::TerminalApp::implementation
                 co_await wil::resume_foreground(Dispatcher(), CoreDispatcherPriority::Low);
             }
 
-            _actionDispatch->DoAction(actions[i]);
+            {
+                ::TerminalApp::ActivityCause::Scope scope{ origin };
+                _actionDispatch->DoAction(actions[i]);
+            }
             suspend = true;
         }
 
@@ -1913,6 +1933,8 @@ namespace winrt::TerminalApp::implementation
     safe_void_coroutine TerminalPage::CreateTabFromConnection(ITerminalConnection connection)
     {
         const auto strong = get_strong();
+        const auto origin{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
+                                                                 ::TerminalApp::ActivityCause::Cause{ .cause = L"handoff" } };
 
         // This is the exact same logic as in ProcessStartupActions.
         if (_tabs.Size() > 0)
@@ -1935,6 +1957,9 @@ namespace winrt::TerminalApp::implementation
         // recipe for disaster. We won't ever open up a tab in this window.
         newTerminalArgs.Elevate(false);
 
+        // A console client Windows handed us (default terminal), or a
+        // connection carried over from another window's startup.
+        ::TerminalApp::ActivityCause::Scope scope{ origin };
         const auto newPane = _MakePane(newTerminalArgs, nullptr, std::move(connection));
         newPane->WalkTree([](const auto& pane) {
             pane->FinalizeConfigurationGivenDefault();
@@ -1969,7 +1994,8 @@ namespace winrt::TerminalApp::implementation
         // have a tab yet, but will once we're initialized.
         if (_tabs.Size() == 0)
         {
-            CloseWindowRequested.raise(*this, nullptr);
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"startup" } };
+            _raiseCloseWindowRequested(L"no tab was opened at startup (an elevated profile relaunched elsewhere, or nothing to restore)");
             co_return;
         }
         else
@@ -2570,6 +2596,10 @@ namespace winrt::TerminalApp::implementation
 
     void TerminalPage::_OpenNewTerminalViaDropdown(const NewTerminalArgs newTerminalArgs)
     {
+        // The new-tab button, a profile in its dropdown, or a folder dropped
+        // on it: every caller of this is that button.
+        ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"newTabButton" } };
+
         // if alt is pressed, open a pane
         const auto window = CoreWindow::GetForCurrentThread();
         const auto rAltState = window.GetKeyState(VirtualKey::RightMenu);
@@ -2979,20 +3009,26 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
-        const auto cmd = actionMap.GetActionByKeyChord({
+        const KeyChord keyChord{
             modifiers.IsCtrlPressed(),
             modifiers.IsAltPressed(),
             modifiers.IsShiftPressed(),
             modifiers.IsWinPressed(),
             vkey,
             scanCode,
-        });
+        };
+        const auto cmd = actionMap.GetActionByKeyChord(keyChord);
         if (!cmd)
         {
             return;
         }
 
-        if (!_actionDispatch->DoAction(cmd.ActionAndArgs()))
+        bool handled{ false };
+        {
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = std::wstring{ KeyChordSerialization::ToString(keyChord) } } };
+            handled = _actionDispatch->DoAction(cmd.ActionAndArgs());
+        }
+        if (!handled)
         {
             return;
         }
@@ -3031,6 +3067,7 @@ namespace winrt::TerminalApp::implementation
                         scanCode,
                     }))
                 {
+                    ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = L"Alt+Space" } };
                     return _actionDispatch->DoAction(cmd.ActionAndArgs());
                 }
             }
@@ -3438,6 +3475,11 @@ namespace winrt::TerminalApp::implementation
     //   signal that we want to close everything.
     safe_void_coroutine TerminalPage::RequestQuit()
     {
+        // Taken before the dialog can suspend us: the quit action, the slot
+        // promotion helper, or the control pipe.
+        const auto cause{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
+                                                                ::TerminalApp::ActivityCause::Cause{ .cause = L"quit" } };
+
         const auto setting = _settings.GlobalSettings().ConfirmOnClose();
 
         // Automatic already means "don't warn when there's nothing extra to
@@ -3486,6 +3528,13 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        // Quitting closes every window at once, without each one asking to
+        // close, so this is the windowClose row for all of them; the appExit
+        // row that follows lists every session that went with them.
+        {
+            ::TerminalApp::ActivityCause::Scope scope{ cause };
+            _recordWindowClose(L"quit: every window closes");
+        }
         QuitRequested.raise(nullptr, nullptr);
     }
 
@@ -3673,6 +3722,12 @@ namespace winrt::TerminalApp::implementation
     //   warn for the current window state, show a warning dialog.
     safe_void_coroutine TerminalPage::CloseWindow()
     {
+        // Taken before the dialog can suspend us. Nothing in scope means the
+        // window's own close (X, Alt+F4, the system menu); the closeWindow
+        // action and the pipe arrive with their own.
+        const auto cause{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
+                                                                ::TerminalApp::ActivityCause::Cause{ .cause = L"windowClose" } };
+
         if (_ShouldWarnOnClose() &&
             !_displayingCloseDialog)
         {
@@ -3701,7 +3756,8 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
-        CloseWindowRequested.raise(*this, nullptr);
+        ::TerminalApp::ActivityCause::Scope scope{ cause };
+        _raiseCloseWindowRequested({});
     }
 
     std::vector<IPaneContent> TerminalPage::Panes() const
@@ -3786,6 +3842,26 @@ namespace winrt::TerminalApp::implementation
             {
                 if (const auto pane{ tabImpl->GetActivePane() })
                 {
+                    // Leaving, not closing: the pane's control carries on in
+                    // the other window, so no paneClose, and a tab this empties
+                    // is recorded as a tabMove.
+                    ::TerminalApp::ActivityCause::Scope scope{ { .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
+                    try
+                    {
+                        namespace AL = ::Microsoft::Terminal::ActivityLog;
+                        if (AL::Enabled())
+                        {
+                            AL::Entry entry;
+                            entry.kind = AL::Kind::PaneMove;
+                            entry.windowId = _WindowProperties.WindowId();
+                            entry.paneId = pane->Id();
+                            ::TerminalApp::ActivityRecord::DescribeContent(entry, pane->GetContent());
+                            ::TerminalApp::ActivityRecord::ApplyCause(entry, ::TerminalApp::ActivityCause::Current());
+                            AL::Record(entry);
+                        }
+                    }
+                    CATCH_LOG();
+
                     auto startupActions = pane->BuildStartupActions(0, 1, BuildStartupKind::MovePane);
                     _DetachPaneFromWindow(pane);
                     _MoveContent(std::move(startupActions.args), windowId, tabIdx);
@@ -3925,6 +4001,9 @@ namespace winrt::TerminalApp::implementation
 
             if (tab)
             {
+                // _RemoveTab records this as a tabMove, and Shutdown's
+                // paneClose rows are skipped: the controls live on over there.
+                ::TerminalApp::ActivityCause::Scope scope{ { .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
                 auto startupActions = tab->BuildStartupActions(BuildStartupKind::Content);
                 _DetachTabFromWindow(tab);
                 _MoveContent(std::move(startupActions), windowId, 0);
@@ -5223,6 +5302,9 @@ namespace winrt::TerminalApp::implementation
         const auto tabViewItem = eventArgs.Tab();
         if (auto tab{ _GetTabByTabViewItem(tabViewItem) })
         {
+            // The TabView raises this for the tab's X button, and for
+            // Ctrl+F4 when no key binding took it first.
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"closeButton" } };
             _HandleCloseTabRequested(tab);
         }
     }
@@ -5304,7 +5386,9 @@ namespace winrt::TerminalApp::implementation
             const auto& profile = _settings.GetProfileForArgs(newTerminalArgs);
             const auto control = _AttachControlToContent(newTerminalArgs.ContentId());
             auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
-            return std::make_shared<Pane>(paneContent);
+            auto movedPane = std::make_shared<Pane>(paneContent);
+            _recordPaneOpened(movedPane);
+            return movedPane;
         }
 
         Settings::TerminalSettingsCreateResult controlSettings{ nullptr };
@@ -5444,6 +5528,7 @@ namespace winrt::TerminalApp::implementation
             original->SetActive();
         }
 
+        _recordPaneOpened(resultPane);
         return resultPane;
     }
 
@@ -5833,6 +5918,12 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::SetStartupActions(std::vector<ActionAndArgs> actions)
     {
         _startupActions = std::move(actions);
+    }
+
+    void TerminalPage::SetStartupOrigin(std::wstring origin, std::wstring detail)
+    {
+        _startupOrigin = std::move(origin);
+        _startupOriginDetail = std::move(detail);
     }
 
     void TerminalPage::SetStartupConnection(ITerminalConnection connection)
@@ -8300,6 +8391,8 @@ namespace winrt::TerminalApp::implementation
                                                const uint32_t tabIndex,
                                                std::optional<winrt::Windows::Foundation::Point> dragPoint)
     {
+        // "-1" is a new window torn out by the drag.
+        ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"tabDrag", .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
         auto startupActions = _stashed.draggedTab->BuildStartupActions(BuildStartupKind::Content);
         _DetachTabFromWindow(_stashed.draggedTab);
 

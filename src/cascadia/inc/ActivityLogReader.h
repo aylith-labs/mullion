@@ -53,6 +53,17 @@ namespace Microsoft::Terminal::ActivityLog
         std::wstring caller;
         std::wstring ancestry;
 
+        // The pane, tab and window lifecycle (paneOpen ... appExit): which
+        // session, what caused it, which action, and how a process ended.
+        // sessionId is on profileLaunch rows too, and is what joins them.
+        std::wstring sessionId;
+        std::wstring cause;
+        std::wstring action;
+        std::wstring detail;
+        std::wstring exitCode;
+        std::wstring title;
+        std::wstring sessions;
+
         // Every field above, lowercased and joined, so a filter box is a single
         // substring test rather than the reader having to remember which field
         // a half-remembered fragment was in.
@@ -107,6 +118,13 @@ namespace Microsoft::Terminal::ActivityLog
         out.outcome = details::StringField(obj, L"outcome");
         out.caller = details::StringField(obj, L"caller");
         out.ancestry = details::StringField(obj, L"ancestry");
+        out.sessionId = details::StringField(obj, L"sessionId");
+        out.cause = details::StringField(obj, L"cause");
+        out.action = details::StringField(obj, L"action");
+        out.detail = details::StringField(obj, L"detail");
+        out.exitCode = details::StringField(obj, L"exitCode");
+        out.title = details::StringField(obj, L"title");
+        out.sessions = details::StringField(obj, L"sessions");
 
         // Pipe records written before clients had to give a reason kept the
         // outcome in `reason`. Read them as what they are, so an old "ok, 2
@@ -123,7 +141,7 @@ namespace Microsoft::Terminal::ActivityLog
         out.exeName = slash == std::wstring::npos ? out.exe : out.exe.substr(slash + 1);
 
         out.searchText.clear();
-        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry })
+        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
         {
             out.searchText.append(*part);
             out.searchText.push_back(L' ');

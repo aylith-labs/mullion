@@ -484,6 +484,11 @@ namespace winrt::TerminalApp::implementation
         SettingsChanged.raise(*this, *ev);
     }
 
+    void AppLogic::FlushActivityLog()
+    {
+        ::Microsoft::Terminal::ActivityLog::Flush();
+    }
+
     void AppLogic::ReloadSettingsThrottled()
     {
         _reloadSettings->Run();

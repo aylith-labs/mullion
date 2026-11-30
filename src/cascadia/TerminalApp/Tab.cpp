@@ -7,6 +7,7 @@
 #include "SettingsPaneContent.h"
 #include "Tab.g.cpp"
 #include "Utils.h"
+#include "ActivityCause.h"
 #include "../../types/inc/ColorFix.hpp"
 
 #include <ThrottledFunc.h>
@@ -1695,6 +1696,7 @@ namespace winrt::TerminalApp::implementation
             _moveToNewWindowMenuItem.Click([weakThis](auto&&, auto&&) {
                 if (auto tab{ weakThis.get() })
                 {
+                    ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Move tab to new window" } };
                     MoveTabArgs args{ L"new", MoveTabDirection::Forward };
                     ActionAndArgs actionAndArgs{ ShortcutAction::MoveTab, args };
                     tab->_dispatch.DoAction(*tab, actionAndArgs);
@@ -1758,6 +1760,7 @@ namespace winrt::TerminalApp::implementation
         _closeTabsAfterMenuItem.Click([weakThis](auto&&, auto&&) {
             if (auto tab{ weakThis.get() })
             {
+                ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Close tabs to the right" } };
                 CloseTabsAfterArgs args{ tab->_TabViewIndex };
                 ActionAndArgs closeTabsAfter{ ShortcutAction::CloseTabsAfter, args };
                 tab->_dispatch.DoAction(*tab, closeTabsAfter);
@@ -1773,6 +1776,7 @@ namespace winrt::TerminalApp::implementation
         _closeOtherTabsMenuItem.Click([weakThis](auto&&, auto&&) {
             if (auto tab{ weakThis.get() })
             {
+                ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Close other tabs" } };
                 CloseOtherTabsArgs args{ tab->_TabViewIndex };
                 ActionAndArgs closeOtherTabs{ ShortcutAction::CloseOtherTabs, args };
                 tab->_dispatch.DoAction(*tab, closeOtherTabs);
@@ -1793,6 +1797,7 @@ namespace winrt::TerminalApp::implementation
         closeTabMenuItem.Click([weakThis](auto&&, auto&&) {
             if (auto tab{ weakThis.get() })
             {
+                ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Close tab" } };
                 tab->CloseRequested.raise(nullptr, nullptr);
             }
         });
@@ -2868,18 +2873,22 @@ namespace winrt::TerminalApp::implementation
     void Tab::_duplicateTabClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
                                    const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
     {
+        ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Duplicate tab" } };
         ActionAndArgs actionAndArgs{ ShortcutAction::DuplicateTab, nullptr };
         _dispatch.DoAction(*this, actionAndArgs);
     }
     void Tab::_splitTabClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
                                const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
     {
+        ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Split tab" } };
         ActionAndArgs actionAndArgs{ ShortcutAction::SplitPane, SplitPaneArgs{ SplitType::Duplicate } };
         _dispatch.DoAction(*this, actionAndArgs);
     }
     void Tab::_closePaneClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,
                                 const winrt::Windows::UI::Xaml::RoutedEventArgs& /* args */)
     {
+        // Straight to the pane, with no confirmation and no action dispatch.
+        ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"tabMenu", .detail = L"Close pane" } };
         ClosePane();
     }
     void Tab::_exportTextClicked(const winrt::Windows::Foundation::IInspectable& /* sender */,

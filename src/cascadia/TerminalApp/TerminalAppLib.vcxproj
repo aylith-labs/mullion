@@ -97,6 +97,8 @@
     <ClInclude Include="JumplistIconCache.h" />
     <ClInclude Include="LanguageProfileNotifier.h" />
     <ClInclude Include="PaneSessionCapture.h" />
+    <ClInclude Include="ActivityCause.h" />
+    <ClInclude Include="ActivityRecord.h" />
     <ClInclude Include="ProcessCapture.h" />
     <ClInclude Include="ProbeGate.h" />
     <ClInclude Include="HyperlinkPreviewService.h" />
@@ -245,6 +247,7 @@
       <SubType>Code</SubType>
     </ClCompile>
     <ClCompile Include="PaneSessionCapture.cpp" />
+    <ClCompile Include="ActivityRecord.cpp" />
     <ClCompile Include="ProcessCapture.cpp" />
     <ClCompile Include="HyperlinkPreviewService.cpp" />
     <ClCompile Include="FilePreviewService.cpp" />

@@ -95,6 +95,8 @@ private:
     void _setupSessionPersistence(bool enabled);
     void _persistState(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
     void _finalizeSessionPersistence() const;
+    void _flushActivityLog() const;
+    void _recordAppExit() const;
     void _persistBuffers() const;
     int64_t _bufferBytesOnDisk(const std::filesystem::path& settingsDirectory, std::wstring_view filenamePrefix) const;
     void _recordPersistCost(uint32_t panes, int64_t bytes, int64_t elapsedMicros) const;
@@ -113,6 +115,8 @@ private:
     HMENU _currentWindowMenu = nullptr;
     bool _notificationIconShown = false;
     bool _skipPersistence = false;
+    // Why the message loop is ending, when something knew; the appExit row.
+    std::wstring _exitReason;
     bool _needsPersistenceCleanup = false;
     SafeDispatcherTimer _persistStateTimer;
     SafeDispatcherTimer _handoffTimeoutTimer;

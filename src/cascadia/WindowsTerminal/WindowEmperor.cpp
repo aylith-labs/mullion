@@ -686,7 +686,9 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
         const auto result = target->Logic().ControlPipeRunAction(address.tab,
                                                                  address.pane,
                                                                  winrt::hstring{ request.action },
-                                                                 winrt::hstring{ request.requireContains });
+                                                                 winrt::hstring{ request.requireContains },
+                                                                 winrt::hstring{ request.caller },
+                                                                 winrt::hstring{ request.reason });
         switch (result.Status)
         {
         case winrt::TerminalApp::ControlPipeStatus::Ok:
@@ -957,6 +959,22 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         // Restore persisted windows.
         const auto state = ApplicationState::SharedInstance();
         const auto layouts = state.PersistedWindowLayouts();
+
+        // The process starting, before any window: every paneOpen and
+        // layoutRestore row after this one belongs to this run (loggerPid).
+        try
+        {
+            namespace AL = ::Microsoft::Terminal::ActivityLog;
+            const auto restoring = layouts ? layouts.Size() : 0u;
+            AL::Record({
+                .kind = AL::Kind::AppStart,
+                .exe = wil::GetModuleFileNameW<std::wstring>(nullptr),
+                .commandLine = GetCommandLineW(),
+                .pid = GetCurrentProcessId(),
+                .detail = restoring ? fmt::format(FMT_COMPILE(L"restoring {} persisted window(s)"), restoring) : std::wstring{},
+            });
+        }
+        CATCH_LOG();
         if (layouts && layouts.Size() > 0)
         {
             _needsPersistenceCleanup = true;
@@ -1089,7 +1107,10 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         DispatchMessageW(&msg);
     }
 
+    _recordAppExit();
     _finalizeSessionPersistence();
+    // TerminateProcess below drops whatever is still queued, in every module.
+    _flushActivityLog();
 
     if (_notificationIconShown)
     {
@@ -1743,6 +1764,7 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             RegisterApplicationRestart(nullptr, RESTART_NO_CRASH | RESTART_NO_HANG);
             return TRUE;
         case WM_ENDSESSION:
+            _exitReason = L"Windows is shutting down or signing out (WM_ENDSESSION)";
             _finalizeSessionPersistence();
             _skipPersistence = true;
             PostQuitMessage(0);
@@ -1843,10 +1865,77 @@ void WindowEmperor::_persistState(const ApplicationState& state) const
     // Ensure to write the state.json
     state.Flush();
 
-    // The activity log batches on a one-second timer, so the last launch before
+    // The activity log batches on a short timer, so the last launch before
     // a close -- often the interesting one -- would otherwise be dropped when
     // the timer is torn down with records still queued.
+    _flushActivityLog();
+}
+
+// Each module links its own copy of the activity log's queue (ActivityLog.h,
+// on Configure), so flushing this one alone left TerminalApp's pane and tab
+// rows and TerminalConnection's launch and exit rows to die with the process.
+void WindowEmperor::_flushActivityLog() const
+{
+    try
+    {
+        _app.Logic().FlushActivityLog();
+    }
+    CATCH_LOG();
+    try
+    {
+        winrt::Microsoft::Terminal::TerminalConnection::ConptyConnection::FlushActivityLog();
+    }
+    CATCH_LOG();
     ::Microsoft::Terminal::ActivityLog::Flush();
+}
+
+// The process is leaving its message loop. Every window still open goes with
+// it, without each closing on its own, so this row names every terminal
+// session that ends here -- a quit, the last window closing, Windows ending
+// the session, or nothing left to do after a handoff.
+void WindowEmperor::_recordAppExit() const
+{
+    try
+    {
+        namespace AL = ::Microsoft::Terminal::ActivityLog;
+        if (!AL::Enabled())
+        {
+            return;
+        }
+
+        AL::Entry entry;
+        entry.kind = AL::Kind::AppExit;
+        entry.pid = GetCurrentProcessId();
+        // _windowCount, not _windows: with a persisted layout the last window
+        // is kept in _windows after it closes, so that it can be saved.
+        entry.reason = !_exitReason.empty() ? _exitReason :
+                       _windowCount <= 0    ? std::wstring{ L"the last window closed" } :
+                                              std::wstring{ L"quit: every window closes at once" };
+        uint32_t panes{ 0 };
+        for (const auto& host : _windows)
+        {
+            try
+            {
+                for (const auto& pane : host->Logic().ControlPipeListPanes({}))
+                {
+                    panes++;
+                    if (pane.SessionId != winrt::guid{})
+                    {
+                        if (!entry.sessions.empty())
+                        {
+                            entry.sessions += L',';
+                        }
+                        entry.sessions += ::Microsoft::Console::Utils::GuidToString(pane.SessionId);
+                    }
+                }
+            }
+            CATCH_LOG();
+        }
+        entry.paneCount = panes;
+        entry.detail = fmt::format(FMT_COMPILE(L"{} window(s) still open"), _windows.size());
+        AL::Record(entry);
+    }
+    CATCH_LOG();
 }
 
 // The periodic half of buffer persistence. Upstream only ever writes buffers

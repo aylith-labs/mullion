@@ -34,6 +34,7 @@
     <ClCompile Include="LanguageProfileNotifier.cpp" />
     <ClCompile Include="TerminalSettingsCache.cpp" />
     <ClCompile Include="PaneSessionCapture.cpp" />
+    <ClCompile Include="ActivityRecord.cpp" />
     <ClCompile Include="ProcessCapture.cpp" />
     <ClCompile Include="HyperlinkPreviewService.cpp" />
   </ItemGroup>
@@ -66,6 +67,8 @@
     <ClInclude Include="WindowsPackageManagerFactory.h" />
     <ClInclude Include="TerminalSettingsCache.h" />
     <ClInclude Include="PaneSessionCapture.h" />
+    <ClInclude Include="ActivityCause.h" />
+    <ClInclude Include="ActivityRecord.h" />
     <ClInclude Include="ProcessCapture.h" />
     <ClInclude Include="HyperlinkPreviewService.h" />
   </ItemGroup>

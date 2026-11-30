@@ -1253,6 +1253,18 @@
     <value>Reason: {0}</value>
     <comment>Line in the hover popover giving what Terminal recorded about why this happened. {0} is a short phrase such as "split pane".</comment>
   </data>
+  <data name="Activity_HoverCause.Text" xml:space="preserve">
+    <value>Cause: {0}</value>
+    <comment>Line in the hover popover saying what made a tab, pane or window open or close. {0} is a short machine word such as "keybinding" or "closeOnExit", optionally followed by the action and details.</comment>
+  </data>
+  <data name="Activity_HoverSession.Text" xml:space="preserve">
+    <value>Session: {0}</value>
+    <comment>Line in the hover popover giving the terminal session id (a GUID) the event belongs to.</comment>
+  </data>
+  <data name="Activity_HoverExitCode.Text" xml:space="preserve">
+    <value>Exit code: {0}</value>
+    <comment>Line in the hover popover giving the exit code of a process that ended. {0} is a number.</comment>
+  </data>
   <data name="Activity_ReasonLine.Text" xml:space="preserve">
     <value>Reason: {0}</value>
     <comment>Shown under a control pipe request in the list: the reason the program that sent it gave. {0} is that program's own words.</comment>
