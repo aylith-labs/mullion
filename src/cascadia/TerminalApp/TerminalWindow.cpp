@@ -179,6 +179,11 @@ namespace winrt::TerminalApp::implementation
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
             const auto actions = wil::to_vector(layout.TabLayout());
             const auto idx = LoadPersistedLayoutIdx().value_or(0);
+            // A layout is newTab, splitPane, focus and move actions; only
+            // the newTabs are tabs (a two-tab layout is three actions).
+            const auto tabs = std::count_if(actions.begin(), actions.end(), [](const auto& action) {
+                return action && action.Action() == ShortcutAction::NewTab;
+            });
             const auto detail = fmt::format(FMT_COMPILE(L"persisted layout {}"), idx);
             try
             {
@@ -189,7 +194,7 @@ namespace winrt::TerminalApp::implementation
                     .cause = L"restore",
                     .detail = fmt::format(FMT_COMPILE(L"{}, {} startup actions"), detail, actions.size()),
                     .windowId = _WindowProperties ? std::optional<uint64_t>{ _WindowProperties->WindowId() } : std::nullopt,
-                    .tabCount = gsl::narrow_cast<uint32_t>(actions.size()),
+                    .tabCount = gsl::narrow_cast<uint32_t>(tabs),
                 });
             }
             CATCH_LOG();
@@ -198,7 +203,16 @@ namespace winrt::TerminalApp::implementation
         }
         else if (_appArgs)
         {
-            _root->SetStartupOrigin(L"commandline", {});
+            // A bare launch (no arguments) opens the default profile: that is
+            // "startup", not something the command line asked for.
+            if (_hasCommandLineArguments)
+            {
+                _root->SetStartupOrigin(L"commandline", {});
+            }
+            else
+            {
+                _root->SetStartupOrigin(L"startup", L"launched with no arguments: the default profile");
+            }
             _root->SetStartupActions(_appArgs->ParsedArgs().GetStartupActions());
         }
 
