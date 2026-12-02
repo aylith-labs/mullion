@@ -75,8 +75,8 @@ namespace winrt::TerminalApp::implementation
         return ::TerminalApp::BuildInfo::SlotBadge();
     }
 
-    // Only the local Dev and Test slots get a badge. A normal install shows
-    // nothing, so this costs a real user no tab-row space.
+    // The local Dev and Test slots and the portable build get a badge. A normal
+    // install shows nothing, so this costs a real user no tab-row space.
     bool TabRowControl::ShowSlotBadge()
     {
         return !SlotBadge().empty();

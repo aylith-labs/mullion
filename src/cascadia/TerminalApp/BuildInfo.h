@@ -19,7 +19,8 @@ namespace TerminalApp::BuildInfo
     {
         Dev,
         Test,
-        Other, // Release/Preview/Canary, or unpackaged
+        Portable, // unpackaged, with a .portable marker next to the exe
+        Other, // Release/Preview/Canary, or unpackaged without the marker
     };
 
     inline Slot CurrentSlot() noexcept
@@ -38,6 +39,19 @@ namespace TerminalApp::BuildInfo
             }
         }
         CATCH_LOG();
+
+        // The portable zip is built with the default (Dev) branding, so its exe
+        // carries the DEV icon on the taskbar and in Start search. Without a
+        // badge of its own, the tab row says nothing at all, and it looks like a
+        // Dev slot that lost its badge.
+        try
+        {
+            if (winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings::IsPortableMode())
+            {
+                return Slot::Portable;
+            }
+        }
+        CATCH_LOG();
         return Slot::Other;
     }
 
@@ -50,6 +64,8 @@ namespace TerminalApp::BuildInfo
             return winrt::hstring{ L"DEV" };
         case Slot::Test:
             return winrt::hstring{ L"TEST" };
+        case Slot::Portable:
+            return winrt::hstring{ L"PORTABLE" };
         default:
             return winrt::hstring{};
         }
