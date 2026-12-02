@@ -139,6 +139,16 @@ Write-Host ''
 
 try {
     $stagedManifest = Join-Path $Staged 'AppxManifest.xml'
+    $previous = "$Payload.previous"
+
+    # A helper that died between moving the outgoing payload aside and moving the
+    # staged one in leaves the slot with no payload at all. With nothing staged
+    # either, the outgoing build is the only thing left to register: put it back.
+    if (-not (Test-Path $Manifest) -and -not (Test-Path $stagedManifest) -and (Test-Path (Join-Path $previous 'AppxManifest.xml'))) {
+        Move-Item -LiteralPath $previous -Destination $Payload -Force
+        Say ("Restored the outgoing payload from {0}, left there by an interrupted promotion" -f $previous) ([ConsoleColor]::DarkYellow)
+    }
+
     $haveStaged = Test-Path $stagedManifest
     if (-not $haveStaged -and -not (Test-Path $Manifest)) {
         throw "no payload to promote: neither $Staged nor $Payload has an AppxManifest.xml"
@@ -157,12 +167,23 @@ try {
         }
     }
 
+    # Not registered means an earlier promotion got as far as removing the
+    # registration and no further. On 2026-12-02 a helper logged "Removing the
+    # old registration", the AppX log shows the removal finishing fourteen
+    # seconds later, and the helper never wrote another line -- not even its own
+    # FAILED entry, so it was killed rather than failing. Refusing here left the
+    # Dev slot unregistered with no way back but Register-DevSlot.ps1 by hand.
+    # Everything below the removal is safe to repeat, so finish the job instead.
     $pkg = Get-AppxPackage -Name $PackageName
-    if (-not $pkg) { throw "$PackageName is not registered" }
+    if (-not $pkg) {
+        Say ("{0} is not registered: an earlier promotion stopped after removing it. Finishing it." -f $PackageName) ([ConsoleColor]::DarkYellow)
+    }
 
     # Match on PATH, not process name: every slot and the real install all run
     # an executable called mullion.exe (WindowsTerminal.exe before the rename).
-    $installRoot = $pkg.InstallLocation
+    # Unregistered, nothing can be running from a registration, but a process
+    # started from the payload directly still holds its files.
+    $installRoot = if ($pkg) { $pkg.InstallLocation } else { $Payload }
 
     # "Apply on next launch" is the app spawning us against its own pid without
     # asking for a relaunch: it is not quitting, and the whole promise of that
@@ -252,15 +273,16 @@ try {
         Say ("Backed up the Dev slot's settings.json to {0}" -f $backup)
     }
 
-    Say ("Removing the old registration at {0}" -f $installRoot)
-    Remove-AppxPackage -Package $pkg.PackageFullName -PreserveApplicationData
+    if ($pkg) {
+        Say ("Removing the old registration at {0}" -f $installRoot)
+        Remove-AppxPackage -Package $pkg.PackageFullName -PreserveApplicationData
+    }
 
     # Only now is the swap safe: nothing is running out of the payload and
     # nothing is registered from it. Two renames on the same volume, so the
     # window where the slot has no payload at all is a few milliseconds, and the
     # outgoing build is kept until the new registration has been asserted -- if
     # anything below fails, the previous payload is still on disk to go back to.
-    $previous = "$Payload.previous"
     if ($haveStaged) {
         if (Test-Path $previous) { Remove-Item -Recurse -Force $previous }
         if (Test-Path $Payload) {
