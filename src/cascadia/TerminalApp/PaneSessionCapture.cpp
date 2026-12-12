@@ -72,8 +72,8 @@ namespace TerminalApp::SessionResume
 
         // Every character that isn't alphanumeric becomes '-'. This is the
         // encoding Claude Code uses for its per-project directories:
-        // C:\Users\steve\projects\terminal -> C--Users-steve-projects-terminal
-        // /home/stevenp/.claude            -> -home-stevenp--claude
+        // C:\Users\user\projects\terminal -> C--Users-user-projects-terminal
+        // /home/user/.claude              -> -home-user--claude
         std::wstring EncodeProjectDir(std::wstring_view path)
         {
             std::wstring encoded;

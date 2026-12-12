@@ -510,7 +510,7 @@ stop PowerShell parsing the rest of the line.
 empty when msbuild is pointed at a project rather than the solution:
 `MSB4019: The imported project "...\src\common.build.pre.props" was not found`.
 Pass it explicitly, with the trailing separator:
-`msbuild .\src\types\lib\types.vcxproj /p:SolutionDir=C:\Users\steve\projects\terminal\`.
+`msbuild .\src\types\lib\types.vcxproj /p:SolutionDir=C:\Users\user\projects\terminal\`.
 
 ### A build tree is expensive
 

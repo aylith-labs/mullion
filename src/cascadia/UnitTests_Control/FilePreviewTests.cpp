@@ -394,8 +394,8 @@ void ControlUnitTests::FilePreviewTests::LinkTargets()
 
 void ControlUnitTests::FilePreviewTests::SharedPathResolution()
 {
-    const auto windows = Lintel::PathCandidates(LR"(Z:\home\stevenp\x.png)", true, L"Ubuntu", { L"Debian" });
-    VERIFY_ARE_EQUAL(std::wstring{ LR"(Z:\home\stevenp\x.png)" }, windows.front().path);
+    const auto windows = Lintel::PathCandidates(LR"(Z:\home\user\x.png)", true, L"Ubuntu", { L"Debian" });
+    VERIFY_ARE_EQUAL(std::wstring{ LR"(Z:\home\user\x.png)" }, windows.front().path);
     const auto source = Lintel::PathCandidates(L"/tmp/shefrd-e05e0c5b-handoff.md", true, L"Ubuntu", { L"Debian" });
     VERIFY_ARE_EQUAL(std::wstring{ LR"(\\wsl.localhost\Ubuntu\tmp\shefrd-e05e0c5b-handoff.md)" }, source.front().path);
     const auto unknown = Lintel::PathCandidates(L"/tmp/a.md", true, {}, { L"Ubuntu", L"Debian", L"Ubuntu" });
@@ -403,23 +403,23 @@ void ControlUnitTests::FilePreviewTests::SharedPathResolution()
     VERIFY_IS_FALSE(Lintel::SelectPathCandidate(unknown, { true, true }).has_value());
     VERIFY_IS_FALSE(Lintel::SelectPathCandidate(unknown, { false, false }).has_value());
     VERIFY_ARE_EQUAL(std::wstring{ L"Debian" }, Lintel::SelectPathCandidate(unknown, { false, true })->distro);
-    const auto mount = Lintel::PathCandidates(L"/mnt/c/Users/steve/a.md", true, L"Ubuntu");
-    VERIFY_ARE_EQUAL(std::wstring{ LR"(C:\Users\steve\a.md)" }, mount.front().path);
+    const auto mount = Lintel::PathCandidates(L"/mnt/c/Users/user/a.md", true, L"Ubuntu");
+    VERIFY_ARE_EQUAL(std::wstring{ LR"(C:\Users\user\a.md)" }, mount.front().path);
     const auto literal = Lintel::PathCandidates(L"/tmp/a%23b#c.md", false, {});
     VERIFY_ARE_EQUAL(std::wstring{ L"/tmp/a%23b#c.md" }, literal.front().path);
 
     // "~/..." is the home of whoever printed it, never the distribution's root.
     VERIFY_IS_TRUE(Lintel::ClassifyPath(L"~/.claude/x.md") == Lintel::PathKind::Home);
-    const std::vector<Lintel::PathHome> homes{ { L"", LR"(C:\Users\steve)" }, { L"Ubuntu", L"/home/stevenp/" } };
+    const std::vector<Lintel::PathHome> homes{ { L"", LR"(C:\Users\user)" }, { L"Ubuntu", L"/home/user/" } };
     const auto wslHome = Lintel::PathCandidates(L"~/.claude/plans/notes-tui-handoff-prompt.md", true, L"Ubuntu", { L"Debian" }, homes);
     VERIFY_ARE_EQUAL(size_t{ 1 }, wslHome.size());
-    VERIFY_ARE_EQUAL(std::wstring{ LR"(\\wsl.localhost\Ubuntu\home\stevenp\.claude\plans\notes-tui-handoff-prompt.md)" }, wslHome.front().path);
+    VERIFY_ARE_EQUAL(std::wstring{ LR"(\\wsl.localhost\Ubuntu\home\user\.claude\plans\notes-tui-handoff-prompt.md)" }, wslHome.front().path);
     VERIFY_ARE_EQUAL(std::wstring{ L"Ubuntu" }, wslHome.front().distro);
     // Home not known yet: nothing, rather than a guess or another distribution's home.
     VERIFY_IS_TRUE(Lintel::PathCandidates(L"~/.bashrc", true, L"Debian", { L"Ubuntu" }, homes).empty());
     // A non-WSL shell's "~" is the Windows profile.
     const auto windowsHome = Lintel::PathCandidates(L"~/.claude/settings.json", true, {}, { L"Ubuntu" }, homes);
-    VERIFY_ARE_EQUAL(std::wstring{ LR"(C:\Users\steve\.claude\settings.json)" }, windowsHome.front().path);
+    VERIFY_ARE_EQUAL(std::wstring{ LR"(C:\Users\user\.claude\settings.json)" }, windowsHome.front().path);
     const auto rootHome = Lintel::PathCandidates(L"~/x", true, L"Debian", {}, { { L"Debian", L"/" } });
     VERIFY_ARE_EQUAL(std::wstring{ LR"(\\wsl.localhost\Debian\x)" }, rootHome.front().path);
 }

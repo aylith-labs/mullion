@@ -16,7 +16,6 @@ slot scripts match both process names. Package identities `WindowsTerminalDev` /
 `WindowsTerminalTest`, the window class, and the `WindowsTerminal/Integrations/` credential keys keep
 their old names on purpose: renaming them would orphan both slots’ `settings.json` folders, the
 promote machinery keyed on them, and every saved integration token.
-The old `steven-pribilinskiy/terminal` repo is archived.
 
 This checkout is **my fork, and it evolves on its own terms.** It is not a staging area for
 upstream contributions. Features land here because I want them in *my* Terminal, whether or not

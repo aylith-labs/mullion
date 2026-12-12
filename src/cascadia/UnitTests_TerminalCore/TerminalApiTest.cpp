@@ -393,7 +393,7 @@ void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
 
     // OSC 7 on another machine keeps the host and leaves the local directory alone,
     // rather than turning it into \\host\... for a split to open over SMB.
-    stateMachine.ProcessString(L"\x1b]7;file://nitromarchy/home/stevenp\x1b\\");
+    stateMachine.ProcessString(L"\x1b]7;file://nitromarchy/home/user\x1b\\");
     VERIFY_ARE_EQUAL(term.GetWorkingDirectoryHost(), L"nitromarchy");
     VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"D:\\中文");
 

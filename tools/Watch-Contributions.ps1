@@ -23,7 +23,7 @@
 [CmdletBinding()]
 param(
     [string]$Repo = 'aylith-labs/mullion',
-    [string]$Owner = 'steven-pribilinskiy',
+    [string]$Owner = '',
     [string]$Checkout = '',
     [string]$StateDir = (Join-Path $env:LOCALAPPDATA 'MullionWatch'),
     [switch]$NoReview,
@@ -119,6 +119,10 @@ $mutex = New-Object System.Threading.Mutex($false, 'Local\MullionContributionWat
 if (-not $mutex.WaitOne(0)) { Log 'previous run still going; skipped'; return }
 
 try {
+    if (-not $Owner) {
+        $Owner = (gh api user --jq .login).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $Owner) { throw 'Cannot determine authenticated GitHub user; pass -Owner explicitly' }
+    }
     $items = gh api "repos/$Repo/issues?state=open&per_page=50&sort=created&direction=desc" | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) { throw "gh api failed ($LASTEXITCODE)" }
     $items = @($items | Where-Object { $_.user.login -ne $Owner })

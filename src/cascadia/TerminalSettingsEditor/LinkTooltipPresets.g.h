@@ -39,11 +39,11 @@ inline std::wstring_view GetLinkTooltipPresetSample(std::wstring_view id) noexce
     if (id == L"stith-session-ids") return L"Resuming ce786f3f-6fdc-4165-b9bd-20ff858844db";
     if (id == L"shefrd-pane-ids") return L"it also names the pane, w1N:p39, if you want to watch it work";
     if (id == L"git-commit-hashes") return L"46100068 Record what the Settings crash actually was";
-    if (id == L"media-files") return L"/home/steve/captures/screenshot.png";
-    if (id == L"source-code-files") return L"/home/steve/projects/lintel/example.ts";
-    if (id == L"text-files") return L"/home/steve/notes.md";
-    if (id == L"pdf-files") return L"/home/steve/report.pdf";
-    if (id == L"office-document-files") return L"/home/steve/report.docx";
+    if (id == L"media-files") return L"/home/user/captures/screenshot.png";
+    if (id == L"source-code-files") return L"/home/user/projects/lintel/example.ts";
+    if (id == L"text-files") return L"/home/user/notes.md";
+    if (id == L"pdf-files") return L"/home/user/report.pdf";
+    if (id == L"office-document-files") return L"/home/user/report.docx";
     if (id == L"unblocked-task-ids") return L"UNB-123";
     if (id == L"unblocked-task-links") return L"https://getunblocked.com/dashboard/team/current/coding-task/UNB-123";
     return {};

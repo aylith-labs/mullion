@@ -1,6 +1,6 @@
 # Show HN: facts to write from (not text to post)
 
-Hacker News bans generated or AI-edited text, so this is material for Steven's own words:
+Hacker News bans generated or AI-edited text, so this is material for the maintainer's own words:
 verified facts, an outline, and the gates. Nothing here is meant to be pasted.
 
 ## Gates (from log.md)
@@ -9,9 +9,9 @@ verified facts, an outline, and the gates. Nothing here is meant to be pasted.
   in a fresh portable copy (extract, run, close a pane with Ctrl+Shift+W) before posting.
 - afterTabs vertical-strip bug: **unclear which bug this means.** fb072334c ("Paint the
   sidebar, so afterTabs does not show the desktop through it", 2026-09-09) is already in the
-  release and predates the gate (2026-10-20), so the gate names something newer. Steven to
+  release and predates the gate (2026-10-20), so the gate names something newer. Maintainer to
   say which, or check `tabsPosition` left/right with `afterTabs` content in the portable copy.
-- Steven free to stay in the thread for the first few hours. Never ask for votes.
+- Maintainer free to stay in the thread for the first few hours. Never ask for votes.
 
 ## Title shape
 

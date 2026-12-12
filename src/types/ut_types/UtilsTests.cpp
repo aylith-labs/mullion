@@ -632,62 +632,62 @@ void UtilsTests::TestResolveFileUriTarget()
     VERIFY_ARE_EQUAL(LR"(http://localhost:8080/)", ResolveFileUriTarget(LR"(http://localhost:8080/)", L"Ubuntu"));
 
     // Standard Windows drive file URIs
-    VERIFY_ARE_EQUAL(LR"(C:\Users\steve\file.txt)", ResolveFileUriTarget(LR"(file:///C:/Users/steve/file.txt)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(C:\Users\user\file.txt)", ResolveFileUriTarget(LR"(file:///C:/Users/user/file.txt)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(C:\Program Files\App\doc.md)", ResolveFileUriTarget(LR"(file:///C:/Program%20Files/App/doc.md)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(D:\data\test.cpp)", ResolveFileUriTarget(LR"(file://localhost/D:/data/test.cpp)", L"Ubuntu"));
 
     // Explicit WSL UNC URIs
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\test.md)", ResolveFileUriTarget(LR"(file://wsl.localhost/Ubuntu/home/stevenp/test.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\test.md)", ResolveFileUriTarget(LR"(file://wsl.localhost/Ubuntu/home/user/test.md)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(\\wsl$\Debian\etc\hosts)", ResolveFileUriTarget(LR"(file://wsl$/Debian/etc/hosts)", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\my plan.md)", ResolveFileUriTarget(LR"(file://wsl.localhost/Ubuntu/home/stevenp/my%20plan.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\my plan.md)", ResolveFileUriTarget(LR"(file://wsl.localhost/Ubuntu/home/user/my%20plan.md)", L"Ubuntu"));
 
     // /mnt/<letter>/ Windows mounted drives in WSL
-    VERIFY_ARE_EQUAL(LR"(C:\Users\steve\file.txt)", ResolveFileUriTarget(LR"(file:///mnt/c/Users/steve/file.txt)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(C:\Users\user\file.txt)", ResolveFileUriTarget(LR"(file:///mnt/c/Users/user/file.txt)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(D:\projects\code.rs)", ResolveFileUriTarget(LR"(file:///mnt/d/projects/code.rs)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(C:\)", ResolveFileUriTarget(LR"(file:///mnt/c)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(C:\)", ResolveFileUriTarget(LR"(file:///mnt/c/)", L"Ubuntu"));
 
     // POSIX / WSL paths with profile distro
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\test.md)", ResolveFileUriTarget(LR"(file:///home/stevenp/test.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\test.md)", ResolveFileUriTarget(LR"(file:///home/user/test.md)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Debian\etc\fstab)", ResolveFileUriTarget(LR"(file:///etc/fstab)", L"Debian"));
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\my plan.md)", ResolveFileUriTarget(LR"(file:///home/stevenp/my%20plan.md)", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\test.md)", ResolveFileUriTarget(LR"(file://localhost/home/stevenp/test.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\my plan.md)", ResolveFileUriTarget(LR"(file:///home/user/my%20plan.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\test.md)", ResolveFileUriTarget(LR"(file://localhost/home/user/test.md)", L"Ubuntu"));
 
     // Unknown WSL context stays POSIX for asynchronous distribution resolution.
-    VERIFY_ARE_EQUAL(LR"(/home/stevenp/test.md)", ResolveFileUriTarget(LR"(file:///home/stevenp/test.md)", L""));
+    VERIFY_ARE_EQUAL(LR"(/home/user/test.md)", ResolveFileUriTarget(LR"(file:///home/user/test.md)", L""));
 
     // Fragments are dropped. The shell cannot act on one, and PathCreateFromUrl leaves it
     // sitting in the path, which turns a good target into a file that does not exist.
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\.config\pintle\routes.yaml)", ResolveFileUriTarget(LR"(file:///home/stevenp/.config/pintle/routes.yaml#L6-L7)", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(LR"(C:\Users\steve\file.txt)", ResolveFileUriTarget(LR"(file:///C:/Users/steve/file.txt#L12)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\.config\pintle\routes.yaml)", ResolveFileUriTarget(LR"(file:///home/user/.config/pintle/routes.yaml#L6-L7)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(C:\Users\user\file.txt)", ResolveFileUriTarget(LR"(file:///C:/Users/user/file.txt#L12)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\etc\hosts)", ResolveFileUriTarget(LR"(file://wsl.localhost/Ubuntu/etc/hosts#L1)", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(LR"(C:\Users\steve\file.txt)", ResolveFileUriTarget(LR"(file:///mnt/c/Users/steve/file.txt#L3)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(C:\Users\user\file.txt)", ResolveFileUriTarget(LR"(file:///mnt/c/Users/user/file.txt#L3)", L"Ubuntu"));
 
     // Queries are dropped by PathCreateFromUrl itself. Pinned here so it stays that way.
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\test.md)", ResolveFileUriTarget(LR"(file:///home/stevenp/test.md?plain=1)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\test.md)", ResolveFileUriTarget(LR"(file:///home/user/test.md?plain=1)", L"Ubuntu"));
 
     // An escaped '#' is part of the file's name, not a fragment delimiter.
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\a#b.txt)", ResolveFileUriTarget(LR"(file:///home/stevenp/a%23b.txt)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\a#b.txt)", ResolveFileUriTarget(LR"(file:///home/user/a%23b.txt)", L"Ubuntu"));
 
     // Percent escapes are UTF-8, not one code unit per byte. Left to PathCreateFromUrl,
     // %C3%A9 would come back as the two characters "\u00C3\u00A9" instead of "\u00E9".
-    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\\u00E9.txt", ResolveFileUriTarget(L"file:///home/stevenp/%C3%A9.txt", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\\u4E2D\u6587.txt", ResolveFileUriTarget(L"file:///home/stevenp/%E4%B8%AD%E6%96%87.txt", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(L"C:\\Users\\steve\\caf\u00E9 menu.txt", ResolveFileUriTarget(L"file:///C:/Users/steve/caf%C3%A9%20menu.txt", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\user\\\u00E9.txt", ResolveFileUriTarget(L"file:///home/user/%C3%A9.txt", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\user\\\u4E2D\u6587.txt", ResolveFileUriTarget(L"file:///home/user/%E4%B8%AD%E6%96%87.txt", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(L"C:\\Users\\user\\caf\u00E9 menu.txt", ResolveFileUriTarget(L"file:///C:/Users/user/caf%C3%A9%20menu.txt", L"Ubuntu"));
 
     // A literal non-ASCII character is already what we want and passes through untouched.
-    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\\u00E9.txt", ResolveFileUriTarget(L"file:///home/stevenp/\u00E9.txt", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\user\\\u00E9.txt", ResolveFileUriTarget(L"file:///home/user/\u00E9.txt", L"Ubuntu"));
 
     // Escapes below 0x80 keep their structural meaning and are still PathCreateFromUrl's
     // to decode -- decoding %20 or %2F ourselves would hand it a different path.
-    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\stevenp\my plan.md)", ResolveFileUriTarget(LR"(file:///home/stevenp/my%20plan.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(LR"(\\wsl.localhost\Ubuntu\home\user\my plan.md)", ResolveFileUriTarget(LR"(file:///home/user/my%20plan.md)", L"Ubuntu"));
 
     // A run that is not valid UTF-8 is left exactly as it was, so the old behaviour stands.
-    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\stevenp\\\u00FF.txt", ResolveFileUriTarget(L"file:///home/stevenp/%FF.txt", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(L"\\\\wsl.localhost\\Ubuntu\\home\\user\\\u00FF.txt", ResolveFileUriTarget(L"file:///home/user/%FF.txt", L"Ubuntu"));
 
     // Another machine's host has no local target: never \\server\share\..., which a hover would open over SMB.
     VERIFY_ARE_EQUAL(L"", ResolveFileUriTarget(LR"(file://server/share/x.md)", L"Ubuntu"));
-    VERIFY_ARE_EQUAL(L"", ResolveFileUriTarget(LR"(file://nitromarchy/home/stevenp/x.md)", L"Ubuntu"));
+    VERIFY_ARE_EQUAL(L"", ResolveFileUriTarget(LR"(file://nitromarchy/home/user/x.md)", L"Ubuntu"));
     VERIFY_ARE_EQUAL(L"", ResolveFileUriTarget(LR"(file://server/share/x.md#L3)", L""));
     VERIFY_ARE_EQUAL(L"", ResolveFileUriTarget(LR"(file:////server/share/x.md)", L"Ubuntu"));
 }
@@ -732,25 +732,25 @@ void UtilsTests::TestFileHosts()
     VERIFY_IS_FALSE(IsRemoteUncPath(LR"(\\?\C:\Users\x.md)"));
     VERIFY_IS_FALSE(IsRemoteUncPath(LR"(\\?\UNC\wsl.localhost\Ubuntu\x)"));
     VERIFY_IS_FALSE(IsRemoteUncPath(LR"(C:\Users\x.md)"));
-    VERIFY_IS_FALSE(IsRemoteUncPath(LR"(/home/stevenp/x.md)"));
+    VERIFY_IS_FALSE(IsRemoteUncPath(LR"(/home/user/x.md)"));
     VERIFY_IS_FALSE(IsRemoteUncPath(L""));
     VERIFY_IS_FALSE(IsRemoteUncPath(std::wstring{ LR"(\\)" } + self + LR"(\share\x)"));
 
-    VERIFY_ARE_EQUAL(std::wstring{ L"nitromarchy" }, std::wstring{ FileUriHost(L"file://nitromarchy/home/stevenp") });
+    VERIFY_ARE_EQUAL(std::wstring{ L"nitromarchy" }, std::wstring{ FileUriHost(L"file://nitromarchy/home/user") });
     VERIFY_ARE_EQUAL(std::wstring{ L"nitromarchy" }, std::wstring{ FileUriHost(L"FILE://nitromarchy") });
     VERIFY_ARE_EQUAL(std::wstring{ L"server" }, std::wstring{ FileUriHost(LR"(file://server\share)") });
-    VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"file:///home/stevenp") });
+    VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"file:///home/user") });
     VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"https://nitromarchy/x") });
-    VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"/home/stevenp") });
+    VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"/home/user") });
 }
 
 void UtilsTests::TestRemoteFileUri()
 {
-    VERIFY_ARE_EQUAL(std::wstring{ L"file://nitromarchy/home/stevenp/x.md" }, RemoteFileUri(L"nitromarchy", L"/home/stevenp/x.md"));
+    VERIFY_ARE_EQUAL(std::wstring{ L"file://nitromarchy/home/user/x.md" }, RemoteFileUri(L"nitromarchy", L"/home/user/x.md"));
     VERIFY_ARE_EQUAL(std::wstring{ L"file://nitromarchy/~/notes/a%20b%23c%3F%25.md" }, RemoteFileUri(L"nitromarchy", L"~/notes/a b#c?%.md"));
 
     const auto split = [](std::wstring_view uri) { return SplitRemoteFileUri(uri); };
-    for (const auto path : { L"/home/stevenp/x.md", L"~/notes/a b#c?%.md", L"/tmp/\u00E9 \u4E2D.txt" })
+    for (const auto path : { L"/home/user/x.md", L"~/notes/a b#c?%.md", L"/tmp/\u00E9 \u4E2D.txt" })
     {
         const auto parts = split(RemoteFileUri(L"nitromarchy", path));
         VERIFY_IS_TRUE(parts.has_value());
@@ -761,8 +761,8 @@ void UtilsTests::TestRemoteFileUri()
     VERIFY_ARE_EQUAL(std::wstring{ L"/etc/hosts" }, split(L"file://nitromarchy/etc/hosts#L3")->second);
 
     // Only another machine's file: this one's and WSL's resolve locally, and a URI without a path is nothing.
-    VERIFY_IS_FALSE(split(L"file:///home/stevenp/x.md").has_value());
-    VERIFY_IS_FALSE(split(L"file://localhost/home/stevenp/x.md").has_value());
+    VERIFY_IS_FALSE(split(L"file:///home/user/x.md").has_value());
+    VERIFY_IS_FALSE(split(L"file://localhost/home/user/x.md").has_value());
     VERIFY_IS_FALSE(split(L"file://wsl.localhost/Ubuntu/etc/hosts").has_value());
     VERIFY_IS_FALSE(split(L"file://nitromarchy").has_value());
     VERIFY_IS_FALSE(split(L"https://nitromarchy/x").has_value());
@@ -780,9 +780,9 @@ void UtilsTests::TestStripUriFragment()
 {
     const auto strip = [](std::wstring_view uri) { return std::wstring{ StripUriFragment(uri) }; };
 
-    VERIFY_ARE_EQUAL(LR"(file:///home/stevenp/routes.yaml)", strip(LR"(file:///home/stevenp/routes.yaml#L6-L7)"));
-    VERIFY_ARE_EQUAL(LR"(file:///home/stevenp/routes.yaml)", strip(LR"(file:///home/stevenp/routes.yaml)"));
-    VERIFY_ARE_EQUAL(LR"(file:///home/stevenp/routes.yaml)", strip(LR"(file:///home/stevenp/routes.yaml#)"));
+    VERIFY_ARE_EQUAL(LR"(file:///home/user/routes.yaml)", strip(LR"(file:///home/user/routes.yaml#L6-L7)"));
+    VERIFY_ARE_EQUAL(LR"(file:///home/user/routes.yaml)", strip(LR"(file:///home/user/routes.yaml)"));
+    VERIFY_ARE_EQUAL(LR"(file:///home/user/routes.yaml)", strip(LR"(file:///home/user/routes.yaml#)"));
 
     // Everything from the first '#' is the fragment, a second one included.
     VERIFY_ARE_EQUAL(LR"(file:///a)", strip(LR"(file:///a#b#c)"));

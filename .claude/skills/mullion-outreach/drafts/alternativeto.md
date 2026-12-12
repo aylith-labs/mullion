@@ -1,6 +1,6 @@
 # AlternativeTo: fields for "Suggest new application"
 
-Steven submits this through the web form at https://alternativeto.net (signed in, then "Suggest
+The maintainer submits this through the web form at https://alternativeto.net (signed in, then "Suggest
 new application"). It is a directory listing, so prepared text is fine here. AlternativeTo
 declines clones, so the description leads with what differs from Windows Terminal. Every claim
 was checked against `main` on 2026-11-01.

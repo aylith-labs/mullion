@@ -1,5 +1,5 @@
 ---
-author: Steven Pribilinskiy <steven.pribilinskiy@gmail.com>
+author: The Aylith Authors
 created on: 2026-08-19
 last updated: 2026-08-19
 issue id: #12633
