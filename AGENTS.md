@@ -1,5 +1,13 @@
 # Mullion — aylith-labs/mullion
 
+<!-- aylith-handbook:start -->
+> **📖 Aylith handbook (authoritative).** This repo is part of the `aylith-labs` lab. Before any
+> cross-repo, catalog, design-system, CI/runner, or data-flow work you **must** consult the org
+> handbook — the single source of truth for these conventions:
+> https://github.com/aylith-labs/aylith-handbook (locally `../aylith-handbook/`, skill `aylith-labs`).
+<!-- aylith-handbook:end -->
+
+
 **Mullion** is this fork’s name (the upright bar between window panes). It lives at
 `aylith-labs/mullion`, a standalone repo, not a GitHub fork, so nothing defaults a PR
 towards Microsoft. The process is `mullion.exe` and the slot aliases are `muld` (Dev) and `mult`
