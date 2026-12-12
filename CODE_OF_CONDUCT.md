@@ -1,9 +1,7 @@
-# Microsoft Open Source Code of Conduct
+# Code of Conduct
 
-This project has adopted the [Microsoft Open Source Code of Conduct](https://opensource.microsoft.com/codeofconduct/).
+Mullion is an independent fork of Windows Terminal maintained under `aylith-labs/mullion`.
 
-Resources:
+Participants are expected to keep issues, pull requests, and discussions constructive, respectful, and focused on the software.
 
-- [Microsoft Open Source Code of Conduct](https://opensource.microsoft.com/codeofconduct/)
-- [Microsoft Code of Conduct FAQ](https://opensource.microsoft.com/codeofconduct/faq/)
-- Contact [opencode@microsoft.com](mailto:opencode@microsoft.com) with questions or concerns
+If you have questions or concerns about conduct in this repository, open an issue in [GitHub Issues](https://github.com/aylith-labs/mullion/issues) or contact [hello@aylith.com](mailto:hello@aylith.com).

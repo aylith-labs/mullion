@@ -7,7 +7,6 @@ description: >-
   automation, and a Settings UI grouped into sections.
 category: developer-tools
 websiteUrl: https://mullion.aylith.com/
-status: building
 features:
   - 'Brings back what was actually running: agents and multiplexers resume after a crash or close'
   - 'A local control pipe, so an outside process can type into or focus a specific pane'

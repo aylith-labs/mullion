@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  site-and-docs:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Verify feature showcase and in-app docs sync
+        run: node tools/check-site.mjs
+
+  windows-checks:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Promotion helper regression tests
+        shell: powershell
+        run: .\tools\Test-SlotPromotion.ps1
+
+      - name: Settings model consistency
+        shell: pwsh
+        run: .\tools\Check-SettingsModelConsistency.ps1
+
+      - name: XAML comments
+        shell: pwsh
+        run: .\tools\Check-XamlComments.ps1
+
+      - name: XAML resource keys
+        shell: pwsh
+        run: .\tools\Check-XamlResourceKeys.ps1

@@ -105,8 +105,8 @@ concentrated day with Steven in the thread, not a drip.
   read-only tools, then raises a notification with buttons. Reviews are in
   `%LOCALAPPDATA%\MullionWatch\reviews`.
 - **The Microsoft apologies** (sent 2026-10-20 from hello@aylith.com, one to
-  opencode@microsoft.com and, at Steven's request, one to Dustin Howett at
-  duhowett@microsoft.com) are watched by a cloud routine that emails
+  Microsoft's open-source conduct alias and, at Steven's request, one to the
+  Windows Terminal lead maintainer) are watched by a cloud routine that emails
   steven@aylith.com when a reply arrives. That is the ceiling: no follow-up, no
   chasing, nobody else contacted about the block unless Microsoft writes first.
 
