@@ -153,7 +153,7 @@ namespace winrt::TerminalApp::implementation
     // Hand each plan back to the pane it came from. Re-walks rather than
     // holding pane pointers across the background hop, because a pane can be
     // closed while the probe is still running.
-    void TerminalPage::_applyResumeCommands(const std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>>& commands, const std::set<std::wstring>& unknown)
+    void TerminalPage::_applyResumeCommands(const std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>>& commands, const std::set<std::wstring>& probed, const std::set<std::wstring>& unknown)
     {
         for (const auto& tab : _tabs)
         {
@@ -190,10 +190,24 @@ namespace winrt::TerminalApp::implementation
                     return;
                 }
 
+                // Only a pane we actually observed -- Connected (live) or
+                // Closed (exited cleanly with code 0) -- should have its cached
+                // command cleared. A Connecting pane has not started yet; a
+                // Failed pane died abnormally (notably Windows shutdown killing
+                // child shells with 0x40010004 seconds before WM_ENDSESSION
+                // reaches us), so preserving its last captured command and
+                // directory lets it come back after the reboot.
+                const auto state = connection.State();
+                if (state != ConnectionState::Connected && state != ConnectionState::Closed)
+                {
+                    return;
+                }
+
                 const auto key = ::Microsoft::Console::Utils::GuidToPlainString(connection.SessionId());
-                // Not probed this round (WSL busy, backing off, or timed
-                // out): keep whatever the last answered round decided.
-                if (unknown.count(key) != 0)
+                // Not probed this round (WSL busy, backing off, or timed out,
+                // or a restored pane that was still Connecting when probes were
+                // collected): keep whatever the last answered round decided.
+                if (unknown.count(key) != 0 || (state == ConnectionState::Connected && probed.count(key) == 0))
                 {
                     return;
                 }
@@ -212,6 +226,7 @@ namespace winrt::TerminalApp::implementation
         struct ResumeCapture
         {
             std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>> Commands;
+            std::set<std::wstring> Probed;
             std::set<std::wstring> Unknown;
         };
     }
@@ -221,6 +236,10 @@ namespace winrt::TerminalApp::implementation
                                    bool urgent)
     {
         ResumeCapture result;
+        for (const auto& probe : probes)
+        {
+            result.Probed.insert(probe.SessionId);
+        }
         auto captured = ::TerminalApp::SessionResume::Capture(probes, urgent);
         for (const auto& pane : captured.Panes)
         {
@@ -267,7 +286,7 @@ namespace winrt::TerminalApp::implementation
         co_await wil::resume_foreground(dispatcher);
         if (capture)
         {
-            _applyResumeCommands(capture->Commands, capture->Unknown);
+            _applyResumeCommands(capture->Commands, capture->Probed, capture->Unknown);
         }
     }
 
@@ -336,7 +355,7 @@ namespace winrt::TerminalApp::implementation
         guard.unlock();
         if (capture)
         {
-            _applyResumeCommands(capture->Commands, capture->Unknown);
+            _applyResumeCommands(capture->Commands, capture->Probed, capture->Unknown);
         }
     }
     CATCH_LOG()

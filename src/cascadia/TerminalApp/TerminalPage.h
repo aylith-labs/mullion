@@ -428,10 +428,12 @@ namespace winrt::TerminalApp::implementation
 
         bool _resumeEnabled() const;
         std::vector<::TerminalApp::SessionResume::PaneProbe> _collectResumeProbes();
-        // `unknown`: sessions the capture could not ask about this round;
-        // their previous command is kept rather than cleared.
+        // `probed`: sessions asked about this round; `unknown`: subset the
+        // capture could not answer (WSL busy/backed off/timed out). Panes not
+        // probed -- still Connecting, or Failed after Windows shutdown killed
+        // child shells ahead of WM_ENDSESSION -- keep their cached command.
         // Keyed by session id; each value is the resume command and the directory to restore the pane in.
-        void _applyResumeCommands(const std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>>& commands, const std::set<std::wstring>& unknown);
+        void _applyResumeCommands(const std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>>& commands, const std::set<std::wstring>& probed, const std::set<std::wstring>& unknown);
         void _queueResumeCommand(const Microsoft::Terminal::Control::TermControl& control, const hstring& command);
         safe_void_coroutine _flushPendingResumes();
         safe_void_coroutine _runResumeCommand(Microsoft::Terminal::Control::TermControl control, hstring command);

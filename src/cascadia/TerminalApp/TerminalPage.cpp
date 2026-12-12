@@ -5504,7 +5504,12 @@ namespace winrt::TerminalApp::implementation
         // unless a whole capture cycle happened to fit in between.
         if (!resumeCommand.empty())
         {
-            winrt::get_self<TerminalPaneContent>(paneContent)->ResumeCommand(resumeCommand);
+            const auto contentImpl = winrt::get_self<TerminalPaneContent>(paneContent);
+            contentImpl->ResumeCommand(resumeCommand);
+            if (newTerminalArgs && !newTerminalArgs.StartingDirectory().empty())
+            {
+                contentImpl->ResumeDirectory(newTerminalArgs.StartingDirectory());
+            }
         }
 
         auto resultPane = std::make_shared<Pane>(paneContent);

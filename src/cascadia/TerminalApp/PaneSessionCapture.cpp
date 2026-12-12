@@ -10,6 +10,7 @@
 #include <shellapi.h>
 #include <winternl.h>
 #include <algorithm>
+#include <cstddef>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -410,6 +411,148 @@ namespace TerminalApp::SessionResume
             return ids;
         }
 
+        // Every live agy process holds an open handle to
+        // %USERPROFILE%\.gemini\antigravity-cli\presence\<conversation-id>.lock.
+        // Filtering first with share mode 0 skips idle lock files without
+        // touching the kernel handle table; FileProcessIdsUsingFileInformation
+        // (class 47) then maps each open lock straight to its owning PID, so
+        // multiple agy panes in the same directory never collide.
+        std::map<DWORD, std::wstring> AgySessionsByPid()
+        {
+            std::map<DWORD, std::wstring> byPid;
+
+            wchar_t profile[MAX_PATH]{};
+            const DWORD length = GetEnvironmentVariableW(L"USERPROFILE", profile, ARRAYSIZE(profile));
+            if (length == 0 || length >= ARRAYSIZE(profile))
+            {
+                return byPid;
+            }
+
+            using NtQueryInformationFileFn = NTSTATUS(NTAPI*)(
+                HANDLE FileHandle,
+                PIO_STATUS_BLOCK IoStatusBlock,
+                PVOID FileInformation,
+                ULONG Length,
+                FILE_INFORMATION_CLASS FileInformationClass);
+
+            const auto ntdll = GetModuleHandleW(L"ntdll.dll");
+            const auto queryFile = ntdll ? reinterpret_cast<NtQueryInformationFileFn>(GetProcAddress(ntdll, "NtQueryInformationFile")) : nullptr;
+            if (!queryFile)
+            {
+                return byPid;
+            }
+
+            struct FileProcessIdsUsingFileInfo
+            {
+                ULONG NumberOfProcessIdsInList;
+                ULONG_PTR ProcessIdList[1];
+            };
+            constexpr auto FileProcessIdsUsingFileInformationClass = static_cast<FILE_INFORMATION_CLASS>(47);
+            constexpr auto StatusInfoLengthMismatch = static_cast<NTSTATUS>(0xC0000004UL);
+
+            const auto baseDir = std::wstring{ profile } + LR"(\.gemini\antigravity-cli)";
+            const auto presenceDir = baseDir + LR"(\presence)";
+            const auto conversationsDir = baseDir + LR"(\conversations)";
+            const auto selfPid = GetCurrentProcessId();
+
+            WIN32_FIND_DATAW data{};
+            wil::unique_hfind find{ FindFirstFileW((presenceDir + LR"(\*.lock)").c_str(), &data) };
+            if (!find)
+            {
+                return byPid;
+            }
+
+            std::vector<BYTE> buffer(4096);
+            do
+            {
+                if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+                {
+                    continue;
+                }
+
+                const auto lockPath = presenceDir + L"\\" + data.cFileName;
+
+                // Share mode 0 fails with ERROR_SHARING_VIOLATION iff another
+                // process currently holds a data handle to this lock file.
+                {
+                    wil::unique_hfile probe{ CreateFileW(lockPath.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
+                    if (probe || GetLastError() != ERROR_SHARING_VIOLATION)
+                    {
+                        continue;
+                    }
+                }
+
+                std::wstring id{ data.cFileName };
+                if (const auto dot = id.rfind(L'.'); dot != std::wstring::npos)
+                {
+                    id.erase(dot);
+                }
+                if (id.empty())
+                {
+                    continue;
+                }
+
+                // Confirm a non-empty conversation database exists before
+                // handing out --conversation <id>, matching the Claude check.
+                WIN32_FILE_ATTRIBUTE_DATA dbAttr{};
+                const auto dbPath = conversationsDir + L"\\" + id + L".db";
+                if (!GetFileAttributesExW(dbPath.c_str(), GetFileExInfoStandard, &dbAttr) ||
+                    (dbAttr.nFileSizeLow == 0 && dbAttr.nFileSizeHigh == 0))
+                {
+                    continue;
+                }
+
+                wil::unique_hfile handle{ CreateFileW(lockPath.c_str(),
+                                                      FILE_READ_ATTRIBUTES,
+                                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                                      nullptr,
+                                                      OPEN_EXISTING,
+                                                      FILE_ATTRIBUTE_NORMAL,
+                                                      nullptr) };
+                if (!handle)
+                {
+                    continue;
+                }
+
+                IO_STATUS_BLOCK iosb{};
+                NTSTATUS status = StatusInfoLengthMismatch;
+                while (status == StatusInfoLengthMismatch)
+                {
+                    status = queryFile(handle.get(),
+                                       &iosb,
+                                       buffer.data(),
+                                       static_cast<ULONG>(buffer.size()),
+                                       FileProcessIdsUsingFileInformationClass);
+                    if (status == StatusInfoLengthMismatch)
+                    {
+                        if (buffer.size() >= 1024 * 1024)
+                        {
+                            break;
+                        }
+                        buffer.resize(buffer.size() * 2);
+                    }
+                }
+                if (status < 0)
+                {
+                    continue;
+                }
+
+                const auto* info = reinterpret_cast<const FileProcessIdsUsingFileInfo*>(buffer.data());
+                const auto maxEntries = (buffer.size() - offsetof(FileProcessIdsUsingFileInfo, ProcessIdList)) / sizeof(ULONG_PTR);
+                const auto count = std::min<size_t>(info->NumberOfProcessIdsInList, maxEntries);
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const auto pid = static_cast<DWORD>(info->ProcessIdList[i]);
+                    if (pid != 0 && pid != selfPid)
+                    {
+                        byPid[pid] = id;
+                    }
+                }
+            } while (FindNextFileW(find.get(), &data));
+
+            return byPid;
+        }
+
         // ---- WSL probe -------------------------------------------------------
 
         // Reports every process carrying a WT_SESSION: its pid, parent, process
@@ -463,6 +606,15 @@ for d in /proc/[0-9]*; do
     done
     [ -n "$t" ] || uid=""
     g="$uid"
+  else
+    ag=$(ls -l "$d/fd" 2>/dev/null | grep -o '/[^ ]*/antigravity-cli/presence/[0-9a-f][0-9a-f-]*\.lock' | head -1)
+    if [ -n "$ag" ]; then
+      base=${ag%/presence/*}
+      uid=${ag##*/}; uid=${uid%.lock}
+      if [ -s "$base/conversations/$uid.db" ] || [ -s "$d/root$base/conversations/$uid.db" ]; then
+        g="$uid"
+      fi
+    fi
   fi
   printf '%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\n' "$w" "$p" "$2" "$3" "$6" "$c" "$g" "$a"
 done
@@ -842,7 +994,7 @@ exit 0
             return ResumePlan{ MultiplexerResume(name, original), false, captured.Cwd };
         }
 
-        if (!agent || captured.AgentSessionId.empty())
+        if (!agent)
         {
             // Replayed exactly as found, interpreter and all: we are not
             // rewriting a command we have no table row for.
@@ -855,6 +1007,22 @@ exit 0
             // Drop the interpreter. The row names a program to run, and
             // `claude /usr/lib/claude --foo` would run neither.
             argv.erase(argv.begin());
+        }
+
+        if (captured.AgentSessionId.empty())
+        {
+            // Even without a discovered session id (a fresh prompt before the
+            // first turn, or an agent whose store we don't probe), invoke the
+            // bare program name rather than the full path from the PEB:
+            // QuoteIfNeeded wraps Windows paths in single quotes, which
+            // PowerShell rejects in command position (`'C:\...\agy.exe' --flag`).
+            if (argv.empty())
+            {
+                return std::nullopt;
+            }
+            argv[0] = std::wstring{ agent->Program };
+            const auto line = JoinArgv(argv);
+            return ResumePlan{ line, ResumesAgentSession(line), captured.Cwd };
         }
 
         auto rebuilt = StripSessionSelectors(argv);
@@ -993,6 +1161,7 @@ exit 0
         {
             const auto all = SnapshotProcesses();
             std::map<std::wstring, std::vector<std::wstring>> transcriptsByCwd;
+            std::optional<std::map<DWORD, std::wstring>> agySessionsByPid;
 
             for (const auto& pane : panes)
             {
@@ -1044,6 +1213,17 @@ exit 0
                     {
                         found.AgentSessionId = pool.front();
                         pool.erase(pool.begin());
+                    }
+                }
+                else if (til::equals_insensitive_ascii(name, L"agy"))
+                {
+                    if (!agySessionsByPid)
+                    {
+                        agySessionsByPid = AgySessionsByPid();
+                    }
+                    if (const auto entry = agySessionsByPid->find(*worker); entry != agySessionsByPid->end())
+                    {
+                        found.AgentSessionId = entry->second;
                     }
                 }
 
