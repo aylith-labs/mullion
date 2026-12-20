@@ -160,7 +160,7 @@ if (-not $NoBuild) {
             '-reportfileaccesses',
             '/p:MSBuildCacheEnabled=true',
             "/p:MSBuildCacheLocalCacheRootPath=$MsBuildCacheRoot",
-            '/p:MSBuildCacheLocalCacheSizeInMegabytes=2560',
+            '/p:MSBuildCacheLocalCacheSizeInMegabytes=12288',
             "/p:MSBuildCacheLogDirectory=$cacheLogDir"
         )
     }

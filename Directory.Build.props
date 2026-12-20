@@ -30,6 +30,7 @@
       \**\ApplicationInsights.config;
       $(LocalAppData)\Microsoft\VSApplicationInsights\**;
       $(LocalAppData)\Microsoft\Windows\INetCache\**;
+      $(LocalAppData)\Temp\MSBuildTemp*\**;
       A:\;
       E:\;
       $(windir)\**;
