@@ -42,7 +42,12 @@ Param(
     # small", which reads like a disk problem and is really "too many compilers
     # at once". A desktop with a big WSL VM resident is the usual way to get
     # there: cores stay free while commit does not.
-    [int]$MaxCpuCount = 0
+    [int]$MaxCpuCount = 0,
+    # Optional .slnf solution filter to build in Pass 1 (used with MSBuildCache
+    # -graph mode, which cannot combine with solution /t:Folder\Project targets).
+    [string]$SolutionFilter = '',
+    # When set, enables Microsoft.MSBuildCache.Local in Pass 1 using this root.
+    [string]$MsBuildCacheRoot = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -132,31 +137,61 @@ if (Test-Path $pkgObj) {
 # Restoring CascadiaPackage.wapproj alone takes <1s (vs ~1m 40s for the full
 # solution) and recreates obj\project.assets.json after clearing $pkgObj.
 Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
-                 "/p:SolutionDir=$Root\", '/v:m', '/nologo')
+                 "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
+
+# Generate TilFeatureStaging.h once before Pass 1 so every .vcxproj does not
+# invoke git rev-parse (which reads .git/refs/heads/* and busts MSBuildCache)
+# and so TilFeatureStaging.h has a stable mtime older than Pass 1 outputs.
+Invoke-MsBuild @("$Root\build\rules\GenerateFeatureFlags.proj",
+                 "/p:Configuration=$Config", "/p:Platform=$Platform",
+                 '/p:WindowsTerminalBranding=Dev', "/p:SolutionDir=$Root\",
+                 '/v:m', '/nologo', '/nr:false')
 
 if (-not $NoBuild) {
-    Write-Host '== building & packaging Test slot ==' -ForegroundColor Cyan
-    Invoke-MsBuild @("$Root\OpenConsole.slnx", '/t:Terminal\CascadiaPackage',
+    $buildFile = if ($SolutionFilter) { $SolutionFilter } else { "$Root\OpenConsole.slnx" }
+    $targetArgs = if ($SolutionFilter) { @() } else { @('/t:Terminal\CascadiaPackage') }
+    $cacheArgs = @()
+    if ($MsBuildCacheRoot) {
+        New-Item -ItemType Directory -Force -Path $MsBuildCacheRoot | Out-Null
+        $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+        $cacheLogDir = Join-Path $tempRoot 'msbuild-cache-logs'
+        $cacheArgs = @(
+            '-graph',
+            '-reportfileaccesses',
+            '/p:MSBuildCacheEnabled=true',
+            "/p:MSBuildCacheLocalCacheRootPath=$MsBuildCacheRoot",
+            '/p:MSBuildCacheLocalCacheSizeInMegabytes=2560',
+            "/p:MSBuildCacheLogDirectory=$cacheLogDir"
+        )
+    }
+    Write-Host '== building & packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
+    Invoke-MsBuild (@($buildFile) + $targetArgs + @(
                      "/p:Configuration=$Config", "/p:Platform=$Platform",
-                     '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
-                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+                     '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
+                     '/p:SkipFeatureFlagGenerator=true',
+                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $cacheArgs)
 }
 else {
-    Write-Host '== packaging Test slot ==' -ForegroundColor Cyan
+    Write-Host '== packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
     Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
-                     '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
-                     "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+                     '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
+                     '/p:SkipFeatureFlagGenerator=true', '/p:_TargetsToBuild=_SkipDependentBuild',
+                     "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false')
 }
 
 if (Test-Path $pkgObj) { Remove-Item -Recurse -Force $pkgObj -ErrorAction SilentlyContinue }
 Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
-                 "/p:SolutionDir=$Root\", '/v:m', '/nologo')
+                 "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
-# Dev is packaged second so bin\x64\Release\*.pdb matches the staged Dev payload.
-Write-Host '== packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
+# Pass 1 already compiled every C++ dependency (with Dev/Test identical flags),
+# so _TargetsToBuild=_SkipDependentBuild lets DesktopBridge skip rebuilding all
+# 40 ProjectReferences while _ExpandProjectReferences still collects their
+# outputs into the Test .msix.
+Write-Host '== packaging Test slot ==' -ForegroundColor Cyan
 Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
-                 '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
-                 "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+                 '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
+                 '/p:SkipFeatureFlagGenerator=true', '/p:_TargetsToBuild=_SkipDependentBuild',
+                 "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false')
 
 function Expand-Slot {
     Param([string]$MsixDir, [string]$Destination, [string]$Label, [switch]$Fresh)

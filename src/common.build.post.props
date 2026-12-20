@@ -130,11 +130,15 @@
     </BuildDependsOn>
   </PropertyGroup>
 
-  <Target Name="OCCallFeatureFlagGenerator">
+  <Target Name="OCCallFeatureFlagGenerator" Condition="'$(SkipFeatureFlagGenerator)'!='true'">
     <MSBuild Projects="$(SolutionDir)\build\rules\GenerateFeatureFlags.proj" />
   </Target>
 
-  <Target Name="OCCallBuildInfoGenerator">
+  <!-- Only TerminalAppLib includes TerminalBuildInfo.h (via BuildInfo.h).
+       Running GenerateBuildInfo on every project would read .git/HEAD and
+       MULLION_RELEASE_NOTES inside every project's build and bust MSBuildCache
+       on every commit. -->
+  <Target Name="OCCallBuildInfoGenerator" Condition="'$(MSBuildProjectName)'=='TerminalAppLib'">
     <MSBuild Projects="$(SolutionDir)\build\rules\GenerateBuildInfo.proj" />
   </Target>
 

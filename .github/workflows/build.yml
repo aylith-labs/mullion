@@ -27,8 +27,8 @@ concurrency:
 
 permissions:
   contents: read
-  # Release notes list this workflow's earlier successful runs (Write-ReleaseNotes.ps1).
-  actions: read
+  # Release notes list earlier runs; cache pruning removes superseded MSBuildCache entries.
+  actions: write
 
 jobs:
   build:
@@ -97,10 +97,10 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - id: vcpkg-env
-        name: Ensure vcpkg binary cache directory
+        name: Prepare cache directories
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE, 'C:\msbuild-cache' | Out-Null
           $img = if ($env:ImageVersion) { $env:ImageVersion } else { 'unknown' }
           "image-version=$img" >> $env:GITHUB_OUTPUT
 
@@ -110,6 +110,14 @@ jobs:
           path: C:\vcpkg-archives
           key: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ hashFiles('vcpkg.json', 'dep/vcpkg-overlay-triplets/**', 'dep/vcpkg-overlay-ports/**') }}
           restore-keys: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
+
+      - name: Cache MSBuildCache
+        uses: actions/cache@v6
+        with:
+          path: C:\msbuild-cache
+          key: msbuildcache-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}
+          restore-keys: |
+            msbuildcache-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
 
       # One step, because Set-MsbuildDevEnvironment edits PATH for the process it
       # runs in and GitHub gives each step its own.
@@ -185,9 +193,25 @@ jobs:
         run: |
           Import-Module .\tools\OpenConsole.psm1 -Force
           Set-MsbuildDevEnvironment
-          .\tools\Deploy-TerminalSlots.ps1 -StageOnly
-          msbuild .\OpenConsole.slnx '/t:Shared\Types_Unit_Tests;Terminal\Tests\Control_UnitTests' /p:Configuration=Release /p:Platform=x64 /m /v:m /nologo
-          if ($LASTEXITCODE -ne 0) { throw "Unit test build failed ($LASTEXITCODE)" }
+          .\tools\Deploy-TerminalSlots.ps1 -StageOnly -SolutionFilter "$PWD\OpenConsole.ci.slnf" -MsBuildCacheRoot 'C:\msbuild-cache'
+          $cacheBytes = (Get-ChildItem 'C:\msbuild-cache' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+          Write-Host ("MSBuildCache size: {0:N1} MB" -f ($cacheBytes / 1MB))
+          $logDir = Join-Path $env:RUNNER_TEMP 'msbuild-cache-logs'
+          if (Test-Path $logDir) {
+            Get-ChildItem $logDir -File -Filter '*.log' | ForEach-Object {
+              Write-Host "== $($_.Name) =="
+              Select-String -Path $_.FullName -Pattern 'Cache hit|Cache miss|Cache statistics|Hit rate|Error|Exception' | Select-Object -First 40 | ForEach-Object { Write-Host $_.Line }
+            }
+          }
+
+      - name: Upload MSBuildCache logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: msbuild-cache-logs
+          path: ${{ runner.temp }}/msbuild-cache-logs
+          if-no-files-found: ignore
+          retention-days: 3
 
       # What the control pipe's `skill` op prints and `install-skill` copies is
       # read from Skills\mullion in the installed package, so the package has to
@@ -309,3 +333,17 @@ jobs:
           path: C:\TerminalSlots\symbols
           if-no-files-found: warn
           retention-days: 5
+
+      - name: Prune superseded MSBuildCache entries
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $caches = (gh api "repos/$env:GITHUB_REPOSITORY/actions/caches?per_page=50" | ConvertFrom-Json).actions_caches |
+            Where-Object { $_.key -like 'msbuildcache-*' } |
+            Sort-Object last_accessed_at -Descending
+          # Keep at most 1 prior snapshot so the upcoming post-step save leaves <=2 entries well under 10 GB.
+          foreach ($old in ($caches | Select-Object -Skip 1)) {
+            Write-Host "Deleting superseded cache $($old.key) ($([math]::Round($old.size_in_bytes/1MB,1)) MB)"
+            gh api -X DELETE "repos/$env:GITHUB_REPOSITORY/actions/caches/$($old.id)" | Out-Null
+          }

@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "OpenConsole.slnx",
+    "projects": [
+      "src\\cascadia\\CascadiaPackage\\CascadiaPackage.wapproj",
+      "src\\types\\ut_types\\Types.Unit.Tests.vcxproj",
+      "src\\cascadia\\UnitTests_Control\\Control.UnitTests.vcxproj"
+    ]
+  }
+}
