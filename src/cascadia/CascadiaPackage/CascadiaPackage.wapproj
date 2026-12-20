@@ -195,4 +195,10 @@
   <Import Project="$(OpenConsoleDir)src\common.nugetversions.targets" />
 
   <Import Project="$(SolutionDir)build\rules\CollectWildcardResources.targets" />
+
+  <!-- Allows packaging a second branding (Test after Dev) using the already-built
+       binaries without re-traversing or writing to ProjectReference obj\ dirs. -->
+  <PropertyGroup Condition="'$(SkipWapDependentBuild)' == 'true'">
+    <BuildDependsOn>$(BuildDependsOn.Replace('_BuildDependentProjects;', '').Replace('_BuildDependentProjects', ''))</BuildDependsOn>
+  </PropertyGroup>
 </Project>

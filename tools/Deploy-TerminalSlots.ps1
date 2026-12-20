@@ -175,7 +175,7 @@ else {
     Write-Host '== packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
     Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
                      '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
-                     '/p:SkipFeatureFlagGenerator=true', '/p:_TargetsToBuild=_SkipDependentBuild',
+                     '/p:SkipFeatureFlagGenerator=true', '/p:SkipWapDependentBuild=true',
                      "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false')
 }
 
@@ -184,13 +184,12 @@ Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platfor
                  "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
 # Pass 1 already compiled every C++ dependency (with Dev/Test identical flags),
-# so _TargetsToBuild=_SkipDependentBuild lets DesktopBridge skip rebuilding all
-# 40 ProjectReferences while _ExpandProjectReferences still collects their
-# outputs into the Test .msix.
+# so SkipWapDependentBuild=true strips _BuildDependentProjects from BuildDependsOn
+# while _ExpandProjectReferences still collects their outputs into the Test .msix.
 Write-Host '== packaging Test slot ==' -ForegroundColor Cyan
 Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
                  '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
-                 '/p:SkipFeatureFlagGenerator=true', '/p:_TargetsToBuild=_SkipDependentBuild',
+                 '/p:SkipFeatureFlagGenerator=true', '/p:SkipWapDependentBuild=true',
                  "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false')
 
 function Expand-Slot {
