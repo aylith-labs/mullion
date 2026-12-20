@@ -108,13 +108,12 @@ function Invoke-MsBuild {
     if ($LASTEXITCODE -ne 0) { throw "msbuild failed ($LASTEXITCODE): $($effective -join ' ')" }
 }
 
-if (-not $NoBuild) {
-    Write-Host '== building solution ==' -ForegroundColor Cyan
-    Invoke-MsBuild @("$Root\OpenConsole.slnx", "/p:Configuration=$Config", "/p:Platform=$Platform", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
-}
-
-# The wapproj is built directly for each branding, so SolutionDir has to be passed
-# explicitly -- it is only set automatically when building through the .slnx.
+# Building Terminal\CascadiaPackage through OpenConsole.slnx preserves all
+# solution-level BuildDependency edges (e.g. TerminalConnection -> Host.Proxy
+# for ITerminalHandoff.h, TerminalSettingsAppAdapterLib -> winmd producers)
+# while skipping all ~50 unused projects (WPF, stress tools, fuzzers, conhost/
+# UIA test suites). AppxSymbolPackageEnabled=false skips creating unused
+# .appxsym archives (PDBs are collected directly from bin\).
 $wapproj = "$Root\src\cascadia\CascadiaPackage\CascadiaPackage.wapproj"
 
 # The packaging project caches its generated AppxManifest in obj\. Building two
@@ -130,15 +129,34 @@ if (Test-Path $pkgObj) {
     Remove-Item -Recurse -Force $pkgObj -ErrorAction SilentlyContinue
 }
 
-Write-Host '== packaging Test slot ==' -ForegroundColor Cyan
-Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
-                 '/p:WindowsTerminalBranding=Test', "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+# Restoring CascadiaPackage.wapproj alone takes <1s (vs ~1m 40s for the full
+# solution) and recreates obj\project.assets.json after clearing $pkgObj.
+Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
+                 "/p:SolutionDir=$Root\", '/v:m', '/nologo')
+
+if (-not $NoBuild) {
+    Write-Host '== building & packaging Test slot ==' -ForegroundColor Cyan
+    Invoke-MsBuild @("$Root\OpenConsole.slnx", '/t:Terminal\CascadiaPackage',
+                     "/p:Configuration=$Config", "/p:Platform=$Platform",
+                     '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
+                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+}
+else {
+    Write-Host '== packaging Test slot ==' -ForegroundColor Cyan
+    Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
+                     '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
+                     "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+}
 
 if (Test-Path $pkgObj) { Remove-Item -Recurse -Force $pkgObj -ErrorAction SilentlyContinue }
+Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
+                 "/p:SolutionDir=$Root\", '/v:m', '/nologo')
 
+# Dev is packaged second so bin\x64\Release\*.pdb matches the staged Dev payload.
 Write-Host '== packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
 Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
-                 '/p:WindowsTerminalBranding=Dev', "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
+                 '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
+                 "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo')
 
 function Expand-Slot {
     Param([string]$MsixDir, [string]$Destination, [string]$Label, [switch]$Fresh)

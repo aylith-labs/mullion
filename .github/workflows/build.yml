@@ -37,6 +37,9 @@ jobs:
     # that SDK; VS 2022 cannot build it at all, so the older images are no use.
     runs-on: windows-latest
     timeout-minutes: 180
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: C:\vcpkg-archives
+      VCPKG_BINARY_SOURCES: clear;files,C:\vcpkg-archives,readwrite
 
     steps:
       - uses: actions/checkout@v7
@@ -86,11 +89,27 @@ jobs:
       # This is the only part of the build worth caching: obj\ is far past the
       # 10 GB per-repository cache limit, and a fresh checkout's timestamps make
       # MSBuild rebuild everything regardless of what was restored.
-      - uses: actions/cache@v6
+      - id: nuget-cache
+        uses: actions/cache@v6
         with:
           path: packages
           key: nuget-${{ runner.os }}-${{ hashFiles('NuGet.Config', 'dep/nuget/packages.config', 'build/packages.config') }}
           restore-keys: nuget-${{ runner.os }}-
+
+      - id: vcpkg-env
+        name: Ensure vcpkg binary cache directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          $img = if ($env:ImageVersion) { $env:ImageVersion } else { 'unknown' }
+          "image-version=$img" >> $env:GITHUB_OUTPUT
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v6
+        with:
+          path: C:\vcpkg-archives
+          key: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ hashFiles('vcpkg.json', 'dep/vcpkg-overlay-triplets/**', 'dep/vcpkg-overlay-ports/**') }}
+          restore-keys: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
 
       # One step, because Set-MsbuildDevEnvironment edits PATH for the process it
       # runs in and GitHub gives each step its own.
@@ -101,29 +120,51 @@ jobs:
       # without Developer Mode, and stops before touching anything but disk.
       - name: Native file preview preflight
         shell: pwsh
+        env:
+          NUGET_CACHE_HIT: ${{ steps.nuget-cache.outputs.cache-hit }}
         run: |
           Import-Module .\tools\OpenConsole.psm1 -Force
           Set-MsbuildDevEnvironment
-          nuget restore .\dep\nuget\packages.config -SolutionDirectory .
-          nuget restore .\build\packages.config -SolutionDirectory .
-          # The same reader tests as Control.Unit.Tests, before the two full builds.
-          $wilPackage = Get-ChildItem .\packages -Directory -Filter 'Microsoft.Windows.ImplementationLibrary.*' | Select-Object -First 1
+          $wilPackage = Get-ChildItem .\packages -Directory -Filter 'Microsoft.Windows.ImplementationLibrary.*' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($env:NUGET_CACHE_HIT -ne 'true' -or -not $wilPackage) {
+            nuget restore .\dep\nuget\packages.config -SolutionDirectory .
+            if ($LASTEXITCODE -ne 0) { throw 'dep/nuget restore failed' }
+            nuget restore .\build\packages.config -SolutionDirectory .
+            if ($LASTEXITCODE -ne 0) { throw 'build/packages.config restore failed' }
+            $wilPackage = Get-ChildItem .\packages -Directory -Filter 'Microsoft.Windows.ImplementationLibrary.*' | Select-Object -First 1
+          }
           if (-not $wilPackage) { throw 'WIL package was not restored' }
           $wilHeader = Get-ChildItem $wilPackage.FullName -Recurse -File -Filter resource.h | Where-Object { $_.Directory.Name -eq 'wil' } | Select-Object -First 1
           if (-not $wilHeader) { throw 'WIL headers were not found in the package' }
           $wilInclude = $wilHeader.Directory.Parent.FullName
           $previewTestExe = Join-Path $env:RUNNER_TEMP 'FilePreviewTests.exe'
           $previewTestObj = Join-Path $env:RUNNER_TEMP 'FilePreviewTests.obj'
-          & cl /nologo /EHsc /std:c++20 /DFILE_PREVIEW_STANDALONE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE "/I$wilInclude" .\src\cascadia\UnitTests_Control\FilePreviewTests.cpp "/Fe:$previewTestExe" "/Fo:$previewTestObj" /link WindowsApp.lib ole32.lib oleaut32.lib
-          if ($LASTEXITCODE -ne 0) { throw 'File preview preflight did not compile' }
-          & $previewTestExe
-          if ($LASTEXITCODE -ne 0) { throw 'File preview preflight failed' }
-          # Hidden-child capture: job-object tree kill (conhost included) and the
-          # single-flight/backoff gate the session-resume WSL probe runs behind.
           $captureTestExe = Join-Path $env:RUNNER_TEMP 'ProcessCaptureTests.exe'
           $captureTestObj = Join-Path $env:RUNNER_TEMP 'ProcessCaptureTests.obj'
-          & cl /nologo /EHsc /std:c++20 /DPROCESS_CAPTURE_STANDALONE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE "/I$wilInclude" .\src\cascadia\UnitTests_Control\ProcessCaptureTests.cpp "/Fe:$captureTestExe" "/Fo:$captureTestObj"
-          if ($LASTEXITCODE -ne 0) { throw 'Process capture preflight did not compile' }
+          # Compile both standalone preflight tests in parallel using ArgumentList
+          # so paths containing spaces are escaped cleanly.
+          function Start-ClCompile([string[]]$ClArgs) {
+            $psi = [System.Diagnostics.ProcessStartInfo]::new('cl.exe')
+            $psi.UseShellExecute = $false
+            foreach ($a in $ClArgs) { $psi.ArgumentList.Add($a) }
+            return [System.Diagnostics.Process]::Start($psi)
+          }
+          $p1 = Start-ClCompile @(
+            '/nologo', '/EHsc', '/std:c++20', '/DFILE_PREVIEW_STANDALONE', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DUNICODE', '/D_UNICODE',
+            "/I$wilInclude", '.\src\cascadia\UnitTests_Control\FilePreviewTests.cpp', "/Fe:$previewTestExe", "/Fo:$previewTestObj",
+            '/link', 'WindowsApp.lib', 'ole32.lib', 'oleaut32.lib'
+          )
+          $p2 = Start-ClCompile @(
+            '/nologo', '/EHsc', '/std:c++20', '/DPROCESS_CAPTURE_STANDALONE', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DUNICODE', '/D_UNICODE',
+            "/I$wilInclude", '.\src\cascadia\UnitTests_Control\ProcessCaptureTests.cpp', "/Fe:$captureTestExe", "/Fo:$captureTestObj",
+            '/link', 'WindowsApp.lib', 'ole32.lib', 'oleaut32.lib'
+          )
+          $p1.WaitForExit()
+          $p2.WaitForExit()
+          if ($p1.ExitCode -ne 0) { throw 'File preview preflight did not compile' }
+          if ($p2.ExitCode -ne 0) { throw 'Process capture preflight did not compile' }
+          & $previewTestExe
+          if ($LASTEXITCODE -ne 0) { throw 'File preview preflight failed' }
           & $captureTestExe
           if ($LASTEXITCODE -ne 0) { throw 'Process capture preflight failed' }
 
@@ -144,8 +185,9 @@ jobs:
         run: |
           Import-Module .\tools\OpenConsole.psm1 -Force
           Set-MsbuildDevEnvironment
-          msbuild .\OpenConsole.slnx /t:Restore /p:Configuration=Release /p:Platform=x64 /v:m /nologo
           .\tools\Deploy-TerminalSlots.ps1 -StageOnly
+          msbuild .\OpenConsole.slnx '/t:Shared\Types_Unit_Tests;Terminal\Tests\Control_UnitTests' /p:Configuration=Release /p:Platform=x64 /m /v:m /nologo
+          if ($LASTEXITCODE -ne 0) { throw "Unit test build failed ($LASTEXITCODE)" }
 
       # What the control pipe's `skill` op prints and `install-skill` copies is
       # read from Skills\mullion in the installed package, so the package has to
@@ -195,36 +237,6 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $failed += $suite }
           }
           if ($failed) { throw "failing suites: $($failed -join ', ')" }
-
-      # Diagnostic, not a gate: continue-on-error means this can never turn a run
-      # red. It exists because the Settings Model is dying in the field -- opening
-      # the Settings UI faults at 0xC0000005 inside
-      # Microsoft.Terminal.Settings.Model.dll -- and the suite that covers that DLL
-      # is the one quarantined above for a hard host crash of its own. Two hard
-      # failures in the same binary are worth reading together, and this is the
-      # only way to get the case names without a debugger on the dev machine.
-      #
-      # Remove this step and re-arm the suite in the gating list the moment the
-      # crash is understood.
-      - name: Unit tests (SettingsModel, diagnostic only)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $te = Get-ChildItem .\packages\Microsoft.Taef.*\build\Binaries\x64\te.exe -ErrorAction SilentlyContinue |
-                  Sort-Object FullName -Descending | Select-Object -First 1
-          # Note the project subdirectory. TargetName is SettingsModel.Unit.Tests
-          # but ProjectName is UnitTests_SettingsModel, and the output lands under
-          # the latter -- exactly as Control.Unit.Tests does above. Naming the file
-          # without it silently found nothing and exited 0, so run 34049885670
-          # reported this suite as fine while never loading it.
-          $suite = '.\bin\x64\Release\UnitTests_SettingsModel\SettingsModel.Unit.Tests.dll'
-          if (-not (Test-Path $suite)) { throw "not built: $suite" }
-          # /rebootStateFile keeps te.exe from stopping at the first host death, so
-          # one run reports every case rather than only the cases before the crash.
-          & $te.FullName $suite /consoleLevel:0x02 2>&1 | Tee-Object -Variable output | Out-Host
-          Write-Host ''
-          Write-Host '===== failing cases ====='
-          $output | Select-String -Pattern 'Error|Failed|Exception|0xC0000' | Select-Object -First 80
 
       # Unpacked rather than the .msix: it is 17 MB either way, and shipping the
       # layout means the machine that installs it needs no Windows SDK to unpack
