@@ -43,11 +43,12 @@ Param(
     # at once". A desktop with a big WSL VM resident is the usual way to get
     # there: cores stay free while commit does not.
     [int]$MaxCpuCount = 0,
-    # Optional .slnf solution filter to build in Pass 1 (used with MSBuildCache
-    # -graph mode, which cannot combine with solution /t:Folder\Project targets).
+    # Optional .slnf solution filter to build in Pass 1 (builds only the app +
+    # gating unit test projects instead of all ~80 projects in OpenConsole.slnx).
     [string]$SolutionFilter = '',
-    # When set, enables Microsoft.MSBuildCache.Local in Pass 1 using this root.
-    [string]$MsBuildCacheRoot = ''
+    # Skip /GL Whole Program Optimization (LTCG) while keeping /O2 MaxSpeed,
+    # /Gy, /Oi, /OPT:REF, /OPT:ICF for noticeably faster CI linking.
+    [switch]$NoLtcg
 )
 
 $ErrorActionPreference = 'Stop'
@@ -140,52 +141,34 @@ Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platfor
                  "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
 # Generate TilFeatureStaging.h once before Pass 1 so every .vcxproj does not
-# invoke git rev-parse (which reads .git/refs/heads/* and busts MSBuildCache)
-# and so TilFeatureStaging.h has a stable mtime older than Pass 1 outputs.
+# invoke GenerateFeatureFlags.proj redundantly during the build.
 Invoke-MsBuild @("$Root\build\rules\GenerateFeatureFlags.proj",
                  "/p:Configuration=$Config", "/p:Platform=$Platform",
                  '/p:WindowsTerminalBranding=Dev', "/p:SolutionDir=$Root\",
                  '/v:m', '/nologo', '/nr:false')
 
-# Populate obj\<Platform>\vcpkg before Pass 1 when MSBuildCache is enabled.
-# Otherwise MSBuildCache hashes missing obj\x64\vcpkg headers before vcpkg runs
-# and misses cache on every project that includes fmt/gsl/jsoncpp/cmark/yaml-cpp.
+# Pre-install the vcpkg manifest once before Pass 1 so MSBuild does not invoke
+# vcpkg.exe per project.
 $vcpkgPreInstalled = $false
-if ($MsBuildCacheRoot) {
-    $vcpkgExe = @(
-        $(if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT 'vcpkg.exe' }),
-        $(if ($env:VSINSTALLDIR) { Join-Path $env:VSINSTALLDIR 'VC\vcpkg\vcpkg.exe' }),
-        (Get-Command vcpkg.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
-    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-    if ($vcpkgExe) {
-        $vcpkgRoot = Split-Path -Parent $vcpkgExe
-        Write-Host '== pre-installing vcpkg manifest ==' -ForegroundColor DarkGray
-        & $vcpkgExe install --x-wait-for-lock --triplet "$($Platform.ToLowerInvariant())-windows-static" "--vcpkg-root=$vcpkgRoot" "--x-manifest-root=$Root" "--x-install-root=$Root\obj\$Platform\vcpkg" --x-feature=terminal
-        if ($LASTEXITCODE -ne 0) { throw "vcpkg pre-install failed ($LASTEXITCODE)" }
-        $vcpkgPreInstalled = $true
-    }
+$vcpkgExe = @(
+    $(if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT 'vcpkg.exe' }),
+    $(if ($env:VSINSTALLDIR) { Join-Path $env:VSINSTALLDIR 'VC\vcpkg\vcpkg.exe' }),
+    (Get-Command vcpkg.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if ($vcpkgExe) {
+    $vcpkgRoot = Split-Path -Parent $vcpkgExe
+    Write-Host '== pre-installing vcpkg manifest ==' -ForegroundColor DarkGray
+    & $vcpkgExe install --x-wait-for-lock --triplet "$($Platform.ToLowerInvariant())-windows-static" "--vcpkg-root=$vcpkgRoot" "--x-manifest-root=$Root" "--x-install-root=$Root\obj\$Platform\vcpkg" --x-feature=terminal
+    if ($LASTEXITCODE -ne 0) { throw "vcpkg pre-install failed ($LASTEXITCODE)" }
+    $vcpkgPreInstalled = $true
 }
 
 $vcpkgArgs = if ($vcpkgPreInstalled) { @('/p:VcpkgManifestInstall=false') } else { @() }
-$wpoArgs = if ($MsBuildCacheRoot) { @('/p:WholeProgramOptimization=false') } else { @() }
+$wpoArgs = if ($NoLtcg) { @('/p:WholeProgramOptimization=false') } else { @() }
 
 if (-not $NoBuild) {
     $buildFile = if ($SolutionFilter) { $SolutionFilter } else { "$Root\OpenConsole.slnx" }
     $targetArgs = if ($SolutionFilter) { @() } else { @('/t:Terminal\CascadiaPackage') }
-    $cacheArgs = @()
-    if ($MsBuildCacheRoot) {
-        New-Item -ItemType Directory -Force -Path $MsBuildCacheRoot | Out-Null
-        $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-        $cacheLogDir = Join-Path $tempRoot 'msbuild-cache-logs'
-        $cacheArgs = @(
-            '-graph',
-            '-reportfileaccesses',
-            '/p:MSBuildCacheEnabled=true',
-            "/p:MSBuildCacheLocalCacheRootPath=$MsBuildCacheRoot",
-            '/p:MSBuildCacheLocalCacheSizeInMegabytes=32768',
-            "/p:MSBuildCacheLogDirectory=$cacheLogDir"
-        )
-    }
     if ($SolutionFilter) {
         Write-Host '== building C++ projects via solution filter ==' -ForegroundColor Cyan
     }
@@ -196,24 +179,7 @@ if (-not $NoBuild) {
                      "/p:Configuration=$Config", "/p:Platform=$Platform",
                      '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
                      '/p:SkipFeatureFlagGenerator=true',
-                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $wpoArgs + $cacheArgs)
-}
-
-# BuildXL (Microsoft.MSBuildCache.Local) seals materialized files in obj\ and
-# src\cascadia\*\Generated Files\ with an NTFS Deny-Write ACL. Resetting ACLs
-# (without deleting *.tlog, which would trigger a full .pch recompile) lets
-# Dev/Test packaging's GetPackagingOutputs update priconfig/tlogs/recipes/xbfs
-# cleanly in ~30s per slot.
-if ($MsBuildCacheRoot) {
-    # Break shared-content hardlinks on tiny generated PRI/recipe files so
-    # parallel Pass 2 packaging tasks don't open the same cache inode at once.
-    Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.recipe' -ErrorAction SilentlyContinue |
-        Remove-Item -Force -ErrorAction SilentlyContinue
-    & icacls "$Root\obj" /reset /T /Q | Out-Null
-    Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
-        & icacls $_.FullName /reset /T /Q | Out-Null
-    }
-    Write-Host '   unlinked shared PRI/recipe hardlinks and reset BuildXL ACLs before packaging' -ForegroundColor DarkGray
+                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $wpoArgs)
 }
 
 if ($NoBuild -or $SolutionFilter) {
