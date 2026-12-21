@@ -205,11 +205,15 @@ if (-not $NoBuild) {
 # Dev/Test packaging's GetPackagingOutputs update priconfig/tlogs/recipes/xbfs
 # cleanly in ~30s per slot.
 if ($MsBuildCacheRoot) {
+    # Break shared-content hardlinks on tiny generated PRI/recipe files so
+    # parallel Pass 2 packaging tasks don't open the same cache inode at once.
+    Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.recipe' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
     & icacls "$Root\obj" /reset /T /Q | Out-Null
     Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
         & icacls $_.FullName /reset /T /Q | Out-Null
     }
-    Write-Host '   reset BuildXL Deny-Write ACLs on obj\ and Generated Files\ before packaging' -ForegroundColor DarkGray
+    Write-Host '   unlinked shared PRI/recipe hardlinks and reset BuildXL ACLs before packaging' -ForegroundColor DarkGray
 }
 
 if ($NoBuild -or $SolutionFilter) {
