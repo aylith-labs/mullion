@@ -183,17 +183,15 @@ if (Test-Path $pkgObj) { Remove-Item -Recurse -Force $pkgObj -ErrorAction Silent
 Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
                  "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
-# MSBuildCache marks materialized files in obj\ read-only. On CI C:\msbuild-cache
-# and the D:\ workspace are separate volumes (copies, not hardlinks), so clearing
-# ReadOnly on obj\ lets Pass 2's GetPackagingOutputs update tlogs/priconfig/recipes
-# without touching the cache store.
+# BuildXL (Microsoft.MSBuildCache.Local) seals materialized files in obj\ with
+# an NTFS Deny-Write ACL. On CI, C:\msbuild-cache and the D:\ workspace are
+# separate volumes (copies, not hardlinks), so resetting ACLs on obj\ lets
+# Pass 2's GetPackagingOutputs update priconfig/tlogs/recipes cleanly without
+# touching the cache store.
 if ($MsBuildCacheRoot) {
     if ([IO.Path]::GetPathRoot($MsBuildCacheRoot) -ne [IO.Path]::GetPathRoot($Root)) {
-        $cleared = 0
-        Get-ChildItem "$Root\obj" -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object {
-            if ($_.IsReadOnly) { $_.IsReadOnly = $false; $cleared++ }
-        }
-        Write-Host "   cleared ReadOnly on $cleared obj files before Pass 2" -ForegroundColor DarkGray
+        & icacls "$Root\obj" /reset /T /Q | Out-Null
+        Write-Host '   reset BuildXL Deny-Write ACLs on obj\ before Pass 2' -ForegroundColor DarkGray
     }
     else {
         Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.tlog', '*.recipe' -ErrorAction SilentlyContinue |
