@@ -200,27 +200,16 @@ if (-not $NoBuild) {
 }
 
 # BuildXL (Microsoft.MSBuildCache.Local) seals materialized files in obj\ and
-# src\cascadia\*\Generated Files\ with an NTFS Deny-Write ACL. On CI,
-# C:\msbuild-cache and the D:\ workspace are separate volumes (copies, not
-# hardlinks), so resetting ACLs lets packaging's GetPackagingOutputs update
-# priconfig/tlogs/recipes/xbfs cleanly without touching the cache store.
+# src\cascadia\*\Generated Files\ with an NTFS Deny-Write ACL. Resetting ACLs
+# (without deleting *.tlog, which would trigger a full .pch recompile) lets
+# Dev/Test packaging's GetPackagingOutputs update priconfig/tlogs/recipes/xbfs
+# cleanly in ~30s per slot.
 if ($MsBuildCacheRoot) {
-    if ([IO.Path]::GetPathRoot($MsBuildCacheRoot) -ne [IO.Path]::GetPathRoot($Root)) {
-        & icacls "$Root\obj" /reset /T /Q | Out-Null
-        Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
-            & icacls $_.FullName /reset /T /Q | Out-Null
-        }
-        Write-Host '   reset BuildXL Deny-Write ACLs on obj\ and Generated Files\ before packaging' -ForegroundColor DarkGray
+    & icacls "$Root\obj" /reset /T /Q | Out-Null
+    Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
+        & icacls $_.FullName /reset /T /Q | Out-Null
     }
-    else {
-        Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.tlog', '*.recipe' -ErrorAction SilentlyContinue |
-            Remove-Item -Force -ErrorAction SilentlyContinue
-        Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
-            Get-ChildItem $_.FullName -Recurse -File -Include '*.xbf', '*.xr.xml', '*.g.h', '*.g.hpp' -ErrorAction SilentlyContinue |
-                Remove-Item -Force -ErrorAction SilentlyContinue
-        }
-        Write-Host '   unlinked BuildXL-sealed obj/xbf hardlinks before packaging' -ForegroundColor DarkGray
-    }
+    Write-Host '   reset BuildXL Deny-Write ACLs on obj\ and Generated Files\ before packaging' -ForegroundColor DarkGray
 }
 
 if ($NoBuild -or $SolutionFilter) {
