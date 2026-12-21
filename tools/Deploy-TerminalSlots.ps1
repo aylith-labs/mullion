@@ -178,9 +178,10 @@ if (-not $NoBuild) {
         $cacheArgs = @(
             '-graph',
             '-reportfileaccesses',
+            '/p:WholeProgramOptimization=false',
             '/p:MSBuildCacheEnabled=true',
             "/p:MSBuildCacheLocalCacheRootPath=$MsBuildCacheRoot",
-            '/p:MSBuildCacheLocalCacheSizeInMegabytes=20480',
+            '/p:MSBuildCacheLocalCacheSizeInMegabytes=16384',
             "/p:MSBuildCacheLogDirectory=$cacheLogDir"
         )
     }

@@ -115,9 +115,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: C:\msbuild-cache
-          key: msbuildcache-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}
+          key: msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}
           restore-keys: |
-            msbuildcache-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
+            msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
 
       # One step, because Set-MsbuildDevEnvironment edits PATH for the process it
       # runs in and GitHub gives each step its own.
