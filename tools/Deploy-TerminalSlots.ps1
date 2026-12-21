@@ -183,6 +183,14 @@ if (Test-Path $pkgObj) { Remove-Item -Recurse -Force $pkgObj -ErrorAction Silent
 Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
                  "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
+# MSBuildCache materializes cached files in obj\ as read-only hardlinks.
+# Unlinking tiny PRI config/resfiles before Pass 2 lets GetPackagingOutputs
+# regenerate them cleanly without touching the cache store.
+if ($MsBuildCacheRoot) {
+    Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
 # Pass 1 already compiled every C++ dependency (with Dev/Test identical flags),
 # so SkipWapDependentBuild=true strips _BuildDependentProjects from BuildDependsOn
 # while _ExpandProjectReferences still collects their outputs into the Test .msix.
