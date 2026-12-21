@@ -150,6 +150,7 @@ Invoke-MsBuild @("$Root\build\rules\GenerateFeatureFlags.proj",
 # Populate obj\<Platform>\vcpkg before Pass 1 when MSBuildCache is enabled.
 # Otherwise MSBuildCache hashes missing obj\x64\vcpkg headers before vcpkg runs
 # and misses cache on every project that includes fmt/gsl/jsoncpp/cmark/yaml-cpp.
+$vcpkgPreInstalled = $false
 if ($MsBuildCacheRoot) {
     $vcpkgExe = @(
         $(if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT 'vcpkg.exe' }),
@@ -161,12 +162,14 @@ if ($MsBuildCacheRoot) {
         Write-Host '== pre-installing vcpkg manifest ==' -ForegroundColor DarkGray
         & $vcpkgExe install --x-wait-for-lock --triplet "$($Platform.ToLowerInvariant())-windows-static" "--vcpkg-root=$vcpkgRoot" "--x-manifest-root=$Root" "--x-install-root=$Root\obj\$Platform\vcpkg" --x-feature=terminal
         if ($LASTEXITCODE -ne 0) { throw "vcpkg pre-install failed ($LASTEXITCODE)" }
+        $vcpkgPreInstalled = $true
     }
 }
 
 if (-not $NoBuild) {
     $buildFile = if ($SolutionFilter) { $SolutionFilter } else { "$Root\OpenConsole.slnx" }
     $targetArgs = if ($SolutionFilter) { @() } else { @('/t:Terminal\CascadiaPackage') }
+    $vcpkgArgs = if ($vcpkgPreInstalled) { @('/p:VcpkgManifestInstall=false') } else { @() }
     $cacheArgs = @()
     if ($MsBuildCacheRoot) {
         New-Item -ItemType Directory -Force -Path $MsBuildCacheRoot | Out-Null
@@ -186,7 +189,7 @@ if (-not $NoBuild) {
                      "/p:Configuration=$Config", "/p:Platform=$Platform",
                      '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
                      '/p:SkipFeatureFlagGenerator=true',
-                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $cacheArgs)
+                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $cacheArgs)
 }
 else {
     Write-Host '== packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
@@ -208,7 +211,10 @@ Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platfor
 if ($MsBuildCacheRoot) {
     if ([IO.Path]::GetPathRoot($MsBuildCacheRoot) -ne [IO.Path]::GetPathRoot($Root)) {
         & icacls "$Root\obj" /reset /T /Q | Out-Null
-        Write-Host '   reset BuildXL Deny-Write ACLs on obj\ before Pass 2' -ForegroundColor DarkGray
+        Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
+            & icacls $_.FullName /reset /T /Q | Out-Null
+        }
+        Write-Host '   reset BuildXL Deny-Write ACLs on obj\ and Generated Files\ before Pass 2' -ForegroundColor DarkGray
     }
     else {
         Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.tlog', '*.recipe' -ErrorAction SilentlyContinue |
