@@ -2,7 +2,12 @@
   "solution": {
     "path": "OpenConsole.slnx",
     "projects": [
-      "src\\cascadia\\CascadiaPackage\\CascadiaPackage.wapproj",
+      "src\\cascadia\\WindowsTerminal\\WindowsTerminal.vcxproj",
+      "src\\cascadia\\ShellExtension\\WindowsTerminalShellExt.vcxproj",
+      "src\\cascadia\\wt\\wt.vcxproj",
+      "src\\host\\exe\\Host.EXE.vcxproj",
+      "src\\cascadia\\ElevateShim\\elevate-shim.vcxproj",
+      "src\\host\\proxy\\Host.Proxy.vcxproj",
       "src\\types\\ut_types\\Types.Unit.Tests.vcxproj",
       "src\\cascadia\\UnitTests_Control\\Control.UnitTests.vcxproj"
     ]
