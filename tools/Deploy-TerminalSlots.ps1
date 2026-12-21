@@ -189,7 +189,11 @@ Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platfor
 # without touching the cache store.
 if ($MsBuildCacheRoot) {
     if ([IO.Path]::GetPathRoot($MsBuildCacheRoot) -ne [IO.Path]::GetPathRoot($Root)) {
-        & attrib -R /S "$Root\obj\*" | Out-Null
+        $cleared = 0
+        Get-ChildItem "$Root\obj" -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            if ($_.IsReadOnly) { $_.IsReadOnly = $false; $cleared++ }
+        }
+        Write-Host "   cleared ReadOnly on $cleared obj files before Pass 2" -ForegroundColor DarkGray
     }
     else {
         Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.tlog', '*.recipe' -ErrorAction SilentlyContinue |
