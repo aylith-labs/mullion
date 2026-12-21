@@ -183,12 +183,18 @@ if (Test-Path $pkgObj) { Remove-Item -Recurse -Force $pkgObj -ErrorAction Silent
 Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platform=$Platform",
                  "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
-# MSBuildCache materializes cached files in obj\ as read-only hardlinks.
-# Unlinking tiny PRI config/resfiles before Pass 2 lets GetPackagingOutputs
-# regenerate them cleanly without touching the cache store.
+# MSBuildCache marks materialized files in obj\ read-only. On CI C:\msbuild-cache
+# and the D:\ workspace are separate volumes (copies, not hardlinks), so clearing
+# ReadOnly on obj\ lets Pass 2's GetPackagingOutputs update tlogs/priconfig/recipes
+# without touching the cache store.
 if ($MsBuildCacheRoot) {
-    Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt' -ErrorAction SilentlyContinue |
-        Remove-Item -Force -ErrorAction SilentlyContinue
+    if ([IO.Path]::GetPathRoot($MsBuildCacheRoot) -ne [IO.Path]::GetPathRoot($Root)) {
+        & attrib -R /S "$Root\obj\*" | Out-Null
+    }
+    else {
+        Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.tlog', '*.recipe' -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # Pass 1 already compiled every C++ dependency (with Dev/Test identical flags),
