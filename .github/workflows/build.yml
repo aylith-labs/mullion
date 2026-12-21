@@ -103,6 +103,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE, 'C:\msbuild-cache' | Out-Null
           $img = if ($env:ImageVersion) { $env:ImageVersion } else { 'unknown' }
           "image-version=$img" >> $env:GITHUB_OUTPUT
+          Get-PSDrive C, D | Select-Object Name, @{N='FreeGB';E={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize
 
       - name: Cache vcpkg binary archives
         uses: actions/cache@v6
@@ -111,8 +112,9 @@ jobs:
           key: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ hashFiles('vcpkg.json', 'dep/vcpkg-overlay-triplets/**', 'dep/vcpkg-overlay-ports/**') }}
           restore-keys: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
 
-      - name: Cache MSBuildCache
-        uses: actions/cache@v6
+      - id: msbuild-cache-restore
+        name: Restore MSBuildCache
+        uses: actions/cache/restore@v6
         with:
           path: C:\msbuild-cache
           key: msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}
@@ -188,21 +190,24 @@ jobs:
           .\tools\Write-ReleaseNotes.ps1 -OutFile $notes
           "MULLION_RELEASE_NOTES=$notes" >> $env:GITHUB_ENV
 
-      - name: Restore and build
+      - id: build
+        name: Restore and build
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           Import-Module .\tools\OpenConsole.psm1 -Force
           Set-MsbuildDevEnvironment
-          .\tools\Deploy-TerminalSlots.ps1 -StageOnly -SolutionFilter "$PWD\OpenConsole.ci.slnf" -MsBuildCacheRoot 'C:\msbuild-cache'
+          .\tools\Deploy-TerminalSlots.ps1 -StageOnly -SolutionFilter "$PWD\OpenConsole.ci.slnf" -MsBuildCacheRoot 'C:\msbuild-cache' | Tee-Object -Variable buildOut | Out-Host
+          if (-not $?) { throw 'Deploy-TerminalSlots.ps1 failed' }
           $cacheBytes = (Get-ChildItem 'C:\msbuild-cache' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
           Write-Host ("MSBuildCache size: {0:N1} MB" -f ($cacheBytes / 1MB))
-          $logDir = Join-Path $env:RUNNER_TEMP 'msbuild-cache-logs'
-          if (Test-Path $logDir) {
-            Get-ChildItem $logDir -File -Filter '*.log' | ForEach-Object {
-              Write-Host "== $($_.Name) =="
-              Select-String -Path $_.FullName -Pattern 'Cache hit|Cache miss|Cache statistics|Hit rate|Error|Exception' | Select-Object -First 40 | ForEach-Object { Write-Host $_.Line }
-            }
-          }
+          $missMatch = ($buildOut | Select-String -Pattern 'Cache Miss Count:\s*(\d+)' | Select-Object -Last 1)
+          $misses = if ($missMatch) { [int]$missMatch.Matches[0].Groups[1].Value } else { 999 }
+          # Only re-upload the multi-GB MSBuildCache when upstream libs actually missed
+          # (>3 misses; TerminalAppLib/TerminalApp/WindowsTerminal miss every commit).
+          $shouldSave = ($misses -gt 3) -and ('${{ steps.msbuild-cache-restore.outputs.cache-hit }}' -ne 'true')
+          "should-save=$($shouldSave.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          Write-Host "MSBuildCache misses=$misses, should-save=$shouldSave"
 
       - name: Upload MSBuildCache logs on failure
         if: failure()
@@ -335,6 +340,7 @@ jobs:
           retention-days: 5
 
       - name: Prune superseded MSBuildCache entries
+        if: steps.build.outputs.should-save == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -342,8 +348,15 @@ jobs:
           $caches = (gh api "repos/$env:GITHUB_REPOSITORY/actions/caches?per_page=50" | ConvertFrom-Json).actions_caches |
             Where-Object { $_.key -like 'msbuildcache-*' } |
             Sort-Object last_accessed_at -Descending
-          # Keep at most 1 prior snapshot so the upcoming post-step save leaves <=2 entries well under 10 GB.
+          # Keep at most 1 prior snapshot so the upcoming save leaves <=2 entries well under 10 GB.
           foreach ($old in ($caches | Select-Object -Skip 1)) {
             Write-Host "Deleting superseded cache $($old.key) ($([math]::Round($old.size_in_bytes/1MB,1)) MB)"
             gh api -X DELETE "repos/$env:GITHUB_REPOSITORY/actions/caches/$($old.id)" | Out-Null
           }
+
+      - name: Save MSBuildCache
+        if: steps.build.outputs.should-save == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: C:\msbuild-cache
+          key: msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}
