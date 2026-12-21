@@ -147,6 +147,23 @@ Invoke-MsBuild @("$Root\build\rules\GenerateFeatureFlags.proj",
                  '/p:WindowsTerminalBranding=Dev', "/p:SolutionDir=$Root\",
                  '/v:m', '/nologo', '/nr:false')
 
+# Populate obj\<Platform>\vcpkg before Pass 1 when MSBuildCache is enabled.
+# Otherwise MSBuildCache hashes missing obj\x64\vcpkg headers before vcpkg runs
+# and misses cache on every project that includes fmt/gsl/jsoncpp/cmark/yaml-cpp.
+if ($MsBuildCacheRoot) {
+    $vcpkgExe = @(
+        $(if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT 'vcpkg.exe' }),
+        $(if ($env:VSINSTALLDIR) { Join-Path $env:VSINSTALLDIR 'VC\vcpkg\vcpkg.exe' }),
+        (Get-Command vcpkg.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($vcpkgExe) {
+        $vcpkgRoot = Split-Path -Parent $vcpkgExe
+        Write-Host '== pre-installing vcpkg manifest ==' -ForegroundColor DarkGray
+        & $vcpkgExe install --x-wait-for-lock --triplet "$($Platform.ToLowerInvariant())-windows-static" "--vcpkg-root=$vcpkgRoot" "--x-manifest-root=$Root" "--x-install-root=$Root\obj\$Platform\vcpkg" --x-feature=terminal
+        if ($LASTEXITCODE -ne 0) { throw "vcpkg pre-install failed ($LASTEXITCODE)" }
+    }
+}
+
 if (-not $NoBuild) {
     $buildFile = if ($SolutionFilter) { $SolutionFilter } else { "$Root\OpenConsole.slnx" }
     $targetArgs = if ($SolutionFilter) { @() } else { @('/t:Terminal\CascadiaPackage') }
