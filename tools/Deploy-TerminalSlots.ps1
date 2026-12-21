@@ -166,10 +166,12 @@ if ($MsBuildCacheRoot) {
     }
 }
 
+$vcpkgArgs = if ($vcpkgPreInstalled) { @('/p:VcpkgManifestInstall=false') } else { @() }
+$wpoArgs = if ($MsBuildCacheRoot) { @('/p:WholeProgramOptimization=false') } else { @() }
+
 if (-not $NoBuild) {
     $buildFile = if ($SolutionFilter) { $SolutionFilter } else { "$Root\OpenConsole.slnx" }
     $targetArgs = if ($SolutionFilter) { @() } else { @('/t:Terminal\CascadiaPackage') }
-    $vcpkgArgs = if ($vcpkgPreInstalled) { @('/p:VcpkgManifestInstall=false') } else { @() }
     $cacheArgs = @()
     if ($MsBuildCacheRoot) {
         New-Item -ItemType Directory -Force -Path $MsBuildCacheRoot | Out-Null
@@ -178,7 +180,6 @@ if (-not $NoBuild) {
         $cacheArgs = @(
             '-graph',
             '-reportfileaccesses',
-            '/p:WholeProgramOptimization=false',
             '/p:MSBuildCacheEnabled=true',
             "/p:MSBuildCacheLocalCacheRootPath=$MsBuildCacheRoot",
             '/p:MSBuildCacheLocalCacheSizeInMegabytes=24576',
@@ -195,7 +196,7 @@ if (-not $NoBuild) {
                      "/p:Configuration=$Config", "/p:Platform=$Platform",
                      '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
                      '/p:SkipFeatureFlagGenerator=true',
-                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $cacheArgs)
+                     $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $wpoArgs + $cacheArgs)
 }
 
 # BuildXL (Microsoft.MSBuildCache.Local) seals materialized files in obj\ and
@@ -223,10 +224,10 @@ if ($NoBuild -or $SolutionFilter) {
                      "/p:SolutionDir=$Root\", '/v:m', '/nologo', '/nr:false')
 
     Write-Host '== packaging Dev slot (staged, not installed) ==' -ForegroundColor Cyan
-    Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
+    Invoke-MsBuild (@($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
                      '/p:WindowsTerminalBranding=Dev', '/p:AppxSymbolPackageEnabled=false',
                      '/p:SkipFeatureFlagGenerator=true', '/p:SkipWapDependentBuild=true',
-                     "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false')
+                     "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $wpoArgs)
 }
 
 if (Test-Path $pkgObj) { Remove-Item -Recurse -Force $pkgObj -ErrorAction SilentlyContinue }
@@ -237,10 +238,10 @@ Invoke-MsBuild @($wapproj, '/t:Restore', "/p:Configuration=$Config", "/p:Platfor
 # so SkipWapDependentBuild=true strips _BuildDependentProjects from BuildDependsOn
 # while _ExpandProjectReferences still collects their outputs into the Test .msix.
 Write-Host '== packaging Test slot ==' -ForegroundColor Cyan
-Invoke-MsBuild @($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
+Invoke-MsBuild (@($wapproj, "/p:Configuration=$Config", "/p:Platform=$Platform",
                  '/p:WindowsTerminalBranding=Test', '/p:AppxSymbolPackageEnabled=false',
                  '/p:SkipFeatureFlagGenerator=true', '/p:SkipWapDependentBuild=true',
-                 "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false')
+                 "/p:SolutionDir=$Root\", $ParallelSwitch, $ClMpSwitch, '/v:m', '/nologo', '/nr:false') + $vcpkgArgs + $wpoArgs)
 
 function Expand-Slot {
     Param([string]$MsixDir, [string]$Destination, [string]$Label, [switch]$Fresh)
