@@ -100,7 +100,7 @@ jobs:
         name: Prepare cache directories
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE, 'C:\msbuild-cache' | Out-Null
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE, 'D:\msbuild-cache' | Out-Null
           $img = if ($env:ImageVersion) { $env:ImageVersion } else { 'unknown' }
           "image-version=$img" >> $env:GITHUB_OUTPUT
           Get-PSDrive C, D | Select-Object Name, @{N='FreeGB';E={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize
@@ -116,7 +116,7 @@ jobs:
         name: Restore MSBuildCache
         uses: actions/cache/restore@v6
         with:
-          path: C:\msbuild-cache
+          path: D:\msbuild-cache
           key: msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}
           restore-keys: |
             msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
@@ -197,9 +197,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Import-Module .\tools\OpenConsole.psm1 -Force
           Set-MsbuildDevEnvironment
-          .\tools\Deploy-TerminalSlots.ps1 -StageOnly -SolutionFilter "$PWD\OpenConsole.ci.slnf" -MsBuildCacheRoot 'C:\msbuild-cache' | Tee-Object -Variable buildOut | Out-Host
+          .\tools\Deploy-TerminalSlots.ps1 -StageOnly -SolutionFilter "$PWD\OpenConsole.ci.slnf" -MsBuildCacheRoot 'D:\msbuild-cache' | Tee-Object -Variable buildOut | Out-Host
           if (-not $?) { throw 'Deploy-TerminalSlots.ps1 failed' }
-          $cacheBytes = (Get-ChildItem 'C:\msbuild-cache' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+          $cacheBytes = (Get-ChildItem 'D:\msbuild-cache' -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
           Write-Host ("MSBuildCache size: {0:N1} MB" -f ($cacheBytes / 1MB))
           $missMatch = ($buildOut | Select-String -Pattern 'Cache Miss Count:\s*(\d+)' | Select-Object -Last 1)
           $misses = if ($missMatch) { [int]$missMatch.Matches[0].Groups[1].Value } else { 999 }
@@ -358,5 +358,5 @@ jobs:
         if: steps.build.outputs.should-save == 'true'
         uses: actions/cache/save@v6
         with:
-          path: C:\msbuild-cache
+          path: D:\msbuild-cache
           key: msbuildcache-noltcg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ github.sha }}

@@ -182,7 +182,7 @@ if (-not $NoBuild) {
             '-reportfileaccesses',
             '/p:MSBuildCacheEnabled=true',
             "/p:MSBuildCacheLocalCacheRootPath=$MsBuildCacheRoot",
-            '/p:MSBuildCacheLocalCacheSizeInMegabytes=24576',
+            '/p:MSBuildCacheLocalCacheSizeInMegabytes=32768',
             "/p:MSBuildCacheLogDirectory=$cacheLogDir"
         )
     }
@@ -215,6 +215,11 @@ if ($MsBuildCacheRoot) {
     else {
         Get-ChildItem "$Root\obj" -Recurse -File -Include 'priconfig.xml', '*.resfiles', 'qualifiers.txt', '*.tlog', '*.recipe' -ErrorAction SilentlyContinue |
             Remove-Item -Force -ErrorAction SilentlyContinue
+        Get-ChildItem "$Root\src\cascadia" -Recurse -Directory -Filter 'Generated Files' -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-ChildItem $_.FullName -Recurse -File -Include '*.xbf', '*.xr.xml', '*.g.h', '*.g.hpp' -ErrorAction SilentlyContinue |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+        }
+        Write-Host '   unlinked BuildXL-sealed obj/xbf hardlinks before packaging' -ForegroundColor DarkGray
     }
 }
 
