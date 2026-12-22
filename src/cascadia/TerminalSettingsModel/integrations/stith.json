@@ -185,7 +185,7 @@
             "label": "Focus",
             "kind": "button",
             "method": "POST",
-            "url": "{{settings.baseUrl}}/api/controls/{{id}}/focus",
+            "url": "{{settings.baseUrl}}/api/agents/{{id}}/focus",
             "headers": {
                 "Accept": "application/json"
             },
