@@ -1471,6 +1471,14 @@ void SCREEN_INFORMATION::WaitForConptyCursorPositionToBeSynchronized() noexcept
             return;
         }
 
+        // The client may have only written the first part of a sequence so far, for instance if it's in the
+        // middle of uploading an image. The ESC of our DSR CPR would cut that sequence short, and the terminal
+        // would print the remainder as text. The flag remains set, so we'll catch up with a later call. See GH#19621.
+        if (!GetStateMachine().IsGround())
+        {
+            return;
+        }
+
         auto writer = gci.GetVtWriterForBuffer(this);
 
         if (!writer || !writer.WriteDSRCPR())

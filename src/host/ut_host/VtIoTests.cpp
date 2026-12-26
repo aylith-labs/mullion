@@ -141,6 +141,43 @@ class ::Microsoft::Console::VirtualTerminal::VtIoTests
         VERIFY_ARE_EQUAL(expected, actual);
     }
 
+    // A cursor position report may arrive while the client is in the middle of writing a
+    // sequence. Anything we emit at that point would cut the client's sequence short.
+    TEST_METHOD(CursorPositionReportDuringSequence)
+    {
+        auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
+        auto& sm = screenInfo->GetStateMachine();
+        InteractDispatch dispatch;
+
+        resetContents();
+        readOutput();
+
+        sm.ProcessString(L"\x1b_Ga=t,f=24,s=1,v=1,i=1,m=1,q=2;AA");
+        VERIFY_IS_FALSE(sm.IsGround());
+
+        gci.LockConsole();
+        screenInfo->SetConptyCursorPositionMayBeWrong();
+        gci.UnlockConsole();
+        screenInfo->WaitForConptyCursorPositionToBeSynchronized();
+        VERIFY_IS_TRUE(screenInfo->ConptyCursorPositionMayBeWrong());
+        VERIFY_ARE_EQUAL(std::string_view{}, readOutput());
+
+        dispatch.MoveCursor(2, 3);
+        VERIFY_ARE_EQUAL(til::point(2, 1), screenInfo->GetTextBuffer().GetCursor().GetPosition());
+        VERIFY_IS_FALSE(screenInfo->ConptyCursorPositionMayBeWrong());
+        VERIFY_ARE_EQUAL(std::string_view{}, readOutput());
+
+        sm.ProcessString(L"AA\x1b\\");
+        VERIFY_IS_TRUE(sm.IsGround());
+
+        dispatch.MoveCursor(3, 4);
+        VERIFY_ARE_EQUAL(til::point(3, 2), screenInfo->GetTextBuffer().GetCursor().GetPosition());
+        VERIFY_ARE_EQUAL(std::string_view{ cup(3, 4) }, readOutput());
+
+        resetContents();
+        readOutput();
+    }
+
     TEST_METHOD(SetConsoleOutputMode)
     {
         const auto initialMode = screenInfo->OutputMode;

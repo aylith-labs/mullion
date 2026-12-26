@@ -168,7 +168,17 @@ void InteractDispatch::MoveCursor(const VTInt row, const VTInt col)
     coordCursor.x = std::clamp(coordCursor.x, viewport.left, viewport.right);
 
     // Finally, attempt to set the adjusted cursor position back into the console.
-    LOG_IF_FAILED(api->SetConsoleCursorPositionImpl(info, coordCursor));
+    auto& activeBuffer = info.GetActiveBuffer();
+    if (activeBuffer.GetStateMachine().IsGround())
+    {
+        LOG_IF_FAILED(api->SetConsoleCursorPositionImpl(info, coordCursor));
+    }
+    else
+    {
+        // The client started writing a sequence since we asked for the cursor position. The API call
+        // above emits a CUP, which would cut that sequence short, so only our own copy is updated.
+        LOG_IF_NTSTATUS_FAILED(activeBuffer.SetCursorPosition(coordCursor));
+    }
 
     // Unblock any callers inside SCREEN_INFORMATION::WaitForConptyCursorPositionToBeSynchronized().
     // The cursor position has now been updated to the terminal's.
