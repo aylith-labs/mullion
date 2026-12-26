@@ -531,6 +531,19 @@ IStateMachineEngine::StringHandler InputStateMachineEngine::ActionDcsDispatch(co
 }
 
 // Routine Description:
+// - Never called, because the state machine doesn't dispatch the APC strings it
+//   receives as input. They're passed through unmodified (graphics protocol
+//   responses for instance), just like SOS and PM strings.
+// Arguments:
+// - wch - The first character of the string.
+// Return Value:
+// - nullptr
+IStateMachineEngine::StringHandler InputStateMachineEngine::ActionApcDispatch(const wchar_t /*wch*/) noexcept
+{
+    return nullptr;
+}
+
+// Routine Description:
 // - Triggers the Ss3Dispatch action to indicate that the listener should handle
 //      a control sequence. These sequences perform various API-type commands
 //      that can include many parameters.

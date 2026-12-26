@@ -209,7 +209,7 @@ jobs:
       # Builds happen here now, so this is the only thing that runs the tests at
       # all -- without it "CI green" means nothing more than "it compiled".
       #
-      # Two suites, deliberately. SettingsModel.Unit.Tests is left out because it
+      # SettingsModel.Unit.Tests is left out deliberately, because it
       # fails 66 of its 161 cases on main today, the test host dying at
       # 0xC0000409, and that predates this step: it reproduces with every local
       # change stashed and the binaries rebuilt from clean sources. Gating on it
@@ -223,7 +223,11 @@ jobs:
           if (-not $te) { throw 'te.exe not found under .\packages; did the restore run?' }
           $suites = @(
             '.\bin\x64\Release\Types.Unit.Tests.dll',
-            '.\bin\x64\Release\UnitTests_Control\Control.Unit.Tests.dll'
+            '.\bin\x64\Release\UnitTests_Control\Control.Unit.Tests.dll',
+            '.\bin\x64\Release\TextBuffer.Unit.Tests.dll',
+            '.\bin\x64\Release\ConParser.Unit.Tests.dll',
+            '.\bin\x64\Release\ConAdapter.Unit.Tests.dll',
+            '.\bin\x64\Release\Conhost.Unit.Tests.dll'
           )
           $failed = @()
           foreach ($suite in $suites) {
