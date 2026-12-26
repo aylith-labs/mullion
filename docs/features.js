@@ -5,6 +5,13 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "kitty-graphics", title: "Real images in the terminal: the kitty graphics protocol",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-26",
+    commits: ["ad9052940","0c85b27c2","1f2ec377e","d576f0daf","25c8b8ca2"], files: 54, ins: 3535, del: 32,
+    desc: "Programs that speak the kitty graphics protocol draw real pictures in a pane: previews, plots, and the image thumbnails in Claude Code. PNG and raw pixels, images placed directly or through Unicode placeholders, and cropping. Sixel keeps working. Built on an open upstream pull request, #20872, taken before it merges (#8389).",
+  },
+  {
     id: "dock-fit", title: "Quake and docked windows sit flush, and follow the taskbar",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-10-22",
@@ -17,7 +24,7 @@ window.FEATURES = [
     id: "early-upstream-fixes", title: "Upstream bugs, fixed without waiting",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-10-22",
-    hub: ["close-tab-tooltip", "infobar-follows-pane", "split-pane-duplicate-command", "scroll-marks-after-clear", "caption-close-tooltip"],
+    hub: ["kitty-graphics", "close-tab-tooltip", "infobar-follows-pane", "split-pane-duplicate-command", "scroll-marks-after-clear", "caption-close-tooltip"],
     desc: "Upstream bugs fixed here instead of waiting in their queue: a reviewed pull request cherry-picked with its authorship, or a small fix written here for an issue nobody has picked up. Each one has its own page.",
   },
   {

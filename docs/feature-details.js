@@ -53,9 +53,35 @@ window.FEATURE_DETAILS = {
     how:
       "A fix from upstream is cherry-picked with <code>git cherry-pick -x</code>, which keeps the original author and records the upstream commit each one came from, including any changes a maintainer asked for in review; when upstream merges it, the next merge brings in the same change and git reconciles the two. A fix written here is kept small and names the issue in its commit and in the code, so the next upstream merge conflicts as little as possible.",
     notes: [
-      "Only fixes whose review has settled are taken from upstream. A pull request still being argued over is left to finish.",
+      "Only changes whose review has settled are taken from upstream, with one exception: the kitty graphics pull request, whose review is still open. Any other pull request still being argued over is left to finish.",
       "A fix written here goes no further: Mullion opens nothing against microsoft/terminal.",
     ],
+  },
+
+  "kitty-graphics": {
+    problem:
+      "Upstream's Terminal can draw Sixel images and nothing else. Many newer programs send pictures with the kitty graphics protocol instead: full color, transparency, and images that move with the text around them. In the Terminal those pictures were dropped, or showed as a block of stray characters where the image should be. Claude Code draws its image thumbnails this way.",
+    how:
+      "The code is upstream's open pull request #20872, ported onto this fork. The terminal decodes each upload (PNG, or raw RGB and RGBA, optionally zlib-compressed), keeps it in a store of up to 320 MB per screen buffer, and the renderer draws it over or under the text. A program can place an image at the cursor, crop it, or print Unicode placeholder characters that the image is drawn into, which is what full-screen programs use because the picture then scrolls and clears like text. Three upstream parser fixes come with it, including #20953, which lets a terminal's reply to an image query reach the program that asked. One fix is Mullion's own: ConPTY could ask the terminal for the cursor position in the middle of an upload, which cut the image off and spilled the rest as text (#19621). It now waits until the sequence is finished.",
+    steps: [
+      "In a pane, run a program that supports the kitty graphics protocol. The picture appears in the pane.",
+      "Claude Code turns images on by itself only in terminals it knows by name. For Mullion, add this to the profile it runs in, in settings.json, and open a new tab: <code>\"environment\": { \"CLAUDE_CODE_FORCE_TERMINAL_IMAGES\": \"1\", \"CLAUDE_CODE_IMAGE_THUMBNAILS\": \"1\" }</code>.",
+      "Ask Claude Code to read a PNG. A thumbnail of it appears under the tool call.",
+    ],
+    media: [
+      { kind: "compare", before: "kitty-graphics-upstream", after: "kitty-graphics", aligned: true, caption: "The same program sending two pictures, the left one placed at the cursor and the right one through placeholder characters. Upstream shows an empty space and a block of stray glyphs; Mullion shows both pictures." },
+      { base: "kitty-graphics-claude", caption: "Claude Code reading a PNG in Mullion, with its two image variables set: the picture itself, under the tool call." },
+    ],
+    notes: [
+      "Animation, images positioned relative to other images, and 8- and 16-bit raw formats are not supported. A program that asks for them gets an error reply.",
+      "An image given both a width and a height in cells keeps its proportions inside that area instead of stretching to fill it.",
+      "An image can be loaded from a file path only on a local drive, never from a network share.",
+      "A program that moves the cursor through the Windows console API in the middle of its own upload still cuts that upload off.",
+      "Inside a terminal multiplexer, images also need the multiplexer to support them.",
+      "The two Claude Code variables have to be in the environment it starts with. Put in the <code>env</code> block of a Claude Code settings file, they had no effect when tried with version 2.1.358.",
+    ],
+    upstream:
+      "Asked in #8389 (2020), and more broadly in #5746. The pull request, #20872, is still open with changes requested, so what upstream merges may differ; the next upstream merge will replace this version with theirs. #20953 is already merged upstream. The cursor query that interrupts long sequences, #19621, is still open there.",
   },
 
   "close-tab-tooltip": {
