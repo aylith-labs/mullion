@@ -58,6 +58,10 @@ namespace ControlUnitTests
         TEST_METHOD(TestCommandFinishedWithoutStartMark);
         TEST_METHOD(TestCommandFinishWording);
 
+        TEST_METHOD(TestProgramStatusParsing);
+        TEST_METHOD(TestProgramStatusRecords);
+        TEST_METHOD(TestProgramStatus);
+
         TEST_METHOD(TestVisibleLinks);
         TEST_METHOD(TestLinkLabels);
 
@@ -909,6 +913,151 @@ namespace ControlUnitTests
         Log::Comment(L"Clearing the run restores the adjustment");
         settings.SetShapeGlyphRun(false);
         VERIFY_ARE_EQUAL(textFg, settings.GetAttributeColors(attr).first);
+    }
+
+    void ControlCoreTests::TestProgramStatusParsing()
+    {
+        using namespace ::Microsoft::Console::VirtualTerminal::ProgramStatus;
+
+        Log::Comment(L"Everything a report can carry");
+        auto report = Parse(L"state=blocked:kind=permission:progress=40:id=build/test:app=claude-code:title=VGVzdHM:msg=UnVuIHRlc3RzPw==");
+        VERIFY_IS_TRUE(report.has_value());
+        VERIFY_IS_FALSE(report->clear);
+        VERIFY_IS_TRUE(report->record.state == State::Blocked);
+        VERIFY_IS_TRUE(report->record.need == Need::Permission);
+        VERIFY_ARE_EQUAL(40u, report->record.progress.value_or(0));
+        VERIFY_ARE_EQUAL(L"build/test", report->record.id);
+        VERIFY_ARE_EQUAL(L"claude-code", report->record.app);
+        VERIFY_ARE_EQUAL(L"Tests", report->record.title);
+        VERIFY_ARE_EQUAL(L"Run tests?", report->record.message);
+
+        Log::Comment(L"What can't be read is skipped, and the last of a repeated key counts");
+        report = Parse(L"nonsense:future=1:app=a;b: state = idle :state=working:progress=101:kind=auth");
+        VERIFY_IS_TRUE(report.has_value());
+        VERIFY_IS_TRUE(report->record.state == State::Working);
+        VERIFY_IS_TRUE(report->record.need == Need::Unspecified);
+        VERIFY_IS_FALSE(report->record.progress.has_value());
+        VERIFY_ARE_EQUAL(L"", report->record.app);
+
+        Log::Comment(L"Reports that are ignored whole");
+        VERIFY_IS_FALSE(Parse(L"").has_value());
+        VERIFY_IS_FALSE(Parse(L"?").has_value());
+        VERIFY_IS_FALSE(Parse(L"app=make").has_value());
+        VERIFY_IS_FALSE(Parse(L"state=napping").has_value());
+        VERIFY_IS_FALSE(Parse(L"state=clear:id=").has_value());
+        VERIFY_IS_FALSE(Parse(L"state=clear:id=a//b").has_value());
+        VERIFY_IS_FALSE(Parse(L"state=clear:id=a b").has_value());
+        VERIFY_IS_FALSE(Parse(L"state=clear:id=1/2/3/4/5/6/7/8/9").has_value());
+        VERIFY_IS_TRUE(Parse(L"state=clear:id=1/2/3/4/5/6/7/8").has_value());
+        VERIFY_IS_FALSE(Parse(L"state=idle:msg=YQpi").has_value(), L"A line break");
+        VERIFY_IS_FALSE(Parse(L"state=idle:msg=_w").has_value(), L"Not UTF-8");
+        VERIFY_IS_FALSE(Parse(L"state=idle:app=" + std::wstring(33, L'a')).has_value());
+        VERIFY_IS_FALSE(Parse(L"state=idle:msg=" + std::wstring(2736, L'Y')).has_value());
+        VERIFY_IS_FALSE(Parse(L"state=idle:" + std::wstring(5000, L':')).has_value());
+
+        Log::Comment(L"Text can't turn around what stands next to it");
+        report = Parse(L"state=idle:msg=YeKArmI=");
+        VERIFY_IS_TRUE(report.has_value());
+        VERIFY_ARE_EQUAL(L"ab", report->record.message);
+    }
+
+    void ControlCoreTests::TestProgramStatusRecords()
+    {
+        using namespace ::Microsoft::Console::VirtualTerminal::ProgramStatus;
+
+        Records records;
+        const auto say = [&](const std::wstring_view body) {
+            const auto report = Parse(body);
+            VERIFY_IS_TRUE(report.has_value());
+            return records.Apply(*report);
+        };
+
+        VERIFY_IS_FALSE(records.Current().has_value());
+        VERIFY_IS_FALSE(say(L"state=clear"));
+
+        Log::Comment(L"The task that needs the user comes before the program that works");
+        VERIFY_IS_TRUE(say(L"state=working:app=deploy"));
+        VERIFY_IS_TRUE(say(L"state=blocked:id=eu/west"));
+        VERIFY_IS_TRUE(say(L"state=done:id=us"));
+        VERIFY_ARE_EQUAL(L"eu/west", records.Current()->id);
+        VERIFY_ARE_EQUAL(L"deploy", records.Current()->app, L"It belongs to the program above it");
+
+        Log::Comment(L"Clearing a task clears those beneath it, and no others");
+        VERIFY_IS_FALSE(say(L"state=clear:id=e"));
+        VERIFY_IS_TRUE(say(L"state=clear:id=eu"));
+        VERIFY_ARE_EQUAL(L"us", records.Current()->id);
+
+        Log::Comment(L"What finished outlives the program, until it was seen");
+        VERIFY_IS_TRUE(records.EndProgram());
+        VERIFY_IS_FALSE(records.EndProgram());
+        VERIFY_IS_TRUE(records.Current()->state == State::Done);
+        VERIFY_IS_TRUE(records.MarkSeen());
+        VERIFY_IS_FALSE(records.MarkSeen());
+        VERIFY_IS_TRUE(records.Current()->state == State::Idle);
+
+        Log::Comment(L"The latest of equals, and a report replaces the one before it whole");
+        VERIFY_IS_TRUE(say(L"state=working:id=a:progress=10"));
+        VERIFY_IS_TRUE(say(L"state=working:id=b"));
+        VERIFY_ARE_EQUAL(L"b", records.Current()->id);
+        VERIFY_IS_TRUE(say(L"state=working:id=a"));
+        VERIFY_ARE_EQUAL(L"a", records.Current()->id);
+        VERIFY_IS_FALSE(records.Current()->progress.has_value());
+
+        Log::Comment(L"There is an end to how many are kept");
+        VERIFY_IS_TRUE(say(L"state=clear"));
+        VERIFY_IS_TRUE(say(L"state=blocked:id=first"));
+        for (auto i = 0; i < 256; ++i)
+        {
+            VERIFY_IS_TRUE(say(L"state=idle:id=" + std::to_wstring(i)));
+        }
+        VERIFY_IS_TRUE(records.Current()->state == State::Idle);
+    }
+
+    void ControlCoreTests::TestProgramStatus()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        auto changes = 0;
+        core->ProgramStatusChanged([&](auto&&, auto&&) { changes++; });
+        VERIFY_IS_NULL(core->GetProgramStatus());
+
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]7501;state=blocked:kind=question:id=a:title=VGVzdHM:msg=UnVuIHRlc3RzPw\x7"));
+        VERIFY_ARE_EQUAL(1, changes);
+        VERIFY_IS_TRUE(core->GetProgramStatus().State() == Control::ProgramState::Blocked);
+        VERIFY_IS_TRUE(core->GetProgramStatus().Need() == Control::ProgramNeed::Question);
+        VERIFY_IS_NULL(core->GetProgramStatus().Progress());
+        VERIFY_ARE_EQUAL(L"Tests: Run tests?", core->GetProgramStatus().Message());
+
+        Log::Comment(L"Looking at it doesn't answer the question");
+        core->MarkProgramStatusSeen();
+        VERIFY_ARE_EQUAL(1, changes);
+
+        Log::Comment(L"The shell's next prompt means that the program is gone");
+        _writePrompt(conn, L"C:\\Windows");
+        VERIFY_ARE_EQUAL(2, changes);
+        VERIFY_IS_NULL(core->GetProgramStatus());
+
+        Log::Comment(L"What it finished stays until the user has seen it");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]7501;state=done\x7"));
+        _writePrompt(conn, L"C:\\Windows");
+        VERIFY_ARE_EQUAL(3, changes);
+        VERIFY_IS_TRUE(core->GetProgramStatus().State() == Control::ProgramState::Done);
+        core->MarkProgramStatusSeen();
+        VERIFY_ARE_EQUAL(4, changes);
+        VERIFY_IS_TRUE(core->GetProgramStatus().State() == Control::ProgramState::Idle);
+
+        Log::Comment(L"A full reset forgets everything");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b" L"c"));
+        VERIFY_IS_NULL(core->GetProgramStatus());
+
+        Log::Comment(L"Switched off, reports are ignored");
+        settings->ShowProgramStatus(false);
+        core->UpdateSettings(*settings, *settings);
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]7501;state=working\x7"));
+        VERIFY_IS_NULL(core->GetProgramStatus());
     }
 
     void ControlCoreTests::TestCommandFinished()

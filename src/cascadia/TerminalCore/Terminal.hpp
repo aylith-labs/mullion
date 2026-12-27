@@ -184,6 +184,7 @@ public:
     void NotifyBufferRotation(const int delta) override;
     void NotifyShellIntegrationMark() override;
     void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) override;
+    void ReportProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatus::Report& report) override;
 
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override;
 
@@ -262,6 +263,7 @@ public:
     void SetSearchMissingCommandCallback(std::function<void(std::wstring_view, const til::CoordType)> pfn) noexcept;
     void SetShowNotificationCallback(std::function<void(std::wstring_view, std::wstring_view)> pfn) noexcept;
     void SetCommandFinishedCallback(std::function<void(std::wstring_view, std::chrono::steady_clock::duration, std::optional<unsigned int>)> pfn) noexcept;
+    void SetProgramStatusChangedCallback(std::function<void()> pfn) noexcept;
     void SetClearQuickFixCallback(std::function<void()> pfn) noexcept;
     void SetWindowSizeChangedCallback(std::function<void(int32_t, int32_t)> pfn) noexcept;
     void SetSearchHighlights(const std::vector<til::point_span>& highlights) noexcept;
@@ -274,6 +276,10 @@ public:
 
     const size_t GetTaskbarState() const noexcept;
     const size_t GetTaskbarProgress() const noexcept;
+
+    std::optional<::Microsoft::Console::VirtualTerminal::ProgramStatus::Record> GetProgramStatus() const;
+    void MarkProgramStatusSeen();
+    void ProgramExited();
 
     void ColorSelection(const TextAttribute& attr, winrt::Microsoft::Terminal::Core::MatchMode matchMode);
     void PreviewText(std::wstring_view input);
@@ -372,6 +378,7 @@ private:
     std::function<void(std::wstring_view, const til::CoordType)> _pfnSearchMissingCommand;
     std::function<void(std::wstring_view, std::wstring_view)> _pfnShowNotification;
     std::function<void(std::wstring_view, std::chrono::steady_clock::duration, std::optional<unsigned int>)> _pfnCommandFinished;
+    std::function<void()> _pfnProgramStatusChanged;
     std::function<void()> _pfnClearQuickFix;
     std::function<void(int32_t, int32_t)> _pfnWindowSizeChanged;
 
@@ -407,6 +414,7 @@ private:
 
     size_t _taskbarState = 0;
     size_t _taskbarProgress = 0;
+    ::Microsoft::Console::VirtualTerminal::ProgramStatus::Records _programStatus;
 
     // Indices into the pattern list in Terminal::_getPatterns.
     size_t _hyperlinkPatternId = 0;

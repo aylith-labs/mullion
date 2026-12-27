@@ -400,6 +400,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.SearchMissingCommand = _core->SearchMissingCommand(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleSearchMissingCommand });
         _revokers.ShowNotification = _core->ShowNotification(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleShowNotification });
         _revokers.CommandFinished = _core->CommandFinished(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleCommandFinished });
+        _revokers.ProgramStatusChanged = _core->ProgramStatusChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleProgramStatusChanged });
         _revokers.WindowSizeChanged = _core->WindowSizeChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWindowSizeChanged });
         _revokers.WriteToClipboard = _core->WriteToClipboard(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWriteToClipboard });
 
@@ -2359,6 +2360,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         _focused = true;
+        _core->MarkProgramStatusSeen();
 
         // GH#5421: Enable the UiaEngine before checking for the SearchBox
         // That way, new selections are notified to automation clients.
@@ -3611,6 +3613,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     const uint64_t TermControl::TaskbarProgress() const noexcept
     {
         return _core->TaskbarProgress();
+    }
+
+    Control::ProgramStatusInfo TermControl::GetProgramStatus() const
+    {
+        return _core->GetProgramStatus();
+    }
+
+    void TermControl::MarkProgramStatusSeen()
+    {
+        _core->MarkProgramStatusSeen();
     }
 
     void TermControl::BellLightOn()

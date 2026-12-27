@@ -231,6 +231,15 @@ public:
         Log::Comment(L"NotifyCommandBoundary MOCK called...");
     }
 
+    void ReportProgramStatus(const ProgramStatus::Report& report) override
+    {
+        Log::Comment(L"ReportProgramStatus MOCK called...");
+        if (!report.clear)
+        {
+            _programStatusReports++;
+        }
+    }
+
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override
     {
         Log::Comment(L"InvokeCompletions MOCK called...");
@@ -383,6 +392,7 @@ public:
     static const WORD s_defaultFill = FOREGROUND_BLUE | FOREGROUND_GREEN | FOREGROUND_RED; // dark gray on black.
 
     std::wstring _response;
+    size_t _programStatusReports = 0;
     bool _retainResponse{ false };
 
     auto EnableInputRetentionInScope()
@@ -4165,6 +4175,28 @@ public:
 
         // Reset to page 1
         _pDispatch->PagePositionAbsolute(1);
+    }
+
+    TEST_METHOD(ProgramStatusTests)
+    {
+        _testGetSet->PrepData();
+
+        Log::Comment(L"Switched off, the terminal looks like one that doesn't know the sequence");
+        _pDispatch->SetOptionalFeatures({});
+        _stateMachine->ProcessString(L"\x1b]7501;?\x1b\\");
+        _stateMachine->ProcessString(L"\x1b]7501;state=working\x1b\\");
+        _testGetSet->ValidateInputEvent(L"");
+        VERIFY_ARE_EQUAL(0u, _testGetSet->_programStatusReports);
+
+        _pDispatch->SetOptionalFeatures(ITermDispatch::OptionalFeature::ProgramStatus);
+        _stateMachine->ProcessString(L"\x1b]7501;?\x1b\\");
+        _testGetSet->ValidateInputEvent(L"\x1b]7501;?\x1b\\");
+        VERIFY_ARE_EQUAL(0u, _testGetSet->_programStatusReports);
+
+        _stateMachine->ProcessString(L"\x1b]7501;state=working\x07");
+        VERIFY_ARE_EQUAL(1u, _testGetSet->_programStatusReports);
+        _stateMachine->ProcessString(L"\x1b]7501;state=napping\x07");
+        VERIFY_ARE_EQUAL(1u, _testGetSet->_programStatusReports);
     }
 
     TEST_METHOD(SendC1ControlTest)

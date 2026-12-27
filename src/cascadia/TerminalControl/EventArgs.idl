@@ -220,6 +220,38 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.IReference<UInt32> ExitCode { get; };
     }
 
+    // What a program says it is doing (OSC 7501), in order of how much each asks to be looked at.
+    enum ProgramState
+    {
+        None,
+        Idle,
+        Working,
+        Done,
+        Error,
+        Blocked
+    };
+
+    // What a blocked program waits for.
+    enum ProgramNeed
+    {
+        Unspecified,
+        Permission,
+        Question,
+        Auth
+    };
+
+    runtimeclass ProgramStatusInfo
+    {
+        ProgramState State { get; };
+        ProgramNeed Need { get; };
+        // Null when the program did not say.
+        Windows.Foundation.IReference<UInt32> Progress { get; };
+        // An identifier such as claude-code, not a name to show.
+        String App { get; };
+        // One line of plain text. Can be empty.
+        String Message { get; };
+    }
+
     runtimeclass WindowSizeChangedEventArgs
     {
         Int32 Width;

@@ -8,6 +8,7 @@
 #include "Tab.g.cpp"
 #include "Utils.h"
 #include "ActivityCause.h"
+#include "CommandFinish.h"
 #include "../../types/inc/ColorFix.hpp"
 
 #include <ThrottledFunc.h>
@@ -378,6 +379,14 @@ namespace winrt::TerminalApp::implementation
         textBlock.TextWrapping(WUX::TextWrapping::Wrap);
         textBlock.TextAlignment(WUX::TextAlignment::Center);
         textBlock.Inlines().Append(titleRun);
+
+        if (!_programStatusText.empty())
+        {
+            auto statusRun = WUX::Documents::Run();
+            statusRun.Text(_programStatusText);
+            textBlock.Inlines().Append(WUX::Documents::LineBreak{});
+            textBlock.Inlines().Append(statusRun);
+        }
 
         if (!_keyChord.empty())
         {
@@ -1358,6 +1367,30 @@ namespace winrt::TerminalApp::implementation
                         tab->TabCommandFinished.raise(content, args);
                     }
                 });
+
+            // A program can report as fast as it can write.
+            auto throttledProgramStatusChanged = std::make_shared<ThrottledFunc<>>(
+                dispatcher,
+                til::throttled_func_options{
+                    .delay = std::chrono::milliseconds{ 200 },
+                    .trailing = true,
+                },
+                [weakThis, weakTerminal = winrt::make_weak(terminal)]() {
+                    const auto tab{ weakThis.get() };
+                    const auto content{ weakTerminal.get() };
+                    if (tab && content)
+                    {
+                        // This can mark the status as seen, so it goes first.
+                        tab->TabProgramStatusChanged.raise(content);
+                        tab->_UpdateProgressState();
+                    }
+                });
+
+            events.ProgramStatusChanged = terminal.GetTermControl().ProgramStatusChanged(
+                winrt::auto_revoke,
+                [func = std::move(throttledProgramStatusChanged)](auto&&, auto&&) {
+                    func->Run();
+                });
         }
 
         events.NotificationRequested = content.NotificationRequested(
@@ -1409,6 +1442,78 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - What the programs in our panes say they are doing: the one that asks most to be looked at.
+    // Return Value:
+    // - null when none of them said anything
+    ProgramStatusInfo Tab::_GetProgramStatus() const
+    {
+        ASSERT_UI_THREAD();
+
+        ProgramStatusInfo result{ nullptr };
+        if (_rootPane)
+        {
+            _rootPane->WalkTree([&](const auto& pane) {
+                if (const auto content{ pane->GetContent().try_as<winrt::TerminalApp::TerminalPaneContent>() })
+                {
+                    if (const auto control{ content.GetTermControl() })
+                    {
+                        const auto status{ control.GetProgramStatus() };
+                        if (status && (!result || status.State() > result.State()))
+                        {
+                            result = status;
+                        }
+                    }
+                }
+            });
+        }
+        return result;
+    }
+
+    static winrt::hstring _describeProgramStatus(const ProgramStatusInfo& status)
+    {
+        std::wstring text;
+        switch (status ? status.State() : ProgramState::None)
+        {
+        case ProgramState::Working:
+            text = status.Progress() ? std::wstring{ RS_fmt(L"ProgramStatus_WorkingWithProgress", status.Progress().Value()) } :
+                                       std::wstring{ RS_(L"ProgramStatus_Working") };
+            break;
+        case ProgramState::Done:
+            text = RS_(L"ProgramStatus_Done");
+            break;
+        case ProgramState::Error:
+            text = RS_(L"ProgramStatus_Failed");
+            break;
+        case ProgramState::Blocked:
+            switch (status.Need())
+            {
+            case ProgramNeed::Permission:
+                text = RS_(L"ProgramStatus_NeedsPermission");
+                break;
+            case ProgramNeed::Question:
+                text = RS_(L"ProgramStatus_NeedsAnswer");
+                break;
+            case ProgramNeed::Auth:
+                text = RS_(L"ProgramStatus_NeedsSignIn");
+                break;
+            default:
+                text = RS_(L"ProgramStatus_NeedsYou");
+                break;
+            }
+            break;
+        default:
+            return {};
+        }
+
+        if (const auto message{ ::TerminalApp::CommandFinish::Shorten(status.Message()) }; !message.empty())
+        {
+            text += L'\n';
+            text += message;
+        }
+        return winrt::hstring{ text };
+    }
+
+    // Method Description:
     // - This should be called on the UI thread. If you don't, then it might
     //   silently do nothing.
     // - Update our TabStatus to reflect the progress state of the currently
@@ -1425,7 +1530,31 @@ namespace winrt::TerminalApp::implementation
     {
         const auto state{ GetCombinedTaskbarState() };
 
-        const auto taskbarState = state.State();
+        const auto programStatus{ _GetProgramStatus() };
+        const auto programState{ programStatus ? programStatus.State() : ProgramState::None };
+        _tabStatus.IsProgramBlocked(programState == ProgramState::Blocked);
+        _tabStatus.IsProgramDone(programState == ProgramState::Done);
+        _tabStatus.IsProgramFailed(programState == ProgramState::Error);
+        if (const auto text{ _describeProgramStatus(programStatus) }; text != _programStatusText)
+        {
+            _programStatusText = text;
+            _UpdateToolTip();
+        }
+
+        auto taskbarState = state.State();
+        auto taskbarProgress = state.Progress();
+        if (programState == ProgramState::Blocked)
+        {
+            // A ring that keeps spinning would say that there is nothing to do but wait.
+            taskbarState = 0;
+        }
+        else if (programState == ProgramState::Working && taskbarState == 0)
+        {
+            const auto progress{ programStatus.Progress() };
+            taskbarState = progress ? 1 : 3;
+            taskbarProgress = progress ? progress.Value() : 0;
+        }
+
         // The progress of the control changed, but not necessarily the progress of the tab.
         // Set the tab's progress ring to the active pane's progress
         if (taskbarState > 0)
@@ -1440,7 +1569,7 @@ namespace winrt::TerminalApp::implementation
                 // any non-indeterminate state has a value, set the progress ring as such
                 _tabStatus.IsProgressRingIndeterminate(false);
 
-                const auto progressValue = gsl::narrow<uint32_t>(state.Progress());
+                const auto progressValue = gsl::narrow<uint32_t>(taskbarProgress);
                 _tabStatus.ProgressValue(progressValue);
             }
             // Hide the tab icon (the progress ring is placed over it)

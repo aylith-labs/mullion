@@ -294,7 +294,12 @@ void Terminal::SetOptionalFeatures(winrt::Microsoft::Terminal::Core::ICoreSettin
     features.set(ITermDispatch::OptionalFeature::ChecksumReport, settings.AllowVtChecksumReport());
     features.set(ITermDispatch::OptionalFeature::ClipboardWrite, settings.AllowVtClipboardWrite());
     features.set(ITermDispatch::OptionalFeature::DesktopNotification, settings.AllowOscNotifications());
+    features.set(ITermDispatch::OptionalFeature::ProgramStatus, settings.ShowProgramStatus());
     engine.Dispatch().SetOptionalFeatures(features);
+    if (!settings.ShowProgramStatus())
+    {
+        ReportProgramStatus({ .clear = true });
+    }
 }
 
 bool Terminal::IsXtermBracketedPasteModeEnabled() const noexcept
@@ -1401,6 +1406,11 @@ void Terminal::SetScrollPositionChangedCallback(std::function<void(const int, co
 void Microsoft::Terminal::Core::Terminal::TaskbarProgressChangedCallback(std::function<void()> pfn) noexcept
 {
     _pfnTaskbarProgressChanged.swap(pfn);
+}
+
+void Terminal::SetProgramStatusChangedCallback(std::function<void()> pfn) noexcept
+{
+    _pfnProgramStatusChanged.swap(pfn);
 }
 
 // Method Description:

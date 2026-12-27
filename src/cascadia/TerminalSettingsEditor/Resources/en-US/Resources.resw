@@ -893,6 +893,14 @@
     <value>Off, a notification from the active pane of a focused window is dropped. Turn this on for a pane running a multiplexer such as tmux or shefrd, whose notifications are about panes this window cannot show.</value>
     <comment>{Locked="tmux"}{Locked="shefrd"}Help text for the toggle that shows desktop notifications from the focused pane.</comment>
   </data>
+  <data name="Profile_ShowProgramStatus.Header" xml:space="preserve">
+    <value>Show on the tab what a program is doing</value>
+    <comment>Header for a control to toggle showing whether the program in a tab is working, finished or waiting for the user.</comment>
+  </data>
+  <data name="Profile_ShowProgramStatus.Description" xml:space="preserve">
+    <value>Shows whether a program is working, has finished or is waiting for you. Works with programs that report it (OSC 7501), such as Claude Code.</value>
+    <comment>{Locked="OSC 7501"}{Locked="Claude Code"}Help text for the toggle that shows program status on tabs.</comment>
+  </data>
   <data name="Globals_AllowHeadless.Header" xml:space="preserve">
     <value>Allow Windows Terminal to run in the background</value>
     <comment>Header for a control to toggle support for Windows Terminal to run in the background.</comment>

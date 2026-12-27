@@ -112,6 +112,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_PROFILE_SETTING(Boolean, AllowVtClipboardWrite);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowOscNotifications);
         INHERITABLE_PROFILE_SETTING(Boolean, NotifyWhenFocused);
+        INHERITABLE_PROFILE_SETTING(Boolean, ShowProgramStatus);
         INHERITABLE_PROFILE_SETTING(CommandFinishNotification, NotifyOnCommandFinish);
         INHERITABLE_PROFILE_SETTING(Int32, NotifyOnCommandFinishAfter);
         INHERITABLE_PROFILE_SETTING(CommandFinishAction, NotifyOnCommandFinishAction);

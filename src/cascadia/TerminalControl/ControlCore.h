@@ -168,6 +168,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 #pragma region ICoreState
         const size_t TaskbarState() const noexcept;
         const size_t TaskbarProgress() const noexcept;
+        Control::ProgramStatusInfo GetProgramStatus() const;
+        void MarkProgramStatusSeen();
 
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
@@ -308,6 +310,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<IInspectable, Control::SearchMissingCommandEventArgs> SearchMissingCommand;
         til::typed_event<IInspectable, Control::ShowNotificationEventArgs> ShowNotification;
         til::typed_event<IInspectable, Control::CommandFinishedEventArgs> CommandFinished;
+        til::typed_event<> ProgramStatusChanged;
         til::typed_event<> RefreshQuickFixUI;
         til::typed_event<IInspectable, Control::WindowSizeChangedEventArgs> WindowSizeChanged;
 

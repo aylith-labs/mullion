@@ -436,12 +436,51 @@ void Terminal::NotifyShellIntegrationMark()
     _NotifyScrollEvent();
 }
 
+void Terminal::ReportProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatus::Report& report)
+{
+    if (_programStatus.Apply(report) && _pfnProgramStatusChanged)
+    {
+        _pfnProgramStatusChanged();
+    }
+}
+
+// Method Description:
+// - What the program in this terminal last said about itself, or the one of its tasks
+//   that asks most to be looked at. Empty when it said nothing.
+std::optional<::Microsoft::Console::VirtualTerminal::ProgramStatus::Record> Terminal::GetProgramStatus() const
+{
+    return _programStatus.Current();
+}
+
+// Method Description:
+// - The user is looking at this terminal, so there is no more need to point out what finished.
+void Terminal::MarkProgramStatusSeen()
+{
+    if (_programStatus.MarkSeen() && _pfnProgramStatusChanged)
+    {
+        _pfnProgramStatusChanged();
+    }
+}
+
+void Terminal::ProgramExited()
+{
+    if (_programStatus.EndProgram() && _pfnProgramStatusChanged)
+    {
+        _pfnProgramStatusChanged();
+    }
+}
+
 // Method Description:
 // - Times commands from their shell integration marks, and reports each one when it ends.
 // - An end without a start is ignored: shells send one before the first prompt, and after
 //   an empty command line.
 void Terminal::NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode)
 {
+    if (kind == MarkKind::Prompt)
+    {
+        ProgramExited();
+    }
+
     switch (kind)
     {
     case MarkKind::Prompt:

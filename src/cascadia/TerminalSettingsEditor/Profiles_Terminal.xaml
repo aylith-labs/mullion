@@ -116,6 +116,19 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  Show What Programs Report On The Tab  -->
+            <local:SettingsCard x:Name="ShowProgramStatus"
+                                x:Uid="Profile_ShowProgramStatus"
+                                IsForkFeature="True">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.ShowProgramStatus, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="ShowProgramStatus"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  Answerback Message  -->
             <local:SettingsCard x:Name="AnswerbackMessage"
                                 x:Uid="Profile_AnswerbackMessage">

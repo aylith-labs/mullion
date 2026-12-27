@@ -3428,6 +3428,11 @@
           "description": "When set to true, a desktop notification from this profile's pane is shown even while the window is focused and that pane is the active one. Off, it is dropped, since you are looking at the pane; turn it on for a multiplexer whose notifications are about panes the window cannot show.",
           "type": "boolean"
         },
+        "showProgramStatus": {
+          "default": true,
+          "description": "When set to true, a tab shows whether its program is working, has finished, has failed or is waiting for you, as reported by the program with OSC 7501. When set to false, reports are ignored and programs are not told that they are supported.",
+          "type": "boolean"
+        },
         "notifyOnCommandFinish": {
           "default": "never",
           "description": "When to say that a command has ended. The shell has to mark its commands with shell integration (OSC 133). Possible values:\n -\"never\"\n -\"unfocused\" (unless the pane is the active one of the active window)\n -\"always\"",

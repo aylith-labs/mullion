@@ -106,6 +106,12 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<Object, ShowNotificationEventArgs> ShowNotification;
         event Windows.Foundation.TypedEventHandler<Object, CommandFinishedEventArgs> CommandFinished;
 
+        // Null when the program in this terminal has not said what it is doing.
+        ProgramStatusInfo GetProgramStatus();
+        // The user is looking, so what finished needs no more pointing out.
+        void MarkProgramStatusSeen();
+        event Windows.Foundation.TypedEventHandler<Object, Object> ProgramStatusChanged;
+
 
         Microsoft.UI.Xaml.Controls.CommandBarFlyout ContextMenu { get; };
         Microsoft.UI.Xaml.Controls.CommandBarFlyout SelectionContextMenu { get; };

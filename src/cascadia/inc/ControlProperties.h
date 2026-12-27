@@ -73,7 +73,8 @@
     X(bool, RainbowSuggestions)                                                                                   \
     X(bool, AllowVtChecksumReport)                                                                                \
     X(bool, AllowVtClipboardWrite, true)                                                                          \
-    X(bool, AllowOscNotifications, false)
+    X(bool, AllowOscNotifications, false)                                                                         \
+    X(bool, ShowProgramStatus, true)
 
 // --------------------------- Control Settings ---------------------------
 //  All of these settings are defined in IControlSettings.

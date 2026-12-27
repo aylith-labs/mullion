@@ -19,6 +19,7 @@ Author(s):
 #include "../../buffer/out/LineRendition.hpp"
 #include "../../buffer/out/textBuffer.hpp"
 #include "../../renderer/inc/RenderSettings.hpp"
+#include "ProgramStatus.hpp"
 
 #include <deque>
 #include <memory>
@@ -93,6 +94,9 @@ namespace Microsoft::Console::VirtualTerminal
         // Which part of a command starts here. None is the end of the command,
         // the only one that can carry an exit code.
         virtual void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) = 0;
+
+        // Only called with OptionalFeature::ProgramStatus on, except to clear.
+        virtual void ReportProgramStatus(const ProgramStatus::Report& report) = 0;
 
         virtual void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) = 0;
 
