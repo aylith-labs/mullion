@@ -22,6 +22,13 @@ click*:
   hoverable match, even though nothing in the output said it was a link. This is how an
   issue key such as `ACME-8209` becomes clickable.
 
+## Opening a link from the keyboard
+
+`Ctrl+Shift+O` puts a letter on every link on screen. Type the letter to open that link, or
+press `Escape` to put the letters away. Two more actions copy the link or show its card; they
+have no keys until you give them some on the **Shortcuts** page. Choose the letters under
+*Letters for link labels*.
+
 ## Defaults
 
 | Setting | What it decides |
