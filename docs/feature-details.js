@@ -637,7 +637,7 @@ window.FEATURE_DETAILS = {
       "Pressing the shortcut again while the labels are up puts them away.",
     ],
     upstream:
-      "Windows Terminal can move between links in mark mode, which came with pull requests #13405 and #13494. We found no request there for labels.",
+      "Windows Terminal can move between links in mark mode, which came with pull requests #13405 and #13494. Pull request #16929 offered letter labels for copying or jumping to any text that matches a pattern, and was closed in 2024 without being merged.",
   },
 
   "link-rules": {
