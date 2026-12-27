@@ -6,6 +6,9 @@
 #include "Activity.g.cpp"
 #include "ActivityViewModel.g.cpp"
 #include "ActivityEntryViewModel.g.cpp"
+#include "ActivityResourceRow.g.cpp"
+
+#include "../inc/ResourceLog.h"
 
 #include <array>
 #include <shellapi.h>
@@ -420,8 +423,59 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         _rebuildChoices();
         _applyFilter();
+        _reloadResources();
 
         _NotifyChanges(L"LogPath", L"HasLogPath");
+    }
+
+    // resources.jsonl, as two columns: what the Terminal costs while the tabs
+    // are quiet, and while they print.
+    void ActivityViewModel::_reloadResources()
+    {
+        namespace RL = ::Microsoft::Terminal::ResourceLog;
+
+        // More rows than this is a list of threads that did nothing.
+        static constexpr size_t MaxResourceRows{ 8 };
+
+        const auto samples{ RL::ReadAll() };
+        const auto summary{ RL::Summarize(samples) };
+        const auto percent = [](const RL::Usage& usage, double value) {
+            return usage.samples == 0 ? winrt::hstring{ L"\x2013" } : winrt::hstring{ fmt::format(FMT_COMPILE(L"{:.2f}%"), value) };
+        };
+
+        _resourceRows.Clear();
+        if (samples.empty())
+        {
+            _resourceStatus = AL::Enabled() ? RS_(L"Activity_ResourcesEmpty/Text") : RS_(L"Activity_Disabled/Text");
+        }
+        else
+        {
+            _resourceStatus = winrt::hstring{ RS_fmt(L"Activity_ResourcesStatus/Text", summary.quiet.samples, summary.busy.samples, samples.back().privateBytes / (1024 * 1024)) };
+            _resourceRows.Append(winrt::make<ActivityResourceRow>(RS_(L"Activity_ResourcesTotal/Text"), percent(summary.quiet, summary.quiet.medianPercent), percent(summary.busy, summary.busy.medianPercent)));
+
+            std::map<std::wstring, std::pair<double, double>> byName;
+            for (const auto& [name, value] : summary.quiet.threadPercent)
+            {
+                byName[name].first = value;
+            }
+            for (const auto& [name, value] : summary.busy.threadPercent)
+            {
+                byName[name].second = value;
+            }
+            std::vector<std::pair<std::wstring, std::pair<double, double>>> rows{ byName.begin(), byName.end() };
+            // The idle cost is the one worth chasing, so it decides the order.
+            std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+            if (rows.size() > MaxResourceRows)
+            {
+                rows.resize(MaxResourceRows);
+            }
+            for (const auto& [name, value] : rows)
+            {
+                _resourceRows.Append(winrt::make<ActivityResourceRow>(winrt::hstring{ name }, percent(summary.quiet, value.first), percent(summary.busy, value.second)));
+            }
+        }
+
+        _NotifyChanges(L"ResourceStatus", L"HasResourceRows");
     }
 
     void ActivityViewModel::_rebuildChoices()

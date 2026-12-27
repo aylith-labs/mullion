@@ -28,6 +28,9 @@ namespace Microsoft.Terminal.TerminalConnection
         // This module's activity-log queue (profileLaunch, handoff,
         // processExit), written now. See AppLogic.FlushActivityLog.
         static void FlushActivityLog();
+        // How much the programs in every tab have printed since the process
+        // started, in bytes. The resource log uses it to tell a quiet minute.
+        static UInt64 OutputBytes { get; };
 
         static Windows.Foundation.Collections.ValueSet CreateSettings(String cmdline,
                                                                       String startingDirectory,

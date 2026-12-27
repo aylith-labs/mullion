@@ -37,6 +37,7 @@
     <ClCompile Include="ControlPipeProtocolTests.cpp" />
     <ClCompile Include="AgentSkillTests.cpp" />
     <ClCompile Include="ActivityLogTests.cpp" />
+    <ClCompile Include="ResourceLogTests.cpp" />
     <!-- Shared with the standalone preflight, like FilePreviewTests. -->
     <ClCompile Include="ProcessCaptureTests.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
