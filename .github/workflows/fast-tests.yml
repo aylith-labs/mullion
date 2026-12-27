@@ -17,10 +17,12 @@ on:
       - 'samples/**'
       - '**/*.md'
 
-# The workflow name is spelled out: called from build.yml, github.workflow is
-# "Build", and sharing that group would cancel the run this belongs to.
+# github.workflow is the caller's name: "Build" when build.yml calls this. The
+# prefix keeps that apart from build.yml's own group, which would cancel the run
+# this belongs to; the name keeps it apart from a push run on the same branch,
+# which would otherwise cancel a dispatched Build's copy and fail that Build.
 concurrency:
-  group: fast-tests-${{ github.ref }}
+  group: fast-tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
