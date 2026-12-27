@@ -1465,6 +1465,10 @@ Applying on next launch closes nothing now: the swap happens once you have close
     <value>Show in pane</value>
     <comment>Button on the same card. Shows the session in a pane beside the terminal.</comment>
   </data>
+  <data name="TabCard_Local" xml:space="preserve">
+    <value>{0} in {1}</value>
+    <comment>{Locked="{0}"}{Locked="{1}"} Line on the same card, shown when the service has no details about the session. {0} is a program name, e.g. "claude"; {1} is the folder it runs in.</comment>
+  </data>
   <data name="TabCard_Close" xml:space="preserve">
     <value>Close</value>
     <comment>Button on the same card, shown while the card displays a web page and stays open by itself. Closes the card.</comment>

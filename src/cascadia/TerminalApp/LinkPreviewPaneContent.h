@@ -33,6 +33,10 @@ namespace winrt::TerminalApp::implementation
         bool PageOpen() const noexcept { return _embedOpen; }
         winrt::hstring PageLabel();
         void TogglePage();
+        // The integration could not say anything about the link.
+        bool Failed() const { return _failed; }
+        // Leaves out what the integration can do to the thing behind the link.
+        void HideActions() { _hideActions = true; }
         // A card has no height of its own for the page to fill.
         void PageHeight(double height);
 
@@ -76,6 +80,8 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring _sourceText;
         winrt::hstring _fallbackTitle;
         uint64_t _hostWindow{ 0 };
+        bool _failed{ false };
+        bool _hideActions{ false };
         const winrt::hstring& _untitled() const noexcept { return _fallbackTitle.empty() ? _sourceText : _fallbackTitle; }
         winrt::hstring _resolvedFilePath;
         winrt::hstring _integrationHint;

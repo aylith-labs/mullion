@@ -32,7 +32,7 @@ namespace winrt
 namespace
 {
     constexpr std::wstring_view StithId{ L"stith" };
-    constexpr double SummaryWidth{ 460 };
+    constexpr double SummaryWidth{ 520 };
     constexpr double PageWidth{ 900 };
     constexpr double PageHeight{ 620 };
     // The card's own rows around the page: status, title, buttons, padding.
@@ -64,10 +64,13 @@ namespace winrt::TerminalApp::implementation
         {
             std::wstring Id;
             winrt::hstring Title;
+            // What Mullion knows by itself, for a session stith has not seen yet.
+            winrt::hstring Local;
         };
         struct Answer
         {
             std::wstring AgentId;
+            winrt::hstring Local;
             std::chrono::steady_clock::time_point At;
         };
 
@@ -170,6 +173,7 @@ namespace winrt::TerminalApp::implementation
             frame = nullptr;
             pageButton = nullptr;
             closeButton = nullptr;
+            localText = nullptr;
             if (const auto old = std::exchange(view, nullptr))
             {
                 old->Updated = nullptr;
@@ -199,7 +203,7 @@ namespace winrt::TerminalApp::implementation
             }
 
             winrt::WUXC::Grid layout;
-            for (auto row = 0; row < 4; ++row)
+            for (auto row = 0; row < 5; ++row)
             {
                 winrt::WUXC::RowDefinition definition;
                 definition.Height(row == 2 ? winrt::WUX::GridLength{ 1, winrt::WUX::GridUnitType::Star } : winrt::WUX::GridLengthHelper::Auto());
@@ -224,6 +228,8 @@ namespace winrt::TerminalApp::implementation
             view = winrt::make_self<LinkPreviewPaneContent>();
             view->SetPreviewProvider(*strongPage->_hyperlinkPreviewService);
             view->SetLinkSettings(settings, true, 1);
+            // Focus: the tab is right there.
+            view->HideActions();
             view->HostWindow(strongPage->_hostingHwnd ? reinterpret_cast<uint64_t>(*strongPage->_hostingHwnd) : 0);
             view->Updated = [weak = weak_from_this()]() {
                 if (const auto self = weak.lock())
@@ -264,6 +270,12 @@ namespace winrt::TerminalApp::implementation
             }
 
             place(view->GetRoot(), 2);
+
+            localText = winrt::WUXC::TextBlock{};
+            localText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
+            localText.Margin({ 12, 0, 12, 12 });
+            localText.Visibility(winrt::WUX::Visibility::Collapsed);
+            place(localText, 3);
 
             winrt::WUXC::StackPanel buttons;
             buttons.Orientation(winrt::WUXC::Orientation::Horizontal);
@@ -309,7 +321,7 @@ namespace winrt::TerminalApp::implementation
                 }
             });
             buttons.Children().Append(closeButton);
-            place(buttons, 3);
+            place(buttons, 4);
 
             const auto dark = item.ActualTheme() == winrt::WUX::ElementTheme::Dark;
             frame = winrt::WUXC::Border{};
@@ -361,6 +373,7 @@ namespace winrt::TerminalApp::implementation
         void ShowAgent(const Agent& agent)
         {
             uri = SessionUri(agent.Id);
+            localText.Text(agent.Local);
             view->FallbackTitle(agent.Title);
             view->ShowLink(uri, winrt::hstring{ StithId }, {});
         }
@@ -389,6 +402,7 @@ namespace winrt::TerminalApp::implementation
             view->PageHeight(std::clamp(roomY - PageChrome, 120.0, PageHeight));
             pageButton.Visibility(view->HasPage() ? winrt::WUX::Visibility::Visible : winrt::WUX::Visibility::Collapsed);
             pageButton.Content(winrt::box_value(view->PageLabel()));
+            localText.Visibility(view->Failed() && !open && !localText.Text().empty() ? winrt::WUX::Visibility::Visible : winrt::WUX::Visibility::Collapsed);
             closeButton.Visibility(open ? winrt::WUX::Visibility::Visible : winrt::WUX::Visibility::Collapsed);
             if (popup.IsOpen() && !open && !overCard && !overTab)
             {
@@ -438,6 +452,7 @@ namespace winrt::TerminalApp::implementation
         winrt::WUXC::Border frame{ nullptr };
         winrt::WUXC::Button pageButton{ nullptr };
         winrt::WUXC::Button closeButton{ nullptr };
+        winrt::WUXC::TextBlock localText{ nullptr };
         winrt::com_ptr<LinkPreviewPaneContent> view;
         winrt::WUX::DispatcherTimer showTimer;
         winrt::WUX::DispatcherTimer hideTimer;
@@ -562,7 +577,14 @@ namespace winrt::TerminalApp::implementation
                     continue;
                 }
                 const auto pane = std::find_if(found->Panes.begin(), found->Panes.end(), [&](const auto& captured) { return captured.SessionId == probe.SessionId; });
-                card->answers[probe.SessionId] = { pane == found->Panes.end() ? std::wstring{} : pane->AgentSessionId, now };
+                TabCard::Answer answer{ .At = now };
+                if (pane != found->Panes.end())
+                {
+                    const auto program = ::TerminalApp::SessionResume::ProgramName(pane->Argv);
+                    answer.AgentId = pane->AgentSessionId;
+                    answer.Local = pane->Cwd.empty() ? winrt::hstring{ program } : winrt::hstring{ RS_fmt(L"TabCard_Local", program, pane->Cwd) };
+                }
+                card->answers[probe.SessionId] = std::move(answer);
             }
         }
         if (card->generation != generation)
@@ -577,7 +599,7 @@ namespace winrt::TerminalApp::implementation
             if (known != card->answers.end() && !known->second.AgentId.empty() &&
                 _hyperlinkPreviewService->CanPreview(SessionUri(known->second.AgentId), winrt::hstring{ StithId }))
             {
-                agents.push_back({ known->second.AgentId, title });
+                agents.push_back({ known->second.AgentId, title, known->second.Local });
             }
         }
         // A tab the user named is called that here too.

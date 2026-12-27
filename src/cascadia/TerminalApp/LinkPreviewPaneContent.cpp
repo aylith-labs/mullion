@@ -46,6 +46,8 @@ namespace winrt::TerminalApp::implementation
         HideTooltipsSwitch().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
         PinLinkButton().Visibility(compact ? Visibility::Collapsed : Visibility::Visible);
         TitleText().FontSize(compact ? 15 : 18);
+        // Most rows are empty in a card, and each still brings its gap.
+        RootLayout().RowSpacing(compact ? 4 : 8);
     }
 
     void LinkPreviewPaneContent::UpdateSettings(const Model::CascadiaSettings& settings, const Model::WindowSettings& windowSettings)
@@ -230,6 +232,7 @@ namespace winrt::TerminalApp::implementation
     void LinkPreviewPaneContent::_render(const Control::HyperlinkPreview& preview)
     {
         _preview = preview;
+        _failed = !preview || !preview.Error().empty();
         if (!_pinnedText.empty() && _sourceText == _pinnedText) _pinnedPreview = preview;
         FilePreviewHost().Content(Control::HyperlinkPreviewHelpers::CreateFileView(preview, _compact));
 
@@ -926,7 +929,7 @@ namespace winrt::TerminalApp::implementation
         ActionError().Visibility(Visibility::Collapsed);
         _action = nullptr;
 
-        const auto actions = preview ? preview.Actions() : nullptr;
+        const auto actions = preview && !_hideActions ? preview.Actions() : nullptr;
         if (actions)
         {
             for (const auto& action : actions)

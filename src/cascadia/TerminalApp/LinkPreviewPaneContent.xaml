@@ -30,7 +30,8 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Padding="12,10"
+    <Grid x:Name="RootLayout"
+          Padding="12,10"
           Background="{ThemeResource PageBackground}"
           RowSpacing="8">
         <Grid.RowDefinitions>
