@@ -18,6 +18,7 @@ Abstract:
 #pragma once
 
 #include "ControlPipeServer.h"
+#include "ResourceSampler.h"
 
 class AppHost;
 
@@ -127,6 +128,7 @@ private:
     std::wstring _pendingAumidLnkPath;
     std::wstring _pendingAumid;
     std::unique_ptr<ControlPipeServer> _controlPipe;
+    std::unique_ptr<ResourceSampler> _resourceSampler;
 
 #if 0 // #ifdef NDEBUG
     static constexpr void _assertIsMainThread() noexcept

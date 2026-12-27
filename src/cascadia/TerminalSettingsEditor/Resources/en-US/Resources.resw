@@ -993,6 +993,34 @@
     <value>Settings</value>
     <comment>Second tab of the Activity page: whether the activity log is recorded, how large it may grow, and where the file is.</comment>
   </data>
+  <data name="Activity_ResourcesTab.Header" xml:space="preserve">
+    <value>Resource use</value>
+    <comment>Third tab of the Activity page: how much CPU the Terminal itself uses.</comment>
+  </data>
+  <data name="Activity_ResourcesEmpty.Text" xml:space="preserve">
+    <value>Nothing measured yet. The first figures appear about two minutes after the Terminal starts.</value>
+    <comment>Shown on the Resource use tab when there are no measurements.</comment>
+  </data>
+  <data name="Activity_ResourcesStatus.Text" xml:space="preserve">
+    <value>Measured once a minute: {0} quiet minutes, {1} with tabs printing. Memory now: {2} MB.</value>
+    <comment>{0} and {1} are counts of minutes, {2} is megabytes. A quiet minute is one in which no tab printed anything to speak of. {Locked="{0}","{1}","{2}"}</comment>
+  </data>
+  <data name="Activity_ResourcesTotal.Text" xml:space="preserve">
+    <value>Total (median)</value>
+    <comment>First row of the Resource use table: the whole process, as the median minute. The rows under it are averages per group of threads.</comment>
+  </data>
+  <data name="Activity_ResourcesCpuHeader.Text" xml:space="preserve">
+    <value>CPU, % of one core</value>
+    <comment>Column header above the names of thread groups.</comment>
+  </data>
+  <data name="Activity_ResourcesQuietHeader.Text" xml:space="preserve">
+    <value>Tabs quiet</value>
+    <comment>Column header: CPU use in minutes when no tab was printing.</comment>
+  </data>
+  <data name="Activity_ResourcesBusyHeader.Text" xml:space="preserve">
+    <value>Tabs printing</value>
+    <comment>Column header: CPU use in minutes when a tab was printing.</comment>
+  </data>
   <data name="Activity_EventFilterControlPipe.Content" xml:space="preserve">
     <value>Control pipe requests</value>
     <comment>Event-type filter option for requests another program made through the control pipe: listing, reading, typing into or focusing a pane.</comment>

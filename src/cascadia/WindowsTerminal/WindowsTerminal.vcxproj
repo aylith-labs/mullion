@@ -57,6 +57,7 @@
     <ClInclude Include="ControlPipeServer.h" />
     <ClInclude Include="IslandWindow.h" />
     <ClInclude Include="NonClientIslandWindow.h" />
+    <ClInclude Include="ResourceSampler.h" />
     <ClInclude Include="VirtualDesktopUtils.h" />
     <ClInclude Include="WindowEmperor.h" />
   </ItemGroup>
@@ -69,6 +70,7 @@
     <ClCompile Include="ControlPipeServer.cpp" />
     <ClCompile Include="IslandWindow.cpp" />
     <ClCompile Include="NonClientIslandWindow.cpp" />
+    <ClCompile Include="ResourceSampler.cpp" />
     <ClCompile Include="VirtualDesktopUtils.cpp" />
     <ClCompile Include="WindowEmperor.cpp" />
     <ClCompile Include="icon.cpp" />
