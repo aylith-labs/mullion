@@ -23,6 +23,7 @@
 #include "../../tsf/Handle.h"
 #include "HyperlinkFileTypeGroups.h"
 #include "LinkLabels.h"
+#include "RestoredLine.h"
 #include "HyperlinkPreview.h"
 #include "HyperlinkHtmlHost.h"
 
@@ -1537,7 +1538,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 co_return;
             }
 
-            _core->RestoreFromPath(path.c_str());
+            _core->RestoreFromPath(path.c_str(), self->_showRestoredLine);
         }
         CATCH_LOG();
 
@@ -2654,9 +2655,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return _core->ExpandSelectionToWord();
     }
 
-    void TermControl::RestoreFromPath(winrt::hstring path)
+    void TermControl::RestoreFromPath(winrt::hstring path, const bool showRestoredLine)
     {
         _restorePath = std::move(path);
+        _showRestoredLine = showRestoredLine;
     }
 
     void TermControl::PersistTo(int64_t handle) const
@@ -3792,12 +3794,28 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto target = _resolvedHyperlinkTarget();
         _currentHyperlinkTooltipSettings = _effectiveHyperlinkTooltipSettings(_hoveredUri, !target.empty());
 
+        // Not a link to anywhere: the card says when the pane was saved and restored,
+        // with none of a link's buttons, hint or preview, and never in a pane.
+        const auto restoredLine = ::Microsoft::Terminal::RestoredLine::Parse(_hoveredUri);
+        if (restoredLine)
+        {
+            EffectiveHyperlinkTooltipSettings plain;
+            plain.showDelay = _currentHyperlinkTooltipSettings.showDelay;
+            plain.hideDelay = _currentHyperlinkTooltipSettings.hideDelay;
+            plain.maxWidth = _currentHyperlinkTooltipSettings.maxWidth;
+            plain.actionsEnabled = false;
+            plain.showHint = false;
+            plain.showPreview = false;
+            plain.integration = L"none";
+            _currentHyperlinkTooltipSettings = plain;
+        }
+
         // When the pane is the preferred surface, hovering opens one instead of the
         // card. Nothing below this point runs: there is no card to fill in, and the
         // pane fetches its own copy of the preview from the same provider. The
         // last-raised check matters because this fires on every pointer move across
         // the link, and re-asking would refetch the same thing dozens of times.
-        if (_currentHyperlinkTooltipSettings.preferPane || _hyperlinkTooltipsSuppressed)
+        if (!restoredLine && (_currentHyperlinkTooltipSettings.preferPane || _hyperlinkTooltipsSuppressed))
         {
             _hideHyperlinkCard();
             if (_lastPanePreviewUri != _hoveredUri)
@@ -3809,7 +3827,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         _lastPanePreviewUri = {};
         // Pinned panes also accept temporary hovers when popovers remain enabled.
-        _raiseShowHyperlinkPreviewRequested(true, false);
+        if (!restoredLine)
+        {
+            _raiseShowHyperlinkPreviewRequested(true, false);
+        }
 
         // A preview belongs to exactly one hover. Drop the last one before anything below
         // reads it, and move the generation on so a fetch still in flight for the previous
@@ -3840,7 +3861,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A text match is skipped for the same reason a bare POSIX path is: it is not a URI,
         // so the Uri constructor below throws and the card would announce the user's own
         // issue key as "Invalid URI".
-        if (!looksLikeBarePosixPath && !_currentHyperlinkTooltipSettings.isTextMatch)
+        if (restoredLine)
+        {
+            const auto now = _time64(nullptr);
+            uriText = winrt::hstring{ RS_fmt(L"RestoredLineTooltip",
+                                             ::Microsoft::Terminal::RestoredLine::Age(restoredLine->saved, now),
+                                             ::Microsoft::Terminal::RestoredLine::Age(restoredLine->restored, now)) };
+        }
+        else if (!looksLikeBarePosixPath && !_currentHyperlinkTooltipSettings.isTextMatch)
         {
             try
             {
@@ -3882,8 +3910,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto shownTarget = remote                                      ? L"on " + remote->first :
                                  _currentHyperlinkTooltipSettings.isTextMatch ? std::wstring{ linkTarget } :
                                                                                 target;
-        const auto showTarget = !shownTarget.empty() && shownTarget != std::wstring_view{ _hoveredUri };
-        if (showTarget)
+        const auto showTarget = restoredLine || (!shownTarget.empty() && shownTarget != std::wstring_view{ _hoveredUri });
+        if (restoredLine)
+        {
+            HyperlinkCardTarget().Text(winrt::hstring{ RS_fmt(L"RestoredLineDates",
+                                                              ::Microsoft::Terminal::RestoredLine::DateAndTime(restoredLine->saved),
+                                                              ::Microsoft::Terminal::RestoredLine::DateAndTime(restoredLine->restored)) });
+        }
+        else if (showTarget)
         {
             HyperlinkCardTarget().Text(winrt::hstring{ remote ? shownTarget : L"\u2192 " + shownTarget });
         }

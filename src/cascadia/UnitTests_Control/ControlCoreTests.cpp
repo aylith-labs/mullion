@@ -8,6 +8,7 @@
 #include "MockConnection.h"
 #include "../TerminalApp/CommandFinish.h"
 #include "../TerminalControl/LinkLabels.h"
+#include "../TerminalControl/RestoredLine.h"
 #include "../../inc/TestUtils.h"
 
 using namespace Microsoft::Console;
@@ -57,6 +58,10 @@ namespace ControlUnitTests
         TEST_METHOD(TestCommandFinished);
         TEST_METHOD(TestCommandFinishedWithoutStartMark);
         TEST_METHOD(TestCommandFinishWording);
+
+        TEST_METHOD(TestRestoredLineAddress);
+        TEST_METHOD(TestRestoredLineIsNoLinkToOpen);
+        TEST_METHOD(TestRestoredLineCanBeOff);
 
         TEST_METHOD(TestProgramStatusParsing);
         TEST_METHOD(TestProgramStatusRecords);
@@ -1201,6 +1206,82 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"as1" }, NormalizeLetters(L"A s;S1\x00e9"));
         VERIFY_ARE_EQUAL(std::wstring{ DefaultLetters }, NormalizeLetters(L""));
         VERIFY_ARE_EQUAL(std::wstring{ DefaultLetters }, NormalizeLetters(L"aaa"));
+    }
+
+    void ControlCoreTests::TestRestoredLineAddress()
+    {
+        using namespace ::Microsoft::Terminal::RestoredLine;
+
+        const Times times{ 1798441500, 1798452600 };
+        VERIFY_ARE_EQUAL(std::wstring{ L"mullion-restored:1798441500/1798452600" }, Uri(times));
+        VERIFY_IS_TRUE(times == Parse(Uri(times)));
+
+        Log::Comment(L"Any program can print the scheme, so only two plain numbers count");
+        for (const auto uri : { L"", L"https://a.test", L"mullion-restored:", L"mullion-restored:1", L"mullion-restored:/", L"mullion-restored:1/", L"mullion-restored:1/2/3", L"mullion-restored:-1/2", L"mullion-restored:1/2x", L"mullion-restored:999999999999/1" })
+        {
+            VERIFY_IS_FALSE(Parse(uri).has_value(), uri);
+        }
+
+        const int64_t now = 1798452600;
+        VERIFY_ARE_EQUAL(std::wstring{ L"just now" }, Age(now + 500, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"just now" }, Age(now - 59, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"1 minute ago" }, Age(now - 60, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"3 hours ago" }, Age(now - 3 * 3600 - 300, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"2 days ago" }, Age(now - 2 * 86400, now));
+
+        Log::Comment(L"2000-01-01 00:00:00 UTC");
+        VERIFY_ARE_EQUAL(946684800ll, FromFileTime(FILETIME{ 0x256D4000, 0x01BF53EB }));
+        VERIFY_IS_FALSE(DateAndTime(now).empty());
+    }
+
+    void ControlCoreTests::TestRestoredLineIsNoLinkToOpen()
+    {
+        using namespace ::Microsoft::Terminal::RestoredLine;
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        const Times times{ 1798441500, 1798452600 };
+        conn->WriteInput(winrt_wstring_to_array_view(Message(L"Restored", times)));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]8;;https://a.test\x1b\\a\x1b]8;;\x1b\\"));
+
+        Log::Comment(L"Hovering it finds the times");
+        core->SetHoveredCell({ 4, 0 });
+        VERIFY_IS_TRUE(times == Parse(core->HoveredUriText()));
+        Log::Comment(L"The padding around the words is not part of it");
+        core->SetHoveredCell({ 0, 0 });
+        VERIFY_IS_TRUE(core->HoveredUriText().empty());
+
+        Log::Comment(L"A click finds nothing to open, and it gets no label");
+        VERIFY_IS_TRUE(core->GetHyperlink({ 4, 0 }).empty());
+        VERIFY_ARE_EQUAL(L"https://a.test", core->GetHyperlink({ 0, 1 }));
+        const auto links = core->GetVisibleLinks();
+        VERIFY_ARE_EQUAL(1u, links.size());
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://a.test" }, links[0].uri);
+    }
+
+    void ControlCoreTests::TestRestoredLineCanBeOff()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        const auto path = std::filesystem::temp_directory_path() / L"mullion-restored-line-test.txt";
+        {
+            constexpr std::wstring_view contents{ L"\xfeffold output\r\n" };
+            std::ofstream file{ path, std::ios::binary | std::ios::trunc };
+            file.write(reinterpret_cast<const char*>(contents.data()), contents.size() * sizeof(wchar_t));
+        }
+        const auto cleanup = wil::scope_exit([&]() noexcept {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        });
+
+        core->RestoreFromPath(path.c_str(), false);
+        VERIFY_ARE_EQUAL(L"old output\r\n", core->ReadEntireBuffer());
     }
 
     void ControlCoreTests::TestCommandFinishWording()

@@ -730,6 +730,14 @@
     <value>Save pane contents every, in seconds</value>
     <comment>Name for a control to choose how often, in seconds, to save pane contents.</comment>
   </data>
+  <data name="Globals_ShowRestoredLine.Header" xml:space="preserve">
+    <value>Mark where restored contents end</value>
+    <comment>Header for a toggle that controls whether a restored pane prints a line after its old contents.</comment>
+  </data>
+  <data name="Globals_ShowRestoredLine.Description" xml:space="preserve">
+    <value>Prints a "Restored" line with the time the contents were saved. Point at it to see how long ago that was. Applies the next time a pane is restored.</value>
+    <comment>Additional text presented near "Globals_ShowRestoredLine.Header".</comment>
+  </data>
   <data name="Globals_PersistCost.Header" xml:space="preserve">
     <value>What saving has been costing</value>
     <comment>Header for a read-only display showing how long recent save passes took and how much disk they use.</comment>
