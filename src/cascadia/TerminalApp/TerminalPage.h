@@ -214,6 +214,7 @@ namespace winrt::TerminalApp::implementation
         // the expensive part off to a background thread, the second cannot
         // because it runs once the message pump has already stopped.
         safe_void_coroutine RefreshResumeCommands();
+        static bool ShefrdIntegrationEnabled(const Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
         void CaptureResumeCommandsNow(uint32_t timeoutMs);
 
         // The control pipe. See TerminalPage.ControlPipe.cpp; UI thread only.
@@ -443,6 +444,11 @@ namespace winrt::TerminalApp::implementation
         // of them in one dialog instead of one prompt per pane.
         std::vector<std::pair<Microsoft::Terminal::Control::TermControl, hstring>> _pendingResumes;
         bool _resumeFlushQueued{ false };
+
+        // TerminalPage.ShefrdMove.cpp
+        safe_void_coroutine _moveTabsToShefrd(std::vector<winrt::TerminalApp::Tab> tabs);
+        winrt::Windows::Foundation::IAsyncAction _showShefrdMessage(winrt::hstring text);
+        std::atomic<bool> _movingToShefrd{ false };
 
         void _UpdateTabIndices();
 

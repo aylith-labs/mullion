@@ -110,6 +110,8 @@
     ON_ALL_ACTIONS(ExpandSelectionToWord)   \
     ON_ALL_ACTIONS(CloseOtherPanes)         \
     ON_ALL_ACTIONS(RestartConnection)       \
+    ON_ALL_ACTIONS(MoveTabToShefrd)         \
+    ON_ALL_ACTIONS(MoveAllTabsToShefrd)     \
     ON_ALL_ACTIONS(ToggleBroadcastInput)    \
     ON_ALL_ACTIONS(OpenScratchpad)          \
     ON_ALL_ACTIONS(OpenAbout)               \

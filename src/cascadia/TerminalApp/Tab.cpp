@@ -508,6 +508,11 @@ namespace winrt::TerminalApp::implementation
         _showTabIndex = windowSettings.ShowTabIndex();
         _UpdateIndexLabel();
 
+        const auto shefrd = TerminalPage::ShefrdIntegrationEnabled(settings) ? Visibility::Visible : Visibility::Collapsed;
+        _shefrdSeparator.Visibility(shefrd);
+        _moveToShefrdMenuItem.Visibility(shefrd);
+        _moveAllToShefrdMenuItem.Visibility(shefrd);
+
         // Update the settings on all our panes.
         _rootPane->WalkTree([&](const auto& pane) {
             pane->UpdateSettings(settings, windowSettings);
@@ -1751,12 +1756,30 @@ namespace winrt::TerminalApp::implementation
             _moveRightMenuItem.Text(RS_(L"TabMoveRight"));
         }
 
+        // Move to shefrd: shown while the shefrd integration is on, see UpdateSettings.
+        const auto shefrdItem = [weakThis](const Controls::MenuFlyoutItem& item, const winrt::hstring& text, const winrt::hstring& toolTip, ShortcutAction action) {
+            item.Click([weakThis, action](auto&&, auto&&) {
+                if (auto tab{ weakThis.get() })
+                {
+                    tab->_dispatch.DoAction(*tab, ActionAndArgs{ action, nullptr });
+                }
+            });
+            item.Text(text);
+            WUX::Controls::ToolTipService::SetToolTip(item, box_value(toolTip));
+            Automation::AutomationProperties::SetHelpText(item, toolTip);
+        };
+        shefrdItem(_moveToShefrdMenuItem, RS_(L"MoveTabToShefrdText"), RS_(L"MoveTabToShefrdToolTip"), ShortcutAction::MoveTabToShefrd);
+        shefrdItem(_moveAllToShefrdMenuItem, RS_(L"MoveAllTabsToShefrdText"), RS_(L"MoveAllTabsToShefrdToolTip"), ShortcutAction::MoveAllTabsToShefrd);
+
         // Create a sub-menu for our extended move tab items.
         Controls::MenuFlyoutSubItem moveSubMenu;
         moveSubMenu.Text(RS_(L"TabMoveSubMenu"));
         moveSubMenu.Items().Append(_moveToNewWindowMenuItem);
         moveSubMenu.Items().Append(_moveRightMenuItem);
         moveSubMenu.Items().Append(_moveLeftMenuItem);
+        moveSubMenu.Items().Append(_shefrdSeparator);
+        moveSubMenu.Items().Append(_moveToShefrdMenuItem);
+        moveSubMenu.Items().Append(_moveAllToShefrdMenuItem);
         flyout.Items().Append(moveSubMenu);
     }
 

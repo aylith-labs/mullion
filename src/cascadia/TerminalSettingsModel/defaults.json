@@ -637,6 +637,8 @@
         { "command": { "action": "movePane", "index": 8 }, "id": "Terminal.MovePaneToTab8" },
         { "command": { "action": "movePane", "window": "new" }, "id": "Terminal.MovePaneToNewWindow" },
         { "command": "restartConnection", "id": "Terminal.RestartConnection" },
+        { "command": "moveTabToShefrd", "id": "Terminal.MoveTabToShefrd" },
+        { "command": "moveAllTabsToShefrd", "id": "Terminal.MoveAllTabsToShefrd" },
         { "command": { "action": "splitPane", "type": "snippets" }, "id": "Terminal.OpenSnippetsPane", "name": { "key": "SnippetsPaneCommandName" } },
         { "command": { "action": "splitPane", "type": "activity" }, "id": "Terminal.OpenActivityPane", "name": { "key": "ActivityPaneCommandName" } },
 

@@ -1172,6 +1172,112 @@ Applying on next launch closes nothing now: the swap happens once you have close
   <data name="RestartConnectionToolTip" xml:space="preserve">
     <value>Restart the session in the active pane</value>
   </data>
+  <data name="MoveTabToShefrdText" xml:space="preserve">
+    <value>To shefrd...</value>
+    <comment>{Locked="shefrd"} An item of the "Move tab" menu.</comment>
+  </data>
+  <data name="MoveTabToShefrdToolTip" xml:space="preserve">
+    <value>Close this tab and reopen its session in shefrd</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="MoveAllTabsToShefrdText" xml:space="preserve">
+    <value>All tabs to shefrd...</value>
+    <comment>{Locked="shefrd"} An item of the "Move tab" menu.</comment>
+  </data>
+  <data name="MoveAllTabsToShefrdToolTip" xml:space="preserve">
+    <value>Pick tabs of this window to reopen in shefrd</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="ShefrdMove_Title" xml:space="preserve">
+    <value>Move to shefrd</value>
+    <comment>{Locked="shefrd"} Dialog title.</comment>
+  </data>
+  <data name="ShefrdMove_Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="ShefrdMove_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ShefrdMove_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="ShefrdMove_Space" xml:space="preserve">
+    <value>Space</value>
+    <comment>A shefrd space: a named group of tabs.</comment>
+  </data>
+  <data name="ShefrdMove_NewSpace" xml:space="preserve">
+    <value>New space</value>
+  </data>
+  <data name="ShefrdMove_SpaceName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="ShefrdMove_Arrange" xml:space="preserve">
+    <value>Arrange as</value>
+  </data>
+  <data name="ShefrdMove_OneTab" xml:space="preserve">
+    <value>One new shefrd tab, a pane for each</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="ShefrdMove_TabEach" xml:space="preserve">
+    <value>A shefrd tab for each</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="ShefrdMove_Footnote" xml:space="preserve">
+    <value>Each session closes here and starts again in shefrd. Scrollback is not moved.</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="ShefrdMove_PaneContinues" xml:space="preserve">
+    <value>{0} continues</value>
+    <comment>{0} is a program name, such as claude. Its conversation is reopened.</comment>
+  </data>
+  <data name="ShefrdMove_PaneWorking" xml:space="preserve">
+    <value>{0} is working, moving interrupts it</value>
+    <comment>{0} is a program name, such as claude</comment>
+  </data>
+  <data name="ShefrdMove_PaneRestarts" xml:space="preserve">
+    <value>{0} starts over</value>
+    <comment>{0} is a program name</comment>
+  </data>
+  <data name="ShefrdMove_PaneStops" xml:space="preserve">
+    <value>{0} stops, its shell reopens</value>
+    <comment>{0} is a program name</comment>
+  </data>
+  <data name="ShefrdMove_PaneStays" xml:space="preserve">
+    <value>already in {0}</value>
+    <comment>{0} is a terminal multiplexer, such as shefrd or tmux</comment>
+  </data>
+  <data name="ShefrdMove_PaneShell" xml:space="preserve">
+    <value>new shell, same folder</value>
+  </data>
+  <data name="ShefrdMove_PaneUnknown" xml:space="preserve">
+    <value>WSL did not say what runs here</value>
+    <comment>{Locked="WSL"}</comment>
+  </data>
+  <data name="ShefrdMove_TurnOn" xml:space="preserve">
+    <value>Turn on the shefrd integration first: Settings, Integrations, shefrd.</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="ShefrdMove_Nothing" xml:space="preserve">
+    <value>There is no running session to move.</value>
+  </data>
+  <data name="ShefrdMove_Missing" xml:space="preserve">
+    <value>shefrd is not installed in this WSL distribution. To use another one, set it in Settings, Integrations, shefrd.</value>
+    <comment>{Locked="shefrd","WSL"}</comment>
+  </data>
+  <data name="ShefrdMove_NoAnswer" xml:space="preserve">
+    <value>shefrd did not answer. No tab was closed.</value>
+    <comment>{Locked="shefrd"}</comment>
+  </data>
+  <data name="ShefrdMove_Error" xml:space="preserve">
+    <value>shefrd refused, so no tab was closed. It said:
+
+{0}</value>
+    <comment>{Locked="shefrd"} {0} is an error message from shefrd</comment>
+  </data>
+  <data name="ShefrdMove_NotStarted" xml:space="preserve">
+    <value>These have a pane in shefrd but did not start there. To continue one, run its command in its pane:{0}</value>
+    <comment>{Locked="shefrd"} {0} is a list of tab titles and commands</comment>
+  </data>
   <data name="SnippetPaneTitle.Text" xml:space="preserve">
     <value>Snippets</value>
     <comment>Header for a page that includes small "snippets" of text for the user to enter</comment>

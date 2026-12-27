@@ -12,6 +12,14 @@
             "default": "https://stith.lvh.me",
             "description": "Pane addresses are read and focused through stith, which already holds a socket to every multiplexer server. Nothing here invokes a binary directly, so the same manifest works from Windows, from WSL and from inside a pane.",
             "required": true
+        },
+        {
+            "key": "distro",
+            "label": "WSL distribution",
+            "placeholder": "The default one",
+            "default": "",
+            "description": "Where shefrd runs. Used by Move to shefrd in a tab's menu, which runs its command line there.",
+            "required": false
         }
     ],
     "credentials": [],

@@ -77,6 +77,29 @@ while it is on, every link you show there opens straight onto its page. Links th
 the page open in your browser. It needs the WebView2 runtime, which Windows 11 already
 includes.
 
+## Moving tabs to shefrd
+
+With the shefrd integration on, right-click a tab and open **Move tab**:
+
+- **To shefrd...** moves that tab.
+- **All tabs to shefrd...** lists every tab of the window, so you can pick.
+
+Choose an existing space or a new one, and whether the tabs become panes of one shefrd tab or
+a tab each. Both are also in the command palette, as `moveTabToShefrd` and `moveAllTabsToShefrd`.
+
+A running program cannot change terminals, so each session closes here and starts again there:
+
+| The tab runs | In shefrd |
+|---|---|
+| Claude Code, or another agent with a saved conversation | The same conversation continues |
+| An idle shell | A new shell in the same folder |
+| An agent that is working | Not ticked. Moving it interrupts the turn |
+| Another program | Not ticked. It stops, and its shell reopens |
+| shefrd, tmux, screen or zellij | Stays |
+
+Scrollback is not moved. No tab closes until its pane exists in shefrd. If shefrd runs in a WSL
+distribution that is not your default one, name it in the integration's settings.
+
 ## Adding your own
 
 Drop a folder containing an `integration.json` into the directory the Integrations page

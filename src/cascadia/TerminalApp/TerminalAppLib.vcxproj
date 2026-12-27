@@ -247,6 +247,10 @@
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
+    <ClCompile Include="TerminalPage.ShefrdMove.cpp">
+      <DependentUpon>TerminalPage.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
     <ClCompile Include="PaneSessionCapture.cpp" />
     <ClCompile Include="ActivityRecord.cpp" />
     <ClCompile Include="ProcessCapture.cpp" />
