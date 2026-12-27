@@ -921,6 +921,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return winrt::hstring{ _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source) };
     }
 
+    std::vector<::Microsoft::Terminal::Core::VisibleLink> ControlCore::GetVisibleLinks()
+    {
+        const auto lock = _terminal->LockForWriting();
+        return _terminal->GetVisibleLinksUnderLock();
+    }
+
     // Whether a click should activate a link of this kind at all: the master
     // hyperlink.clickable switch, then the per-kind list under it. An unset
     // list means "all kinds", matching the settings-model default.

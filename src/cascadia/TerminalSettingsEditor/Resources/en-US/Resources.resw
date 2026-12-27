@@ -436,6 +436,18 @@
     <value>The line at the bottom of the tooltip explaining how to open the link.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipHint.Header".</comment>
   </data>
+  <data name="Globals_HyperlinkLabelLetters.Header" xml:space="preserve">
+    <value>Letters for link labels</value>
+    <comment>Header for a control to choose the letters that label links on screen, so that a link can be opened from the keyboard.</comment>
+  </data>
+  <data name="Globals_HyperlinkLabelLetters.Description" xml:space="preserve">
+    <value>"Open a link by typing its label" puts these on the links on screen, the first ones on the lowest links. A to Z and 0 to 9.</value>
+    <comment>Additional text presented near "Globals_HyperlinkLabelLetters.Header". The quoted text is the name of an action.</comment>
+  </data>
+  <data name="Globals_HyperlinkLabelLettersBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Letters for link labels</value>
+    <comment>Name for a control to choose the letters that label links on screen.</comment>
+  </data>
   <data name="Globals_HyperlinkPreviewInPane.Header" xml:space="preserve">
     <value>Show link details in a pane instead of a tooltip</value>
     <comment>Header for a control to make hovering a link open its details in a pane rather than showing a tooltip card.</comment>
@@ -3256,6 +3268,18 @@
   <data name="Actions_ClearBufferTypeAll.Content" xml:space="preserve">
     <value>All</value>
     <comment>An option to choose from for the "clear buffer type". Clears both the screen and the scrollback buffer.</comment>
+  </data>
+  <data name="Actions_LinkLabelActionOpen.Content" xml:space="preserve">
+    <value>Open</value>
+    <comment>An option for the "link action" of the action that labels links. Opens the link.</comment>
+  </data>
+  <data name="Actions_LinkLabelActionCopy.Content" xml:space="preserve">
+    <value>Copy</value>
+    <comment>An option for the "link action" of the action that labels links. Copies the link.</comment>
+  </data>
+  <data name="Actions_LinkLabelActionShowCard.Content" xml:space="preserve">
+    <value>Show card</value>
+    <comment>An option for the "link action" of the action that labels links. Shows the card with the details of the link.</comment>
   </data>
   <data name="Actions_SelectOutputDirectionPrev.Content" xml:space="preserve">
     <value>Previous</value>

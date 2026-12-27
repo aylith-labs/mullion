@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <bitset>
+
 #include "SearchBoxControl.h"
 #include "HyperlinkRules.h"
 #include "TermControl.g.h"
@@ -83,6 +85,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ToggleMarkMode();
         bool SwitchSelectionEndpoint();
         bool ExpandSelectionToWord();
+        void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
         void RestoreFromPath(winrt::hstring path);
         void PersistTo(int64_t handle) const;
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
@@ -531,6 +534,29 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::wstring _currentCommitFullSha;
         void _showHyperlinkCard();
         void _hideHyperlinkCard();
+
+        // The letters on each link while the labelLinks action waits for a label.
+        struct LinkLabel
+        {
+            std::wstring label;
+            Core::Point cell;
+            winrt::hstring uri;
+            winrt::Windows::UI::Xaml::Controls::Border element{ nullptr };
+            winrt::Windows::UI::Xaml::Controls::TextBlock text{ nullptr };
+        };
+        std::vector<LinkLabel> _linkLabels;
+        std::wstring _linkLabelTyped;
+        LinkLabelAction _linkLabelAction{ LinkLabelAction::Open };
+        int _linkLabelScrollOffset{ 0 };
+        // Keys whose press was taken by the labels. Their release is taken too.
+        std::bitset<256> _linkLabelKeysDown;
+        // Keys that were already down when the labels came up, such as the one that
+        // asked for them. Their repeats are not the user typing a label.
+        std::bitset<256> _linkLabelKeysHeld;
+        bool _handleLinkLabelKey(WORD vkey, WORD scanCode, ::Microsoft::Terminal::Core::ControlKeyStates modifiers, bool keyDown);
+        void _updateLinkLabels();
+        void _dismissLinkLabels();
+        void _invokeLinkLabel(const LinkLabel& link);
         void _scheduleHyperlinkCardHide();
         std::wstring _resolvedHyperlinkTarget() const;
         std::wstring _remoteFileTargetFor(std::wstring_view text) const;

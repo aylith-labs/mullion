@@ -12,6 +12,14 @@ namespace Microsoft.Terminal.Control
         All = 0xffffffff
     };
 
+    // What typing a link's label does. See TermControl.LabelLinks.
+    enum LinkLabelAction
+    {
+        Open,
+        Copy,
+        ShowCard,
+    };
+
     enum GraphicsAPI
     {
         Automatic,

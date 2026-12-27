@@ -465,6 +465,7 @@
         "globalSummon",
         "identifyWindow",
         "identifyWindows",
+        "labelLinks",
         "markMode",
         "moveFocus",
         "movePane",
@@ -1640,6 +1641,33 @@
         }
       ]
     },
+    "LabelLinksAction": {
+      "description": "Arguments corresponding to a Label Links Action",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "labelLinks"
+            },
+            "linkAction": {
+              "type": "string",
+              "default": "open",
+              "description": "What typing the label of a link does: open the link, copy it, or show its card.",
+              "enum": [
+                "open",
+                "copy",
+                "showCard"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "FindMatchAction": {
       "description": "Arguments corresponding to a Find Match Action",
       "allOf": [
@@ -2288,6 +2316,9 @@
               "$ref": "#/$defs/FindMatchAction"
             },
             {
+              "$ref": "#/$defs/LabelLinksAction"
+            },
+            {
               "$ref": "#/$defs/NewWindowAction"
             },
             {
@@ -2651,6 +2682,11 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "hyperlink.labelLetters": {
+          "default": "fjdkslaghrueiwoqptyvbncmxz",
+          "description": "The letters that the \"labelLinks\" action puts on the links on screen, the most convenient ones first. A to Z and 0 to 9; anything else, and any repeat, is ignored.",
+          "type": "string"
         },
         "hyperlink.tooltipHint": {
           "default": true,

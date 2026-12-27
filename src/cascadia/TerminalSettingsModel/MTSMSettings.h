@@ -77,6 +77,7 @@ Author(s):
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkTooltipButtons, "hyperlink.tooltipButtons", MakeDefaultTooltipButtons())                                            \
     X(bool, HyperlinkTooltipHint, "hyperlink.tooltipHint", true)                                                                                                                                      \
     X(bool, HyperlinkTooltipShowRule, "hyperlink.tooltipShowRule", false)                                                                                                                             \
+    X(hstring, HyperlinkLabelLetters, "hyperlink.labelLetters", L"fjdkslaghrueiwoqptyvbncmxz")                                                                 \
     X(bool, HyperlinkPreviewInPane, "hyperlink.previewInPane", false)                                                                                                                                 \
     X(bool, HyperlinkRemoteFilePreviews, "hyperlink.remoteFilePreviews", false)                                                                                                                       \
     X(Model::PaneTitlebarVisibility, PaneTitlebarVisibility, "paneTitlebarVisibility", Model::PaneTitlebarVisibility::MultiplePanes)                                                                   \

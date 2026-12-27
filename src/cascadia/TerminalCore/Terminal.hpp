@@ -51,6 +51,15 @@ namespace Microsoft::Terminal::Core
         Detected,
         Rule,
     };
+
+    // A link on screen: the cell its visible part starts at, relative to the
+    // viewport, and what it points to.
+    struct VisibleLink
+    {
+        til::point start;
+        std::wstring uri;
+        HyperlinkSource source{ HyperlinkSource::None };
+    };
 }
 
 // fwdecl unittest classes
@@ -206,6 +215,7 @@ public:
     std::wstring GetHyperlinkAtViewportPosition(const til::point viewportPos, HyperlinkSource* source = nullptr);
     std::wstring GetHyperlinkAtBufferPosition(const til::point bufferPos, HyperlinkSource* source = nullptr);
     uint16_t GetHyperlinkIdAtViewportPosition(const til::point viewportPos);
+    std::vector<VisibleLink> GetVisibleLinksUnderLock();
     std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> GetHyperlinkIntervalFromViewportPosition(const til::point viewportPos);
 #pragma endregion
 

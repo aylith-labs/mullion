@@ -22,6 +22,7 @@
 #include "../../types/inc/utils.hpp"
 #include "../../tsf/Handle.h"
 #include "HyperlinkFileTypeGroups.h"
+#include "LinkLabels.h"
 #include "HyperlinkPreview.h"
 #include "HyperlinkHtmlHost.h"
 
@@ -1653,6 +1654,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return false;
         }
 
+        if (_handleLinkLabelKey(vkey, scanCode, modifiers, keyDown))
+        {
+            return true;
+        }
+
         // Esc puts Details away -- and only that: the shell never sees it.
         if (keyDown && vkey == VK_ESCAPE && _hyperlinkEmbedOpen && HyperlinkCard().Visibility() == Visibility::Visible)
         {
@@ -2050,6 +2056,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        _dismissLinkLabels();
+
         // A click on the terminal while Details is open dismisses it, the way a click
         // outside any popup does, and does nothing else -- no selection, no link opened.
         // Clicks on the card itself never get here; the card swallows its own.
@@ -2396,6 +2404,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         RestorePointerCursor.raise(*this, nullptr);
 
         _focused = false;
+        _dismissLinkLabels();
+        _linkLabelKeysDown.reset();
 
         // This will disable the accessibility notifications, because the
         // UiaEngine lives in ControlInteractivity
@@ -2426,6 +2436,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return;
         }
+
+        _dismissLinkLabels();
 
         // The integration's page was sized for the pane as it was; rather than leave a
         // card larger than the pane now is, put it away.
@@ -2544,6 +2556,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         update.newValue = args.ViewTop();
 
         _updateScrollBar->Run(update);
+
+        // This is also raised for things that move nothing, such as a new mark.
+        if (args.ViewTop() != _linkLabelScrollOffset)
+        {
+            _dismissLinkLabels();
+        }
 
         // If we have a selection with markers (exposed via selection mode),
         //   update the position of the markers
@@ -4828,6 +4846,254 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    // Method Description:
+    // - Puts a short label on every link on screen. Typing a label does `action`
+    //   to its link; Escape, or any key that is not a letter, puts the labels away.
+    // - Asked for again while the labels are up, puts them away.
+    void TermControl::LabelLinks(const LinkLabelAction action, const winrt::hstring& letters)
+    {
+        if (_IsClosing() || !_initializedTerminal)
+        {
+            return;
+        }
+        if (!_linkLabels.empty())
+        {
+            _dismissLinkLabels();
+            return;
+        }
+
+        auto links = _core->GetVisibleLinks();
+        const auto labels = ::Microsoft::Terminal::LinkLabels::Make(links.size(), ::Microsoft::Terminal::LinkLabels::NormalizeLetters(letters));
+        if (labels.empty())
+        {
+            return;
+        }
+
+        _hideHyperlinkCard();
+        _linkLabelAction = action;
+        _linkLabelTyped.clear();
+        _linkLabelScrollOffset = _core->ScrollOffset();
+        _linkLabels.reserve(links.size());
+        for (size_t key = 0; key < _linkLabelKeysHeld.size(); ++key)
+        {
+            _linkLabelKeysHeld.set(key, GetKeyState(gsl::narrow_cast<int>(key)) < 0);
+        }
+
+        // The same colors in both themes: a label has to stand out on whatever
+        // color scheme the terminal has, which the app's theme says nothing about.
+        const Media::SolidColorBrush background{ Windows::UI::ColorHelper::FromArgb(255, 255, 215, 95) };
+        const Media::SolidColorBrush foreground{ Windows::UI::ColorHelper::FromArgb(255, 26, 26, 26) };
+        const Media::FontFamily fontFamily{ L"Cascadia Mono, Consolas" };
+        const auto cellSize = _core->FontSizeInDips();
+        const auto offset = SwapChainPanel().ActualOffset();
+
+        for (size_t i = 0; i < links.size(); ++i)
+        {
+            auto& link = links[i];
+
+            Controls::TextBlock text;
+            text.FontFamily(fontFamily);
+            text.FontSize(std::max(9.0, cellSize.Height * 0.68));
+            text.FontWeight(Windows::UI::Text::FontWeights::SemiBold());
+            text.Foreground(foreground);
+            text.VerticalAlignment(VerticalAlignment::Center);
+
+            Controls::Border element;
+            element.Background(background);
+            element.BorderBrush(foreground);
+            element.BorderThickness(ThicknessHelper::FromUniformLength(1));
+            element.CornerRadius(CornerRadiusHelper::FromUniformRadius(2));
+            element.Padding(ThicknessHelper::FromLengths(3, 0, 3, 0));
+            element.Height(cellSize.Height);
+            element.Child(text);
+
+            const auto cell = link.start.to_core_point();
+            const auto position = _toPosInDips(cell);
+            Controls::Canvas::SetLeft(element, position.X - offset.x);
+            Controls::Canvas::SetTop(element, position.Y - offset.y);
+            LinkLabelCanvas().Children().Append(element);
+
+            // The newest output is at the bottom, so that is where the short labels go.
+            _linkLabels.push_back({ labels[links.size() - 1 - i], cell, winrt::hstring{ link.uri }, element, text });
+        }
+        _updateLinkLabels();
+    }
+
+    // Shows, on the labels that can still be meant, the letters left to type.
+    void TermControl::_updateLinkLabels()
+    {
+        for (const auto& link : _linkLabels)
+        {
+            const auto possible = til::starts_with(std::wstring_view{ link.label }, std::wstring_view{ _linkLabelTyped });
+            link.element.Visibility(possible ? Visibility::Visible : Visibility::Collapsed);
+            if (possible)
+            {
+                auto rest = link.label.substr(_linkLabelTyped.size());
+                for (auto& ch : rest)
+                {
+                    ch = til::toupper_ascii(ch);
+                }
+                link.text.Text(rest);
+            }
+        }
+    }
+
+    void TermControl::_dismissLinkLabels()
+    {
+        if (!_linkLabels.empty())
+        {
+            _linkLabels.clear();
+            _linkLabelTyped.clear();
+            LinkLabelCanvas().Children().Clear();
+        }
+    }
+
+    // Method Description:
+    // - Gives a key to the link labels, if they are up.
+    // Return Value:
+    // - true if the key was theirs, and nothing else should see it.
+    bool TermControl::_handleLinkLabelKey(WORD vkey, const WORD scanCode, const ControlKeyStates modifiers, const bool keyDown)
+    {
+        // With an input method active, every key arrives as VK_PROCESSKEY.
+        if (vkey == VK_PROCESSKEY)
+        {
+            vkey = gsl::narrow_cast<WORD>(MapVirtualKeyW(scanCode, MAPVK_VSC_TO_VK));
+        }
+        if (vkey == 0 || vkey >= _linkLabelKeysDown.size())
+        {
+            return false;
+        }
+
+        if (!keyDown)
+        {
+            const auto ours = _linkLabelKeysDown.test(vkey);
+            _linkLabelKeysDown.reset(vkey);
+            _linkLabelKeysHeld.reset(vkey);
+            return ours;
+        }
+
+        if (_linkLabels.empty())
+        {
+            // The last letter of a label, held down long enough to repeat.
+            return _linkLabelKeysDown.test(vkey);
+        }
+
+        switch (vkey)
+        {
+        case VK_SHIFT:
+        case VK_LSHIFT:
+        case VK_RSHIFT:
+        case VK_CONTROL:
+        case VK_LCONTROL:
+        case VK_RCONTROL:
+        case VK_MENU:
+        case VK_LMENU:
+        case VK_RMENU:
+        case VK_LWIN:
+        case VK_RWIN:
+        case VK_CAPITAL:
+            return false;
+        default:
+            break;
+        }
+
+        if (_linkLabelKeysHeld.test(vkey))
+        {
+            return true;
+        }
+        // A shortcut stays a shortcut. The one that brought the labels up puts them away.
+        if (modifiers.IsCtrlPressed() || modifiers.IsAltPressed())
+        {
+            return false;
+        }
+
+        const auto repeated = _linkLabelKeysDown.test(vkey);
+        _linkLabelKeysDown.set(vkey);
+
+        if (vkey == VK_BACK && !_linkLabelTyped.empty())
+        {
+            _linkLabelTyped.pop_back();
+            _updateLinkLabels();
+            return true;
+        }
+
+        wchar_t ch = 0;
+        if (vkey >= 'A' && vkey <= 'Z')
+        {
+            ch = gsl::narrow_cast<wchar_t>(vkey - 'A' + L'a');
+        }
+        else if (vkey >= '0' && vkey <= '9')
+        {
+            ch = gsl::narrow_cast<wchar_t>(vkey);
+        }
+        else if (vkey >= VK_NUMPAD0 && vkey <= VK_NUMPAD9)
+        {
+            ch = gsl::narrow_cast<wchar_t>(vkey - VK_NUMPAD0 + L'0');
+        }
+
+        if (ch == 0)
+        {
+            _dismissLinkLabels();
+            return true;
+        }
+        if (repeated)
+        {
+            return true;
+        }
+
+        const auto typed = _linkLabelTyped + ch;
+        auto possible = false;
+        for (const auto& link : _linkLabels)
+        {
+            if (link.label == typed)
+            {
+                const auto chosen = link;
+                _dismissLinkLabels();
+                _invokeLinkLabel(chosen);
+                return true;
+            }
+            possible = possible || til::starts_with(std::wstring_view{ link.label }, std::wstring_view{ typed });
+        }
+        // A letter no label goes on with is a slip. Leave the labels as they are.
+        if (possible)
+        {
+            _linkLabelTyped = typed;
+            _updateLinkLabels();
+        }
+        return true;
+    }
+
+    // Does what the pointer would do to the same link. Hovering it is what makes the
+    // rule, the integration and the resolved target of the link known, so that comes first.
+    void TermControl::_invokeLinkLabel(const LinkLabel& link)
+    {
+        // The output may have moved on since the labels were put up. The link that was
+        // labeled is the one that was meant, so never act on another one in its place.
+        if (_core->GetHyperlink(link.cell) != link.uri)
+        {
+            return;
+        }
+
+        _hideHyperlinkCard();
+        _core->ClearHoveredCell();
+        _core->SetHoveredCell(link.cell);
+        switch (_linkLabelAction)
+        {
+        case LinkLabelAction::ShowCard:
+            return;
+        case LinkLabelAction::Copy:
+            _invokeHyperlinkActionById(L"copyLink");
+            break;
+        case LinkLabelAction::Open:
+        default:
+            _HyperlinkHandler(nullptr, winrt::make<OpenHyperlinkEventArgs>(link.uri));
+            break;
+        }
+        // The pointer is not really there.
+        _core->ClearHoveredCell();
+        _hideHyperlinkCard();
+    }
+
     void TermControl::_hideHyperlinkCard()
     {
         if (_filePreviewOperation) { _filePreviewOperation.Cancel(); _filePreviewOperation = nullptr; }
@@ -6683,6 +6949,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::_coreFontSizeChanged(const IInspectable& /*sender*/,
                                            const Control::FontSizeChangedArgs& args)
     {
+        _dismissLinkLabels();
+
         // scale the selection markers to be the size of a cell
         const auto dpiScale = SwapChainPanel().CompositionScaleX();
         auto scaleMarker = [&args, &dpiScale](const Windows::UI::Xaml::Shapes::Path& shape) {

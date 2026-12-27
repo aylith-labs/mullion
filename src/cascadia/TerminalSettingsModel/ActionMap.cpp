@@ -93,6 +93,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::ExecuteCommandline, USES_RESOURCE(L"ExecuteCommandlineCommandKey") },
                 { ShortcutAction::ExportBuffer, USES_RESOURCE(L"ExportBuffer") },
                 { ShortcutAction::ExpandSelectionToWord, USES_RESOURCE(L"ExpandSelectionToWordCommandKey") },
+                { ShortcutAction::LabelLinks, USES_RESOURCE(L"LabelLinksOpenCommandKey") },
                 { ShortcutAction::Find, USES_RESOURCE(L"FindCommandKey") },
                 { ShortcutAction::FindMatch, USES_RESOURCE(L"FindMatch") },
                 { ShortcutAction::FocusPane, USES_RESOURCE(L"FocusPane") },
@@ -282,6 +283,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::make<SelectCommandArgs>();
         case Model::ShortcutAction::SelectOutput:
             return winrt::make<SelectOutputArgs>();
+        case Model::ShortcutAction::LabelLinks:
+            return winrt::make<LabelLinksArgs>();
         case Model::ShortcutAction::ColorSelection:
             return winrt::make<ColorSelectionArgs>();
         default:

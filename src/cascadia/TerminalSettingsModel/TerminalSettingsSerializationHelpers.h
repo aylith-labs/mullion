@@ -597,6 +597,15 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::MonitorBehavior)
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::LinkLabelAction)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "open", ValueType::Open },
+        pair_type{ "copy", ValueType::Copy },
+        pair_type{ "showCard", ValueType::ShowCard },
+    };
+};
+
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::ClearBufferType)
 {
     JSON_MAPPINGS(3) = {

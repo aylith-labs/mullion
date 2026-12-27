@@ -1592,6 +1592,22 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void TerminalPage::_HandleLabelLinks(const IInspectable& /*sender*/,
+                                         const ActionEventArgs& args)
+    {
+        if (args)
+        {
+            if (const auto& realArgs = args.ActionArgs().try_as<LabelLinksArgs>())
+            {
+                if (const auto& control{ _GetActiveControl() })
+                {
+                    control.LabelLinks(realArgs.LinkAction(), _currentWindowSettings().HyperlinkLabelLetters());
+                    args.Handled(true);
+                }
+            }
+        }
+    }
+
     void TerminalPage::_HandleExpandSelectionToWord(const IInspectable& /*sender*/,
                                                     const ActionEventArgs& args)
     {

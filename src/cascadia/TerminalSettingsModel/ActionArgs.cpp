@@ -50,6 +50,7 @@
 #include "AdjustOpacityArgs.g.cpp"
 #include "SelectCommandArgs.g.cpp"
 #include "SelectOutputArgs.g.cpp"
+#include "LabelLinksArgs.g.cpp"
 #include "ColorSelectionArgs.g.cpp"
 
 #include <WtExeUtils.h>
@@ -1039,6 +1040,20 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             // "Color selection, (default foreground/background){0}"
             return winrt::hstring{ RS_switchable_fmt(L"ColorSelection_default_action", matchModeStr) };
         }
+    }
+
+    winrt::hstring LabelLinksArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
+    {
+        switch (LinkAction())
+        {
+        case Microsoft::Terminal::Control::LinkLabelAction::Open:
+            return RS_switchable_(L"LabelLinksOpenCommandKey");
+        case Microsoft::Terminal::Control::LinkLabelAction::Copy:
+            return RS_switchable_(L"LabelLinksCopyCommandKey");
+        case Microsoft::Terminal::Control::LinkLabelAction::ShowCard:
+            return RS_switchable_(L"LabelLinksShowCardCommandKey");
+        }
+        return {};
     }
 
     winrt::hstring SelectOutputArgs::GenerateName(const winrt::WARC::ResourceContext& context) const

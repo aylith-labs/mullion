@@ -37,6 +37,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 { L"SettingsTarget", &ArgsTemplateSelectors::EnumTemplate },
                 { L"MoveTabDirection", &ArgsTemplateSelectors::EnumTemplate },
                 { L"Microsoft::Terminal::Control::ScrollToMarkDirection", &ArgsTemplateSelectors::EnumTemplate },
+                { L"Microsoft::Terminal::Control::LinkLabelAction", &ArgsTemplateSelectors::EnumTemplate },
                 { L"CommandPaletteLaunchMode", &ArgsTemplateSelectors::EnumTemplate },
                 { L"FindMatchDirection", &ArgsTemplateSelectors::EnumTemplate },
                 { L"Model::DesktopBehavior", &ArgsTemplateSelectors::EnumTemplate },

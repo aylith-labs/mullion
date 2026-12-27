@@ -7,6 +7,7 @@
 #include "MockControlSettings.h"
 #include "MockConnection.h"
 #include "../TerminalApp/CommandFinish.h"
+#include "../TerminalControl/LinkLabels.h"
 #include "../../inc/TestUtils.h"
 
 using namespace Microsoft::Console;
@@ -56,6 +57,9 @@ namespace ControlUnitTests
         TEST_METHOD(TestCommandFinished);
         TEST_METHOD(TestCommandFinishedWithoutStartMark);
         TEST_METHOD(TestCommandFinishWording);
+
+        TEST_METHOD(TestVisibleLinks);
+        TEST_METHOD(TestLinkLabels);
 
         TEST_CLASS_SETUP(ModuleSetup)
         {
@@ -980,6 +984,74 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(1u, finished.size());
         VERIFY_IS_TRUE(finished[0].Duration() >= std::chrono::milliseconds{ 30 });
         VERIFY_ARE_EQUAL(0u, finished[0].ExitCode().Value());
+    }
+
+    void ControlCoreTests::TestVisibleLinks()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->DetectURLs(true);
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        VERIFY_ARE_EQUAL(0u, core->GetVisibleLinks().size());
+
+        Log::Comment(L"A detected URL, an OSC 8 link whose color changes halfway, and two of those side by side");
+        conn->WriteInput(winrt_wstring_to_array_view(L"see https://a.test/x\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]8;;https://b.test\x1b\\one\x1b[31m two\x1b[m\x1b]8;;\x1b\\\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]8;;https://c.test\x1b\\c\x1b]8;;https://d.test\x1b\\d\x1b]8;;\x1b\\"));
+
+        const auto links = core->GetVisibleLinks();
+        VERIFY_ARE_EQUAL(4u, links.size());
+        VERIFY_ARE_EQUAL((til::point{ 4, 0 }), links[0].start);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://a.test/x" }, links[0].uri);
+        VERIFY_ARE_EQUAL((til::point{ 0, 1 }), links[1].start);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://b.test" }, links[1].uri);
+        VERIFY_ARE_EQUAL((til::point{ 0, 2 }), links[2].start);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://c.test" }, links[2].uri);
+        VERIFY_ARE_EQUAL((til::point{ 1, 2 }), links[3].start);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://d.test" }, links[3].uri);
+
+        Log::Comment(L"Positions are relative to what is on screen");
+        for (auto i = 0; i < 19; ++i)
+        {
+            conn->WriteInput(winrt_wstring_to_array_view(L"\r\n"));
+        }
+        const auto scrolled = core->GetVisibleLinks();
+        VERIFY_ARE_EQUAL(2u, scrolled.size());
+        VERIFY_ARE_EQUAL((til::point{ 0, 0 }), scrolled[0].start);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://c.test" }, scrolled[0].uri);
+    }
+
+    void ControlCoreTests::TestLinkLabels()
+    {
+        using namespace ::Microsoft::Terminal::LinkLabels;
+
+        VERIFY_ARE_EQUAL(0u, Make(0, L"ab").size());
+        VERIFY_IS_TRUE((std::vector<std::wstring>{ L"a" }) == Make(1, L"abc"));
+        VERIFY_IS_TRUE((std::vector<std::wstring>{ L"a", L"b", L"c" }) == Make(3, L"abc"));
+        VERIFY_IS_TRUE((std::vector<std::wstring>{ L"b", L"c", L"aa", L"ab" }) == Make(4, L"abc"));
+
+        Log::Comment(L"No label is the beginning of another, however many there are");
+        for (const auto count : { 5u, 27u, 100u, 700u })
+        {
+            const auto labels = Make(count, count == 5u ? std::wstring_view{ L"ab" } : DefaultLetters);
+            VERIFY_ARE_EQUAL(count, labels.size());
+            for (size_t i = 0; i < labels.size(); ++i)
+            {
+                for (size_t j = 0; j < labels.size(); ++j)
+                {
+                    if (i != j && labels[j].starts_with(labels[i]))
+                    {
+                        VERIFY_FAIL(NoThrowString().Format(L"%s begins %s", labels[i].c_str(), labels[j].c_str()));
+                    }
+                }
+            }
+        }
+
+        VERIFY_ARE_EQUAL(std::wstring{ L"as1" }, NormalizeLetters(L"A s;S1\x00e9"));
+        VERIFY_ARE_EQUAL(std::wstring{ DefaultLetters }, NormalizeLetters(L""));
+        VERIFY_ARE_EQUAL(std::wstring{ DefaultLetters }, NormalizeLetters(L"aaa"));
     }
 
     void ControlCoreTests::TestCommandFinishWording()
