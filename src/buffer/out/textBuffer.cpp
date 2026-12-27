@@ -227,6 +227,9 @@ void TextBuffer::_decommit(til::CoordType rowsToKeep) noexcept
 
     _construct(newWatermark);
 
+    // Asking the rows that are gone for their marks would commit their memory again.
+    std::erase_if(_markSlots, [=](const auto slot) { return slot >= rowsToKeep; });
+
     // Several rows may have been reset back to whitespace, akin to a mutation.
     _lastMutationId++;
 }
@@ -943,14 +946,24 @@ void TextBuffer::ScrollRows(const til::CoordType firstRow, til::CoordType size, 
     const auto get = [=, this](const til::CoordType y) -> ROW& {
         return GetMutableRowByOffset((start + y) % height);
     };
-    const auto copy = [this](ROW& src, ROW& dst) {
+    const auto copy = [](ROW& src, ROW& dst) {
         dst.CopyFrom(src);
         dst.SetScrollbarData(src.GetScrollbarData());
         src.SetScrollbarData(std::nullopt);
         ImageSlice::CopyRow(src, dst);
+        // Graphics aren't erased by text operations, so they have to be
+        // moved rather than copied, or the vacated rows would keep them.
+        dst.GetMutableGraphics() = std::exchange(src.GetMutableGraphics(), {});
+    };
+    const auto copyToIndex = [&](ROW& src, const til::CoordType dst) {
+        if (src.GetScrollbarData().has_value())
+        {
+            _rememberMark((start + dst) % height);
+        }
+        copy(src, get(dst));
     };
     const auto copyByIndex = [&](const til::CoordType src, const til::CoordType dst) {
-        copy(get(src), get(dst));
+        copyToIndex(get(src), dst);
     };
 
     // Chains have a safe place to start: a destination that isn't also a source.
@@ -986,19 +999,8 @@ void TextBuffer::ScrollRows(const til::CoordType firstRow, til::CoordType size, 
                 dst = src;
                 src = (src + reverseShift) % height;
             }
-            copy(scratch, get(dst));
+            copyToIndex(scratch, dst);
         }
-    }
-
-    // Graphics aren't erased by text operations, so the rows that were
-    // vacated by the move must have their graphics removed explicitly.
-    if (delta < 0)
-    {
-        EraseGraphicsInRows(std::max(firstRow, firstRow + size + delta), firstRow + size);
-    }
-    else
-    {
-        EraseGraphicsInRows(firstRow, std::min(firstRow + delta, firstRow + size));
     }
 }
 
@@ -1203,7 +1205,7 @@ void TextBuffer::ResizeTraditional(til::size newSize)
 
     // The rows have been copied, so the old ones must be destroyed before their
     // memory is released, or the resources they own (like images) would leak.
-    _destroy();
+    _destroy(_buffer.get());
 
     // NOTE: Keep this in sync with _reserve().
     _buffer = std::move(newBuffer._buffer);
@@ -1215,6 +1217,7 @@ void TextBuffer::ResizeTraditional(til::size newSize)
     _bufferOffsetCharOffsets = newBuffer._bufferOffsetCharOffsets;
     _width = newBuffer._width;
     _height = newBuffer._height;
+    _markSlots.clear();
 
     _SetFirstRowIndex(0);
 }
@@ -1581,48 +1584,86 @@ void TextBuffer::_PruneHyperlinks()
         return;
     }
 
-    // Check the old first row for hyperlink references
-    // If there are any, search the entire buffer for the same reference
-    // If the buffer does not contain the same reference, we can remove that hyperlink from our map
-    // This way, obsolete hyperlink references are cleared from our hyperlink map instead of hanging around
-    // Get all the hyperlink references in the row we're erasing
+    // The first row is about to be erased. Hyperlinks that no other row refers to can
+    // then be removed from our map, but finding out takes a search of the entire buffer.
     const auto hyperlinks = GetRowByOffset(0).GetHyperlinks();
+    _hyperlinksToPrune.insert(hyperlinks.cbegin(), hyperlinks.cend());
 
-    if (!hyperlinks.empty())
+    if (_hyperlinksToPrune.empty())
     {
-        // Move to unordered set so we can use hashed lookup of IDs instead of linear search.
-        // Only make it an unordered set now because set always heap allocates but vector
-        // doesn't when the set is empty (saving an allocation in the common case of no links.)
-        std::unordered_set<uint16_t> firstRowRefs{ hyperlinks.cbegin(), hyperlinks.cend() };
+        return;
+    }
 
-        const auto total = TotalRowCount();
-        // Loop through all the rows in the buffer except the first row -
-        // we have found all hyperlink references in the first row and put them in refs,
-        // now we need to search the rest of the buffer (i.e. all the rows except the first)
-        // to see if those references are anywhere else
-        for (til::CoordType i = 1; i < total; ++i)
-        {
-            const auto nextRowRefs = GetRowByOffset(i).GetHyperlinks();
-            for (auto id : nextRowRefs)
-            {
-                if (firstRowRefs.find(id) != firstRowRefs.end())
-                {
-                    firstRowRefs.erase(id);
-                }
-            }
-            if (firstRowRefs.empty())
-            {
-                // No more hyperlink references left to search for, terminate early
-                break;
-            }
-        }
+    // One search per erased row would make printing slower the longer the buffer is.
+    // Collecting the references of 1/16th of the buffer first makes the cost per row constant.
+    if (++_rowsSincePrune <= _height / 16)
+    {
+        return;
+    }
+    _rowsSincePrune = 0;
 
-        // Now delete obsolete references from our map
-        for (auto hyperlinkReference : firstRowRefs)
+    auto obsolete = std::exchange(_hyperlinksToPrune, {});
+
+    // The hyperlink that text is being written with is in use, even if no row has it anymore.
+    const auto currentId = _currentAttributes.GetHyperlinkId();
+    if (obsolete.erase(currentId) != 0)
+    {
+        _hyperlinksToPrune.insert(currentId);
+    }
+
+    const auto bottom = _estimateOffsetOfLastCommittedRow();
+    for (til::CoordType y = 1; y <= bottom && !obsolete.empty(); ++y)
+    {
+        for (const auto id : GetRowByOffset(y).GetHyperlinks())
         {
-            RemoveHyperlinkFromMap(hyperlinkReference);
+            obsolete.erase(id);
         }
     }
+
+    std::erase_if(_hyperlinkMap, [&](const auto& entry) { return obsolete.contains(entry.first); });
+    std::erase_if(_hyperlinkCustomIdMap, [&](const auto& entry) { return obsolete.contains(entry.second); });
+}
+
+// Hyperlink ids are 16 bit, and a long buffer can hold more links than that. Reusing
+// the id of a link that's still in the buffer would make the old text open the new
+// link's target, so instead the oldest links turn into plain text to make room.
+void TextBuffer::_dropOldestHyperlinks()
+{
+    std::unordered_set<uint16_t> keep;
+    if (const auto id = _currentAttributes.GetHyperlinkId())
+    {
+        keep.insert(id);
+    }
+
+    auto y = _estimateOffsetOfLastCommittedRow();
+    for (; y >= 0 && keep.size() < _maxHyperlinks / 2; --y)
+    {
+        const auto hyperlinks = GetRowByOffset(y).GetHyperlinks();
+        keep.insert(hyperlinks.cbegin(), hyperlinks.cend());
+    }
+    for (; y >= 0; --y)
+    {
+        for (auto& [attr, length] : GetMutableRowByOffset(y).Attributes().runs())
+        {
+            if (attr.IsHyperlink() && !keep.contains(attr.GetHyperlinkId()))
+            {
+                attr.SetHyperlinkId(0);
+            }
+        }
+    }
+
+    std::erase_if(_hyperlinkMap, [&](const auto& entry) { return !keep.contains(entry.first); });
+    std::erase_if(_hyperlinkCustomIdMap, [&](const auto& entry) { return !keep.contains(entry.second); });
+    _hyperlinksToPrune.clear();
+}
+
+// Moves on to the next hyperlink id that isn't in use. 0 means "no hyperlink".
+void TextBuffer::_advanceHyperlinkId()
+{
+    do
+    {
+        ++_currentHyperlinkId;
+    } while (_currentHyperlinkId == 0 || _hyperlinkMap.contains(_currentHyperlinkId));
 }
 
 // Method Description:
@@ -2531,7 +2572,8 @@ void TextBuffer::_AppendRTFText(std::string& contentBuilder, const std::wstring_
     }
 }
 
-void TextBuffer::SerializeTo(HANDLE handle) const
+// - maxRows: only the last this many rows are written.
+void TextBuffer::SerializeTo(HANDLE handle, const til::CoordType maxRows) const
 {
     static constexpr size_t writeThreshold = 32 * 1024;
     std::wstring buffer;
@@ -2541,8 +2583,8 @@ void TextBuffer::SerializeTo(HANDLE handle) const
     std::optional<TextAttribute> previousTextAttr;
     bool delayedLineBreak = false;
 
-    const til::CoordType firstRow = 0;
     const til::CoordType lastRow = GetLastNonSpaceCharacter(nullptr).y;
+    const til::CoordType firstRow = std::max(0, lastRow - maxRows + 1);
 
     // This iterates through each row. The exit condition is at the end
     // of the for() loop so that we can properly handle file flushing.
@@ -2972,7 +3014,7 @@ void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const View
         //   single row, that's fine! The mark was on that logical row.
         if (oldRow.GetScrollbarData().has_value())
         {
-            newBuffer.GetMutableRowByOffset(newY).SetScrollbarData(oldRow.GetScrollbarData());
+            newBuffer.SetScrollbarData(*oldRow.GetScrollbarData(), newY);
         }
 
         til::CoordType oldX = 0;
@@ -3158,12 +3200,17 @@ std::wstring TextBuffer::GetHyperlinkUriFromId(uint16_t id) const
 // - The internal hyperlink ID
 uint16_t TextBuffer::GetHyperlinkId(std::wstring_view uri, std::wstring_view id)
 {
+    if (_hyperlinkMap.size() >= _maxHyperlinks)
+    {
+        _dropOldestHyperlinks();
+    }
+
     uint16_t numericId = 0;
     if (id.empty())
     {
         // no custom id specified, return our internal count
         numericId = _currentHyperlinkId;
-        ++_currentHyperlinkId;
+        _advanceHyperlinkId();
     }
     else
     {
@@ -3175,14 +3222,9 @@ uint16_t TextBuffer::GetHyperlinkId(std::wstring_view uri, std::wstring_view id)
         if (result.second)
         {
             // the custom id did not already exist
-            ++_currentHyperlinkId;
+            _advanceHyperlinkId();
         }
         numericId = (*(result.first)).second;
-    }
-    // _currentHyperlinkId could overflow, make sure its not 0
-    if (_currentHyperlinkId == 0)
-    {
-        ++_currentHyperlinkId;
     }
     return numericId;
 }
@@ -3234,6 +3276,7 @@ void TextBuffer::CopyHyperlinkMaps(const TextBuffer& other)
     _hyperlinkMap = other._hyperlinkMap;
     _hyperlinkCustomIdMap = other._hyperlinkCustomIdMap;
     _currentHyperlinkId = other._currentHyperlinkId;
+    _hyperlinksToPrune = other._hyperlinksToPrune;
 }
 
 // Searches through the entire (committed) text buffer for `needle` and returns the coordinates in absolute coordinates.
@@ -3297,17 +3340,45 @@ std::optional<std::vector<til::point_span>> TextBuffer::SearchText(const std::ws
 std::vector<ScrollMark> TextBuffer::GetMarkRows() const
 {
     std::vector<ScrollMark> marks;
-    const auto bottom = _estimateOffsetOfLastCommittedRow();
-    for (auto y = 0; y <= bottom; y++)
+    marks.reserve(_markSlots.size());
+    for (const auto slot : _markSlots)
     {
-        const auto& row = GetRowByOffset(y);
-        const auto& data{ row.GetScrollbarData() };
+        const auto y = (slot - _firstRow + _height) % _height;
+        const auto& data{ GetRowByOffset(y).GetScrollbarData() };
+        // The row may have been reset, or have lost its mark, since.
         if (data.has_value())
         {
             marks.emplace_back(y, *data);
         }
     }
+    std::sort(marks.begin(), marks.end(), [](const auto& a, const auto& b) { return a.row < b.row; });
+    // A row that got a new mark after losing one is in _markSlots twice.
+    marks.erase(std::unique(marks.begin(), marks.end(), [](const auto& a, const auto& b) { return a.row == b.row; }), marks.end());
     return marks;
+}
+
+// Remembers that the given row has a mark, so that GetMarkRows() doesn't have to look at
+// every row there is. Must be called before the mark is set.
+void TextBuffer::_rememberMark(const til::CoordType y)
+{
+    if (GetRowByOffset(y).GetScrollbarData().has_value())
+    {
+        return;
+    }
+
+    // Rows lose their marks without us noticing, as they scroll out of the buffer for
+    // instance. Clean up whenever the list has doubled in size since the last time.
+    if (_markSlots.size() >= _markSlotsLimit)
+    {
+        std::sort(_markSlots.begin(), _markSlots.end());
+        _markSlots.erase(std::unique(_markSlots.begin(), _markSlots.end()), _markSlots.end());
+        std::erase_if(_markSlots, [&](const auto slot) {
+            return !GetRowByOffset((slot - _firstRow + _height) % _height).GetScrollbarData().has_value();
+        });
+        _markSlotsLimit = std::max<size_t>(1024, _markSlots.size() * 2);
+    }
+
+    _markSlots.push_back((_firstRow + y) % _height);
 }
 
 // Get all the regions for all the shell integration marks in the buffer.
@@ -3320,7 +3391,7 @@ std::vector<ScrollMark> TextBuffer::GetMarkRows() const
 // limit=1 will just give you the "most recent mark").
 std::vector<MarkExtents> TextBuffer::GetMarkExtents(size_t limit) const
 {
-    if (limit == 0u)
+    if (limit == 0u || _markSlots.empty())
     {
         return {};
     }
@@ -3552,6 +3623,11 @@ std::wstring TextBuffer::_commandForRow(const til::CoordType rowOffset,
 
 std::wstring TextBuffer::CurrentCommand() const
 {
+    if (_markSlots.empty())
+    {
+        return {};
+    }
+
     auto promptY = GetCursor().GetPosition().y;
     for (; promptY >= 0; promptY--)
     {
@@ -3573,6 +3649,11 @@ std::wstring TextBuffer::CurrentCommand() const
 
 std::vector<std::wstring> TextBuffer::Commands() const
 {
+    if (_markSlots.empty())
+    {
+        return {};
+    }
+
     std::vector<std::wstring> commands{};
     const auto bottom = _estimateOffsetOfLastCommittedRow();
     auto lastPromptY = bottom;
@@ -3603,6 +3684,7 @@ std::vector<std::wstring> TextBuffer::Commands() const
 void TextBuffer::StartPrompt()
 {
     const auto currentRowOffset = GetCursor().GetPosition().y;
+    _rememberMark(currentRowOffset);
     auto& currentRow = GetMutableRowByOffset(currentRowOffset);
     currentRow.StartPrompt();
 
@@ -3649,7 +3731,9 @@ bool TextBuffer::_createPromptMarkIfNeeded()
     //   --> add a new mark to this row, set all the attrs in this row
     //   to be Prompt, and set the current attrs to Output.
 
-    auto& row = GetMutableRowByOffset(GetCursor().GetPosition().y);
+    const auto currentRowOffset = GetCursor().GetPosition().y;
+    _rememberMark(currentRowOffset);
+    auto& row = GetMutableRowByOffset(currentRowOffset);
     row.StartPrompt();
     return true;
 }
@@ -3673,6 +3757,11 @@ void TextBuffer::EndCurrentCommand(std::optional<unsigned int> error)
 {
     _currentAttributes.SetMarkAttributes(MarkKind::None);
 
+    if (_markSlots.empty())
+    {
+        return;
+    }
+
     for (auto y = GetCursor().GetPosition().y; y >= 0; y--)
     {
         auto& currRow = GetMutableRowByOffset(y);
@@ -3687,6 +3776,7 @@ void TextBuffer::EndCurrentCommand(std::optional<unsigned int> error)
 
 void TextBuffer::SetScrollbarData(ScrollbarData mark, til::CoordType y)
 {
+    _rememberMark(y);
     auto& row = GetMutableRowByOffset(y);
     row.SetScrollbarData(mark);
 }

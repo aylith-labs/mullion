@@ -2082,7 +2082,7 @@
     <comment>Name for a control to determine how many lines of text can be saved in a session. In terminals, the "history" is the output generated within your session.</comment>
   </data>
   <data name="Profile_HistorySize.Description" xml:space="preserve">
-    <value>The number of lines above the ones displayed in the window you can scroll back to.</value>
+    <value>The number of lines above the ones displayed in the window you can scroll back to. Every 100,000 lines take about 70 MB of memory once they are filled, in a pane 120 columns wide. Restoring a session brings back the last 32,767.</value>
     <comment>A description for what the "history size" setting does. Presented near "Profile_HistorySize".</comment>
   </data>
   <data name="Profile_Icon.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">

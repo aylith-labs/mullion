@@ -61,6 +61,8 @@ namespace ControlUnitTests
         TEST_METHOD(TestProgramStatusParsing);
         TEST_METHOD(TestProgramStatusRecords);
         TEST_METHOD(TestProgramStatus);
+        TEST_METHOD(TestLongHistory);
+        TEST_METHOD(TestFullHistoryKeepsPlaceWhenResized);
 
         TEST_METHOD(TestVisibleLinks);
         TEST_METHOD(TestLinkLabels);
@@ -1011,6 +1013,57 @@ namespace ControlUnitTests
             VERIFY_IS_TRUE(say(L"state=idle:id=" + std::to_wstring(i)));
         }
         VERIFY_IS_TRUE(records.Current()->state == State::Idle);
+    }
+
+    void ControlCoreTests::TestLongHistory()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->HistorySize(50000);
+        auto core = createCore(*settings, *conn);
+        _standardInit(core);
+
+        std::wstring text;
+        for (auto i = 0; i < 40000; ++i)
+        {
+            text += fmt::format(L"line {}\r\n", i);
+        }
+        conn->WriteInput(winrt_wstring_to_array_view(text));
+
+        VERIFY_ARE_EQUAL(40001, core->BufferHeight());
+        const std::wstring all{ core->ReadEntireBuffer() };
+        VERIFY_IS_TRUE(til::starts_with(std::wstring_view{ all }, std::wstring_view{ L"line 0\r\nline 1\r\n" }));
+        VERIFY_IS_TRUE(all.find(L"line 39999\r\n") != std::wstring::npos);
+
+        Log::Comment(L"A different width keeps all of it too");
+        core->SizeChanged(360, 380);
+        const std::wstring after{ core->ReadEntireBuffer() };
+        VERIFY_IS_TRUE(til::starts_with(std::wstring_view{ after }, std::wstring_view{ L"line 0\r\nline 1\r\n" }));
+        VERIFY_IS_TRUE(after.find(L"line 39999\r\n") != std::wstring::npos);
+    }
+
+    void ControlCoreTests::TestFullHistoryKeepsPlaceWhenResized()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->HistorySize(1000000);
+        auto core = createCore(*settings, *conn);
+        _standardInit(core);
+
+        std::wstring text;
+        for (auto i = 0; i < 1000100; ++i)
+        {
+            text += L"x\r\n";
+        }
+        conn->WriteInput(winrt_wstring_to_array_view(text));
+
+        const auto top = core->ScrollOffset();
+        const auto height = core->_terminal->GetViewport().Height();
+        VERIFY_ARE_EQUAL(1000000, top);
+
+        // If the buffer didn't grow with the window, the view would have to move up.
+        Log::Comment(L"ConPTY adds the new rows at the bottom, so the top has to stay where it is");
+        core->SizeChanged(270, 760);
+        VERIFY_IS_GREATER_THAN(core->_terminal->GetViewport().Height(), height);
+        VERIFY_ARE_EQUAL(top, core->ScrollOffset());
     }
 
     void ControlCoreTests::TestProgramStatus()

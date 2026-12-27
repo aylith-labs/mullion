@@ -27,6 +27,9 @@ using namespace Microsoft::Console::VirtualTerminal;
 using PointTree = interval_tree::IntervalTree<til::point, size_t>;
 
 constexpr til::CoordType MaxScrollback = til::CoordTypeMax / 2;
+// The most rows that are saved for restoring a session. The terminal is locked while
+// it's being saved, so this can't grow with the buffer.
+constexpr til::CoordType MaxSerializedRows = SHRT_MAX;
 
 #pragma warning(suppress : 26455) // default constructor is throwing, too much effort to rearrange at this time.
 Terminal::Terminal()
@@ -1819,7 +1822,7 @@ std::wstring Terminal::CurrentCommand() const
 
 void Terminal::SerializeMainBuffer(HANDLE handle) const
 {
-    _mainBuffer->SerializeTo(handle);
+    _mainBuffer->SerializeTo(handle, MaxSerializedRows);
 }
 
 void Terminal::UnknownSequence() noexcept

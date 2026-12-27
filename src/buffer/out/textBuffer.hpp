@@ -49,6 +49,8 @@ filling in the last row, and updating the screen.
 
 #pragma once
 
+#include <unordered_set>
+
 #include "cursor.h"
 #include "Row.hpp"
 #include "TextAttribute.hpp"
@@ -289,7 +291,7 @@ public:
                        const bool isIntenseBold,
                        std::function<std::tuple<COLORREF, COLORREF, COLORREF>(const TextAttribute&)> GetAttributeColors) const noexcept;
 
-    void SerializeTo(HANDLE handle) const;
+    void SerializeTo(HANDLE handle, til::CoordType maxRows = til::CoordTypeMax) const;
 
     struct PositionInformation
     {
@@ -337,6 +339,9 @@ private:
     til::point _GetDelimiterClassRunStart(til::point pos, const std::wstring_view wordDelimiters, const bool accessibilityMode = false) const;
     til::point _GetDelimiterClassRunEnd(til::point pos, const std::wstring_view wordDelimiters, const bool accessibilityMode = false) const;
     void _PruneHyperlinks();
+    void _dropOldestHyperlinks();
+    void _advanceHyperlinkId();
+    void _rememberMark(til::CoordType y);
 
     std::wstring _commandForRow(const til::CoordType rowOffset, const til::CoordType bottomInclusive, const bool clipAtCursor = false) const;
     MarkExtents _scrollMarkExtentForRow(const til::CoordType rowOffset, const til::CoordType bottomInclusive) const;
@@ -353,6 +358,16 @@ private:
     std::unordered_map<uint16_t, std::wstring> _hyperlinkMap;
     std::unordered_map<std::wstring, uint16_t> _hyperlinkCustomIdMap;
     uint16_t _currentHyperlinkId = 1;
+    // Fewer than there are ids, so that finding a free one stays quick.
+    static constexpr size_t _maxHyperlinks = 60000;
+    // Hyperlinks of rows that were erased, which may or may not be in use by other rows.
+    std::unordered_set<uint16_t> _hyperlinksToPrune;
+    til::CoordType _rowsSincePrune = 0;
+
+    // Where in the circular buffer (= independent of _firstRow) rows with a mark are.
+    // May contain rows that don't have one anymore. See _rememberMark().
+    std::vector<til::CoordType> _markSlots;
+    size_t _markSlotsLimit = 1024;
 
     // This block describes the state of the underlying virtual memory buffer that holds all ROWs, text and attributes.
     // Initially memory is only allocated with MEM_RESERVE to reduce the private working set of conhost.
