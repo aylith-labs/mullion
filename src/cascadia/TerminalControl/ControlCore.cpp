@@ -146,6 +146,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         auto pfnCommandFinished = [this](auto&& PH1, auto&& PH2, auto&& PH3) { _terminalCommandFinished(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3)); };
         _terminal->SetCommandFinishedCallback(pfnCommandFinished);
 
+        _terminal->SetProgramStatusChangedCallback([this] { ProgramStatusChanged.raise(*this, nullptr); });
+
         auto pfnClearQuickFix = [this] { ClearQuickFix(); };
         _terminal->SetClearQuickFixCallback(pfnClearQuickFix);
 
@@ -332,6 +334,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             // Subscribe to the connection's disconnected event and call our connection closed handlers.
             _connectionStateChangedRevoker = newConnection.StateChanged(winrt::auto_revoke, [this](auto&& /*s*/, auto&& /*v*/) {
+                if (ConnectionState() >= TerminalConnection::ConnectionState::Closed)
+                {
+                    const auto lock = _terminal->LockForWriting();
+                    _terminal->ProgramExited();
+                }
                 ConnectionStateChanged.raise(*this, nullptr);
             });
 
@@ -695,6 +702,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto lock = _terminal->LockForWriting();
 
+            if (keyDown)
+            {
+                _terminal->MarkProgramStatusSeen();
+            }
+
             // Update the selection, if it's present
             // GH#8522, GH#3758 - Only modify the selection on key _down_. If we
             // modify on key up, then there's chance that we'll immediately dismiss
@@ -919,6 +931,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto lock = _terminal->LockForReading();
         return winrt::hstring{ _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source) };
+    }
+
+    std::vector<::Microsoft::Terminal::Core::VisibleLink> ControlCore::GetVisibleLinks()
+    {
+        const auto lock = _terminal->LockForWriting();
+        return _terminal->GetVisibleLinksUnderLock();
     }
 
     // Whether a click should activate a link of this kind at all: the master
@@ -1651,6 +1669,45 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto lock = _terminal->LockForReading();
         return _terminal->GetTaskbarProgress();
+    }
+
+    // Method Description:
+    // - What the program in this terminal says it is doing.
+    // Return Value:
+    // - null when it said nothing
+    Control::ProgramStatusInfo ControlCore::GetProgramStatus() const
+    {
+        namespace Status = ::Microsoft::Console::VirtualTerminal::ProgramStatus;
+        static_assert(static_cast<int>(Status::State::Blocked) == static_cast<int>(Control::ProgramState::Blocked));
+        static_assert(static_cast<int>(Status::Need::Auth) == static_cast<int>(Control::ProgramNeed::Auth));
+
+        std::optional<Status::Record> record;
+        {
+            const auto lock = _terminal->LockForReading();
+            record = _terminal->GetProgramStatus();
+        }
+        if (!record)
+        {
+            return nullptr;
+        }
+
+        auto message = record->message;
+        if (!record->id.empty() && !record->title.empty())
+        {
+            // One of several tasks. Say which.
+            message = message.empty() ? record->title : record->title + L": " + message;
+        }
+        return make<implementation::ProgramStatusInfo>(static_cast<Control::ProgramState>(record->state),
+                                                       static_cast<Control::ProgramNeed>(record->need),
+                                                       record->progress ? Windows::Foundation::IReference<uint32_t>{ *record->progress } : nullptr,
+                                                       hstring{ record->app },
+                                                       hstring{ message });
+    }
+
+    void ControlCore::MarkProgramStatusSeen()
+    {
+        const auto lock = _terminal->LockForWriting();
+        _terminal->MarkProgramStatusSeen();
     }
 
     int ControlCore::ScrollOffset()

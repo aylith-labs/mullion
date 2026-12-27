@@ -465,6 +465,7 @@
         "globalSummon",
         "identifyWindow",
         "identifyWindows",
+        "labelLinks",
         "markMode",
         "moveAllTabsToShefrd",
         "moveFocus",
@@ -1642,6 +1643,33 @@
         }
       ]
     },
+    "LabelLinksAction": {
+      "description": "Arguments corresponding to a Label Links Action",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "labelLinks"
+            },
+            "linkAction": {
+              "type": "string",
+              "default": "open",
+              "description": "What typing the label of a link does: open the link, copy it, or show its card.",
+              "enum": [
+                "open",
+                "copy",
+                "showCard"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "FindMatchAction": {
       "description": "Arguments corresponding to a Find Match Action",
       "allOf": [
@@ -2290,6 +2318,9 @@
               "$ref": "#/$defs/FindMatchAction"
             },
             {
+              "$ref": "#/$defs/LabelLinksAction"
+            },
+            {
               "$ref": "#/$defs/NewWindowAction"
             },
             {
@@ -2653,6 +2684,11 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "hyperlink.labelLetters": {
+          "default": "fjdkslaghrueiwoqptyvbncmxz",
+          "description": "The letters that the \"labelLinks\" action puts on the links on screen, the most convenient ones first. A to Z and 0 to 9; anything else, and any repeat, is ignored.",
+          "type": "string"
         },
         "hyperlink.tooltipHint": {
           "default": true,
@@ -3392,6 +3428,11 @@
         "compatibility.notifyWhenFocused": {
           "default": false,
           "description": "When set to true, a desktop notification from this profile's pane is shown even while the window is focused and that pane is the active one. Off, it is dropped, since you are looking at the pane; turn it on for a multiplexer whose notifications are about panes the window cannot show.",
+          "type": "boolean"
+        },
+        "showProgramStatus": {
+          "default": true,
+          "description": "When set to true, a tab shows whether its program is working, has finished, has failed or is waiting for you, as reported by the program with OSC 7501. When set to false, reports are ignored and programs are not told that they are supported.",
           "type": "boolean"
         },
         "notifyOnCommandFinish": {

@@ -77,6 +77,7 @@ Author(s):
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkTooltipButtons, "hyperlink.tooltipButtons", MakeDefaultTooltipButtons())                                            \
     X(bool, HyperlinkTooltipHint, "hyperlink.tooltipHint", true)                                                                                                                                      \
     X(bool, HyperlinkTooltipShowRule, "hyperlink.tooltipShowRule", false)                                                                                                                             \
+    X(hstring, HyperlinkLabelLetters, "hyperlink.labelLetters", L"fjdkslaghrueiwoqptyvbncmxz")                                                                 \
     X(bool, HyperlinkPreviewInPane, "hyperlink.previewInPane", false)                                                                                                                                 \
     X(bool, HyperlinkRemoteFilePreviews, "hyperlink.remoteFilePreviews", false)                                                                                                                       \
     X(Model::PaneTitlebarVisibility, PaneTitlebarVisibility, "paneTitlebarVisibility", Model::PaneTitlebarVisibility::MultiplePanes)                                                                   \
@@ -179,6 +180,7 @@ Author(s):
     X(bool, AllowVtClipboardWrite, "compatibility.allowOSC52", true)                                                                                           \
     X(bool, AllowOscNotifications, "compatibility.allowOSC777", false)                                                                                         \
     X(bool, NotifyWhenFocused, "compatibility.notifyWhenFocused", false)                                                                                       \
+    X(bool, ShowProgramStatus, "showProgramStatus", true)                                                                                                      \
     X(CommandFinishNotification, NotifyOnCommandFinish, "notifyOnCommandFinish", CommandFinishNotification::Never)                                             \
     X(int32_t, NotifyOnCommandFinishAfter, "notifyOnCommandFinishAfter", 10)                                                                                   \
     X(CommandFinishAction, NotifyOnCommandFinishAction, "notifyOnCommandFinishAction", CommandFinishAction::All)                                               \

@@ -39,6 +39,24 @@
                           IsIndeterminate="{x:Bind TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
                           Visibility="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
                           Value="{x:Bind TabStatus.ProgressValue, Mode=OneWay}" />
+        <FontIcon x:Name="HeaderProgramBlockedIcon"
+                  Margin="0,0,8,0"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE897;"
+                  Visibility="{x:Bind TabStatus.IsProgramBlocked, Mode=OneWay}" />
+        <FontIcon x:Name="HeaderProgramDoneIcon"
+                  Margin="0,0,8,0"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE73E;"
+                  Visibility="{x:Bind TabStatus.IsProgramDone, Mode=OneWay}" />
+        <FontIcon x:Name="HeaderProgramFailedIcon"
+                  Margin="0,0,8,0"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE783;"
+                  Visibility="{x:Bind TabStatus.IsProgramFailed, Mode=OneWay}" />
         <FontIcon x:Name="HeaderBellIndicator"
                   Margin="0,0,8,0"
                   FontFamily="{ThemeResource SymbolThemeFontFamily}"

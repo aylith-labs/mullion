@@ -294,7 +294,12 @@ void Terminal::SetOptionalFeatures(winrt::Microsoft::Terminal::Core::ICoreSettin
     features.set(ITermDispatch::OptionalFeature::ChecksumReport, settings.AllowVtChecksumReport());
     features.set(ITermDispatch::OptionalFeature::ClipboardWrite, settings.AllowVtClipboardWrite());
     features.set(ITermDispatch::OptionalFeature::DesktopNotification, settings.AllowOscNotifications());
+    features.set(ITermDispatch::OptionalFeature::ProgramStatus, settings.ShowProgramStatus());
     engine.Dispatch().SetOptionalFeatures(features);
+    if (!settings.ShowProgramStatus())
+    {
+        ReportProgramStatus({ .clear = true });
+    }
 }
 
 bool Terminal::IsXtermBracketedPasteModeEnabled() const noexcept
@@ -654,6 +659,85 @@ std::wstring Terminal::GetHyperlinkAtBufferPosition(const til::point bufferPos, 
         }
     }
     return {};
+}
+
+// Method Description:
+// - Finds every link on screen, in reading order: the ones programs marked with OSC 8
+//   and everything the patterns find.
+// - INVARIANT: this function can only be called if the caller has the writing lock on the terminal
+std::vector<VisibleLink> Terminal::GetVisibleLinksUnderLock()
+{
+    // The patterns are normally found a moment after the output settles.
+    UpdatePatternsUnderLock();
+
+    struct Span
+    {
+        til::point start;
+        til::point end; // exclusive
+        uint16_t id = 0; // OSC 8 only
+    };
+    std::vector<Span> spans;
+
+    const auto& buffer = _activeBuffer();
+    const auto width = buffer.GetSize().Width();
+    const til::point visibleStart{ 0, _VisibleStartIndex() };
+    const til::point visibleEnd{ width, _VisibleEndIndex() };
+
+    for (auto y = visibleStart.y; y <= visibleEnd.y; ++y)
+    {
+        til::CoordType x = 0;
+        for (const auto& [attr, length] : buffer.GetRowByOffset(y).Attributes().runs())
+        {
+            const auto end = x + gsl::narrow_cast<til::CoordType>(length);
+            if (attr.IsHyperlink())
+            {
+                const auto id = attr.GetHyperlinkId();
+                // One link can be several runs, when its colors change, and wrap onto the next row.
+                const auto continues = !spans.empty() && spans.back().id == id &&
+                                       (spans.back().end == til::point{ x, y } ||
+                                        (x == 0 && spans.back().end == til::point{ width, y - 1 }));
+                if (continues)
+                {
+                    spans.back().end = { end, y };
+                }
+                else
+                {
+                    spans.push_back({ { x, y }, { end, y }, id });
+                }
+            }
+            x = end;
+        }
+    }
+
+    _patternIntervalTree.visit_all([&](const PointTree::interval& interval) {
+        if (interval.stop > visibleStart && interval.start < visibleEnd)
+        {
+            spans.push_back({ std::max(interval.start, visibleStart), interval.stop });
+        }
+    });
+
+    // Matches nest: a rule can match inside a URL. The outermost one is the link.
+    std::ranges::sort(spans, [](const Span& a, const Span& b) {
+        return a.start != b.start ? a.start < b.start : a.end > b.end;
+    });
+
+    std::vector<VisibleLink> links;
+    auto coveredUntil = visibleStart;
+    for (const auto& span : spans)
+    {
+        if (span.start < coveredUntil)
+        {
+            continue;
+        }
+        VisibleLink link{ .start = { span.start.x, span.start.y - visibleStart.y } };
+        link.uri = GetHyperlinkAtBufferPosition(span.start, &link.source);
+        if (!link.uri.empty())
+        {
+            links.push_back(std::move(link));
+            coveredUntil = span.end;
+        }
+    }
+    return links;
 }
 
 // Method Description:
@@ -1322,6 +1406,11 @@ void Terminal::SetScrollPositionChangedCallback(std::function<void(const int, co
 void Microsoft::Terminal::Core::Terminal::TaskbarProgressChangedCallback(std::function<void()> pfn) noexcept
 {
     _pfnTaskbarProgressChanged.swap(pfn);
+}
+
+void Terminal::SetProgramStatusChangedCallback(std::function<void()> pfn) noexcept
+{
+    _pfnProgramStatusChanged.swap(pfn);
 }
 
 // Method Description:

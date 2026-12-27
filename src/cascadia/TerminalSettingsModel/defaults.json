@@ -652,6 +652,11 @@
         { "command": "expandSelectionToWord", "id": "Terminal.ExpandSelectionToWord" },
         { "command": "showContextMenu", "id": "Terminal.ShowContextMenu" },
 
+        // Links
+        { "command": { "action": "labelLinks", "linkAction": "open" }, "id": "Terminal.LabelLinksToOpen" },
+        { "command": { "action": "labelLinks", "linkAction": "copy" }, "id": "Terminal.LabelLinksToCopy" },
+        { "command": { "action": "labelLinks", "linkAction": "showCard" }, "id": "Terminal.LabelLinksToShowCard" },
+
         // Web Search
         { "command": { "action": "searchWeb" }, "name": { "key": "SearchWebCommandKey" }, "id": "Terminal.SearchWeb" },
 
@@ -799,6 +804,9 @@
         { "keys": "ctrl+shift+a", "id": "Terminal.SelectAll" },
         { "keys": "ctrl+shift+m", "id": "Terminal.ToggleMarkMode" },
         { "keys": "menu", "id": "Terminal.ShowContextMenu" },
+
+        // Links
+        { "keys": "ctrl+shift+o", "id": "Terminal.LabelLinksToOpen" },
 
         // Scrollback
         { "keys": "ctrl+shift+down", "id": "Terminal.ScrollDown" },

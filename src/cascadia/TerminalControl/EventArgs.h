@@ -25,6 +25,7 @@
 #include "SearchMissingCommandEventArgs.g.h"
 #include "ShowNotificationEventArgs.g.h"
 #include "CommandFinishedEventArgs.g.h"
+#include "ProgramStatusInfo.g.h"
 #include "WindowSizeChangedEventArgs.g.h"
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -320,6 +321,23 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         til::property<winrt::hstring> Title;
         til::property<winrt::hstring> Body;
+    };
+
+    struct ProgramStatusInfo : public ProgramStatusInfoT<ProgramStatusInfo>
+    {
+    public:
+        ProgramStatusInfo(const Control::ProgramState state, const Control::ProgramNeed need, const Windows::Foundation::IReference<uint32_t>& progress, const winrt::hstring& app, const winrt::hstring& message) :
+            State(state),
+            Need(need),
+            Progress(progress),
+            App(app),
+            Message(message) {}
+
+        til::property<Control::ProgramState> State;
+        til::property<Control::ProgramNeed> Need;
+        til::property<Windows::Foundation::IReference<uint32_t>> Progress;
+        til::property<winrt::hstring> App;
+        til::property<winrt::hstring> Message;
     };
 
     struct CommandFinishedEventArgs : public CommandFinishedEventArgsT<CommandFinishedEventArgs>

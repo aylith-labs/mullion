@@ -500,6 +500,11 @@ namespace Microsoft.Terminal.Settings.Model
         SelectOutputArgs(SelectOutputDirection direction);
         SelectOutputDirection Direction { get; };
     }
+    [default_interface] runtimeclass LabelLinksArgs : IActionArgs, IActionArgsDescriptorAccess
+    {
+        LabelLinksArgs(Microsoft.Terminal.Control.LinkLabelAction linkAction);
+        Microsoft.Terminal.Control.LinkLabelAction LinkAction { get; };
+    }
 
 
 }

@@ -180,6 +180,15 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
+        newTabImpl->TabProgramStatusChanged([weakThis{ get_weak() }, weakTab{ newTabImpl->get_weak() }](const winrt::TerminalApp::TerminalPaneContent& content) {
+            const auto page{ weakThis.get() };
+            const auto tab{ weakTab.get() };
+            if (page && tab && page->_IsLookingAtPane(tab, content))
+            {
+                content.GetTermControl().MarkProgramStatusSeen();
+            }
+        });
+
         auto tabViewItem = newTabImpl->TabViewItem();
         _tabView.TabItems().InsertAt(insertPosition, tabViewItem);
 

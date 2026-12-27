@@ -1894,6 +1894,10 @@
                         </Button>
                     </Canvas>
 
+                    <!--  The letters the labelLinks action puts on each link.  -->
+                    <Canvas x:Name="LinkLabelCanvas"
+                            IsHitTestVisible="False" />
+
                     <Canvas x:Name="SelectionCanvas"
                             Visibility="Visible">
                         <Path Name="SelectionStartMarker"

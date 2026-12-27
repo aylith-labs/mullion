@@ -422,6 +422,16 @@
                                   Style="{StaticResource ToggleSwitchInExpanderStyle}" />
                 </local:SettingsCard>
 
+                <local:SettingsCard x:Name="HyperlinkLabelLetters"
+                                    x:Uid="Globals_HyperlinkLabelLetters"
+                                    IsForkFeature="True">
+                    <TextBox x:Uid="Globals_HyperlinkLabelLettersBox"
+                             IsSpellCheckEnabled="False"
+                             MaxLength="36"
+                             Style="{StaticResource TextBoxSettingStyle}"
+                             Text="{x:Bind ViewModel.HyperlinkLabelLetters, Mode=TwoWay}" />
+                </local:SettingsCard>
+
                 <local:SettingsCard x:Name="SafeUriSchemes"
                                     x:Uid="Globals_SafeUriSchemes">
                     <TextBox IsSpellCheckEnabled="False"

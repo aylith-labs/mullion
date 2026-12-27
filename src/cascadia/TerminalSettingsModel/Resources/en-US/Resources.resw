@@ -729,6 +729,15 @@
   <data name="OpenScratchpadKey" xml:space="preserve">
     <value>Open scratchpad</value>
   </data>
+  <data name="LabelLinksOpenCommandKey" xml:space="preserve">
+    <value>Open a link by typing its label</value>
+  </data>
+  <data name="LabelLinksCopyCommandKey" xml:space="preserve">
+    <value>Copy a link by typing its label</value>
+  </data>
+  <data name="LabelLinksShowCardCommandKey" xml:space="preserve">
+    <value>Show the card of a link by typing its label</value>
+  </data>
   <data name="SelectOutputNextCommandKey" xml:space="preserve">
     <value>Select next command output</value>
   </data>
@@ -879,6 +888,9 @@
   </data>
   <data name="FocusDirectionActionArgumentLocalized" xml:space="preserve">
     <value>Focus direction</value>
+  </data>
+  <data name="LinkActionActionArgumentLocalized" xml:space="preserve">
+    <value>Link action</value>
   </data>
   <data name="DirectionActionArgumentLocalized" xml:space="preserve">
     <value>Direction</value>

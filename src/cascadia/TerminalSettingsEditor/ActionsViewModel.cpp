@@ -638,6 +638,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 L"Content",
                 false);
         }
+        else if (_descriptor.Type == L"Microsoft::Terminal::Control::LinkLabelAction")
+        {
+            _InitializeEnumListAndValue<Control::LinkLabelAction>(
+                winrt::Microsoft::Terminal::Settings::Model::EnumMappings::LinkLabelAction().GetView(),
+                L"Actions_LinkLabelAction",
+                L"Content",
+                false);
+        }
         else if (_descriptor.Type == L"Microsoft::Terminal::Control::ScrollToMarkDirection")
         {
             _InitializeEnumListAndValue<Control::ScrollToMarkDirection>(

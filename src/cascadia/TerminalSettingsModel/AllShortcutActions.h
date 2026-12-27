@@ -108,6 +108,7 @@
     ON_ALL_ACTIONS(ColorSelection)          \
     ON_ALL_ACTIONS(ShowContextMenu)         \
     ON_ALL_ACTIONS(ExpandSelectionToWord)   \
+    ON_ALL_ACTIONS(LabelLinks)              \
     ON_ALL_ACTIONS(CloseOtherPanes)         \
     ON_ALL_ACTIONS(RestartConnection)       \
     ON_ALL_ACTIONS(MoveTabToShefrd)         \
@@ -165,6 +166,7 @@
     ON_ALL_ACTIONS_WITH_ARGS(Suggestions)          \
     ON_ALL_ACTIONS_WITH_ARGS(SelectCommand)        \
     ON_ALL_ACTIONS_WITH_ARGS(SelectOutput)         \
+    ON_ALL_ACTIONS_WITH_ARGS(LabelLinks)           \
     ON_ALL_ACTIONS_WITH_ARGS(ColorSelection)       \
     ON_ALL_ACTIONS_WITH_ARGS(OpenWorkspace)
 

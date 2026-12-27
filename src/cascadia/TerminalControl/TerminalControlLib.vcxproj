@@ -32,6 +32,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="ControlCore.h" />
     <ClInclude Include="ControlInteractivity.h" />
+    <ClInclude Include="LinkLabels.h" />
     <ClInclude Include="ScrollBarVisualStateManager.h">
       <DependentUpon>ScrollBarVisualStateManager.idl</DependentUpon>
     </ClInclude>

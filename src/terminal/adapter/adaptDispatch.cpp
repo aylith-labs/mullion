@@ -3116,6 +3116,8 @@ void AdaptDispatch::HardReset(bool erase)
 
     // Completely reset the TerminalOutput state.
     _termOutput = {};
+    // Nothing is running that could still take back what it reported.
+    _api.ReportProgramStatus(ProgramStatus::Report{ .clear = true });
     // Reset the code page to the default value.
     _api.ResetCodePage();
     // Disable parsing and sending of C1 control codes.
@@ -3948,6 +3950,25 @@ void AdaptDispatch::DoWTAction(const std::wstring_view string)
 //   The format is: OSC 777;notify;title;body ST
 // Arguments:
 // - string: contains the parameters that define the notification
+void AdaptDispatch::DoProgramStatusAction(const std::wstring_view string)
+{
+    if (!_optionalFeatures.test(OptionalFeature::ProgramStatus))
+    {
+        // No answer to the query either, so that programs fall back to what they do elsewhere.
+        return;
+    }
+
+    if (string == L"?")
+    {
+        // Without a list of states, this means the ones every revision has.
+        _ReturnOscResponse(L"7501;?");
+    }
+    else if (const auto report = ProgramStatus::Parse(string))
+    {
+        _api.ReportProgramStatus(*report);
+    }
+}
+
 void AdaptDispatch::DoUrxvtAction(const std::wstring_view string)
 {
     if (!_optionalFeatures.test(OptionalFeature::DesktopNotification))

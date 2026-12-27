@@ -52,6 +52,7 @@
 #include "AdjustOpacityArgs.g.h"
 #include "SelectCommandArgs.g.h"
 #include "SelectOutputArgs.g.h"
+#include "LabelLinksArgs.g.h"
 #include "ColorSelectionArgs.g.h"
 
 #include "JsonUtils.h"
@@ -288,6 +289,10 @@ protected:                                                                  \
 ////////////////////////////////////////////////////////////////////////////////
 #define SELECT_OUTPUT_ARGS(X) \
     X(SelectOutputDirection, Direction, "direction", false, ArgTypeHint::None, SelectOutputDirection::Previous)
+
+////////////////////////////////////////////////////////////////////////////////
+#define LABEL_LINKS_ARGS(X) \
+    X(Microsoft::Terminal::Control::LinkLabelAction, LinkAction, "linkAction", false, ArgTypeHint::None, Microsoft::Terminal::Control::LinkLabelAction::Open)
 
 ////////////////////////////////////////////////////////////////////////////////
 #define COLOR_SELECTION_ARGS(X)                                                                                         \
@@ -1054,6 +1059,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     ACTION_ARGS_STRUCT(SelectCommandArgs, SELECT_COMMAND_ARGS);
     ACTION_ARGS_STRUCT(SelectOutputArgs, SELECT_OUTPUT_ARGS);
 
+    ACTION_ARGS_STRUCT(LabelLinksArgs, LABEL_LINKS_ARGS);
+
     ACTION_ARGS_STRUCT(ColorSelectionArgs, COLOR_SELECTION_ARGS);
 
 }
@@ -1098,6 +1105,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::factory_implementation
     BASIC_FACTORY(SuggestionsArgs);
     BASIC_FACTORY(SelectCommandArgs);
     BASIC_FACTORY(SelectOutputArgs);
+    BASIC_FACTORY(LabelLinksArgs);
 }
 
 class ScopedResourceLoader;

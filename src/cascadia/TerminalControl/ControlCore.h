@@ -146,6 +146,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void SetHoveredCell(Core::Point terminalPosition);
         void ClearHoveredCell();
+        std::vector<::Microsoft::Terminal::Core::VisibleLink> GetVisibleLinks();
         winrt::hstring GetHyperlink(const Core::Point position, ::Microsoft::Terminal::Core::HyperlinkSource* source = nullptr) const;
         bool IsHyperlinkClickable(::Microsoft::Terminal::Core::HyperlinkSource source) const;
         winrt::hstring HoveredUriText() const;
@@ -167,6 +168,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 #pragma region ICoreState
         const size_t TaskbarState() const noexcept;
         const size_t TaskbarProgress() const noexcept;
+        Control::ProgramStatusInfo GetProgramStatus() const;
+        void MarkProgramStatusSeen();
 
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
@@ -307,6 +310,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<IInspectable, Control::SearchMissingCommandEventArgs> SearchMissingCommand;
         til::typed_event<IInspectable, Control::ShowNotificationEventArgs> ShowNotification;
         til::typed_event<IInspectable, Control::CommandFinishedEventArgs> CommandFinished;
+        til::typed_event<> ProgramStatusChanged;
         til::typed_event<> RefreshQuickFixUI;
         til::typed_event<IInspectable, Control::WindowSizeChangedEventArgs> WindowSizeChanged;
 

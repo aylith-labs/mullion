@@ -71,6 +71,7 @@ public:
     void NotifyBufferRotation(const int delta) override;
     void NotifyShellIntegrationMark() override;
     void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) override;
+    void ReportProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatus::Report& report) override;
 
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override;
 

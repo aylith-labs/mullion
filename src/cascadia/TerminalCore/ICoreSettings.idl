@@ -131,6 +131,7 @@ namespace Microsoft.Terminal.Core
         Boolean AllowVtChecksumReport { get; };
         Boolean AllowVtClipboardWrite { get; };
         Boolean AllowOscNotifications { get; };
+        Boolean ShowProgramStatus { get; };
         Boolean TrimBlockSelection { get; };
         Boolean DetectURLs { get; };
         // ICU regexes scanned over the buffer alongside URL detection; each

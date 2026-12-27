@@ -33,6 +33,7 @@
     <ClInclude Include="..\ITerminalApi.hpp" />
     <ClInclude Include="..\MacroBuffer.hpp" />
     <ClInclude Include="..\PageManager.hpp" />
+    <ClInclude Include="..\ProgramStatus.hpp" />
     <ClInclude Include="..\KittyGraphics.hpp" />
     <ClInclude Include="..\SixelParser.hpp" />
     <ClInclude Include="..\precomp.h" />

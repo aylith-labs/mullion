@@ -845,6 +845,38 @@
     <value>Activity in tab "{0}"</value>
     <comment>{0} is the tab title. Shown as the body of a desktop notification when tab activity is detected.</comment>
   </data>
+  <data name="ProgramStatus_Working" xml:space="preserve">
+    <value>Working</value>
+    <comment>Shown in the tooltip of a tab whose program says that it is busy.</comment>
+  </data>
+  <data name="ProgramStatus_WorkingWithProgress" xml:space="preserve">
+    <value>Working, {0}%</value>
+    <comment>{0} is a number from 0 to 100. Shown in the tooltip of a tab whose program says how far along it is.</comment>
+  </data>
+  <data name="ProgramStatus_Done" xml:space="preserve">
+    <value>Finished</value>
+    <comment>Shown in the tooltip of a tab whose program says that it has finished.</comment>
+  </data>
+  <data name="ProgramStatus_Failed" xml:space="preserve">
+    <value>Failed</value>
+    <comment>Shown in the tooltip of a tab whose program says that it has failed.</comment>
+  </data>
+  <data name="ProgramStatus_NeedsYou" xml:space="preserve">
+    <value>Waiting for you</value>
+    <comment>Shown in the tooltip of a tab whose program cannot go on until the user does something.</comment>
+  </data>
+  <data name="ProgramStatus_NeedsPermission" xml:space="preserve">
+    <value>Waiting for your approval</value>
+    <comment>Shown in the tooltip of a tab whose program asks to be allowed to do something.</comment>
+  </data>
+  <data name="ProgramStatus_NeedsAnswer" xml:space="preserve">
+    <value>Waiting for your answer</value>
+    <comment>Shown in the tooltip of a tab whose program asks a question.</comment>
+  </data>
+  <data name="ProgramStatus_NeedsSignIn" xml:space="preserve">
+    <value>Waiting for you to sign in</value>
+    <comment>Shown in the tooltip of a tab whose program needs a login or a password.</comment>
+  </data>
   <data name="CommandFinished_Title" xml:space="preserve">
     <value>Command finished</value>
     <comment>Title of a desktop notification shown when a command that ran for a while has ended.</comment>
