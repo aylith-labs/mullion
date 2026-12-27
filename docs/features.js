@@ -5,6 +5,13 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "link-labels", title: "Open any link from the keyboard by typing its label",
+    cat: "links", catLabel: "Links", kind: "feature",
+    dateAdded: "2026-12-27",
+    commits: ["8e5055a0c"], files: 34, ins: 705, del: 0,
+    desc: "Ctrl+Shift+O puts a letter on every link on screen; type the letter and the link opens. Two more actions copy the link or show its card instead. It covers everything Mullion treats as a link: web addresses, file paths, links a program marked, and matches from your own rules.",
+  },
+  {
     id: "kitty-graphics", title: "Real images in the terminal: the kitty graphics protocol",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-26",

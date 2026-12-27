@@ -613,6 +613,33 @@ window.FEATURE_DETAILS = {
     ],
   },
 
+  "link-labels": {
+    problem:
+      "Opening a link meant reaching for the mouse. Mark mode can step from one link to the next, but on a screen full of links that is a lot of steps to reach the one you want.",
+    how:
+      "An action puts a short label on every link on screen, and typing a label acts on its link. The keys under your fingers come first, and the first letters go to the lowest links, because the newest output is at the bottom. When there are more links than letters, some labels get two, and no label is the beginning of another, so a link opens the moment its last letter is typed. Labels are read by key rather than by character, so they work in any keyboard layout. A link opened this way opens as a click would open it, with the same warning before a program file runs.",
+    steps: [
+      "In a pane, run <code>echo https://example.com/docs https://example.org/two</code>.",
+      "Press <code>Ctrl+Shift+O</code>. A yellow letter appears at the start of each link.",
+      "Type a letter to open its link, or press <code>Escape</code> to put the labels away.",
+      "To copy a link or show its card instead, open Settings → Shortcuts, find the actions that label links and give them keys. They are in the command palette too.",
+      "To use other letters, change <code>Letters for link labels</code> on Settings → Link Tooltip.",
+    ],
+    settings: [
+      { key: "hyperlink.labelLetters", def: "\"fjdkslaghrueiwoqptyvbncmxz\"", note: "The letters to use, most convenient first. A to Z and 0 to 9; anything else and repeats are ignored, and with fewer than two usable letters the default is used." },
+    ],
+    media: [
+      { base: "link-labels", caption: "Five links, five letters: web addresses, a link whose text is not its address, and a file path." },
+    ],
+    notes: [
+      "The action is <code>labelLinks</code>, with <code>linkAction</code> set to <code>open</code>, <code>copy</code> or <code>showCard</code>. Only the first has a key by default.",
+      "If you have already bound Ctrl+Shift+O to something else, your binding wins. Give <code>Terminal.LabelLinksToOpen</code> another key.",
+      "Pressing the shortcut again while the labels are up puts them away.",
+    ],
+    upstream:
+      "Windows Terminal can move between links in mark mode, which came with pull requests #13405 and #13494. We found no request there for labels.",
+  },
+
   "link-rules": {
     problem:
       "Every link got the same card. There was no way to say that a Jira key in a build log should be hoverable at all, that image links should show without waiting, or that one kind of link needs a button only your setup knows how to fill in. Upstream detects its own fixed set of URL patterns, plus whatever a program marks with OSC 8, and nothing else.",
