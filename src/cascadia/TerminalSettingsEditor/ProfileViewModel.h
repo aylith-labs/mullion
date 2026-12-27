@@ -50,6 +50,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void SetBellStyleTaskbar(winrt::Windows::Foundation::IReference<bool> on);
         void SetBellStyleNotification(winrt::Windows::Foundation::IReference<bool> on);
 
+        // when a command finishes
+        bool NotifiesOnCommandFinish() const;
+        bool IsCommandFinishActionSet(const uint32_t flag);
+        void SetCommandFinishActionTab(winrt::Windows::Foundation::IReference<bool> on);
+        void SetCommandFinishActionTaskbar(winrt::Windows::Foundation::IReference<bool> on);
+        void SetCommandFinishActionNotification(winrt::Windows::Foundation::IReference<bool> on);
+
         hstring BellSoundPreview();
         hstring BellSoundAccessibleName();
         void RequestAddBellSound(hstring path);
@@ -183,6 +190,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, AllowVtClipboardWrite)          \
     X(_profile, AllowOscNotifications)          \
     X(_profile, NotifyWhenFocused)              \
+    X(_profile, NotifyOnCommandFinish)          \
+    X(_profile, NotifyOnCommandFinishAfter)     \
+    X(_profile, NotifyOnCommandFinishAction)    \
     X(_profile, AnswerbackMessage)              \
     X(_profile, RainbowSuggestions)             \
     X(_profile, PathTranslationStyle)           \
@@ -197,6 +207,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         WINRT_PROPERTY(bool, FocusDeleteButton, false);
         GETSET_BINDABLE_ENUM_SETTING(AntiAliasingMode, Microsoft::Terminal::Control::TextAntialiasingMode, AntialiasingMode);
         GETSET_BINDABLE_ENUM_SETTING(CloseOnExitMode, Microsoft::Terminal::Settings::Model::CloseOnExitMode, CloseOnExit);
+        GETSET_BINDABLE_ENUM_SETTING(NotifyOnCommandFinish, Microsoft::Terminal::Settings::Model::CommandFinishNotification, NotifyOnCommandFinish);
         GETSET_BINDABLE_ENUM_SETTING(ScrollState, Microsoft::Terminal::Control::ScrollbarState, ScrollState);
         GETSET_BINDABLE_ENUM_SETTING(PathTranslationStyle, Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle);
 

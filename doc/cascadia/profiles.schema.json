@@ -78,6 +78,31 @@
         }
       ]
     },
+    "CommandFinishAction": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "tab",
+              "taskbar",
+              "notification"
+            ]
+          }
+        },
+        {
+          "type": "string",
+          "enum": [
+            "tab",
+            "taskbar",
+            "notification",
+            "all",
+            "none"
+          ]
+        }
+      ]
+    },
     "BellSound": {
       "default": "",
       "description": "Sets the file location of the sound played when the application emits a BEL character. If the path is invalid no sound will be played. This property also accepts an array of sounds and the terminal will pick one at random.",
@@ -3366,6 +3391,28 @@
           "default": false,
           "description": "When set to true, a desktop notification from this profile's pane is shown even while the window is focused and that pane is the active one. Off, it is dropped, since you are looking at the pane; turn it on for a multiplexer whose notifications are about panes the window cannot show.",
           "type": "boolean"
+        },
+        "notifyOnCommandFinish": {
+          "default": "never",
+          "description": "When to say that a command has ended. The shell has to mark its commands with shell integration (OSC 133). Possible values:\n -\"never\"\n -\"unfocused\" (unless the pane is the active one of the active window)\n -\"always\"",
+          "enum": [
+            "never",
+            "unfocused",
+            "always"
+          ],
+          "type": "string"
+        },
+        "notifyOnCommandFinishAfter": {
+          "default": 10,
+          "description": "How many seconds a command must have run before \"notifyOnCommandFinish\" says that it ended.",
+          "minimum": 1,
+          "maximum": 86400,
+          "type": "integer"
+        },
+        "notifyOnCommandFinishAction": {
+          "default": "all",
+          "description": "How \"notifyOnCommandFinish\" says it: `tab` shows the bell on the tab, `taskbar` flashes the taskbar button, `notification` shows a desktop notification. An array of these can be used.",
+          "$ref": "#/$defs/CommandFinishAction"
         },
         "unfocusedAppearance": {
           "$ref": "#/$defs/AppearanceConfig",

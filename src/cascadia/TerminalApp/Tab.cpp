@@ -1343,6 +1343,21 @@ namespace winrt::TerminalApp::implementation
         if (const auto& terminal{ content.try_as<TerminalApp::TerminalPaneContent>() })
         {
             events.RestartTerminalRequested = terminal.RestartTerminalRequested(winrt::auto_revoke, { get_weak(), &Tab::_bubbleRestartTerminalRequested });
+
+            // Raised on the thread that reads the pane's output.
+            events.CommandFinished = terminal.GetTermControl().CommandFinished(
+                winrt::auto_revoke,
+                [dispatcher, weakThis, weakTerminal = winrt::make_weak(terminal)](auto&&, auto args) -> safe_void_coroutine {
+                    const auto weakThisCopy = weakThis;
+                    const auto weakTerminalCopy = weakTerminal;
+                    co_await wil::resume_foreground(dispatcher);
+                    const auto tab{ weakThisCopy.get() };
+                    const auto content{ weakTerminalCopy.get() };
+                    if (tab && content)
+                    {
+                        tab->TabCommandFinished.raise(content, args);
+                    }
+                });
         }
 
         events.NotificationRequested = content.NotificationRequested(

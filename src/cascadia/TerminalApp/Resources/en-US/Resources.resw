@@ -845,6 +845,26 @@
     <value>Activity in tab "{0}"</value>
     <comment>{0} is the tab title. Shown as the body of a desktop notification when tab activity is detected.</comment>
   </data>
+  <data name="CommandFinished_Title" xml:space="preserve">
+    <value>Command finished</value>
+    <comment>Title of a desktop notification shown when a command that ran for a while has ended.</comment>
+  </data>
+  <data name="CommandFinished_FailedTitle" xml:space="preserve">
+    <value>Command failed</value>
+    <comment>Title of a desktop notification shown when a command that ran for a while has ended with an error.</comment>
+  </data>
+  <data name="CommandFinished_FailedWithCodeTitle" xml:space="preserve">
+    <value>Command failed with exit code {0}</value>
+    <comment>{0} is a number. Title of a desktop notification shown when a command that ran for a while has ended with an error.</comment>
+  </data>
+  <data name="CommandFinished_Body" xml:space="preserve">
+    <value>{0}&#10;Took {1}</value>
+    <comment>{0} is the command line, {1} is how long it ran, such as "2m 14s". Body of a desktop notification.</comment>
+  </data>
+  <data name="CommandFinished_BodyNoCommand" xml:space="preserve">
+    <value>Took {0}</value>
+    <comment>{0} is how long the command ran, such as "2m 14s". Body of a desktop notification.</comment>
+  </data>
   <data name="NotificationMessage_TabActivityInWindow" xml:space="preserve">
     <value>Activity in tab "{0}" (window "{1}")</value>
     <comment>{0} is the tab title, {1} is the window name. Shown as the body of a desktop notification when tab activity is detected and the window has a name.</comment>

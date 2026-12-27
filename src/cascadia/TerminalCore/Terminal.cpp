@@ -887,6 +887,16 @@ TerminalInput::OutputType Terminal::SendCharEvent(const wchar_t ch, const WORD s
             //
             // (TextBuffer::_createPromptMarkIfNeeded does that work for us)
 
+            // Many shells mark the prompt and the end of a command but not its
+            // start (the PowerShell prompt function in the docs, and cmd's PROMPT,
+            // are two), so for those Enter at a prompt is the start. A shell that
+            // does mark the start overrides this a moment later. The prompt check
+            // keeps an Enter typed INTO a running program from restarting the clock.
+            if (_atShellPrompt && !_commandStartTime)
+            {
+                _commandStartTime = std::chrono::steady_clock::now();
+            }
+
             const bool createdMark = _mainBuffer->StartOutput();
             if (createdMark)
             {
@@ -1419,6 +1429,11 @@ void Microsoft::Terminal::Core::Terminal::SetSearchMissingCommandCallback(std::f
 void Microsoft::Terminal::Core::Terminal::SetShowNotificationCallback(std::function<void(std::wstring_view, std::wstring_view)> pfn) noexcept
 {
     _pfnShowNotification.swap(pfn);
+}
+
+void Microsoft::Terminal::Core::Terminal::SetCommandFinishedCallback(std::function<void(std::wstring_view, std::chrono::steady_clock::duration, std::optional<unsigned int>)> pfn) noexcept
+{
+    _pfnCommandFinished.swap(pfn);
 }
 
 void Microsoft::Terminal::Core::Terminal::SetClearQuickFixCallback(std::function<void()> pfn) noexcept

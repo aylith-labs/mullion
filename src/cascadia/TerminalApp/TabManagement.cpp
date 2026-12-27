@@ -19,6 +19,7 @@
 #include "SettingsPaneContent.h"
 #include "DebugTapConnection.h"
 #include "DesktopNotification.h"
+#include "CommandFinish.h"
 #include "..\TerminalSettingsModel\FileUtils.h"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 
@@ -167,6 +168,15 @@ namespace winrt::TerminalApp::implementation
                 {
                     page->_SendDesktopNotification(title, body, tab, content);
                 }
+            }
+        });
+
+        newTabImpl->TabCommandFinished([weakThis{ get_weak() }, weakTab{ newTabImpl->get_weak() }](const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args) {
+            const auto page{ weakThis.get() };
+            const auto tab{ weakTab.get() };
+            if (page && tab)
+            {
+                page->_OnCommandFinished(tab, content, args);
             }
         });
 
@@ -1596,6 +1606,67 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - Whether this window is active, with the given pane as the active one.
+    bool TerminalPage::_IsLookingAtPane(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content) const
+    {
+        if (!_activated || tab != _GetFocusedTabImpl())
+        {
+            return false;
+        }
+        const auto activePane{ tab->GetActivePane() };
+        return activePane && activePane->GetContent() == content;
+    }
+
+    // Method Description:
+    // - A command in one of our panes ended. If it ran for at least as long as the
+    //   pane's profile asks for, tells the user in the ways the profile asks for.
+    void TerminalPage::_OnCommandFinished(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args)
+    {
+        const auto profile{ content.GetProfile() };
+        if (!profile)
+        {
+            return;
+        }
+
+        const auto when{ profile.NotifyOnCommandFinish() };
+        if (when == CommandFinishNotification::Never ||
+            args.Duration() < std::chrono::seconds{ std::max(1, profile.NotifyOnCommandFinishAfter()) } ||
+            (when == CommandFinishNotification::Unfocused && _IsLookingAtPane(tab, content)))
+        {
+            return;
+        }
+
+        const auto action{ profile.NotifyOnCommandFinishAction() };
+        if (WI_IsFlagSet(action, CommandFinishAction::Tab))
+        {
+            tab->ShowBellIndicator(true);
+            if (tab == _GetFocusedTabImpl())
+            {
+                // Selecting the tab clears the mark. This one is selected already.
+                tab->ActivateBellIndicatorTimer();
+            }
+        }
+        if (WI_IsFlagSet(action, CommandFinishAction::Taskbar))
+        {
+            RaiseVisualBell.raise(nullptr, nullptr);
+        }
+        if (WI_IsFlagSet(action, CommandFinishAction::Notification))
+        {
+            const auto exitCode{ args.ExitCode() };
+            const auto code{ exitCode ? exitCode.Value() : 0u };
+            const winrt::hstring title{ code == 0            ? RS_(L"CommandFinished_Title") :
+                                        code == UINT32_MAX ? RS_(L"CommandFinished_FailedTitle") :
+                                                               winrt::hstring{ RS_fmt(L"CommandFinished_FailedWithCodeTitle", code) } };
+
+            const auto duration{ ::TerminalApp::CommandFinish::FormatDuration(std::chrono::duration_cast<std::chrono::seconds>(args.Duration())) };
+            const auto command{ ::TerminalApp::CommandFinish::Shorten(args.Command()) };
+            const winrt::hstring body{ command.empty() ? RS_fmt(L"CommandFinished_BodyNoCommand", duration) :
+                                                         RS_fmt(L"CommandFinished_Body", command, duration) };
+            _SendDesktopNotification(title, body, tab, content, true);
+        }
+    }
+
+    // Method Description:
     // - Sends a desktop toast notification with the given title and body.
     //   When the toast is activated (clicked), the window is summoned and
     //   the originating tab is focused.
@@ -1603,7 +1674,8 @@ namespace winrt::TerminalApp::implementation
     // - tabTitle: The title to display in the notification.
     // - body: The body text. If empty, a standard tab-activity message is built.
     // - tab: The tab to switch to when the toast is activated.
-    void TerminalPage::_SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content)
+    // - evenWhenFocused: send it although the user is looking at the pane.
+    void TerminalPage::_SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused)
     {
         // Don't send a notification if the window is focused and the requesting
         // pane is the active pane. The user is already looking at it - unless
@@ -1612,16 +1684,10 @@ namespace winrt::TerminalApp::implementation
         // means its notifications for panes the window cannot show.
         const auto terminalContent{ content.try_as<winrt::TerminalApp::TerminalPaneContent>() };
         const auto profile{ terminalContent ? terminalContent.GetProfile() : nullptr };
-        const auto notifyWhenFocused{ profile && profile.NotifyWhenFocused() };
-        if (_activated && !notifyWhenFocused && tab == _GetFocusedTabImpl())
+        const auto notifyWhenFocused{ evenWhenFocused || (profile && profile.NotifyWhenFocused()) };
+        if (!notifyWhenFocused && _IsLookingAtPane(tab, content))
         {
-            if (const auto activePane{ tab->GetActivePane() })
-            {
-                if (activePane->GetContent() == content)
-                {
-                    return;
-                }
-            }
+            return;
         }
 
         // Build the notification message.

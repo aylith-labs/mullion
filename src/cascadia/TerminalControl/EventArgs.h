@@ -24,6 +24,7 @@
 #include "StringSentEventArgs.g.h"
 #include "SearchMissingCommandEventArgs.g.h"
 #include "ShowNotificationEventArgs.g.h"
+#include "CommandFinishedEventArgs.g.h"
 #include "WindowSizeChangedEventArgs.g.h"
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -319,6 +320,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         til::property<winrt::hstring> Title;
         til::property<winrt::hstring> Body;
+    };
+
+    struct CommandFinishedEventArgs : public CommandFinishedEventArgsT<CommandFinishedEventArgs>
+    {
+    public:
+        CommandFinishedEventArgs(const winrt::hstring& command, const Windows::Foundation::TimeSpan& duration, const Windows::Foundation::IReference<uint32_t>& exitCode) :
+            Command(command),
+            Duration(duration),
+            ExitCode(exitCode) {}
+
+        til::property<winrt::hstring> Command;
+        til::property<Windows::Foundation::TimeSpan> Duration;
+        til::property<Windows::Foundation::IReference<uint32_t>> ExitCode;
     };
 
     struct WindowSizeChangedEventArgs : public WindowSizeChangedEventArgsT<WindowSizeChangedEventArgs>

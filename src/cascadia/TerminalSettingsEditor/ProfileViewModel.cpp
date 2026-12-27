@@ -39,6 +39,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     {
         INITIALIZE_BINDABLE_ENUM_SETTING(AntiAliasingMode, TextAntialiasingMode, winrt::Microsoft::Terminal::Control::TextAntialiasingMode, L"Profile_AntialiasingMode", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING_REVERSE_ORDER(CloseOnExitMode, CloseOnExitMode, winrt::Microsoft::Terminal::Settings::Model::CloseOnExitMode, L"Profile_CloseOnExit", L"Content");
+        INITIALIZE_BINDABLE_ENUM_SETTING(NotifyOnCommandFinish, CommandFinishNotification, winrt::Microsoft::Terminal::Settings::Model::CommandFinishNotification, L"Profile_NotifyOnCommandFinish", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(ScrollState, ScrollbarState, winrt::Microsoft::Terminal::Control::ScrollbarState, L"Profile_ScrollbarVisibility", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(PathTranslationStyle, PathTranslationStyle, winrt::Microsoft::Terminal::Control::PathTranslationStyle, L"Profile_PathTranslationStyle", L"Content");
 
@@ -67,6 +68,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             else if (viewModelProperty == L"CloseOnExit")
             {
                 _NotifyChanges(L"CurrentCloseOnExitMode");
+            }
+            else if (viewModelProperty == L"NotifyOnCommandFinish")
+            {
+                _NotifyChanges(L"CurrentNotifyOnCommandFinish", L"NotifiesOnCommandFinish");
+            }
+            else if (viewModelProperty == L"NotifyOnCommandFinishAction")
+            {
+                _NotifyChanges(L"IsCommandFinishActionSet");
             }
             else if (viewModelProperty == L"BellStyle")
             {
@@ -765,6 +774,37 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         auto currentStyle = BellStyle();
         WI_UpdateFlag(currentStyle, Model::BellStyle::Notification, winrt::unbox_value<bool>(on));
         BellStyle(currentStyle);
+    }
+
+    bool ProfileViewModel::NotifiesOnCommandFinish() const
+    {
+        return NotifyOnCommandFinish() != Model::CommandFinishNotification::Never;
+    }
+
+    bool ProfileViewModel::IsCommandFinishActionSet(const uint32_t flag)
+    {
+        return (WI_EnumValue(NotifyOnCommandFinishAction()) & flag) == flag;
+    }
+
+    void ProfileViewModel::SetCommandFinishActionTab(winrt::Windows::Foundation::IReference<bool> on)
+    {
+        auto action = NotifyOnCommandFinishAction();
+        WI_UpdateFlag(action, Model::CommandFinishAction::Tab, winrt::unbox_value<bool>(on));
+        NotifyOnCommandFinishAction(action);
+    }
+
+    void ProfileViewModel::SetCommandFinishActionTaskbar(winrt::Windows::Foundation::IReference<bool> on)
+    {
+        auto action = NotifyOnCommandFinishAction();
+        WI_UpdateFlag(action, Model::CommandFinishAction::Taskbar, winrt::unbox_value<bool>(on));
+        NotifyOnCommandFinishAction(action);
+    }
+
+    void ProfileViewModel::SetCommandFinishActionNotification(winrt::Windows::Foundation::IReference<bool> on)
+    {
+        auto action = NotifyOnCommandFinishAction();
+        WI_UpdateFlag(action, Model::CommandFinishAction::Notification, winrt::unbox_value<bool>(on));
+        NotifyOnCommandFinishAction(action);
     }
 
     // Method Description:

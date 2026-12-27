@@ -143,6 +143,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         auto pfnShowNotification = [this](auto&& PH1, auto&& PH2) { _terminalShowNotification(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2)); };
         _terminal->SetShowNotificationCallback(pfnShowNotification);
 
+        auto pfnCommandFinished = [this](auto&& PH1, auto&& PH2, auto&& PH3) { _terminalCommandFinished(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3)); };
+        _terminal->SetCommandFinishedCallback(pfnCommandFinished);
+
         auto pfnClearQuickFix = [this] { ClearQuickFix(); };
         _terminal->SetClearQuickFixCallback(pfnClearQuickFix);
 
@@ -1777,6 +1780,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::_terminalShowNotification(std::wstring_view title, std::wstring_view body)
     {
         ShowNotification.raise(*this, make<implementation::ShowNotificationEventArgs>(hstring{ title }, hstring{ body }));
+    }
+
+    void ControlCore::_terminalCommandFinished(std::wstring_view command, std::chrono::steady_clock::duration duration, std::optional<unsigned int> exitCode)
+    {
+        const auto reference = exitCode ? winrt::Windows::Foundation::IReference<uint32_t>{ *exitCode } : nullptr;
+        CommandFinished.raise(*this, make<implementation::CommandFinishedEventArgs>(hstring{ command }, std::chrono::duration_cast<Windows::Foundation::TimeSpan>(duration), reference));
     }
 
     void ControlCore::OpenCWD()

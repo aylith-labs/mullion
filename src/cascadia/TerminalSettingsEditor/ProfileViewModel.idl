@@ -65,6 +65,14 @@ namespace Microsoft.Terminal.Settings.Editor
         IInspectable CurrentCloseOnExitMode;
         Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> CloseOnExitModeList { get; };
 
+        IInspectable CurrentNotifyOnCommandFinish;
+        Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> NotifyOnCommandFinishList { get; };
+        Boolean NotifiesOnCommandFinish { get; };
+        Boolean IsCommandFinishActionSet(UInt32 flag);
+        void SetCommandFinishActionTab(Windows.Foundation.IReference<Boolean> on);
+        void SetCommandFinishActionTaskbar(Windows.Foundation.IReference<Boolean> on);
+        void SetCommandFinishActionNotification(Windows.Foundation.IReference<Boolean> on);
+
         IInspectable CurrentScrollState;
         Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> ScrollStateList { get; };
 
@@ -151,5 +159,8 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, AllowVtClipboardWrite);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, AllowOscNotifications);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, NotifyWhenFocused);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishNotification, NotifyOnCommandFinish);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Int32, NotifyOnCommandFinishAfter);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishAction, NotifyOnCommandFinishAction);
     }
 }

@@ -33,6 +33,23 @@ namespace Microsoft.Terminal.Settings.Model
         All = 0xffffffff
     };
 
+    enum CommandFinishNotification
+    {
+        Never = 0,
+        Unfocused,
+        Always
+    };
+
+    [flags]
+    enum CommandFinishAction
+    {
+        // !! If you update this, you must update the values in TerminalSettingsEditor/Profiles_Advanced.xaml
+        Tab = 0x1,
+        Taskbar = 0x2,
+        Notification = 0x4,
+        All = 0xffffffff
+    };
+
     runtimeclass Profile : Windows.Foundation.IStringable, ISettingsModelObject {
         Profile();
         Profile(Guid guid);
@@ -95,6 +112,9 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_PROFILE_SETTING(Boolean, AllowVtClipboardWrite);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowOscNotifications);
         INHERITABLE_PROFILE_SETTING(Boolean, NotifyWhenFocused);
+        INHERITABLE_PROFILE_SETTING(CommandFinishNotification, NotifyOnCommandFinish);
+        INHERITABLE_PROFILE_SETTING(Int32, NotifyOnCommandFinishAfter);
+        INHERITABLE_PROFILE_SETTING(CommandFinishAction, NotifyOnCommandFinishAction);
 
         INHERITABLE_PROFILE_SETTING(Microsoft.Terminal.Control.PathTranslationStyle, PathTranslationStyle);
         INHERITABLE_PROFILE_SETTING(String, DragDropDelimiter);

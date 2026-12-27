@@ -90,6 +90,9 @@ namespace Microsoft::Console::VirtualTerminal
 
         virtual void NotifyBufferRotation(const int delta) = 0;
         virtual void NotifyShellIntegrationMark() = 0;
+        // Which part of a command starts here. None is the end of the command,
+        // the only one that can carry an exit code.
+        virtual void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) = 0;
 
         virtual void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) = 0;
 

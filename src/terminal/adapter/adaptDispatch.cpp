@@ -3705,6 +3705,7 @@ void AdaptDispatch::DoConEmuAction(const std::wstring_view string)
     {
         _pages.ActivePage().Buffer().StartCommand();
         _api.NotifyShellIntegrationMark();
+        _api.NotifyCommandBoundary(MarkKind::Command, std::nullopt);
     }
     else
     {
@@ -3778,18 +3779,21 @@ void AdaptDispatch::DoFinalTermAction(const std::wstring_view string)
         {
             _pages.ActivePage().Buffer().StartPrompt();
             _api.NotifyShellIntegrationMark();
+            _api.NotifyCommandBoundary(MarkKind::Prompt, std::nullopt);
             break;
         }
         case L'B': // FTCS_COMMAND_START
         {
             _pages.ActivePage().Buffer().StartCommand();
             _api.NotifyShellIntegrationMark();
+            _api.NotifyCommandBoundary(MarkKind::Command, std::nullopt);
             break;
         }
         case L'C': // FTCS_COMMAND_EXECUTED
         {
             _pages.ActivePage().Buffer().StartOutput();
             _api.NotifyShellIntegrationMark();
+            _api.NotifyCommandBoundary(MarkKind::Output, std::nullopt);
             break;
         }
         case L'D': // FTCS_COMMAND_FINISHED
@@ -3811,6 +3815,7 @@ void AdaptDispatch::DoFinalTermAction(const std::wstring_view string)
 
             _pages.ActivePage().Buffer().EndCurrentCommand(error);
             _api.NotifyShellIntegrationMark();
+            _api.NotifyCommandBoundary(MarkKind::None, error);
 
             break;
         }

@@ -226,6 +226,11 @@ public:
         Log::Comment(L"NotifyShellIntegrationMark MOCK called...");
     }
 
+    void NotifyCommandBoundary(const MarkKind /*kind*/, const std::optional<unsigned int> /*exitCode*/) override
+    {
+        Log::Comment(L"NotifyCommandBoundary MOCK called...");
+    }
+
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override
     {
         Log::Comment(L"InvokeCompletions MOCK called...");

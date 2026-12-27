@@ -174,6 +174,7 @@ public:
     bool IsVtInputEnabled() const noexcept override;
     void NotifyBufferRotation(const int delta) override;
     void NotifyShellIntegrationMark() override;
+    void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) override;
 
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override;
 
@@ -250,6 +251,7 @@ public:
     void CompletionsChangedCallback(std::function<void(std::wstring_view, unsigned int)> pfn) noexcept;
     void SetSearchMissingCommandCallback(std::function<void(std::wstring_view, const til::CoordType)> pfn) noexcept;
     void SetShowNotificationCallback(std::function<void(std::wstring_view, std::wstring_view)> pfn) noexcept;
+    void SetCommandFinishedCallback(std::function<void(std::wstring_view, std::chrono::steady_clock::duration, std::optional<unsigned int>)> pfn) noexcept;
     void SetClearQuickFixCallback(std::function<void()> pfn) noexcept;
     void SetWindowSizeChangedCallback(std::function<void(int32_t, int32_t)> pfn) noexcept;
     void SetSearchHighlights(const std::vector<til::point_span>& highlights) noexcept;
@@ -359,6 +361,7 @@ private:
     std::function<void(std::wstring_view, unsigned int)> _pfnCompletionsChanged;
     std::function<void(std::wstring_view, const til::CoordType)> _pfnSearchMissingCommand;
     std::function<void(std::wstring_view, std::wstring_view)> _pfnShowNotification;
+    std::function<void(std::wstring_view, std::chrono::steady_clock::duration, std::optional<unsigned int>)> _pfnCommandFinished;
     std::function<void()> _pfnClearQuickFix;
     std::function<void(int32_t, int32_t)> _pfnWindowSizeChanged;
 
@@ -387,6 +390,9 @@ private:
     bool _suppressApplicationTitle = false;
     bool _trimBlockSelection = true;
     bool _autoMarkPrompts = false;
+    // For timing commands. See NotifyCommandBoundary.
+    bool _atShellPrompt = false;
+    std::optional<std::chrono::steady_clock::time_point> _commandStartTime;
     bool _rainbowSuggestions = false;
 
     size_t _taskbarState = 0;

@@ -202,6 +202,16 @@ namespace Microsoft.Terminal.Control
         String Body { get; };
     }
 
+    // A command the shell marked with OSC 133 came to its end.
+    runtimeclass CommandFinishedEventArgs
+    {
+        // Empty when the command line is no longer in the buffer.
+        String Command { get; };
+        Windows.Foundation.TimeSpan Duration { get; };
+        // Null when the shell did not say. UINT32_MAX when it was not a plain number.
+        Windows.Foundation.IReference<UInt32> ExitCode { get; };
+    }
+
     runtimeclass WindowSizeChangedEventArgs
     {
         Int32 Width;

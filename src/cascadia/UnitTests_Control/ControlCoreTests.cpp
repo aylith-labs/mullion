@@ -6,6 +6,7 @@
 #include "../TerminalControl/ControlCore.h"
 #include "MockControlSettings.h"
 #include "MockConnection.h"
+#include "../TerminalApp/CommandFinish.h"
 #include "../../inc/TestUtils.h"
 
 using namespace Microsoft::Console;
@@ -51,6 +52,10 @@ namespace ControlUnitTests
         TEST_METHOD(TestLinksSurviveAppearanceChanges);
 
         TEST_METHOD(TestShapeGlyphsKeepTheirColor);
+
+        TEST_METHOD(TestCommandFinished);
+        TEST_METHOD(TestCommandFinishedWithoutStartMark);
+        TEST_METHOD(TestCommandFinishWording);
 
         TEST_CLASS_SETUP(ModuleSetup)
         {
@@ -900,5 +905,95 @@ namespace ControlUnitTests
         Log::Comment(L"Clearing the run restores the adjustment");
         settings.SetShapeGlyphRun(false);
         VERIFY_ARE_EQUAL(textFg, settings.GetAttributeColors(attr).first);
+    }
+
+    void ControlCoreTests::TestCommandFinished()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        std::vector<Control::CommandFinishedEventArgs> finished;
+        core->CommandFinished([&](auto&&, const Control::CommandFinishedEventArgs& args) { finished.push_back(args); });
+
+        Log::Comment(L"The end mark a shell sends before its first prompt is not a command");
+        _writePrompt(conn, L"C:\\Windows");
+        VERIFY_ARE_EQUAL(0u, finished.size());
+
+        conn->WriteInput(winrt_wstring_to_array_view(L"Foo-bar"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]133;C\x7"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\r\noutput\r\n"));
+        VERIFY_ARE_EQUAL(0u, finished.size());
+        Sleep(30);
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]133;D;3\x7"));
+        VERIFY_ARE_EQUAL(1u, finished.size());
+        VERIFY_ARE_EQUAL(L"Foo-bar", finished[0].Command());
+        VERIFY_IS_TRUE(finished[0].Duration() >= std::chrono::milliseconds{ 20 });
+        VERIFY_IS_NOT_NULL(finished[0].ExitCode());
+        VERIFY_ARE_EQUAL(3u, finished[0].ExitCode().Value());
+
+        Log::Comment(L"A second end mark, sent with the next prompt, does not report it again");
+        _writePrompt(conn, L"C:\\Windows");
+        VERIFY_ARE_EQUAL(1u, finished.size());
+
+        Log::Comment(L"A new prompt without an end mark drops the command that was running");
+        conn->WriteInput(winrt_wstring_to_array_view(L"ssh\x1b]133;C\x7\r\n\x1b]133;A\x7$ \x1b]133;B\x7"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]133;D\x7"));
+        VERIFY_ARE_EQUAL(1u, finished.size());
+
+        Log::Comment(L"No exit code means the shell did not say");
+        _writePrompt(conn, L"C:\\Windows");
+        conn->WriteInput(winrt_wstring_to_array_view(L"again\x1b]133;C\x7\r\n\x1b]133;D\x7"));
+        VERIFY_ARE_EQUAL(2u, finished.size());
+        VERIFY_ARE_EQUAL(L"again", finished[1].Command());
+        VERIFY_IS_NULL(finished[1].ExitCode());
+    }
+
+    void ControlCoreTests::TestCommandFinishedWithoutStartMark()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->AutoMarkPrompts(true);
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        std::vector<Control::CommandFinishedEventArgs> finished;
+        core->CommandFinished([&](auto&&, const Control::CommandFinishedEventArgs& args) { finished.push_back(args); });
+        const auto pressEnter = [&]() {
+            const auto lock = core->_terminal->LockForWriting();
+            std::ignore = core->_terminal->SendCharEvent(L'\r', 0x1c, {});
+        };
+
+        Log::Comment(L"Enter where no shell ever marked a prompt starts nothing");
+        pressEnter();
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]133;D\x7"));
+        VERIFY_ARE_EQUAL(0u, finished.size());
+
+        Log::Comment(L"Enter at a marked prompt starts the clock, and Enter typed into the program does not restart it");
+        _writePrompt(conn, L"C:\\Windows");
+        conn->WriteInput(winrt_wstring_to_array_view(L"python"));
+        pressEnter();
+        Sleep(40);
+        pressEnter();
+        conn->WriteInput(winrt_wstring_to_array_view(L"\r\n\x1b]133;D;0\x7"));
+        VERIFY_ARE_EQUAL(1u, finished.size());
+        VERIFY_IS_TRUE(finished[0].Duration() >= std::chrono::milliseconds{ 30 });
+        VERIFY_ARE_EQUAL(0u, finished[0].ExitCode().Value());
+    }
+
+    void ControlCoreTests::TestCommandFinishWording()
+    {
+        using namespace ::TerminalApp::CommandFinish;
+        VERIFY_ARE_EQUAL(std::wstring{ L"0s" }, FormatDuration(std::chrono::seconds{ 0 }));
+        VERIFY_ARE_EQUAL(std::wstring{ L"59s" }, FormatDuration(std::chrono::seconds{ 59 }));
+        VERIFY_ARE_EQUAL(std::wstring{ L"2m 14s" }, FormatDuration(std::chrono::seconds{ 134 }));
+        VERIFY_ARE_EQUAL(std::wstring{ L"3h 5m" }, FormatDuration(std::chrono::seconds{ 3 * 3600 + 5 * 60 + 9 }));
+
+        VERIFY_ARE_EQUAL(std::wstring{ L"npm run build" }, Shorten(L"  npm   run\r\n build   "));
+        VERIFY_ARE_EQUAL(std::wstring{}, Shorten(L"   "));
+        VERIFY_ARE_EQUAL(std::wstring{ L"abc\x2026" }, Shorten(L"abcdef", 3));
+        Log::Comment(L"The cut never leaves half an emoji");
+        VERIFY_ARE_EQUAL(std::wstring{ L"ab\x2026" }, Shorten(L"ab\xD83D\xDE00zz", 3));
     }
 }

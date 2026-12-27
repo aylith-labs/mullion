@@ -228,6 +228,56 @@
                 </local:SettingsExpander.ItemsHeader>
             </local:SettingsExpander>
 
+            <!--  When a command finishes  -->
+            <local:SettingsExpander x:Name="NotifyOnCommandFinish"
+                                    x:Uid="Profile_NotifyOnCommandFinish"
+                                    IsForkFeature="True">
+                <local:SettingsExpander.Content>
+                    <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                        <ComboBox AutomationProperties.AccessibilityView="Content"
+                                  ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                  ItemsSource="{x:Bind Profile.NotifyOnCommandFinishList, Mode=OneWay}"
+                                  SelectedItem="{x:Bind Profile.CurrentNotifyOnCommandFinish, Mode=TwoWay}"
+                                  Style="{StaticResource ComboBoxSettingStyle}" />
+                        <local:SettingResetButton SettingName="NotifyOnCommandFinish"
+                                                  Target="{x:Bind Profile}" />
+                    </StackPanel>
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="NotifyOnCommandFinishAfter"
+                                        x:Uid="Profile_NotifyOnCommandFinishAfter"
+                                        IsEnabled="{x:Bind Profile.NotifiesOnCommandFinish, Mode=OneWay}">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <muxc:NumberBox x:Uid="Profile_NotifyOnCommandFinishAfterBox"
+                                            LargeChange="30"
+                                            Maximum="86400"
+                                            Minimum="1"
+                                            SmallChange="1"
+                                            Style="{StaticResource NumberBoxSettingStyle}"
+                                            Value="{x:Bind Profile.NotifyOnCommandFinishAfter, Mode=TwoWay}" />
+                            <local:SettingResetButton SettingName="NotifyOnCommandFinishAfter"
+                                                      Target="{x:Bind Profile}" />
+                        </StackPanel>
+                    </local:SettingsCard>
+                    <local:SettingsCard x:Name="NotifyOnCommandFinishAction"
+                                        x:Uid="Profile_NotifyOnCommandFinishAction"
+                                        IsEnabled="{x:Bind Profile.NotifiesOnCommandFinish, Mode=OneWay}">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <StackPanel>
+                                <CheckBox x:Uid="Profile_NotifyOnCommandFinishActionTab"
+                                          IsChecked="{x:Bind Profile.IsCommandFinishActionSet(1), BindBack=Profile.SetCommandFinishActionTab, Mode=TwoWay}" />
+                                <CheckBox x:Uid="Profile_NotifyOnCommandFinishActionTaskbar"
+                                          IsChecked="{x:Bind Profile.IsCommandFinishActionSet(2), BindBack=Profile.SetCommandFinishActionTaskbar, Mode=TwoWay}" />
+                                <CheckBox x:Uid="Profile_NotifyOnCommandFinishActionNotification"
+                                          IsChecked="{x:Bind Profile.IsCommandFinishActionSet(4), BindBack=Profile.SetCommandFinishActionNotification, Mode=TwoWay}" />
+                            </StackPanel>
+                            <local:SettingResetButton SettingName="NotifyOnCommandFinishAction"
+                                                      Target="{x:Bind Profile}" />
+                        </StackPanel>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+
             <!--  RightClickContextMenu  -->
             <local:SettingsCard x:Name="RightClickContextMenu"
                                 x:Uid="Profile_RightClickContextMenu"

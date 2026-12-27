@@ -435,3 +435,33 @@ void Terminal::NotifyShellIntegrationMark()
     // Notify the scrollbar that marks have been added so it can refresh the mark indicators
     _NotifyScrollEvent();
 }
+
+// Method Description:
+// - Times commands from their shell integration marks, and reports each one when it ends.
+// - An end without a start is ignored: shells send one before the first prompt, and after
+//   an empty command line.
+void Terminal::NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode)
+{
+    switch (kind)
+    {
+    case MarkKind::Prompt:
+    case MarkKind::Command:
+        // Back at a prompt. Whatever was being timed ended without saying so, or was
+        // interrupted by a nested shell, so there is no duration to report for it.
+        _atShellPrompt = true;
+        _commandStartTime.reset();
+        break;
+    case MarkKind::Output:
+        _atShellPrompt = false;
+        _commandStartTime = std::chrono::steady_clock::now();
+        break;
+    case MarkKind::None:
+        _atShellPrompt = false;
+        if (const auto start = std::exchange(_commandStartTime, std::nullopt); start && _pfnCommandFinished)
+        {
+            const auto elapsed = std::chrono::steady_clock::now() - *start;
+            _pfnCommandFinished(_activeBuffer().CurrentCommand(), elapsed, exitCode);
+        }
+        break;
+    }
+}

@@ -2297,6 +2297,58 @@
     <value>Bell notification style</value>
     <comment>Name for a control to select the how the app notifies the user. "Bell" is the common term in terminals for the BEL character (like the metal device used to chime).</comment>
   </data>
+  <data name="Profile_NotifyOnCommandFinish.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>When a command finishes</value>
+    <comment>Name for a control to select when the app says that a command has ended.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinish.Header" xml:space="preserve">
+    <value>When a command finishes</value>
+    <comment>Header for a control to select when the app says that a command has ended.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinish.Description" xml:space="preserve">
+    <value>Tells you when a command that ran for a while is done. Your shell has to mark its commands (shell integration, OSC 133).</value>
+    <comment>A description for what the "when a command finishes" setting does. {Locked="OSC 133"}</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishNever.Content" xml:space="preserve">
+    <value>Do nothing</value>
+    <comment>An option for the "when a command finishes" setting.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishUnfocused.Content" xml:space="preserve">
+    <value>Tell me unless I am looking at the pane</value>
+    <comment>An option for the "when a command finishes" setting.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishAlways.Content" xml:space="preserve">
+    <value>Always tell me</value>
+    <comment>An option for the "when a command finishes" setting.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishAfter.Header" xml:space="preserve">
+    <value>Only after this many seconds</value>
+    <comment>Header for the number of seconds a command must run before its end is announced.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishAfter.Description" xml:space="preserve">
+    <value>Shorter commands stay quiet.</value>
+    <comment>A description for the number of seconds a command must run before its end is announced.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishAfterBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Only after this many seconds</value>
+    <comment>Name for the number of seconds a command must run before its end is announced.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishAction.Header" xml:space="preserve">
+    <value>How to tell me</value>
+    <comment>Header for a group of check boxes: the ways to announce that a command has ended.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishActionTab.Content" xml:space="preserve">
+    <value>Bell on the tab</value>
+    <comment>A check box: show the bell mark on the tab when a command has ended.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishActionTaskbar.Content" xml:space="preserve">
+    <value>Flash taskbar</value>
+    <comment>A check box: flash the taskbar button when a command has ended.</comment>
+  </data>
+  <data name="Profile_NotifyOnCommandFinishActionNotification.Content" xml:space="preserve">
+    <value>Desktop notification</value>
+    <comment>A check box: show a desktop notification when a command has ended.</comment>
+  </data>
   <data name="Profile_BellStyle.Header" xml:space="preserve">
     <value>Bell notification style</value>
     <comment>Header for a control to select the how the app notifies the user. "Bell" is the common term in terminals for the BEL character (like the metal device used to chime).</comment>

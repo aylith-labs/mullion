@@ -254,6 +254,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         BUBBLED_FORWARDED_TYPED_EVENT(WriteToClipboard,         IInspectable, Control::WriteToClipboardEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, Control::PasteFromClipboardEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(ShowNotification,         IInspectable, Control::ShowNotificationEventArgs);
+        BUBBLED_FORWARDED_TYPED_EVENT(CommandFinished,          IInspectable, Control::CommandFinishedEventArgs);
 
         // clang-format on
 
@@ -625,6 +626,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker RestartTerminalRequested;
             til::event_revoker SearchMissingCommand;
             til::event_revoker ShowNotification;
+            til::event_revoker CommandFinished;
             til::event_revoker RefreshQuickFixUI;
             til::event_revoker WindowSizeChanged;
 
