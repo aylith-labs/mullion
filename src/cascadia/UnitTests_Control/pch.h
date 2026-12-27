@@ -40,15 +40,20 @@ Licensed under the MIT license.
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 
+// tools\Run-FastTests.ps1 compiles a few of these files with cl alone, before
+// anything in the solution exists to generate a projection from.
+#ifndef FAST_TESTS
 #include <winrt/Microsoft.Terminal.Core.h>
 #include <winrt/Microsoft.Terminal.Control.h>
 #include <winrt/Microsoft.Terminal.TerminalConnection.h>
+#endif
 
 // Manually include til after we include Windows.Foundation to give it winrt superpowers
 #include "til.h"
 #include <til/mutex.h>
 #include <til/winrt.h>
 
+#ifndef FAST_TESTS
 #include "ThrottledFunc.h"
 
 // Common includes for most tests:
@@ -57,3 +62,4 @@ Licensed under the MIT license.
 #include "../../inc/DefaultSettings.h"
 
 #include <cppwinrt_utils.h>
+#endif
