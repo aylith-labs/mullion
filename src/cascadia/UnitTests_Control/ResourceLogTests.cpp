@@ -81,15 +81,15 @@ namespace ControlUnitTests
         const auto summary{ RL::Summarize({ _sample(60, 0), _sample(120, 1023), _sample(6000, 1024) }) };
         VERIFY_ARE_EQUAL(size_t{ 2 }, summary.quiet.samples);
         VERIFY_ARE_EQUAL(size_t{ 1 }, summary.busy.samples);
-        VERIFY_IS_LESS_THAN(std::abs(summary.quiet.medianPercent - 0.15), 1e-9);
-        VERIFY_IS_LESS_THAN(std::abs(summary.busy.medianPercent - 10.0), 1e-9);
-        VERIFY_IS_LESS_THAN(std::abs(summary.quiet.threadPercent.at(std::wstring{ RL::UIThread }) - 0.15), 1e-9);
+        VERIFY_IS_TRUE(std::abs(summary.quiet.medianPercent - 0.15) < 1e-9);
+        VERIFY_IS_TRUE(std::abs(summary.busy.medianPercent - 10.0) < 1e-9);
+        VERIFY_IS_TRUE(std::abs(summary.quiet.threadPercent.at(std::wstring{ RL::UIThread }) - 0.15) < 1e-9);
     }
 
     void ResourceLogTests::OneBusyMinuteDoesNotMoveTheMedian()
     {
         const auto summary{ RL::Summarize({ _sample(60, 0), _sample(30000, 0), _sample(60, 0) }) };
-        VERIFY_IS_LESS_THAN(std::abs(summary.quiet.medianPercent - 0.1), 1e-9);
+        VERIFY_IS_TRUE(std::abs(summary.quiet.medianPercent - 0.1) < 1e-9);
     }
 
     void ResourceLogTests::NothingToSummarize()
