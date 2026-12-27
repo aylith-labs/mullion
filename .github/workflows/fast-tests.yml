@@ -1,0 +1,103 @@
+# The quick verdict: textual checks and the logic tests that need no Terminal,
+# in a couple of minutes.
+#
+# build.yml calls this beside the full build on main, so a failure here also
+# fails that run and nothing gets staged from it. A push to any other branch runs
+# it on its own; the full build on a branch stays a manual dispatch.
+name: Fast tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths-ignore:
+      - 'doc/**'
+      - 'docs/**'
+      - 'samples/**'
+      - '**/*.md'
+
+# The workflow name is spelled out: called from build.yml, github.workflow is
+# "Build", and sharing that group would cancel the run this belongs to.
+concurrency:
+  group: fast-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fast-tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: C:\vcpkg-archives
+      VCPKG_BINARY_SOURCES: clear;files,C:\vcpkg-archives,readwrite
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # This is the only gate that catches a missing resource string: that
+      # compiles clean, packages clean, passes both test suites, and then takes
+      # an access violation in the field the first time the Settings UI asks an
+      # action for its name.
+      - name: Promotion helper regression tests
+        shell: powershell
+        run: .\tools\Test-SlotPromotion.ps1
+
+      - name: Settings model consistency
+        shell: pwsh
+        run: .\tools\Check-SettingsModelConsistency.ps1
+
+      # Seconds here against fifteen minutes into "Restore and build", which is
+      # where the XAML compiler rejects a comment containing "--". Worth its own
+      # step because [xml] in PowerShell parses such a file happily, so the
+      # obvious local check reports success on markup that cannot compile.
+      - name: XAML comments
+        shell: pwsh
+        run: .\tools\Check-XamlComments.ps1
+
+      # A resource key nothing defines compiles, packages and passes the tests,
+      # then fail-fasts the page that uses it (upstream #20336 removed one the
+      # Personalization page still used).
+      - name: XAML resource keys
+        shell: pwsh
+        run: .\tools\Check-XamlResourceKeys.ps1
+
+      - uses: NuGet/setup-nuget@v4
+
+      # Both caches are build.yml's, under the same keys. Restored and never
+      # saved here: the two run side by side, and only one of them can save.
+      - id: nuget-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('NuGet.Config', 'dep/nuget/packages.config', 'build/packages.config') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore NuGet packages
+        if: steps.nuget-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          foreach ($config in '.\dep\nuget\packages.config', '.\build\packages.config') {
+            nuget restore $config -SolutionDirectory .
+            if ($LASTEXITCODE -ne 0) { throw "$config restore failed" }
+          }
+
+      - id: vcpkg-env
+        name: Ensure vcpkg binary cache directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          $img = if ($env:ImageVersion) { $env:ImageVersion } else { 'unknown' }
+          "image-version=$img" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: C:\vcpkg-archives
+          key: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ hashFiles('vcpkg.json', 'dep/vcpkg-overlay-triplets/**', 'dep/vcpkg-overlay-ports/**') }}
+          restore-keys: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
+
+      - name: Logic tests
+        shell: pwsh
+        run: .\tools\Run-FastTests.ps1

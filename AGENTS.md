@@ -196,6 +196,13 @@ its test host crashes on `main` regardless of what changed, and gating on an alr
 would just teach everyone to stop reading the colour), packages both slots, and uploads the
 `dev-payload` artifact: `dev-staged`, `test-staged`, and `dev-pending.json`.
 
+**The quick verdict comes first.** `.github\workflows\fast-tests.yml` runs the textual checks and
+the logic tests that need no Terminal (`tools\Run-FastTests.ps1`), without building the solution.
+On `main` it runs beside the build, and a failure there fails the run, so nothing is staged from
+it. A push to any other branch runs it alone, so push a branch to test protocol or parser work
+without a full build. Put new logic in a header with no WinRT or XAML and its tests in their own
+file, then add that file to `$TaefSources` in the script *and* to `Control.UnitTests.vcxproj`.
+
 `tools\Fetch-CIBuild.ps1` downloads the newest successful run and stages both halves —
 `dev-staged-ci` for `muld`, `test-staged-ci` for `mult` — plus `dev-pending-ci.json` /
 `test-pending-ci.json` describing each. `tools\Install-CIBuildPoller.ps1` registers a Scheduled

@@ -31,6 +31,12 @@ permissions:
   actions: read
 
 jobs:
+  # The textual checks and logic tests, reporting minutes in. Beside the build
+  # rather than ahead of it, so a green run is no slower; a failure in either
+  # fails the run, and Fetch-CIBuild.ps1 only stages successful ones.
+  fast-tests:
+    uses: ./.github/workflows/fast-tests.yml
+
   build:
     # Windows Server 2025, which carries Visual Studio Enterprise 2026 18.9,
     # MSVC 14.51 and Windows SDK 10.0.26100. This repo requires VS >= 18.6 and
@@ -47,34 +53,6 @@ jobs:
           # Enough first-parent history to list what each recent build brought
           # (release notes); a full clone of upstream's history is not needed.
           fetch-depth: 400
-
-      # A second's worth of textual checks, so they run before the forty-minute
-      # build rather than after it. This is the only gate that catches a missing
-      # resource string: that compiles clean, packages clean, passes both test
-      # suites, and then takes an access violation in the field the first time
-      # the Settings UI asks an action for its name.
-      - name: Promotion helper regression tests
-        shell: powershell
-        run: .\tools\Test-SlotPromotion.ps1
-
-      - name: Settings model consistency
-        shell: pwsh
-        run: .\tools\Check-SettingsModelConsistency.ps1
-
-      # Seconds here against fifteen minutes into "Restore and build", which is
-      # where the XAML compiler rejects a comment containing "--". Worth its own
-      # step because [xml] in PowerShell parses such a file happily, so the
-      # obvious local check reports success on markup that cannot compile.
-      - name: XAML comments
-        shell: pwsh
-        run: .\tools\Check-XamlComments.ps1
-
-      # A resource key nothing defines compiles, packages and passes the tests,
-      # then fail-fasts the page that uses it (upstream #20336 removed one the
-      # Personalization page still used).
-      - name: XAML resource keys
-        shell: pwsh
-        run: .\tools\Check-XamlResourceKeys.ps1
 
       # The checked-in dep\nuget\nuget.exe is 4.1.0 (2017) and predates .slnx:
       # restoring with it fails with "Invalid input 'OpenConsole.slnx'. The file
@@ -111,62 +89,14 @@ jobs:
           key: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-${{ hashFiles('vcpkg.json', 'dep/vcpkg-overlay-triplets/**', 'dep/vcpkg-overlay-ports/**') }}
           restore-keys: vcpkg-${{ runner.os }}-x64-${{ steps.vcpkg-env.outputs.image-version }}-
 
-      # One step, because Set-MsbuildDevEnvironment edits PATH for the process it
-      # runs in and GitHub gives each step its own.
-      #
-      # The build itself is the same script the desktop runs, so the two paths
-      # cannot drift: whatever is verified locally is what CI produces. -StageOnly
-      # skips registering the Test slot, which a runner could not do anyway
-      # without Developer Mode, and stops before touching anything but disk.
-      - name: Native file preview preflight
+      - name: Restore NuGet packages
+        if: steps.nuget-cache.outputs.cache-hit != 'true'
         shell: pwsh
-        env:
-          NUGET_CACHE_HIT: ${{ steps.nuget-cache.outputs.cache-hit }}
         run: |
-          Import-Module .\tools\OpenConsole.psm1 -Force
-          Set-MsbuildDevEnvironment
-          $wilPackage = Get-ChildItem .\packages -Directory -Filter 'Microsoft.Windows.ImplementationLibrary.*' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($env:NUGET_CACHE_HIT -ne 'true' -or -not $wilPackage) {
-            nuget restore .\dep\nuget\packages.config -SolutionDirectory .
-            if ($LASTEXITCODE -ne 0) { throw 'dep/nuget restore failed' }
-            nuget restore .\build\packages.config -SolutionDirectory .
-            if ($LASTEXITCODE -ne 0) { throw 'build/packages.config restore failed' }
-            $wilPackage = Get-ChildItem .\packages -Directory -Filter 'Microsoft.Windows.ImplementationLibrary.*' | Select-Object -First 1
+          foreach ($config in '.\dep\nuget\packages.config', '.\build\packages.config') {
+            nuget restore $config -SolutionDirectory .
+            if ($LASTEXITCODE -ne 0) { throw "$config restore failed" }
           }
-          if (-not $wilPackage) { throw 'WIL package was not restored' }
-          $wilHeader = Get-ChildItem $wilPackage.FullName -Recurse -File -Filter resource.h | Where-Object { $_.Directory.Name -eq 'wil' } | Select-Object -First 1
-          if (-not $wilHeader) { throw 'WIL headers were not found in the package' }
-          $wilInclude = $wilHeader.Directory.Parent.FullName
-          $previewTestExe = Join-Path $env:RUNNER_TEMP 'FilePreviewTests.exe'
-          $previewTestObj = Join-Path $env:RUNNER_TEMP 'FilePreviewTests.obj'
-          $captureTestExe = Join-Path $env:RUNNER_TEMP 'ProcessCaptureTests.exe'
-          $captureTestObj = Join-Path $env:RUNNER_TEMP 'ProcessCaptureTests.obj'
-          # Compile both standalone preflight tests in parallel using ArgumentList
-          # so paths containing spaces are escaped cleanly.
-          function Start-ClCompile([string[]]$ClArgs) {
-            $psi = [System.Diagnostics.ProcessStartInfo]::new('cl.exe')
-            $psi.UseShellExecute = $false
-            foreach ($a in $ClArgs) { $psi.ArgumentList.Add($a) }
-            return [System.Diagnostics.Process]::Start($psi)
-          }
-          $p1 = Start-ClCompile @(
-            '/nologo', '/EHsc', '/std:c++20', '/DFILE_PREVIEW_STANDALONE', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DUNICODE', '/D_UNICODE',
-            "/I$wilInclude", '.\src\cascadia\UnitTests_Control\FilePreviewTests.cpp', "/Fe:$previewTestExe", "/Fo:$previewTestObj",
-            '/link', 'WindowsApp.lib', 'ole32.lib', 'oleaut32.lib'
-          )
-          $p2 = Start-ClCompile @(
-            '/nologo', '/EHsc', '/std:c++20', '/DPROCESS_CAPTURE_STANDALONE', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DUNICODE', '/D_UNICODE',
-            "/I$wilInclude", '.\src\cascadia\UnitTests_Control\ProcessCaptureTests.cpp', "/Fe:$captureTestExe", "/Fo:$captureTestObj",
-            '/link', 'WindowsApp.lib', 'ole32.lib', 'oleaut32.lib'
-          )
-          $p1.WaitForExit()
-          $p2.WaitForExit()
-          if ($p1.ExitCode -ne 0) { throw 'File preview preflight did not compile' }
-          if ($p2.ExitCode -ne 0) { throw 'Process capture preflight did not compile' }
-          & $previewTestExe
-          if ($LASTEXITCODE -ne 0) { throw 'File preview preflight failed' }
-          & $captureTestExe
-          if ($LASTEXITCODE -ne 0) { throw 'Process capture preflight failed' }
 
       # The About dialog's release notes: one entry per successful build of main,
       # compiled into TerminalBuildInfo.h by Generate-BuildInfoHeader.ps1. Written
@@ -180,6 +110,13 @@ jobs:
           .\tools\Write-ReleaseNotes.ps1 -OutFile $notes
           "MULLION_RELEASE_NOTES=$notes" >> $env:GITHUB_ENV
 
+      # One step, because Set-MsbuildDevEnvironment edits PATH for the process it
+      # runs in and GitHub gives each step its own.
+      #
+      # The build itself is the same script the desktop runs, so the two paths
+      # cannot drift: whatever is verified locally is what CI produces. -StageOnly
+      # skips registering the Test slot, which a runner could not do anyway
+      # without Developer Mode, and stops before touching anything but disk.
       - name: Restore and build
         shell: pwsh
         run: |
