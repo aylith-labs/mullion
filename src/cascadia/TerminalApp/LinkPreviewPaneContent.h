@@ -20,6 +20,22 @@ namespace winrt::TerminalApp::implementation
         void HoverLink(const winrt::hstring& text, const winrt::hstring& integrationHint, const winrt::hstring& resolvedFilePath, bool preferred);
         void EndHover();
 
+        // For a card that hosts this view in compact mode, where the pane's own
+        // header and its page button are hidden. See TerminalPage.TabCard.cpp.
+        //
+        // Raised after every render and whenever the page opens or closes.
+        std::function<void()> Updated;
+        // The title while the integration has none for this link. Empty: the link itself.
+        void FallbackTitle(const winrt::hstring& title) { _fallbackTitle = title; }
+        // The window the page gives keyboard focus back to.
+        void HostWindow(uint64_t window) { _hostWindow = window; }
+        bool HasPage();
+        bool PageOpen() const noexcept { return _embedOpen; }
+        winrt::hstring PageLabel();
+        void TogglePage();
+        // A card has no height of its own for the page to fill.
+        void PageHeight(double height);
+
         bool HideTooltips() const noexcept { return _hideTooltips; }
         til::typed_event<winrt::Windows::Foundation::IInspectable, winrt::Windows::Foundation::IInspectable> HideTooltipsChanged;
 
@@ -58,6 +74,9 @@ namespace winrt::TerminalApp::implementation
         // What this pane is showing, echoed back into every refresh and action so
         // they run against the same thing the first fetch did.
         winrt::hstring _sourceText;
+        winrt::hstring _fallbackTitle;
+        uint64_t _hostWindow{ 0 };
+        const winrt::hstring& _untitled() const noexcept { return _fallbackTitle.empty() ? _sourceText : _fallbackTitle; }
         winrt::hstring _resolvedFilePath;
         winrt::hstring _integrationHint;
         winrt::hstring _title;

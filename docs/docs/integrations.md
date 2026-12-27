@@ -77,6 +77,20 @@ while it is on, every link you show there opens straight onto its page. Links th
 the page open in your browser. It needs the WebView2 runtime, which Windows 11 already
 includes.
 
+## The session card on tabs
+
+With the Stith integration on, rest the pointer on a tab that runs an agent session to see
+the same card its `stith://session/<id>` link shows, with the program's own status above it.
+Move onto the card to use its buttons. **Show Stith page** opens the session's page in the
+card, which then stays until you press **Close** or **Esc**.
+
+A tab with several agents side by side gets one button for each, the active pane first. A tab
+without an agent session keeps its plain tooltip, and so does one that runs shefrd or tmux.
+
+The card uses the size and delay limits of the [link tooltips](link-tooltips.md), and appears
+after at least 0.4 seconds. The first hover on a WSL tab can take a little longer, because
+Mullion has to ask WSL which session is running.
+
 ## Moving tabs to shefrd
 
 With the shefrd integration on, right-click a tab and open **Move tab**:

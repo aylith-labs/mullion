@@ -205,7 +205,7 @@ namespace winrt::TerminalApp::implementation
             TicketBreadcrumbHost().Children().Clear();
             TicketStatusHost().Children().Clear();
             TicketMetadataHost().Children().Clear();
-            TitleText().Text(_sourceText);
+            TitleText().Text(_untitled());
             FieldsHost().Children().Clear();
             BodyHost().Children().Clear();
             CommentsHost().Children().Clear();
@@ -240,7 +240,7 @@ namespace winrt::TerminalApp::implementation
             TicketBreadcrumbHost().Children().Clear();
             TicketStatusHost().Children().Clear();
             TicketMetadataHost().Children().Clear();
-            TitleText().Text(_sourceText);
+            TitleText().Text(_untitled());
             FieldsHost().Children().Clear();
             BodyHost().Children().Clear();
             CommentsHost().Children().Clear();
@@ -265,7 +265,7 @@ namespace winrt::TerminalApp::implementation
 
         // The title is the pane's title too, so the tab header follows whatever the
         // integration decided this thing is called.
-        auto title = _sourceText;
+        auto title = _untitled();
         if (const auto fields = preview.Fields())
         {
             for (const auto& field : fields)
@@ -350,7 +350,28 @@ namespace winrt::TerminalApp::implementation
         _updateEmbed();
     }
 
+    bool LinkPreviewPaneContent::HasPage()
+    {
+        return _preview && !_preview.EmbedUrl().empty() && Control::WebEmbedHost::IsAvailable();
+    }
+
+    winrt::hstring LinkPreviewPaneContent::PageLabel()
+    {
+        const auto name = _preview ? std::wstring{ _preview.IntegrationName() } : std::wstring{};
+        return winrt::hstring{ fmt::format(fmt::runtime(std::wstring_view{ RS_(_embedOpen ? L"LinkPreviewEmbedHide" : L"LinkPreviewEmbedShow") }), name) };
+    }
+
+    void LinkPreviewPaneContent::PageHeight(double height)
+    {
+        EmbedHost().Height(height);
+    }
+
     void LinkPreviewPaneContent::_embedClick(const IInspectable&, const RoutedEventArgs&)
+    {
+        TogglePage();
+    }
+
+    void LinkPreviewPaneContent::TogglePage()
     {
         if (_embedOpen)
         {
@@ -367,12 +388,14 @@ namespace winrt::TerminalApp::implementation
     // integration has a page for this link, and -- while it is switched on -- showing it.
     void LinkPreviewPaneContent::_updateEmbed()
     {
+        const auto notify = wil::scope_exit([&]() {
+            if (Updated)
+            {
+                Updated();
+            }
+        });
         const auto url = _preview ? _preview.EmbedUrl() : winrt::hstring{};
-        const auto canEmbed = !url.empty() && Control::WebEmbedHost::IsAvailable();
-        const auto name = _preview ? std::wstring{ _preview.IntegrationName() } : std::wstring{};
-        const auto label = [&](bool open) {
-            return winrt::hstring{ fmt::format(fmt::runtime(std::wstring_view{ RS_(open ? L"LinkPreviewEmbedHide" : L"LinkPreviewEmbedShow") }), name) };
-        };
+        const auto canEmbed = HasPage();
 
         EmbedButton().Visibility(canEmbed && !_compact ? Visibility::Visible : Visibility::Collapsed);
         if (!canEmbed)
@@ -390,7 +413,7 @@ namespace winrt::TerminalApp::implementation
             }
             return;
         }
-        EmbedButton().Content(winrt::box_value(label(_embedOpen)));
+        EmbedButton().Content(winrt::box_value(PageLabel()));
         if (!_embedOpen)
         {
             return;
@@ -398,9 +421,9 @@ namespace winrt::TerminalApp::implementation
 
         if (!_embedHost)
         {
-            // 0: the pane has no window handle of its own to give; the host takes the
-            // window that holds focus, which this click is in.
-            _embedHost = Control::WebEmbedHost{ EmbedHost(), 0 };
+            // 0 in a pane, which has no window handle of its own to give: the host
+            // takes the window that holds focus, which this click is in.
+            _embedHost = Control::WebEmbedHost{ EmbedHost(), _hostWindow };
             _embedHost.OpenLinkRequested([weak = get_weak()](auto&&, const winrt::hstring& uri) {
                 if (const auto self = weak.get(); self && self->_provider && self->_linkSettings)
                 {

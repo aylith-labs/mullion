@@ -1453,6 +1453,22 @@ Applying on next launch closes nothing now: the swap happens once you have close
     <value>Hide {0} page</value>
     <comment>{Locked="{0}"} The same button while that page is showing; pressing it returns to the summary. {0} is the integration's name.</comment>
   </data>
+  <data name="TabCard_Open" xml:space="preserve">
+    <value>Open in browser</value>
+    <comment>Button on the card shown when hovering a tab that runs an agent session. Opens the session in the web browser.</comment>
+  </data>
+  <data name="TabCard_CopyLink" xml:space="preserve">
+    <value>Copy link</value>
+    <comment>Button on the same card. Copies the link to the session.</comment>
+  </data>
+  <data name="TabCard_ShowInPane" xml:space="preserve">
+    <value>Show in pane</value>
+    <comment>Button on the same card. Shows the session in a pane beside the terminal.</comment>
+  </data>
+  <data name="TabCard_Close" xml:space="preserve">
+    <value>Close</value>
+    <comment>Button on the same card, shown while the card displays a web page and stays open by itself. Closes the card.</comment>
+  </data>
   <data name="LinkPreviewUnavailable" xml:space="preserve">
     <value>No preview is available for this link.</value>
     <comment>Shown in the link preview pane when no integration could say anything about the link.</comment>

@@ -98,6 +98,10 @@ namespace winrt::TerminalApp::implementation
         std::vector<std::shared_ptr<Pane>> PanesWaitingForUser() const;
 
         std::shared_ptr<Pane> GetRootPane() const { return _rootPane; }
+        // What the program in the tab says it is doing, as the tooltip words it.
+        winrt::hstring ProgramStatusText() const { return _programStatusText; }
+        // Takes the tooltip down while the tab's card is shown in its place.
+        void SuppressToolTip(bool suppress);
         std::vector<uint32_t> GetMruPanes() const { return _mruPanes; }
 
         winrt::TerminalApp::TerminalTabStatus TabStatus()
@@ -262,6 +266,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Control::ProgramStatusInfo _GetProgramStatus() const;
         // What the tooltip says about the program. Empty when there is nothing to say.
         winrt::hstring _programStatusText;
+        bool _toolTipSuppressed{ false };
 
         void _UpdateConnectionClosedState();
         void _RestartActivePaneConnection();

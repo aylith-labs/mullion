@@ -373,6 +373,12 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void Tab::_UpdateToolTip()
     {
+        if (_toolTipSuppressed)
+        {
+            WUX::Controls::ToolTipService::SetToolTip(TabViewItem(), nullptr);
+            return;
+        }
+
         auto titleRun = WUX::Documents::Run();
         titleRun.Text(_CreateToolTipTitle());
 
@@ -401,6 +407,17 @@ namespace winrt::TerminalApp::implementation
         WUX::Controls::ToolTip toolTip{};
         toolTip.Content(textBlock);
         WUX::Controls::ToolTipService::SetToolTip(TabViewItem(), toolTip);
+    }
+
+    void Tab::SuppressToolTip(bool suppress)
+    {
+        ASSERT_UI_THREAD();
+
+        if (_toolTipSuppressed != suppress)
+        {
+            _toolTipSuppressed = suppress;
+            _UpdateToolTip();
+        }
     }
 
     // Method Description:
