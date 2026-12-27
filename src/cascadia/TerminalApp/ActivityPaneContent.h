@@ -75,7 +75,8 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring Title() { return RS_(L"ActivityPaneTitle/Text"); }
         uint64_t TaskbarState() { return 0; }
         uint64_t TaskbarProgress() { return 0; }
-        bool ReadOnly() { return true; }
+        // This is about terminals that refuse input: true makes closing the tab ask first.
+        bool ReadOnly() { return false; }
         winrt::hstring Icon() const;
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() const noexcept { return nullptr; }
         winrt::Windows::UI::Xaml::Media::Brush BackgroundBrush();
