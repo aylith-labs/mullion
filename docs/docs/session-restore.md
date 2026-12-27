@@ -57,6 +57,13 @@ Without **Save pane contents periodically**, scrollback is only written when the
 closes normally — so a crash, a power cut, or End Task loses it. With it on, the Terminal
 writes every *N* seconds; shorter loses less in a crash, longer writes less to disk.
 
+**Mark where restored contents end** prints a line between what was saved and what comes
+next: `[Restored · saved 28.12.2026 09:05]`. The time is when the contents were saved. Point
+at the line to see how long ago the pane was saved and restored. It keeps those times when the
+pane is saved again, so older lines still answer after another restart. It only shows its
+times: there is nothing to open or copy. Turn it off and restored text runs straight into the
+new prompt. The key is `showRestoredLine`, on by default.
+
 **What saving has been costing** shows the last seven days of saves, oldest on the left, so
 the trade-off is a number rather than a guess. If that looks expensive, lengthen the
 interval before turning the feature off.
