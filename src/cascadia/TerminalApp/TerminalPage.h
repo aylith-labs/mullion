@@ -250,6 +250,8 @@ namespace winrt::TerminalApp::implementation
         void DialogPresenter(winrt::TerminalApp::IDialogPresenter dialogPresenter);
 
         winrt::TerminalApp::TaskbarState TaskbarState() const;
+        uint32_t ProgramsWaiting() const;
+        bool FocusWaitingProgram();
         hstring TaskbarOverlayIconPath();
 
         void IdentifyWindow();

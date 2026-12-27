@@ -19,6 +19,7 @@
 #include <propvarutil.h>
 
 #include "AppHost.h"
+#include "CountBadge.h"
 #include "resource.h"
 #include "VirtualDesktopUtils.h"
 #include "../../types/inc/User32Utils.hpp"
@@ -1393,6 +1394,76 @@ void WindowEmperor::FocusTabInAnyWindow(const winrt::TerminalApp::Tab& tab) cons
     }
 }
 
+std::wstring WindowEmperor::DescribeProgramsWaiting(const uint32_t count)
+{
+    switch (count)
+    {
+    case 0:
+        return {};
+    case 1:
+        return std::wstring{ RS_(L"ProgramsWaiting_One") };
+    default:
+        return std::wstring{ RS_fmt(L"ProgramsWaiting_Several", count) };
+    }
+}
+
+void WindowEmperor::UpdateProgramsWaiting()
+{
+    _assertIsMainThread();
+
+    uint32_t count = 0;
+    for (const auto& w : _windows)
+    {
+        count += w->Logic().ProgramsWaiting();
+    }
+    if (count == _programsWaiting)
+    {
+        return;
+    }
+    _programsWaiting = count;
+
+    auto icon = CountBadge::Create(count, GetSystemMetrics(SM_CXSMICON), _notificationIconPlain);
+    _notificationIcon.hIcon = icon ? icon.get() : _notificationIconPlain;
+
+    const ScopedResourceLoader loader{ L"TerminalApp/ContextMenu" };
+    std::wstring tip{ loader.GetLocalizedString(L"AppName") };
+    if (count)
+    {
+        tip += L'\n';
+        tip += DescribeProgramsWaiting(count);
+    }
+    StringCchCopy(_notificationIcon.szTip, ARRAYSIZE(_notificationIcon.szTip), tip.c_str());
+
+    if (_notificationIconShown)
+    {
+        Shell_NotifyIconW(NIM_MODIFY, &_notificationIcon);
+    }
+    // Only now is the previous icon out of use.
+    _notificationIconWithCount = std::move(icon);
+}
+
+// Method Description:
+// - Goes to a pane whose program waits for the user.
+// Return Value:
+// - false when there is none
+bool WindowEmperor::_focusWaitingProgram() const
+{
+    for (const auto& w : _windows)
+    {
+        if (w->Logic().FocusWaitingProgram())
+        {
+            winrt::TerminalApp::SummonWindowBehavior summonArgs;
+            summonArgs.MoveToCurrentDesktop(false);
+            summonArgs.DropdownDuration(0);
+            summonArgs.ToMonitor(winrt::TerminalApp::MonitorBehavior::InPlace);
+            summonArgs.ToggleVisibility(false);
+            w->HandleSummon(std::move(summonArgs));
+            return true;
+        }
+    }
+    return false;
+}
+
 void WindowEmperor::_summonAllWindows() const
 {
     _assertIsMainThread();
@@ -1474,6 +1545,7 @@ void WindowEmperor::_createMessageWindow(const wchar_t* className)
     _notificationIcon.uFlags = NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP | NIF_ICON;
     _notificationIcon.uCallbackMessage = WM_NOTIFY_FROM_NOTIFICATION_AREA;
     _notificationIcon.hIcon = icon;
+    _notificationIconPlain = icon;
     _notificationIcon.uVersion = NOTIFYICON_VERSION_4;
 
     // AppName happens to be in the ContextMenu's Resources, see GH#12264
@@ -1628,6 +1700,7 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                             strong->Close();
                         }
                         CATCH_LOG();
+                        UpdateProgramsWaiting();
                         break;
                     }
                 }
@@ -1690,6 +1763,10 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             case NIN_SELECT:
             case NIN_KEYSELECT:
             {
+                if (_programsWaiting && _focusWaitingProgram())
+                {
+                    break;
+                }
                 SummonWindowSelectionArgs args;
                 args.SummonBehavior.MoveToCurrentDesktop(false);
                 args.SummonBehavior.ToMonitor(winrt::TerminalApp::MonitorBehavior::InPlace);

@@ -1475,6 +1475,30 @@ namespace winrt::TerminalApp::implementation
         return result;
     }
 
+    // Method Description:
+    // - The panes whose program says that it cannot go on until the user does something.
+    std::vector<std::shared_ptr<Pane>> Tab::PanesWaitingForUser() const
+    {
+        ASSERT_UI_THREAD();
+
+        std::vector<std::shared_ptr<Pane>> result;
+        if (_rootPane)
+        {
+            _rootPane->WalkTree([&](const auto& pane) {
+                if (const auto content{ pane->GetContent().try_as<winrt::TerminalApp::TerminalPaneContent>() })
+                {
+                    const auto control{ content.GetTermControl() };
+                    const auto status{ control ? control.GetProgramStatus() : nullptr };
+                    if (status && status.State() == ProgramState::Blocked)
+                    {
+                        result.push_back(pane);
+                    }
+                }
+            });
+        }
+        return result;
+    }
+
     static winrt::hstring _describeProgramStatus(const ProgramStatusInfo& status)
     {
         std::wstring text;
@@ -1746,6 +1770,8 @@ namespace winrt::TerminalApp::implementation
                     // during a close, so re-check whether the tab still has more
                     // than one pane - _UpdateActivePane isn't called on this path.
                     tab->_UpdatePaneTitlebarVisibility();
+                    // The closed pane may have been the one that had something to report.
+                    tab->_UpdateProgressState();
                 }
                 tab->_focusState = WUX::FocusState::Programmatic;
                 // This tab has gained focus, remove the bell indicator if it is active

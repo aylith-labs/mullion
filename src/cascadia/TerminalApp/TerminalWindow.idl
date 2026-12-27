@@ -105,6 +105,9 @@ namespace TerminalApp
 
         TaskbarState TaskbarState{ get; };
         String TaskbarOverlayIconPath { get; };
+        // Panes whose program cannot go on until the user does something.
+        UInt32 ProgramsWaiting { get; };
+        Boolean FocusWaitingProgram();
         Windows.UI.Xaml.Media.Brush TitlebarBrush { get; };
         Windows.UI.Xaml.Media.Brush FrameBrush { get; };
         Microsoft.Terminal.Settings.Model.Theme Theme { get; };
