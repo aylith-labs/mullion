@@ -37,7 +37,8 @@ namespace
     constexpr double PageHeight{ 620 };
     // The card's own rows around the page: status, title, buttons, padding.
     constexpr double PageChrome{ 170 };
-    constexpr double Margin{ 8 };
+    // Not "Margin": inside the page that names a XAML property.
+    constexpr double WindowGap{ 8 };
     // How long the answer for a WSL pane is good for. Asking again starts a wsl.exe.
     constexpr std::chrono::seconds WslAnswerLifetime{ 30 };
 
@@ -376,8 +377,8 @@ namespace winrt::TerminalApp::implementation
             }
             const auto windowSettings = strongPage->_currentWindowSettings();
             const auto size = root.Size();
-            const auto roomX = std::max(1.0, size.Width - 2 * Margin);
-            const auto roomY = std::max(1.0, size.Height - 2 * Margin);
+            const auto roomX = std::max(1.0, size.Width - 2 * WindowGap);
+            const auto roomY = std::max(1.0, size.Height - 2 * WindowGap);
             const auto open = view->PageOpen();
             const auto maxWidth = windowSettings.HyperlinkTooltipMaxWidth();
             const auto maxHeight = windowSettings.HyperlinkTooltipMaxHeight();
@@ -427,8 +428,8 @@ namespace winrt::TerminalApp::implementation
                 y += item.ActualHeight() + 2;
                 break;
             }
-            popup.HorizontalOffset(std::clamp(x, Margin, std::max(Margin, size.Width - width - Margin)));
-            popup.VerticalOffset(std::clamp(y, Margin, std::max(Margin, size.Height - height - Margin)));
+            popup.HorizontalOffset(std::clamp(x, WindowGap, std::max(WindowGap, size.Width - width - WindowGap)));
+            popup.VerticalOffset(std::clamp(y, WindowGap, std::max(WindowGap, size.Height - height - WindowGap)));
         }
 
         winrt::weak_ref<TerminalPage> page;
