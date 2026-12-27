@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Mentions — Mullion</title>
-<meta name="description" content="Where Mullion has been announced or listed: awesome lists, directories and forum posts, each with the text exactly as it was posted." />
+<meta name="description" content="Where Mullion has been announced or listed: awesome lists, directories and forum posts, each with the text exactly as it reads there." />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='2' y='3' width='22' height='20' rx='4' fill='%23005fb8'/%3E%3Crect x='12' y='3' width='2' height='20' fill='%23fff'/%3E%3Crect x='2' y='8' width='22' height='1.6' fill='%23fff'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="site.css?v=2026-11-04a" />
@@ -35,7 +35,7 @@
 <main id="content" tabindex="-1">
   <div class="container page-head">
     <h1>Mentions</h1>
-    <p>Where Mullion has been announced or listed: awesome lists, directories and forum posts, each with the text exactly as it was posted.</p>
+    <p>Where Mullion has been announced or listed: awesome lists, directories and forum posts, each with the text exactly as it reads there.</p>
   </div>
 
   <div class="container mentions">
@@ -71,7 +71,7 @@
       </table>
     </div>
 
-    <p class="upstream-sub upstream-foot">States as of 2026-10-21. Images in the posted text are served from this site, in the theme you are viewing.</p>
+    <p class="upstream-sub upstream-foot">States and texts as of 2026-12-27. Images in the posted text are served from this site, in the theme you are viewing.</p>
   </div>
 </main>
 
@@ -144,35 +144,45 @@
 <p>Adds Mullion to Terminal, between MTPuTTY and Putty.</p>
 <p>Mullion is my fork of Windows Terminal (MIT, free), under active development. What it adds:</p>
 <ul>
-<li><strong>Hover previews</strong>: a GitHub issue or PR, a Jira key, a Slack permalink or a local file (Markdown rendered, highlighted source, images, PDFs) previews in a card, without leaving the terminal.</li>
-<li><strong>Tabs on any edge</strong>: top, bottom, or a vertical sidebar on the left or right.</li>
-<li><strong>Sessions come back</strong>: reopening the terminal reattaches the tmux or zellij session a pane was running, instead of opening a fresh shell.</li>
-<li><strong>WSL paths are links</strong>, resolved in the right distribution.</li>
+<li><strong>Real images in the terminal.</strong> Programs that speak the kitty graphics protocol draw pictures right in the pane, next to the text. Sixel works too.</li>
+<li><strong>Hover previews.</strong> A GitHub issue or pull request, a Jira key, a Slack permalink or a local file (rendered Markdown, highlighted source, images, PDFs) opens in a card, without leaving the terminal.</li>
+<li><strong>Tabs on any edge.</strong> Top, bottom, or a sidebar on the left or right.</li>
+<li><strong>Sessions come back.</strong> Reopening the terminal reattaches the tmux or zellij session a pane was running, instead of opening a fresh shell.</li>
+<li><strong>WSL paths are links</strong>, opened in the right distribution.</li>
 </ul>
 <table>
 <thead>
 <tr>
-<th>Hovering a GitHub issue link</th>
+<th>Claude Code showing the picture it just read</th>
 <th>Tabs in a sidebar on the left</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><img class="shot-light" alt="Hovering a GitHub issue link" src="media/integration-previews-github-light.png"><img class="shot-dark" alt="Hovering a GitHub issue link" src="media/integration-previews-github-dark.png"></td>
+<td><img class="shot-light" alt="Claude Code in Mullion showing the picture it just read" src="media/kitty-graphics-claude-light.png"><img class="shot-dark" alt="Claude Code in Mullion showing the picture it just read" src="media/kitty-graphics-claude-dark.png"></td>
 <td><img class="shot-light" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-light.png"><img class="shot-dark" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-dark.png"></td>
+</tr>
+<tr>
+<td><strong>Hovering a GitHub link</strong></td>
+<td><strong>A Markdown file previewed on hover</strong></td>
+</tr>
+<tr>
+<td><img class="shot-light" alt="Hovering a GitHub link" src="media/integration-previews-github-light.png"><img class="shot-dark" alt="Hovering a GitHub link" src="media/integration-previews-github-dark.png"></td>
+<td><img class="shot-light" alt="A Markdown file previewed on hover" src="media/file-previews-markdown-light.png"><img class="shot-dark" alt="A Markdown file previewed on hover" src="media/file-previews-markdown-dark.png"></td>
 </tr>
 </tbody>
 </table>
-<p>The primary link is the website and the OSS icon links to the source, as the contributing guide asks. A portable ZIP (no MSIX, no Developer Mode) is on the releases page: <a href="https://github.com/aylith-labs/mullion/releases/latest">https://github.com/aylith-labs/mullion/releases/latest</a></p>
+<p>The primary link is the website and the OSS icon links to the source, as the contributing guide asks. Try it: a <a href="https://github.com/aylith-labs/mullion/releases/latest">portable ZIP</a>, with no installer and no Developer Mode. Windows 10 version 2004 or later, x64.</p>
 <p>Mullion is an independent fork, not affiliated with or endorsed by Microsoft.</p>
 </template>
 <template id="post-awesome-wsl-124">
 <p>Adds Mullion to Terminals, at the end of the list.</p>
-<p>Mullion is my fork of Windows Terminal (MIT), under active development. The WSL parts are why I think it fits here:</p>
+<p>Mullion is my fork of Windows Terminal (MIT), under active development. Why I think it fits a WSL list:</p>
 <ul>
-<li><strong>WSL paths are links.</strong> <code>/home/...</code>, <code>~/...</code>, <code>/mnt/&lt;drive&gt;/...</code> and WSL <code>file://</code> links (fragments included) printed in a WSL pane resolve to the right distribution's <code>\\wsl.localhost\&lt;distro&gt;\...</code> path. <code>~/</code> means the home of whoever printed it, and a path that exists in two distributions is shown as ambiguous rather than guessed.</li>
-<li><strong>Hover previews of those files</strong>: rendered Markdown, highlighted source, images, PDFs, read without leaving the terminal.</li>
+<li><strong>WSL paths are links.</strong> <code>/home/...</code>, <code>~/...</code>, <code>/mnt/&lt;drive&gt;/...</code> and WSL <code>file://</code> links printed in a pane open the file in the right distribution. <code>~/</code> means the home of whoever printed it, and a path that exists in two distributions is shown as ambiguous, not guessed.</li>
+<li><strong>Hover to read the file</strong>: rendered Markdown, highlighted source, images and PDFs, without leaving the terminal.</li>
 <li><strong>Sessions come back.</strong> Reopening the terminal reattaches the tmux or zellij session a pane was running, instead of opening a fresh shell.</li>
+<li><strong>Real images in the terminal.</strong> Programs that speak the kitty graphics protocol draw pictures right in the pane, next to the text. Sixel works too.</li>
 </ul>
 <table>
 <thead>
@@ -186,50 +196,59 @@
 <td><img class="shot-light" alt="A ~/ path resolved into the WSL distribution" src="media/path-smarts-tilde-light.png"><img class="shot-dark" alt="A ~/ path resolved into the WSL distribution" src="media/path-smarts-tilde-dark.png"></td>
 <td><img class="shot-light" alt="A tmux session reattached after a restart" src="media/resume-toast-light.png"><img class="shot-dark" alt="A tmux session reattached after a restart" src="media/resume-toast-dark.png"></td>
 </tr>
+<tr>
+<td><strong>Claude Code showing the picture it just read</strong></td>
+<td><strong>Tabs in a sidebar on the left</strong></td>
+</tr>
+<tr>
+<td><img class="shot-light" alt="Claude Code in Mullion showing the picture it just read" src="media/kitty-graphics-claude-light.png"><img class="shot-dark" alt="Claude Code in Mullion showing the picture it just read" src="media/kitty-graphics-claude-dark.png"></td>
+<td><img class="shot-light" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-light.png"><img class="shot-dark" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-dark.png"></td>
+</tr>
 </tbody>
 </table>
-<p>It ships as a portable ZIP (no MSIX, no Developer Mode): <a href="https://github.com/aylith-labs/mullion/releases/latest">https://github.com/aylith-labs/mullion/releases/latest</a>. Every feature, with screenshots in light and dark: <a href="https://mullion.aylith.com/features" rel="nofollow">https://mullion.aylith.com/features</a></p>
+<p>Try it: a <a href="https://github.com/aylith-labs/mullion/releases/latest">portable ZIP</a>, with no installer and no Developer Mode. Windows 10 version 2004 or later, x64. Every feature, with screenshots in light and dark: <a href="https://mullion.aylith.com/features.html" rel="nofollow">https://mullion.aylith.com/features.html</a></p>
 <p>On trademarks: the entry names Windows Terminal, and the list's notices already cover Windows® as a trademark of Microsoft Corporation. Mullion is an independent fork, not affiliated with or endorsed by Microsoft.</p>
 </template>
 <template id="post-awesome-terminals-139">
 <p>Adds Mullion to the Windows list, after Mosh.</p>
 <p><a href="https://mullion.aylith.com" rel="nofollow"><img class="shot-light" alt="Mullion: Windows Terminal, with more in it" src="media/readme-hero-light.png"><img class="shot-dark" alt="Mullion: Windows Terminal, with more in it" src="media/readme-hero-dark.png"></a></p>
-<p>Mullion is my fork of Windows Terminal (MIT). The features that set it apart:</p>
+<p>Mullion is my fork of Windows Terminal (MIT), under active development. What sets it apart:</p>
 <ul>
-<li><strong>Hover previews for links</strong>: a GitHub PR or issue, a Jira key or a Slack permalink shows its title, status, checks and comments in a card, without leaving the terminal.</li>
-<li><strong>Paths are links</strong>: Windows, UNC, WSL and <code>~/</code> paths in the output are clickable and preview the file on hover (rendered Markdown, highlighted code, images, PDFs), resolved in the right WSL distribution.</li>
-<li><strong>Tabs on any edge</strong>: top, bottom, or a vertical sidebar on the left or right that you widen by dragging.</li>
-<li><strong>A local control pipe</strong>: other programs can list panes, read what a pane printed, or type into it.</li>
-<li><strong>Session resume</strong>: reopening the terminal brings back the programs the panes were running, not just the shells.</li>
-<li><strong>A reworked Settings UI</strong>: drag profiles into order (Ctrl+Shift+1-9 follow it), search that stays usable, and a Save button that lists what it would change.</li>
+<li><strong>Real images in the terminal.</strong> Programs that speak the kitty graphics protocol draw pictures right in the pane, next to the text. Sixel works too.</li>
+<li><strong>Hover a link, see what is behind it.</strong> A GitHub issue or pull request, a Jira key or a Slack permalink opens in a card with its title, status and comments.</li>
+<li><strong>Paths are links.</strong> Windows, UNC, WSL and <code>~/</code> paths open the right file, and preview it on hover: rendered Markdown, highlighted code, images, PDFs.</li>
+<li><strong>Tabs on any edge.</strong> Top, bottom, or a sidebar on the left or right that you widen by dragging.</li>
+<li><strong>Sessions come back.</strong> Reopening the terminal brings back the programs the panes were running, not just the shells.</li>
+<li><strong>Scriptable from outside.</strong> Over a local pipe, other programs can list panes, read what one printed, or type into it.</li>
 </ul>
 <table>
 <thead>
 <tr>
-<th>Hovering a GitHub issue link</th>
+<th>Claude Code showing the picture it just read</th>
 <th>Tabs in a sidebar on the left</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><img class="shot-light" alt="Hovering a GitHub issue link" src="media/integration-previews-github-light.png"><img class="shot-dark" alt="Hovering a GitHub issue link" src="media/integration-previews-github-dark.png"></td>
+<td><img class="shot-light" alt="Claude Code in Mullion showing the picture it just read" src="media/kitty-graphics-claude-light.png"><img class="shot-dark" alt="Claude Code in Mullion showing the picture it just read" src="media/kitty-graphics-claude-dark.png"></td>
 <td><img class="shot-light" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-light.png"><img class="shot-dark" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-dark.png"></td>
 </tr>
 <tr>
+<td><strong>Hovering a GitHub link</strong></td>
 <td><strong>A Markdown file previewed on hover</strong></td>
-<td><strong>A PDF in the preview pane</strong></td>
 </tr>
 <tr>
+<td><img class="shot-light" alt="Hovering a GitHub link" src="media/integration-previews-github-light.png"><img class="shot-dark" alt="Hovering a GitHub link" src="media/integration-previews-github-dark.png"></td>
 <td><img class="shot-light" alt="A Markdown file previewed on hover" src="media/file-previews-markdown-light.png"><img class="shot-dark" alt="A Markdown file previewed on hover" src="media/file-previews-markdown-dark.png"></td>
-<td><img class="shot-light" alt="A PDF in the preview pane" src="media/file-previews-pane-light.png"><img class="shot-dark" alt="A PDF in the preview pane" src="media/file-previews-pane-dark.png"></td>
 </tr>
 </tbody>
 </table>
-<p>Every feature, with screenshots in light and dark: <a href="https://mullion.aylith.com/features.html" rel="nofollow">https://mullion.aylith.com/features.html</a></p>
+<p>Try it: a <a href="https://github.com/aylith-labs/mullion/releases/latest">portable ZIP</a>, with no installer and no Developer Mode. Windows 10 version 2004 or later, x64. Every feature is shown next to upstream, in light and dark: <a href="https://mullion.aylith.com/features.html" rel="nofollow">https://mullion.aylith.com/features.html</a></p>
 <ul>
 <li>Repository: <a href="https://github.com/aylith-labs/mullion">https://github.com/aylith-labs/mullion</a></li>
 <li>Website: <a href="https://mullion.aylith.com" rel="nofollow">https://mullion.aylith.com</a></li>
 </ul>
+<p>Mullion is an independent fork, not affiliated with or endorsed by Microsoft.</p>
 </template>
 
 <script src="table.js?v=2026-10-25c"></script>
