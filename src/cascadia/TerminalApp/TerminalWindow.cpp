@@ -1079,6 +1079,16 @@ namespace winrt::TerminalApp::implementation
         return {};
     }
 
+    uint32_t TerminalWindow::ProgramsWaiting() const
+    {
+        return _root ? _root->ProgramsWaiting() : 0;
+    }
+
+    bool TerminalWindow::FocusWaitingProgram()
+    {
+        return _root && _root->FocusWaitingProgram();
+    }
+
     hstring TerminalWindow::TaskbarOverlayIconPath()
     {
         if (_root)

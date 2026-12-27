@@ -108,6 +108,10 @@ void AppHost::SetTaskbarProgress(const winrt::Windows::Foundation::IInspectable&
         const auto state = _windowLogic.TaskbarState();
         _window->SetTaskbarProgress(gsl::narrow_cast<size_t>(state.State()),
                                     gsl::narrow_cast<size_t>(state.Progress()));
+
+        const auto waiting = _windowLogic.ProgramsWaiting();
+        _window->SetTaskbarCount(waiting, WindowEmperor::DescribeProgramsWaiting(waiting));
+        _windowManager->UpdateProgramsWaiting();
     }
 }
 

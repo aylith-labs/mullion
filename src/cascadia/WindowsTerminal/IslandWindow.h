@@ -71,6 +71,7 @@ public:
     void FlashTaskbar();
     void SetTaskbarProgress(const size_t state, const size_t progress);
     void SetTaskbarOverlayIcon(std::wstring_view iconPath);
+    void SetTaskbarCount(uint32_t count, const std::wstring& description);
 
     void SummonWindow(winrt::TerminalApp::SummonWindowBehavior args);
 
@@ -124,6 +125,11 @@ protected:
     std::wstring _taskbarOverlayPath;
     wil::unique_hicon _taskbarOverlayIcon;
     bool _taskbarOverlayApplied{ true };
+    // How many programs wait for the user. While there are any, this number is
+    // the badge, and the icon above comes back after.
+    uint32_t _taskbarCount{ 0 };
+    std::wstring _taskbarCountDescription;
+    wil::unique_hicon _taskbarCountIcon;
     static UINT _TaskbarButtonCreatedMessage() noexcept;
 
     std::function<void(const HWND, const til::rect&)> _pfnCreateCallback;

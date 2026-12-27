@@ -131,6 +131,8 @@ namespace winrt::TerminalApp::implementation
         void WindowVisibilityChanged(const bool showOrHide);
 
         winrt::TerminalApp::TaskbarState TaskbarState();
+        uint32_t ProgramsWaiting() const;
+        bool FocusWaitingProgram();
         hstring TaskbarOverlayIconPath();
         winrt::Windows::UI::Xaml::Media::Brush TitlebarBrush();
         winrt::Windows::UI::Xaml::Media::Brush FrameBrush();

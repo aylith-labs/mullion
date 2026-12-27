@@ -877,6 +877,14 @@
     <value>Waiting for you to sign in</value>
     <comment>Shown in the tooltip of a tab whose program needs a login or a password.</comment>
   </data>
+  <data name="ProgramsWaiting_One" xml:space="preserve">
+    <value>1 program is waiting for you</value>
+    <comment>Tooltip of the notification area icon, and read out for the badge on the taskbar button.</comment>
+  </data>
+  <data name="ProgramsWaiting_Several" xml:space="preserve">
+    <value>{0} programs are waiting for you</value>
+    <comment>{0} is a number above 1. Tooltip of the notification area icon, and read out for the badge on the taskbar button.</comment>
+  </data>
   <data name="CommandFinished_Title" xml:space="preserve">
     <value>Command finished</value>
     <comment>Title of a desktop notification shown when a command that ran for a while has ended.</comment>

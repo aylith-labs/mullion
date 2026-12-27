@@ -6,6 +6,7 @@
 #include "../types/inc/Viewport.hpp"
 #include "resource.h"
 #include "icon.h"
+#include "CountBadge.h"
 #include <dwmapi.h>
 #include <TerminalThemeHelpers.h>
 #include <CoreWindow.h>
@@ -1236,8 +1237,29 @@ void IslandWindow::SetTaskbarOverlayIcon(std::wstring_view iconPath)
     if (!_taskbarOverlayApplied)
     {
         // The taskbar takes its own copy of the icon. A null icon clears it.
-        _taskbarOverlayApplied = SUCCEEDED(_taskbar->SetOverlayIcon(_window.get(), _taskbarOverlayIcon.get(), L""));
+        const auto icon = _taskbarCountIcon ? _taskbarCountIcon.get() : _taskbarOverlayIcon.get();
+        const auto description = _taskbarCountIcon ? _taskbarCountDescription.c_str() : L"";
+        _taskbarOverlayApplied = SUCCEEDED(_taskbar->SetOverlayIcon(_window.get(), icon, description));
     }
+}
+
+// Method Description:
+// - Puts a number on the taskbar button, or takes it off again when it is 0.
+// Arguments:
+// - description: what the number means, for screen readers
+void IslandWindow::SetTaskbarCount(const uint32_t count, const std::wstring& description)
+{
+    if (!_taskbar || count == _taskbarCount)
+    {
+        return;
+    }
+
+    _taskbarCount = count;
+    _taskbarCountDescription = description;
+    _taskbarCountIcon = CountBadge::Create(count, GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForWindow(_window.get())));
+    _taskbarOverlayApplied = false;
+    // A copy, because this argument is also what gets assigned.
+    SetTaskbarOverlayIcon(std::wstring{ _taskbarOverlayPath });
 }
 
 // From GdiEngine::s_SetWindowLongWHelper

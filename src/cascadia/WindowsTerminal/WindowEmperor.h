@@ -58,6 +58,9 @@ public:
     void CreateNewWindow(winrt::TerminalApp::WindowRequestedArgs args);
     void HandleCommandlineArgs(int nCmdShow);
     void FocusTabInAnyWindow(const winrt::TerminalApp::Tab& tab) const;
+    // Counts again how many programs in all windows wait for the user, for the notification area icon.
+    void UpdateProgramsWaiting();
+    static std::wstring DescribeProgramsWaiting(uint32_t count);
     // OpenWindow is used for opening a new window or summoning an existing window by name.
     void OpenWindow(const winrt::hstring& name);
 
@@ -101,6 +104,7 @@ private:
     int64_t _bufferBytesOnDisk(const std::filesystem::path& settingsDirectory, std::wstring_view filenamePrefix) const;
     void _recordPersistCost(uint32_t panes, int64_t bytes, int64_t elapsedMicros) const;
     void _checkWindowsForNotificationIcon();
+    bool _focusWaitingProgram() const;
     void _setupAumid(const std::wstring& aumid);
     void _setupControlPipe(bool enabled);
     void _handleControlPipeRequest(ControlPipeExchange& exchange) const;
@@ -114,6 +118,9 @@ private:
     UINT WM_TASKBARCREATED = 0;
     HMENU _currentWindowMenu = nullptr;
     bool _notificationIconShown = false;
+    uint32_t _programsWaiting = 0;
+    HICON _notificationIconPlain = nullptr; // shared, not ours to destroy
+    wil::unique_hicon _notificationIconWithCount;
     bool _skipPersistence = false;
     // Why the message loop is ending, when something knew; the appExit row.
     std::wstring _exitReason;

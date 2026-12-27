@@ -754,6 +754,9 @@ namespace winrt::TerminalApp::implementation
         _tabView.TabItems().RemoveAt(tabIndex);
         _UpdateTabIndices();
 
+        // What the tab had to say about progress, or a program waiting for the user, went with it.
+        SetTaskbarProgress.raise(*this, nullptr);
+
         // To close the window here, we need to close the hosting window.
         if (_tabs.Size() == 0)
         {

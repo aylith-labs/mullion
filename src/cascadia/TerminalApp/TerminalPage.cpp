@@ -5979,6 +5979,47 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - How many of our panes have a program that waits for the user.
+    uint32_t TerminalPage::ProgramsWaiting() const
+    {
+        size_t count = 0;
+        for (const auto& tab : _tabs)
+        {
+            if (const auto tabImpl{ _GetTabImpl(tab) })
+            {
+                count += tabImpl->PanesWaitingForUser().size();
+            }
+        }
+        return gsl::narrow_cast<uint32_t>(count);
+    }
+
+    // Method Description:
+    // - Goes to the first pane with a program that waits for the user.
+    // Return Value:
+    // - false when there is none
+    bool TerminalPage::FocusWaitingProgram()
+    {
+        for (const auto& tab : _tabs)
+        {
+            const auto tabImpl{ _GetTabImpl(tab) };
+            if (!tabImpl)
+            {
+                continue;
+            }
+            if (const auto panes{ tabImpl->PanesWaitingForUser() }; !panes.empty())
+            {
+                if (const auto index{ _GetTabIndex(tab) })
+                {
+                    _SelectTab(*index);
+                    tabImpl->GetRootPane()->FocusPane(panes.front());
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Method Description:
     // - This is the method that App will call when the titlebar
     //   has been clicked. It dismisses any open flyouts.
     // Arguments:
