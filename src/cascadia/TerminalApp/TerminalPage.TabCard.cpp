@@ -174,6 +174,7 @@ namespace winrt::TerminalApp::implementation
             pageButton = nullptr;
             closeButton = nullptr;
             localText = nullptr;
+            statusText = nullptr;
             if (const auto old = std::exchange(view, nullptr))
             {
                 old->Updated = nullptr;
@@ -216,14 +217,11 @@ namespace winrt::TerminalApp::implementation
 
             // What the program in the tab says about itself, which is newer than
             // anything stith has heard.
-            if (const auto status = strongTab->ProgramStatusText(); !status.empty())
-            {
-                winrt::WUXC::TextBlock text;
-                text.Text(status);
-                text.TextWrapping(winrt::WUX::TextWrapping::Wrap);
-                text.Margin({ 12, 10, 12, 0 });
-                place(text, 0);
-            }
+            statusText = winrt::WUXC::TextBlock{};
+            statusText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
+            statusText.Margin({ 12, 10, 12, 0 });
+            place(statusText, 0);
+            UpdateStatus();
 
             view = winrt::make_self<LinkPreviewPaneContent>();
             view->SetPreviewProvider(*strongPage->_hyperlinkPreviewService);
@@ -378,6 +376,18 @@ namespace winrt::TerminalApp::implementation
             view->ShowLink(uri, winrt::hstring{ StithId }, {});
         }
 
+        // The program goes on working while its card is open.
+        void UpdateStatus()
+        {
+            const auto strongTab = tab.get();
+            if (statusText && strongTab)
+            {
+                const auto status = strongTab->ProgramStatusText();
+                statusText.Text(status);
+                statusText.Visibility(status.empty() ? winrt::WUX::Visibility::Collapsed : winrt::WUX::Visibility::Visible);
+            }
+        }
+
         // Brings the frame and the buttons in line with what the view shows.
         void Update()
         {
@@ -453,6 +463,7 @@ namespace winrt::TerminalApp::implementation
         winrt::WUXC::Button pageButton{ nullptr };
         winrt::WUXC::Button closeButton{ nullptr };
         winrt::WUXC::TextBlock localText{ nullptr };
+        winrt::WUXC::TextBlock statusText{ nullptr };
         winrt::com_ptr<LinkPreviewPaneContent> view;
         winrt::WUX::DispatcherTimer showTimer;
         winrt::WUX::DispatcherTimer hideTimer;
@@ -510,6 +521,14 @@ namespace winrt::TerminalApp::implementation
                         winrt::box_value(winrt::WUXI::PointerEventHandler{ [closeIfShown](auto&&, auto&&) { closeIfShown(); } }),
                         true);
         item.Unloaded([closeIfShown](auto&&, auto&&) { closeIfShown(); });
+        tab->ProgramStatusTextChanged([weakCard, weakTab = tab->get_weak()]() {
+            const auto card = weakCard.lock();
+            const auto strongTab = weakTab.get();
+            if (card && strongTab && card->tab.get() == strongTab)
+            {
+                card->UpdateStatus();
+            }
+        });
     }
 
     // Finds the agent sessions in the tab and opens the card on them. Opens

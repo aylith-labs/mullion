@@ -348,6 +348,14 @@ namespace winrt::TerminalApp::implementation
         }
 
         _renderFields(preview);
+        // Empty hosts are collapsed, because a visible one still brings the
+        // spacing of the panel it is in.
+        const auto showUnlessEmpty = [](const Controls::Panel& host) {
+            host.Visibility(host.Children().Size() > 0 ? Visibility::Visible : Visibility::Collapsed);
+        };
+        showUnlessEmpty(TicketBreadcrumbHost());
+        showUnlessEmpty(TicketMetadataHost());
+        FilePreviewHost().Visibility(FilePreviewHost().Content() ? Visibility::Visible : Visibility::Collapsed);
         _rebuildTabStrip(preview);
         _rebuildActions(preview);
         _updateEmbed();

@@ -1586,6 +1586,7 @@ namespace winrt::TerminalApp::implementation
         {
             _programStatusText = text;
             _UpdateToolTip();
+            ProgramStatusTextChanged.raise();
         }
 
         auto taskbarState = state.State();
