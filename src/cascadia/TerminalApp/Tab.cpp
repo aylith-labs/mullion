@@ -8,6 +8,7 @@
 #include "Tab.g.cpp"
 #include "Utils.h"
 #include "ActivityCause.h"
+#include "ShefrdIntegration.h"
 #include "CommandFinish.h"
 #include "../../types/inc/ColorFix.hpp"
 
@@ -517,7 +518,7 @@ namespace winrt::TerminalApp::implementation
         _showTabIndex = windowSettings.ShowTabIndex();
         _UpdateIndexLabel();
 
-        const auto shefrd = TerminalPage::ShefrdIntegrationEnabled(settings) ? Visibility::Visible : Visibility::Collapsed;
+        const auto shefrd = ::TerminalApp::ShefrdIntegrationEnabled(settings) ? Visibility::Visible : Visibility::Collapsed;
         _shefrdSeparator.Visibility(shefrd);
         _moveToShefrdMenuItem.Visibility(shefrd);
         _moveAllToShefrdMenuItem.Visibility(shefrd);

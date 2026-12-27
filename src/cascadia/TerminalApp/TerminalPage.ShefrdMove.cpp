@@ -15,6 +15,7 @@
 #include "TerminalPage.h"
 #include "ActivityCause.h"
 #include "PaneSessionCapture.h"
+#include "ShefrdIntegration.h"
 #include "Tab.h"
 #include "../../inc/ProcessCaptureImpl.h"
 #include "../../types/inc/utils.hpp"
@@ -285,13 +286,6 @@ namespace
 
 namespace winrt::TerminalApp::implementation
 {
-    bool TerminalPage::ShefrdIntegrationEnabled(const CascadiaSettings& settings)
-    {
-        const auto map = settings ? settings.GlobalSettings().Integrations() : nullptr;
-        const auto entry = map ? map.TryLookup(L"shefrd") : nullptr;
-        return entry && entry.Enabled();
-    }
-
     void TerminalPage::_HandleMoveTabToShefrd(const IInspectable& sender, const ActionEventArgs& args)
     {
         if (const auto tab{ _senderOrFocusedTab(sender) })
@@ -336,7 +330,7 @@ namespace winrt::TerminalApp::implementation
         const auto dispatcher = Dispatcher();
         const auto running = wil::scope_exit([this]() noexcept { _movingToShefrd = false; });
 
-        if (!ShefrdIntegrationEnabled(_settings))
+        if (!::TerminalApp::ShefrdIntegrationEnabled(_settings))
         {
             co_await _showShefrdMessage(RS_(L"ShefrdMove_TurnOn"));
             co_return;

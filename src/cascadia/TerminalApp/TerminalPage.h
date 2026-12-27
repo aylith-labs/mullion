@@ -214,7 +214,6 @@ namespace winrt::TerminalApp::implementation
         // the expensive part off to a background thread, the second cannot
         // because it runs once the message pump has already stopped.
         safe_void_coroutine RefreshResumeCommands();
-        static bool ShefrdIntegrationEnabled(const Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
         void CaptureResumeCommandsNow(uint32_t timeoutMs);
 
         // The control pipe. See TerminalPage.ControlPipe.cpp; UI thread only.
