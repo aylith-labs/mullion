@@ -35,14 +35,14 @@ Licensed under the MIT license.
 #include <WexTestClass.h>
 #include "consoletaeftemplates.hpp"
 
-// tools\Run-FastTests.ps1 compiles a few of these files with cl alone, before
-// anything in the solution exists to generate a projection from.
-#ifndef FAST_TESTS
 #include <winrt/Windows.ApplicationModel.Resources.Core.h>
 #include <winrt/Windows.system.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 
+// tools\Run-FastTests.ps1 compiles a few of these files with cl alone, before
+// anything in the solution exists to generate a projection from.
+#ifndef FAST_TESTS
 #include <winrt/Microsoft.Terminal.Core.h>
 #include <winrt/Microsoft.Terminal.Control.h>
 #include <winrt/Microsoft.Terminal.TerminalConnection.h>
