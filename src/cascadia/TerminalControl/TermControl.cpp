@@ -6282,7 +6282,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 try
                 {
-                    auto body = winrt::Microsoft::Terminal::UI::Markdown::Builder::Convert(comment.Body(), L"");
+                    auto body = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(comment.Body(), L"", _currentHyperlinkPreview ? _currentHyperlinkPreview.IntegrationId() : winrt::hstring{});
                     Control::HyperlinkPreviewHelpers::AttachLinkTooltips(body, _hyperlinkPreviewProvider, _core->Settings(), true, 0);
                     body.MaxHeight(600);
                     body.IsTextSelectionEnabled(true);
@@ -6434,7 +6434,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 try
                 {
                     HyperlinkCardBodyMarkdown().Content(
-                        winrt::Microsoft::Terminal::UI::Markdown::Builder::Convert(tab.Body(), L""));
+                        winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(tab.Body(), L"", _currentHyperlinkPreview ? _currentHyperlinkPreview.IntegrationId() : winrt::hstring{}));
                     if (const auto body = HyperlinkCardBodyMarkdown().Content().try_as<FrameworkElement>())
                         Control::HyperlinkPreviewHelpers::AttachLinkTooltips(body, _hyperlinkPreviewProvider, _core->Settings(), true, 0);
                     rendered = true;

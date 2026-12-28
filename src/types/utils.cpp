@@ -1495,14 +1495,410 @@ catch (...)
     return FileHostKind::Remote;
 }
 
+// Whether a part of the path is "..", also with the dots and spaces after it that
+// some layers of Windows drop.
+static bool _hasParentPart(std::wstring_view path) noexcept
+{
+    while (!path.empty())
+    {
+        const auto part = path.substr(0, path.find_first_of(LR"(\/)"));
+        if (part.starts_with(L"..") && part.find_first_not_of(L". ") == std::wstring_view::npos)
+        {
+            return true;
+        }
+        path.remove_prefix(std::min(part.size() + 1, path.size()));
+    }
+    return false;
+}
+
+// Whether opening the path could connect to another machine. The text alone does not
+// say: Windows reads "//?/C:/../UNC/server/share" as a file on "server", and a relative
+// path as one in the working directory, wherever that is. So what Windows makes of the
+// path is what gets judged, and whatever cannot be judged counts as remote.
 bool Utils::IsRemoteUncPath(std::wstring_view path) noexcept
 try
 {
-    return Lintel::IsRemoteUncPath(path, _localHostNames());
+    if (path.empty())
+    {
+        return false;
+    }
+    // Everything that opens a path stops at a null, so the rest would go unseen.
+    if (path.find(L'\0') != std::wstring_view::npos)
+    {
+        return true;
+    }
+
+    const auto separator = [](const wchar_t ch) { return ch == L'\\' || ch == L'/'; };
+    const auto unc = [&](const std::wstring_view text) { return text.size() >= 2 && separator(text[0]) && separator(text[1]); };
+
+    // \??\ is the kernel's own spelling of \\?\, and is opened without being resolved first.
+    if (path.size() >= 4 && separator(path[0]) && path[1] == L'?' && path[2] == L'?' && separator(path[3]))
+    {
+        return true;
+    }
+    // \\?\ and \\.\ have no business with "..".
+    if (unc(path) && path.size() >= 3 && (path[2] == L'?' || path[2] == L'.') && _hasParentPart(path))
+    {
+        return true;
+    }
+
+    const auto names = _localHostNames();
+    if (Lintel::IsRemoteUncPath(path, names))
+    {
+        return true;
+    }
+
+    const std::wstring input{ path };
+    std::wstring full(MAX_PATH, L'\0');
+    auto length = GetFullPathNameW(input.c_str(), gsl::narrow<DWORD>(full.size()), full.data(), nullptr);
+    if (length >= full.size())
+    {
+        full.resize(length);
+        length = GetFullPathNameW(input.c_str(), gsl::narrow<DWORD>(full.size()), full.data(), nullptr);
+    }
+    if (length == 0 || length >= full.size())
+    {
+        return true;
+    }
+    full.resize(length);
+    // Windows leaves "\\server\.." as it is, since a share cannot be left.
+    return (unc(full) && _hasParentPart(full)) || Lintel::IsRemoteUncPath(full, names);
 }
 catch (...)
 {
     return true;
+}
+
+namespace
+{
+    enum class PathPart
+    {
+        Plain,
+        Link,
+        Missing,
+        Unreadable
+    };
+
+    struct LinkText
+    {
+        std::wstring target;
+        bool relative = false;
+    };
+
+    // What is at this path itself. A link is opened as what it is, and not followed.
+    PathPart _readPart(const std::wstring& path, LinkText& link)
+    {
+        // Longer than MAX_PATH only works with the prefix.
+        const auto opened = path.starts_with(LR"(\\?\)") ? path :
+                            path.starts_with(LR"(\\)")   ? LR"(\\?\UNC\)" + path.substr(2) :
+                                                          LR"(\\?\)" + path;
+        const wil::unique_hfile file{ CreateFileW(opened.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr) };
+        if (!file)
+        {
+            const auto error = GetLastError();
+            // No file can have a name that is not valid, such as "a?b".
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_INVALID_NAME)
+            {
+                return PathPart::Missing;
+            }
+            // The folder above still answers for a file that is locked, such as pagefile.sys.
+            WIN32_FIND_DATAW found{};
+            const wil::unique_hfind search{ FindFirstFileW(opened.c_str(), &found) };
+            return search && WI_IsFlagClear(found.dwFileAttributes, FILE_ATTRIBUTE_REPARSE_POINT) ? PathPart::Plain : PathPart::Unreadable;
+        }
+
+        FILE_ATTRIBUTE_TAG_INFO info{};
+        if (!GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &info, sizeof(info)))
+        {
+            // A volume that knows no links.
+            return PathPart::Plain;
+        }
+        const auto symlink = info.ReparseTag == IO_REPARSE_TAG_SYMLINK;
+        if (WI_IsFlagClear(info.FileAttributes, FILE_ATTRIBUTE_REPARSE_POINT) || (!symlink && info.ReparseTag != IO_REPARSE_TAG_MOUNT_POINT))
+        {
+            // Other tags mark files that are kept elsewhere or packed, not links to follow.
+            return PathPart::Plain;
+        }
+
+        // REPARSE_DATA_BUFFER, which only the driver headers have: a tag and two lengths,
+        // the offset and length of the name to follow and of the one to show, for a
+        // symbolic link its flags, and then the names.
+        alignas(ULONG) BYTE buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE];
+        DWORD size = 0;
+        if (!DeviceIoControl(file.get(), FSCTL_GET_REPARSE_POINT, nullptr, 0, buffer, sizeof(buffer), &size, nullptr))
+        {
+            return PathPart::Unreadable;
+        }
+        const size_t names = symlink ? 20 : 16;
+        if (size < names)
+        {
+            return PathPart::Unreadable;
+        }
+        USHORT offset;
+        USHORT length;
+        memcpy(&offset, &buffer[8], sizeof(offset));
+        memcpy(&length, &buffer[10], sizeof(length));
+        if (names + offset + length > size || length == 0)
+        {
+            return PathPart::Unreadable;
+        }
+        if (symlink)
+        {
+            ULONG flags;
+            memcpy(&flags, &buffer[16], sizeof(flags));
+            link.relative = WI_IsFlagSet(flags, 1ul); // SYMLINK_FLAG_RELATIVE
+        }
+        link.target.resize(length / sizeof(wchar_t));
+        memcpy(link.target.data(), &buffer[names + offset], link.target.size() * sizeof(wchar_t));
+        return PathPart::Link;
+    }
+
+    std::wstring _fullPath(const std::wstring& path)
+    {
+        std::wstring full(MAX_PATH, L'\0');
+        for (;;)
+        {
+            const auto length = GetFullPathNameW(path.c_str(), gsl::narrow<DWORD>(full.size()), full.data(), nullptr);
+            THROW_LAST_ERROR_IF(length == 0);
+            const auto fits = length < full.size();
+            full.resize(length);
+            if (fits)
+            {
+                return full;
+            }
+        }
+    }
+
+    // Where a relative link leads: from `folder`, which ends in a separator, and never
+    // above `root`. The names stay as they are. GetFullPathNameW would drop a dot at the end
+    // of one, while Windows looks for the name with the dot.
+    std::wstring _followRelative(std::wstring folder, const size_t root, std::wstring_view target)
+    {
+        while (!target.empty())
+        {
+            const auto part = target.substr(0, target.find(L'\\'));
+            if (part == L"..")
+            {
+                if (folder.size() > root + 1)
+                {
+                    folder.resize(folder.rfind(L'\\', folder.size() - 2) + 1);
+                }
+            }
+            else if (!part.empty() && part != L".")
+            {
+                folder.append(part).push_back(L'\\');
+            }
+            target.remove_prefix(std::min(part.size() + 1, target.size()));
+        }
+        return folder;
+    }
+}
+
+bool Utils::LeadsToRemotePath(std::wstring_view path) noexcept
+try
+{
+    // A folder that a disk is mounted in leads to its volume, which is on this machine.
+    static constexpr std::wstring_view volume{ LR"(\\?\Volume{)" };
+    static constexpr std::wstring_view kernelPrefix{ LR"(\??\)" };
+    static constexpr std::wstring_view literal{ LR"(\\?\)" };
+
+    if (path.empty() || IsRemoteUncPath(path))
+    {
+        return !path.empty();
+    }
+
+    // From here on every name is read as it is written, which is what Windows does behind a
+    // link. A literal path that means something else once it is resolved, such as one with
+    // a dot at the end of a name, would be read as one file and may be opened as another.
+    auto text = _fullPath(std::wstring{ path });
+    if (path.starts_with(literal) && text != path)
+    {
+        return true;
+    }
+    // Windows gives up after 63 links.
+    for (auto followed = 0; followed < 64; ++followed)
+    {
+        size_t root; // the end of "C:\", "\\server\share\" or the volume's name
+        if (til::starts_with_insensitive_ascii(text, volume))
+        {
+            root = text.find(L'\\', volume.size());
+        }
+        else
+        {
+            if (IsRemoteUncPath(text))
+            {
+                return true;
+            }
+            if (text.starts_with(literal))
+            {
+                text = til::starts_with_insensitive_ascii(text, LR"(\\?\UNC\)") ? LR"(\\)" + text.substr(8) : text.substr(4);
+            }
+            if (text.starts_with(LR"(\\)"))
+            {
+                const auto server = text.find(L'\\', 2);
+                if (ClassifyFileHost(std::wstring_view{ text }.substr(2, server == std::wstring::npos ? server : server - 2)) == FileHostKind::Wsl)
+                {
+                    // The distribution follows its own links, and knows no shares.
+                    return false;
+                }
+                root = server == std::wstring::npos ? server : text.find(L'\\', server + 1);
+            }
+            else
+            {
+                root = text.find(L'\\');
+                // The user connected this drive. Asking it would wait for a server that is off.
+                if (root != std::wstring::npos && GetDriveTypeW(text.substr(0, root + 1).c_str()) == DRIVE_REMOTE)
+                {
+                    return false;
+                }
+            }
+        }
+        if (root == std::wstring::npos)
+        {
+            return false;
+        }
+
+        auto next = std::wstring{};
+        for (auto at = root + 1; at < text.size();)
+        {
+            const auto end = std::min(text.find(L'\\', at), text.size());
+            LinkText link;
+            // "docs:$I30" and "docs::$INDEX_ALLOCATION" are other names for the folder "docs",
+            // and lead where it leads. Asked about as they are, they do not exist.
+            const auto part = _readPart(text.substr(0, std::min(text.find(L':', at), end)), link);
+            if (part == PathPart::Missing)
+            {
+                return false;
+            }
+            if (part == PathPart::Unreadable)
+            {
+                return true;
+            }
+            if (part == PathPart::Plain)
+            {
+                at = end + 1;
+                continue;
+            }
+
+            if (link.relative)
+            {
+                // A disk has no names with a "/" in them. Reading it as "\" can only refuse more.
+                std::replace(link.target.begin(), link.target.end(), L'/', L'\\');
+                if (link.target.starts_with(LR"(\\)"))
+                {
+                    return true;
+                }
+                // Either from where the link is, or from the top of its disk.
+                next = _followRelative(text.substr(0, link.target.starts_with(L'\\') ? root + 1 : at), root, link.target);
+            }
+            else
+            {
+                // On the network "/" is a letter of the server's name, so what looks like
+                // "wsl.localhost" may be the start of another one.
+                if (!link.target.starts_with(kernelPrefix) || link.target.find(L'/') != std::wstring::npos)
+                {
+                    return true;
+                }
+                next = std::wstring{ literal } + link.target.substr(kernelPrefix.size());
+            }
+            // The rest of the path starts with a separator of its own.
+            if (next.ends_with(L'\\'))
+            {
+                next.pop_back();
+            }
+            next.append(end < text.size() ? std::wstring_view{ text }.substr(end) : std::wstring_view{ LR"(\)" });
+            break;
+        }
+        if (next.empty())
+        {
+            return false;
+        }
+        text = std::move(next);
+    }
+    return true;
+}
+catch (...)
+{
+    return true;
+}
+
+Utils::LocalPathState Utils::FindLocalPath(std::wstring_view path) noexcept
+try
+{
+    if (IsRemoteUncPath(path))
+    {
+        return LocalPathState::Remote;
+    }
+    std::error_code error;
+    return std::filesystem::exists(std::filesystem::path{ path }, error) ? LocalPathState::Present : LocalPathState::Missing;
+}
+catch (...)
+{
+    return LocalPathState::Missing;
+}
+
+// "\\server\share" of a plain UNC path in lower case, or nothing.
+static std::wstring _shareOf(std::wstring_view path)
+{
+    static constexpr std::wstring_view separators{ LR"(\/)" };
+    const auto separator = [](const wchar_t ch) { return ch == L'\\' || ch == L'/'; };
+    if (path.size() < 3 || !separator(path[0]) || !separator(path[1]) || separator(path[2]) || path[2] == L'?' || path[2] == L'.')
+    {
+        return {};
+    }
+    const auto server = path.find_first_of(separators, 2);
+    if (server == std::wstring_view::npos || server + 1 >= path.size() || separator(path[server + 1]))
+    {
+        return {};
+    }
+    std::wstring share{ path.substr(0, path.find_first_of(separators, server + 1)) };
+    std::transform(share.begin(), share.end(), share.begin(), [](const wchar_t ch) { return ch == L'/' ? L'\\' : til::tolower_ascii(ch); });
+    return share;
+}
+
+bool Utils::MayReportDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept
+try
+{
+    if (!IsRemoteUncPath(directory))
+    {
+        return true;
+    }
+    // A share the user started the pane on is one they chose, so moving around in it is
+    // no news to that server.
+    const auto share = _shareOf(directory);
+    return !share.empty() && !_hasParentPart(directory) && share == _shareOf(startingDirectory);
+}
+catch (...)
+{
+    return false;
+}
+
+bool Utils::MayOpenReportedDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept
+try
+{
+    if (IsRemoteUncPath(directory))
+    {
+        return MayReportDirectory(directory, startingDirectory);
+    }
+    if (!LeadsToRemotePath(directory))
+    {
+        return true;
+    }
+    if (startingDirectory.empty() || IsRemoteUncPath(startingDirectory) || !LeadsToRemotePath(startingDirectory))
+    {
+        return false;
+    }
+    const auto full = _fullPath(std::wstring{ directory });
+    auto start = _fullPath(std::wstring{ startingDirectory });
+    while (start.ends_with(L'\\'))
+    {
+        start.pop_back();
+    }
+    return til::starts_with_insensitive_ascii(full, start) && (full.size() == start.size() || full[start.size()] == L'\\');
+}
+catch (...)
+{
+    return false;
 }
 
 std::wstring Utils::RemoteFileUri(std::wstring_view host, std::wstring_view posixPath)

@@ -33,6 +33,7 @@
     </ClInclude>
     <ClInclude Include="MarkdownToXaml.h" />
     <ClInclude Include="MarkdownPresentation.h" />
+    <ClInclude Include="DocumentPictures.h" />
     <ClInclude Include="Frontmatter.h" />
     <ClInclude Include="SyntaxHighlight.h" />
     <ClInclude Include="MarkdownBlocks.h" />
@@ -86,6 +87,11 @@
       <Project>{6515f03f-e56d-4db4-b23d-ac4fb80db36f}</Project>
     </ProjectReference>
   </ItemGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>%(AdditionalDependencies);user32.lib;shell32.lib</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
   <Import Project="$(OpenConsoleDir)src\cppwinrt.build.post.props" />
   <!-- This -must- go after cppwinrt.build.post.props because that includes many VS-provided props including appcontainer.common.props, which stomps on what cppwinrt.targets did. -->
   <Import Project="$(OpenConsoleDir)src\common.nugetversions.targets" />

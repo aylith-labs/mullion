@@ -3,8 +3,12 @@
 
 #include "pch.h"
 #include "CodeBlock.h"
+#include "DocumentPictures.h"
 #include "MarkdownToXaml.h"
 #include "MarkdownBlocks.h"
+#include "../inc/PictureSize.h"
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 
 #include <cmark.h>
@@ -85,9 +89,9 @@ typedef wil::unique_any<cmark_iter*, decltype(&cmark_iter_free), cmark_iter_free
 //   to be appropriately resolved.
 // Return Value:
 // - a RichTextBlock with the rendered markdown in it.
-WUX::Controls::RichTextBlock MarkdownToXaml::Convert(std::string_view markdownText, const winrt::hstring& baseUrl, size_t depth)
+WUX::Controls::RichTextBlock MarkdownToXaml::Convert(std::string_view markdownText, const winrt::hstring& baseUrl, const winrt::hstring& service, size_t depth)
 {
-    MarkdownToXaml data{ baseUrl };
+    MarkdownToXaml data{ baseUrl, service };
     if (depth > 8)
     {
         data._NewRun().Text(winrt::to_hstring(markdownText));
@@ -114,7 +118,7 @@ WUX::Controls::RichTextBlock MarkdownToXaml::Convert(std::string_view markdownTe
                 {
                     auto text = col < block.rows[row].size() ? block.rows[row][col] : std::string{};
                     for (size_t pos = 0; (pos = text.find("<br>", pos)) != text.npos; pos += 3) text.replace(pos, 4, "  \n");
-                    auto body = Convert(text, baseUrl, depth + 1);
+                    auto body = Convert(text, baseUrl, service, depth + 1);
                     body.TextWrapping(WUX::TextWrapping::Wrap);
                     if (!row) body.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
                     WUX::Controls::Border cell;
@@ -153,7 +157,7 @@ WUX::Controls::RichTextBlock MarkdownToXaml::Convert(std::string_view markdownTe
             icon.FontSize(18);
             WUX::Automation::AutomationProperties::SetName(icon, winrt::to_hstring(block.tone));
             grid.Children().Append(icon);
-            const auto body = Convert(block.text, baseUrl, depth + 1);
+            const auto body = Convert(block.text, baseUrl, service, depth + 1);
             WUX::Controls::Grid::SetColumn(body, 1);
             grid.Children().Append(body);
             WUX::Controls::Border card;
@@ -255,6 +259,117 @@ void MarkdownToXaml::_AppendRule(double thickness, double topGap, double bottomG
     _EndParagraph();
 }
 
+static winrt::hstring notLoaded(const winrt::hstring& host)
+{
+    return host.empty() ? winrt::hstring{ L"[Picture not loaded] " } : winrt::hstring{ L"[Picture from " + host + L" not loaded] " };
+}
+
+// A stranger may have made the picture, and XAML would decode it whatever its size. So it
+// is measured before it is shown.
+static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, winrt::Windows::Foundation::Uri uri)
+{
+    namespace Streams = winrt::Windows::Storage::Streams;
+    const auto weakImage = winrt::make_weak(image);
+    const auto dispatcher = image.Dispatcher();
+    // The last reference to a control has to go on its own thread.
+    image = nullptr;
+
+    try
+    {
+        co_await winrt::resume_background();
+        const auto stream = co_await Streams::RandomAccessStreamReference::CreateFromUri(uri).OpenReadAsync();
+        const Streams::InMemoryRandomAccessStream copy;
+        std::vector<uint8_t> bytes;
+        while (true)
+        {
+            const auto part = co_await stream.ReadAsync(Streams::Buffer{ 64 * 1024 }, 64 * 1024, Streams::InputStreamOptions::Partial);
+            if (part.Length() == 0)
+            {
+                break;
+            }
+            bytes.insert(bytes.end(), part.data(), part.data() + part.Length());
+            THROW_HR_IF(E_BOUNDS, bytes.size() > DocumentPictures::MaxServiceBytes);
+            co_await copy.WriteAsync(part);
+        }
+        const auto size = ::Microsoft::Terminal::PictureSize::Read(std::span<const uint8_t>{ bytes });
+        const auto pixels = static_cast<uint64_t>(size.width) * size.height;
+        THROW_HR_IF(E_INVALIDARG, pixels == 0 || pixels > DocumentPictures::MaxServicePixels || size.format == ::Microsoft::Terminal::PictureSize::Format::Mp4);
+        copy.Seek(0);
+
+        co_await winrt::resume_foreground(dispatcher);
+        if (const auto target = weakImage.get())
+        {
+            WUX::Media::Imaging::BitmapImage bitmap;
+            bitmap.DecodePixelWidth(static_cast<int32_t>(std::min(size.width, 1280u)));
+            target.Source(bitmap);
+            co_await bitmap.SetSourceAsync(copy);
+        }
+        co_return;
+    }
+    catch (...)
+    {
+        // Gone, private, or not a picture. Its panel says so.
+    }
+
+    co_await winrt::resume_foreground(dispatcher);
+    if (const auto target = weakImage.get())
+    {
+        // By way of the image: a weak reference holds only for an element with a handler,
+        // and the panel has none.
+        if (const auto panel = target.Parent().try_as<WUX::Controls::Panel>())
+        {
+            WUX::Controls::TextBlock text;
+            text.Text(notLoaded(uri.Host()));
+            panel.Children().Clear();
+            panel.Children().Append(text);
+        }
+    }
+}
+
+void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
+{
+    const auto uri = _baseUri.empty() ? winrt::Windows::Foundation::Uri{ url } : winrt::Windows::Foundation::Uri{ _baseUri, url };
+    const auto address = uri.AbsoluteUri();
+    const auto file = DocumentPictures::LocalFile(address);
+    if (file.empty() && !DocumentPictures::KeptByService(_service, address))
+    {
+        // The description comes after this as text of its own.
+        _NewRun().Text(notLoaded(uri.Host()));
+        return;
+    }
+
+    WUX::Controls::Image image{};
+    WUX::Documents::InlineUIContainer place{};
+    if (!file.empty())
+    {
+        place.Child(image);
+        WUX::Media::Imaging::BitmapImage bitmap;
+        bitmap.UriSource(winrt::Windows::Foundation::Uri{ ::Microsoft::Console::Utils::FilePathToUri(file) });
+        image.Source(bitmap);
+    }
+    else
+    {
+        const auto resize = [root = winrt::make_weak(_root), child = winrt::make_weak(image), indent = _indent] {
+            try
+            {
+                const auto owner = root.get();
+                const auto content = child.get();
+                if (owner && content && owner.ActualWidth() > 0)
+                    content.MaxWidth(std::max(1.0, owner.ActualWidth() - IndentWidth * indent));
+            }
+            CATCH_LOG();
+        };
+        _root.SizeChanged([resize](auto&&, auto&&) { resize(); });
+        image.Loaded([resize](auto&&, auto&&) { resize(); });
+        WUX::Controls::StackPanel panel;
+        panel.Children().Append(image);
+        place.Child(panel);
+        loadServicePicture(image, uri);
+    }
+    _CurrentParagraph().Inlines().Append(place);
+    _lastImage = image;
+}
+
 void MarkdownToXaml::_AppendBlock(const WUX::FrameworkElement& element)
 {
     _EndParagraph();
@@ -283,8 +398,9 @@ void MarkdownToXaml::_AppendBlock(const WUX::FrameworkElement& element)
     _EndParagraph();
 }
 
-MarkdownToXaml::MarkdownToXaml(const winrt::hstring& baseUrl) :
-    _baseUri{ baseUrl }
+MarkdownToXaml::MarkdownToXaml(const winrt::hstring& baseUrl, const winrt::hstring& service) :
+    _baseUri{ baseUrl },
+    _service{ service }
 {
     _root.ContextFlyout(winrt::Microsoft::Terminal::UI::TextMenuFlyout{});
     _root.IsTextSelectionEnabled(true);
@@ -679,28 +795,11 @@ void MarkdownToXaml::_RenderNode(cmark_node* node, cmark_event_type ev_type)
 
             try
             {
-                winrt::Windows::Foundation::Uri uri{ _baseUri, urlHstring };
-                // A preview renders on hover, so an image on another machine's share would be
-                // an SMB connection nobody asked for. Only this machine and WSL are loaded.
-                if (const auto host = uri.Host(); uri.SchemeName() == L"file" && !host.empty() && !til::equals_insensitive_ascii(host, L"wsl.localhost") && !til::equals_insensitive_ascii(host, L"wsl$"))
-                {
-                    break;
-                }
-
-                WUX::Media::Imaging::BitmapImage bitmapImage;
-                bitmapImage.UriSource(uri);
-
-                WUX::Controls::Image img{};
-                img.Source(bitmapImage);
-
-                WUX::Documents::InlineUIContainer imageBlock{};
-                imageBlock.Child(img);
-
-                _CurrentParagraph().Inlines().Append(imageBlock);
-                _lastImage = img;
+                _AppendPicture(urlHstring);
             }
             catch (...)
             {
+                _NewRun().Text(notLoaded({}));
             }
         }
         else
