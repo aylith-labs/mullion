@@ -38,9 +38,10 @@ jobs:
     uses: ./.github/workflows/fast-tests.yml
 
   build:
-    # Windows Server 2025 on Blacksmith (4 vCPU, 14 GB RAM) — benchmarking
-    # speed and cost against GitHub-hosted windows-latest in aylith-infra.
-    runs-on: blacksmith-4vcpu-windows-2025
+    # Windows Server 2025, which carries Visual Studio Enterprise 2026 18.9,
+    # MSVC 14.51 and Windows SDK 10.0.26100. This repo requires VS >= 18.6 and
+    # that SDK; VS 2022 cannot build it at all, so the older images are no use.
+    runs-on: windows-latest
     timeout-minutes: 180
     env:
       VCPKG_DEFAULT_BINARY_CACHE: C:\vcpkg-archives
