@@ -560,6 +560,15 @@ namespace Microsoft::Terminal::WebLinks
                  (bytes[0] == 0x3f && bytes[1] == 0xff && bytes[2] < 0x10));
     }
 
+    // A yes to "example.com" is one to "www.example.com", where it often leads.
+    inline bool SameSite(std::wstring_view a, std::wstring_view b)
+    {
+        constexpr std::wstring_view www{ L"www." };
+        a.remove_prefix(a.starts_with(www) ? www.size() : 0);
+        b.remove_prefix(b.starts_with(www) ? www.size() : 0);
+        return a == b;
+    }
+
     // Web servers do not listen on these, and other things do.
     inline bool PortAllowed(const uint16_t port)
     {

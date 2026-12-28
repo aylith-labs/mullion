@@ -47,6 +47,11 @@ namespace winrt::TerminalApp::implementation
             std::string ContentType;
             uint64_t Length{ 0 };
             bool Local{ false };
+            // For NotAsked, when the address led to Final and nobody said yes to that:
+            // the hosts somebody did say yes to on the way, and whether the first was on
+            // the user's own network.
+            std::vector<std::wstring> Agreed;
+            bool AgreedNetwork{ false };
             bool ImagesPending{ false };
             IBuffer Icon{ nullptr };
             IBuffer Picture{ nullptr };
@@ -188,7 +193,8 @@ namespace winrt::TerminalApp::implementation
 
             Control::HyperlinkPreviewWebPage web;
             web.State(state);
-            web.Host(address ? hstring{ address->host } : hstring{});
+            const auto& at = page && state == HyperlinkWebState::NotAsked ? std::optional{ page->Final } : address;
+            web.Host(at ? hstring{ at->host } : hstring{});
             web.IsLocal(state == HyperlinkWebState::OnYourNetwork || (page && page->Local));
             web.CanAllowSite(!web.IsLocal() && (state == HyperlinkWebState::NotAsked || state == HyperlinkWebState::NoAnswer));
             preview.WebPage(web);
@@ -234,11 +240,18 @@ namespace winrt::TerminalApp::implementation
             return preview;
         }
 
-        // Blocks for up to five seconds.
-        WebPagePtr FetchPage(const Web::Address& address, const bool allowNetwork)
+        // Blocks for up to five seconds. Without `agreed` it goes wherever the address leads.
+        WebPagePtr FetchPage(const Web::Address& address, const bool allowNetwork, const std::optional<std::vector<std::wstring>>& agreed)
         {
             const Web::Limits limits;
-            auto reply = Web::Get(address, Web::Want::Page, allowNetwork, std::chrono::steady_clock::now() + limits.total, limits.page, limits);
+            std::function<bool(const Web::Address&)> mayAsk;
+            if (agreed)
+            {
+                mayAsk = [&agreed](const Web::Address& next) {
+                    return std::any_of(agreed->begin(), agreed->end(), [&](const auto& host) { return Web::SameSite(host, next.host); });
+                };
+            }
+            auto reply = Web::Get(address, Web::Want::Page, allowNetwork, std::chrono::steady_clock::now() + limits.total, limits.page, limits, mayAsk);
             const auto page = std::make_shared<WebPage>();
             page->Local = allowNetwork;
             page->Asked = address;
@@ -248,6 +261,12 @@ namespace winrt::TerminalApp::implementation
             case Web::Outcome::OnNetwork:
                 page->State = HyperlinkWebState::OnYourNetwork;
                 page->Local = true;
+                return page;
+            case Web::Outcome::NotAsked:
+                page->State = HyperlinkWebState::NotAsked;
+                page->Local = false;
+                page->Agreed = *agreed;
+                page->AgreedNetwork = allowNetwork;
                 return page;
             case Web::Outcome::Refused:
                 page->State = HyperlinkWebState::NoDetails;
@@ -380,7 +399,9 @@ namespace winrt::TerminalApp::implementation
         {
             return Show(uri, address, HyperlinkWebState::NoDetails, nullptr);
         }
-        if (const auto page = Pages().Find(address->Text()))
+        const auto always = _webDetails == Model::HyperlinkWebDetails::Always;
+        // Where it led may have been allowed since.
+        if (const auto page = Pages().Find(address->Text()); page && (page->State != HyperlinkWebState::NotAsked || !(always || IsWebSiteAllowed(hstring{ page->Final.host }))))
         {
             return Show(uri, address, page->State, page);
         }
@@ -388,7 +409,7 @@ namespace winrt::TerminalApp::implementation
         {
             return Show(uri, address, HyperlinkWebState::OnYourNetwork, nullptr);
         }
-        const auto may = _webDetails == Model::HyperlinkWebDetails::Always || IsWebSiteAllowed(hstring{ address->host });
+        const auto may = always || IsWebSiteAllowed(hstring{ address->host });
         return Show(uri, address, may ? HyperlinkWebState::Loading : HyperlinkWebState::NotAsked, nullptr);
     }
 
@@ -412,11 +433,30 @@ namespace winrt::TerminalApp::implementation
         {
             co_return now;
         }
+        // The card asked about the place the address led to, not about the address.
+        const auto ledAway = state == HyperlinkWebState::NotAsked ? Pages().Find(address->Text()) : nullptr;
         // Saying yes to the user's own network takes a card that said it is that.
-        const auto allowNetwork = clicked && state == HyperlinkWebState::OnYourNetwork;
-        if (allow == Control::HyperlinkWebAllow::Site && !allowNetwork)
+        const auto allowNetwork = clicked && (state == HyperlinkWebState::OnYourNetwork || (ledAway && ledAway->AgreedNetwork));
+        if (allow == Control::HyperlinkWebAllow::Site && state != HyperlinkWebState::OnYourNetwork)
         {
-            SetWebSiteAllowed(hstring{ address->host }, true);
+            SetWebSiteAllowed(ledAway ? hstring{ ledAway->Final.host } : hstring{ address->host }, true);
+        }
+        std::optional<std::vector<std::wstring>> agreed;
+        if (_webDetails != Model::HyperlinkWebDetails::Always)
+        {
+            agreed.emplace(ledAway ? ledAway->Agreed : std::vector<std::wstring>{});
+            agreed->push_back(address->host);
+            if (ledAway)
+            {
+                agreed->push_back(ledAway->Final.host);
+            }
+            if (const auto sites = _globals ? _globals.HyperlinkWebDetailsSites() : nullptr)
+            {
+                for (const auto& site : sites)
+                {
+                    agreed->push_back(Web::details::LowerText(site));
+                }
+            }
         }
 
         if (clicked)
@@ -447,7 +487,7 @@ namespace winrt::TerminalApp::implementation
         WebPagePtr page;
         try
         {
-            page = FetchPage(*address, allowNetwork);
+            page = FetchPage(*address, allowNetwork, agreed);
         }
         catch (...)
         {

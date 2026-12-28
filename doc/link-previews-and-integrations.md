@@ -1059,6 +1059,10 @@ A program can print any address, and pointing at it is enough to fetch it, so:
   random part. A short code in an unusual place looks like any other address, and is fetched.
 - An address on your own network always asks. That is checked again after the name is looked up
   and after every redirect, and the request goes to the address that was checked.
+- With `ask`, a yes is for one site. When that leads to another one, the card asks about the
+  other. The page's picture and icon come from wherever the page says.
+- With `always`, a site learns that somebody pointed at a link to it: when, from which internet
+  address, and which link it was.
 - The page's picture and icon may have such an address, since the page supplied it. They follow every
   other rule here, and come from your own network only when the page is in that same place.
 - Nothing that says who you are is sent: no cookies, no sign-in, no referrer. Proxies are not used.

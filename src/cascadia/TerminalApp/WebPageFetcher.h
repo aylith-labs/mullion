@@ -24,9 +24,13 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <winhttp.h>
+#include <iphlpapi.h>
+#include <netioapi.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstring>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,6 +38,7 @@
 #include "../inc/WebAddress.h"
 #include "../inc/WebPageHead.h"
 
+#pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "normaliz.lib")
@@ -58,6 +63,7 @@ namespace Microsoft::Terminal::WebLinks
     {
         Answered, // any status; see Reply::status
         OnNetwork, // the name leads to the user's own network, and nothing was sent
+        NotAsked, // a redirect leads to Reply::address, which nobody said yes to
         Refused, // a rule here stopped it on the way
         NoAnswer
     };
@@ -88,6 +94,34 @@ namespace Microsoft::Terminal::WebLinks
         {
             const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
             return left > 0 ? static_cast<DWORD>(left) : 0;
+        }
+
+        // Whether a route goes straight to the machine and not by way of a router. A VPN
+        // may say that of large parts of the internet, and those are not next door.
+        inline bool NextDoor(const MIB_IPFORWARD_ROW2& route)
+        {
+            const auto v6 = route.NextHop.si_family == AF_INET6;
+            const auto direct = v6 ? IN6_IS_ADDR_UNSPECIFIED(&route.NextHop.Ipv6.sin6_addr) != 0 : route.NextHop.Ipv4.sin_addr.s_addr == 0;
+            return direct && route.DestinationPrefix.PrefixLength >= (v6 ? 48 : 16);
+        }
+
+        // This machine, or one on the same network. With IPv6 those have addresses that
+        // look like any other on the internet.
+        inline bool IsNeighbour(const sockaddr* address)
+        {
+            SOCKADDR_INET to{};
+            if (address->sa_family == AF_INET6)
+            {
+                std::memcpy(&to.Ipv6, address, sizeof(to.Ipv6));
+            }
+            else
+            {
+                std::memcpy(&to.Ipv4, address, sizeof(to.Ipv4));
+            }
+            MIB_IPFORWARD_ROW2 route{};
+            SOCKADDR_INET from{};
+            // Without a route there is nobody to reach.
+            return GetBestRoute2(nullptr, 0, nullptr, &to, 0, &route, &from) == NO_ERROR && NextDoor(route);
         }
 
         struct Endpoint
@@ -143,7 +177,7 @@ namespace Microsoft::Terminal::WebLinks
                         const auto& address = reinterpret_cast<const sockaddr_in*>(item->ai_addr)->sin_addr;
                         if (InetNtopW(AF_INET, &address, text, ARRAYSIZE(text)))
                         {
-                            found.push_back({ text, IsPublic({ reinterpret_cast<const uint8_t*>(&address), 4 }), false });
+                            found.push_back({ text, IsPublic({ reinterpret_cast<const uint8_t*>(&address), 4 }) && !IsNeighbour(item->ai_addr), false });
                         }
                     }
                     else if (item->ai_family == AF_INET6)
@@ -151,7 +185,7 @@ namespace Microsoft::Terminal::WebLinks
                         const auto& address = reinterpret_cast<const sockaddr_in6*>(item->ai_addr)->sin6_addr;
                         if (InetNtopW(AF_INET6, &address, text, ARRAYSIZE(text)))
                         {
-                            found.push_back({ text, IsPublic({ reinterpret_cast<const uint8_t*>(&address), 16 }), true });
+                            found.push_back({ text, IsPublic({ reinterpret_cast<const uint8_t*>(&address), 16 }) && !IsNeighbour(item->ai_addr), true });
                         }
                     }
                 }
@@ -438,8 +472,9 @@ namespace Microsoft::Terminal::WebLinks
     // user is goes with it.
     //
     // `allowNetwork` is for the host of `address` alone. A redirect to another place
-    // on the user's network is never followed, whoever asked.
-    inline Reply Get(Address address, const Want want, const bool allowNetwork, const std::chrono::steady_clock::time_point deadline, const size_t limit, const Limits& limits = {})
+    // on the user's network is never followed, whoever asked. `mayAsk` decides about
+    // every other place a redirect leads to, and without it they are all followed.
+    inline Reply Get(Address address, const Want want, const bool allowNetwork, const std::chrono::steady_clock::time_point deadline, const size_t limit, const Limits& limits = {}, const std::function<bool(const Address&)>& mayAsk = {})
     {
         using namespace details;
         Reply reply;
@@ -465,6 +500,12 @@ namespace Microsoft::Terminal::WebLinks
             if (!allowed && IsLocalName(address.host))
             {
                 reply.outcome = first ? Outcome::OnNetwork : Outcome::Refused;
+                return reply;
+            }
+            // Before the name is looked up, which tells somebody too.
+            if (!first && mayAsk && !mayAsk(address))
+            {
+                reply.outcome = Outcome::NotAsked;
                 return reply;
             }
 

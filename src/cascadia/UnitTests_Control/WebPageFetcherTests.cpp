@@ -31,6 +31,8 @@ namespace ControlUnitTests
         TEST_METHOD(CertificatesCauseNoRequests);
         TEST_METHOD(FollowsFewRedirects);
         TEST_METHOD(RedirectsObeyTheSameRules);
+        TEST_METHOD(RedirectsElsewhereAreAskedAbout);
+        TEST_METHOD(NeighboursAreNotPublic);
         TEST_METHOD(StopsReadingAfterTheHead);
         TEST_METHOD(StopsAtTheLimit);
         TEST_METHOD(StopsAtTheDeadline);
@@ -291,6 +293,60 @@ namespace ControlUnitTests
             VerifyOutcome(Outcome::Refused, Fetch(server.At(L"/")));
         }
         VERIFY_ARE_EQUAL(size_t{ 0 }, other.Seen().size());
+    }
+
+    void WebPageFetcherTests::RedirectsElsewhereAreAskedAbout()
+    {
+        // The name does not exist, so only being asked about it can stop this.
+        Server server{ [](const SOCKET client, const std::string&) {
+            Say(client, "HTTP/1.1 302 Found\r\nLocation: http://pages.example.invalid.example/x\r\nContent-Length: 0\r\n\r\n");
+        } };
+        std::vector<std::wstring> asked;
+        const auto reply = Get(server.At(L"/"), Want::Page, true, std::chrono::steady_clock::now() + 5s, 1024, {}, [&](const Address& next) {
+            asked.push_back(next.host);
+            return false;
+        });
+        VerifyOutcome(Outcome::NotAsked, reply);
+        VERIFY_ARE_EQUAL(std::wstring{ L"pages.example.invalid.example" }, reply.address.host);
+        VERIFY_ARE_EQUAL(size_t{ 1 }, asked.size());
+
+        VERIFY_IS_TRUE(SameSite(L"example.com", L"www.example.com"));
+        VERIFY_IS_TRUE(SameSite(L"www.example.com", L"example.com"));
+        VERIFY_IS_FALSE(SameSite(L"example.com", L"cdn.example.com"));
+        VERIFY_IS_FALSE(SameSite(L"example.com", L"wwwexample.com"));
+    }
+
+    void WebPageFetcherTests::NeighboursAreNotPublic()
+    {
+        const auto route = [](const bool v6, const uint8_t length, const bool router) {
+            MIB_IPFORWARD_ROW2 row{};
+            row.NextHop.si_family = v6 ? AF_INET6 : AF_INET;
+            row.DestinationPrefix.PrefixLength = length;
+            if (router && v6)
+            {
+                row.NextHop.Ipv6.sin6_addr.u.Byte[0] = 0xfe;
+            }
+            else if (router)
+            {
+                row.NextHop.Ipv4.sin_addr.s_addr = htonl(0xc0a80101);
+            }
+            return details::NextDoor(row);
+        };
+        VERIFY_IS_TRUE(route(true, 64, false));
+        VERIFY_IS_TRUE(route(true, 128, false)); // this machine
+        VERIFY_IS_TRUE(route(false, 24, false));
+        VERIFY_IS_FALSE(route(true, 0, true));
+        VERIFY_IS_FALSE(route(false, 0, true));
+        VERIFY_IS_FALSE(route(false, 24, true));
+        // A VPN that takes everything.
+        VERIFY_IS_FALSE(route(false, 0, false));
+        VERIFY_IS_FALSE(route(false, 1, false));
+        VERIFY_IS_FALSE(route(true, 3, false));
+
+        sockaddr_in self{};
+        self.sin_family = AF_INET;
+        self.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        VERIFY_IS_TRUE(details::IsNeighbour(reinterpret_cast<const sockaddr*>(&self)));
     }
 
     void WebPageFetcherTests::StopsReadingAfterTheHead()
