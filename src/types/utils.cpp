@@ -1780,10 +1780,10 @@ try
                 continue;
             }
 
-            // Windows follows no link with a "/" in it. Reading it as "\" can only refuse more.
-            std::replace(link.target.begin(), link.target.end(), L'/', L'\\');
             if (link.relative)
             {
+                // A disk has no names with a "/" in them. Reading it as "\" can only refuse more.
+                std::replace(link.target.begin(), link.target.end(), L'/', L'\\');
                 if (link.target.starts_with(LR"(\\)"))
                 {
                     return true;
@@ -1793,7 +1793,9 @@ try
             }
             else
             {
-                if (!link.target.starts_with(kernelPrefix))
+                // On the network "/" is a letter of the server's name, so what looks like
+                // "wsl.localhost" may be the start of another one.
+                if (!link.target.starts_with(kernelPrefix) || link.target.find(L'/') != std::wstring::npos)
                 {
                     return true;
                 }
