@@ -1754,7 +1754,10 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_OnCommandFinished(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args)
     {
         // Whatever ran here is gone, also when that can't be seen from outside, as in WSL.
-        winrt::get_self<TerminalPaneContent>(content)->Foreground = {};
+        auto& foreground = winrt::get_self<TerminalPaneContent>(content)->Foreground;
+        foreground.Agent = nullptr;
+        foreground.Process.reset();
+        foreground.NextLook = std::chrono::steady_clock::time_point{};
         _lookForAgents->Run();
 
         const auto profile{ content.GetProfile() };
