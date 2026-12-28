@@ -32,6 +32,7 @@ $TaefSources = @(
     "$Tests\MullionLinkTests.cpp"
     "$Tests\ShellIntegrationTests.cpp"
     "$Tests\ViModeTests.cpp"
+    "$Tests\FontRangesTests.cpp"
 )
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null

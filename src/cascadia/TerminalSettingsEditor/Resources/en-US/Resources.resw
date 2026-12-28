@@ -2177,6 +2177,94 @@
     <value>When enabled, the terminal draws custom glyphs for block element and box drawing characters instead of using the font.</value>
     <comment>A longer description of the "Profile_EnableBuiltinGlyphs" toggle. "glyphs", "block element" and "box drawing characters" are technical terms from the Unicode specification.</comment>
   </data>
+  <data name="Profile_StyleFonts.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Bold and italic fonts</value>
+    <comment>Name for a group of settings about the fonts of bold and italic text.</comment>
+  </data>
+  <data name="Profile_StyleFonts.Header" xml:space="preserve">
+    <value>Bold and italic fonts</value>
+    <comment>Header for a group of settings about the fonts of bold and italic text.</comment>
+  </data>
+  <data name="Profile_StyleFonts.Description" xml:space="preserve">
+    <value>Give bold and italic text a font or a weight of its own.</value>
+    <comment>A description for what the "bold and italic fonts" settings do.</comment>
+  </data>
+  <data name="Profile_BoldFont.Header" xml:space="preserve">
+    <value>Bold</value>
+    <comment>Header for the font and the weight of bold text.</comment>
+  </data>
+  <data name="Profile_BoldFont.Description" xml:space="preserve">
+    <value>Seen when "Intense text style" uses the bold font.</value>
+    <comment>A description for the font of bold text. "Intense text style" is the setting with the key "Appearance_IntenseTextStyle.Header".</comment>
+  </data>
+  <data name="Profile_ItalicFont.Header" xml:space="preserve">
+    <value>Italic</value>
+    <comment>Header for the font and the weight of italic text.</comment>
+  </data>
+  <data name="Profile_BoldItalicFont.Header" xml:space="preserve">
+    <value>Bold italic</value>
+    <comment>Header for the font and the weight of text that is both bold and italic.</comment>
+  </data>
+  <data name="Profile_BoldFontBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Font of bold text</value>
+    <comment>Name for a list of fonts to choose from.</comment>
+  </data>
+  <data name="Profile_BoldFontWeightBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Weight of bold text</value>
+    <comment>Name for a list of font weights (thin, normal, bold and so on) to choose from.</comment>
+  </data>
+  <data name="Profile_ItalicFontBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Font of italic text</value>
+    <comment>Name for a list of fonts to choose from.</comment>
+  </data>
+  <data name="Profile_ItalicFontWeightBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Weight of italic text</value>
+    <comment>Name for a list of font weights (thin, normal, bold and so on) to choose from.</comment>
+  </data>
+  <data name="Profile_BoldItalicFontBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Font of bold italic text</value>
+    <comment>Name for a list of fonts to choose from.</comment>
+  </data>
+  <data name="Profile_BoldItalicFontWeightBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Weight of bold italic text</value>
+    <comment>Name for a list of font weights (thin, normal, bold and so on) to choose from.</comment>
+  </data>
+  <data name="Profile_StyleFontSame" xml:space="preserve">
+    <value>Same as the text</value>
+    <comment>An entry in a list of fonts: bold or italic text has the same font as all other text.</comment>
+  </data>
+  <data name="Profile_StyleFontWeightAutomatic" xml:space="preserve">
+    <value>Automatic weight</value>
+    <comment>An entry in a list of font weights: the weight that bold or italic text usually has.</comment>
+  </data>
+  <data name="Profile_FontRanges.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fonts for certain characters</value>
+    <comment>Name for a setting that gives some characters a font of their own.</comment>
+  </data>
+  <data name="Profile_FontRanges.Header" xml:space="preserve">
+    <value>Fonts for certain characters</value>
+    <comment>Header for a setting that gives some characters a font of their own.</comment>
+  </data>
+  <data name="Profile_FontRanges.Description" xml:space="preserve">
+    <value>Give symbols, or the letters of another script, a font of their own.</value>
+    <comment>A description for what the "fonts for certain characters" setting does.</comment>
+  </data>
+  <data name="Profile_FontRangesHelp.Text" xml:space="preserve">
+    <value>One font per line: the characters, an equals sign, and the name of the font.</value>
+    <comment>Says what to write into a text box. An example is "U+E000-U+F8FF=Symbols Nerd Font Mono".</comment>
+  </data>
+  <data name="Profile_FontRangesBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fonts for certain characters</value>
+    <comment>Name for a text box with one line for each font.</comment>
+  </data>
+  <data name="Profile_FontRangesBox.PlaceholderText" xml:space="preserve">
+    <value>U+E000-U+F8FF=Symbols Nerd Font Mono</value>
+    <comment>{Locked} An example of what to write, shown in an empty text box.</comment>
+  </data>
+  <data name="Profile_FontRangesInvalid" xml:space="preserve">
+    <value>Not understood: {0}</value>
+    <comment>{0} is the line that the user typed.</comment>
+  </data>
   <data name="Profile_EnableColorGlyphs.Header" xml:space="preserve">
     <value>Full-color Emoji</value>
     <comment>The main label of a toggle. When enabled, certain characters (emoji in this case) are displayed with multiple colors.</comment>
@@ -4951,6 +5039,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicExtensions.Description" xml:space="preserve">
     <value>What an extension may add to your settings, where extensions are found, turning one off, and writing your own.</value>
     <comment>Additional text presented near "Documentation_TopicExtensions.Header".</comment>
+  </data>
+  <data name="Documentation_TopicFonts.Header" xml:space="preserve">
+    <value>Fonts</value>
+    <comment>Header for a documentation topic about the fonts of bold and italic text and of certain characters.</comment>
+  </data>
+  <data name="Documentation_TopicFonts.Description" xml:space="preserve">
+    <value>A font of its own for bold and italic text, for symbols, and for the letters of another script.</value>
+    <comment>Additional text presented near "Documentation_TopicFonts.Header".</comment>
   </data>
   <data name="Documentation_TopicTabStrip.Header" xml:space="preserve">
     <value>Tabs and the tab strip</value>

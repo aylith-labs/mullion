@@ -95,6 +95,13 @@
     X(IFontAxesMap, FontAxes)                                                                                                                            \
     X(bool, EnableBuiltinGlyphs, true)                                                                                                                   \
     X(bool, EnableColorGlyphs, true)                                                                                                                     \
+    X(winrt::hstring, BoldFontFace)                                                                                                                      \
+    X(int32_t, BoldFontWeight, 0)                                                                                                                        \
+    X(winrt::hstring, ItalicFontFace)                                                                                                                    \
+    X(int32_t, ItalicFontWeight, 0)                                                                                                                      \
+    X(winrt::hstring, BoldItalicFontFace)                                                                                                                \
+    X(int32_t, BoldItalicFontWeight, 0)                                                                                                                  \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, FontRanges, nullptr)                                                             \
     X(winrt::hstring, CellWidth)                                                                                                                         \
     X(winrt::hstring, CellHeight)                                                                                                                        \
     X(winrt::hstring, Commandline)                                                                                                                       \

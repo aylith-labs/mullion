@@ -346,12 +346,36 @@ namespace Microsoft::Console::Render::Atlas
         u16 height = 0;
     };
 
+    // How text of one style (bold, italic, both or neither) is drawn.
+    struct FontVariant
+    {
+        // Empty if it's the main font.
+        std::wstring name;
+        u16 weight = 0;
+        bool hasOwnWeight = false;
+        // Whether to ask the font above for italics. It's false for italic text
+        // if that font has none, because then its regular letters are meant.
+        bool italic = false;
+    };
+
+    struct FontRange
+    {
+        char32_t first = 0;
+        char32_t last = 0;
+        std::wstring name;
+    };
+
     struct FontSettings
     {
         wil::com_ptr<IDWriteFontCollection> fontCollection;
         wil::com_ptr<IDWriteFontFallback> fontFallback;
         wil::com_ptr<IDWriteFontFallback1> fontFallback1; // optional, might be nullptr
+        // Finds nothing. With it, a font is used only for the characters it has.
+        wil::com_ptr<IDWriteFontFallback> noFallback;
+        wil::com_ptr<IDWriteFontFallback1> noFallback1; // optional, might be nullptr
         std::wstring fontName;
+        std::array<FontVariant, 4> fontVariants; // indexed by FontRelevantAttributes
+        std::vector<FontRange> fontRanges;
         std::vector<DWRITE_FONT_FEATURE> fontFeatures;
         std::vector<DWRITE_FONT_AXIS_VALUE> fontAxisValues;
         f32 fontSize = 0;

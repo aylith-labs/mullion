@@ -12,6 +12,7 @@
 #include <unicode.hpp>
 
 #include "EventArgs.h"
+#include "../inc/FontRanges.h"
 #include "../../renderer/atlas/AtlasEngine.h"
 #include "../../renderer/base/renderer.hpp"
 #include "../../renderer/uia/UiaRenderer.hpp"
@@ -1023,6 +1024,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return _lastHoveredCell.has_value() ? Windows::Foundation::IReference<Core::Point>{ _lastHoveredCell.value().to_core_point() } : nullptr;
     }
 
+    static FontVariants _readFontVariants(const IControlSettings& settings)
+    {
+        static constexpr auto weight = [](const int32_t value) noexcept {
+            return gsl::narrow_cast<unsigned int>(std::max(value, 0));
+        };
+
+        FontVariants variants;
+        variants.bold = { std::wstring{ settings.BoldFontFace() }, weight(settings.BoldFontWeight()) };
+        variants.italic = { std::wstring{ settings.ItalicFontFace() }, weight(settings.ItalicFontWeight()) };
+        variants.boldItalic = { std::wstring{ settings.BoldItalicFontFace() }, weight(settings.BoldItalicFontWeight()) };
+
+        if (const auto lines = settings.FontRanges())
+        {
+            for (const auto& line : lines)
+            {
+                // The settings page is where a line that can't be read is reported.
+                if (const auto entry = ::Microsoft::Terminal::FontRanges::Parse(line))
+                {
+                    for (const auto& [first, last] : entry->ranges)
+                    {
+                        variants.ranges.push_back({ first, last, entry->font });
+                    }
+                }
+            }
+        }
+        return variants;
+    }
+
     // Method Description:
     // - Updates the settings of the current terminal.
     // - INVARIANT: This method can only be called if the caller DOES NOT HAVE writing lock on the terminal.
@@ -1037,6 +1066,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             _builtinGlyphs = _settings.EnableBuiltinGlyphs();
             _colorGlyphs = _settings.EnableColorGlyphs();
+            _fontVariants = _readFontVariants(_settings);
             _cellWidth = CSSLengthPercentage::FromString(_settings.CellWidth().c_str());
             _cellHeight = CSSLengthPercentage::FromString(_settings.CellHeight().c_str());
             _runtimeOpacity = std::nullopt;
@@ -1273,6 +1303,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _desiredFont.SetEnableBuiltinGlyphs(_builtinGlyphs);
         _desiredFont.SetEnableColorGlyphs(_colorGlyphs);
+        _desiredFont.SetVariants(_fontVariants);
         _desiredFont.SetCellSize(_cellWidth, _cellHeight);
 
         const auto before = _actualFont.GetSize();

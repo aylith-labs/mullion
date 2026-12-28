@@ -408,6 +408,13 @@ namespace winrt::Microsoft::Terminal::Settings
         _FontAxes = fontInfo.FontAxes();
         _EnableBuiltinGlyphs = fontInfo.EnableBuiltinGlyphs();
         _EnableColorGlyphs = fontInfo.EnableColorGlyphs();
+        _BoldFontFace = fontInfo.BoldFontFace();
+        _BoldFontWeight = fontInfo.BoldFontWeight();
+        _ItalicFontFace = fontInfo.ItalicFontFace();
+        _ItalicFontWeight = fontInfo.ItalicFontWeight();
+        _BoldItalicFontFace = fontInfo.BoldItalicFontFace();
+        _BoldItalicFontWeight = fontInfo.BoldItalicFontWeight();
+        _FontRanges = fontInfo.FontRanges();
         _CellWidth = fontInfo.CellWidth();
         _CellHeight = fontInfo.CellHeight();
         _Padding = profile.Padding();

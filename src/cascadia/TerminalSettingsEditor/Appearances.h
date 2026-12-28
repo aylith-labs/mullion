@@ -104,6 +104,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void SetFontWeightFromDouble(double fontWeight);
 
+        winrt::hstring FontRangesText() const;
+        void FontRangesText(const winrt::hstring& text);
+        winrt::hstring FontRangesError() const;
+
         const FontFaceDependentsData& FontFaceDependents();
         winrt::hstring MissingFontFaces();
         winrt::hstring ProportionalFontFaces();
@@ -173,6 +177,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     PROJECTED(_appearance.SourceProfile().FontInfo(), FontWeight)          \
     PROJECTED(_appearance.SourceProfile().FontInfo(), EnableBuiltinGlyphs) \
     PROJECTED(_appearance.SourceProfile().FontInfo(), EnableColorGlyphs)   \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldFontFace)        \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldFontWeight)      \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), ItalicFontFace)      \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), ItalicFontWeight)    \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldItalicFontFace)  \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldItalicFontWeight)\
+    PROJECTED(_appearance.SourceProfile().FontInfo(), FontRanges)          \
     CUSTOM(FontAxes)                                                       \
     CUSTOM(FontFeatures)                                                   \
     PROJECTED(_appearance, RetroTerminalEffect)                            \
@@ -252,6 +263,46 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void CurrentFontWeight(const Windows::Foundation::IInspectable& enumEntry);
         bool IsCustomFontWeight();
 
+        // The fonts and weights to choose from for bold and italic text. The first
+        // one of each is what the text gets without a choice.
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> StyleFontList() const noexcept { return _styleFontList; }
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> StyleFontWeightList() const noexcept { return _styleFontWeightList; }
+
+#define STYLE_FONT(name)                                                                                            \
+    int32_t Current##name##Font() const { return _indexOf(_styleFonts, Appearance().name##FontFace()); }            \
+    void Current##name##Font(const int32_t index)                                                                   \
+    {                                                                                                               \
+        if (index >= 0 && index < gsl::narrow_cast<int32_t>(_styleFonts.size()))                                    \
+        {                                                                                                           \
+            const auto appearance = Appearance();                                                                   \
+            const auto font = _styleFonts[index];                                                                   \
+            if (font.empty())                                                                                       \
+            {                                                                                                       \
+                appearance.Clear##name##FontFace();                                                                 \
+            }                                                                                                       \
+            /* Does nothing if it's the font already. */                                                            \
+            appearance.name##FontFace(font);                                                                        \
+        }                                                                                                           \
+    }                                                                                                               \
+    int32_t Current##name##FontWeight() const { return _indexOf(_styleWeights, Appearance().name##FontWeight()); }  \
+    void Current##name##FontWeight(const int32_t index)                                                             \
+    {                                                                                                               \
+        if (index >= 0 && index < gsl::narrow_cast<int32_t>(_styleWeights.size()))                                  \
+        {                                                                                                           \
+            const auto appearance = Appearance();                                                                   \
+            const auto weight = _styleWeights[index];                                                               \
+            if (weight == 0)                                                                                        \
+            {                                                                                                       \
+                appearance.Clear##name##FontWeight();                                                               \
+            }                                                                                                       \
+            appearance.name##FontWeight(weight);                                                                    \
+        }                                                                                                           \
+    }
+        STYLE_FONT(Bold)
+        STYLE_FONT(Italic)
+        STYLE_FONT(BoldItalic)
+#undef STYLE_FONT
+
         til::property_changed_event PropertyChanged;
         winrt::Windows::UI::Xaml::FrameworkElement::Loaded_revoker _loadedRevoker;
 
@@ -276,6 +327,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Windows::Foundation::Collections::IObservableVector<winrt::hstring> _FontAxesNames;
         Windows::Foundation::Collections::IObservableVector<winrt::hstring> _FontFeaturesNames;
         std::wstring _fontNameFilter;
+        // What the entries of the two lists stand for.
+        std::vector<winrt::hstring> _styleFonts;
+        std::vector<int32_t> _styleWeights;
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> _styleFontList{ nullptr };
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> _styleFontWeightList{ nullptr };
         bool _fontFaceBoxHasUserInput = false;
         bool _ShowAllFonts = false;
 
@@ -284,6 +340,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void _updateFontName(winrt::hstring fontSpec);
         void _updateFontNameFilter(std::wstring_view filter);
         void _updateFilteredFontList();
+        void _updateStyleFontLists();
+        void _notifyStyleFonts();
+        template<typename T>
+        static int32_t _indexOf(const std::vector<T>& list, const T& value) noexcept
+        {
+            const auto it = std::find(list.begin(), list.end(), value);
+            return it == list.end() ? -1 : gsl::narrow_cast<int32_t>(it - list.begin());
+        }
         void _UpdateBIAlignmentControl(const int32_t val);
         void _UpdateWithNewViewModel();
     };

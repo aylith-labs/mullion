@@ -222,6 +222,13 @@ Author(s):
     X(IFontFeatureMap, FontFeatures, "features")                                       \
     X(bool, EnableBuiltinGlyphs, "builtinGlyphs", true)                                \
     X(bool, EnableColorGlyphs, "colorGlyphs", true)                                    \
+    X(hstring, BoldFontFace, "boldFace")                                               \
+    X(int32_t, BoldFontWeight, "boldWeight", 0)                                        \
+    X(hstring, ItalicFontFace, "italicFace")                                           \
+    X(int32_t, ItalicFontWeight, "italicWeight", 0)                                    \
+    X(hstring, BoldItalicFontFace, "boldItalicFace")                                   \
+    X(int32_t, BoldItalicFontWeight, "boldItalicWeight", 0)                            \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, FontRanges, "ranges", nullptr) \
     X(winrt::hstring, CellWidth, "cellWidth")                                          \
     X(winrt::hstring, CellHeight, "cellHeight")
 

@@ -416,6 +416,50 @@
           "description": "When set to true, Emoji are displayed in full color. When set to false, they are displayed in the text's foreground color.",
           "type": "boolean"
         },
+        "boldFace": {
+          "default": "",
+          "description": "Name of the font for bold text. When it's empty, bold text has the font set by \"face\".",
+          "type": "string"
+        },
+        "boldWeight": {
+          "default": 0,
+          "description": "Weight of bold text, from 100 (thin) to 990 (extra-black). 0 is the usual weight: 700.",
+          "maximum": 990,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "italicFace": {
+          "default": "",
+          "description": "Name of the font for italic text. When it's empty, italic text has the font set by \"face\".",
+          "type": "string"
+        },
+        "italicWeight": {
+          "default": 0,
+          "description": "Weight of italic text, from 100 (thin) to 990 (extra-black). 0 is the usual weight: the one set by \"weight\".",
+          "maximum": 990,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "boldItalicFace": {
+          "default": "",
+          "description": "Name of the font for bold italic text. When it's empty, bold italic text has the font set by \"face\".",
+          "type": "string"
+        },
+        "boldItalicWeight": {
+          "default": 0,
+          "description": "Weight of bold italic text, from 100 (thin) to 990 (extra-black). 0 is the usual weight: the one of bold text.",
+          "maximum": 990,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ranges": {
+          "description": "Fonts for certain characters. Each entry has characters, an equals sign and the name of a font, such as \"U+E000-U+F8FF=Symbols Nerd Font Mono\". Several ranges are separated by commas. The first entry that has a character counts.",
+          "items": {
+            "type": "string",
+            "pattern": "^\\s*[Uu]\\+[0-9A-Fa-f]{1,6}(\\s*-\\s*([Uu]\\+)?[0-9A-Fa-f]{1,6})?(\\s*,\\s*[Uu]\\+[0-9A-Fa-f]{1,6}(\\s*-\\s*([Uu]\\+)?[0-9A-Fa-f]{1,6})?)*\\s*=\\s*\\S.*$"
+          },
+          "type": "array"
+        },
         "cellWidth": {
           "$ref": "#/$defs/CSSLengthPercentage",
           "description": "Override the width of the terminal's cells. The override works similar to CSS' letter-spacing. It defaults to the natural glyph advance width of the primary font rounded to the nearest pixel."

@@ -22,6 +22,31 @@ Author(s):
 #include "FontInfo.hpp"
 #include "CSSLengthPercentage.h"
 
+// Fonts that are used instead of the main one for some of the text.
+struct FontVariants
+{
+    struct Style
+    {
+        // Empty means the main font.
+        std::wstring face;
+        // 0 means what is usual for the style.
+        unsigned int weight = 0;
+    };
+
+    struct Range
+    {
+        char32_t first = 0;
+        char32_t last = 0;
+        std::wstring face;
+    };
+
+    Style bold;
+    Style italic;
+    Style boldItalic;
+    // The first range that a character is in counts.
+    std::vector<Range> ranges;
+};
+
 class FontInfoDesired : public FontInfoBase
 {
 public:
@@ -37,11 +62,13 @@ public:
     void SetCellSize(const CSSLengthPercentage& cellWidth, const CSSLengthPercentage& cellHeight) noexcept;
     void SetEnableBuiltinGlyphs(bool builtinGlyphs) noexcept;
     void SetEnableColorGlyphs(bool colorGlyphs) noexcept;
+    void SetVariants(FontVariants variants) noexcept;
 
     const CSSLengthPercentage& GetCellWidth() const noexcept;
     const CSSLengthPercentage& GetCellHeight() const noexcept;
     bool GetEnableBuiltinGlyphs() const noexcept;
     bool GetEnableColorGlyphs() const noexcept;
+    const FontVariants& GetVariants() const noexcept;
     float GetFontSize() const noexcept;
     til::size GetEngineSize() const noexcept;
     bool IsDefaultRasterFont() const noexcept;
@@ -53,4 +80,5 @@ private:
     CSSLengthPercentage _cellHeight;
     bool _builtinGlyphs = false;
     bool _colorGlyphs = true;
+    FontVariants _variants;
 };

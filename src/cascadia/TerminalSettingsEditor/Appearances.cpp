@@ -8,6 +8,7 @@
 
 #include "EnumEntry.h"
 #include "ProfileViewModel.h"
+#include "../inc/FontRanges.h"
 
 #include "Appearances.g.cpp"
 
@@ -231,6 +232,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             else if (viewModelProperty == L"BackgroundImageAlignment")
             {
                 _NotifyChanges(L"BackgroundImageAlignmentCurrentValue");
+            }
+            else if (viewModelProperty == L"FontRanges")
+            {
+                _NotifyChanges(L"FontRangesText", L"FontRangesError");
             }
             else if (viewModelProperty == L"Foreground")
             {
@@ -735,6 +740,56 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         FontWeight(winrt::Microsoft::Terminal::UI::Converters::DoubleToFontWeight(fontWeight));
     }
 
+    winrt::hstring AppearanceViewModel::FontRangesText() const
+    {
+        std::wstring text;
+        if (const auto lines = FontRanges())
+        {
+            for (const auto& line : lines)
+            {
+                if (!text.empty())
+                {
+                    text.push_back(L'\r');
+                }
+                text.append(line);
+            }
+        }
+        return winrt::hstring{ text };
+    }
+
+    void AppearanceViewModel::FontRangesText(const winrt::hstring& text)
+    {
+        if (text == FontRangesText())
+        {
+            return;
+        }
+
+        std::vector<winrt::hstring> lines;
+        for (const auto part : til::split_iterator{ std::wstring_view{ text }, L'\r' })
+        {
+            if (const auto line = til::trim(til::trim(part, L'\n'), L' '); !line.empty())
+            {
+                lines.emplace_back(line);
+            }
+        }
+        FontRanges(winrt::single_threaded_vector(std::move(lines)));
+    }
+
+    winrt::hstring AppearanceViewModel::FontRangesError() const
+    {
+        if (const auto lines = FontRanges())
+        {
+            for (const auto& line : lines)
+            {
+                if (!::Microsoft::Terminal::FontRanges::Parse(line))
+                {
+                    return winrt::hstring{ RS_fmt(L"Profile_FontRangesInvalid", line) };
+                }
+            }
+        }
+        return {};
+    }
+
     const AppearanceViewModel::FontFaceDependentsData& AppearanceViewModel::FontFaceDependents()
     {
         if (!_fontFaceDependents)
@@ -1114,7 +1169,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // forces you to revisit those places before bumping it.
 #define APPEARANCE_COUNT(target, name) +1
 #define APPEARANCE_COUNT_CUSTOM(name) +1
-    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 24,
+    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 31,
                   "The set of inheritable appearance settings changed. Update this count, then make "
                   "sure the new/removed setting is also reflected in Appearances.idl and in the XAML "
                   "reset buttons.");
@@ -1359,6 +1414,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             _filteredFonts = nullptr;
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"ShowAllFonts" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"FilteredFontList" });
+            _updateStyleFontLists();
         }
     }
 
@@ -1514,6 +1570,70 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _filteredFonts = winrt::single_threaded_observable_vector(std::move(filtered));
     }
 
+    // Fills the lists that bold and italic text has its fonts and weights from.
+    void Appearances::_updateStyleFontLists()
+    {
+        const auto appearance = Appearance();
+        if (!appearance)
+        {
+            return;
+        }
+
+        _styleFonts.assign(1, hstring{});
+        std::vector<IInspectable> fonts{ box_value(RS_(L"Profile_StyleFontSame")) };
+        if (const auto all = _ShowAllFonts ? ProfileViewModel::CompleteFontList() : ProfileViewModel::MonospaceFontList())
+        {
+            for (const auto& font : all)
+            {
+                _styleFonts.emplace_back(font.Name());
+                fonts.emplace_back(box_value(font.LocalizedName()));
+            }
+        }
+
+        _styleWeights.assign(1, 0);
+        std::vector<IInspectable> weights{ box_value(RS_(L"Profile_StyleFontWeightAutomatic")) };
+        for (const auto& entry : _FontWeightList)
+        {
+            if (entry != _CustomFontWeight)
+            {
+                _styleWeights.emplace_back(unbox_value<uint16_t>(entry.EnumValue()));
+                weights.emplace_back(box_value(entry.EnumName()));
+            }
+        }
+
+        // What was chosen in settings.json, and isn't in the list, is still the choice.
+        for (const auto& font : { appearance.BoldFontFace(), appearance.ItalicFontFace(), appearance.BoldItalicFontFace() })
+        {
+            if (_indexOf(_styleFonts, font) < 0)
+            {
+                _styleFonts.emplace_back(font);
+                fonts.emplace_back(box_value(font));
+            }
+        }
+        for (const auto weight : { appearance.BoldFontWeight(), appearance.ItalicFontWeight(), appearance.BoldItalicFontWeight() })
+        {
+            if (_indexOf(_styleWeights, weight) < 0)
+            {
+                _styleWeights.emplace_back(weight);
+                weights.emplace_back(box_value(to_hstring(weight)));
+            }
+        }
+
+        _styleFontList = single_threaded_observable_vector(std::move(fonts));
+        _styleFontWeightList = single_threaded_observable_vector(std::move(weights));
+        PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"StyleFontList" });
+        PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"StyleFontWeightList" });
+        _notifyStyleFonts();
+    }
+
+    void Appearances::_notifyStyleFonts()
+    {
+        for (const auto name : { L"CurrentBoldFont", L"CurrentItalicFont", L"CurrentBoldItalicFont", L"CurrentBoldFontWeight", L"CurrentItalicFontWeight", L"CurrentBoldItalicFontWeight" })
+        {
+            PropertyChanged.raise(*this, PropertyChangedEventArgs{ name });
+        }
+    }
+
     void Appearances::_ViewModelChanged(const DependencyObject& d, const DependencyPropertyChangedEventArgs& /*args*/)
     {
         const auto& obj{ d.as<Editor::Appearances>() };
@@ -1574,6 +1694,19 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 {
                     PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentFontWeight" });
                     PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"IsCustomFontWeight" });
+                }
+                else if (settingName == L"BoldFontFace" || settingName == L"ItalicFontFace" || settingName == L"BoldItalicFontFace" ||
+                         settingName == L"BoldFontWeight" || settingName == L"ItalicFontWeight" || settingName == L"BoldItalicFontWeight")
+                {
+                    if (CurrentBoldFont() < 0 || CurrentItalicFont() < 0 || CurrentBoldItalicFont() < 0 ||
+                        CurrentBoldFontWeight() < 0 || CurrentItalicFontWeight() < 0 || CurrentBoldItalicFontWeight() < 0)
+                    {
+                        _updateStyleFontLists();
+                    }
+                    else
+                    {
+                        _notifyStyleFonts();
+                    }
                 }
                 else if (settingName == L"FontFaceDependents")
                 {
@@ -1640,6 +1773,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentFontWeight" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"IsCustomFontWeight" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"ShowAllFonts" });
+            _updateStyleFontLists();
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentIntenseTextStyle" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentAdjustIndistinguishableColors" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"ShowProportionalFontWarning" });

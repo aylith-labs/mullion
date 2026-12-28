@@ -90,6 +90,17 @@
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="TopicFonts"
+                                x:Uid="Documentation_TopicFonts"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="fonts">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D2;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="TopicTabStrip"
                                 x:Uid="Documentation_TopicTabStrip"
                                 Click="TopicCard_Click"

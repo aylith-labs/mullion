@@ -87,7 +87,10 @@ namespace Microsoft::Console::Render::Atlas
         void _flushBufferLine();
         void _mapRegularText(size_t offBeg, size_t offEnd);
         void _mapBuiltinGlyphs(size_t offBeg, size_t offEnd);
-        void _mapCharacters(const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
+        const FontRange* _findFontRange(size_t offset, size_t offEnd) const noexcept;
+        const FontRange* _findFontRange(char32_t codepoint) const noexcept;
+        void _mapCharacters(const FontRange* range, const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
+        void _mapCharactersToFont(bool fallback, const std::wstring& fontName, bool italic, const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
         void _mapComplex(IDWriteFontFace2* mappedFontFace, u32 idx, u32 length, ShapedRow& row);
         ATLAS_ATTR_COLD void _mapReplacementCharacter(u32 from, u32 to, ShapedRow& row);
         void _fillColorBitmap(const size_t y, const size_t x1, const size_t x2, const u32 fgColor, const u32 bgColor, const u32 ulColor) noexcept;

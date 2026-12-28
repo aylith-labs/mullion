@@ -581,6 +581,111 @@
                 </local:SettingsExpander.ItemsHeader>
             </local:SettingsExpander>
 
+            <!--  Fonts for bold and italic text  -->
+            <local:SettingsExpander x:Name="StyleFonts"
+                                    x:Uid="Profile_StyleFonts"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True"
+                                    Visibility="{x:Bind Appearance.IsDefault, Mode=OneWay}">
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="BoldFont"
+                                        x:Uid="Profile_BoldFont">
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldFontBox"
+                                          ItemsSource="{x:Bind StyleFontList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldFont, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldFontFace"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldFontWeightBox"
+                                          ItemsSource="{x:Bind StyleFontWeightList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldFontWeight, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldFontWeight"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:SettingsCard>
+                    <local:SettingsCard x:Name="ItalicFont"
+                                        x:Uid="Profile_ItalicFont">
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_ItalicFontBox"
+                                          ItemsSource="{x:Bind StyleFontList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentItalicFont, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="ItalicFontFace"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_ItalicFontWeightBox"
+                                          ItemsSource="{x:Bind StyleFontWeightList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentItalicFontWeight, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="ItalicFontWeight"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:SettingsCard>
+                    <local:SettingsCard x:Name="BoldItalicFont"
+                                        x:Uid="Profile_BoldItalicFont">
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldItalicFontBox"
+                                          ItemsSource="{x:Bind StyleFontList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldItalicFont, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldItalicFontFace"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldItalicFontWeightBox"
+                                          ItemsSource="{x:Bind StyleFontWeightList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldItalicFontWeight, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldItalicFontWeight"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+
+            <!--  Fonts for some characters  -->
+            <local:SettingsExpander x:Name="FontRanges"
+                                    x:Uid="Profile_FontRanges"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True"
+                                    Visibility="{x:Bind Appearance.IsDefault, Mode=OneWay}">
+                <local:SettingsExpander.Content>
+                    <local:SettingResetButton SettingName="FontRanges"
+                                              Target="{x:Bind Appearance}" />
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.ItemsHeader>
+                    <ContentPresenter Padding="16,12,16,16">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Uid="Profile_FontRangesHelp"
+                                       Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                            <TextBox x:Uid="Profile_FontRangesBox"
+                                     MinHeight="88"
+                                     MaxHeight="200"
+                                     AcceptsReturn="True"
+                                     FontFamily="Cascadia Mono, Consolas"
+                                     IsSpellCheckEnabled="False"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     Text="{x:Bind Appearance.FontRangesText, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                       Text="{x:Bind Appearance.FontRangesError, Mode=OneWay}"
+                                       TextWrapping="Wrap"
+                                       Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(Appearance.FontRangesError), Mode=OneWay}" />
+                        </StackPanel>
+                    </ContentPresenter>
+                </local:SettingsExpander.ItemsHeader>
+            </local:SettingsExpander>
+
             <!--  Builtin Glyphs  -->
             <local:SettingsCard x:Name="EnableBuiltinGlyphs"
                                 x:Uid="Profile_EnableBuiltinGlyphs"
