@@ -1,7 +1,7 @@
 # Window behaviour
 
-Two settings about how the application itself behaves rather than how the terminal inside it
-looks: whether things animate, and where this settings page appears.
+How the application itself behaves rather than how the terminal inside it looks: whether things
+animate, a pane in a small window on top, and where this settings page appears.
 
 ## Motion
 
@@ -25,6 +25,26 @@ program running inside a pane draws.
 > [!TIP]
 > If settings groups feel sluggish to open, this is the setting. *Never animate* makes an
 > expander snap open instead of easing.
+
+## A pane in a small window
+
+*Pop out the pane* in a terminal's right-click menu moves that pane to a small window without a
+frame, on top of everything else. Use it to keep an eye on a build or a log while you work in
+another program.
+
+- The program keeps running, and you can type in the small window as usual.
+- Its place in the tab is kept. Close the small window, or press *Put it back*, and the pane is
+  where it was.
+- Move the pointer to the top edge of the small window for a bar to drag it by. Drag its edges to
+  resize it. The next one opens where you left it, and a second one goes above the first.
+- Close the tab or the pane it came from, and the small window closes too.
+- When Mullion restores your tabs, the pane is back in its tab.
+
+The action is `popOutPane`. It does both, so one key pops a pane out and puts it back:
+
+```json
+{ "keys": "ctrl+shift+u", "id": "Terminal.PopOutPane" }
+```
 
 ## Where settings open
 

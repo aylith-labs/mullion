@@ -95,6 +95,7 @@ public:
     winrt::Windows::UI::Xaml::Controls::Grid GetRootElement();
     winrt::Windows::UI::Xaml::FrameworkElement CreatePicture() const;
     winrt::TerminalApp::IPaneContent GetContent() const noexcept { return _IsLeaf() ? _content : nullptr; }
+    winrt::TerminalApp::IPaneContent ReplaceContent(winrt::TerminalApp::IPaneContent content);
 
     bool WasLastFocused() const noexcept;
     void UpdateVisuals();

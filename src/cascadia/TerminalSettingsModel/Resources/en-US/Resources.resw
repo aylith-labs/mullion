@@ -802,6 +802,10 @@
     <value>Watch for "{0}"</value>
     <comment>{0} is text the user is told about when it appears in the pane.</comment>
   </data>
+  <data name="PopOutPaneCommandKey" xml:space="preserve">
+    <value>Pop out the pane, or put it back</value>
+    <comment>Name of an action. It moves a pane to a small window that stays on top of all others, or from there back to where it was.</comment>
+  </data>
   <data name="StopWatchingTextCommandKey" xml:space="preserve">
     <value>Stop watching for text</value>
     <comment>Name of an action. It ends what "Watch for the selected text" started.</comment>

@@ -197,6 +197,35 @@
                                   Visibility="Collapsed" />
 
         <!--
+            What the small window of a popped out pane has for a title bar. See
+            TerminalPage.PopOut.cpp.
+        -->
+        <Grid x:Name="PoppedOutBar"
+              Grid.Row="2"
+              Grid.ColumnSpan="3"
+              Height="36"
+              Padding="12,0,4,0"
+              VerticalAlignment="Top"
+              Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}"
+              ColumnSpacing="8"
+              Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="PoppedOutTitle"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       TextWrapping="NoWrap" />
+            <Button x:Name="PoppedOutPutBack"
+                    x:Uid="PoppedOutPutBackButton"
+                    Grid.Column="1"
+                    Height="28"
+                    Padding="10,0"
+                    VerticalAlignment="Center" />
+        </Grid>
+
+        <!--
             What was pressed so far of a shortcut made of several keys. An overlay
             like the ones above, so it keeps to the content row.
         -->

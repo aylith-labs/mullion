@@ -5,6 +5,7 @@
 #include "App.h"
 
 #include "TerminalPage.h"
+#include "PoppedOutPaneContent.h"
 #include "ScratchpadContent.h"
 #include "../WinRTUtils/inc/WtExeUtils.h"
 #include "../../types/inc/utils.hpp"
@@ -64,6 +65,11 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandleDuplicateTab(const IInspectable& /*sender*/,
                                            const ActionEventArgs& args)
     {
+        // A small window is for the one pane it was made for.
+        if (_OwnPlace())
+        {
+            return;
+        }
         _DuplicateFocusedTab();
         args.Handled(true);
     }
@@ -300,6 +306,11 @@ namespace winrt::TerminalApp::implementation
         {
             args.Handled(false);
         }
+        else if (_OwnPlace())
+        {
+            // A small window is for the one pane it was made for.
+            args.Handled(false);
+        }
         else if (const auto& realArgs = args.ActionArgs().try_as<SplitPaneArgs>())
         {
             if (_shouldBailForInvalidProfileIndex(_settings, realArgs.ContentArgs()))
@@ -513,6 +524,13 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandleOpenSettings(const IInspectable& /*sender*/,
                                            const ActionEventArgs& args)
     {
+        if (const auto home{ _HomeOfPoppedOut() })
+        {
+            home->_HandleOpenSettings(nullptr, args);
+            home->SummonWindowRequested.raise(*home, nullptr);
+            return;
+        }
+
         if (const auto& realArgs = args.ActionArgs().try_as<OpenSettingsArgs>())
         {
             _LaunchSettings(realArgs.Target());
@@ -530,6 +548,13 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandleNewTab(const IInspectable& /*sender*/,
                                      const ActionEventArgs& args)
     {
+        if (const auto home{ _HomeOfPoppedOut() })
+        {
+            home->_HandleNewTab(nullptr, args);
+            home->SummonWindowRequested.raise(*home, nullptr);
+            return;
+        }
+
         if (args == nullptr)
         {
             LOG_IF_FAILED(_OpenNewTab(nullptr));

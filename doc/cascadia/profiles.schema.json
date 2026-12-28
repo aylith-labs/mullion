@@ -535,6 +535,7 @@
         "closeTabGroup",
         "watchText",
         "stopWatchingText",
+        "popOutPane",
         "wt",
         "unbound"
       ],

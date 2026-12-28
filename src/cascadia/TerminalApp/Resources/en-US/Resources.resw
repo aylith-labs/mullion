@@ -985,6 +985,26 @@
     <value>{0}&#10;and {1} more</value>
     <comment>{0} is a line of text from a terminal, {1} is a number of other matches. Body of a desktop notification.</comment>
   </data>
+  <data name="PopOutPaneText" xml:space="preserve">
+    <value>Pop out the pane</value>
+    <comment>An entry in the menu of a terminal. It moves the pane to a small window that stays on top of all others.</comment>
+  </data>
+  <data name="PoppedOutPutBack" xml:space="preserve">
+    <value>Put it back</value>
+    <comment>A button and a menu entry. "It" is a pane that was moved to a small window of its own. This moves it back to where it was.</comment>
+  </data>
+  <data name="PoppedOutPutBackButton.Content" xml:space="preserve">
+    <value>Put it back</value>
+    <comment>A button in a small window that holds a pane. It moves the pane back to where it was, and the small window closes.</comment>
+  </data>
+  <data name="PoppedOutShow" xml:space="preserve">
+    <value>Show it</value>
+    <comment>A button. "It" is the small window a pane was moved to. This brings that window to the front.</comment>
+  </data>
+  <data name="PoppedOutMessage" xml:space="preserve">
+    <value>This pane is in a small window</value>
+    <comment>Shown in the place of a pane that was moved to a small window that stays on top of all others.</comment>
+  </data>
   <data name="WatchTextMenuText" xml:space="preserve">
     <value>Tell me when this appears again</value>
     <comment>An entry in the menu for selected text.</comment>

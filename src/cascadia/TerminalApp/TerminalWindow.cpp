@@ -154,6 +154,7 @@ namespace winrt::TerminalApp::implementation
     {
         // Now that we know we can do XAML, build our page.
         _root = winrt::make_self<TerminalPage>(*_WindowProperties, _manager);
+        _root->PoppedOut(_poppedOut);
 
         // Pass in information about the initial state of the window.
         // * If we were supposed to start from serialized "content", do that,
@@ -352,7 +353,12 @@ namespace winrt::TerminalApp::implementation
 
     bool TerminalWindow::GetInitialAlwaysOnTop()
     {
-        return _currentWindowSettings().AlwaysOnTop();
+        return _poppedOut || _currentWindowSettings().AlwaysOnTop();
+    }
+
+    bool TerminalWindow::PoppedOut() const
+    {
+        return _root ? _root->PoppedOut() : _poppedOut;
     }
 
     bool TerminalWindow::GetInitialShowTabsFullscreen()
@@ -716,6 +722,11 @@ namespace winrt::TerminalApp::implementation
     // - LaunchMode enum that indicates the launch mode
     LaunchMode TerminalWindow::GetLaunchMode()
     {
+        if (_poppedOut)
+        {
+            return LaunchMode::FocusMode;
+        }
+
         if (_contentBounds)
         {
             return LaunchMode::DefaultMode;
@@ -816,7 +827,7 @@ namespace winrt::TerminalApp::implementation
     //   should actually restore what we saved.
     bool TerminalWindow::ShouldRememberGeometry()
     {
-        return _currentWindowSettings().RememberWindowGeometry();
+        return PoppedOut() || _currentWindowSettings().RememberWindowGeometry();
     }
 
     // Method Description:
@@ -833,6 +844,12 @@ namespace winrt::TerminalApp::implementation
         if (!ShouldRememberGeometry())
         {
             return nullptr;
+        }
+
+        // All small windows of popped out panes share one place.
+        if (_poppedOut)
+        {
+            return ApplicationState::SharedInstance().LookupWindowGeometry(L"(popped out pane)");
         }
 
         // Tear-out: the drag operation decides where this window goes.

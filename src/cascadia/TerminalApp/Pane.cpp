@@ -1955,6 +1955,29 @@ void Pane::_setPaneContent(IPaneContent content)
 }
 
 // Method Description:
+// - Puts something else into this leaf, and hands back what was there without
+//   closing it.
+IPaneContent Pane::ReplaceContent(IPaneContent content)
+{
+    assert(_IsLeaf());
+    _gotFocusRevoker.revoke();
+    _lostFocusRevoker.revoke();
+    _borderFirst.Child(nullptr);
+
+    auto previous = _takePaneContent();
+    _setPaneContent(std::move(content));
+
+    if (const auto& root{ _content.GetRoot() })
+    {
+        _borderFirst.Child(root);
+        _gotFocusRevoker = root.GotFocus(winrt::auto_revoke, { this, &Pane::_ContentGotFocusHandler });
+        _lostFocusRevoker = root.LostFocus(winrt::auto_revoke, { this, &Pane::_ContentLostFocusHandler });
+    }
+    UpdateVisuals();
+    return previous;
+}
+
+// Method Description:
 // - Works out what to show in a leaf's title header: the content's own title if
 //   it has one, then the profile's name, and "Terminal" as a last resort.
 // - Shells routinely set the title to the working directory. A full path fills

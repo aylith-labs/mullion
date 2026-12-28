@@ -121,12 +121,15 @@ namespace winrt::TerminalApp::implementation
             _WindowId{ id } {};
     };
 
+    class PoppedOutPaneContent;
+
     struct RequestMoveContentArgs : RequestMoveContentArgsT<RequestMoveContentArgs>
     {
         WINRT_PROPERTY(winrt::hstring, Window);
         WINRT_PROPERTY(winrt::hstring, Content);
         WINRT_PROPERTY(uint32_t, TabIndex);
         WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::Point>, WindowPosition);
+        WINRT_PROPERTY(bool, PoppedOut, false);
 
     public:
         RequestMoveContentArgs(const winrt::hstring window, const winrt::hstring content, uint32_t tabIndex) :
@@ -223,6 +226,12 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
         TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);
+
+        // The page of a small window made for one pane. See TerminalPage.PopOut.cpp
+        void PoppedOut(const bool poppedOut) noexcept { _poppedOut = poppedOut; }
+        bool PoppedOut() const noexcept { return _poppedOut; }
+        bool PutPaneBack(PoppedOutPaneContent& place, bool show);
+        void ClosePoppedOutPane(const winrt::TerminalApp::TerminalPaneContent& program);
 
         void ToggleFocusMode();
         void ToggleFullscreen();
@@ -873,7 +882,26 @@ namespace winrt::TerminalApp::implementation
         void _MoveContent(std::vector<winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs>&& actions,
                           const winrt::hstring& windowName,
                           const uint32_t tabIndex,
-                          const std::optional<winrt::Windows::Foundation::Point>& dragPoint = std::nullopt);
+                          const std::optional<winrt::Windows::Foundation::Point>& dragPoint = std::nullopt,
+                          const bool poppedOut = false);
+
+        // Popping a pane out, in TerminalPage.PopOut.cpp
+        bool _poppedOut{ false };
+        uint64_t _poppedOutContentId{ 0 };
+        winrt::Windows::UI::Xaml::DispatcherTimer _poppedOutBarTimer{ nullptr };
+        bool _poppedOutBarHovered{ false };
+        // Where in the window the pointer holds it.
+        std::optional<POINT> _poppedOutDrag;
+        std::pair<winrt::com_ptr<Tab>, std::shared_ptr<Pane>> _FindPaneWith(const winrt::TerminalApp::IPaneContent& content) const;
+        winrt::com_ptr<PoppedOutPaneContent> _OwnPlace() const;
+        winrt::com_ptr<TerminalPage> _HomeOfPoppedOut() const;
+        bool _PopOutPane();
+        bool _PutOwnPaneBack();
+        void _BringPanesHome(const winrt::com_ptr<Tab>& tab);
+        void _BringAllPanesHome();
+        void _LosePoppedOutPane(const winrt::TerminalApp::TerminalPaneContent& program);
+        void _PoppedOutPaneArrived(uint64_t contentId, const winrt::TerminalApp::TerminalPaneContent& program);
+        void _SetUpPoppedOutBar();
         void _sendDraggedTabToWindow(const winrt::hstring& windowId, const uint32_t tabIndex, std::optional<winrt::Windows::Foundation::Point> dragPoint);
 
         void _PopulateContextMenu(const Microsoft::Terminal::Control::TermControl& control, const Microsoft::UI::Xaml::Controls::CommandBarFlyout& sender, const bool withSelection);

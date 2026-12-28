@@ -251,6 +251,21 @@ AppHost* WindowEmperor::GetWindowByName(std::wstring_view name) const noexcept
     return nullptr;
 }
 
+// Where the small windows of popped out panes are. See TerminalPage.PopOut.cpp.
+std::vector<RECT> WindowEmperor::PoppedOutWindows() const
+{
+    std::vector<RECT> rects;
+    for (const auto& window : _windows)
+    {
+        RECT rect;
+        if (window->Logic().PoppedOut() && GetWindowRect(window->GetWindow()->GetHandle(), &rect))
+        {
+            rects.emplace_back(rect);
+        }
+    }
+    return rects;
+}
+
 void WindowEmperor::CreateNewWindow(winrt::TerminalApp::WindowRequestedArgs args)
 {
     _assertIsMainThread();
@@ -377,6 +392,13 @@ AppHost* WindowEmperor::_mostRecentWindow() const noexcept
 
     for (const auto& w : _windows)
     {
+        // A small window has room for the one pane it was made for. Its pane has a
+        // place in another window, so there is always one of those.
+        if (w->Logic().PoppedOut())
+        {
+            continue;
+        }
+
         const auto lastActivatedTime = w->GetLastActivatedTime();
         if (lastActivatedTime > max)
         {
@@ -1305,7 +1327,7 @@ safe_void_coroutine WindowEmperor::_dispatchCommandlineCurrentDesktop(winrt::Ter
         {
             const auto lastActivatedTime = w->GetLastActivatedTime();
             const auto desktopId = co_await w->GetVirtualDesktopId();
-            if (desktopId == currentDesktop && lastActivatedTime > max)
+            if (desktopId == currentDesktop && lastActivatedTime > max && !w->Logic().PoppedOut())
             {
                 max = lastActivatedTime;
                 mostRecent = w;

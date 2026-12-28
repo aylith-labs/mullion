@@ -1024,6 +1024,50 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - Removes a pane from this tab, whichever one is active.
+    std::shared_ptr<Pane> Tab::DetachPane(const std::shared_ptr<Pane>& pane)
+    {
+        ASSERT_UI_THREAD();
+
+        if (pane != _activePane && pane != _rootPane)
+        {
+            _UpdateActivePane(pane);
+        }
+        return DetachPane();
+    }
+
+    // Method Description:
+    // - Puts something else into one of this tab's panes. What was there isn't
+    //   closed: it went to another window.
+    void Tab::ReplacePaneContent(const std::shared_ptr<Pane>& pane, const winrt::TerminalApp::IPaneContent& content)
+    {
+        ASSERT_UI_THREAD();
+
+        const auto id{ pane->Id() };
+        if (id)
+        {
+            _DetachEventHandlersFromContent(*id);
+        }
+        pane->ReplaceContent(content);
+        if (id)
+        {
+            _AttachEventHandlersToContent(*id, content);
+        }
+        pane->EnableBroadcast(_tabStatus.IsInputBroadcastActive());
+
+        if (pane == _activePane)
+        {
+            // The title, the icon and whatever else goes by the active pane.
+            _UpdateActivePane(pane);
+        }
+        else
+        {
+            _UpdateProgressState();
+        }
+        _RecalculateAndApplyTabColor();
+    }
+
+    // Method Description:
     // - Closes this tab and returns the root pane to be used elsewhere.
     // Arguments:
     // - <none>

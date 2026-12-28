@@ -806,7 +806,7 @@ namespace winrt::TerminalApp::implementation
         // To close the window here, we need to close the hosting window.
         if (_tabs.Size() == 0)
         {
-            if (allowReplacementTab && !_currentWindowSettings().CloseWindowOnLastTab())
+            if (allowReplacementTab && !_poppedOut && !_currentWindowSettings().CloseWindowOnLastTab())
             {
                 // Keep the window and start it over with a fresh tab. Leaving an
                 // empty window would be worse than either alternative: there is

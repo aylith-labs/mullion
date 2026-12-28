@@ -147,6 +147,10 @@ void AppHost::_HandleCommandlineArgs(const winrt::TerminalApp::WindowRequestedAr
     else if (const auto content = windowArgs.Content(); !content.empty())
     {
         _windowLogic.SetStartupContent(content, windowArgs.InitialBounds());
+        if (windowArgs.PoppedOut())
+        {
+            _windowLogic.SetPoppedOut();
+        }
         _launchShowWindowCommand = SW_NORMAL;
     }
     else if (const auto actions = windowArgs.StartupActions(); actions && actions.Size() > 0)
@@ -567,9 +571,48 @@ void AppHost::PersistWindowGeometry() const
         geometry.Dpi(_window->GetCurrentDpi());
         geometry.LaunchMode(mode);
 
-        ApplicationState::SharedInstance().SaveWindowGeometry(_windowLogic.WindowProperties().WindowName(), geometry);
+        // See TerminalWindow::RememberedGeometry for the other end of this.
+        const auto name{ _windowLogic.PoppedOut() ? winrt::hstring{ L"(popped out pane)" } : _windowLogic.WindowProperties().WindowName() };
+        ApplicationState::SharedInstance().SaveWindowGeometry(name, geometry);
     }
     CATCH_LOG();
+}
+
+// Method Description:
+// - Small windows of popped out panes all want the same spot. The next one goes
+//   above those already there, and beside them when there is no more room.
+void AppHost::_avoidPoppedOutWindows(const WindowEmperor& windows, RECT& rect, const RECT& workArea)
+{
+    static constexpr LONG gap{ 8 };
+    const auto taken{ windows.PoppedOutWindows() };
+    const auto height{ rect.bottom - rect.top };
+    const auto width{ rect.right - rect.left };
+    const auto lowest{ rect.top };
+
+    // Each step passes at least one window, so this is as many as it can take.
+    for (size_t step = 0; step <= taken.size() * 2; ++step)
+    {
+        const auto inTheWay = std::find_if(taken.begin(), taken.end(), [&](const RECT& other) {
+            RECT overlap;
+            return IntersectRect(&overlap, &rect, &other);
+        });
+        if (inTheWay == taken.end())
+        {
+            return;
+        }
+        rect.top = inTheWay->top - gap - height;
+        if (rect.top < workArea.top)
+        {
+            rect.top = lowest;
+            rect.left = inTheWay->left - gap - width;
+        }
+        if (rect.left < workArea.left)
+        {
+            rect.left = workArea.left;
+        }
+        rect.bottom = rect.top + height;
+        rect.right = rect.left + width;
+    }
 }
 
 // Method Description:
@@ -626,6 +669,11 @@ bool AppHost::_applyRememberedGeometry(const HWND hwnd, LaunchMode& launchMode)
     proposed.right = proposed.left + width;
     proposed.bottom = proposed.top + height;
 
+    if (_windowLogic.PoppedOut())
+    {
+        _avoidPoppedOutWindows(*_windowManager, proposed, monitorInfo.rcWork);
+    }
+
     proposed = IslandWindow::ClampRectToWorkArea(proposed, monitorInfo.rcWork, _window->GetTotalNonClientExclusiveSize(dpix));
 
     LOG_LAST_ERROR_IF(!SetWindowPos(hwnd,
@@ -636,7 +684,7 @@ bool AppHost::_applyRememberedGeometry(const HWND hwnd, LaunchMode& launchMode)
                                     proposed.bottom - proposed.top,
                                     SWP_NOACTIVATE | SWP_NOZORDER));
 
-    launchMode = geometry.LaunchMode();
+    launchMode = _windowLogic.PoppedOut() ? LaunchMode::FocusMode : geometry.LaunchMode();
 
     _window->RefreshCurrentDPI();
     return true;
@@ -1563,6 +1611,24 @@ void AppHost::_handleMoveContent(const winrt::Windows::Foundation::IInspectable&
         };
     }
 
+    if (args.PoppedOut() && _window)
+    {
+        // Where it goes the first time: the bottom right of the same screen. After
+        // that it is remembered.
+        static constexpr float width{ 560 };
+        static constexpr float height{ 340 };
+        static constexpr float margin{ 24 };
+        MONITORINFO monitorInfo{ .cbSize = sizeof(MONITORINFO) };
+        GetMonitorInfo(MonitorFromWindow(_window->GetHandle(), MONITOR_DEFAULTTONEAREST), &monitorInfo);
+        const auto scale = _window->GetCurrentDpiScale();
+        const auto& work{ monitorInfo.rcWork };
+        RECT rect{ lroundf(work.right - (width + margin) * scale), lroundf(work.bottom - (height + margin) * scale), 0, 0 };
+        rect.right = rect.left + lroundf(width * scale);
+        rect.bottom = rect.top + lroundf(height * scale);
+        _avoidPoppedOutWindows(*_windowManager, rect, work);
+        windowBoundsReference = winrt::Windows::Foundation::Rect{ rect.left / scale, rect.top / scale, width, height };
+    }
+
     const auto windowName = args.Window();
     winrt::hstring sanitizedWindowName;
     AppHost* target = nullptr;
@@ -1586,7 +1652,9 @@ void AppHost::_handleMoveContent(const winrt::Windows::Foundation::IInspectable&
     }
     else
     {
-        _windowManager->CreateNewWindow(winrt::TerminalApp::WindowRequestedArgs{ sanitizedWindowName, args.Content(), windowBoundsReference });
+        winrt::TerminalApp::WindowRequestedArgs windowArgs{ sanitizedWindowName, args.Content(), windowBoundsReference };
+        windowArgs.PoppedOut(args.PoppedOut());
+        _windowManager->CreateNewWindow(std::move(windowArgs));
     }
 }
 

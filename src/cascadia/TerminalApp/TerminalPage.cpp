@@ -20,6 +20,7 @@
 #include "App.h"
 #include "DebugTapConnection.h"
 #include "LinkPreviewPaneContent.h"
+#include "PoppedOutPaneContent.h"
 #include "MarkdownPaneContent.h"
 #include "PaneSessionCapture.h"
 #include "Remoting.h"
@@ -1584,7 +1585,7 @@ namespace winrt::TerminalApp::implementation
         // _OnFirstLayout will remove this handler so it doesn't get called more than once.
         _layoutUpdatedRevoker = _tabContent.LayoutUpdated(winrt::auto_revoke, { this, &TerminalPage::_OnFirstLayout });
 
-        _isAlwaysOnTop = _currentWindowSettings().AlwaysOnTop();
+        _isAlwaysOnTop = _poppedOut || _currentWindowSettings().AlwaysOnTop();
         _showTabsFullscreen = _currentWindowSettings().ShowTabsFullscreen();
 
         // DON'T set up Toasts/TeachingTips here. They should be loaded and
@@ -3667,6 +3668,12 @@ namespace winrt::TerminalApp::implementation
         // so the generic restore path re-opens the named window which in
         // turn claims its own workspace. Unnamed windows don't have a stable
         // key, so their full layout is stored directly in the vector.
+        //
+        // A popped out pane is part of the layout it was popped out of.
+        if (_OwnPlace())
+        {
+            return;
+        }
         if (const auto layout = GetWindowLayout())
         {
             const auto& windowName = _WindowProperties.WindowName();
@@ -3769,6 +3776,12 @@ namespace winrt::TerminalApp::implementation
         const auto cause{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
                                                                 ::TerminalApp::ActivityCause::Cause{ .cause = L"windowClose" } };
 
+        // Closing the small window of a popped out pane puts the pane back.
+        if (_PutOwnPaneBack())
+        {
+            co_return;
+        }
+
         if (_ShouldWarnOnClose() &&
             !_displayingCloseDialog)
         {
@@ -3798,6 +3811,9 @@ namespace winrt::TerminalApp::implementation
         }
 
         ::TerminalApp::ActivityCause::Scope scope{ cause };
+        // What was popped out of this window closes with it, and the saved layout has
+        // this window as the last one.
+        _BringAllPanesHome();
         _raiseCloseWindowRequested({});
     }
 
@@ -3881,6 +3897,7 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto tabImpl{ _GetFocusedTabImpl() })
             {
+                _BringPanesHome(tabImpl);
                 if (const auto pane{ tabImpl->GetActivePane() })
                 {
                     // Leaving, not closing: the pane's control carries on in
@@ -4007,7 +4024,8 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_MoveContent(std::vector<Settings::Model::ActionAndArgs>&& actions,
                                     const winrt::hstring& windowName,
                                     const uint32_t tabIndex,
-                                    const std::optional<winrt::Windows::Foundation::Point>& dragPoint)
+                                    const std::optional<winrt::Windows::Foundation::Point>& dragPoint,
+                                    const bool poppedOut)
     {
         const auto winRtActions{ winrt::single_threaded_vector<ActionAndArgs>(std::move(actions)) };
         const auto str{ ActionAndArgs::Serialize(winRtActions) };
@@ -4018,6 +4036,7 @@ namespace winrt::TerminalApp::implementation
         {
             request->WindowPosition(*dragPoint);
         }
+        request->PoppedOut(poppedOut);
         RequestMoveContent.raise(*this, *request);
     }
 
@@ -4045,6 +4064,7 @@ namespace winrt::TerminalApp::implementation
                 // _RemoveTab records this as a tabMove, and Shutdown's
                 // paneClose rows are skipped: the controls live on over there.
                 ::TerminalApp::ActivityCause::Scope scope{ { .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
+                _BringPanesHome(tab);
                 auto startupActions = tab->BuildStartupActions(BuildStartupKind::Content);
                 _DetachTabFromWindow(tab);
                 _MoveContent(std::move(startupActions), windowId, 0);
@@ -5454,6 +5474,7 @@ namespace winrt::TerminalApp::implementation
             const auto& profile = _settings.GetProfileForArgs(newTerminalArgs);
             const auto control = _AttachControlToContent(newTerminalArgs.ContentId());
             auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
+            _PoppedOutPaneArrived(newTerminalArgs.ContentId(), paneContent);
             auto movedPane = std::make_shared<Pane>(paneContent);
             _recordPaneOpened(movedPane);
             return movedPane;
@@ -5905,7 +5926,7 @@ namespace winrt::TerminalApp::implementation
         // Reload the current value of alwaysOnTop from the settings file. This
         // will let the user hot-reload this setting, but any runtime changes to
         // the alwaysOnTop setting will be lost.
-        _isAlwaysOnTop = _currentWindowSettings().AlwaysOnTop();
+        _isAlwaysOnTop = _poppedOut || _currentWindowSettings().AlwaysOnTop();
         AlwaysOnTopChanged.raise(*this, nullptr);
 
         _showTabsFullscreen = _currentWindowSettings().ShowTabsFullscreen();
@@ -8019,6 +8040,15 @@ namespace winrt::TerminalApp::implementation
             makeItem(RS_(L"PaneClose"), L"\xE89F", ActionAndArgs{ ShortcutAction::ClosePane, nullptr }, menu);
         }
 
+        if (!_poppedOut)
+        {
+            makeItem(RS_(L"PopOutPaneText"), L"\xE8A7", ActionAndArgs{ ShortcutAction::PopOutPane, nullptr }, menu);
+        }
+        else if (_OwnPlace())
+        {
+            makeItem(RS_(L"PoppedOutPutBack"), L"\xE944", ActionAndArgs{ ShortcutAction::PopOutPane, nullptr }, menu);
+        }
+
         if (control.ConnectionState() >= ConnectionState::Closed)
         {
             makeItem(RS_(L"RestartConnectionText"), L"\xE72C", ActionAndArgs{ ShortcutAction::RestartConnection, nullptr }, menu);
@@ -8513,6 +8543,7 @@ namespace winrt::TerminalApp::implementation
     {
         // "-1" is a new window torn out by the drag.
         ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"tabDrag", .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
+        _BringPanesHome(_stashed.draggedTab);
         auto startupActions = _stashed.draggedTab->BuildStartupActions(BuildStartupKind::Content);
         _DetachTabFromWindow(_stashed.draggedTab);
 

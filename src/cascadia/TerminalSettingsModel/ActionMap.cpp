@@ -142,6 +142,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::SearchForText, USES_RESOURCE(L"SearchForText") },
                 { ShortcutAction::WatchText, USES_RESOURCE(L"WatchSelectedTextCommandKey") },
                 { ShortcutAction::StopWatchingText, USES_RESOURCE(L"StopWatchingTextCommandKey") },
+                { ShortcutAction::PopOutPane, USES_RESOURCE(L"PopOutPaneCommandKey") },
                 { ShortcutAction::SelectAll, USES_RESOURCE(L"SelectAllCommandKey") },
                 { ShortcutAction::SelectCommand, USES_RESOURCE(L"SelectCommand") },
                 { ShortcutAction::SelectOutput, USES_RESOURCE(L"SelectOutput") },
