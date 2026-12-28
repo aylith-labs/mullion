@@ -632,9 +632,9 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
 
         if (std::ranges::any_of(_customShaderPasses, [](const auto& pass) { return pass.preset != nullptr; }))
         {
-            static constexpr std::string_view source{ "float4 main() : SV_Target { return 1; }" };
+            static constexpr std::string_view opaqueSource{ "float4 main() : SV_Target { return 1; }" };
             wil::com_ptr<ID3DBlob> blob;
-            THROW_IF_FAILED(D3DCompile(source.data(), source.size(), nullptr, nullptr, nullptr, "main", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, blob.addressof(), nullptr));
+            THROW_IF_FAILED(D3DCompile(opaqueSource.data(), opaqueSource.size(), nullptr, nullptr, nullptr, "main", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, blob.addressof(), nullptr));
             THROW_IF_FAILED(p.device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, _customOpaqueShader.put()));
 
             D3D11_BLEND_DESC desc{};
