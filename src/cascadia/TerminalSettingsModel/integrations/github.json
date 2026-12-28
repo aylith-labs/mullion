@@ -69,6 +69,19 @@
             "timeoutMs": 4000
         },
         {
+            "id": "me",
+            "type": "http",
+            "method": "GET",
+            "optional": true,
+            "shared": true,
+            "when": "{{ghtoken:/token}}",
+            "unless": "{{sha}}",
+            "url": "https://api.github.com/user",
+            "auth": { "type": "bearer", "value": "{{ghtoken:/token}}" },
+            "headers": { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+            "timeoutMs": 8000
+        },
+        {
             "id": "item",
             "type": "http",
             "method": "GET",
@@ -141,7 +154,7 @@
             "optional": true,
             "when": "{{ghtoken:/token}}",
             "unless": "{{isissue}}",
-            "url": "https://api.github.com/repos/{{owner}}/{{repo}}/commits/{{sha}}{{item:/head/sha}}/check-runs?per_page=20",
+            "url": "https://api.github.com/repos/{{owner}}/{{repo}}/commits/{{sha}}{{item:/head/sha}}/check-runs?per_page=100",
             "auth": { "type": "bearer", "value": "{{ghtoken:/token}}" },
             "headers": { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
             "timeoutMs": 8000
@@ -153,7 +166,7 @@
             "optional": true,
             "when": "{{sha}}{{item:/head/sha}}",
             "unless": "{{ghtoken:/token}}",
-            "url": "https://api.github.com/repos/{{owner}}/{{repo}}/commits/{{sha}}{{item:/head/sha}}/check-runs?per_page=20",
+            "url": "https://api.github.com/repos/{{owner}}/{{repo}}/commits/{{sha}}{{item:/head/sha}}/check-runs?per_page=100",
             "auth": { "type": "bearer", "value": "{{credentials.token}}" },
             "headers": { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
             "timeoutMs": 8000

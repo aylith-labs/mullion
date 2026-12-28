@@ -9,7 +9,7 @@
         {
             "key": "token",
             "label": "Bot token",
-            "description": "An xoxb- token from a Slack app installed in the workspace, with channels:history, groups:history and users:read. The bot must be a member of a channel to read it.",
+            "description": "An xoxb- token from a Slack app installed in the workspace, with channels:history, groups:history and users:read. Add channels:read and groups:read to see channel names. The bot must be a member of a channel to read it.",
             "secret": true,
             "required": true
         }
@@ -21,6 +21,16 @@
         }
     ],
     "fetch": [
+        {
+            "id": "channel",
+            "type": "http",
+            "method": "GET",
+            "optional": true,
+            "shared": true,
+            "url": "https://slack.com/api/conversations.info?channel={{channel}}",
+            "auth": { "type": "bearer", "value": "{{credentials.token}}" },
+            "timeoutMs": 8000
+        },
         {
             "id": "message",
             "type": "http",
@@ -47,6 +57,17 @@
             "url": "https://slack.com/api/users.info?user={{message:/messages/-1/user}}",
             "auth": { "type": "bearer", "value": "{{credentials.token}}" },
             "timeoutMs": 8000
+        },
+        {
+            "id": "thread",
+            "type": "http",
+            "method": "GET",
+            "optional": true,
+            "deferred": true,
+            "when": "{{message:/messages/-1/thread_ts}}",
+            "url": "https://slack.com/api/conversations.replies?channel={{channel}}&ts={{message:/messages/-1/thread_ts}}&limit=50",
+            "auth": { "type": "bearer", "value": "{{credentials.token}}" },
+            "timeoutMs": 8000
         }
     ],
     "linkKinds": [
@@ -66,6 +87,20 @@
         { "key": "time", "label": "Sent", "path": "message:/messages/-1/ts", "kind": "text", "format": "relativeTime", "default": true, "sample": "25 min ago" },
         { "key": "replies", "label": "Replies", "path": "message:/messages/-1/reply_count", "kind": "text", "default": false, "sample": "4" },
         { "key": "error", "label": "Slack", "path": "message:/error", "kind": "badge", "color": "#c0392b", "default": true }
+    ],
+    "tabs": [
+        {
+            "key": "thread",
+            "label": "Thread",
+            "kind": "list",
+            "step": "thread",
+            "path": "thread:/messages",
+            "format": "text",
+            "itemAuthorPath": "/user",
+            "itemBodyPath": "/text",
+            "itemTimePath": "/ts",
+            "default": true
+        }
     ],
     "account": { "provider": "slack" }
 }

@@ -81,6 +81,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(hstring, Unless);
         WINRT_PROPERTY(bool, Optional, false);
         WINRT_PROPERTY(bool, Deferred, false);
+        WINRT_PROPERTY(bool, Shared, false);
     };
 
     struct IntegrationDisplayField : IntegrationDisplayFieldT<IntegrationDisplayField>

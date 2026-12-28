@@ -56,6 +56,7 @@ namespace
     constexpr std::string_view UnlessKey{ "unless" };
     constexpr std::string_view OptionalKey{ "optional" };
     constexpr std::string_view DeferredKey{ "deferred" };
+    constexpr std::string_view SharedKey{ "shared" };
     constexpr std::string_view StepKey{ "step" };
     constexpr std::string_view EachKey{ "each" };
 
@@ -182,6 +183,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         JsonUtils::GetValueForKey(json, UnlessKey, step->_Unless);
         JsonUtils::GetValueForKey(json, OptionalKey, step->_Optional);
         JsonUtils::GetValueForKey(json, DeferredKey, step->_Deferred);
+        JsonUtils::GetValueForKey(json, SharedKey, step->_Shared);
 
         ParseAuth(json, step->_AuthType, step->_AuthUser, step->_AuthPassword);
 

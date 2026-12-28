@@ -35,6 +35,8 @@ namespace SettingsModelUnitTests
         TEST_METHOD(WindowGeometryIsKeyedByWindowName);
         TEST_METHOD(WindowGeometryPersistsAcrossInstances);
 
+        TEST_METHOD(LinkCardSizesAreKeptPerKind);
+
     private:
         static std::filesystem::path _tempRoot()
         {
@@ -72,6 +74,30 @@ namespace SettingsModelUnitTests
             return geometry;
         }
     };
+
+    void ApplicationStateTests::LinkCardSizesAreKeptPerKind()
+    {
+        const auto state = _make();
+        VERIFY_IS_NULL(state->LinkCardSize(L"item"));
+
+        state->SaveLinkCardSize(L"item", { 520, 400 });
+        state->SaveLinkCardSize(L"line", { 700, 0 });
+        VERIFY_ARE_EQUAL(520.0f, state->LinkCardSize(L"item").Value().Width);
+        VERIFY_ARE_EQUAL(400.0f, state->LinkCardSize(L"item").Value().Height);
+        VERIFY_ARE_EQUAL(700.0f, state->LinkCardSize(L"line").Value().Width);
+        VERIFY_IS_NULL(state->LinkCardSize(L"message"));
+
+        // Nobody can drag a card to these.
+        state->SaveLinkCardSize(L"item", { 0, 400 });
+        state->SaveLinkCardSize(L"item", { std::numeric_limits<float>::quiet_NaN(), 400 });
+        VERIFY_ARE_EQUAL(520.0f, state->LinkCardSize(L"item").Value().Width);
+
+        state->ResetLinkCardSize(L"item");
+        VERIFY_IS_NULL(state->LinkCardSize(L"item"));
+        VERIFY_IS_NOT_NULL(state->LinkCardSize(L"line"));
+        state->ResetLinkCardSize(L"");
+        VERIFY_IS_NULL(state->LinkCardSize(L"line"));
+    }
 
     void ApplicationStateTests::SaveAndLookupWorkspace()
     {

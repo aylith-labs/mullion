@@ -211,6 +211,11 @@ namespace Microsoft.Terminal.Settings.Model
         // naming this step is first opened. For a payload nobody has asked to
         // see yet -- a hundred issue comments behind a Comments tab.
         Boolean Deferred;
+
+        // The answer is the same for many links: who is signed in, what a channel
+        // is called. Asked beside the other steps rather than before them, kept
+        // for an hour, and done without when it is late. No other step may use it.
+        Boolean Shared;
     }
 
     // One row of the card's representation of a fetched result.

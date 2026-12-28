@@ -30,6 +30,7 @@ $TaefSources = @(
     "$Tests\ResourceLogTests.cpp"
     "$Tests\ShefrdMoveTests.cpp"
     "$Tests\LinkCardTests.cpp"
+    "$Tests\LinkCardFactsTests.cpp"
     "$Tests\WebPageFetcherTests.cpp"
 )
 
