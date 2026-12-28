@@ -139,6 +139,85 @@ namespace Microsoft::Terminal::PictureSize
             return result;
         }
 
+        // The largest image in the file. The list at its start holds sizes too, but
+        // whoever decodes an image goes by what the image says.
+        inline Result Icon(const Reader& read, const uint32_t count)
+        {
+            Result result{ Format::Icon };
+            if (count > 256)
+            {
+                return result;
+            }
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                uint8_t entry[16]{};
+                if (read(6 + i * 16ull, entry) < 16)
+                {
+                    break;
+                }
+                result.width = std::max(result.width, entry[0] ? entry[0] : 256u);
+                result.height = std::max(result.height, entry[1] ? entry[1] : 256u);
+
+                uint8_t image[24]{};
+                if (read(Little32(entry + 12), image) < 24)
+                {
+                    continue;
+                }
+                if (Is(image, "\x89PNG\r\n\x1a\n"))
+                {
+                    result.width = std::max(result.width, Big32(image + 16));
+                    result.height = std::max(result.height, Big32(image + 20));
+                    continue;
+                }
+                // A bitmap, with a mask of the same size below the picture.
+                const auto old = Little32(image) == 12;
+                const auto height = old ? Little16(image + 6) : Little32(image + 8);
+                result.width = std::max(result.width, old ? Little16(image + 4) : Little32(image + 4));
+                result.height = std::max(result.height, (height > 0x80000000u ? 0u - height : height) / 2);
+            }
+            return result;
+        }
+
+        // The screen of a GIF, or a frame that reaches beyond it. Nothing when there are
+        // too many frames to play, or when this is not how a GIF goes on.
+        inline Result GifFrames(const std::span<const uint8_t> bytes, Result result)
+        {
+            constexpr auto MaxBlocks = 1000; // a frame mostly has two
+            const auto table = [](const uint8_t flags) -> size_t { return flags & 0x80 ? size_t{ 3 } << ((flags & 7) + 1) : 0; };
+            auto blocks = 0;
+            auto at = 13 + table(bytes.size() > 10 ? bytes[10] : uint8_t{ 0 });
+            while (at < bytes.size() && bytes[at] != 0x3b)
+            {
+                const auto kind = bytes[at++];
+                if (kind == 0)
+                {
+                    continue; // padding
+                }
+                if (kind == 0x2c)
+                {
+                    if (bytes.size() - at < 9)
+                    {
+                        break;
+                    }
+                    const auto frame = bytes.data() + at;
+                    result.width = std::max(result.width, Little16(frame) + Little16(frame + 4));
+                    result.height = std::max(result.height, Little16(frame + 2) + Little16(frame + 6));
+                    at += 9 + table(frame[8]);
+                }
+                if ((kind != 0x2c && kind != 0x21) || ++blocks > MaxBlocks)
+                {
+                    return { Format::Gif };
+                }
+                ++at; // the size of a code, or the kind of extension
+                while (at < bytes.size() && bytes[at] != 0)
+                {
+                    at += size_t{ 1 } + bytes[at];
+                }
+                ++at;
+            }
+            return result;
+        }
+
         // The largest track in a list of boxes. Only headers are read, so where the
         // file keeps its index makes no difference.
         inline void Mp4(const Reader& read, uint64_t at, const uint64_t end, const int depth, int& budget, Result& result)
@@ -244,18 +323,7 @@ namespace Microsoft::Terminal::PictureSize
         }
         if (got >= 22 && Little32(head) == 0x00010000 && Little16(head + 4) > 0 && head[9] == 0)
         {
-            Result result{ Format::Icon };
-            for (uint32_t i = 0; i < std::min(Little16(head + 4), 32u); ++i)
-            {
-                uint8_t entry[2];
-                if (read(6 + i * 16ull, entry) < 2)
-                {
-                    break;
-                }
-                result.width = std::max(result.width, entry[0] ? entry[0] : 256u);
-                result.height = std::max(result.height, entry[1] ? entry[1] : 256u);
-            }
-            return result;
+            return Icon(read, Little16(head + 4));
         }
         if (got >= 12 && Is(head + 4, "ftyp"))
         {
@@ -267,9 +335,11 @@ namespace Microsoft::Terminal::PictureSize
         return {};
     }
 
+    // For a picture from a stranger, before it goes to a decoder: also looks at every
+    // frame of a GIF, which would take many reads of a file.
     inline Result Read(const std::span<const uint8_t> bytes)
     {
-        return Read([&](const uint64_t offset, const std::span<uint8_t> buffer) -> size_t {
+        const auto result = Read([&](const uint64_t offset, const std::span<uint8_t> buffer) -> size_t {
             if (offset >= bytes.size())
             {
                 return 0;
@@ -278,6 +348,7 @@ namespace Microsoft::Terminal::PictureSize
             std::memcpy(buffer.data(), bytes.data() + offset, count);
             return count;
         },
-                    bytes.size());
+                                 bytes.size());
+        return result.format == Format::Gif ? details::GifFrames(bytes, result) : result;
     }
 }

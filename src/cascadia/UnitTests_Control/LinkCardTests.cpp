@@ -38,6 +38,7 @@ namespace ControlUnitTests
         TEST_METHOD(DecodesEntitiesAndCharsets);
         TEST_METHOD(SurvivesBrokenPages);
         TEST_METHOD(ReadsPictureSizes);
+        TEST_METHOD(PicturesCannotHideTheirSize);
         TEST_METHOD(ReadsVideoSizes);
         TEST_METHOD(SurvivesBrokenPictures);
         TEST_METHOD(KnowsFilesThatRun);
@@ -378,8 +379,42 @@ namespace ControlUnitTests
         VerifySize("RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\0\0\0\0\x3f\x01\0\xef\0\0\0\0"sv, Format::Webp, 320, 240);
         VerifySize("RIFF\0\0\0\0WEBPVP8L\x0a\0\0\0\x2f\x3f\xc1\x3b\0\0\0\0\0\0\0"sv, Format::Webp, 320, 240);
         VerifySize("RIFF\0\0\0\0WEBPVP8 \x0a\0\0\0\0\0\0\x9d\x01\x2a\x40\x01\xf0\0\0\0"sv, Format::Webp, 320, 240);
-        VerifySize("\0\0\x01\0\x02\0\x10\x10\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x30\x30\0\0\0\0\0\0\0\0\0\0\0\0\0\0"sv, Format::Icon, 48, 48);
+        VerifySize("\0\0\x01\0\x02\0\x10\x10\0\0\0\0\0\0\0\0\0\0\x7f\0\0\0\x30\x30\0\0\0\0\0\0\0\0\0\0\x7f\0\0\0"sv, Format::Icon, 48, 48); // its images are missing
         VerifySize("plain text, long enough to be looked at twice"sv, Format::Unknown, 0, 0);
+    }
+
+    // A list entry of 16 by 16, for an image at the given place.
+    static std::string IconOf(const std::string_view image)
+    {
+        std::string file{ "\0\0\x01\0\x01\0\x10\x10\0\0\x01\0\x20\0\0\0\0\0\x16\0\0\0"sv };
+        file[14] = static_cast<char>(image.size());
+        return file.append(image);
+    }
+
+    static constexpr auto BitmapInIcon = "\x28\0\0\0\x30\0\0\0\x60\0\0\0\x01\0\x20\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"sv;
+    // A screen of 16 by 16 with two colours, a comment, and a frame of 16000 by 12000.
+    static constexpr auto Gif = "GIF89a\x10\0\x10\0\x80\0\0\0\0\0\xff\xff\xff"
+                                "\x21\xfe\x02hi\0"
+                                "\x2c\0\0\0\0\x80\x3e\xe0\x2e\0\x02\x01\x44\0\x3b"sv;
+
+    void LinkCardTests::PicturesCannotHideTheirSize()
+    {
+        using PictureSize::Format;
+        VerifySize(IconOf(Png), Format::Icon, 1280, 800);
+        VerifySize(IconOf(BitmapInIcon), Format::Icon, 48, 48);
+        VerifySize(Gif, Format::Gif, 16000, 12000);
+
+        const std::string start{ Gif.substr(0, 19) };
+        const auto frame = "\x2c\0\0\0\0\x10\0\x10\0\x80\0\0\0\0\0\0\x02\x01\x44\0"sv; // with colours of its own
+        auto film = start;
+        for (auto i = 0; i < 1000; ++i)
+        {
+            film += frame;
+        }
+        VerifySize(film + ";", Format::Gif, 16, 16);
+        VerifySize(film + std::string{ frame } + ";", Format::Gif, 0, 0); // too many
+        VerifySize(start + "what is this", Format::Gif, 0, 0);
+        VerifySize(start, Format::Gif, 16, 16); // cut off
     }
 
     static std::string Box(const std::string_view type, const std::string_view content)
@@ -411,7 +446,8 @@ namespace ControlUnitTests
     void LinkCardTests::SurvivesBrokenPictures()
     {
         const auto movie = Box("ftyp", "isom\0\0\0\0"sv) + Box("moov", Track(7, 128, 4, 56, false));
-        for (const auto whole : { Png, Jpeg, SidewaysJpeg, std::string_view{ movie } })
+        const auto icon = IconOf(BitmapInIcon);
+        for (const auto whole : { Png, Jpeg, SidewaysJpeg, Gif, std::string_view{ icon }, std::string_view{ movie } })
         {
             for (size_t i = 0; i < whole.size(); ++i)
             {

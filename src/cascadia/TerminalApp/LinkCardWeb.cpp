@@ -37,6 +37,7 @@ namespace winrt::TerminalApp::implementation
         constexpr size_t MaxImageBytes = 32 * 1024 * 1024;
         // A small file can hold a picture that takes gigabytes to show.
         constexpr uint64_t MaxPixels = 40'000'000;
+        constexpr uint64_t MaxIconPixels = 2048 * 2048;
 
         struct WebPage
         {
@@ -311,7 +312,7 @@ namespace winrt::TerminalApp::implementation
 
         // Only what the header says is a picture of a sensible size goes to the
         // decoder.
-        std::optional<Image> FetchImage(const WebPage& page, const std::wstring& written, const size_t limit)
+        std::optional<Image> FetchImage(const WebPage& page, const std::wstring& written, const size_t limit, const uint64_t pixels)
         {
             const auto address = Web::Resolve(page.Final, written);
             if (!address || (page.Final.secure && !address->secure))
@@ -327,7 +328,7 @@ namespace winrt::TerminalApp::implementation
             }
             const auto size = ::Microsoft::Terminal::PictureSize::Read(std::span{ reinterpret_cast<const uint8_t*>(reply.body.data()), reply.body.size() });
             if (size.width == 0 || size.height == 0 || size.format == ::Microsoft::Terminal::PictureSize::Format::Mp4 ||
-                static_cast<uint64_t>(size.width) * size.height > MaxPixels)
+                static_cast<uint64_t>(size.width) * size.height > pixels)
             {
                 return std::nullopt;
             }
@@ -345,16 +346,16 @@ namespace winrt::TerminalApp::implementation
         WebPagePtr WithImages(const WebPagePtr& page)
         {
             const Web::Limits limits;
-            const auto guarded = [&page](const std::wstring& written, const size_t limit) -> std::optional<Image> {
+            const auto guarded = [&page](const std::wstring& written, const size_t limit, const uint64_t pixels) -> std::optional<Image> {
                 try
                 {
-                    return written.empty() ? std::nullopt : FetchImage(*page, written, limit);
+                    return written.empty() ? std::nullopt : FetchImage(*page, written, limit, pixels);
                 }
                 CATCH_LOG();
                 return std::nullopt;
             };
-            auto pictureLater = std::async(std::launch::async, [&]() { return guarded(page->Head.picture, limits.picture); });
-            const auto icon = guarded(page->Head.icon.empty() ? std::wstring{ L"/favicon.ico" } : page->Head.icon, limits.icon);
+            auto pictureLater = std::async(std::launch::async, [&]() { return guarded(page->Head.picture, limits.picture, MaxPixels); });
+            const auto icon = guarded(page->Head.icon.empty() ? std::wstring{ L"/favicon.ico" } : page->Head.icon, limits.icon, MaxIconPixels);
             const auto picture = pictureLater.get();
 
             const auto full = std::make_shared<WebPage>(*page);
