@@ -19,6 +19,7 @@ window.FEATURES = [
   {
     id: "reopen-windows", title: "Reopen a closed window, and get every window back at the next launch",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-28",
     commits: ["ee49a8443"], files: 14, ins: 500, del: 49,
     desc: "Close a window full of tabs by mistake and it is in the window menu under Recently closed windows, with its tabs, panes, position and what was on screen. Close several windows one after another and the next launch brings all of them back, not only the one you closed last.",
@@ -26,6 +27,7 @@ window.FEATURES = [
   {
     id: "restored-tab-command", title: "Restored tabs keep the command they were opened with",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
+    after: "07fccd4",
     dateAdded: "2026-12-28",
     commits: ["1177c3e24"], files: 3, ins: 77, del: 23,
     desc: "A tab opened with a command of its own came back as a bare prompt if the settings had been reloaded in between, which happens whenever Windows switches between light and dark. It now comes back with its command and its title.",
@@ -33,6 +35,7 @@ window.FEATURES = [
   {
     id: "restored-line", title: "The Restored line says when a pane was saved",
     cat: "settings", catLabel: "Settings UI", kind: "improvement",
+    after: "07fccd4",
     dateAdded: "2026-12-27",
     commits: ["4a1b437d3"], files: 17, ins: 310, del: 52,
     desc: "A restored pane marks where its old text ends with a line that says when the text was saved. Point at it to see how long ago the pane was saved and restored; older lines still answer after more restarts. Turn the line off with showRestoredLine.",

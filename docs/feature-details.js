@@ -308,7 +308,9 @@ window.FEATURE_DETAILS = {
     settings: [
       { key: "showRestoredLine", def: "true", note: "Print the line after a restored pane's old text. Applies the next time a pane is restored." },
     ],
-    media: [],
+    media: [
+      { kind: "compare", pending: true, before: "restored-line-before", after: "restored-line-after", caption: "A pane after a restart: upstream prints a date; Mullion says when the text was saved, and pointing at the line shows how long ago that was." },
+    ],
     upstream: "Upstream prints the line since buffer restore arrived (#17113), as plain text with the save time and no setting. No issue asks for more.",
   },
 
