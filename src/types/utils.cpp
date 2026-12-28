@@ -1569,6 +1569,21 @@ catch (...)
     return true;
 }
 
+Utils::LocalPathState Utils::FindLocalPath(std::wstring_view path) noexcept
+try
+{
+    if (IsRemoteUncPath(path))
+    {
+        return LocalPathState::Remote;
+    }
+    std::error_code error;
+    return std::filesystem::exists(std::filesystem::path{ path }, error) ? LocalPathState::Present : LocalPathState::Missing;
+}
+catch (...)
+{
+    return LocalPathState::Missing;
+}
+
 // "\\server\share" of a plain UNC path in lower case, or nothing.
 static std::wstring _shareOf(std::wstring_view path)
 {
