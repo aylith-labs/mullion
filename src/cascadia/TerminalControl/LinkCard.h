@@ -208,6 +208,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         safe_void_coroutine _fetchWebPage(Control::HyperlinkWebAllow allow);
         safe_void_coroutine _fetchWebImages();
         safe_void_coroutine _fetchPicture(winrt::hstring path);
+        safe_void_coroutine _readIcon(Windows::Storage::Streams::IBuffer bytes);
         safe_void_coroutine _fetchTab(winrt::hstring key);
         void _arrived(const Control::HyperlinkPreview& preview);
         void _useWebPreview(bool arrived);
@@ -310,6 +311,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _buildLine();
         void _buildWebLine();
         FrameworkElement _logo();
+        FrameworkElement _pageIcon(const Windows::Storage::Streams::IBuffer& bytes);
+        void _tileIcon();
+        void _addHost(const winrt::hstring& host, std::wstring what = {});
         FrameworkElement _state();
         FrameworkElement _foldButton();
         FrameworkElement _pinButton();
@@ -349,6 +353,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement _webPage();
         FrameworkElement _value(const Control::HyperlinkPreviewField& field);
         void _fillArea();
+        FrameworkElement _fade(const Windows::UI::Xaml::Controls::ScrollViewer& scroll, const FrameworkElement& body);
         void _emptyArea();
         winrt::hstring _ledTo() const;
         struct HeldText
@@ -437,6 +442,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Windows::Foundation::IAsyncInfo _operation{ nullptr };
         Windows::UI::Xaml::Media::Imaging::BitmapImage _picture{ nullptr };
         bool _pictureFailed{ false };
+        // The icon of a web page: 16 by 16 of it once read, to see whether it needs a tile.
+        Windows::Storage::Streams::IBuffer _iconBytes{ nullptr };
+        std::vector<uint8_t> _iconPixels;
+        Windows::UI::Xaml::Controls::Border _iconTile{ nullptr };
         winrt::hstring _tabKey;
         std::map<std::wstring, FrameworkElement> _tabViews;
         std::set<std::wstring> _tabsAsked;
@@ -552,6 +561,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             FrameworkElement size{ nullptr };
             FrameworkElement logo{ nullptr };
             FrameworkElement folder{ nullptr };
+            // Whose web page it is. Loses its start when it is long, and is never left out.
+            TextBlock host{ nullptr };
+            winrt::hstring hostName;
+            // What comes from there, said before it where there is room.
+            std::wstring hostWhat;
             TextBlock wraps{ nullptr };
             // Quiet words under it.
             TextBlock below{ nullptr };

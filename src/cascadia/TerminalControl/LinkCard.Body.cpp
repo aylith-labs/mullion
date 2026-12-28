@@ -180,7 +180,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto page = preview.WebPage();
             // A ticket is under its parent, and its number says the project already.
             const auto parent = preview.ParentNumber();
-            const std::wstring project{ page ? page.SiteName() : parent.empty() ? preview.Project() : parent + L" /" };
+            const std::wstring project{ page ? (IsHostName(page.SiteName(), page.Host()) ? winrt::hstring{} : page.SiteName()) : parent.empty() ? preview.Project() : parent + L" /" };
             const auto slash = parent.empty() ? project.rfind(L'/') : std::wstring::npos;
             const auto place = slash == std::wstring::npos ? project : project.substr(slash + 1);
             if (slash != std::wstring::npos)
@@ -195,10 +195,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 const auto element = _addressLink(L"project", text, parent.empty() ? preview.ProjectUri() : preview.ParentUri(), parent.empty() ? winrt::hstring{ project } : parent);
                 _put(crumb, element, 0, 1);
             }
-            const auto number = page ? page.Host() : preview.Number();
+            const auto number = page ? winrt::hstring{ HostEnd(page.Host(), 40) } : preview.Number();
             if (!number.empty())
             {
                 const auto text = _text(number, Tone::Text, 13, true);
+                if (page)
+                {
+                    _tip(text, _address());
+                }
                 const auto element = page ? FrameworkElement{ text } :
                                             _addressLink(L"number", text, preview.NumberUri().empty() ? _address() : preview.NumberUri(), _crumb() + L"\n" + _openTip());
                 element.Margin(ThicknessHelper::FromLengths(place.empty() ? 0 : 5, 0, 0, 0));
@@ -583,7 +587,57 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         scroll.Content(body);
         _name(scroll, RS_(L"LinkCard_PreviewText"));
         _remember(scroll, L"text");
-        _full.area.Child(scroll);
+        Controls::Grid layers;
+        layers.Children().Append(scroll);
+        layers.Children().Append(_fade(scroll, body));
+        _full.area.Child(layers);
+    }
+
+    // The last line fades where there is more of the text under it, and is not cut in two.
+    FrameworkElement LinkCard::_fade(const Controls::ScrollViewer& scroll, const FrameworkElement& body)
+    {
+        static constexpr auto Tall = 24.0;
+        Controls::Border fade;
+        fade.Height(Tall);
+        // The scroll bar stays whole.
+        fade.Margin(ThicknessHelper::FromLengths(0, 0, 12, 0));
+        fade.VerticalAlignment(VerticalAlignment::Bottom);
+        fade.IsHitTestVisible(false);
+        fade.Opacity(0);
+        const auto surface = _brush(Tone::Surface).try_as<Media::SolidColorBrush>();
+        if (!surface || Windows::UI::ViewManagement::AccessibilitySettings{}.HighContrast())
+        {
+            return fade;
+        }
+        auto color = surface.Color();
+        Media::LinearGradientBrush brush;
+        brush.StartPoint({ 0, 0 });
+        brush.EndPoint({ 0, 1 });
+        for (const auto& [at, alpha] : std::array<std::pair<double, uint8_t>, 2>{ { { 0.0, uint8_t{ 0 } }, { 1.0, uint8_t{ 255 } } } })
+        {
+            Media::GradientStop stop;
+            color.A = alpha;
+            stop.Color(color);
+            stop.Offset(at);
+            brush.GradientStops().Append(stop);
+        }
+        fade.Background(brush);
+
+        // The fade itself is not held weakly: XAML lets go of the outer half of an element that
+        // nobody else keeps, and a weak reference to that is empty with the element on screen.
+        const auto update = [weakScroll = winrt::make_weak(scroll), weakBody = winrt::make_weak(body), fade]() {
+            const auto from = weakScroll.get();
+            const auto text = weakBody.get();
+            if (from && text)
+            {
+                fade.Opacity(std::clamp((text.ActualHeight() - from.ActualHeight() - from.VerticalOffset()) / Tall, 0.0, 1.0));
+            }
+        };
+        scroll.ViewChanged(Guarded([update](auto&&, auto&&) { update(); }));
+        // ScrollableHeight tells nobody when it changes.
+        scroll.SizeChanged(Guarded([update](auto&&, auto&&) { update(); }));
+        body.SizeChanged(Guarded([update](auto&&, auto&&) { update(); }));
+        return fade;
     }
 
     FrameworkElement LinkCard::_wait(const winrt::hstring& text, const bool bars)

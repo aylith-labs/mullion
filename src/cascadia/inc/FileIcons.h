@@ -5,6 +5,8 @@
 // table; the pictures are IntegrationIcons/filesColour/<type>-<theme>.svg, two for
 // each type because one colour cannot be seen well enough on both backgrounds.
 // They are packaged by the IntegrationIcons glob in CascadiaResources.build.items.
+// Their <svg> has a viewBox and no width or height: SvgImageSource draws one that has them
+// at that size, in a corner of the picture.
 
 #pragma once
 

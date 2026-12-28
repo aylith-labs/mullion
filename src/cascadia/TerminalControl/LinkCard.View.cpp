@@ -482,7 +482,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             if (text.empty() && preview.WebPage())
             {
-                text = preview.WebPage().SiteName().empty() ? preview.WebPage().Host() : preview.WebPage().SiteName();
+                // Not the name the page gives itself: it can say anything.
+                text = preview.WebPage().Host();
             }
             if (!text.empty())
             {
@@ -500,6 +501,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         _line.parts.push_back({ element, yields });
         _line.texts.Children().Append(element);
+    }
+
+    // Beside the title of a web page, which says what it likes. So the title gives way.
+    void LinkCard::_addHost(const winrt::hstring& host, std::wstring what)
+    {
+        const auto block = _text(host, Tone::Quiet, 13);
+        _tip(block, _address());
+        _line.host = block;
+        _line.hostName = host;
+        _line.hostWhat = std::move(what);
+        _addText(block, 0);
     }
 
     void LinkCard::_addLead(const FrameworkElement& element, const double top)
@@ -567,7 +579,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             else if (const auto page = preview.WebPage(); page && page.Icon() && page.Icon().Length() > 0)
             {
-                logo = _bitmap(Previews::HyperlinkPreviewHelpers::ImageFromBytes(page.Icon(), 32), 16, 16);
+                logo = _pageIcon(page.Icon());
             }
             else if (!preview.IntegrationIcon().empty() && !preview.WebPage())
             {
@@ -585,6 +597,42 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
         return logo ? logo : _icon(Glyph::Globe, Tone::Text);
+    }
+
+    // A site draws its icon for a browser, and a dark one is gone on a dark card.
+    FrameworkElement LinkCard::_pageIcon(const Windows::Storage::Streams::IBuffer& bytes)
+    {
+        Controls::Grid slot;
+        slot.Width(16);
+        slot.Height(16);
+        Controls::Border tile;
+        // Around the icon, which stays as large as any other.
+        tile.Margin(ThicknessHelper::FromUniformLength(-2));
+        tile.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
+        slot.Children().Append(tile);
+        slot.Children().Append(_bitmap(Previews::HyperlinkPreviewHelpers::ImageFromBytes(bytes, 32), 16, 16));
+        _iconTile = tile;
+        if (_iconBytes == bytes)
+        {
+            _tileIcon();
+        }
+        else
+        {
+            _iconBytes = bytes;
+            _iconPixels.clear();
+            _readIcon(bytes);
+        }
+        return slot;
+    }
+
+    void LinkCard::_tileIcon()
+    {
+        const auto surface = _brush(Tone::Surface).try_as<Media::SolidColorBrush>();
+        if (_iconTile && surface)
+        {
+            const auto color = surface.Color();
+            _iconTile.Background(IsLostOn(_iconPixels, color.R, color.G, color.B) ? _brush(Tone::BadgeBack) : nullptr);
+        }
     }
 
     // One word in one colour. A button where the service lets it be changed.
@@ -906,25 +954,29 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         else if (!_open && ready)
         {
-            const auto number = preview.Number().empty() ? _crumb() : preview.Number();
-            const auto text = _text(number, Tone::Quiet, 13);
-            const auto address = preview.NumberUri().empty() ? _address() : preview.NumberUri();
-            FrameworkElement element = text;
-            if (preview.Number().empty())
+            if (preview.WebPage())
             {
-                _tipWhenCut(text, number);
+                _addHost(preview.WebPage().Host());
+            }
+            else if (preview.Number().empty())
+            {
+                const auto crumb = _text(_crumb(), Tone::Quiet, 13);
+                _tipWhenCut(crumb, crumb.Text());
+                _line.greys.push_back(crumb);
+                _addText(crumb, 2);
             }
             else
             {
-                element = _addressLink(L"number", text, address, _crumb() + L"\n" + tip);
-                if (const auto link = element.try_as<Controls::Control>())
+                const auto address = preview.NumberUri().empty() ? _address() : preview.NumberUri();
+                const auto number = _addressLink(L"number", _text(preview.Number(), Tone::Quiet, 13), address, _crumb() + L"\n" + tip);
+                if (const auto link = number.try_as<Controls::Control>())
                 {
                     // The title leads to the same place and is already a stop.
                     link.IsTabStop(false);
                 }
+                _line.greys.push_back(number);
+                _addText(number, 0);
             }
-            _line.greys.push_back(element);
-            _addText(element, preview.Number().empty() ? 2 : 0);
             if (const auto when = preview.ChangedAt())
             {
                 const auto ago = _agoText(when.Value(), preview.ChangedKind(), Tone::Quiet);
@@ -1113,20 +1165,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _line.title = link;
             _addText(link, 1);
 
-            winrt::hstring from = page.Host();
+            std::wstring what;
             if (state == State::File)
             {
-                auto what = std::wstring{ file.TypeName() };
+                what = file.TypeName();
                 if (const auto size = file.Size())
                 {
                     what += (what.empty() ? L"" : L", ") + FileSize(size.Value());
                 }
-                from = winrt::hstring{ RS_fmt(L"LinkCard_From", what, std::wstring_view{ page.Host() }) };
             }
-            const auto grey = _text(from, Tone::Quiet, 13);
-            _tip(grey, _address());
-            _line.greys.push_back(grey);
-            _addText(grey, 2);
+            _addHost(page.Host(), std::move(what));
         }
         else
         {
@@ -1299,6 +1347,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 button.Padding(padding);
             }
+        }
+
+        if (_line.host)
+        {
+            const auto host = HostEnd(_line.hostName, HostRoom(width));
+            _line.host.Text(winrt::hstring{ _line.hostWhat.empty() || !look.number ? host : RS_fmt(L"LinkCard_From", _line.hostWhat, host) });
         }
 
         const auto padding = _line.root.Padding();

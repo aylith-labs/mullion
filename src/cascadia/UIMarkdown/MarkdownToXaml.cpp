@@ -6,6 +6,7 @@
 #include "DocumentPictures.h"
 #include "MarkdownToXaml.h"
 #include "MarkdownBlocks.h"
+#include "TaskLists.h"
 #include "../inc/PictureSize.h"
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Core.h>
@@ -29,6 +30,8 @@ static constexpr std::wstring_view bullets[]{
 };
 static constexpr int WidthOfBulletPoint{ 9 };
 static constexpr int IndentWidth{ 3 * WidthOfBulletPoint };
+// The box of a task, with the space after it.
+static constexpr double WidthOfTaskBox{ 17 };
 
 // The vertical rhythm, taken from GitHub's own markdown stylesheet and kept in
 // em so it scales with the body text. The model is GitHub's too: every block
@@ -564,18 +567,32 @@ void MarkdownToXaml::_RenderNode(cmark_node* node, cmark_event_type ev_type)
         if (entering)
         {
             _EndParagraph();
+            const auto ticked = TaskLists::TakeBox(node);
             if (!_lists.empty() && _lists.back().ordered)
             {
                 // Numbered, as the source asked. The hanging indent grows with
                 // the number so "10." lines up as well as "9." does.
                 const auto number = _lists.back().next++;
-                _pendingMarkerWidth = number >= 10 ? 26.0 : 19.0;
+                _pendingMarkerWidth = (number >= 10 ? 26.0 : 19.0) + (ticked ? WidthOfTaskBox : 0.0);
                 _NewRun().Text(winrt::hstring{ fmt::format(FMT_COMPILE(L"{}. "), number) });
+            }
+            else if (ticked)
+            {
+                _pendingMarkerWidth = WidthOfTaskBox;
             }
             else
             {
                 _pendingMarkerWidth = WidthOfBulletPoint;
                 _NewRun().Text(gsl::at(bullets, std::clamp(static_cast<int>(_lists.size()) - 1, 0, 2)));
+            }
+            if (ticked)
+            {
+                // Characters and not check boxes: nothing here can be ticked, and they are
+                // copied with the text.
+                const auto box = _NewRun();
+                box.FontFamily(WUX::Media::FontFamily{ L"Segoe UI Symbol" });
+                box.Text(*ticked ? L"\u2611 " : L"\u2610 ");
+                _EndRun();
             }
         }
         break;

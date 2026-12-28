@@ -43,6 +43,7 @@ namespace ControlUnitTests
         TEST_METHOD(SaysHowLongAgo);
         TEST_METHOD(WritesSizes);
         TEST_METHOD(SplitsAnAddress);
+        TEST_METHOD(FindsLostIcons);
     };
 
     static const Extent Pane{ 1200, 800 };
@@ -437,5 +438,42 @@ namespace ControlUnitTests
 
         VERIFY_ARE_EQUAL(std::wstring{ L"example.net" }, HostEnd(L"example.net", 11));
         VERIFY_ARE_EQUAL(std::wstring{ L"\u2026example.net" }, HostEnd(L"docs.example.com.example.net", 11));
+        VERIFY_ARE_EQUAL(std::wstring{ L"\u2026example.net" }, HostEnd(L"docs.example.com.example.net", 12));
+
+        VERIFY_IS_TRUE(IsHostName(L"Learn.Example.com", L"learn.example.com"));
+        VERIFY_IS_TRUE(IsHostName(L"example.com", L"www.example.com"));
+        VERIFY_IS_FALSE(IsHostName(L"Example", L"example.com"));
+        VERIFY_IS_FALSE(IsHostName(L"", L"example.com"));
+    }
+
+    void LinkCardLayoutTests::FindsLostIcons()
+    {
+        // Half of the pixels in one colour, the rest see-through.
+        const auto icon = [](const uint8_t red, const uint8_t green, const uint8_t blue) {
+            std::vector<uint8_t> pixels;
+            for (auto i = 0; i < 8; ++i)
+            {
+                pixels.insert(pixels.end(), { blue, green, red, static_cast<uint8_t>(i % 2 ? 255 : 0) });
+            }
+            return pixels;
+        };
+        const auto lostOnDark = [](const std::vector<uint8_t>& pixels) { return IsLostOn(pixels, 0x2c, 0x2c, 0x2c); };
+        const auto lostOnLight = [](const std::vector<uint8_t>& pixels) { return IsLostOn(pixels, 0xff, 0xff, 0xff); };
+
+        VERIFY_IS_TRUE(lostOnDark(icon(0x24, 0x29, 0x2f)));
+        VERIFY_IS_TRUE(lostOnDark(icon(0, 0, 0)));
+        VERIFY_IS_FALSE(lostOnDark(icon(255, 255, 255)));
+        VERIFY_IS_FALSE(lostOnDark(icon(0xff, 0x45, 0)));
+        VERIFY_IS_TRUE(lostOnLight(icon(255, 255, 255)));
+        VERIFY_IS_FALSE(lostOnLight(icon(0x24, 0x29, 0x2f)));
+
+        // A white letter on black can be read.
+        auto mixed = icon(0, 0, 0);
+        const auto white = icon(255, 255, 255);
+        mixed.insert(mixed.end(), white.begin(), white.end());
+        VERIFY_IS_FALSE(lostOnDark(mixed));
+        // Not a picture, or nothing to be seen.
+        VERIFY_IS_FALSE(lostOnDark({}));
+        VERIFY_IS_FALSE(lostOnDark({ 0, 0, 0, 0 }));
     }
 }

@@ -666,6 +666,41 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    // A few pixels of the icon of a web page, only to see how bright it is.
+    safe_void_coroutine LinkCard::_readIcon(Windows::Storage::Streams::IBuffer bytes)
+    {
+        namespace Imaging = winrt::Windows::Graphics::Imaging;
+        const auto weakThis{ get_weak() };
+        const auto dispatcher{ Dispatcher() };
+
+        std::vector<uint8_t> pixels;
+        try
+        {
+            co_await winrt::resume_background();
+            const Windows::Storage::Streams::InMemoryRandomAccessStream stream;
+            co_await stream.WriteAsync(bytes);
+            stream.Seek(0);
+            const auto decoder = co_await Imaging::BitmapDecoder::CreateAsync(stream);
+            Imaging::BitmapTransform shrink;
+            shrink.ScaledWidth(16);
+            shrink.ScaledHeight(16);
+            const auto data = co_await decoder.GetPixelDataAsync(Imaging::BitmapPixelFormat::Bgra8, Imaging::BitmapAlphaMode::Straight, shrink, Imaging::ExifOrientationMode::IgnoreExifOrientation, Imaging::ColorManagementMode::DoNotColorManage);
+            const auto part = data.DetachPixelData();
+            pixels.assign(part.begin(), part.end());
+        }
+        catch (...)
+        {
+            // Then XAML cannot draw it either.
+        }
+
+        co_await winrt::resume_foreground(dispatcher);
+        if (const auto self = weakThis.get(); self && !self->_closed && self->_iconBytes == bytes)
+        {
+            self->_iconPixels = std::move(pixels);
+            self->_tileIcon();
+        }
+    }
+
 #pragma endregion
 
 #pragma region Drawing and size

@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -700,7 +701,56 @@ namespace Microsoft::Terminal::LinkCard
     // start is whatever its owner likes.
     inline std::wstring HostEnd(const std::wstring_view host, const size_t most)
     {
-        return host.size() <= most ? std::wstring{ host } : L"\u2026" + std::wstring{ host.substr(host.size() - most) };
+        if (host.size() <= most)
+        {
+            return std::wstring{ host };
+        }
+        const auto end = host.substr(host.size() - most);
+        return L"\u2026" + std::wstring{ end.substr(end.starts_with(L'.') ? 1 : 0) };
+    }
+
+    // How many letters of a host the first line shows. The title shares the rest.
+    constexpr size_t HostRoom(const double width) noexcept
+    {
+        return width >= 660 ? 40 : width >= 440 ? 28 : 20;
+    }
+
+    // Whether the name a site gives itself is no more than its address, which is there already.
+    inline bool IsHostName(std::wstring_view name, std::wstring_view host)
+    {
+        const auto bare = [](std::wstring_view text) {
+            std::wstring lower{ text };
+            for (auto& c : lower)
+            {
+                c = c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + 32) : c;
+            }
+            return lower.starts_with(L"www.") ? lower.substr(4) : lower;
+        };
+        return bare(name) == bare(host);
+    }
+
+    // Whether a picture cannot be made out on a surface: nearly all that can be seen of it
+    // has nearly the same brightness. Pixels are B, G, R, A, not premultiplied.
+    inline bool IsLostOn(const std::span<const uint8_t> pixels, const uint8_t red, const uint8_t green, const uint8_t blue)
+    {
+        const auto luminance = [](const uint8_t r, const uint8_t g, const uint8_t b) {
+            const auto linear = [](const uint8_t value) {
+                const auto part = value / 255.0;
+                return part <= 0.04045 ? part / 12.92 : std::pow((part + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        };
+        const auto surface = luminance(red, green, blue) + 0.05;
+        auto seen = 0.0;
+        auto lost = 0.0;
+        for (size_t i = 0; i + 3 < pixels.size(); i += 4)
+        {
+            const auto weight = pixels[i + 3] / 255.0;
+            const auto light = luminance(pixels[i + 2], pixels[i + 1], pixels[i]) + 0.05;
+            seen += weight;
+            lost += std::max(light, surface) / std::min(light, surface) < 1.7 ? weight : 0.0;
+        }
+        return seen > 0 && lost / seen > 0.75;
     }
 
 #pragma endregion
