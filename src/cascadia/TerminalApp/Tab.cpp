@@ -673,6 +673,11 @@ namespace winrt::TerminalApp::implementation
                     {
                         source.ShowAsMonochrome(true);
                     }
+                    else if (const auto mark = bitmap.IconSource().try_as<Controls::PathIconSource>())
+                    {
+                        // The mark of an agent. Without a color of its own it takes that of the text.
+                        mark.ClearValue(Controls::IconSource::ForegroundProperty());
+                    }
                 }
             }
         }

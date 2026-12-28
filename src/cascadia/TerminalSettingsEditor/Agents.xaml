@@ -9,7 +9,8 @@
       xmlns:local="using:Microsoft.Terminal.Settings.Editor"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:mtu="using:Microsoft.Terminal.UI"
-      mc:Ignorable="d">
+      xmlns:search="urn:microsoft:terminal:settings-index"
+      mc:Ignorable="d search">
 
     <Page.Resources>
         <ResourceDictionary>
@@ -117,6 +118,7 @@
             <!--  Also on the Session Restore page. Two pages can share a setting: see the note there.  -->
             <local:SettingsCard x:Name="AgentsResume"
                                 x:Uid="Globals_ResumeAgents"
+                                search:Ignore="True"
                                 IsEnabled="{x:Bind ViewModel.RestoreEnabled}">
                 <ToggleSwitch IsOn="{x:Bind ViewModel.ResumeAgents, Mode=TwoWay}"
                               Style="{StaticResource ToggleSwitchInExpanderStyle}" />
@@ -166,7 +168,8 @@
                                     x:Uid="Agents_Statuses">
                 <local:SettingsExpander.Items>
                     <local:SettingsCard x:Name="AgentStatusWorking"
-                                        x:Uid="Agents_StatusWorking">
+                                        x:Uid="Agents_StatusWorking"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE895;" />
                         </local:SettingsCard.HeaderIcon>
@@ -175,7 +178,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusProgress"
-                                        x:Uid="Agents_StatusProgress">
+                                        x:Uid="Agents_StatusProgress"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE9F5;" />
                         </local:SettingsCard.HeaderIcon>
@@ -184,7 +188,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusBlocked"
-                                        x:Uid="Agents_StatusBlocked">
+                                        x:Uid="Agents_StatusBlocked"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE897;" />
                         </local:SettingsCard.HeaderIcon>
@@ -193,7 +198,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusDone"
-                                        x:Uid="Agents_StatusDone">
+                                        x:Uid="Agents_StatusDone"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE73E;" />
                         </local:SettingsCard.HeaderIcon>
@@ -202,7 +208,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusFailed"
-                                        x:Uid="Agents_StatusFailed">
+                                        x:Uid="Agents_StatusFailed"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE783;" />
                         </local:SettingsCard.HeaderIcon>
@@ -211,7 +218,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusIdle"
-                                        x:Uid="Agents_StatusIdle">
+                                        x:Uid="Agents_StatusIdle"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE708;" />
                         </local:SettingsCard.HeaderIcon>
@@ -220,7 +228,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusClear"
-                                        x:Uid="Agents_StatusClear">
+                                        x:Uid="Agents_StatusClear"
+                                        search:Ignore="True">
                         <local:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE894;" />
                         </local:SettingsCard.HeaderIcon>
@@ -229,7 +238,8 @@
                     </local:SettingsCard>
 
                     <local:SettingsCard x:Name="AgentStatusExample"
-                                        x:Uid="Agents_StatusExample">
+                                        x:Uid="Agents_StatusExample"
+                                        search:Ignore="True">
                         <TextBlock Style="{StaticResource AgentsCodeTextStyle}"
                                    Text="printf '\033]7501;state=working\033\\'" />
                     </local:SettingsCard>
