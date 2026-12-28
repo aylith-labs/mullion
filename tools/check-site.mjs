@@ -131,7 +131,7 @@ for (const f of FEATURES) {
     // Keys are declared whole ("hyperlink.tooltipShowDelay"). A profile key
     // documented with its JSON path ("profiles.defaults.colorScheme") and a
     // "key[...]" suffix are trimmed first.
-    const key = String(s.key).replace(/^profiles\.(defaults|list\[\])\./, "").replace(/\[.*$/, "").trim();
+    const key = String(s.key).replace(/^profiles\.(defaults|list\[\])\./, "").replace(/^font\./, "").replace(/\[.*$/, "").trim();
     if (!settingsSource.includes(`"${key}"`)) err(id, `settings key "${s.key}" is not in the settings model`);
   }
 }
