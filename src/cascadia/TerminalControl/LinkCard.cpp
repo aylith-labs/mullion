@@ -559,7 +559,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_opened)
         {
             _open = _open && !_isLink();
-            _draw();
+            _drawArrived();
         }
     }
 
@@ -692,7 +692,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (!HasWork())
         {
             // Otherwise it is drawn when they are done with what they are typing.
-            _draw();
+            _drawArrived();
         }
     }
 
@@ -751,7 +751,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             self->_open = true;
         }
-        self->_draw();
+        self->_drawArrived();
         if (const auto other = self->_ledTo(); !other.empty())
         {
             self->_say(winrt::hstring{ RS_fmt(L"LinkCard_LeadsToTip", std::wstring_view{ other }) });
@@ -787,7 +787,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 self->_link.preview = preview;
                 self->_tabViews.clear();
-                self->_draw();
+                self->_drawArrived();
             }
         }
     }
@@ -831,7 +831,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             self->_picture = bitmap;
             self->_pictureFailed = !bitmap;
-            self->_draw();
+            self->_drawArrived();
         }
     }
 
@@ -931,6 +931,35 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    // What came in by itself. An open menu hangs on a button that drawing replaces, and it
+    // would close under the pointer, so it is waited for.
+    void LinkCard::_drawArrived()
+    {
+        if (_menus > 0)
+        {
+            _drawAfterMenu = true;
+            return;
+        }
+        _draw();
+    }
+
+    void LinkCard::_menuClosed()
+    {
+        _menus = std::max(0, _menus - 1);
+        if (_menus > 0 || !_drawAfterMenu)
+        {
+            return;
+        }
+        // Not at once: the menu still has to give the keyboard back to its button.
+        _later([](LinkCard& self) {
+            // With something half typed it is drawn when they are done, as ever.
+            if (self._drawAfterMenu && self._menus == 0 && !self.HasWork())
+            {
+                self._draw();
+            }
+        });
+    }
+
     // Everything on screen again, from what is known now. The keyboard stays on the
     // control it was on.
     void LinkCard::_draw()
@@ -939,6 +968,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return;
         }
+        _drawAfterMenu = false;
         _endAnimation();
 
         std::wstring focused;

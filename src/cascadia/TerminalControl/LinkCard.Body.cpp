@@ -914,7 +914,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (self->_open)
         {
-            self->_draw();
+            self->_drawArrived();
         }
     }
 
@@ -1484,7 +1484,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         flyout.Closed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
-                self->_menus = std::max(0, self->_menus - 1);
+                self->_menuClosed();
                 if (!self->_pointerOver)
                 {
                     self->_host.hover(false);
@@ -1935,7 +1935,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 list.DropDownClosed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                     if (const auto self = weakThis.get())
                     {
-                        self->_menus = std::max(0, self->_menus - 1);
+                        self->_menuClosed();
                     }
                 }));
                 _name(list, field.Label());

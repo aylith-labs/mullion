@@ -235,6 +235,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Extent _savedSize(Shape shape, bool line) const;
 
         void _draw();
+        void _drawArrived();
+        void _menuClosed();
         void _layout();
         double _layoutLine(double width);
         void _afterLayout();
@@ -514,6 +516,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // The keyboard is here because of the mouse, on text or on nothing in particular.
         bool _byMouse{ false };
         int32_t _menus{ 0 };
+        // Something arrived while a menu was open.
+        bool _drawAfterMenu{ false };
         bool _pointerOver{ false };
         // In the pane's coordinates.
         std::optional<Windows::Foundation::Point> _pointer;
