@@ -79,7 +79,7 @@ namespace Microsoft.Terminal.Settings.Model
 
     // Whether the title, description and picture of a plain web link are read
     // from the page. An address on the user's network always asks, and one that
-    // holds a key is never read, whatever this says.
+    // looks like it holds a key is not read, whatever this says.
     enum HyperlinkWebDetails
     {
         Always = 0,

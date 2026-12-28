@@ -1054,8 +1054,9 @@ Tooltip settings lists those sites under **Details of web pages**, where each ca
 
 A program can print any address, and pointing at it is enough to fetch it, so:
 
-- An address that holds a key is never fetched, whatever the setting: a name and password, a
-  token, a code, a signature, an invitation, a link to confirm or unsubscribe, or a long random part.
+- An address that looks like it holds a key is not fetched, whatever the setting: a name and password,
+  a token, a code, a signature, an invitation, a link to sign in, confirm or unsubscribe, or a long
+  random part. A short code in an unusual place looks like any other address, and is fetched.
 - An address on your own network always asks. That is checked again after the name is looked up
   and after every redirect, and the request goes to the address that was checked.
 - The page's picture and icon may have such an address, since the page supplied it. They follow every

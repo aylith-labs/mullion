@@ -246,8 +246,8 @@ namespace Microsoft::Terminal::WebLinks
         // Names of parameters that carry a key, or a permission to do something.
         inline bool KeyName(const std::wstring_view name)
         {
-            static constexpr std::array<std::wstring_view, 48> words{
-                L"token", L"tok", L"key", L"apikey", L"sig", L"sign", L"signature", L"signed", L"hmac", L"code", L"auth", L"authorization", L"oauth", L"secret", L"password", L"passwd", L"pass", L"pwd", L"pin", L"otp", L"totp", L"session", L"sessionid", L"sess", L"sid", L"jwt", L"bearer", L"credential", L"credentials", L"cred", L"ticket", L"nonce", L"invite", L"invitation", L"confirm", L"confirmation", L"verify", L"verification", L"activate", L"activation", L"reset", L"unsubscribe", L"magic", L"assertion", L"samlresponse", L"expires", L"access", L"passcode"
+            static constexpr std::array<std::wstring_view, 52> words{
+                L"token", L"tok", L"key", L"apikey", L"sig", L"sign", L"signature", L"signed", L"hmac", L"code", L"auth", L"authorization", L"oauth", L"secret", L"password", L"passwd", L"pass", L"pwd", L"pin", L"otp", L"totp", L"session", L"sessionid", L"sess", L"sid", L"jwt", L"bearer", L"credential", L"credentials", L"cred", L"ticket", L"nonce", L"invite", L"invitation", L"confirm", L"confirmation", L"verify", L"verification", L"activate", L"activation", L"reset", L"unsubscribe", L"magic", L"assertion", L"samlresponse", L"expires", L"access", L"passcode", L"pw", L"psw", L"hash", L"challenge"
             };
             static constexpr std::array<std::wstring_view, 8> inside{
                 L"token", L"secret", L"signature", L"password", L"apikey", L"accesskey", L"credential", L"sessionid"
@@ -264,6 +264,30 @@ namespace Microsoft::Terminal::WebLinks
             }
             return std::any_of(inside.begin(), inside.end(), [&](const auto part) { return joined.find(part) != joined.npos; }) ||
                    joined.starts_with(L"xamz") || joined.starts_with(L"xgoog");
+        }
+
+        // "/login/482913", "/join/aB3xYz9k": too short to tell from an ordinary part of
+        // an address, except by what comes before it.
+        inline bool ShortKey(const std::wstring_view path)
+        {
+            static constexpr std::array<std::wstring_view, 6> names{
+                L"login", L"signin", L"validate", L"recover", L"recovery", L"join"
+            };
+            auto after = false;
+            for (const auto segment : Split(path, L"/;?&="))
+            {
+                if (after && std::any_of(segment.begin(), segment.end(), IsDigit))
+                {
+                    return true;
+                }
+                std::wstring joined; // "sign-in" and "signIn" are "signin"
+                for (const auto& word : Words(segment))
+                {
+                    joined += word;
+                }
+                after = after || AnyOf(joined, names);
+            }
+            return false;
         }
 
         // Pages whose address is itself the permission. A long title that mentions
@@ -419,6 +443,10 @@ namespace Microsoft::Terminal::WebLinks
         }
 
         const auto path = Unescape(address.path);
+        if (ShortKey(path) || ShortKey(Unescape(address.fragment)))
+        {
+            return true;
+        }
         for (const auto segment : Split(path, L"/;"))
         {
             if (KeyPath(segment))
@@ -499,6 +527,7 @@ namespace Microsoft::Terminal::WebLinks
                      (a == 169 && b == 254) ||
                      (a == 172 && (b & 0xf0) == 16) ||
                      (a == 192 && b == 168) ||
+                     (a == 168 && b == 63 && c == 129 && bytes[3] == 16) || // a virtual machine's own host, on Azure
                      (a == 192 && b == 0 && (c == 0 || c == 2)) ||
                      (a == 192 && b == 88 && c == 99) ||
                      (a == 198 && (b & 0xfe) == 18) ||

@@ -4507,7 +4507,7 @@ This action is applied immediately and cannot be undone.</value>
     <comment>Header for a control to choose whether the title, description and picture of a web page are read from it when the user points at a link to it.</comment>
   </data>
   <data name="Globals_HyperlinkWebDetails.Description" xml:space="preserve">
-    <value>Title, description and picture of a plain web link. Ask: the card has a button for them. Always: they load when you point at the link. No cookies are sent. Addresses on your network always ask, and addresses that hold a key are never asked.</value>
+    <value>Title, description and picture of a plain web link. Ask: the card has a button for them. Always: they load when you point at the link. No cookies are sent. Addresses on your network always ask, and addresses that look like they hold a key are not asked.</value>
     <comment>Additional text presented near "Globals_HyperlinkWebDetails.Header". "Ask" and "Always" are the choices LinkTooltip_WebDetailsAsk and LinkTooltip_WebDetailsAlways.</comment>
   </data>
   <data name="LinkTooltip_WebDetailsAlways.Content" xml:space="preserve">

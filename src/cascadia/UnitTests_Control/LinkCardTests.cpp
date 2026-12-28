@@ -145,6 +145,19 @@ namespace ControlUnitTests
                  L"https://example.com/s/xkcdwqzrtplmnbvghs",
                  L"https://example.com/12345678901234567890",
                  L"https://9f2c41ab71d0ee3c9f2c41ab.example.com/",
+                 L"https://example.com/login/482913",
+                 L"https://example.com/log-in/482913",
+                 L"https://example.com/signin/anna/ab12cd34",
+                 L"https://example.com/signIn/ab12cd34",
+                 L"https://example.com/email/validate/ab12cd34",
+                 L"https://example.com/recover/8812-ab12",
+                 L"https://example.com/account/recovery/8812",
+                 L"https://example.com/join/aB3xYz9k",
+                 L"https://example.com/app#/join/aB3xYz9k",
+                 L"https://example.com/?pw=abc",
+                 L"https://example.com/?psw=abc",
+                 L"https://example.com/?hash=abc",
+                 L"https://example.com/?a=1&challenge=abc",
                  L"https://hooks.example.com/hooks/T0/B0" })
         {
             VERIFY_IS_TRUE(Key(text), text);
@@ -169,7 +182,11 @@ namespace ControlUnitTests
                  L"https://example.com/product/B08N5WRWNW",
                  L"https://example.com/InternationalizationSettings",
                  L"https://example.com/releases/v1.23.4567.0",
-                 L"https://user-guide.example.com/a.html" })
+                 L"https://user-guide.example.com/a.html",
+                 L"https://example.com/login",
+                 L"https://example.com/join/us",
+                 L"https://example.com/2026/12/join",
+                 L"https://example.com/sql/left-join/part-2" })
         {
             VERIFY_IS_FALSE(Key(text), text);
         }
@@ -205,6 +222,8 @@ namespace ControlUnitTests
         VERIFY_IS_FALSE(v4(127, 0, 0, 1));
         VERIFY_IS_FALSE(v4(127, 255, 0, 1));
         VERIFY_IS_FALSE(v4(169, 254, 169, 254));
+        VERIFY_IS_FALSE(v4(168, 63, 129, 16));
+        VERIFY_IS_TRUE(v4(168, 63, 129, 17));
         VERIFY_IS_FALSE(v4(172, 16, 0, 1));
         VERIFY_IS_FALSE(v4(172, 31, 255, 255));
         VERIFY_IS_FALSE(v4(192, 168, 1, 1));

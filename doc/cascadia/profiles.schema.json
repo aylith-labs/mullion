@@ -2732,7 +2732,7 @@
         },
         "hyperlink.webDetails": {
           "default": "always",
-          "description": "Whether the title, description and picture of a plain web link are read from the page. \"always\": when you point at the link. \"ask\": when you press the button on the card. \"never\": not at all. No cookies are sent. An address on your own network always asks, and an address that holds a key is never read.",
+          "description": "Whether the title, description and picture of a plain web link are read from the page. \"always\": when you point at the link. \"ask\": when you press the button on the card. \"never\": not at all. No cookies are sent. An address on your own network always asks, and an address that looks like it holds a key is not read.",
           "enum": [ "always", "ask", "never" ],
           "type": "string"
         },
