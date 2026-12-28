@@ -224,34 +224,70 @@
             "fields": [ "message", "commitAuthor", "committed", "commitSha", "commitParent", "commitAdditions", "commitDeletions", "commitFiles" ]
         }
     ],
+    "linkKinds": [
+        {
+            "key": "commit",
+            "label": "Commits",
+            "card": "item",
+            "when": "{{sha}}",
+            "firstLine": [ "message" ],
+            "groups": [
+                { "label": "Commit", "fields": [ "message", "commitAuthor", "committed", "commitSha", "commitParent" ] },
+                { "label": "Changes", "fields": [ "commitAdditions", "commitDeletions", "commitFiles" ] }
+            ]
+        },
+        {
+            "key": "pullRequest",
+            "label": "Pull requests",
+            "card": "item",
+            "when": "{{ispull}}{{item:/head/sha}}{{item:/pull_request/url}}",
+            "firstLine": [ "title", "state" ],
+            "groups": [
+                { "label": "Pull request", "fields": [ "title", "state", "author" ] },
+                { "label": "Branches", "fields": [ "head", "base" ] },
+                { "label": "Review", "fields": [ "review", "checks", "checksCount", "commentCount", "mergeable" ] },
+                { "label": "Changes", "fields": [ "additions", "deletions", "changedFiles", "commits" ] },
+                { "label": "Dates", "fields": [ "merged", "updated" ] }
+            ]
+        },
+        {
+            "key": "issue",
+            "label": "Issues",
+            "card": "item",
+            "firstLine": [ "title", "state" ],
+            "groups": [
+                { "label": "Issue", "fields": [ "title", "state", "author", "commentCount", "updated" ] }
+            ]
+        }
+    ],
     "fields": [
-        { "key": "title", "label": "Title", "path": "item:/title", "kind": "title", "default": true },
-        { "key": "state", "label": "State", "path": "item:/state", "kind": "badge", "colorPath": "item:/state", "default": true },
-        { "key": "merged", "label": "Merged", "path": "item:/merged_at", "kind": "badge", "color": "#8957e5", "format": "date", "default": true },
-        { "key": "author", "label": "Author", "path": "item:/user/login", "kind": "text", "iconPath": "item:/user/avatar_url", "default": true },
-        { "key": "head", "label": "Branch", "path": "item:/head/label", "kind": "text", "default": true },
-        { "key": "base", "label": "Into", "path": "item:/base/ref", "kind": "text", "default": true },
-        { "key": "updated", "label": "Updated", "path": "item:/updated_at", "kind": "text", "format": "relativeTime", "default": true },
+        { "key": "title", "label": "Title", "path": "item:/title", "kind": "title", "default": true, "sample": "Keep the width of the tab strip" },
+        { "key": "state", "label": "State", "path": "item:/state", "kind": "badge", "colorPath": "item:/state", "default": true, "sample": "Open" },
+        { "key": "merged", "label": "Merged", "path": "item:/merged_at", "kind": "badge", "color": "#8957e5", "format": "date", "default": true, "sample": "27 Dec 2026" },
+        { "key": "author", "label": "Author", "path": "item:/user/login", "kind": "text", "iconPath": "item:/user/avatar_url", "default": true, "sample": "rowan-example" },
+        { "key": "head", "label": "Branch", "path": "item:/head/label", "kind": "text", "default": true, "sample": "rowan-example:tab-strip-width" },
+        { "key": "base", "label": "Into", "path": "item:/base/ref", "kind": "text", "default": true, "sample": "main" },
+        { "key": "updated", "label": "Updated", "path": "item:/updated_at", "kind": "text", "format": "relativeTime", "default": true, "sample": "2 h ago" },
         { "key": "error", "label": "GitHub", "path": "item:/message", "kind": "badge", "color": "#c0392b", "default": true },
 
-        { "key": "commentCount", "label": "Comments", "path": "item:/comments", "kind": "text", "default": true },
-        { "key": "review", "label": "Review", "path": "reviews:/-1/state", "kind": "badge", "default": true },
-        { "key": "checks", "label": "Checks", "path": "checks:/check_runs/-1/conclusion", "kind": "badge", "default": true },
-        { "key": "checksCount", "label": "Checks run", "path": "checks:/total_count", "kind": "text", "default": false },
-        { "key": "additions", "label": "Added", "path": "item:/additions", "kind": "text", "default": true },
-        { "key": "deletions", "label": "Removed", "path": "item:/deletions", "kind": "text", "default": true },
-        { "key": "changedFiles", "label": "Files changed", "path": "item:/changed_files", "kind": "text", "default": false },
-        { "key": "commits", "label": "Commits", "path": "item:/commits", "kind": "text", "default": false },
-        { "key": "mergeable", "label": "Mergeable", "path": "item:/mergeable_state", "kind": "badge", "default": false },
+        { "key": "commentCount", "label": "Comments", "path": "item:/comments", "kind": "text", "default": true, "sample": "3" },
+        { "key": "review", "label": "Review", "path": "reviews:/-1/state", "kind": "badge", "default": true, "sample": "Approved" },
+        { "key": "checks", "label": "Checks", "path": "checks:/check_runs/-1/conclusion", "kind": "badge", "default": true, "sample": "12 passed" },
+        { "key": "checksCount", "label": "Checks run", "path": "checks:/total_count", "kind": "text", "default": false, "sample": "12" },
+        { "key": "additions", "label": "Added", "path": "item:/additions", "kind": "text", "default": true, "sample": "214" },
+        { "key": "deletions", "label": "Removed", "path": "item:/deletions", "kind": "text", "default": true, "sample": "38" },
+        { "key": "changedFiles", "label": "Files changed", "path": "item:/changed_files", "kind": "text", "default": false, "sample": "9" },
+        { "key": "commits", "label": "Commits", "path": "item:/commits", "kind": "text", "default": false, "sample": "4" },
+        { "key": "mergeable", "label": "Mergeable", "path": "item:/mergeable_state", "kind": "badge", "default": false, "sample": "clean" },
 
-        { "key": "message", "label": "Message", "path": "commit:/commit/message", "kind": "title", "default": true },
-        { "key": "commitAuthor", "label": "Author", "path": "commit:/author/login", "kind": "text", "iconPath": "commit:/author/avatar_url", "default": true },
-        { "key": "committed", "label": "Committed", "path": "commit:/commit/author/date", "kind": "text", "format": "relativeTime", "default": true },
-        { "key": "commitSha", "label": "Commit", "path": "commit:/sha", "kind": "text", "default": true },
-        { "key": "commitParent", "label": "Parent", "path": "commit:/parents/0/sha", "kind": "text", "default": true },
-        { "key": "commitAdditions", "label": "Added", "path": "commit:/stats/additions", "kind": "text", "default": true },
-        { "key": "commitDeletions", "label": "Removed", "path": "commit:/stats/deletions", "kind": "text", "default": true },
-        { "key": "commitFiles", "label": "Files changed", "path": "commit:/files/length", "kind": "text", "default": true }
+        { "key": "message", "label": "Message", "path": "commit:/commit/message", "kind": "title", "default": true, "sample": "Read the size of a file without opening it" },
+        { "key": "commitAuthor", "label": "Author", "path": "commit:/author/login", "kind": "text", "iconPath": "commit:/author/avatar_url", "default": true, "sample": "theo-example" },
+        { "key": "committed", "label": "Committed", "path": "commit:/commit/author/date", "kind": "text", "format": "relativeTime", "default": true, "sample": "2 d ago" },
+        { "key": "commitSha", "label": "Commit", "path": "commit:/sha", "kind": "text", "default": true, "sample": "9f2c41ab" },
+        { "key": "commitParent", "label": "Parent", "path": "commit:/parents/0/sha", "kind": "text", "default": true, "sample": "71d0ee3c" },
+        { "key": "commitAdditions", "label": "Added", "path": "commit:/stats/additions", "kind": "text", "default": true, "sample": "41" },
+        { "key": "commitDeletions", "label": "Removed", "path": "commit:/stats/deletions", "kind": "text", "default": true, "sample": "17" },
+        { "key": "commitFiles", "label": "Files changed", "path": "commit:/files/length", "kind": "text", "default": true, "sample": "3" }
     ],
     "tabs": [
         {

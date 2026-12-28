@@ -19,6 +19,9 @@ Abstract:
 #include "HyperlinkPreviewActionOption.g.h"
 #include "HyperlinkPreviewAction.g.h"
 #include "HyperlinkActionResult.g.h"
+#include "HyperlinkPreviewChecks.g.h"
+#include "HyperlinkPreviewFile.g.h"
+#include "HyperlinkPreviewWebPage.g.h"
 #include "HyperlinkPreview.g.h"
 #include "HyperlinkPreviewHelpers.g.h"
 
@@ -28,6 +31,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         HyperlinkPreviewField() = default;
 
+        WINRT_PROPERTY(hstring, Key);
         WINRT_PROPERTY(hstring, Label);
         WINRT_PROPERTY(hstring, Value);
         WINRT_PROPERTY(HyperlinkPreviewFieldKind, Kind, HyperlinkPreviewFieldKind::Text);
@@ -37,6 +41,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, Color);
         WINRT_PROPERTY(hstring, Group);
         WINRT_PROPERTY(hstring, GroupLabel);
+        WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, When);
+        WINRT_PROPERTY(bool, OnFirstLine, false);
 
         // WINRT_PROPERTY leaves the class `protected:`, so anything written by
         // hand after one has to say `public:` again or it vanishes from the
@@ -57,6 +63,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, AvatarUri);
         WINRT_PROPERTY(hstring, Body);
         WINRT_PROPERTY(hstring, Time);
+        WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, When);
+        WINRT_PROPERTY(hstring, LinkUri);
     };
 
     struct HyperlinkPreviewTab : HyperlinkPreviewTabT<HyperlinkPreviewTab>
@@ -140,6 +148,54 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, UndoLabel);
     };
 
+    struct HyperlinkPreviewChecks : HyperlinkPreviewChecksT<HyperlinkPreviewChecks>
+    {
+        HyperlinkPreviewChecks() = default;
+
+        WINRT_PROPERTY(HyperlinkChecksState, State, HyperlinkChecksState::None);
+        WINRT_PROPERTY(int32_t, Total, 0);
+        WINRT_PROPERTY(int32_t, Passed, 0);
+        WINRT_PROPERTY(int32_t, Failed, 0);
+        WINRT_PROPERTY(int32_t, Running, 0);
+        WINRT_PROPERTY(hstring, Label);
+        WINRT_PROPERTY(hstring, LinkUri);
+    };
+
+    struct HyperlinkPreviewFile : HyperlinkPreviewFileT<HyperlinkPreviewFile>
+    {
+        HyperlinkPreviewFile() = default;
+
+        WINRT_PROPERTY(hstring, Name);
+        WINRT_PROPERTY(hstring, Folder);
+        WINRT_PROPERTY(hstring, Path);
+        WINRT_PROPERTY(hstring, TypeId);
+        WINRT_PROPERTY(hstring, TypeName);
+        WINRT_PROPERTY(Windows::Foundation::IReference<uint64_t>, Size);
+        WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, ChangedAt);
+        WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, CreatedAt);
+        WINRT_PROPERTY(int32_t, PixelWidth, 0);
+        WINRT_PROPERTY(int32_t, PixelHeight, 0);
+        WINRT_PROPERTY(bool, Runs, false);
+    };
+
+    struct HyperlinkPreviewWebPage : HyperlinkPreviewWebPageT<HyperlinkPreviewWebPage>
+    {
+        HyperlinkPreviewWebPage() = default;
+
+        WINRT_PROPERTY(HyperlinkWebState, State, HyperlinkWebState::NotAsked);
+        WINRT_PROPERTY(hstring, Host);
+        WINRT_PROPERTY(hstring, SiteName);
+        WINRT_PROPERTY(hstring, Title);
+        WINRT_PROPERTY(hstring, Description);
+        WINRT_PROPERTY(bool, IsLocal, false);
+        WINRT_PROPERTY(bool, CanAllowSite, false);
+        WINRT_PROPERTY(Windows::Storage::Streams::IBuffer, Icon, nullptr);
+        WINRT_PROPERTY(Windows::Storage::Streams::IBuffer, Picture, nullptr);
+        WINRT_PROPERTY(int32_t, PictureWidth, 0);
+        WINRT_PROPERTY(int32_t, PictureHeight, 0);
+        WINRT_PROPERTY(bool, ImagesPending, false);
+    };
+
     struct HyperlinkPreview : HyperlinkPreviewT<HyperlinkPreview>
     {
         HyperlinkPreview() = default;
@@ -159,6 +215,37 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, FilePath);
         WINRT_PROPERTY(hstring, FileKind);
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Control::HyperlinkPreviewTab>, FileSections);
+
+        WINRT_PROPERTY(HyperlinkCardKind, CardKind, HyperlinkCardKind::Item);
+        WINRT_PROPERTY(hstring, LinkService);
+        WINRT_PROPERTY(hstring, LinkKind);
+        WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Control::HyperlinkPreviewField>, AllFields);
+        WINRT_PROPERTY(hstring, Title);
+        WINRT_PROPERTY(hstring, TitleUri);
+        WINRT_PROPERTY(hstring, State);
+        WINRT_PROPERTY(HyperlinkStateColor, StateColor, HyperlinkStateColor::Gray);
+        WINRT_PROPERTY(HyperlinkStateIcon, StateIcon, HyperlinkStateIcon::None);
+        WINRT_PROPERTY(hstring, StateActionKey);
+        WINRT_PROPERTY(hstring, Ask);
+        WINRT_PROPERTY(hstring, AskShort);
+        WINRT_PROPERTY(hstring, Author);
+        WINRT_PROPERTY(hstring, AuthorAvatarUri);
+        WINRT_PROPERTY(hstring, AuthorRole);
+        WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, ChangedAt);
+        WINRT_PROPERTY(HyperlinkTimeKind, ChangedKind, HyperlinkTimeKind::None);
+        WINRT_PROPERTY(hstring, Number);
+        WINRT_PROPERTY(hstring, NumberUri);
+        WINRT_PROPERTY(hstring, NumberLong);
+        WINRT_PROPERTY(hstring, ParentNumber);
+        WINRT_PROPERTY(hstring, ParentUri);
+        WINRT_PROPERTY(hstring, Project);
+        WINRT_PROPERTY(hstring, ProjectUri);
+        WINRT_PROPERTY(hstring, CopyLabel);
+        WINRT_PROPERTY(hstring, CopyText);
+        WINRT_PROPERTY(Control::HyperlinkPreviewChecks, Checks, nullptr);
+        WINRT_PROPERTY(HyperlinkErrorKind, ErrorKind, HyperlinkErrorKind::None);
+        WINRT_PROPERTY(Control::HyperlinkPreviewFile, File, nullptr);
+        WINRT_PROPERTY(Control::HyperlinkPreviewWebPage, WebPage, nullptr);
     };
 
     struct HyperlinkPreviewHelpers
@@ -172,6 +259,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         static Windows::UI::Xaml::FrameworkElement CreateFileView(const Control::HyperlinkPreview& preview, bool compact);
         static Windows::UI::Xaml::Media::Brush BadgeBrush(const hstring& color);
         static Windows::UI::Xaml::Media::ImageSource ImageFromUri(const hstring& uri);
+        static Windows::UI::Xaml::Media::ImageSource ImageFromBytes(const Windows::Storage::Streams::IBuffer& bytes, int32_t decodeHeight);
+        static hstring FileIconUri(const hstring& nameOrPath, bool dark);
+        static bool FileRuns(const hstring& nameOrPath);
     };
 }
 
@@ -184,6 +274,9 @@ namespace winrt::Microsoft::Terminal::Control::factory_implementation
     BASIC_FACTORY(HyperlinkPreviewActionOption);
     BASIC_FACTORY(HyperlinkPreviewAction);
     BASIC_FACTORY(HyperlinkActionResult);
+    BASIC_FACTORY(HyperlinkPreviewChecks);
+    BASIC_FACTORY(HyperlinkPreviewFile);
+    BASIC_FACTORY(HyperlinkPreviewWebPage);
     BASIC_FACTORY(HyperlinkPreview);
 
     struct HyperlinkPreviewHelpers : HyperlinkPreviewHelpersT<HyperlinkPreviewHelpers, implementation::HyperlinkPreviewHelpers>

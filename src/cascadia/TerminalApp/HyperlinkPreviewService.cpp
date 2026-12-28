@@ -2618,6 +2618,7 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto globals = settings.GlobalSettings())
             {
+                _globals = globals;
                 configured = globals.Integrations();
                 if (configured.Size() > 0)
                 {

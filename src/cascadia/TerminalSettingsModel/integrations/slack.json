@@ -49,11 +49,22 @@
             "timeoutMs": 8000
         }
     ],
+    "linkKinds": [
+        {
+            "key": "message",
+            "label": "Slack messages",
+            "card": "message",
+            "firstLine": [ "author", "text", "time" ],
+            "groups": [
+                { "label": "Message", "fields": [ "author", "text", "time", "replies" ] }
+            ]
+        }
+    ],
     "fields": [
-        { "key": "author", "label": "From", "path": "user:/user/real_name", "kind": "title", "iconPath": "user:/user/profile/image_48", "default": true },
-        { "key": "text", "label": "Message", "path": "message:/messages/-1/text", "kind": "multiline", "default": true },
-        { "key": "time", "label": "Sent", "path": "message:/messages/-1/ts", "kind": "text", "format": "relativeTime", "default": true },
-        { "key": "replies", "label": "Replies", "path": "message:/messages/-1/reply_count", "kind": "text", "default": false },
+        { "key": "author", "label": "From", "path": "user:/user/real_name", "kind": "title", "iconPath": "user:/user/profile/image_48", "default": true, "sample": "Rowan E." },
+        { "key": "text", "label": "Message", "path": "message:/messages/-1/text", "kind": "multiline", "default": true, "sample": "The export job is paused. Can someone look at ACME-142?" },
+        { "key": "time", "label": "Sent", "path": "message:/messages/-1/ts", "kind": "text", "format": "relativeTime", "default": true, "sample": "25 min ago" },
+        { "key": "replies", "label": "Replies", "path": "message:/messages/-1/reply_count", "kind": "text", "default": false, "sample": "4" },
         { "key": "error", "label": "Slack", "path": "message:/error", "kind": "badge", "color": "#c0392b", "default": true }
     ],
     "account": { "provider": "slack" }

@@ -875,6 +875,25 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::HyperlinkActionP
     };
 };
 
+// Possible HyperlinkOpenAs values
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::HyperlinkOpenAs)
+{
+    JSON_MAPPINGS(2) = {
+        pair_type{ "oneLine", ValueType::OneLine },
+        pair_type{ "fullCard", ValueType::FullCard },
+    };
+};
+
+// Possible HyperlinkWebDetails values
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::HyperlinkWebDetails)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "always", ValueType::Always },
+        pair_type{ "ask", ValueType::Ask },
+        pair_type{ "never", ValueType::Never },
+    };
+};
+
 // Possible HyperlinkClickModifier values
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::HyperlinkClickModifier)
 {

@@ -109,30 +109,43 @@
             "fields": [ "devBranches", "devCommits", "devPullRequests", "devPullLinks", "devPullRequestState", "devLatestPull", "devLatestPullState", "devBuilds", "devBuildsFailed", "devDeployments" ]
         }
     ],
+    "linkKinds": [
+        {
+            "key": "ticket",
+            "label": "Jira tickets",
+            "card": "item",
+            "firstLine": [ "summary", "status" ],
+            "groups": [
+                { "label": "Ticket", "fields": [ "summary", "status", "issueKey", "type", "priority", "resolution", "updated" ] },
+                { "label": "People", "fields": [ "assignee", "reporter" ] },
+                { "label": "Linked work", "fields": [ "parent", "devBranches", "devCommits", "devPullRequests", "devPullLinks", "devPullRequestState", "devLatestPull", "devLatestPullState", "devBuilds", "devBuildsFailed", "devDeployments" ] }
+            ]
+        }
+    ],
     "fields": [
-        { "key": "summary", "label": "Summary", "path": "issue:/fields/summary", "kind": "title", "default": true },
+        { "key": "summary", "label": "Summary", "path": "issue:/fields/summary", "kind": "title", "default": true, "sample": "Export fails when a report has no rows" },
 
-        { "key": "parent", "placement": "breadcrumb", "label": "Parent", "path": "issue:/fields/parent/key", "link": "https://{{settings.host}}/browse/{{issue:/fields/parent/key}}", "iconPath": "issue:/fields/parent/fields/issuetype/iconUrl", "kind": "text", "default": true },
-        { "key": "issueKey", "placement": "breadcrumb", "label": "Key", "path": "issue:/key", "link": "https://{{settings.host}}/browse/{{issue:/key}}", "iconPath": "issue:/fields/issuetype/iconUrl", "kind": "text", "default": true },
+        { "key": "parent", "placement": "breadcrumb", "label": "Parent", "path": "issue:/fields/parent/key", "link": "https://{{settings.host}}/browse/{{issue:/fields/parent/key}}", "iconPath": "issue:/fields/parent/fields/issuetype/iconUrl", "kind": "text", "default": true, "sample": "ACME-118" },
+        { "key": "issueKey", "placement": "breadcrumb", "label": "Key", "path": "issue:/key", "link": "https://{{settings.host}}/browse/{{issue:/key}}", "iconPath": "issue:/fields/issuetype/iconUrl", "kind": "text", "default": true, "sample": "ACME-142" },
 
-        { "key": "status", "placement": "status", "label": "Status", "path": "issue:/fields/status/name", "kind": "badge", "colorPath": "issue:/fields/status/statusCategory/colorName", "default": true },
-        { "key": "resolution", "label": "Resolution", "path": "issue:/fields/resolution/name", "kind": "badge", "default": false },
-        { "key": "type", "link": "https://{{settings.host}}/issues/?jql=issuetype%3D{{issue:/fields/issuetype/id}}", "label": "Type", "path": "issue:/fields/issuetype/name", "kind": "text", "iconPath": "issue:/fields/issuetype/iconUrl", "default": true },
-        { "key": "priority", "link": "https://{{settings.host}}/issues/?jql=priority%3D{{issue:/fields/priority/id}}", "label": "Priority", "path": "issue:/fields/priority/name", "kind": "text", "iconPath": "issue:/fields/priority/iconUrl", "default": true },
-        { "key": "assignee", "label": "Assignee", "path": "issue:/fields/assignee/displayName", "kind": "text", "iconPath": "issue:/fields/assignee/avatarUrls/48x48", "default": true },
-        { "key": "reporter", "label": "Reporter", "path": "issue:/fields/reporter/displayName", "kind": "text", "iconPath": "issue:/fields/reporter/avatarUrls/48x48", "default": false },
-        { "key": "updated", "label": "Updated", "path": "issue:/fields/updated", "kind": "text", "format": "relativeTime", "default": true },
+        { "key": "status", "placement": "status", "label": "Status", "path": "issue:/fields/status/name", "kind": "badge", "colorPath": "issue:/fields/status/statusCategory/colorName", "default": true, "sample": "In review" },
+        { "key": "resolution", "label": "Resolution", "path": "issue:/fields/resolution/name", "kind": "badge", "default": false, "sample": "Fixed" },
+        { "key": "type", "link": "https://{{settings.host}}/issues/?jql=issuetype%3D{{issue:/fields/issuetype/id}}", "label": "Type", "path": "issue:/fields/issuetype/name", "kind": "text", "iconPath": "issue:/fields/issuetype/iconUrl", "default": true, "sample": "Bug" },
+        { "key": "priority", "link": "https://{{settings.host}}/issues/?jql=priority%3D{{issue:/fields/priority/id}}", "label": "Priority", "path": "issue:/fields/priority/name", "kind": "text", "iconPath": "issue:/fields/priority/iconUrl", "default": true, "sample": "High" },
+        { "key": "assignee", "label": "Assignee", "path": "issue:/fields/assignee/displayName", "kind": "text", "iconPath": "issue:/fields/assignee/avatarUrls/48x48", "default": true, "sample": "Ines E." },
+        { "key": "reporter", "label": "Reporter", "path": "issue:/fields/reporter/displayName", "kind": "text", "iconPath": "issue:/fields/reporter/avatarUrls/48x48", "default": false, "sample": "Rowan E." },
+        { "key": "updated", "label": "Updated", "path": "issue:/fields/updated", "kind": "text", "format": "relativeTime", "default": true, "sample": "40 min ago" },
 
-        { "key": "devBranches", "label": "Branches", "path": "devsummary:/summary/branch/overall/count", "kind": "text", "default": false },
-        { "key": "devCommits", "label": "Commits", "path": "devsummary:/summary/repository/overall/count", "kind": "text", "default": false },
-        { "key": "devPullRequests", "label": "Pull requests", "path": "devsummary:/summary/pullrequest/overall/count", "kind": "text", "default": false },
-        { "key": "devPullLinks", "label": "Pull request", "each": "devdetail:/detail/0/pullRequests", "path": "item:/name", "linkPath": "item:/url", "kind": "link", "default": true },
-        { "key": "devPullRequestState", "label": "Pull request state", "path": "devsummary:/summary/pullrequest/overall/state", "kind": "badge", "default": false },
-        { "key": "devLatestPull", "label": "Latest pull request", "path": "devdetail:/detail/0/pullRequests/0/name", "kind": "text", "default": false },
-        { "key": "devLatestPullState", "label": "Latest pull request status", "path": "devdetail:/detail/0/pullRequests/0/status", "kind": "badge", "default": false },
-        { "key": "devBuilds", "label": "Builds", "path": "devsummary:/summary/build/overall/count", "kind": "text", "default": false },
-        { "key": "devBuildsFailed", "label": "Failed builds", "path": "devsummary:/summary/build/overall/failedBuildCount", "kind": "text", "default": false },
-        { "key": "devDeployments", "label": "Deployments", "path": "devsummary:/summary/deployment-environment/overall/count", "kind": "text", "default": false }
+        { "key": "devBranches", "label": "Branches", "path": "devsummary:/summary/branch/overall/count", "kind": "text", "default": false, "sample": "1" },
+        { "key": "devCommits", "label": "Commits", "path": "devsummary:/summary/repository/overall/count", "kind": "text", "default": false, "sample": "3" },
+        { "key": "devPullRequests", "label": "Pull requests", "path": "devsummary:/summary/pullrequest/overall/count", "kind": "text", "default": false, "sample": "1" },
+        { "key": "devPullLinks", "label": "Pull request", "each": "devdetail:/detail/0/pullRequests", "path": "item:/name", "linkPath": "item:/url", "kind": "link", "default": true, "sample": "Handle an empty report" },
+        { "key": "devPullRequestState", "label": "Pull request state", "path": "devsummary:/summary/pullrequest/overall/state", "kind": "badge", "default": false, "sample": "Open" },
+        { "key": "devLatestPull", "label": "Latest pull request", "path": "devdetail:/detail/0/pullRequests/0/name", "kind": "text", "default": false, "sample": "Handle an empty report" },
+        { "key": "devLatestPullState", "label": "Latest pull request status", "path": "devdetail:/detail/0/pullRequests/0/status", "kind": "badge", "default": false, "sample": "Open" },
+        { "key": "devBuilds", "label": "Builds", "path": "devsummary:/summary/build/overall/count", "kind": "text", "default": false, "sample": "2" },
+        { "key": "devBuildsFailed", "label": "Failed builds", "path": "devsummary:/summary/build/overall/failedBuildCount", "kind": "text", "default": false, "sample": "0" },
+        { "key": "devDeployments", "label": "Deployments", "path": "devsummary:/summary/deployment-environment/overall/count", "kind": "text", "default": false, "sample": "1" }
     ],
     "tabs": [
         {

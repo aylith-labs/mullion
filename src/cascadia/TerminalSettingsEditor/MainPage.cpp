@@ -2015,6 +2015,17 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
+    void MainPage::NavigateToLinkCardSettings(const winrt::hstring& page)
+    {
+        if (page.empty() || page == L"links" || page == L"fileCards")
+        {
+            NavigateToLinkTooltipRule(-1, {});
+            return;
+        }
+        _Navigate(box_value(hstring{ integrationsTag }));
+        _SelectNavItemByTag(integrationsTag);
+    }
+
     void MainPage::NavigateToDocumentationTopic(const winrt::hstring& topicElementName)
     {
         _Navigate(box_value(hstring{ documentationTag }), BreadcrumbSubPage::None, topicElementName);

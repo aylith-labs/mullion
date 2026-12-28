@@ -47,6 +47,8 @@ Author(s):
     X(bool, ShowRestoredLine, "showRestoredLine", true)                                                                            \
     X(Model::ResumeSessionNotification, ResumeSessionNotification, "resumeSessionNotification", Model::ResumeSessionNotification::Toast) \
     X(IntegrationSettingsMap, Integrations, "integrations", MakeIntegrationSettingsMap())                                          \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkWebDetailsSites, "hyperlink.webDetailsSites", nullptr) \
+    X(LinkFieldRowsMap, HyperlinkFieldRows, "hyperlink.fieldRows", nullptr)                                                        \
     X(bool, AylithImprint, "aylith.imprint", false)                                                                                \
     X(bool, AylithImprintJsonOnly, "aylith.imprintJsonOnly", false)                                                                \
     X(bool, ActivityLog, "activityLog", true)                                                                                      \
@@ -87,6 +89,8 @@ Author(s):
     X(Model::PaneTitlebarVisibility, PaneTitlebarVisibility, "paneTitlebarVisibility", Model::PaneTitlebarVisibility::MultiplePanes)                                                                   \
     X(Model::HyperlinkIntegrationDisplayMode, HyperlinkIntegrationDisplayMode, "hyperlink.integrationDisplayMode", Model::HyperlinkIntegrationDisplayMode::Above)                                    \
     X(Model::HyperlinkActionPlacement, HyperlinkActionPlacement, "hyperlink.actionPlacement", Model::HyperlinkActionPlacement::FarFromLink)                                                               \
+    X(Model::HyperlinkOpenAs, HyperlinkOpenAs, "hyperlink.openAs", Model::HyperlinkOpenAs::OneLine)                                                                                                   \
+    X(Model::HyperlinkWebDetails, HyperlinkWebDetails, "hyperlink.webDetails", Model::HyperlinkWebDetails::Always)                                                                                    \
     X(winrt::Windows::Foundation::Collections::IVector<Model::HyperlinkTooltipRule>, HyperlinkTooltipRules, "hyperlink.tooltipRules", winrt::single_threaded_vector<Model::HyperlinkTooltipRule>())   \
     X(bool, HyperlinkManualRuleOrder, "hyperlink.manualRuleOrder", false)                                                                                                                             \
     X(bool, ScrollToChangeOpacity, "experimental.scrollToChangeOpacity", false)                                                                                                                       \

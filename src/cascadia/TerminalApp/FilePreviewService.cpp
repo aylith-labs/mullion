@@ -143,7 +143,7 @@ namespace winrt::TerminalApp::implementation
             Windows::UI::Xaml::Automation::AutomationProperties::SetName(button, L"More actions");
             buttons.Children().Append(button);
         }
-        if (effective.showPreview && effective.integration != L"none" && effective.integrationDisplayMode != Control::HyperlinkIntegrationDisplayMode::None)
+        if (effective.showPreview && effective.integration != L"none")
         {
             const auto pane = winrt::make_self<LinkPreviewPaneContent>();
             pane->SetPreviewProvider(*this);

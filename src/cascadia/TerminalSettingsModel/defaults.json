@@ -632,6 +632,7 @@
         { "command": { "action": "labelLinks", "linkAction": "open" }, "id": "Terminal.LabelLinksToOpen" },
         { "command": { "action": "labelLinks", "linkAction": "copy" }, "id": "Terminal.LabelLinksToCopy" },
         { "command": { "action": "labelLinks", "linkAction": "showCard" }, "id": "Terminal.LabelLinksToShowCard" },
+        { "command": "focusLinkCard", "id": "Terminal.FocusLinkCard" },
 
         // Web Search
         { "command": { "action": "searchWeb" }, "name": { "key": "SearchWebCommandKey" }, "id": "Terminal.SearchWeb" },
@@ -783,6 +784,7 @@
 
         // Links
         { "keys": "ctrl+shift+o", "id": "Terminal.LabelLinksToOpen" },
+        { "keys": "ctrl+shift+l", "id": "Terminal.FocusLinkCard" },
 
         // Scrollback
         { "keys": "ctrl+shift+down", "id": "Terminal.ScrollDown" },

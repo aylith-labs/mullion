@@ -507,6 +507,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _HyperlinkRemoteFilePreviews = windowSettings.HyperlinkRemoteFilePreviews();
         _HyperlinkIntegrationDisplayMode = static_cast<Control::HyperlinkIntegrationDisplayMode>(windowSettings.HyperlinkIntegrationDisplayMode());
         _HyperlinkActionPlacement = static_cast<Control::HyperlinkActionPlacement>(windowSettings.HyperlinkActionPlacement());
+        _HyperlinkOpenAs = static_cast<Control::HyperlinkOpenAs>(windowSettings.HyperlinkOpenAs());
 
         if (const auto modelRules = windowSettings.HyperlinkTooltipRules())
         {

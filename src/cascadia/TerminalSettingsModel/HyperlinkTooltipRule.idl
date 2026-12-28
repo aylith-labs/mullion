@@ -69,6 +69,24 @@ namespace Microsoft.Terminal.Settings.Model
         NearLink
     };
 
+    // What pointing at a link shows first. The card switches between the two.
+    // Files and pictures always open as the full card.
+    enum HyperlinkOpenAs
+    {
+        OneLine = 0,
+        FullCard
+    };
+
+    // Whether the title, description and picture of a plain web link are read
+    // from the page. An address on the user's network always asks, and one that
+    // holds a key is never read, whatever this says.
+    enum HyperlinkWebDetails
+    {
+        Always = 0,
+        Ask,
+        Never
+    };
+
     // Which modifier keys must be held for a click to activate a link. None
     // means the gesture alone activates it. Left/right variants are not
     // distinguished -- ControlKeyStates folds both onto the left flag.

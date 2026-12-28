@@ -82,6 +82,13 @@ namespace Microsoft.Terminal.Control
         NearLink
     };
 
+    // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkOpenAs.
+    enum HyperlinkOpenAs
+    {
+        OneLine = 0,
+        FullCard
+    };
+
     // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkClickModifier.
     enum HyperlinkClickModifier
     {
@@ -197,6 +204,8 @@ namespace Microsoft.Terminal.Control
         Boolean HyperlinkRemoteFilePreviews { get; };
         HyperlinkIntegrationDisplayMode HyperlinkIntegrationDisplayMode { get; };
         HyperlinkActionPlacement HyperlinkActionPlacement { get; };
+        // What pointing at a link shows first. Files and pictures ignore it.
+        HyperlinkOpenAs HyperlinkOpenAs { get; };
         Windows.Foundation.Collections.IVector<HyperlinkTooltipRule> HyperlinkTooltipRules { get; };
         Boolean ScrollToChangeOpacity { get; };
 

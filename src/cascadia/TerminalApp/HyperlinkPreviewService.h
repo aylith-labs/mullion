@@ -56,6 +56,16 @@ namespace winrt::TerminalApp::implementation
         // to settings.json. How a pick made on a card -- which GitHub owner a
         // bare repo#number means -- outlives the session.
         std::function<void(winrt::hstring, winrt::hstring, winrt::hstring)> PersistIntegrationSetting;
+        // The rest of what a card may change outside itself. All set by TerminalPage.
+        std::function<void(winrt::hstring, winrt::hstring, winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>)> PersistFieldRows;
+        std::function<void(winrt::hstring, bool)> PersistWebSite;
+        std::function<void(winrt::hstring)> OpenSettings;
+
+        // Whether opening this path would run something, and showing it in
+        // Explorer instead.
+        static bool PathRuns(std::wstring_view path);
+        static void RevealPath(std::wstring_view path);
+
         safe_void_coroutine InvokeLinkAction(winrt::hstring text, winrt::Microsoft::Terminal::Control::IControlSettings settings, winrt::hstring actionId);
         winrt::Windows::UI::Xaml::FrameworkElement CreatePreviewView(const winrt::hstring& text, const winrt::Microsoft::Terminal::Control::IControlSettings& settings, int32_t depth);
         // IHyperlinkPreviewProvider
@@ -72,6 +82,19 @@ namespace winrt::TerminalApp::implementation
                                                                                                                                  winrt::hstring actionKey,
                                                                                                                                  winrt::hstring choiceId,
                                                                                                                                  winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::hstring> fieldValues);
+        winrt::Microsoft::Terminal::Control::HyperlinkPreview GetWebPreview(const winrt::hstring& uri);
+        winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetWebPreviewAsync(winrt::hstring uri, winrt::Microsoft::Terminal::Control::HyperlinkWebAllow allow);
+        winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetWebImagesAsync(winrt::hstring uri);
+        bool IsWebSiteAllowed(const winrt::hstring& host);
+        void SetWebSiteAllowed(const winrt::hstring& host, bool allowed);
+        winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>> GetFieldRows(const winrt::hstring& service, const winrt::hstring& kind);
+        void SaveFieldRows(const winrt::hstring& service, const winrt::hstring& kind, const winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>& rows);
+        winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::Size> GetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);
+        void SaveCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line, const winrt::Windows::Foundation::Size& size);
+        void ResetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);
+        void OpenFile(const winrt::hstring& path);
+        void ShowFileInExplorer(const winrt::hstring& path);
+        void OpenSettingsPage(const winrt::hstring& page);
 
     private:
         struct CacheEntry
@@ -102,5 +125,8 @@ namespace winrt::TerminalApp::implementation
         mutable std::mutex _mutex;
         std::shared_ptr<const HyperlinkPreviewSnapshot> _snapshot;
         std::map<std::wstring, CacheEntry> _cache;
+        // UI thread only. What the user can change from a card is read from here
+        // rather than from the snapshot, so a change shows at once.
+        winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings _globals{ nullptr };
     };
 }

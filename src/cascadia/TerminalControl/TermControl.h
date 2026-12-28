@@ -87,6 +87,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool SwitchSelectionEndpoint();
         bool ExpandSelectionToWord();
         void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
+        bool FocusLinkCard();
         void RestoreFromPath(winrt::hstring path, bool showRestoredLine);
         void PersistTo(int64_t handle) const;
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);

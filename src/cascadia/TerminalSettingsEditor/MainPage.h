@@ -75,6 +75,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void SetHostingWindow(uint64_t hostingWindow) noexcept;
         void NavigateToLinkTooltipRule(int32_t ruleIndex, const winrt::hstring& ruleName);
+        void NavigateToLinkCardSettings(const winrt::hstring& page);
         void NavigateToDocumentationTopic(const winrt::hstring& topicElementName);
         void NavigateToActivity(const winrt::hstring& kind);
         bool TryPropagateHostingWindow(IInspectable object) noexcept;

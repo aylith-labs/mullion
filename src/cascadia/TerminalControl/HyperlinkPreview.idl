@@ -16,11 +16,101 @@ namespace Microsoft.Terminal.Control
         Multiline
     };
 
+    // What a card is about, which decides its shape and which remembered size it
+    // uses. Every one-line card shares one width, whatever its kind.
+    enum HyperlinkCardKind
+    {
+        Item = 0, // pull request, issue, commit, ticket, session
+        Message,
+        File,
+        Image, // pictures and videos
+        Page, // a web page whose details are known
+        Link // a web address and nothing else yet; one line only
+    };
+
+    // The one word a card says about the state of a thing, and how it looks.
+    enum HyperlinkStateColor
+    {
+        Gray = 0,
+        Green,
+        Purple,
+        Yellow,
+        Blue,
+        Red
+    };
+    enum HyperlinkStateIcon
+    {
+        None = 0,
+        PullRequest,
+        Merged,
+        Issue,
+        Ticket,
+        Check,
+        Session
+    };
+
+    // What HyperlinkPreview.ChangedAt is the time of.
+    enum HyperlinkTimeKind
+    {
+        None = 0,
+        Updated,
+        Merged,
+        Closed,
+        Committed,
+        Sent,
+        Changed, // a file on disk
+        LastActivity
+    };
+
+    enum HyperlinkChecksState
+    {
+        None = 0, // there are no checks
+        Passed,
+        Running,
+        Failed
+    };
+
+    // Why a preview has an Error, so the card can offer the right way out.
+    enum HyperlinkErrorKind
+    {
+        None = 0,
+        NotConfigured, // a setting or credential is missing
+        SignedOut, // the service refused the saved credential
+        NotFound,
+        TimedOut,
+        Other
+    };
+
+    // How far the details of a web page got.
+    enum HyperlinkWebState
+    {
+        NotAsked = 0, // nothing was sent; the card offers to get them
+        Loading, // the setting allows it: call GetWebPreviewAsync
+        Details, // title, and a description or picture
+        TitleOnly,
+        NoDetails, // the page answered and has no title
+        NoAnswer, // no connection, or no answer in 5 seconds
+        File, // the address is a file, see HyperlinkPreview.File
+        HoldsKey, // never fetched, whatever the setting says
+        OnYourNetwork, // nothing was sent; always asks
+        TurnedOff // hyperlink.webDetails is "never"
+    };
+
+    // Who said yes to reading a web page.
+    enum HyperlinkWebAllow
+    {
+        BySetting = 0, // nobody clicked: hyperlink.webDetails and the allowed sites decide
+        Once, // "This time only"
+        Site // "Always for <host>": also saved in hyperlink.webDetailsSites
+    };
+
     // One row of a rendered link preview.
     [default_interface] runtimeclass HyperlinkPreviewField
     {
         HyperlinkPreviewField();
 
+        // Stable: what "fields" and "rows" in settings.json name it.
+        String Key;
         String Label;
         String Value;
         HyperlinkPreviewFieldKind Kind;
@@ -32,6 +122,11 @@ namespace Microsoft.Terminal.Control
         // them under headings. Empty means the integration declared no groups.
         String Group;
         String GroupLabel;
+        // For a field that is a time: the time itself. Value is the same thing
+        // already written out ("2 h ago"), as it was when the preview was made.
+        Windows.Foundation.IReference<Windows.Foundation.DateTime> When;
+        // The card's first line shows this one, so a row must not repeat it.
+        Boolean OnFirstLine;
 
         // Template conveniences (x:Bind cannot compare enums in markup).
         Boolean IsTitle { get; };
@@ -58,6 +153,10 @@ namespace Microsoft.Terminal.Control
         String AvatarUri;
         String Body;
         String Time;
+        // The time itself, and the address of this one comment or reply. Either
+        // can be missing.
+        Windows.Foundation.IReference<Windows.Foundation.DateTime> When;
+        String LinkUri;
     }
 
     [default_interface] runtimeclass HyperlinkPreviewTab
@@ -123,6 +222,70 @@ namespace Microsoft.Terminal.Control
         String UndoLabel;
     }
 
+    [default_interface] runtimeclass HyperlinkPreviewChecks
+    {
+        HyperlinkPreviewChecks();
+
+        HyperlinkChecksState State;
+        Int32 Total;
+        Int32 Passed;
+        Int32 Failed;
+        Int32 Running;
+        // "Checks passed", "2 checks failed", "3 checks running".
+        String Label;
+        String LinkUri;
+    }
+
+    // A file, on disk or behind a web address.
+    [default_interface] runtimeclass HyperlinkPreviewFile
+    {
+        HyperlinkPreviewFile();
+
+        String Name;
+        String Folder;
+        // The path or address of the file itself, for Open and Copy path.
+        String Path;
+        // The id HyperlinkPreviewHelpers.FileIconUri takes, and its name in words.
+        String TypeId;
+        String TypeName;
+        // Null when not known (a web server need not say).
+        Windows.Foundation.IReference<UInt64> Size;
+        Windows.Foundation.IReference<Windows.Foundation.DateTime> ChangedAt;
+        Windows.Foundation.IReference<Windows.Foundation.DateTime> CreatedAt;
+        // 0 when not known, or when the file has none.
+        Int32 PixelWidth;
+        Int32 PixelHeight;
+        // Opening this file would run it, so the card shows it in Explorer instead.
+        Boolean Runs;
+    }
+
+    // What a web page says about itself. All of it was written by the page, so
+    // all of it is text to show and nothing more.
+    [default_interface] runtimeclass HyperlinkPreviewWebPage
+    {
+        HyperlinkPreviewWebPage();
+
+        HyperlinkWebState State;
+        // As typed in the address, and as the page names itself ("" when it does not).
+        String Host;
+        String SiteName;
+        String Title;
+        String Description;
+        // The address is on the user's own network.
+        Boolean IsLocal;
+        // "Always for <host>" can be offered. False for an address that always asks.
+        Boolean CanAllowSite;
+        // Encoded pictures, already fetched under the same rules as the page. Null
+        // until GetWebImagesAsync, and afterwards when there is none. Show them with
+        // HyperlinkPreviewHelpers.ImageFromBytes; never hand a page's address to XAML.
+        Windows.Storage.Streams.IBuffer Icon;
+        Windows.Storage.Streams.IBuffer Picture;
+        Int32 PictureWidth;
+        Int32 PictureHeight;
+        // There is an address for one of them that has not been fetched yet.
+        Boolean ImagesPending;
+    }
+
     // What an integration produced for a hovered link (or text match).
     [default_interface] runtimeclass HyperlinkPreview
     {
@@ -153,6 +316,55 @@ namespace Microsoft.Terminal.Control
         String FilePath;
         String FileKind;
         Windows.Foundation.Collections.IVector<HyperlinkPreviewTab> FileSections;
+
+        // --- What the link card is drawn from. An empty string or a null means
+        //     "leave it out"; nothing here has to be worked out from Fields. ---
+        HyperlinkCardKind CardKind;
+        // Which rows and which catalogue entry (LinkFieldCatalog.Find) this link uses:
+        // LinkService is the integration's id, or "" for web pages and files.
+        String LinkService;
+        String LinkKind;
+        // Every field with a value, whether or not it is turned on in Details, in the
+        // catalogue's order and groups. Fields stays the list for Details.
+        Windows.Foundation.Collections.IVector<HyperlinkPreviewField> AllFields;
+
+        String Title;
+        String TitleUri;
+        // "Open", "Merged", "In review".
+        String State;
+        HyperlinkStateColor StateColor;
+        HyperlinkStateIcon StateIcon;
+        // The Actions entry that changes the state (Jira's transition), or "".
+        String StateActionKey;
+        // What is asked of the user: "Your review is requested", and "Review
+        // requested" where there is less room. Empty when nothing is.
+        String Ask;
+        String AskShort;
+        String Author;
+        String AuthorAvatarUri;
+        // Said before the name when the name alone would mislead: "Reported by".
+        String AuthorRole;
+        Windows.Foundation.IReference<Windows.Foundation.DateTime> ChangedAt;
+        HyperlinkTimeKind ChangedKind;
+        // "#138" with its own address, and the long form for its tooltip.
+        String Number;
+        String NumberUri;
+        String NumberLong;
+        // The thing this one is part of: the parent ticket.
+        String ParentNumber;
+        String ParentUri;
+        // The repository, the channel, the project; with an address when it has one.
+        String Project;
+        String ProjectUri;
+        // The card's own copy command: "Copy key ACME-142" and what it copies.
+        String CopyLabel;
+        String CopyText;
+        // Null when the service has no checks for this link.
+        HyperlinkPreviewChecks Checks;
+        HyperlinkErrorKind ErrorKind;
+        // Null unless the link is a file, or a web page.
+        HyperlinkPreviewFile File;
+        HyperlinkPreviewWebPage WebPage;
     }
 
     // Implemented by the app (which owns integrations and credentials) and
@@ -197,6 +409,43 @@ namespace Microsoft.Terminal.Control
                                                                                    String actionKey,
                                                                                    String choiceId,
                                                                                    Windows.Foundation.Collections.IMap<String, String> fieldValues);
+
+        // --- Web pages. For an http(s) address that CanPreview says no to. ---
+
+        // At once, and without sending anything: the address, and State says what may
+        // happen next. Cached details come back complete. Null for anything but http(s).
+        HyperlinkPreview GetWebPreview(String uri);
+        // Reads the page when "allow" and the settings permit it. Waits a moment before
+        // it sends anything, so Cancel() the operation when the pointer leaves.
+        Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetWebPreviewAsync(String uri, HyperlinkWebAllow allow);
+        // The same preview with Icon and Picture filled in. Call it when ImagesPending.
+        Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetWebImagesAsync(String uri);
+        Boolean IsWebSiteAllowed(String host);
+        void SetWebSiteAllowed(String host, Boolean allowed);
+
+        // --- Rows of fields under the title. "service" and "kind" are
+        //     HyperlinkPreview.LinkService and LinkKind. ---
+
+        // Never null. Each row is a list of field keys.
+        Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > GetFieldRows(String service, String kind);
+        // Saves to settings.json and answers from GetFieldRows at once.
+        void SaveFieldRows(String service, String kind, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > rows);
+
+        // --- Remembered sizes, in DIPs. "line" is true for a one-line card, which
+        //     only has a width. Null when never resized: use the default. ---
+        Windows.Foundation.IReference<Windows.Foundation.Size> GetCardSize(HyperlinkCardKind kind, Boolean line);
+        void SaveCardSize(HyperlinkCardKind kind, Boolean line, Windows.Foundation.Size size);
+        void ResetCardSize(HyperlinkCardKind kind, Boolean line);
+
+        // --- Files. ---
+
+        // Opens the file in its default app. A file that would run is shown in
+        // Explorer instead, whoever asks.
+        void OpenFile(String path);
+        void ShowFileInExplorer(String path);
+
+        // Opens the settings: "links", "fileCards", or an integration's id.
+        void OpenSettingsPage(String page);
     }
 
     // x:Bind helpers for the card's preview template.
@@ -208,5 +457,11 @@ namespace Microsoft.Terminal.Control
         static Windows.UI.Xaml.FrameworkElement CreateFileView(HyperlinkPreview preview, Boolean compact);
         static Windows.UI.Xaml.Media.Brush BadgeBrush(String color);
         static Windows.UI.Xaml.Media.ImageSource ImageFromUri(String uri);
+        // A picture the provider already fetched. decodeHeight is in pixels, 0 for all.
+        static Windows.UI.Xaml.Media.ImageSource ImageFromBytes(Windows.Storage.Streams.IBuffer bytes, Int32 decodeHeight);
+        // The coloured icon for a file name or path, for ImageFromUri.
+        static String FileIconUri(String nameOrPath, Boolean dark);
+        // Opening this file would run it.
+        static Boolean FileRuns(String nameOrPath);
     }
 }

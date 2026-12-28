@@ -50,6 +50,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // HyperlinkActionPlacement is written out below rather than by the macro,
     // so the deprecated header/footer spellings stay readable from settings.json
     // without also appearing twice in the picker.
+    DEFINE_ENUM_MAP(Model::HyperlinkOpenAs, HyperlinkOpenAs);
+    DEFINE_ENUM_MAP(Model::HyperlinkWebDetails, HyperlinkWebDetails);
     DEFINE_ENUM_MAP(Model::HyperlinkClickModifier, HyperlinkClickModifier);
     DEFINE_ENUM_MAP(Model::HyperlinkClickGesture, HyperlinkClickGesture);
     DEFINE_ENUM_MAP(Microsoft::Terminal::Control::CopyFormat, CopyFormat);

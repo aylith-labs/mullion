@@ -3,6 +3,8 @@
 
 #include "pch.h"
 #include "HyperlinkPreview.h"
+#include "../inc/FileIcons.h"
+#include "../inc/RunnableFiles.h"
 
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 
@@ -13,6 +15,9 @@
 #include "HyperlinkPreviewActionOption.g.cpp"
 #include "HyperlinkPreviewAction.g.cpp"
 #include "HyperlinkActionResult.g.cpp"
+#include "HyperlinkPreviewChecks.g.cpp"
+#include "HyperlinkPreviewFile.g.cpp"
+#include "HyperlinkPreviewWebPage.g.cpp"
 #include "HyperlinkPreview.g.cpp"
 #include "HyperlinkPreviewHelpers.g.cpp"
 
@@ -127,6 +132,47 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return nullptr;
         }
+    }
+
+    static safe_void_coroutine LoadImageBytes(Imaging::BitmapImage image, Windows::Storage::Streams::IBuffer bytes)
+    {
+        try
+        {
+            const Windows::Storage::Streams::InMemoryRandomAccessStream stream;
+            co_await stream.WriteAsync(bytes);
+            stream.Seek(0);
+            co_await image.SetSourceAsync(stream);
+        }
+        catch (...)
+        {
+            // Not a picture after all: the space stays empty.
+        }
+    }
+
+    ImageSource HyperlinkPreviewHelpers::ImageFromBytes(const Windows::Storage::Streams::IBuffer& bytes, int32_t decodeHeight)
+    {
+        if (!bytes || bytes.Length() == 0)
+        {
+            return nullptr;
+        }
+        Imaging::BitmapImage image;
+        if (decodeHeight > 0)
+        {
+            image.DecodePixelHeight(decodeHeight);
+        }
+        LoadImageBytes(image, bytes);
+        return image;
+    }
+
+    hstring HyperlinkPreviewHelpers::FileIconUri(const hstring& nameOrPath, bool dark)
+    {
+        return hstring{ ::Microsoft::Terminal::FileIcons::UriForPath(nameOrPath, dark) };
+    }
+
+    bool HyperlinkPreviewHelpers::FileRuns(const hstring& nameOrPath)
+    {
+        static const auto pathExt = wil::TryGetEnvironmentVariableW<std::wstring>(L"PATHEXT");
+        return ::Microsoft::Terminal::RunnableFiles::Runs(nameOrPath, pathExt);
     }
 }
 

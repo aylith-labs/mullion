@@ -4904,6 +4904,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // Method Description:
+    // - Moves the keyboard into the link card that is on screen.
+    // Return Value:
+    // - false when there is no card, so the key can go to the terminal instead.
+    bool TermControl::FocusLinkCard()
+    {
+        const auto card = HyperlinkCard();
+        if (!card || card.Visibility() != Visibility::Visible)
+        {
+            return false;
+        }
+        const auto first = winrt::Windows::UI::Xaml::Input::FocusManager::FindFirstFocusableElement(card).try_as<Controls::Control>();
+        return first && first.Focus(FocusState::Keyboard);
+    }
+
+    // Method Description:
     // - Puts a short label on every link on screen. Typing a label does `action`
     //   to its link; Escape, or any key that is not a letter, puts the labels away.
     // - Asked for again while the labels are up, puts them away.

@@ -351,6 +351,7 @@ namespace winrt::TerminalApp::implementation
                 ::PersistIntegrationSetting(self->_settings, integration, key, value);
             }
         };
+        _connectLinkCard();
 
         // Make sure to call SetCommands before _RefreshUIForSettingsReload.
         // SetCommands will make sure the KeyChordText of Commands is updated, which needs
@@ -1724,6 +1725,7 @@ namespace winrt::TerminalApp::implementation
                 ::PersistIntegrationSetting(self->_settings, integration, key, value);
             }
         };
+        _connectLinkCard();
         _HookupKeyBindings(_settings.ActionMap());
         _RegisterActionCallbacks();
 
@@ -4638,6 +4640,27 @@ namespace winrt::TerminalApp::implementation
 
             if (_IsUriSupported(parsed))
             {
+                // Opening these runs them, so a click shows them in Explorer. The
+                // terminal prints whatever a program wants, and its output must not
+                // be one click away from starting something.
+                if (parsed.SchemeName() == L"file")
+                {
+                    const auto target = Utils::ResolveFileUriTarget(uriString, _GetWslDistroForControl(sender));
+                    if (HyperlinkPreviewService::PathRuns(target))
+                    {
+                        const auto dispatcher = Dispatcher();
+                        co_await winrt::resume_background();
+                        std::error_code error;
+                        const auto folder = std::filesystem::is_directory(target, error);
+                        co_await wil::resume_foreground(dispatcher);
+                        if (!folder)
+                        {
+                            HyperlinkPreviewService::RevealPath(target);
+                            co_return;
+                        }
+                    }
+                }
+
                 bool shouldLaunch{ _IsUriConsideredSomewhatSafe(parsed) };
 
                 if (!shouldLaunch)
@@ -4799,6 +4822,59 @@ namespace winrt::TerminalApp::implementation
         // Built directly rather than through INewContentArgs, which today can only
         // carry a type string and so has nowhere to put the link.
         _SplitPane(focusedTab, SplitDirection::Automatic, 0.5f, std::make_shared<Pane>(*previewContent));
+    }
+
+    // What a link card may change in the settings, and the pages it links to.
+    void TerminalPage::_connectLinkCard()
+    {
+        _hyperlinkPreviewService->PersistFieldRows = [weak = get_weak()](hstring service, hstring kind, auto rows) {
+            if (const auto self = weak.get())
+            {
+                try
+                {
+                    LinkFieldCatalog::SetRows(self->_settings.GlobalSettings(), service, kind, rows);
+                    self->_settings.WriteSettingsToDisk();
+                }
+                CATCH_LOG();
+            }
+        };
+        _hyperlinkPreviewService->PersistWebSite = [weak = get_weak()](hstring host, bool allowed) {
+            if (const auto self = weak.get())
+            {
+                try
+                {
+                    const auto globals = self->_settings.GlobalSettings();
+                    auto sites = winrt::single_threaded_vector<hstring>();
+                    if (const auto current = globals.HyperlinkWebDetailsSites())
+                    {
+                        for (const auto& site : current)
+                        {
+                            if (!til::equals_insensitive_ascii(site, host))
+                            {
+                                sites.Append(site);
+                            }
+                        }
+                    }
+                    if (allowed)
+                    {
+                        sites.Append(host);
+                    }
+                    globals.HyperlinkWebDetailsSites(sites);
+                    self->_settings.WriteSettingsToDisk();
+                }
+                CATCH_LOG();
+            }
+        };
+        _hyperlinkPreviewService->OpenSettings = [weak = get_weak()](hstring page) {
+            if (const auto self = weak.get())
+            {
+                self->OpenSettingsUI();
+                if (const auto sui = self->_settingsUI.get())
+                {
+                    sui.NavigateToLinkCardSettings(page);
+                }
+            }
+        };
     }
 
     // "Matched by <rule>" on a link tooltip, clicked. Put the settings up and open

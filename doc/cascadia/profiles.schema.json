@@ -465,6 +465,7 @@
         "globalSummon",
         "identifyWindow",
         "identifyWindows",
+        "focusLinkCard",
         "labelLinks",
         "markMode",
         "moveAllTabsToShefrd",
@@ -1643,6 +1644,14 @@
         }
       ]
     },
+    "LinkFieldRows": {
+      "description": "Rows of fields on a link card, from top to bottom. Each row is a list of field keys, from left to right.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "string" }
+      }
+    },
     "LabelLinksAction": {
       "description": "Arguments corresponding to a Label Links Action",
       "allOf": [
@@ -2715,9 +2724,38 @@
           "description": "When set to true, a file path in a pane whose OSC 7 names another machine is previewed by running `shefrd machine read` in WSL, instead of being looked up in WSL. Text files only.",
           "type": "boolean"
         },
+        "hyperlink.openAs": {
+          "default": "oneLine",
+          "description": "What pointing at a link shows first. \"oneLine\" is one row with the state, the title, the number and the age of the thing behind the link; \"fullCard\" adds its description, comments and details. The arrow on the card switches between the two. Files and pictures always open as the full card.",
+          "enum": [ "oneLine", "fullCard" ],
+          "type": "string"
+        },
+        "hyperlink.webDetails": {
+          "default": "always",
+          "description": "Whether the title, description and picture of a plain web link are read from the page. \"always\": when you point at the link. \"ask\": when you press the button on the card. \"never\": not at all. No cookies are sent. An address on your own network always asks, and an address that holds a key is never read.",
+          "enum": [ "always", "ask", "never" ],
+          "type": "string"
+        },
+        "hyperlink.webDetailsSites": {
+          "default": [],
+          "description": "Host names, such as \"example.com\", whose page details are read without asking while hyperlink.webDetails is \"ask\". A name does not cover its subdomains, and it does not cover an address on your own network.",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "hyperlink.fieldRows": {
+          "default": {},
+          "description": "Rows of fields under the title of a link card, for links that belong to no integration, keyed by kind of link: \"media\" for pictures and videos, \"file\" for documents and other files, \"webPage\" for web pages. Each row is a list of field keys. A kind that is not mentioned has no rows. The rows of an integration are in \"rows\" under its entry in \"integrations\".",
+          "properties": {
+            "media": { "$ref": "#/$defs/LinkFieldRows" },
+            "file": { "$ref": "#/$defs/LinkFieldRows" },
+            "webPage": { "$ref": "#/$defs/LinkFieldRows" }
+          },
+          "type": "object"
+        },
         "hyperlink.integrationDisplayMode": {
           "default": "above",
-          "description": "Where an integration's preview sits relative to the link on the tooltip card.",
+          "deprecated": true,
+          "description": "No longer used: the link card has one place for the service's icon. Still read, so that an older settings file is not an error.",
           "enum": [ "none", "above", "left" ],
           "type": "string"
         },
@@ -2763,13 +2801,19 @@
                     "items": { "type": "string" }
                   }
                 ]
+              },
+              "rows": {
+                "description": "Rows of fields under the title of a link card, keyed by kind of link: \"pullRequest\", \"issue\" and \"commit\" for GitHub, \"ticket\" for Jira, \"message\" for Slack, \"session\" for Stith, \"pane\" for shefrd. Each row is a list of field keys from the manifest. A kind that is not mentioned has no rows.",
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/LinkFieldRows" }
               }
             }
           }
         },
         "hyperlink.actionPlacement": {
           "default": "farFromLink",
-          "description": "Which edge of the link tooltip its row of buttons sits on, relative to the link being pointed at. The tooltip opens below the link and flips above it when there is no room, so an edge is not reliably \"top\" or \"bottom\". \"footer\" and \"header\" are the previous spellings and are still accepted.",
+          "deprecated": true,
+          "description": "No longer used: the first line of the link card, with its buttons, is always next to the link. Still read, so that an older settings file is not an error.",
           "enum": [ "farFromLink", "nearLink", "footer", "header" ],
           "type": "string"
         },

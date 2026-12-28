@@ -88,6 +88,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
+        if (const auto rows = entry.Rows(); rows && rows.Size() > 0)
+        {
+            return;
+        }
 
         map.Remove(id);
         // Same inheritable-setting trap as _ensureEntry: the map has to be the

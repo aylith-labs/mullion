@@ -702,6 +702,7 @@ namespace winrt::TerminalApp::implementation
         safe_void_coroutine _OpenHyperlinkHandler(const IInspectable sender, const Microsoft::Terminal::Control::OpenHyperlinkEventArgs eventArgs);
         void _HyperlinkTooltipActionInvokedHandler(const IInspectable& sender, const Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs& eventArgs);
         void _ShowHyperlinkPreviewRequestedHandler(const IInspectable& sender, const Microsoft::Terminal::Control::ShowHyperlinkPreviewRequestedEventArgs& eventArgs);
+        void _connectLinkCard();
         void _EditHyperlinkRuleRequestedHandler(const IInspectable& sender, const Microsoft::Terminal::Control::EditHyperlinkRuleRequestedEventArgs& eventArgs);
         void _LinkPreviewHideTooltipsChanged(const IInspectable& sender, const IInspectable& args);
         void _refreshHyperlinkPaneMode();

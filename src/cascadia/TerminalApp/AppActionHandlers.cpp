@@ -1608,6 +1608,20 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void TerminalPage::_HandleFocusLinkCard(const IInspectable& /*sender*/,
+                                            const ActionEventArgs& args)
+    {
+        if (const auto& control{ _GetActiveControl() })
+        {
+            // Not handled without a card, so the keys still reach the program.
+            const auto handled = control.FocusLinkCard();
+            if (args)
+            {
+                args.Handled(handled);
+            }
+        }
+    }
+
     void TerminalPage::_HandleExpandSelectionToWord(const IInspectable& /*sender*/,
                                                     const ActionEventArgs& args)
     {
