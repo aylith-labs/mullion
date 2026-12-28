@@ -242,7 +242,7 @@ window.FEATURE_DETAILS = {
       { key: "viModeKeys", def: "[]", note: "Your own keys, such as <code>\"H lineStart\"</code>. They win over the ones that are there." },
     ],
     media: [
-      { base: "vi-keys", caption: "Three lines selected with <kbd>V</kbd> and <kbd>3k</kbd>. The badge says what is being selected." },
+      { base: "vi-keys", caption: "Four lines selected with <kbd>V</kbd> and <kbd>3k</kbd>. The badge says what is being selected." },
     ],
     notes: [
       "The <a href=\"docs/?t=vi-keys\">documentation</a> lists all the keys and the names of the actions.",
@@ -431,7 +431,7 @@ window.FEATURE_DETAILS = {
       { key: "pinnedTabsShowIconOnly", def: "true", note: "Turn it off to keep the titles. With the tabs on the left or right, pinned tabs always have one." },
     ],
     media: [
-      { base: "pinned-tabs", caption: "Two pinned tabs in front of three others." },
+      { base: "pinned-tabs", caption: "A pinned tab in front of three others." },
     ],
     notes: [
       "A pinned tab has no close button. <em>Close other tabs</em>, <em>Close tabs after this</em> and a middle click leave it alone; <em>Close tab</em> in its menu still closes it.",
