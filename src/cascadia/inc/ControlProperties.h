@@ -113,7 +113,5 @@
     X(winrt::Microsoft::Terminal::Control::HyperlinkClickGesture, HyperlinkPrimaryClickGesture, winrt::Microsoft::Terminal::Control::HyperlinkClickGesture::LeftClick)                    \
     X(winrt::Microsoft::Terminal::Control::HyperlinkClickModifier, HyperlinkAlternativeClickModifier, winrt::Microsoft::Terminal::Control::HyperlinkClickModifier::Ctrl)                  \
     X(winrt::Microsoft::Terminal::Control::HyperlinkClickGesture, HyperlinkAlternativeClickGesture, winrt::Microsoft::Terminal::Control::HyperlinkClickGesture::LeftClick)                \
-    X(winrt::Microsoft::Terminal::Control::HyperlinkIntegrationDisplayMode, HyperlinkIntegrationDisplayMode, winrt::Microsoft::Terminal::Control::HyperlinkIntegrationDisplayMode::Above) \
-    X(winrt::Microsoft::Terminal::Control::HyperlinkActionPlacement, HyperlinkActionPlacement, winrt::Microsoft::Terminal::Control::HyperlinkActionPlacement::FarFromLink) \
     X(winrt::Microsoft::Terminal::Control::HyperlinkOpenAs, HyperlinkOpenAs, winrt::Microsoft::Terminal::Control::HyperlinkOpenAs::OneLine) \
     X(winrt::hstring, DragDropDelimiter, L" ")

@@ -68,20 +68,6 @@ namespace Microsoft.Terminal.Control
         Text
     };
 
-    enum HyperlinkIntegrationDisplayMode
-    {
-        None = 0,
-        Above,
-        Left
-    };
-
-    // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkActionPlacement.
-    enum HyperlinkActionPlacement
-    {
-        FarFromLink = 0,
-        NearLink
-    };
-
     // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkOpenAs.
     enum HyperlinkOpenAs
     {
@@ -202,8 +188,6 @@ namespace Microsoft.Terminal.Control
         Boolean HyperlinkPreviewInPane { get; };
         // A path in a pane whose OSC 7 names another machine is previewed through shefrd.
         Boolean HyperlinkRemoteFilePreviews { get; };
-        HyperlinkIntegrationDisplayMode HyperlinkIntegrationDisplayMode { get; };
-        HyperlinkActionPlacement HyperlinkActionPlacement { get; };
         // What pointing at a link shows first. Files and pictures ignore it.
         HyperlinkOpenAs HyperlinkOpenAs { get; };
         Windows.Foundation.Collections.IVector<HyperlinkTooltipRule> HyperlinkTooltipRules { get; };
