@@ -93,7 +93,7 @@ window.FEATURE_DETAILS = {
     ],
     media: [
       { kind: "compare", aligned: true, frame: "square", before: "dock-fit-corners-before", after: "dock-fit-corners-after", caption: "The top corners of a quake window on Windows 11: rounded in upstream, square in Mullion." },
-      { kind: "compare", aligned: true, before: "dock-fit-workarea-before", after: "dock-fit-workarea-after", caption: "A docked window after the taskbar grows: upstream keeps its old size and runs under the taskbar; Mullion re-fits." },
+      { kind: "compare", pending: true, aligned: true, before: "dock-fit-workarea-before", after: "dock-fit-workarea-after", caption: "A docked window after the taskbar grows: upstream keeps its old size and runs under the taskbar; Mullion re-fits." },
     ],
     notes: [
       "The re-fit never makes a dismissed quake window reappear. Dismissing minimizes and hides it, so it is only marked, and fitted when you summon it.",
@@ -149,7 +149,7 @@ window.FEATURE_DETAILS = {
       "Bind <code>closeTab</code> to a key (Settings, Actions) and hover it again. The tooltip names that key.",
     ],
     media: [
-      { kind: "compare", before: "early-fixes-close-tooltip-before", after: "early-fixes-close-tooltip-after", caption: "Hovering the tab close button with <code>closeTab</code> bound to Ctrl+W: upstream still names Ctrl+F4; Mullion names the binding." },
+      { kind: "compare", pending: "before", before: "early-fixes-close-tooltip-before", after: "early-fixes-close-tooltip-after", caption: "Hovering the tab close button with <code>closeTab</code> bound to Ctrl+W: upstream still names Ctrl+F4; Mullion names the binding." },
     ],
     upstream:
       "Open since 2021 as #10109, with four reports closed as its duplicates, and no pull request. Upstream tied it to a WinUI change (microsoft-ui-xaml#4930); this replaces the tooltip from the Terminal side instead.",
@@ -181,7 +181,7 @@ window.FEATURE_DETAILS = {
       "Close that pane with Ctrl+Shift+W. The bar closes with it.",
     ],
     media: [
-      { kind: "compare", before: "early-fixes-infobar-before", after: "early-fixes-infobar-after", caption: "After closing the pane whose shell exited with code 1: upstream keeps the termination-behavior bar over the pane that is left; Mullion closes it." },
+      { kind: "compare", pending: "before", before: "early-fixes-infobar-before", after: "early-fixes-infobar-after", caption: "After closing the pane whose shell exited with code 1: upstream keeps the termination-behavior bar over the pane that is left; Mullion closes it." },
     ],
     upstream:
       "Open since 2021 as #11607, with no pull request. A maintainer sketched the approach (tag the bar with its pane) without anyone building it.",
@@ -197,29 +197,29 @@ window.FEATURE_DETAILS = {
       "The new pane uses the focused pane's profile and directory and runs the echo.",
     ],
     media: [
-      { kind: "compare", before: "early-fixes-dup-before", after: "early-fixes-dup-after", caption: "<code>split-pane -V -D -d C:\\Temp\\demo cmd /k echo …</code>: look at the right-hand pane, a plain copy of Command Prompt upstream and the typed command in Mullion." },
+      { kind: "compare", pending: "before", before: "early-fixes-dup-before", after: "early-fixes-dup-after", caption: "<code>split-pane -V -D -d C:\\Temp\\demo cmd /k echo …</code>: look at the right-hand pane, a plain copy of Command Prompt upstream and the typed command in Mullion." },
     ],
     upstream: "Open since 2024 as #17481, with no pull request.",
   },
 
   "scroll-marks-after-clear": {
     problem:
-      "With scroll marks on, the scrollbar marks each prompt. Clear Buffer, <code>clear</code> and <code>cls</code> erased the text but left its marks, so the scrollbar kept pointing at prompts that were gone.",
+      "With scroll marks on, the scrollbar marks each prompt. Clear Buffer erased the text but left its marks, so the scrollbar kept pointing at prompts that were gone.",
     how:
-      "Upstream's own fix, <a href='https://github.com/microsoft/terminal/pull/20105'>PR #20105</a>, cherry-picked with its authorship. Clear Buffer removes the marks in the rows it erases, and so do <code>clear</code> and <code>cls</code>, which erase the screen with <code>ESC[2J</code> rather than going through Clear Buffer.",
+      "Upstream's own fix, <a href='https://github.com/microsoft/terminal/pull/20105'>PR #20105</a>, cherry-picked with its authorship. Clear Buffer removes the marks in the rows it erases.",
     steps: [
       "Turn on <code>showMarksOnScrollbar</code> (<code>autoMarkPrompts</code> is on by default) and run a few commands.",
-      "Run <code>clear</code>. The marks go with the text.",
+      "Run <em>Clear buffer</em> from the command palette. The marks go with the text.",
     ],
     settings: [
       { key: "autoMarkPrompts", def: "true", note: "Marks each prompt, which is where the scroll marks come from." },
       { key: "showMarksOnScrollbar", def: "false", note: "Shows those marks on the scrollbar." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "early-fixes-marks-before", after: "early-fixes-marks-after", caption: "The scrollbar after clear: upstream still shows marks for the erased prompts; Mullion clears them." },
+      { kind: "compare", aligned: true, before: "early-fixes-marks-before", after: "early-fixes-marks-after", caption: "The scrollbar after Clear Buffer: upstream still shows marks for the erased prompts; Mullion clears them." },
     ],
     upstream:
-      "#20086 is open; its fix, PR #20105, is approved in substance and not yet merged. A maintainer asked for the <code>clear</code>/<code>cls</code> path to be covered too, and the author added it; both commits are here.",
+      "#20086 is open; its fix, PR #20105, is open too, with changes requested. A maintainer asked for the <code>clear</code>/<code>cls</code> path to be covered too, and the author added it; both commits are here.",
   },
 
   "settings-accessibility": {
@@ -287,7 +287,7 @@ window.FEATURE_DETAILS = {
       { key: "hyperlink.remoteFilePreviews", def: "false", note: "Read paths in a pane that is on another machine from that machine. Text files only." },
     ],
     media: [
-      { kind: "compare", before: "remote-previews-card-before", after: "remote-previews-card-after", caption: "Hovering a path printed on another machine: upstream has nothing to show; Mullion previews it from that machine." },
+      { kind: "compare", pending: true, before: "remote-previews-card-before", after: "remote-previews-card-after", caption: "Hovering a path printed on another machine: upstream has nothing to show; Mullion previews it from that machine." },
     ],
     notes: [
       "The share refusal applies whether or not remote previews are on. Clicking such a link keeps its existing \"not supported\" message.",
@@ -308,7 +308,9 @@ window.FEATURE_DETAILS = {
     settings: [
       { key: "showRestoredLine", def: "true", note: "Print the line after a restored pane's old text. Applies the next time a pane is restored." },
     ],
-    media: [],
+    media: [
+      { kind: "compare", pending: true, before: "restored-line-before", after: "restored-line-after", caption: "A pane after a restart: upstream prints a date; Mullion says when the text was saved, and pointing at the line shows how long ago that was." },
+    ],
     upstream: "Upstream prints the line since buffer restore arrived (#17113), as plain text with the save time and no setting. No issue asks for more.",
   },
 
@@ -372,7 +374,7 @@ window.FEATURE_DETAILS = {
     problem:
       "Automating a terminal from outside usually means faking keystrokes at the window that happens to have focus. That breaks the moment focus moves, races anything else typing, and cannot read back what a pane actually printed. Upstream's own automation surface additionally cannot see into a pane running inside WSL.",
     how:
-      "Each window serves a named pipe, <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code>, speaking newline-delimited JSON. The core operations are <code>ping</code>, <code>list-panes</code>, <code>capture-pane</code> and <code>send-input</code>; <code>focus-pane</code> and <code>run-action</code> came later. <code>run-action</code> takes an action exactly as <code>settings.json</code> spells it, read by the settings model's own parser, and runs it in the named pane as if its key had been pressed, without raising the window. It must name text the pane is showing, so a stale address does nothing, and it refuses the few actions that would open a window, run a modal loop, elevate or write the settings file. The pipe is created with a DACL granting the current user's SID and nothing else, and rejects remote clients. It cannot change settings, and every request is recorded.",
+      "Each Mullion process serves one named pipe for all its windows, <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code>, speaking newline-delimited JSON. The core operations are <code>ping</code>, <code>list-panes</code>, <code>capture-pane</code> and <code>send-input</code>; <code>focus-pane</code> and <code>run-action</code> came later. <code>run-action</code> takes an action exactly as <code>settings.json</code> spells it, read by the settings model's own parser, and runs it in the named pane as if its key had been pressed, without raising the window. It must name text the pane is showing, so a stale address does nothing, and it refuses the few actions that would open a window, run a modal loop, elevate or write the settings file. The pipe is created with a DACL granting the current user's SID and nothing else, and rejects remote clients. It cannot change settings, and every request is recorded.",
     steps: [
       "Leave <code>controlPipe</code> on (it is by default), or set it to false to close the pipe entirely.",
       "Find the pipe: it is named after the Terminal process id, so a client can enumerate <code>\\\\.\\pipe\\wt-control-*</code> and talk to every Terminal running.",
@@ -562,7 +564,7 @@ window.FEATURE_DETAILS = {
 
   "defaults": {
     media: [
-      { kind: "compare", before: "defaults-first-run-upstream", after: "defaults-first-run", caption: "A fresh settings file: upstream defaults beside Mullion's quieter ones." },
+      { kind: "compare", pending: true, before: "defaults-first-run-upstream", after: "defaults-first-run", caption: "A fresh settings file: upstream defaults beside Mullion's quieter ones." },
     ],
     problem:
       "Three small things that go wrong often enough to matter: the mouse wheel changing font size or window opacity when a modifier was still held, being asked whether to close all windows when only one is open, and having no quick way to look up selected text.",
@@ -576,7 +578,7 @@ window.FEATURE_DETAILS = {
 
   "window-persist": {
     media: [
-      { kind: "compare", before: "window-persist-reopen-upstream", after: "window-persist-reopen", caption: "Close a window and open a new one: upstream opens at the default position; Mullion opens where the last one was." },
+      { kind: "compare", pending: true, before: "window-persist-reopen-upstream", after: "window-persist-reopen", caption: "Close a window and open a new one: upstream opens at the default position; Mullion opens where the last one was." },
     ],
     problem:
       "Every new window opened wherever Windows felt like putting it, so a window you had sized and placed came back somewhere else.",
@@ -590,7 +592,7 @@ window.FEATURE_DETAILS = {
 
   "icons": {
     media: [
-      { kind: "compare", before: "icons-jumplist-upstream", after: "icons-jumplist", caption: "The taskbar jump list for profiles with web icons: blank in upstream; drawn from a local copy in Mullion." },
+      { kind: "compare", pending: true, before: "icons-jumplist-upstream", after: "icons-jumplist", caption: "The taskbar jump list for profiles with web icons: blank in upstream; drawn from a local copy in Mullion." },
     ],
     problem:
       "A profile icon pointing at an http(s) URL made settings load wait on the network, and a profile using a glyph or emoji icon showed up in the jump list as a blank tile.",
@@ -610,7 +612,7 @@ window.FEATURE_DETAILS = {
 
   "distinct-identity": {
     media: [
-      { kind: "compare", before: "distinct-identity-launch-upstream", after: "distinct-identity-launch", caption: "Launching the test build while the live one is open: upstream branding hands it off to the live window; Mullion opens a window of its own." },
+      { kind: "compare", pending: true, before: "distinct-identity-launch-upstream", after: "distinct-identity-launch", caption: "Launching the test build while the live one is open: upstream branding hands it off to the live window; Mullion opens a window of its own." },
     ],
     problem:
       "Windows runs one instance per app identity. The disposable test build shared an identity with the live one, so launching it silently handed off to the live window — you thought you were testing, and you were running the other build's code in the window holding your real work.",
@@ -623,7 +625,7 @@ window.FEATURE_DETAILS = {
 
   "auto-promote": {
     media: [
-      { kind: "compare", before: "auto-promote-verdict-upstream", after: "auto-promote-verdict", caption: "Promoting with a window open: without the idle check the promotion waits on you; with it, an idle window is closed and the build goes in." },
+      { kind: "compare", pending: true, before: "auto-promote-verdict-upstream", after: "auto-promote-verdict", caption: "Promoting with a window open: without the idle check the promotion waits on you; with it, an idle window is closed and the build goes in." },
     ],
     problem:
       "Installing a staged build means closing the window it would replace. Doing that blind can discard live sessions; asking every single time, even when the window is empty, is friction for nothing.",
@@ -697,7 +699,7 @@ window.FEATURE_DETAILS = {
       "Press <code>Show Stith page</code>. The session's page opens in the card, which now stays until you press <code>Close</code> or <code>Escape</code>.",
     ],
     media: [
-      { kind: "compare", before: "tab-session-card-upstream", after: "tab-session-card", caption: "The pointer on a tab with a Claude Code session: upstream shows the profile, the title and a shortcut; Mullion shows what Stith knows about the session." },
+      { kind: "compare", pending: true, before: "tab-session-card-upstream", after: "tab-session-card", caption: "The pointer on a tab with a Claude Code session: upstream shows the profile, the title and a shortcut; Mullion shows what Stith knows about the session." },
     ],
     notes: [
       "A tab without an agent session keeps its plain tooltip, and so does one that runs shefrd or tmux.",
@@ -720,7 +722,7 @@ window.FEATURE_DETAILS = {
       "Tick the tabs to move and press <code>Move</code>.",
     ],
     media: [
-      { base: "move-to-shefrd", caption: "Every tab in the window, with what happens to each. Agents continue where they were; shells reopen in the same folder." },
+      { pending: true, base: "move-to-shefrd", caption: "Every tab in the window, with what happens to each. Agents continue where they were; shells reopen in the same folder." },
     ],
     notes: [
       "Scrollback is not moved. An agent shows its own history again when it resumes.",
@@ -974,7 +976,7 @@ window.FEATURE_DETAILS = {
       { key: "hyperlink.integrationDisplayMode", def: "\"above\"", note: "Where the integration's logo sits on the card: <code>none</code>, <code>above</code> or <code>left</code>." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "integration-previews-github-upstream", after: "integration-previews-github", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s title, state, author and comment count, with its description and comments behind tabs." },
+      { kind: "compare", aligned: true, before: "integration-previews-github-upstream", after: "integration-previews-github-card", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s title, state and comment count, with its description and comments behind tabs." },
       { base: "integration-previews-settings", caption: "Part of an integration’s page: credentials kept in Windows Credential Manager, never in settings.json, and which fields the card shows." },
     ],
     notes: [
@@ -986,7 +988,7 @@ window.FEATURE_DETAILS = {
 
   "integration-pages": {
     media: [
-      { kind: "compare", before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, after Show Stith page." },
+      { kind: "compare", pending: true, before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, after Show Stith page." },
     ],
     problem:
       "Some services already have a better view of a thing than any card could rebuild. Stith's session view has tabs, grouped sections and live state; the card had a dozen flat fields, and the real page meant leaving the terminal for a browser.",
@@ -1023,6 +1025,7 @@ window.FEATURE_DETAILS = {
       { base: "file-previews-pane", caption: "A PDF in the pane: page picker, Fit and fixed zoom levels." },
     ],
     notes: [
+      "Paths on other computers aren’t opened or previewed from printed text, and Markdown previews load no pictures from the web.",
       "A link previews what it points to. Windows follows its own symbolic links and junctions. It cannot follow a Linux symlink seen through <code>\\\\wsl.localhost</code>, or a path that passes through one, such as <code>/lib/os-release</code> where <code>/lib</code> links to <code>usr/lib</code>. For those the distribution is asked once, with <code>readlink -f</code>, and only after Windows has failed on a path that has a link in it. A link into <code>/mnt/c</code> previews the Windows file. A link to nothing says so: <em>This link points to /nowhere, which does not exist.</em>",
       "A rule's own preview switches still apply: a rule with <code>Show preview</code> off, or naming an integration, decides for the files it matches.",
       "A bare POSIX path printed in a non-WSL pane is looked for in each registered distribution, off the UI thread, and accepted only when exactly one has it. Otherwise the card says it was not found, or that it exists in several and the path should name the distribution.",
@@ -1104,7 +1107,7 @@ window.FEATURE_DETAILS = {
       "This is a window setting, not a theme one, even though it sits beside <code>useMica</code> and <code>frame</code> in spirit. Built-in themes are never written back to settings.json, so a value the Settings UI stored on one would work for the session and then disappear on the next reload.",
     ],
     upstream:
-      "Requested as microsoft/terminal#835, open since May 2019. Upstream has a hack-week prototype, and #20240 is an open spec-only PR that puts the setting on <code>theme.window.tabPosition</code> and re-templates the TabView for left and right. Mullion follows the prototype's grid layout but differs on both of those points: the setting is a window setting, for the reason above, and the template is never replaced, which is what lets a running window change position without losing its tabs.",
+      "Requested as microsoft/terminal#835, open since May 2019. Upstream has a hack-week prototype, and #20240, a spec-only PR closed without a merge in December 2026, puts the setting on <code>theme.window.tabPosition</code> and re-templates the TabView for left and right. Mullion follows the prototype's grid layout but differs on both of those points: the setting is a window setting, for the reason above, and the template is never replaced, which is what lets a running window change position without losing its tabs.",
   },
 
   "window-dock": {

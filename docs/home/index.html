@@ -4,12 +4,22 @@
 <base href="../">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Mullion — Windows Terminal, with more in it</title>
-<meta name="description" content="A personal Windows Terminal fork: script it from outside the process, bring back what your panes were running after a restart, and links, previews and windows that behave the way you'd expect." />
+<title>Mullion: a Windows terminal built for working with agents</title>
+<meta name="description" content="A free, open-source Windows terminal. Programs can draw pictures in it, links and files open a preview, agents can pick up where they left off, and scripts can use it." />
 <meta name="color-scheme" content="light dark" />
+<link rel="canonical" href="https://mullion.aylith.com/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mullion" />
+<meta property="og:title" content="Mullion: a Windows terminal built for working with agents" />
+<meta property="og:description" content="A free, open-source Windows terminal. Programs can draw pictures in it, links and files open a preview, agents can pick up where they left off, and scripts can use it." />
+<meta property="og:url" content="https://mullion.aylith.com/" />
+<meta property="og:image" content="https://mullion.aylith.com/media/kitty-graphics-light.png" />
+<meta property="og:image:alt" content="A Mullion window with two pictures drawn in it: hills at dusk, and a line chart." />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='2' y='3' width='22' height='20' rx='4' fill='%23005fb8'/%3E%3Crect x='12' y='3' width='2' height='20' fill='%23fff'/%3E%3Crect x='2' y='8' width='22' height='1.6' fill='%23fff'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="site.css?v=2026-10-25c" />
-<script src="site.js?v=2026-10-25c"></script>
+<link rel="stylesheet" href="site.css?v=2026-12-28a" />
+<link rel="stylesheet" href="home.css?v=2026-12-28a" />
+<script src="site.js?v=2026-12-28a"></script>
 <script defer src="https://analytics.aylith.com/script.js" data-website-id="ff54ad51-b1c8-4a4c-a2dd-b6d77c4eb13d" data-domains="mullion.aylith.com"></script>
 </head>
 <body>
@@ -24,289 +34,280 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <a href="features.html">Features</a>
-      <a href="../docs/">Docs</a>
+      <a href="docs/">Docs</a>
       <a href="https://github.com/aylith-labs/mullion">GitHub<svg class="ext" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
     </nav>
-    <button type="button" class="icon-btn" data-settings-trigger aria-label="Display settings" data-tip="Display settings" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+    <button type="button" class="icon-btn theme-btn needs-js" aria-label="Theme" data-tip="Theme" data-pop="theme-menu" data-when="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
     </button>
+    <div class="pop menu theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden>
+      <p class="menu-h" role="presentation">Theme</p>
+      <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-set="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg><span>Light</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+      <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-set="system"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span>System</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+      <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-set="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg><span>Dark</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+    </div>
   </div>
 </header>
 
-<main id="main">
+<main id="main" class="hm home">
+<section class="top">
+<div class="container"><h1>A Windows terminal built for working with agents.</h1>
+<div class="say"><p class="lede">In Mullion, programs can draw pictures, links and files open a preview under the pointer, and an agent can pick up the same conversation after a restart.</p>
+<div class="inst" id="download">
+<div class="acts">
+<div class="anchor"><a class="btn btn-primary" href="https://github.com/aylith-labs/mullion/releases/latest/download/mullion-windows-x64-portable.zip" data-pop="get-card" data-when="hover" aria-haspopup="dialog" aria-expanded="false" aria-controls="get-card">Download for Windows</a>
+<div class="pop zcard" id="get-card" role="dialog" aria-label="About the download" hidden>
+<ol class="steps3"><li><span>Extract the whole ZIP to a folder you can write to.</span></li>
+<li><span>Open <code>mullion.exe</code>.</span></li>
+</ol>
+<dl class="zfacts">
+<div><dt>File</dt><dd>Portable ZIP, about 13 MB</dd></div>
+<div><dt>Needs</dt><dd>64-bit Windows 10 version 2004 or later</dd></div>
+<div><dt>Settings</dt><dd>Stay in that folder, as long as you keep the <code>.portable</code> file</dd></div>
+<div><dt>Not needed</dt><dd>An installer, admin rights or Developer Mode. It is not a signed installer.</dd></div></dl>
+<div class="zlinks"><a class="btn btn-primary btn-sm tap-only" href="https://github.com/aylith-labs/mullion/releases/latest/download/mullion-windows-x64-portable.zip">Download the ZIP</a><a class="go" href="https://github.com/aylith-labs/mullion/releases/latest">Release notes</a><a class="go" href="https://github.com/aylith-labs/mullion/releases/latest/download/SHA256SUMS">SHA-256 checksum</a></div></div></div>
+<div class="anchor split needs-js"><button type="button" class="btn btn-secondary sp-m" data-pop="q-p" data-when="hover" data-copies aria-haspopup="dialog" aria-expanded="false" aria-controls="q-p">Copy install prompt</button>
+<div class="pop ppop" id="q-p" role="dialog" aria-label="Install prompt" hidden>
+<div class="pop-h"><b>Install prompt</b><span class="ppop-s"></span><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="ppop-md" tabindex="0" role="region" aria-label="What gets copied"><h3>Install Mullion</h3>
+<p>Mullion is a Windows terminal: <span class="u">https://mullion.aylith.com</span>. It is a portable ZIP, so nothing gets installed or registered.</p>
+<ol start="1"><li>Check that this is 64-bit (x64) Windows 10 version 2004 (build 19041) or later. If it is not, stop and tell me.</li>
+<li>Ask me which folder to use. Suggest <code>%LOCALAPPDATA%\Programs\Mullion</code>. If that folder already holds a Mullion, stop and ask: its <code>settings</code> folder has my settings.</li>
+<li>Download these two files:<ul><li><span class="u">https://github.com/<wbr>aylith-<wbr>labs/<wbr>mullion/<wbr>releases/<wbr>latest/<wbr>download/<wbr>mullion-<wbr>windows-<wbr>x64-<wbr>portable.zip</span></li>
+<li><span class="u">https://github.com/<wbr>aylith-<wbr>labs/<wbr>mullion/<wbr>releases/<wbr>latest/<wbr>download/<wbr>SHA256SUMS</span></li>
+</ul></li>
+<li>Compare the ZIP&#x27;s SHA-256 with the one in <code>SHA256SUMS</code>. If they differ, delete the ZIP and tell me.</li>
+<li>Extract the whole ZIP. Keep the <code>.portable</code> file: it keeps my settings in that folder.</li>
+<li>Tell me where <code>mullion.exe</code> is. Ask before you start it or add a Start menu shortcut.</li>
+</ol></div></div><button type="button" class="btn btn-secondary sp-c" id="c-d" data-pop="m-d" data-when="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="m-d" aria-label="More ways to use the prompt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<div class="pop menu" id="m-d" role="menu" aria-label="More ways to use the prompt" hidden><a role="menuitem" tabindex="-1" href="claude-cli://open?q=%23%23%20Install%20Mullion%0A%0AMullion%20is%20a%20Windows%20terminal%3A%20https%3A%2F%2Fmullion.aylith.com.%20It%20is%20a%20portable%20ZIP%2C%20so%20nothing%20gets%20installed%20or%20registered.%0A%0A1.%20Check%20that%20this%20is%2064-bit%20%28x64%29%20Windows%2010%20version%202004%20%28build%2019041%29%20or%20later.%20If%20it%20is%20not%2C%20stop%20and%20tell%20me.%0A2.%20Ask%20me%20which%20folder%20to%20use.%20Suggest%20%60%25LOCALAPPDATA%25%5CPrograms%5CMullion%60.%20If%20that%20folder%20already%20holds%20a%20Mullion%2C%20stop%20and%20ask%3A%20its%20%60settings%60%20folder%20has%20my%20settings.%0A3.%20Download%20these%20two%20files%3A%0A%20%20%20-%20https%3A%2F%2Fgithub.com%2Faylith-labs%2Fmullion%2Freleases%2Flatest%2Fdownload%2Fmullion-windows-x64-portable.zip%0A%20%20%20-%20https%3A%2F%2Fgithub.com%2Faylith-labs%2Fmullion%2Freleases%2Flatest%2Fdownload%2FSHA256SUMS%0A4.%20Compare%20the%20ZIP%27s%20SHA-256%20with%20the%20one%20in%20%60SHA256SUMS%60.%20If%20they%20differ%2C%20delete%20the%20ZIP%20and%20tell%20me.%0A5.%20Extract%20the%20whole%20ZIP.%20Keep%20the%20%60.portable%60%20file%3A%20it%20keeps%20my%20settings%20in%20that%20folder.%0A6.%20Tell%20me%20where%20%60mullion.exe%60%20is.%20Ask%20before%20you%20start%20it%20or%20add%20a%20Start%20menu%20shortcut.%0A" data-open-in><span>Open prompt in Claude Code<small>Opens a new terminal with the prompt typed in. You press Enter. Needs Claude Code on this PC.</small></span></a></div></div></div></div><p class="req">Free and open source. Windows 10 version 2004 or later, 64-bit.</p>
+</div></div></section>
+<section class="container">
+<div class="tw" data-strip="left">
+<div class="tw-strip needs-js" role="tablist" aria-orientation="vertical" aria-label="What Mullion does"><button type="button" role="tab" id="t-agents" data-tab="agents" aria-controls="p-cc" aria-selected="true" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 10.5h8"/></svg><span class="st"><span>Agents</span><b aria-hidden="true">Agents</b></span></button>
+<button type="button" role="tab" id="t-pic" data-tab="pictures" aria-controls="p-pic" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span class="st"><span>Pictures</span><b aria-hidden="true">Pictures</b></span></button>
+<button type="button" role="tab" id="t-sess" data-tab="sessions" aria-controls="p-sess" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="st"><span>Sessions</span><b aria-hidden="true">Sessions</b></span></button>
+<button type="button" role="tab" id="t-pipe" data-tab="scripts" aria-controls="p-pipe" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg><span class="st"><span>Scripts</span><b aria-hidden="true">Scripts</b></span></button>
+<button type="button" role="tab" id="t-link" data-tab="links" aria-controls="p-link" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="st"><span>Links</span><b aria-hidden="true">Links</b></span></button>
+<button type="button" role="tab" id="t-file" data-tab="files" aria-controls="p-file" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span class="st"><span>Files</span><b aria-hidden="true">Files</b></span></button>
+<button type="button" role="tab" id="t-tabs" data-tab="tab-strip" aria-controls="p-tabs" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M3 9h6M3 14h6"/></svg><span class="st"><span>Tab strip</span><b aria-hidden="true">Tab strip</b></span></button>
+</div>
+<div class="tw-body">
+<div class="tw-p on" role="tabpanel" id="p-cc" aria-labelledby="t-agents">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>Use the agent you like</h2>
+<p>Mullion knows how to reopen a conversation in 17 agents after a restart: Claude Code, Codex, Copilot and more. An agent that sends kitty graphics can show pictures too, as Claude Code does here.</p>
+<div class="anchor"><button type="button" class="lnk needs-js" id="c-ag" data-pop="ag" data-when="click" aria-haspopup="dialog" aria-expanded="false" aria-controls="ag">All 17 agents</button>
+<div class="pop agp" id="ag" role="dialog" aria-label="All 17 agents" hidden>
+<div class="pop-h"><b>Agents Mullion can reopen</b><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<ul><li>Claude Code</li>
+<li>Codex</li>
+<li>Copilot</li>
+<li>Devin</li>
+<li>Droid</li>
+<li>Kimi</li>
+<li>Mastra Code</li>
+<li>pi</li>
+<li>omp</li>
+<li>Hermes</li>
+<li>opencode</li>
+<li>Qoder</li>
+<li>Qwen</li>
+<li>Kilo</li>
+<li>Cursor</li>
+<li>Antigravity</li>
+<li>Grok</li>
+</ul><p>Mullion knows the resume command of each one. Restoring sessions is a setting, and any other program can be added by name.</p>
+</div></div></div>
+<div class="tw-side"><a class="go" href="feature.html?id=session-resume">How agents come back</a></div></div>
+<div class="tw-shot s-cc">
+<picture><source srcset="media/home-agents-dark.webp" media="(prefers-color-scheme: dark)" data-theme-source="dark" /><img class="cap" src="media/home-agents-light.webp" width="1280" height="720" alt="Claude Code in a Mullion window. It has read a picture, and a thumbnail of it is shown under the tool call." draggable="false" /></picture>
+</div></div>
+<div class="tw-p" role="tabpanel" id="p-pic" aria-labelledby="t-pic">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>See the picture, not its file name</h2>
+<p>Programs can draw in the terminal: photos, charts, logos, in full color with transparency. Anything that speaks the kitty graphics protocol works.</p>
+<p class="keys"><kbd>automatic</kbd></p>
+</div>
+<div class="tw-side"><a class="go" href="feature.html?id=kitty-graphics">How pictures work</a></div></div>
+<div class="tw-shot s-pic">
+<picture><source srcset="media/home-pictures-dark.webp" media="(prefers-color-scheme: dark)" data-theme-source="dark" /><img class="cap" src="media/home-pictures-light.webp" width="1280" height="720" alt="A Mullion window. The command show hills.png has drawn a picture of hills at dusk, and plot requests.csv has drawn a line chart beside it." loading="lazy" draggable="false" /></picture>
+</div></div>
+<div class="tw-p" role="tabpanel" id="p-sess" aria-labelledby="t-sess">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>Pick up where you left off</h2>
+<p>A coding agent returns to the same conversation. tmux, screen and zellij reattach. Every other pane keeps its text. Turn it on once, in Settings.</p>
+<p class="keys"><kbd>Settings</kbd><kbd>Session Restore</kbd></p>
+</div>
+<div class="tw-side"><a class="go" href="feature.html?id=session-resume">How sessions come back</a></div></div>
+<div class="tw-shot s-sess">
+<div class="ba">
+<figure class="dw"><figcaption><b>Before you close it</b> Friday 18:42</figcaption>
+<div class="dw-f">
+<div class="dw-t" aria-hidden="true"><span>demo</span></div>
+<div class="dw-p">
+<div class="dp big"><pre aria-label="Claude Code"><b class="q"><i class="pr">&gt;</i> add a retry to the upload job</b>
+<i class="ok">●</i> Uploads now retry three times.
 
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="container hero-grid">
-      <div>
-        <span class="tag tag-accent">Personal fork of microsoft/terminal</span>
-        <h1 id="hero-title">Windows Terminal, <span class="accent">with more in it.</span></h1>
-        <p class="lede">
-          Mullion is a fork of Microsoft's Windows Terminal that evolves on its own terms.
-          Script it from outside the process, get back what your panes were running after a
-          restart, and have links, previews and windows behave the way you'd expect.
-        </p>
-        <div class="actions">
-          <a class="btn btn-primary" href="#download">
-            <span>Download for Windows</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </a>
-          <a class="btn btn-secondary" href="https://github.com/aylith-labs/mullion">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
-            Source on GitHub
-          </a>
-        </div>
-        <ul class="hero-facts">
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>MIT licensed, like upstream</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Built and tested in CI on every push</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Upstream fixes merged in</li>
-        </ul>
-      </div>
-      <figure class="hero-figure">
-        <picture>
-          <source srcset="media/control-pipe-list-dark.png" media="(prefers-color-scheme: dark)" data-theme-source="dark" />
-          <img class="shot" src="media/control-pipe-list-light.png" width="1168" height="704"
-               alt="A Mullion window with two tabs. A script connected to the control pipe has pinged the terminal and listed both panes, with the program and title of each, without simulating a keystroke." />
-        </picture>
-        <figcaption>
-          A script listing every pane over the <a href="feature.html?id=control-pipe">control pipe</a>:
-          no simulated keystrokes, and no window needed focus.
-        </figcaption>
-      </figure>
-    </div>
-  </section>
+<i class="pr">&gt;</i> now write a test for it</pre></div>
+<div class="dw-r">
+<div class="dp "><pre aria-label="tmux">Release checklist
+  [x] changelog
+  [ ] tag the build
+<b class="tb">[notes] 0:vim*</b></pre></div>
+<div class="dp "><pre aria-label="PowerShell"><i class="dm">PS C:\demo&gt;</i> npm test
+42 passed</pre></div></div></div></div></figure>
+<figure class="dw"><figcaption><b>After you open it</b> Monday 09:05</figcaption>
+<div class="dw-f">
+<div class="dw-t" aria-hidden="true"><span>demo</span></div>
+<div class="dw-n"><b>Resumed</b><span>claude --resume 6f1a2b3c</span><span>tmux new-session -A -s notes</span></div>
+<div class="dw-p">
+<div class="dp big"><span class="dt">Same conversation</span><pre aria-label="Claude Code, resumed"><b class="q"><i class="pr">&gt;</i> add a retry to the upload job</b>
+<i class="ok">●</i> Uploads now retry three times.
 
-  <section class="section" aria-labelledby="spotlight-title">
-    <div class="container">
-      <div class="section-head">
-        <div>
-          <span class="kicker">Highlights</span>
-          <h2 id="spotlight-title">The parts worth switching for</h2>
-        </div>
-      </div>
-
-      <div class="spotlights">
-        <article class="spotlight">
-          <div class="spotlight-text">
-            <span class="kicker">Automation</span>
-            <h3>Drive it from outside the process</h3>
-            <p>
-              Every window opens a local pipe another program can talk to: ask what tabs and
-              panes exist, read back exactly what one of them printed, or type into a specific
-              pane. No simulated keystrokes, no guessing which window is focused. Microsoft
-              looked at this exact idea twice and passed on it; their own automation surface
-              can't reach a pane running inside WSL.
-            </p>
-            <a class="more-link" href="feature.html?id=control-pipe">How the control pipe works<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          </div>
-          <figure class="code-figure">
-            <pre class="code-block" aria-label="Example requests sent to the control pipe"><span class="c"># \\.\pipe\wt-control-&lt;pid&gt;, one JSON object per line</span>
-<span class="p">&rarr;</span> {"op":"list-panes","reason":"find my build pane",
-   "caller":"deploy.ps1 (pid 4242)"}
-<span class="p">&rarr;</span> {"op":"capture-pane","pane":"1.0.0","lines":20}
-<span class="p">&rarr;</span> {"op":"send-input","pane":"1.1.0","text":"git status",
-   "requireContains":"PS C:\\"}
-<span class="p r">&larr;</span> {"ok":false,"error":"needle-gone"}
-<span class="c">  # the prompt moved: nothing was written</span></pre>
-            <figcaption>The pipe names the pane, so a write never lands in whichever window happens to have focus.</figcaption>
-          </figure>
-        </article>
-
-        <article class="spotlight flip">
-          <div class="spotlight-text">
-            <span class="kicker">Session restore</span>
-            <h3>Bring back what was actually running</h3>
-            <p>
-              Reopening the terminal puts back the programs the panes were running, not just the
-              shells. A coding agent returns to the same conversation; tmux, screen, zellij,
-              herdr and shefrd reattach to the session their server is still holding. Panes
-              that resume nothing repaint their saved scrollback, so a crash costs you the
-              process, not the history.
-            </p>
-            <a class="more-link" href="feature.html?id=session-resume">See it come back<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          </div>
-          <picture>
-            <source srcset="media/resume-toast-dark.png" media="(prefers-color-scheme: dark)" data-theme-source="dark" />
-            <img class="shot" src="media/resume-toast-light.png" width="1168" height="609" loading="lazy"
-                 alt="After a restart, a notice in the terminal names the tmux session that was resumed, using its attach command." />
-          </picture>
-        </article>
-
-        <article class="spotlight">
-          <div class="spotlight-text">
-            <span class="kicker">Links</span>
-            <h3>Links that behave like you'd expect</h3>
-            <p>
-              Click a link without holding Ctrl, even inside tmux. Hover it and a card says what
-              a click will do and where it really goes, with Open, Copy and Show in Explorer
-              buttons, landing wherever there's room instead of running off the window's edge.
-              A WSL file link opens the real file, not an error.
-            </p>
-            <a class="more-link" href="features.html?cat=links">All link features<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          </div>
-          <picture>
-            <source srcset="media/link-card-dark.png" media="(prefers-color-scheme: dark)" data-theme-source="dark" />
-            <img class="shot" src="media/link-card-light.png" width="920" height="280" loading="lazy"
-                 alt="The link card over a WSL file link: the URL, a hint that a click follows it, the Windows path it resolves to, and Open, Copy link, Copy path and Show in Explorer buttons." />
-          </picture>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="groups-title">
-    <div class="container">
-      <div class="section-head">
-        <div>
-          <span class="kicker">What it adds</span>
-          <h2 id="groups-title">Everything upstream doesn't have</h2>
-          <p>Grouped the way you'd go looking for it. Each group links to the documented features behind it.</p>
-        </div>
-        <a class="more-link" href="features.html">Browse the full catalogue<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-
-      <div class="groups">
-        <article class="group">
-          <span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span>
-          <h3>Links that do something</h3>
-          <ul>
-            <li><strong>Paths are links</strong>: Windows, UNC and POSIX paths, resolved in the right WSL distribution.</li>
-            <li><strong>Click without Ctrl</strong>, even inside tmux and other mouse-mode apps.</li>
-            <li><strong>A link card</strong> with actions, Markdown, and file previews.</li>
-            <li><strong>Integrations</strong> for GitHub, Jira and Slack, plus your own regex rules.</li>
-          </ul>
-          <a class="more-link" href="features.html?cat=links">Link features<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        </article>
-
-        <article class="group">
-          <span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M12 9v11"/></svg></span>
-          <h3>Tabs, windows and panes</h3>
-          <ul>
-            <li><strong>Tab strip on any edge</strong>, with tab numbers and per-window overrides.</li>
-            <li><strong>Each window reopens where it was</strong>, or docks to a screen edge.</li>
-            <li><strong>Pane title bars</strong> with draggable dividers.</li>
-            <li><strong>Light and dark colour schemes in pairs</strong> that follow the OS.</li>
-          </ul>
-          <a class="more-link" href="features.html?cat=ui">UI &amp; theming features<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        </article>
-
-        <article class="group">
-          <span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>
-          <h3>Coming back to where you were</h3>
-          <ul>
-            <li><strong>Session restore that resumes work</strong>: agents and multiplexers come back attached.</li>
-            <li><strong>Pane contents saved on a clock</strong>, not only at exit.</li>
-            <li>A notice names exactly what was brought back.</li>
-          </ul>
-          <a class="more-link" href="feature.html?id=session-resume">Session restore<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        </article>
-
-        <article class="group">
-          <span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg></span>
-          <h3>Scriptable from outside</h3>
-          <ul>
-            <li><strong>Control pipe</strong>: list panes, capture their text, send input, focus one.</li>
-            <li>Restricted to the current user, and can be switched off.</li>
-            <li><strong>Activity log</strong> of what the Terminal started and was handed.</li>
-          </ul>
-          <a class="more-link" href="features.html?cat=automation">Automation features<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        </article>
-
-        <article class="group">
-          <span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>
-          <h3>A Settings UI that knows what changed</h3>
-          <ul>
-            <li><strong>New pages</strong>: Link Tooltip, Integrations, Session Restore, Activity, Documentation.</li>
-            <li><strong>Hover Save or Discard</strong> to see exactly what would change.</li>
-            <li><strong>Fork marks</strong> on every setting this fork adds.</li>
-          </ul>
-        </article>
-
-        <article class="group">
-          <span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg></span>
-          <h3>A live build and a throwaway one</h3>
-          <ul>
-            <li><strong>Two installs side by side</strong>: one you live in, one that's safe to break.</li>
-            <li>Updates are fetched in the background; the live one changes only when you say so.</li>
-            <li><strong>A badge</strong> always says which build and commit is running.</li>
-          </ul>
-          <a class="more-link" href="features.html?cat=deploy">Deploy features<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="recent-title" id="recent-section" hidden>
-    <div class="container">
-      <div class="section-head">
-        <div>
-          <span class="kicker">Changelog</span>
-          <h2 id="recent-title">Recently added</h2>
-        </div>
-        <a class="more-link" href="features.html">All features, newest first<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      <ul class="recent" id="recent-list"></ul>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="upstream-title">
-    <div class="container">
-      <div class="section-head">
-        <div>
-          <span class="kicker">How it's run</span>
-          <h2 id="upstream-title">A fork on its own terms</h2>
-        </div>
-      </div>
-      <div class="pair">
-        <article class="panel">
-          <h3>Relationship to upstream</h3>
-          <p>
-            Features land here because they belong in this terminal, whether or not
-            microsoft/terminal would ever take them. Upstream is merged in, never rebased onto,
-            for its bug and security fixes, and its issues and pull requests are read before
-            anything here is built.
-          </p>
-          <p>
-            Nothing goes back: conflicts resolve in favour of this fork's behaviour, and the
-            divergence is the point. The name is the upright bar between window panes.
-          </p>
-        </article>
-        <article class="panel">
-          <h3>Two slots, one machine</h3>
-          <table class="slot-table">
-            <thead><tr><th scope="col">Slot</th><th scope="col">What it is</th></tr></thead>
-            <tbody>
-              <tr><td>Dev <code>muld</code></td><td>The one you live in. It changes only when you press promote inside it.</td></tr>
-              <tr><td>Test <code>mult</code></td><td>Disposable. Refreshed on demand to verify a build in a window of its own.</td></tr>
-            </tbody>
-          </table>
-          <p>Every push to <code>main</code> builds, tests and packages both in CI; a background poller stages the newest build.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="download" aria-labelledby="download-title">
-    <div class="container">
-      <h2 id="download-title">Mullion for Windows</h2>
-      <p>Download the portable x64 build, extract the entire ZIP into a writable folder, and open <code>mullion.exe</code>. Keep the included <code>.portable</code> file: settings stay in that folder.</p>
-      <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/aylith-labs/mullion/releases/download/portable-fdff263/mullion-windows-x64-portable.zip">Download Windows x64 ZIP</a>
-        <a class="btn btn-secondary" href="https://github.com/aylith-labs/mullion/releases/tag/portable-fdff263">Release notes and checksums</a>
-        <a class="btn btn-secondary" href="features.html">Explore all features</a>
-      </div>
-      <p>This portable build needs no MSIX registration or Developer Mode. It is a portable ZIP, not a signed MSIX installer. Windows 10 version 2004 or later is required.</p>
-    </div>
-  </section>
-
+<i class="pr">&gt;</i> now write a test for it</pre></div>
+<div class="dw-r">
+<div class="dp "><span class="dt">Reattached</span><pre aria-label="tmux, reattached">Release checklist
+  [x] changelog
+  [ ] tag the build
+<b class="tb">[notes] 0:vim*</b></pre></div>
+<div class="dp "><span class="dt">Text kept</span><pre aria-label="PowerShell, text restored"><i class="dm">PS C:\demo&gt;</i> npm test
+42 passed
+<b class="rs">[Restored · saved 25.12.2026 18:42]</b>
+<i class="dm">PS C:\demo&gt;</i></pre></div></div></div></div></figure>
+</div></div></div>
+<div class="tw-p" role="tabpanel" id="p-pipe" aria-labelledby="t-pipe">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>Let a script or an agent use it</h2>
+<p>Your own programs can list the panes, read one, or type into it. Mullion carries a skill that teaches an agent how.</p>
+<div class="how"><p class="keys"><kbd>on by default</kbd></p>
+<div class="anchor"><button type="button" class="lnk needs-js" id="c-safe" data-pop="safe" data-when="click" aria-haspopup="dialog" aria-expanded="false" aria-controls="safe">What stops a script from doing what it likes?</button>
+<div class="pop agp safe" id="safe" role="dialog" aria-label="What holds a script back" hidden>
+<div class="pop-h"><b>What holds a script back</b><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<dl class="zfacts">
+<div><dt>Off switch</dt><dd>One setting removes the pipe. Nothing can connect.</dd></div>
+<div><dt>Who</dt><dd>Only programs that run as you, on this PC.</dd></div>
+<div><dt>Requests</dt><dd>Refused unless they say who asks and why. Mullion does not check the answer.</dd></div>
+<div><dt>Settings</dt><dd>Cannot be changed through the pipe.</dd></div>
+<div><dt>Tab row</dt><dd>A badge counts the requests and lists the latest ten.</dd></div>
+<div><dt>Activity log</dt><dd>Keeps every request and the text it typed, while the log is on.</dd></div></dl>
+<p>Within these limits, a script can type anything you could.</p>
+</div></div></div></div>
+<div class="tw-side"><a class="go" href="feature.html?id=control-pipe">How the control pipe works</a></div></div>
+<div class="tw-shot s-pipe">
+<div class="jv">
+<fieldset class="edge jv-ops needs-js"><legend class="visually-hidden">Request to show</legend>
+<div class="segmented segmented-text"><label class="seg-option"><input type="radio" name="pipe-op" value="list" />List the panes</label>
+<label class="seg-option"><input type="radio" name="pipe-op" value="read" checked />Read a pane</label>
+<label class="seg-option"><input type="radio" name="pipe-op" value="type" />Type into a pane</label>
+</div></fieldset>
+<div class="jv-x" data-op="list" hidden><p>Every open pane comes back, with the program running in it.</p>
+<div class="jv-g">
+<div>
+<figure><figcaption>Request</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"op"</i>: <i class="js-s">"list-panes"</i>,</span><span class="jl" style="--i:2"><i class="jk">"reason"</i>: <i class="js-s">"check whether the tests passed"</i>,</span><span class="jl" style="--i:2"><i class="jk">"caller"</i>: <i class="js-s">"watch-tests.ps1 (pid 4242)"</i></span><span class="jl" style="--i:0">}</span></pre></figure>
+</div>
+<div>
+<figure><figcaption>Reply</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"ok"</i>: <i class="jn">true</i>,</span><span class="jl" style="--i:2"><i class="jk">"panes"</i>: [</span><span class="jl" style="--i:4">{</span><span class="jl" style="--i:6"><i class="jk">"id"</i>: <i class="js-s">"1.0.3"</i>,</span><span class="jl" style="--i:6"><i class="jk">"window"</i>: <i class="jn">1</i>,</span><span class="jl" style="--i:6"><i class="jk">"tab"</i>: <i class="jn">0</i>,</span><span class="jl" style="--i:6"><i class="jk">"pane"</i>: <i class="jn">3</i>,</span><span class="jl" style="--i:6"><i class="jk">"title"</i>: <i class="js-s">"tests"</i>,</span><span class="jl" style="--i:6"><i class="jk">"focused"</i>: <i class="jn">true</i>,</span><span class="jl" style="--i:6"><i class="jk">"windowFocused"</i>: <i class="jn">false</i>,</span><span class="jl" style="--i:6"><i class="jk">"alive"</i>: <i class="jn">true</i>,</span><span class="jl" style="--i:6"><i class="jk">"pid"</i>: <i class="jn">12345</i>,</span><span class="jl" style="--i:6"><i class="jk">"process"</i>: <i class="js-s">"pwsh.exe"</i>,</span><span class="jl" style="--i:6"><i class="jk">"session"</i>: <i class="js-s">"{6f1a2b3c-0d4e-4f5a-8b6c-7d8e9f0a1b2c}"</i></span><span class="jl" style="--i:4">}</span><span class="jl" style="--i:2">]</span><span class="jl" style="--i:0">}</span></pre></figure>
+</div></div></div>
+<div class="jv-x" data-op="read"><p>The last 20 lines on that pane’s screen come back as plain text.</p>
+<div class="jv-g">
+<div>
+<figure><figcaption>Request</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"op"</i>: <i class="js-s">"capture-pane"</i>,</span><span class="jl" style="--i:2"><i class="jk">"pane"</i>: <i class="js-s">"1.0.3"</i>,</span><span class="jl" style="--i:2"><i class="jk">"lines"</i>: <i class="jn">20</i>,</span><span class="jl" style="--i:2"><i class="jk">"reason"</i>: <i class="js-s">"check whether the tests passed"</i>,</span><span class="jl" style="--i:2"><i class="jk">"caller"</i>: <i class="js-s">"watch-tests.ps1 (pid 4242)"</i></span><span class="jl" style="--i:0">}</span></pre></figure>
+</div>
+<div>
+<figure><figcaption>Reply</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"ok"</i>: <i class="jn">true</i>,</span><span class="jl" style="--i:2"><i class="jk">"text"</i>: <i class="js-s">"PS C:\\demo&gt; npm test\n42 passed\nPS C:\\demo&gt;"</i></span><span class="jl" style="--i:0">}</span></pre></figure>
+</div></div></div>
+<div class="jv-x" data-op="type" hidden><p>The text is typed only if the pane still shows the words in requireContains. Enter is a second request.</p>
+<div class="jv-g">
+<div>
+<figure><figcaption>Request</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"op"</i>: <i class="js-s">"send-input"</i>,</span><span class="jl" style="--i:2"><i class="jk">"pane"</i>: <i class="js-s">"1.0.3"</i>,</span><span class="jl" style="--i:2"><i class="jk">"text"</i>: <i class="js-s">"npm test"</i>,</span><span class="jl" style="--i:2"><i class="jk">"requireContains"</i>: <i class="js-s">"PS C:\\demo&gt;"</i>,</span><span class="jl" style="--i:2"><i class="jk">"reason"</i>: <i class="js-s">"check whether the tests passed"</i>,</span><span class="jl" style="--i:2"><i class="jk">"caller"</i>: <i class="js-s">"watch-tests.ps1 (pid 4242)"</i></span><span class="jl" style="--i:0">}</span></pre></figure>
+</div>
+<div>
+<figure><figcaption>Reply</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"ok"</i>: <i class="jn">true</i></span><span class="jl" style="--i:0">}</span></pre></figure>
+<figure><figcaption>Reply when that text is gone</figcaption><pre tabindex="0"><span class="jl" style="--i:0">{</span><span class="jl" style="--i:2"><i class="jk">"ok"</i>: <i class="jn">false</i>,</span><span class="jl" style="--i:2"><i class="jk">"error"</i>: <i class="js-s">"needle-gone"</i></span><span class="jl" style="--i:0">}</span></pre></figure>
+</div></div></div></div></div></div>
+<div class="tw-p" role="tabpanel" id="p-link" aria-labelledby="t-link">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>Know what a link is before you open it</h2>
+<p>Point at a GitHub issue to read its title, state and comments. Jira and Slack links do the same once you connect them.</p>
+<p class="keys"><kbd>hover</kbd></p>
+</div>
+<div class="tw-side"><a class="go" href="feature.html?id=integration-previews">How link previews work</a></div></div>
+<div class="tw-shot s-link">
+<picture><source srcset="media/home-links-dark.webp" media="(prefers-color-scheme: dark)" data-theme-source="dark" /><img class="cap" src="media/home-links-light.webp" width="1280" height="720" alt="A link to a GitHub issue under the pointer in Mullion. A card shows the title of the issue, that it is open, when it was updated and how many comments it has." loading="lazy" draggable="false" /></picture>
+</div></div>
+<div class="tw-p" role="tabpanel" id="p-file" aria-labelledby="t-file">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>Read a file without opening it</h2>
+<p>Point at a path to preview the file: Markdown, source code, pictures, PDF and Office documents, on Windows or inside WSL.</p>
+<p class="keys"><kbd>hover</kbd></p>
+</div>
+<div class="tw-side"><a class="go" href="feature.html?id=file-previews">How file previews work</a></div></div>
+<div class="tw-shot s-file">
+<picture><source srcset="media/home-files-dark.webp" media="(prefers-color-scheme: dark)" data-theme-source="dark" /><img class="cap" src="media/home-files-light.webp" width="1280" height="720" alt="The path of a Markdown file under the pointer in Mullion. A card shows the file rendered, with its heading and list." loading="lazy" draggable="false" /></picture>
+</div></div>
+<div class="tw-p" role="tabpanel" id="p-tabs" aria-labelledby="t-tabs">
+<div class="tw-say">
+<div class="tw-txt">
+<h2>Put the tabs where there is room</h2>
+<p>Down the side, every title stays readable. An open window rearranges itself, with no restart.</p>
+<p class="keys"><kbd>Settings</kbd><kbd>Tab position</kbd></p>
+</div>
+<div class="tw-side"><a class="go" href="feature.html?id=tab-edges">How the tab strip moves</a>
+<fieldset class="edge needs-js"><legend>Try it on this page</legend>
+<div class="segmented segmented-text"><label class="seg-option"><input type="radio" name="edge" value="top" />Top</label>
+<label class="seg-option"><input type="radio" name="edge" value="left" checked />Left</label>
+<label class="seg-option"><input type="radio" name="edge" value="bottom" />Bottom</label>
+<label class="seg-option"><input type="radio" name="edge" value="right" />Right</label>
+</div></fieldset>
+</div></div>
+<div class="tw-shot s-tabs">
+<picture><source srcset="media/home-tab-strip-dark.webp" media="(prefers-color-scheme: dark)" data-theme-source="dark" /><img class="cap" src="media/home-tab-strip-light.webp" width="1280" height="720" alt="A Mullion window with its tabs down the left side, each title readable in full." loading="lazy" draggable="false" /></picture>
+</div></div></div></div></section>
+<section class="end" id="find">
+<div class="container">
+<div class="find" data-as="slides">
+<h2>Find a feature</h2>
+<div class="find-bar needs-js">
+<div class="find-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" aria-label="Find a feature" placeholder="tooltip, scroll, wsl" autocomplete="off" /></div>
+<fieldset class="edge find-as"><legend class="visually-hidden">Show features as</legend>
+<div class="segmented segmented-text"><label class="seg-option"><input type="radio" name="find-as" value="slides" checked />Slides</label>
+<label class="seg-option"><input type="radio" name="find-as" value="list" />List</label>
+</div></fieldset>
+<p class="find-n" role="status"></p>
+</div>
+<div class="find-body needs-js">
+<div class="car" role="group" aria-roledescription="carousel" aria-label="Features">
+<div class="car-s" aria-live="polite"></div>
+<div class="car-n"><button type="button" class="icon-btn" data-slide="prev" aria-label="Previous feature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<button type="button" class="icon-btn" data-slide="next" aria-label="Next feature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+<span class="car-p"></span></div></div>
+<ul class="find-l" tabindex="0" aria-label="Features, newest first"></ul>
+<div class="find-0" hidden><p></p>
+<button type="button" class="btn btn-secondary btn-sm" data-find-clear>Clear search</button>
+</div></div>
+<div class="more3"><a class="go" href="features.html">Browse all features</a><a class="go" href="compare/windows-terminal.html">Compare with Windows Terminal</a><a class="go" href="docs/">Read the docs</a><a class="go" href="upstream.html">Issues it answers</a></div></div></div></section>
 </main>
 
 <footer class="site-footer">
   <div class="container">
-    <span>Mullion, a fork of <a href="https://github.com/microsoft/terminal">microsoft/terminal</a>. MIT licensed.</span>
+    <span>Mullion, MIT licensed.</span>
     <nav aria-label="Footer">
+      <a href="about.html">About</a>
+      <a href="compare/windows-terminal.html">Compare</a>
       <a href="features.html">Features</a>
-      <a href="../docs/">Docs</a>
-      <a href="upstream.html">Upstream issues</a>
+      <a href="docs/">Docs</a>
+      <a href="upstream.html">Issues it answers</a>
       <a href="mentions.html">Mentions</a>
       <a href="https://github.com/aylith-labs/mullion">GitHub</a>
       <a href="https://github.com/aylith-labs/mullion/blob/main/README.md">README</a>
@@ -314,34 +315,9 @@
   </div>
 </footer>
 
-<script src="features.js?v=2026-10-25c"></script>
-<script>
-(function () {
-  var features = window.FEATURES || [];
-  if (!features.length) { return; }
-
-  var counts = document.querySelectorAll("[data-feature-count]");
-  for (var i = 0; i < counts.length; i++) { counts[i].textContent = "all " + features.length; }
-
-  // The catalogue's descriptions are trusted, hand-written HTML (some carry
-  // entities); titles are plain text.
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-  var recent = features.slice().sort(function (a, b) { return b.dateAdded.localeCompare(a.dateAdded); }).slice(0, 5);
-  var html = "";
-  for (var j = 0; j < recent.length; j++) {
-    var f = recent[j];
-    html += '<li><a href="feature.html?id=' + encodeURIComponent(f.id) + '">' +
-      '<span class="recent-title">' + esc(f.title) + "</span>" +
-      '<span class="recent-meta">' + esc(f.catLabel) + " &middot; Added " + Mullion.timeTag(f.dateAdded) + "</span>" +
-      '<span class="recent-desc">' + f.desc + "</span>" +
-      "</a></li>";
-  }
-  var list = document.getElementById("recent-list");
-  list.innerHTML = html;
-  document.getElementById("recent-section").hidden = false;
-  Mullion.formatDates(list);
-})();
-</script>
+<script src="features.js?v=2026-12-28a"></script>
+<script src="find.js?v=2026-12-28a"></script>
+<script src="home.js?v=2026-12-28a"></script>
 
 </body>
 </html>

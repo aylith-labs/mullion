@@ -195,6 +195,8 @@
     applyAll();
   }
 
+  // Pages hide what only a script can drive behind html:not(.js).
+  root.classList.add("js");
   applyTheme();
   applySections();
 
@@ -552,6 +554,10 @@
     return '<span class="tag tag-success has-tip" tabindex="0" data-tip="' + STANDOUT_TIP + '">Standout</span>';
   }
 
+  // For a feature the download does not have yet: features.js marks it (after).
+  var NEXT = "In the next release";
+  function nextTag(f) { return f.after && f.after === window.RELEASE ? '<small class="nx">' + NEXT + "</small>" : ""; }
+
   // One floating tooltip for every [data-tip], placed under its anchor (above
   // when there is no room) and kept inside the viewport, which a CSS-only
   // tooltip cannot do for a tag near either edge.
@@ -683,7 +689,9 @@
     document.body.appendChild(tip);
     document.addEventListener("mouseover", function (e) {
       var a = e.target.closest && e.target.closest("[data-tip]");
-      if (a && a !== tipFor) { showTip(a); } else if (!a && tipFor) { hideTip(); }
+      // A button whose menu is open needs no tooltip: it would cover the menu.
+      if (a && a.getAttribute("aria-expanded") === "true") { hideTip(); }
+      else if (a && a !== tipFor) { showTip(a); } else if (!a && tipFor) { hideTip(); }
     });
     document.addEventListener("focusin", function (e) {
       var a = e.target.closest && e.target.closest("[data-tip]");
@@ -707,13 +715,17 @@
 
   window.Mullion = {
     settings: function () { return settings; },
+    setTheme: function (v) { update(function (s) { s.theme = v; }); },
     sections: SECTIONS,
     onChange: function (fn) { listeners.push(fn); },
     formatDates: formatDates,
+    hideTip: hideTip,
     syncPictures: syncPictures,
     timeTag: timeTag,
     dropdown: dropdown,
     standoutTag: standoutTag,
+    nextTag: nextTag,
+    NEXT: NEXT,
     catalogue: catalogue,
     relative: relative,
     effectiveTheme: effectiveTheme

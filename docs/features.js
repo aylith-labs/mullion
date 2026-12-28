@@ -3,10 +3,23 @@
 //
 // Numbers are real. commits are the actual SHAs, and ins/del/files come from
 // git's own diffstat for those commits rather than an estimate.
+//
+// notPublic marks a feature that rests on a service people can't get yet. The
+// home page's Find a feature leaves it out; the catalogue still lists it.
+// maintainer marks one about how Mullion itself is built and tried out, which
+// is of no use to someone who downloads it: left out there in the same way.
+//
+// RELEASE is the commit of the release the download button serves. after marks
+// a feature that is newer: the release it came after. While that is still
+// RELEASE, the home page and Compare say "In the next release" beside it, so a
+// new release is one edit here, and node tools/Build-DocsHome.mjs for Compare.
+// The marks may stay; node tools/check-site.mjs says when one is missing.
+window.RELEASE = "b86e596";
 window.FEATURES = [
   {
     id: "reopen-windows", title: "Reopen a closed window, and get every window back at the next launch",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-28",
     commits: ["ee49a8443"], files: 14, ins: 500, del: 49,
     desc: "Close a window full of tabs by mistake and it is in the window menu under Recently closed windows, with its tabs, panes, position and what was on screen. Close several windows one after another and the next launch brings all of them back, not only the one you closed last.",
@@ -14,6 +27,7 @@ window.FEATURES = [
   {
     id: "restored-tab-command", title: "Restored tabs keep the command they were opened with",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
+    after: "07fccd4",
     dateAdded: "2026-12-28",
     commits: ["1177c3e24"], files: 3, ins: 77, del: 23,
     desc: "A tab opened with a command of its own came back as a bare prompt if the settings had been reloaded in between, which happens whenever Windows switches between light and dark. It now comes back with its command and its title.",
@@ -21,6 +35,7 @@ window.FEATURES = [
   {
     id: "restored-line", title: "The Restored line says when a pane was saved",
     cat: "settings", catLabel: "Settings UI", kind: "improvement",
+    after: "07fccd4",
     dateAdded: "2026-12-27",
     commits: ["4a1b437d3"], files: 17, ins: 310, del: 52,
     desc: "A restored pane marks where its old text ends with a line that says when the text was saved. Point at it to see how long ago the pane was saved and restored; older lines still answer after more restarts. Turn the line off with showRestoredLine.",
@@ -28,6 +43,7 @@ window.FEATURES = [
   {
     id: "image-actions", title: "Enlarge, copy, save and drag images out of the terminal",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-28",
     commits: ["29dce0c3b","8ee18dd90"], files: 32, ins: 1817, del: 139,
     desc: "Click a picture in a pane and it opens over the window, where you can zoom in. Right-click it to copy it, save it as a PNG or copy the text in it, or drag it into another program. It works for kitty graphics and Sixel images.",
@@ -35,6 +51,7 @@ window.FEATURES = [
   {
     id: "long-scrollback", title: "Scroll back through a million lines and more",
     cat: "ui", catLabel: "UI & theming", kind: "improvement",
+    after: "07fccd4",
     dateAdded: "2026-12-28",
     commits: ["c43388172","23d2a29ec","ac0bd710c","104cb2aa3"], files: 26, ins: 730, del: 295,
     desc: "A pane can keep as many lines as your memory holds, where the limit used to be 32,767. It takes Windows Terminal's own change early and adds to it: old links keep leading where they always did, images stay with their lines, and output full of links doesn't slow down as the history grows.",
@@ -42,6 +59,7 @@ window.FEATURES = [
   {
     id: "program-status", title: "See on the tab whether a program is working, done or waiting for you",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-27",
     commits: ["bdd017530","ed8288068"], files: 53, ins: 1358, del: 5,
     desc: "Programs such as Claude Code can say what they are doing, and Mullion shows it on their tab: a ring while they work, a question mark when they wait for you, a check mark when they are done, an exclamation mark after an error. The taskbar button and the notification area icon count the ones that are waiting.",
@@ -49,6 +67,7 @@ window.FEATURES = [
   {
     id: "command-finished", title: "Be told when a long command finishes",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-27",
     commits: ["16beae0d2","ce8988d7d"], files: 35, ins: 647, del: 12,
     desc: "Start a long build and do something else. When it ends, Mullion can put a bell on its tab, flash the taskbar button and show a desktop notification with the command, how long it took and whether it failed. Short commands stay quiet. Off until you turn it on (#6372).",
@@ -56,6 +75,8 @@ window.FEATURES = [
   {
     id: "tab-session-card", title: "Hover a tab to see the agent session in it",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "07fccd4",
+    notPublic: true,
     dateAdded: "2026-12-27",
     commits: ["c196a6f8a","8a605b3ca","2f9e1deea","9893645a7"], files: 12, ins: 797, del: 32,
     desc: "Resting on a tab that runs an agent session opens the card its Stith link would show: status, project, branch, model and last activity, with the session's whole page one click away. The program's own status is at the top, and a tab with several agents gets a button for each.",
@@ -63,6 +84,8 @@ window.FEATURES = [
   {
     id: "move-to-shefrd", title: "Move tabs into shefrd, one or all",
     cat: "automation", catLabel: "Automation", kind: "feature",
+    after: "07fccd4",
+    notPublic: true,
     dateAdded: "2026-12-27",
     commits: ["eedd44502","a8be3015f"], files: 20, ins: 1629, del: 18,
     desc: "Send one tab, or every tab in the window, to the shefrd session manager. Pick a space or make a new one, and take the tabs as panes of one shefrd tab or as a tab each. An agent carries on in the same conversation; a busy tab is left unticked.",
@@ -70,6 +93,7 @@ window.FEATURES = [
   {
     id: "resource-use", title: "See what the Terminal costs while your tabs are quiet",
     cat: "automation", catLabel: "Automation", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-27",
     commits: ["37e631b18","3ce65aed0"], files: 17, ins: 815, del: 4,
     desc: "Settings → Activity → Resource use shows the CPU time Mullion itself spends, by thread, with quiet minutes kept apart from the minutes when a tab is printing. Measured once a minute and kept in a file beside the activity log.",
@@ -77,6 +101,7 @@ window.FEATURES = [
   {
     id: "link-labels", title: "Open any link from the keyboard by typing its label",
     cat: "links", catLabel: "Links", kind: "feature",
+    after: "07fccd4",
     dateAdded: "2026-12-27",
     commits: ["8e5055a0c"], files: 34, ins: 705, del: 0,
     desc: "Ctrl+Shift+O puts a letter on every link on screen; type the letter and the link opens. Two more actions copy the link or show its card instead. It covers everything Mullion treats as a link: web addresses, file paths, links a program marked, and matches from your own rules.",
@@ -137,7 +162,7 @@ window.FEATURES = [
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-10-22",
     commits: ["adc4a35a4","f010d2488"], files: 2, ins: 10, del: 0,
-    desc: "Clear Buffer, <code>clear</code> and <code>cls</code> remove the scroll marks in the rows they erase, so the scrollbar stops marking prompts that are gone (#20086). Upstream's own fix, PR #20105, taken before it merges.",
+    desc: "Clear Buffer removes the scroll marks in the rows it erases, so the scrollbar stops marking prompts that are gone (#20086). Upstream's own fix, PR #20105, taken before it merges.",
   },
   {
     id: "settings-accessibility", title: "Settings a screen reader can find its way around",
@@ -149,6 +174,7 @@ window.FEATURES = [
   {
     id: "promote-from-tab-row", title: "Update in place, with what is in the update",
     cat: "deploy", catLabel: "Deploy system", kind: "feature",
+    maintainer: true,
     dateAdded: "2026-08-17",
     commits: ["34d2c0f4f","c65690d58","3306bb900","b0c7aad35","781263939","d9711674f","d0149a68e"], files: 20, ins: 1323, del: 140,
     desc: "When a newer build is staged, the tab row offers it. The promote dialog lists every commit between the build you are running and the staged one, with a link to the full comparison, and only then swaps it in. A build older than the one running is never offered, two promotions cannot race each other, the new payload is staged beside the live one and swapped rather than written over it, and while it waits the dialog names exactly what it is waiting for.",
@@ -156,6 +182,7 @@ window.FEATURES = [
   {
     id: "remote-file-previews", title: "Preview files on the machine a pane is connected to",
     cat: "links", catLabel: "Links", kind: "feature",
+    notPublic: true,
     dateAdded: "2026-10-20",
     commits: ["767244fd4","33aac1986","29dfb3878"], files: 36, ins: 813, del: 63,
     desc: "A path printed in a pane that is working on another machine is previewed from that machine, not looked up on this one, and the card says so. Opt in with hyperlink.remoteFilePreviews. Separately, hovering a link no longer reaches out to another machine at all: a file:// link to a server, a bare \\\\server\\share path or a device path is refused before anything touches the filesystem.",
@@ -168,12 +195,12 @@ window.FEATURES = [
     desc: "Nine settings moved off the Startup page onto a Session Restore page of their own. Pane contents are saved every bufferPersistIntervalSeconds (five minutes by default, anywhere from 5 seconds to 4 hours), and a chart shows what each interval costs. Everything under the master switch greys out with it, not just the first level.",
   },
   {
-    id: "control-pipe", title: "Drive it from outside the process",
+    id: "control-pipe", title: "Use panes from a script",
     cat: "automation", catLabel: "Automation", kind: "feature",
     standout: true,
     dateAdded: "2026-08-16",
     commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2"], files: 25, ins: 2695, del: 135,
-    desc: "Every window opens a local pipe another program can use: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
+    desc: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
   },
   {
     id: "agent-skill", title: "An agent skill for driving it, shipped with it",
@@ -185,6 +212,7 @@ window.FEATURES = [
   {
     id: "slot-system", title: "Slot badge, build info & update banner",
     cat: "deploy", catLabel: "Deploy system", kind: "feature",
+    maintainer: true,
     dateAdded: "2026-08-15",
     commits: ["a31749e61","e2463ad5b","1f779cbc9","a766ea36b","da724f9f0"], files: 18, ins: 696, del: 69,
     desc: "A tab-row badge names which slot (Test/Dev) you're running, click it to copy build info, the About dialog shows commit and build time, and an update banner names what's available and where it came from.",
@@ -192,6 +220,7 @@ window.FEATURES = [
   {
     id: "distinct-identity", title: "The test build can't impersonate the real one",
     cat: "deploy", catLabel: "Deploy system", kind: "improvement",
+    maintainer: true,
     dateAdded: "2026-08-17",
     commits: ["a98921578"], files: 5, ins: 111, del: 4,
     desc: "Windows only lets one instance of a given app identity run at a time, and the disposable test build used to share an identity with the live one — opening it would silently hand off to the live window and quietly run its code instead. Each now has its own distinct identity, so the disposable build actually runs, side by side with the live one.",
@@ -199,6 +228,7 @@ window.FEATURES = [
   {
     id: "auto-promote", title: "Narrow auto-promote exception",
     cat: "automation", catLabel: "Automation", kind: "feature",
+    maintainer: true,
     dateAdded: "2026-08-31",
     commits: ["416988a08"], files: 2, ins: 143, del: 3,
     desc: "A verified, read-only check (fails closed on anything ambiguous) that allows promoting a staged build without asking, only when the production window has nothing running that would be lost.",
@@ -206,6 +236,7 @@ window.FEATURES = [
   {
     id: "ci-poll", title: "CI-poll-cadence setting",
     cat: "deploy", catLabel: "Deploy system", kind: "feature",
+    maintainer: true,
     dateAdded: "2026-08-31",
     commits: ["1692ac5a9"], files: 10, ins: 97, del: 1,
     desc: "How often the background poller checks for a new CI build is a real Settings UI control now, not a fixed constant.",
@@ -213,6 +244,7 @@ window.FEATURES = [
   {
     id: "ci-tests", title: "CI runs tests and ships the Test payload",
     cat: "deploy", catLabel: "Deploy system", kind: "improvement",
+    maintainer: true,
     dateAdded: "2026-08-31",
     commits: ["97a5cc18c"], files: 1, ins: 36, del: 0,
     desc: "CI used to compile and nothing else. It now runs two unit-test suites and ships a Test-slot payload alongside Dev's, so a machine that never compiles can still verify UI behaviour.",
@@ -253,7 +285,7 @@ window.FEATURES = [
     desc: "The plain hover tooltip became a richer card — configurable delay, a \"how to open\" hint, room for an action button — that flips to whichever side has room and never renders past the pane's edge, on either axis. Links already on screen keep their card after a settings reload or a theme switch.",
   },
   {
-    id: "icons", title: "Profile icon caching & jump-list glyphs",
+    id: "icons", title: "Web and emoji profile icons",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-08-25",
     commits: ["c14db2649","208d67c4d","b8bc5aa7e","088757274"], files: 11, ins: 722, del: 17,
@@ -306,6 +338,7 @@ window.FEATURES = [
   {
     id: "integration-pages", title: "A service's own page, inside the card",
     cat: "links", catLabel: "Links", kind: "feature",
+    notPublic: true,
     dateAdded: "2026-10-11",
     commits: ["4f5a6ea55","1856be798"], files: 26, ins: 1602, del: 354,
     desc: "An integration can name its service's own page for the thing a link points at. The card and the link preview pane then offer a “Show Stith page” button that loads it in place — Stith's full session view instead of a dozen flat fields — and links that lead off that page open in your browser.",
@@ -315,14 +348,14 @@ window.FEATURES = [
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-10",
     commits: ["4af7de077","096cfaefd","7907f1392","b2c1233f2","0153330ae","fba94e74f","41ea80fe6","866c64c76","fe9df1b39","d34cb8ecf","37aa9437a","f372dbd4c","cfee4dd78","de734ad18","e15c13c7e"], files: 117, ins: 4119, del: 1306,
-    desc: "Hovering a path to a local file — Windows, UNC or inside WSL — previews it with no rule or integration: text with syntax colouring, Markdown rendered, an image, the first page of a PDF, or the text of a Word, Excel or PowerPoint file, read locally without Office. A folder lists what is in it, and a link — a WSL symlink such as /etc/os-release included — previews what it points to. Show in pane adds line numbers, zoom, and page and sheet pickers.",
+    desc: "Hovering a path to a local file — on Windows or inside WSL — previews it with no rule or integration: text with syntax colouring, Markdown rendered, an image, the first page of a PDF, or the text of a Word, Excel or PowerPoint file, read locally without Office. A folder lists what is in it, and a link — a WSL symlink such as /etc/os-release included — previews what it points to. Show in pane adds line numbers, zoom, and page and sheet pickers.",
   },
   {
     id: "preview-pane", title: "A preview pane that follows the pointer",
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-11",
     commits: ["da7452dd4","416b19d56","9db608aee","1fc43fed4","395a8c621"], files: 14, ins: 249, del: 56,
-    desc: "Show in pane puts a link's whole preview into a real pane with room to read it. Set it to follow hovered links and it updates as the pointer crosses them, with hover cards off in that tab; pin a link and hovering others only borrows the pane until you move away. Links inside a preview get previews of their own, one card per level.",
+    desc: "Show in pane puts a link's whole preview into a real pane with room to read it. Set it to follow hovered links and it shows each one the pointer crosses, with hover cards off in that tab; pin a link and hovering others only borrows the pane until you move away. Links inside a preview get previews of their own, one card per level.",
   },
   {
     id: "path-smarts", title: "Paths that resolve where they were printed",
@@ -354,7 +387,7 @@ window.FEATURES = [
     desc: "A new focusBellTab action selects the next tab, wrapping round, whose bell is showing. Press it again for the next one; with no other tab ringing it does nothing. Agents and builds that ring the bell when they finish are one key away (#19788).",
   },
   {
-    id: "equalize-panes", title: "Resize all panes equally",
+    id: "equalize-panes", title: "Even out the panes",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-11-01",
     commits: ["ed98f8162"], files: 11, ins: 94, del: 1,
@@ -389,7 +422,7 @@ window.FEATURES = [
     desc: "A color scheme can say how text too close to its background is adjusted, with the same never / indexed / always / automatic choice the profile has. A low-contrast scheme can ask for it, a carefully tuned one can refuse it, and a profile that switches schemes with the OS theme gets the right answer for each. Powerline separators and block elements are never recolored, so prompt segments keep their shape (#15489).",
   },
   {
-    id: "profile-order", title: "Reorder profiles, and Ctrl+Shift+N follows the menu",
+    id: "profile-order", title: "Reorder profiles, and Ctrl+Shift+1 to 9 follow the menu",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     standout: true,
     dateAdded: "2026-10-17",
@@ -474,7 +507,7 @@ window.FEATURES = [
     desc: "Every program the terminal starts, and every console program Windows hands to it, is written to a log beside settings.json: the time, the full image path and command line, the pid and parent, and why. Settings → Activity reads it back with a filter, per-program and per-day lists, and grouping that turns a hundred identical rows into one counted line — so a window that appeared on its own still has an explanation afterwards, which a trace started afterwards can't give.",
   },
   {
-    id: "pipe-activity", title: "See who is driving the pipe",
+    id: "pipe-activity", title: "See which programs use the control pipe",
     cat: "automation", catLabel: "Automation", kind: "feature",
     dateAdded: "2026-09-26",
     commits: ["21d831ca3","0f822a3a7","0a6b14ce4","0db54fdb2","8dc852677","6e1ac6c73"], files: 32, ins: 2079, del: 146,
@@ -490,6 +523,7 @@ window.FEATURES = [
   {
     id: "rollback", title: "A way back to a build that worked",
     cat: "deploy", catLabel: "Deploy system", kind: "feature",
+    maintainer: true,
     dateAdded: "2026-09-07",
     commits: ["caaf4ede7"], files: 2, ins: 97, del: 7,
     desc: "Promoting a build keeps the two before it on disk, as dev.rollback.1 and dev.rollback.2, instead of deleting the outgoing one. And the CI fetcher can stage a specific older run by commit or run id, so a promoted build that won't start costs minutes, not a forty-minute CI cycle with no terminal.",

@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mullion and Windows Terminal compared</title>
+<meta name="description" content="What differs between Mullion and Windows Terminal, feature by feature, with pictures of both: links, files, agents, scripts, tabs, windows, settings and install." />
+<meta name="color-scheme" content="light dark" />
+<link rel="canonical" href="https://mullion.aylith.com/compare/windows-terminal.html" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mullion" />
+<meta property="og:title" content="Mullion and Windows Terminal compared" />
+<meta property="og:description" content="What differs between Mullion and Windows Terminal, feature by feature, with pictures of both: links, files, agents, scripts, tabs, windows, settings and install." />
+<meta property="og:url" content="https://mullion.aylith.com/compare/windows-terminal.html" />
+<meta property="og:image" content="https://mullion.aylith.com/media/kitty-graphics-light.png" />
+<meta property="og:image:alt" content="A Mullion window with two pictures drawn in it: hills at dusk, and a line chart." />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='2' y='3' width='22' height='20' rx='4' fill='%23005fb8'/%3E%3Crect x='12' y='3' width='2' height='20' fill='%23fff'/%3E%3Crect x='2' y='8' width='22' height='1.6' fill='%23fff'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../site.css?v=2026-12-28a" />
+<link rel="stylesheet" href="../home.css?v=2026-12-28a" />
+<link rel="expect" href="#built" blocking="render" />
+<script src="../site.js?v=2026-12-28a"></script>
+<script defer src="https://analytics.aylith.com/script.js" data-website-id="ff54ad51-b1c8-4a4c-a2dd-b6d77c4eb13d" data-domains="mullion.aylith.com"></script>
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="../index.html" aria-label="Mullion home">
+      <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true"><rect class="frame" x="2" y="3" width="22" height="20" rx="4" stroke-width="1.6"/><rect class="bar" x="12" y="3" width="2" height="20"/><rect class="bar" x="2" y="8" width="22" height="1.6"/></svg>
+      Mullion
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../features.html">Features</a>
+      <a href="../docs/">Docs</a>
+      <a href="https://github.com/aylith-labs/mullion">GitHub<svg class="ext" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    </nav>
+    <button type="button" class="icon-btn theme-btn needs-js" aria-label="Theme" data-tip="Theme" data-pop="theme-menu" data-when="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+    </button>
+    <div class="pop menu theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden>
+      <p class="menu-h" role="presentation">Theme</p>
+      <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-set="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg><span>Light</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+      <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-set="system"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span>System</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+      <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-set="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg><span>Dark</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="hm">
+<section class="co">
+<div class="container"><h1>Mullion and Windows Terminal</h1>
+<p class="lede">Mullion is built from Windows Terminal, and fixes from Windows Terminal are merged in from time to time. Both draw Sixel pictures, can restore windows, tabs and text, and have a quake window. This is what differs.</p>
+<fieldset class="cg needs-js"><legend class="visually-hidden">Group of features</legend>
+</fieldset>
+<div class="cw needs-js" data-show="list"><nav class="cw-l" aria-label="Features"></nav>
+<div class="cw-d"></div></div>
+<!-- What each terminal does, one article per feature, and the only place it is
+     written. home.js builds the list, the groups with their counts and the
+     details from these; without a script they are read as they stand.
+     data-kind says how the pictures show: bar (they line up, a bar between
+     them), flip (one at a time), side (small, beside each other), one (Mullion
+     only). data-pics is a picture as find.js describes it, Windows Terminal's
+     first. data-bar is where the bar starts, in percent. -->
+<div class="cr">
+<section class="cr-g" data-g="look">
+<h2>Pictures and color</h2>
+<article data-id="kitty-graphics" data-kind="bar" data-bar="24" data-pics='[{"b":"kitty-graphics-upstream","w":1178,"h":438,"o":[62,0,0,0]},{"b":"kitty-graphics","w":1178,"h":438,"o":[62,0,0,0]}]'>
+<h3>Pictures in the terminal</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Draws Sixel pictures.</dd></div><div><dt>Mullion</dt><dd>Draws Sixel pictures and kitty graphics, which Claude Code and many newer programs use.</dd></div></dl>
+<p class="cr-c">The same two commands in each.</p>
+<a class="go" href="../feature.html?id=kitty-graphics" aria-label="Read more: Pictures in the terminal">Read more</a>
+</article>
+<article data-id="image-actions" data-kind="one" data-pics='[{"b":"image-actions-menu","w":746,"h":431,"o":[66,500,370,8]}]'>
+<h3>Enlarge, copy or save a picture</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Draws Sixel pictures. You cannot enlarge, copy, save or drag them.</dd></div><div><dt>Mullion</dt><dd>Click a picture to enlarge it. Right-click to copy it, save it or copy the text in it.</dd></div></dl>
+<p class="cr-c">The menu of a picture in Mullion.</p>
+<a class="go" href="../feature.html?id=image-actions" aria-label="Read more: Enlarge, copy or save a picture">Read more</a>
+</article>
+<article data-id="color-schemes" data-kind="flip" data-pics='[{"b":"color-schemes-settings-upstream","w":1266,"h":487},{"b":"color-schemes-settings","w":1266,"h":643}]'>
+<h3>Separate light and dark schemes</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Settings has one picker. A light and dark pair is written in settings.json.</dd></div><div><dt>Mullion</dt><dd>Settings has a picker for each.</dd></div></dl>
+<p class="cr-c">A profile’s Appearance page.</p>
+<a class="go" href="../feature.html?id=color-schemes" aria-label="Read more: Separate light and dark schemes">Read more</a>
+</article>
+<article data-id="scheme-contrast" data-kind="one" data-pics='[{"b":"scheme-contrast-compare","w":1404,"h":452,"o":[0,0,40,0]}]'>
+<h3>Contrast set per color scheme</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Contrast adjustment is set per profile, whatever scheme it uses.</dd></div><div><dt>Mullion</dt><dd>A color scheme can carry its own answer, so light and dark can differ.</dd></div></dl>
+<p class="cr-c">One scheme in Mullion, never adjusted and always adjusted.</p>
+<a class="go" href="../feature.html?id=scheme-contrast" aria-label="Read more: Contrast set per color scheme">Read more</a>
+</article>
+<article data-id="motion" data-kind="flip" data-pics='[{"b":"motion-settings-upstream","w":1266,"h":212},{"b":"motion-settings","w":1554,"h":260}]'>
+<h3>Choose when things animate</h3>
+<dl><div><dt>Windows Terminal</dt><dd>One switch, for pane animations. They also stop when animations are off in Windows.</dd></div><div><dt>Mullion</dt><dd>For tabs, panes and Settings: follow Windows, always animate or never animate. Panes never animate when Windows has animations off.</dd></div></dl>
+<p class="cr-c">The animation setting.</p>
+<a class="go" href="../feature.html?id=motion" aria-label="Read more: Choose when things animate">Read more</a>
+</article>
+<article data-id="icons">
+<h3>Web and emoji profile icons</h3>
+<dl><div><dt>Windows Terminal</dt><dd>An emoji icon is a blank tile in the taskbar’s jump list. A web address is not downloaded as an icon.</dd></div><div><dt>Mullion</dt><dd>Emoji icons are drawn in the jump list. Web icons are kept on this PC.</dd></div></dl>
+<a class="go" href="../feature.html?id=icons" aria-label="Read more: Web and emoji profile icons">Read more</a>
+</article>
+</section>
+<section class="cr-g" data-g="links">
+<h2>Links and files</h2>
+<article data-id="integration-previews" data-kind="bar" data-bar="24" data-pics='[{"b":"integration-previews-github-upstream","w":809,"h":574},{"b":"compare-github-link","w":809,"h":574,"x":"webp"}]'>
+<h3>See what is behind a link</h3>
+<dl><div><dt>Windows Terminal</dt><dd>The tooltip shows the address.</dd></div><div><dt>Mullion</dt><dd>A card shows a GitHub issue’s title, state and comments. Jira and Slack links do the same once you connect them.</dd></div></dl>
+<p class="cr-c">The same link under the pointer.</p>
+<a class="go" href="../feature.html?id=integration-previews" aria-label="Read more: See what is behind a link">Read more</a>
+</article>
+<article data-id="file-previews" data-kind="bar" data-bar="9" data-pics='[{"b":"file-previews-markdown-upstream","w":1115,"h":750},{"b":"file-previews-markdown","w":1115,"h":750}]'>
+<h3>Read a file by pointing at it</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A path like this one is plain text.</dd></div><div><dt>Mullion</dt><dd>A card shows the file: Markdown, code, pictures, PDF and Office documents.</dd></div></dl>
+<p class="cr-c">The path of a Markdown file under the pointer.</p>
+<a class="go" href="../feature.html?id=file-previews" aria-label="Read more: Read a file by pointing at it">Read more</a>
+</article>
+<article data-id="plain-click" data-kind="bar" data-bar="24" data-pics='[{"b":"plain-click-hover-upstream","w":606,"h":233},{"b":"plain-click-hover","w":606,"h":233}]'>
+<h3>Open a link with a plain click</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Ctrl+click opens a link.</dd></div><div><dt>Mullion</dt><dd>A plain click opens it, also inside programs that use the mouse, such as tmux. A setting turns this off.</dd></div></dl>
+<p class="cr-c">The same address under the pointer.</p>
+<a class="go" href="../feature.html?id=plain-click" aria-label="Read more: Open a link with a plain click">Read more</a>
+</article>
+<article data-id="link-labels" data-kind="one" data-pics='[{"b":"link-labels","w":1370,"h":174,"o":[66,0,60,0]}]'>
+<h3>Open a link from the keyboard</h3>
+<dl><div><dt>Windows Terminal</dt><dd>In mark mode, Tab steps from link to link and Ctrl+Enter opens one.</dd></div><div><dt>Mullion</dt><dd>Ctrl+Shift+O puts a letter on every link. Type the letter to open it.</dd></div></dl>
+<p class="cr-c">Letters on links in Mullion.</p>
+<a class="go" href="../feature.html?id=link-labels" aria-label="Read more: Open a link from the keyboard">Read more</a>
+</article>
+<article data-id="click-chords" data-kind="flip" data-pics='[{"b":"click-chords-settings-upstream","w":1554,"h":530},{"b":"click-chords-settings","w":1554,"h":530}]'>
+<h3>Choose what a click does</h3>
+<dl><div><dt>Windows Terminal</dt><dd>One gesture: Ctrl+click opens.</dd></div><div><dt>Mullion</dt><dd>Two gestures you choose, each with its own action: open, copy or show in a pane.</dd></div></dl>
+<p class="cr-c">The link settings.</p>
+<a class="go" href="../feature.html?id=click-chords" aria-label="Read more: Choose what a click does">Read more</a>
+</article>
+<article data-id="link-rules" data-kind="one" data-pics='[{"b":"link-rules-matched","w":776,"h":236}]'>
+<h3>Turn your own text into links</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Finds web, ftp and file:// addresses, and the links a program marks.</dd></div><div><dt>Mullion</dt><dd>Finds those, and text that matches your rules, such as an issue number or a commit.</dd></div></dl>
+<p class="cr-c">A commit hash that a rule turned into a link in Mullion.</p>
+<a class="go" href="../feature.html?id=link-rules" aria-label="Read more: Turn your own text into links">Read more</a>
+</article>
+<article data-id="preview-pane">
+<h3>Keep a preview open in a pane</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A link has a tooltip, not a preview.</dd></div><div><dt>Mullion</dt><dd>The whole preview opens in a pane. It can follow the pointer from link to link.</dd></div></dl>
+<a class="go" href="../feature.html?id=preview-pane" aria-label="Read more: Keep a preview open in a pane">Read more</a>
+</article>
+<article data-id="wsl-links" data-kind="bar" data-bar="11" data-pics='[{"b":"link-card-hover-upstream","w":966,"h":750},{"b":"link-card-hover","w":966,"h":750}]'>
+<h3>Open files inside WSL</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Shows the link as the program wrote it. A path inside WSL, such as /home/you/notes.md, does not open.</dd></div><div><dt>Mullion</dt><dd>Opens the file in the right distribution, and shows the path it will open.</dd></div></dl>
+<p class="cr-c">A file link from WSL under the pointer.</p>
+<a class="go" href="../feature.html?id=wsl-links" aria-label="Read more: Open files inside WSL">Read more</a>
+</article>
+<article data-id="path-smarts" data-kind="bar" data-bar="9" data-pics='[{"b":"path-smarts-tilde-upstream","w":1091,"h":750},{"b":"path-smarts-tilde","w":1091,"h":750}]'>
+<h3>Paths that start with ~/</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A ~/ path is plain text.</dd></div><div><dt>Mullion</dt><dd>Resolves ~/ in the pane’s own distribution, and leaves out the full stop after a path.</dd></div></dl>
+<p class="cr-c">The same path under the pointer.</p>
+<a class="go" href="../feature.html?id=path-smarts" aria-label="Read more: Paths that start with ~/">Read more</a>
+</article>
+<article data-id="slack-links" data-kind="bar" data-bar="48" data-pics='[{"b":"slack-links-upstream","w":930,"h":233},{"b":"slack-links","w":930,"h":233}]'>
+<h3>Links with a label, Slack style</h3>
+<dl><div><dt>Windows Terminal</dt><dd>The address runs on into the label.</dd></div><div><dt>Mullion</dt><dd>One link from bracket to bracket, to the right address.</dd></div></dl>
+<p class="cr-c">The same link under the pointer.</p>
+<a class="go" href="../feature.html?id=slack-links" aria-label="Read more: Links with a label, Slack style">Read more</a>
+</article>
+</section>
+<section class="cr-g" data-g="agents">
+<h2>Agents and scripts</h2>
+<article data-id="session-resume" data-kind="one" data-pics='[{"b":"resume-toast","w":1157,"h":138,"o":[62,0,408,0]}]'>
+<h3>Programs return after a restart</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Windows, tabs, panes and their text come back. Each pane runs its original command again.</dd></div><div><dt>Mullion</dt><dd>The programs come back too: an agent returns to its conversation, and tmux, screen and zellij reattach. In both terminals this is off until you turn it on.</dd></div></dl>
+<p class="cr-c">The notice in Mullion after a restart.</p>
+<a class="go" href="../feature.html?id=session-resume" aria-label="Read more: Programs return after a restart">Read more</a>
+</article>
+<article data-id="program-status" data-kind="one" data-pics='[{"b":"program-status","w":1016,"h":130,"o":[0,354,200,0]}]'>
+<h3>See which tab is waiting for you</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Shows progress that a program reports, but not whether it is waiting for you.</dd></div><div><dt>Mullion</dt><dd>The tab shows whether a program is working, waiting for you, done or has failed.</dd></div></dl>
+<p class="cr-c">Marks on four tabs in Mullion: working, waiting, done and failed.</p>
+<a class="go" href="../feature.html?id=program-status" aria-label="Read more: See which tab is waiting for you">Read more</a>
+</article>
+<article data-id="command-finished" data-kind="one" data-pics='[{"b":"command-finished","w":760,"h":124,"o":[0,610,206,0]}]'>
+<h3>Be told when a command finishes</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Shows no notice by itself. A program can ring the bell or send one. People have asked for this since 2020.</dd></div><div><dt>Mullion</dt><dd>Can put a bell on the tab, flash the taskbar button and show a notification. Off until you turn it on.</dd></div></dl>
+<p class="cr-c">A bell on the Build tab in Mullion.</p>
+<a class="go" href="../feature.html?id=command-finished" aria-label="Read more: Be told when a command finishes">Read more</a>
+</article>
+<article data-id="control-pipe" data-kind="side" data-pics='[{"b":"control-pipe-list-upstream","w":610,"h":256,"o":[62,547,385,0]},{"b":"control-pipe-list","w":610,"h":256,"o":[62,547,385,0]}]'>
+<h3>Use panes from a script</h3>
+<dl><div><dt>Windows Terminal</dt><dd>wt.exe opens tabs and panes. There is no pipe for reading a pane or typing into it.</dd></div><div><dt>Mullion</dt><dd>One local pipe covers all windows. A script can list the panes, read one or type into it. A skill for agents is included.</dd></div></dl>
+<p class="cr-c">The same script run in each.</p>
+<a class="go" href="../feature.html?id=control-pipe" aria-label="Read more: Use panes from a script">Read more</a>
+</article>
+<article data-id="activity-log" data-kind="one" data-pics='[{"b":"activity-log-pane","w":1022,"h":424,"o":[96,8,770,1052]}]'>
+<h3>Find out what opened a window</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Windows event tracing can record it, if a trace was already running.</dd></div><div><dt>Mullion</dt><dd>A log records the programs that were started, when, and why.</dd></div></dl>
+<p class="cr-c">The log in a pane beside a shell, in Mullion.</p>
+<a class="go" href="../feature.html?id=activity-log" aria-label="Read more: Find out what opened a window">Read more</a>
+</article>
+<article data-id="focus-bell-tab" data-kind="flip" data-pics='[{"b":"focus-bell-tab-upstream","w":1012,"h":146,"o":[76,346,8,372]},{"b":"focus-bell-tab","w":868,"h":146,"o":[76,316,8,306]}]'>
+<h3>Go to the tab that rang</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A bell shows on the tab. You look for it and select it.</dd></div><div><dt>Mullion</dt><dd>An action selects the next tab with a bell.</dd></div></dl>
+<p class="cr-c">Both command palettes, searched for “bell”.</p>
+<a class="go" href="../feature.html?id=focus-bell-tab" aria-label="Read more: Go to the tab that rang">Read more</a>
+</article>
+<article data-id="focused-notifications" data-kind="flip" data-pics='[{"b":"focused-notifications-setting-upstream","w":1266,"h":245},{"b":"focused-notifications-setting","w":1554,"h":280}]'>
+<h3>Notifications while you look</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A notification from the selected pane is not shown.</dd></div><div><dt>Mullion</dt><dd>A switch on each profile shows it, for programs such as tmux that have panes of their own.</dd></div></dl>
+<p class="cr-c">The notification settings of a profile.</p>
+<a class="go" href="../feature.html?id=focused-notifications" aria-label="Read more: Notifications while you look">Read more</a>
+</article>
+<article data-id="split-pane-duplicate-command" data-kind="one" data-pics='[{"b":"early-fixes-dup-after","w":1250,"h":166,"o":[62,0,220,0]}]'>
+<h3>Duplicate a pane with a command</h3>
+<dl><div><dt>Windows Terminal</dt><dd>wt split-pane -D leaves out the command you add.</dd></div><div><dt>Mullion</dt><dd>wt split-pane -D runs it.</dd></div></dl>
+<p class="cr-c">The right pane in Mullion ran the command.</p>
+<a class="go" href="../feature.html?id=split-pane-duplicate-command" aria-label="Read more: Duplicate a pane with a command">Read more</a>
+</article>
+</section>
+<section class="cr-g" data-g="tabs">
+<h2>Tabs and windows</h2>
+<article data-id="tab-edges" data-kind="flip" data-pics='[{"b":"tab-edges-left-upstream","w":1782,"h":1090},{"b":"home-tab-strip","w":1280,"h":720,"x":"webp"}]'>
+<h3>Tabs on any side of the window</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Tabs are along the top.</dd></div><div><dt>Mullion</dt><dd>Top, bottom, left or right. Down the side, every title stays readable.</dd></div></dl>
+<p class="cr-c">The same six tabs.</p>
+<a class="go" href="../feature.html?id=tab-edges" aria-label="Read more: Tabs on any side of the window">Read more</a>
+</article>
+<article data-id="window-dock" data-kind="one" data-pics='[{"b":"window-dock-settings","w":1554,"h":236}]'>
+<h3>Dock to any screen edge</h3>
+<dl><div><dt>Windows Terminal</dt><dd>The quake window docks to the top, at half height.</dd></div><div><dt>Mullion</dt><dd>Any window docks to any edge, at the size you set. The quake window works as before.</dd></div></dl>
+<p class="cr-c">The setting in Mullion.</p>
+<a class="go" href="../feature.html?id=window-dock" aria-label="Read more: Dock to any screen edge">Read more</a>
+</article>
+<article data-id="window-persist">
+<h3>Windows reopen in place</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A new window opens in the default place, or at one position you set.</dd></div><div><dt>Mullion</dt><dd>A new window opens where the last one closed, at the same size.</dd></div></dl>
+<a class="go" href="../feature.html?id=window-persist" aria-label="Read more: Windows reopen in place">Read more</a>
+</article>
+<article data-id="reopen-windows">
+<h3>Reopen a closed window</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A closed tab or pane can be reopened, a closed window can’t. If you close several windows, only the last one comes back at the next start.</dd></div><div><dt>Mullion</dt><dd>The last ten closed windows are in a menu, with their tabs and panes. Windows closed one right after another all come back at the next start. In both terminals, coming back at the start is off until you turn it on.</dd></div></dl>
+<a class="go" href="../feature.html?id=reopen-windows" aria-label="Read more: Reopen a closed window">Read more</a>
+</article>
+<article data-id="restored-tab-command">
+<h3>Tabs keep their command</h3>
+<dl><div><dt>Windows Terminal</dt><dd>If the settings reload while a tab is open, it comes back with the command and title of its profile.</dd></div><div><dt>Mullion</dt><dd>The tab comes back with the command, folder and title you opened it with.</dd></div></dl>
+<a class="go" href="../feature.html?id=restored-tab-command" aria-label="Read more: Tabs keep their command">Read more</a>
+</article>
+<article data-id="restored-line">
+<h3>When a pane was saved</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A line after the old text has a date, but doesn’t say what the date is. You can’t turn it off.</dd></div><div><dt>Mullion</dt><dd>The line says when the text was saved. Point at it to see how long ago that was, or turn it off in the settings.</dd></div></dl>
+<a class="go" href="../feature.html?id=restored-line" aria-label="Read more: When a pane was saved">Read more</a>
+</article>
+<article data-id="dock-fit" data-kind="bar" data-bar="50" data-pics='[{"b":"dock-fit-corners-before","w":1464,"h":360},{"b":"dock-fit-corners-after","w":1464,"h":360}]'>
+<h3>Docked windows sit flush</h3>
+<dl><div><dt>Windows Terminal</dt><dd>A quake window has rounded corners, so the desktop shows at the screen edge.</dd></div><div><dt>Mullion</dt><dd>The corners are square, and the window refits when the taskbar changes.</dd></div></dl>
+<p class="cr-c">The top corners of a quake window.</p>
+<a class="go" href="../feature.html?id=dock-fit" aria-label="Read more: Docked windows sit flush">Read more</a>
+</article>
+<article data-id="equalize-panes" data-kind="flip" data-pics='[{"b":"compare-panes-before","w":1490,"h":772,"x":"webp"},{"b":"compare-panes-after","w":1490,"h":772,"x":"webp"}]'>
+<h3>Even out the panes</h3>
+<dl><div><dt>Windows Terminal</dt><dd>You resize panes step by step.</dd></div><div><dt>Mullion</dt><dd>One action evens out the columns and the rows.</dd></div></dl>
+<p class="cr-c">Four panes after three splits, and after the action.</p>
+<a class="go" href="../feature.html?id=equalize-panes" aria-label="Read more: Even out the panes">Read more</a>
+</article>
+<article data-id="taskbar-tab-badge">
+<h3>Tell windows apart on the taskbar</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Every window’s button has the same icon.</dd></div><div><dt>Mullion</dt><dd>The button can carry the icon of the selected tab.</dd></div></dl>
+<a class="go" href="../feature.html?id=taskbar-tab-badge" aria-label="Read more: Tell windows apart on the taskbar">Read more</a>
+</article>
+<article data-id="small-knobs" data-kind="flip" data-pics='[{"b":"small-knobs-tab-numbers-upstream","w":1248,"h":106,"o":[4,530,40,4]},{"b":"small-knobs-tab-numbers","w":1370,"h":106,"o":[4,408,40,4]}]'>
+<h3>Numbers on tabs</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Tabs show no number.</dd></div><div><dt>Mullion</dt><dd>Tabs can show one, so Ctrl+Alt+7 needs no counting.</dd></div></dl>
+<p class="cr-c">The same six tabs.</p>
+<a class="go" href="../feature.html?id=small-knobs" aria-label="Read more: Numbers on tabs">Read more</a>
+</article>
+<article data-id="close-tab-tooltip" data-kind="one" data-pics='[{"b":"early-fixes-close-tooltip-after","w":538,"h":210,"o":[0,270,0,0]}]'>
+<h3>The close button names your key</h3>
+<dl><div><dt>Windows Terminal</dt><dd>The tooltip says Ctrl+F4, which works only while the tab row has the focus.</dd></div><div><dt>Mullion</dt><dd>The tooltip names the key you set for it.</dd></div></dl>
+<p class="cr-c">The close button of a tab in Mullion.</p>
+<a class="go" href="../feature.html?id=close-tab-tooltip" aria-label="Read more: The close button names your key">Read more</a>
+</article>
+<article data-id="caption-close-tooltip" data-kind="side" data-pics='[{"b":"caption-close-tooltip-upstream","w":470,"h":190},{"b":"caption-close-tooltip","w":470,"h":190}]'>
+<h3>One tooltip on the Close button</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Two tooltips show, one from the app and one from Windows.</dd></div><div><dt>Mullion</dt><dd>One tooltip shows.</dd></div></dl>
+<p class="cr-c">The window’s Close button under the pointer.</p>
+<a class="go" href="../feature.html?id=caption-close-tooltip" aria-label="Read more: One tooltip on the Close button">Read more</a>
+</article>
+<article data-id="infobar-follows-pane">
+<h3>Errors close with their pane</h3>
+<dl><div><dt>Windows Terminal</dt><dd>The message stays after you close the pane it was about.</dd></div><div><dt>Mullion</dt><dd>The message closes with the pane.</dd></div></dl>
+<a class="go" href="../feature.html?id=infobar-follows-pane" aria-label="Read more: Errors close with their pane">Read more</a>
+</article>
+<article data-id="scroll-marks-after-clear" data-kind="side" data-pics='[{"b":"early-fixes-marks-before","w":450,"h":364,"o":[66,0,330,800]},{"b":"early-fixes-marks-after","w":450,"h":364,"o":[66,0,330,800]}]'>
+<h3>Clear Buffer also clears scroll marks</h3>
+<dl><div><dt>Windows Terminal</dt><dd>After Clear Buffer, marks stay in the scroll bar.</dd></div><div><dt>Mullion</dt><dd>The marks go with the text.</dd></div></dl>
+<p class="cr-c">The right edge of a pane after Clear Buffer.</p>
+<a class="go" href="../feature.html?id=scroll-marks-after-clear" aria-label="Read more: Clear Buffer also clears scroll marks">Read more</a>
+</article>
+</section>
+<section class="cr-g" data-g="settings">
+<h2>Settings</h2>
+<article data-id="settings-window" data-kind="flip" data-pics='[{"b":"settings-window-dialog-upstream","w":1782,"h":1038,"o":[52,0,0,0]},{"b":"settings-window-dialog","w":1782,"h":1038,"o":[52,0,0,0]}]'>
+<h3>Settings over your terminal</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Settings open in a tab.</dd></div><div><dt>Mullion</dt><dd>In a tab, over the window, or in a window of its own.</dd></div></dl>
+<p class="cr-c">Settings in a tab, and over the window.</p>
+<a class="go" href="../feature.html?id=settings-window" aria-label="Read more: Settings over your terminal">Read more</a>
+</article>
+<article data-id="settings-save" data-kind="side" data-pics='[{"b":"settings-save-tooltip-upstream","w":574,"h":250},{"b":"settings-save-tooltip","w":574,"h":252}]'>
+<h3>See what Save will change</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Save is always available. Closing Settings drops unsaved changes.</dd></div><div><dt>Mullion</dt><dd>Save lists each change, and closing Settings asks about unsaved ones first.</dd></div></dl>
+<p class="cr-c">The Save button under the pointer.</p>
+<a class="go" href="../feature.html?id=settings-save" aria-label="Read more: See what Save will change">Read more</a>
+</article>
+<article data-id="shortcut-search" data-kind="flip" data-pics='[{"b":"shortcut-search-name-upstream","w":1598,"h":720},{"b":"shortcut-search-name","w":1598,"h":720}]'>
+<h3>Search the shortcuts</h3>
+<dl><div><dt>Windows Terminal</dt><dd>One long list. The Settings search box also finds a shortcut by name.</dd></div><div><dt>Mullion</dt><dd>Type a name, or @ and a key.</dd></div></dl>
+<p class="cr-c">The Shortcuts page.</p>
+<a class="go" href="../feature.html?id=shortcut-search" aria-label="Read more: Search the shortcuts">Read more</a>
+</article>
+<article data-id="profile-order" data-kind="flip" data-pics='[{"b":"profile-order-drag-upstream","w":1266,"h":652},{"b":"profile-order-drag","w":1532,"h":698}]'>
+<h3>Put profiles in order</h3>
+<dl><div><dt>Windows Terminal</dt><dd>You can drag the new-tab menu into order. The profile list, which Ctrl+Shift+1 to 9 use, is reordered in settings.json.</dd></div><div><dt>Mullion</dt><dd>Drag them. The new-tab menu and Ctrl+Shift+1 to 9 follow the same order.</dd></div></dl>
+<p class="cr-c">The Profiles page.</p>
+<a class="go" href="../feature.html?id=profile-order" aria-label="Read more: Put profiles in order">Read more</a>
+</article>
+<article data-id="settings-nav" data-kind="side" data-pics='[{"b":"settings-nav-pane-upstream","w":516,"h":600,"o":[66,1562,1024,4]},{"b":"settings-nav-pane","w":516,"h":600,"o":[66,1562,1024,4]}]'>
+<h3>Settings pages under headings</h3>
+<dl><div><dt>Windows Terminal</dt><dd>One list, and a search box that folds into an icon when the menu is narrow.</dd></div><div><dt>Mullion</dt><dd>Pages are grouped, and the search box stays open.</dd></div></dl>
+<p class="cr-c">The Settings menu.</p>
+<a class="go" href="../feature.html?id=settings-nav" aria-label="Read more: Settings pages under headings">Read more</a>
+</article>
+<article data-id="session-restore-page" data-kind="flip" data-pics='[{"b":"session-restore-page-before","w":1250,"h":698,"o":[62,0,0,0]},{"b":"session-restore-page-after","w":1250,"h":698,"o":[62,0,0,0]}]'>
+<h3>Session restore on one page</h3>
+<dl><div><dt>Windows Terminal</dt><dd>One menu on the Startup page.</dd></div><div><dt>Mullion</dt><dd>A page with what comes back, and how often panes are saved: every 5 seconds to 4 hours.</dd></div></dl>
+<p class="cr-c">Where the setting is.</p>
+<a class="go" href="../feature.html?id=session-restore-page" aria-label="Read more: Session restore on one page">Read more</a>
+</article>
+<article data-id="settings-accordions" data-kind="one" data-pics='[{"b":"settings-accordions-linktooltip","w":1554,"h":816}]'>
+<h3>Settings groups stay open</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Groups go back to how they started when you save or change page.</dd></div><div><dt>Mullion</dt><dd>A group you opened stays open, also after a restart.</dd></div></dl>
+<p class="cr-c">An open group in Mullion.</p>
+<a class="go" href="../feature.html?id=settings-accordions" aria-label="Read more: Settings groups stay open">Read more</a>
+</article>
+<article data-id="in-app-docs" data-kind="one" data-pics='[{"b":"in-app-docs-list","w":1582,"h":830,"o":[80,20,780,480]}]'>
+<h3>Read the help offline</h3>
+<dl><div><dt>Windows Terminal</dt><dd>“Learn more” opens a website.</dd></div><div><dt>Mullion</dt><dd>Ten help topics come with the app.</dd></div></dl>
+<p class="cr-c">The Documentation page in Mullion.</p>
+<a class="go" href="../feature.html?id=in-app-docs" aria-label="Read more: Read the help offline">Read more</a>
+</article>
+<article data-id="settings-accessibility">
+<h3>Landmarks for screen readers</h3>
+<dl><div><dt>Windows Terminal</dt><dd>The menu is a landmark. The settings page is not.</dd></div><div><dt>Mullion</dt><dd>Both are landmarks.</dd></div></dl>
+<a class="go" href="../feature.html?id=settings-accessibility" aria-label="Read more: Landmarks for screen readers">Read more</a>
+</article>
+<article data-id="resource-use" data-kind="one" data-pics='[{"b":"resource-use","w":867,"h":371,"o":[180,480,325,165]}]'>
+<h3>See how much CPU it uses</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Has no view of its own resource use.</dd></div><div><dt>Mullion</dt><dd>A page shows CPU time by thread, with quiet minutes kept apart.</dd></div></dl>
+<p class="cr-c">The Resource use page in Mullion.</p>
+<a class="go" href="../feature.html?id=resource-use" aria-label="Read more: See how much CPU it uses">Read more</a>
+</article>
+</section>
+<section class="cr-g" data-g="install">
+<h2>Install</h2>
+<article data-id="portable">
+<h3>Ways to get it</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Microsoft Store, winget, an installer from GitHub, or a ZIP. The Store version updates itself.</dd></div><div><dt>Mullion</dt><dd>A portable ZIP.</dd></div></dl>
+<a class="go" href="../feature.html?id=portable" aria-label="Read more: Ways to get it">Read more</a>
+</article>
+<article data-id="processors" data-feature="portable">
+<h3>Processors</h3>
+<dl><div><dt>Windows Terminal</dt><dd>ZIPs for x64, arm64 and x86.</dd></div><div><dt>Mullion</dt><dd>A ZIP for x64.</dd></div></dl>
+<a class="go" href="../feature.html?id=portable" aria-label="Read more: Processors">Read more</a>
+</article>
+</section>
+</div>
+<p class="fine">Compared with Windows Terminal Canary 1.27. <span class="needs-js" data-up-text>Its open requests were last checked on <span class="wait" data-up="date">0000-00-00</span>.</span> <a class="go" href="../upstream.html">Requests Mullion answers</a></p>
+</div></section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <span>Mullion, MIT licensed.</span>
+    <nav aria-label="Footer">
+      <a href="../about.html">About</a>
+      <a href="../compare/windows-terminal.html" aria-current="page">Compare</a>
+      <a href="../features.html">Features</a>
+      <a href="../docs/">Docs</a>
+      <a href="../upstream.html">Issues it answers</a>
+      <a href="../mentions.html">Mentions</a>
+      <a href="https://github.com/aylith-labs/mullion">GitHub</a>
+      <a href="https://github.com/aylith-labs/mullion/blob/main/README.md">README</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="../home.js?v=2026-12-28a"></script>
+<!-- The first paint waits for this, so the list is in it. -->
+<span id="built" hidden></span>
+
+</body>
+</html>
