@@ -205,6 +205,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(NewTabButtonPosition, NewTabButtonPosition);
         INHERITABLE_SETTING(SettingsUIHost, SettingsUIHost);
         INHERITABLE_SETTING(UInt32, PaneResizeStep);
+        INHERITABLE_SETTING(Int32, KeySequenceTimeout);
         INHERITABLE_SETTING(Boolean, CloseWindowOnLastTab);
         INHERITABLE_SETTING(Boolean, ShowTabIndex);
         INHERITABLE_SETTING(Boolean, TabPicture);

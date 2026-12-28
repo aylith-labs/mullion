@@ -109,6 +109,7 @@ Author(s):
     X(Model::NewTabButtonPosition, NewTabButtonPosition, "newTabButtonPosition", Model::NewTabButtonPosition::Bottom)                                                                                 \
     X(Model::SettingsUIHost, SettingsUIHost, "settingsUIHost", Model::SettingsUIHost::Tab)                                                                                                            \
     X(uint32_t, PaneResizeStep, "paneResizeStep", 5)                                                                                                                                                  \
+    X(int32_t, KeySequenceTimeout, "keySequenceTimeout", 3000)                                                                                                                                        \
     X(bool, CloseWindowOnLastTab, "closeWindowOnLastTab", true)                                                                                                                                       \
     X(bool, ShowTabIndex, "showTabIndex", false)                                                                                                                                                      \
     X(bool, TabPicture, "tabPicture", true)                                                                                                                                                           \

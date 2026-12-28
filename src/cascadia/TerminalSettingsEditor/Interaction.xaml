@@ -189,6 +189,22 @@
                       Style="{StaticResource ComboBoxSettingStyle}" />
         </local:SettingsCard>
 
+        <!--  How long a shortcut made of several keys waits for the next one  -->
+        <local:SettingsCard x:Name="KeySequenceTimeout"
+                            x:Uid="Globals_KeySequenceTimeout"
+                            IsForkFeature="True">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE765;" />
+            </local:SettingsCard.HeaderIcon>
+            <muxc:NumberBox x:Uid="Globals_KeySequenceTimeoutBox"
+                            LargeChange="1000"
+                            Maximum="60000"
+                            Minimum="0"
+                            SmallChange="500"
+                            Style="{StaticResource NumberBoxSettingStyle}"
+                            Value="{x:Bind ViewModel.KeySequenceTimeout, Mode=TwoWay}" />
+        </local:SettingsCard>
+
         <!--  Section: Mouse & scrolling  -->
         <local:SettingsExpander x:Uid="Interaction_Section_MouseScrolling"
                                 IsExpanded="True">

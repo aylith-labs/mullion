@@ -1485,6 +1485,18 @@
     <value>When off, the window stays open and a new tab takes the place of the last one.</value>
     <comment>A description for what the "close the window after closing the last tab" setting does. Presented near "Globals_CloseWindowOnLastTab.Header".</comment>
   </data>
+  <data name="Globals_KeySequenceTimeout.Header" xml:space="preserve">
+    <value>Time to finish a shortcut of several keys</value>
+    <comment>Header for a control to choose how long the Terminal waits for the next key of a shortcut that is made of several keys pressed one after another.</comment>
+  </data>
+  <data name="Globals_KeySequenceTimeout.Description" xml:space="preserve">
+    <value>In milliseconds. Set to 0 to wait until the next key.</value>
+    <comment>Additional text presented near "Globals_KeySequenceTimeout.Header".</comment>
+  </data>
+  <data name="Globals_KeySequenceTimeoutBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Time to finish a shortcut of several keys</value>
+    <comment>Name for a control to choose how long the Terminal waits for the next key of a shortcut.</comment>
+  </data>
   <data name="Globals_PaneResizeStep.Header" xml:space="preserve">
     <value>Pane resize step</value>
     <comment>Header for a slider choosing how far a keyboard shortcut moves the divider between two panes. The value is a percentage.</comment>
@@ -3045,6 +3057,14 @@
     <value>Would you like to overwrite it?</value>
     <comment>Confirmation message displayed when a key chord that is already in use is input by the user. This is intended to ask the user if they wish to delete the conflicting key binding, and assign the current key chord (or binding) instead. This is presented in the context of Actions_RenameConflictConfirmationMessage. The subject of this sentence is the object of that one.</comment>
   </data>
+  <data name="Actions_SequenceConflictMessage" xml:space="preserve">
+    <value>A shortcut can’t begin with the keys of another one. Using these keys removes:</value>
+    <comment>Shown when the user makes a shortcut of several keys, pressed one after another, that begins with the keys of an existing shortcut, or the other way around. A list of the existing shortcuts follows.</comment>
+  </data>
+  <data name="Actions_SequenceConflictAcceptButton" xml:space="preserve">
+    <value>Remove and use</value>
+    <comment>Button below "Actions_SequenceConflictMessage". Removes the listed shortcuts and saves the new one.</comment>
+  </data>
   <data name="Actions_UnnamedCommandName" xml:space="preserve">
     <value>&lt;unnamed command&gt;</value>
     <comment>{Locked="&lt;"} {Locked="&gt;"} The text shown when referring to a command that is unnamed.</comment>
@@ -3384,6 +3404,14 @@
   <data name="KeyChordListener.[using:Windows.UI.Xaml.Automation]AutomationProperties.LocalizedControlType" xml:space="preserve">
     <value>shortcut listener</value>
     <comment>The control type for a control that awaits keyboard input and records it.</comment>
+  </data>
+  <data name="KeyChordListener_AddKey.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add another key, pressed after these</value>
+    <comment>Tooltip of a button next to the box that records a shortcut. After pressing it, the next key is added to the shortcut, making it one of several keys pressed one after another.</comment>
+  </data>
+  <data name="KeyChordListener_AddKey.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add another key</value>
+    <comment>Name of a button next to the box that records a shortcut.</comment>
   </data>
   <data name="KeyChordListener.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Shortcut</value>

@@ -1474,6 +1474,12 @@ namespace winrt::TerminalApp::implementation
     {
         // Hookup the key bindings
         _HookupKeyBindings(_settings.ActionMap());
+        _bindings->KeySequenceChanged([weakThis = get_weak()](const winrt::hstring& keys, const bool waiting) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_ShowKeySequence(keys, waiting);
+            }
+        });
 
         _tabContent = this->TabContent();
         _tabRow = this->TabRow();
@@ -3029,7 +3035,15 @@ namespace winrt::TerminalApp::implementation
             vkey,
             scanCode,
         };
-        const auto cmd = actionMap.GetActionByKeyChord(keyChord);
+        winrt::Microsoft::Terminal::Settings::Model::Command cmd{ nullptr };
+        const auto match = _bindings->Press(keyChord, cmd);
+        if (match == AppKeyBindings::Match::Waiting || match == AppKeyBindings::Match::NotBound)
+        {
+            // Part of a shortcut made of several keys: nothing else gets to see it.
+            _ClearKeyboardState(vkey, scanCode);
+            e.Handled(true);
+            return;
+        }
         if (!cmd)
         {
             return;
@@ -3037,8 +3051,14 @@ namespace winrt::TerminalApp::implementation
 
         bool handled{ false };
         {
-            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = std::wstring{ KeyChordSerialization::ToString(keyChord) } } };
+            const auto keys = _bindings->PressedKeys();
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = std::wstring{ KeyChordSerialization::ToString(keys) } } };
             handled = _actionDispatch->DoAction(cmd.ActionAndArgs());
+            if (!handled && keys.Previous())
+            {
+                // The last of several keys means nothing without the ones before it.
+                e.Handled(true);
+            }
         }
         if (!handled)
         {
@@ -3070,18 +3090,14 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto actionMap = _settings.ActionMap())
             {
-                if (const auto cmd = actionMap.GetActionByKeyChord({
-                        modifiers.IsCtrlPressed(),
-                        modifiers.IsAltPressed(),
-                        modifiers.IsShiftPressed(),
-                        modifiers.IsWinPressed(),
-                        gsl::narrow_cast<int32_t>(vkey),
-                        scanCode,
-                    }))
-                {
-                    ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = L"Alt+Space" } };
-                    return _actionDispatch->DoAction(cmd.ActionAndArgs());
-                }
+                return _bindings->TryKeyChord({
+                    modifiers.IsCtrlPressed(),
+                    modifiers.IsAltPressed(),
+                    modifiers.IsShiftPressed(),
+                    modifiers.IsWinPressed(),
+                    gsl::narrow_cast<int32_t>(vkey),
+                    scanCode,
+                });
             }
         }
         return false;
@@ -3169,6 +3185,18 @@ namespace winrt::TerminalApp::implementation
     {
         _bindings->SetDispatch(*_actionDispatch);
         _bindings->SetActionMap(actionMap);
+        _bindings->KeySequenceTimeout(std::chrono::milliseconds{ std::clamp(_currentWindowSettings().KeySequenceTimeout(), 0, 60000) });
+    }
+
+    // Shows how far the user is in a shortcut made of several keys, or that the keys
+    // led nowhere. Without keys, takes the notice down.
+    void TerminalPage::_ShowKeySequence(const winrt::hstring& keys, const bool waiting)
+    {
+        if (!keys.empty())
+        {
+            KeySequenceText().Text(waiting ? RS_fmt(L"KeySequence_Waiting", keys) : RS_fmt(L"KeySequence_NotBound", keys));
+        }
+        KeySequenceNotice().Visibility(keys.empty() ? Visibility::Collapsed : Visibility::Visible);
     }
 
     // Method Description:
@@ -4394,6 +4422,13 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_SetAcceleratorForMenuItem(WUX::Controls::MenuFlyoutItem& menuItem,
                                                   const KeyChord& keyChord)
     {
+        if (keyChord.Previous())
+        {
+            // Several keys, one after the other: there is no accelerator for that.
+            menuItem.KeyboardAcceleratorTextOverride(KeyChordSerialization::ToString(keyChord));
+            return;
+        }
+
 #ifdef DEP_MICROSOFT_UI_XAML_708_FIXED
         // work around https://github.com/microsoft/microsoft-ui-xaml/issues/708 in case of VK_OEM_COMMA
         if (keyChord.Vkey() != VK_OEM_COMMA)

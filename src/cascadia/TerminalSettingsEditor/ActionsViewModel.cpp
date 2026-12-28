@@ -379,7 +379,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         const auto matches = [&](const Control::KeyChord& kc) {
-            return kc && kc.Modifiers() == keys.Modifiers() && kc.Vkey() == keys.Vkey();
+            return kc && kc.Equals(keys);
         };
 
         std::erase_if(_keyChordList, matches);
@@ -1363,7 +1363,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             AddKeyChordRequested.raise(*this, _ProposedKeys);
         }
-        else if (_currentKeys.Modifiers() != _ProposedKeys.Modifiers() || _currentKeys.Vkey() != _ProposedKeys.Vkey())
+        else if (_ProposedKeys && !_currentKeys.Equals(_ProposedKeys))
         {
             const auto args{ make_self<ModifyKeyChordEventArgs>(_currentKeys, // OldKeys
                                                                 _ProposedKeys) }; // NewKeys
@@ -1816,6 +1816,53 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             // toggle edit mode
             senderVM.ToggleEditMode();
         };
+
+        // A shortcut can't be the start of another one: the shorter one would always
+        // win. Giving up oldKeys may be what makes room.
+        std::vector<Control::KeyChord> sequenceConflicts;
+        for (const auto& keys : _Settings.ActionMap().KeySequenceConflicts(newKeys))
+        {
+            if (!oldKeys || !keys.Equals(oldKeys))
+            {
+                sequenceConflicts.emplace_back(keys);
+            }
+        }
+        if (!sequenceConflicts.empty())
+        {
+            StackPanel flyoutStack{};
+            flyoutStack.Spacing(8);
+
+            TextBlock messageTB{};
+            messageTB.Text(RS_(L"Actions_SequenceConflictMessage"));
+            messageTB.TextWrapping(TextWrapping::Wrap);
+            messageTB.MaxWidth(320);
+            flyoutStack.Children().Append(messageTB);
+
+            for (const auto& keys : sequenceConflicts)
+            {
+                const auto name{ _Settings.ActionMap().GetActionByKeyChord(keys).Name() };
+                TextBlock conflictTB{};
+                conflictTB.Text(fmt::format(L"{}  \"{}\"", Model::KeyChordSerialization::ToString(keys), name.empty() ? RS_(L"Actions_UnnamedCommandName") : name));
+                flyoutStack.Children().Append(conflictTB);
+            }
+
+            Button acceptBTN{};
+            acceptBTN.Content(box_value(RS_(L"Actions_SequenceConflictAcceptButton")));
+            acceptBTN.Click([=](auto&, auto&) {
+                for (const auto& keys : sequenceConflicts)
+                {
+                    _Settings.ActionMap().DeleteKeyBinding(keys);
+                    _RemoveStaleKeyChordVMs(keys, senderVM);
+                }
+                applyChangesToSettingsModel();
+            });
+            flyoutStack.Children().Append(acceptBTN);
+
+            Flyout acceptChangesFlyout{};
+            acceptChangesFlyout.Content(flyoutStack);
+            senderVM.AcceptChangesFlyout(acceptChangesFlyout);
+            return;
+        }
 
         const auto& conflictingCmd{ _Settings.ActionMap().GetActionByKeyChord(newKeys) };
         if (conflictingCmd)

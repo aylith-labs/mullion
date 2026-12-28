@@ -974,6 +974,21 @@ void CascadiaSettings::_validateKeybindings() const
             _warnings.Append(warning);
         }
     }
+
+    // A shortcut made of several keys never runs when its first keys do something
+    // of their own.
+    const auto actionMap = _globals->ActionMap();
+    for (const auto& [keys, cmd] : actionMap.KeyBindings())
+    {
+        for (auto start = keys.Previous(); start; start = start.Previous())
+        {
+            if (actionMap.GetActionByKeyChord(start))
+            {
+                _warnings.Append(SettingsLoadWarnings::UnreachableKeySequence);
+                return;
+            }
+        }
+    }
 }
 
 // Method Description:

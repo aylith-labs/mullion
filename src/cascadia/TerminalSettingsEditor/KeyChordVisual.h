@@ -23,6 +23,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void _UpdateKeyVisuals();
         void _AddTextKey(const winrt::hstring& text, bool emphasised);
         void _AddGlyphKey();
+        void _AddChord(std::wstring_view full, std::wstring_view chord, const Windows::Foundation::Collections::IVector<Editor::HighlightedTextRun>& runs);
     };
 }
 

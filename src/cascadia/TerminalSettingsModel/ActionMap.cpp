@@ -630,6 +630,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         std::unordered_map<KeyChord, Model::Command, KeyChordHash, KeyChordEquality> globalHotkeys;
         std::unordered_map<KeyChord, Model::Command, KeyChordHash, KeyChordEquality> resolvedKeyToActionMap;
         std::vector<Model::Command> allCommandsVector;
+        _KeySequenceStartsCache.clear();
 
         _PopulateCumulativeKeyMaps(_CumulativeKeyToActionMapCache, _CumulativeActionToKeyMapCache);
         _PopulateCumulativeActionMap(_CumulativeIDToActionMapCache);
@@ -640,8 +641,19 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             {
                 resolvedKeyToActionMap.emplace(keys, idCmdPair->second);
 
+                for (auto start = keys.Previous(); start; start = start.Previous())
+                {
+                    _KeySequenceStartsCache.emplace(start);
+                }
+
                 // Only populate GlobalHotkeys with actions whose
-                // ShortcutAction is GlobalSummon or QuakeMode
+                // ShortcutAction is GlobalSummon or QuakeMode.
+                // Windows knows no hotkeys made of several keys. Those only work
+                // while the Terminal has the focus.
+                if (keys.Previous())
+                {
+                    continue;
+                }
                 if (idCmdPair->second.ActionAndArgs().Action() == ShortcutAction::GlobalSummon || idCmdPair->second.ActionAndArgs().Action() == ShortcutAction::QuakeMode)
                 {
                     globalHotkeys.emplace(keys, idCmdPair->second);
@@ -848,6 +860,46 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     Model::Command ActionMap::GetActionByKeyChord(const Control::KeyChord& keys) const
     {
         return _GetActionByKeyChordInternal(keys).value_or(nullptr);
+    }
+
+    bool ActionMap::IsKeySequenceStart(const Control::KeyChord& keys)
+    {
+        if (!_ResolvedKeyToActionMapCache)
+        {
+            _RefreshKeyBindingCaches();
+        }
+        return _KeySequenceStartsCache.contains(keys);
+    }
+
+    IVector<Control::KeyChord> ActionMap::KeySequenceConflicts(const Control::KeyChord& keys)
+    {
+        std::vector<Control::KeyChord> conflicts;
+        if (keys)
+        {
+            for (auto start = keys.Previous(); start; start = start.Previous())
+            {
+                if (GetActionByKeyChord(start))
+                {
+                    conflicts.emplace_back(start);
+                }
+            }
+            for (const auto& [bound, cmd] : KeyBindings())
+            {
+                for (auto start = bound.Previous(); start; start = start.Previous())
+                {
+                    if (start.Equals(keys))
+                    {
+                        // The cache may still have a binding that was just deleted.
+                        if (GetActionByKeyChord(bound))
+                        {
+                            conflicts.emplace_back(bound);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return single_threaded_vector(std::move(conflicts));
     }
 
     Model::Command ActionMap::GetActionByID(const winrt::hstring& cmdID) const

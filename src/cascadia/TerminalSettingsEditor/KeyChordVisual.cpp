@@ -115,6 +115,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         // Reuse the canonical serialization so the key naming stays in sync with the
         // rest of the app. Then split on '+' (no key name in the table contains a literal
         // '+'; VK_OEM_PLUS serializes as "plus") and render each part as its own visual.
+        // The keys of a shortcut that is pressed one after another come with a space in
+        // between, and get a gap.
         const auto serialized{ Model::KeyChordSerialization::ToString(kc) };
         if (serialized.empty())
         {
@@ -122,7 +124,20 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         const std::wstring_view full{ serialized };
-        for (const auto part : til::split_iterator{ full, L'+' })
+        for (const auto chord : til::split_iterator{ full, L' ' })
+        {
+            const auto first = panel.Children().Size();
+            _AddChord(full, chord, runs);
+            if (first > 0 && panel.Children().Size() > first)
+            {
+                panel.Children().GetAt(first).as<Border>().Margin({ 8, 0, 0, 0 });
+            }
+        }
+    }
+
+    void KeyChordVisual::_AddChord(const std::wstring_view full, const std::wstring_view chord, const Windows::Foundation::Collections::IVector<Editor::HighlightedTextRun>& runs)
+    {
+        for (const auto part : til::split_iterator{ chord, L'+' })
         {
             // Where this part sits in the serialization, so the match runs can be asked
             // about it. The split hands back views into `full`, so the offset is just the

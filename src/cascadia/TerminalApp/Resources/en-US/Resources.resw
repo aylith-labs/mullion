@@ -253,7 +253,7 @@
     <value>Warnings were found while parsing your keybindings:</value>
   </data>
   <data name="TooManyKeysForChord" xml:space="preserve">
-    <value>• Found a keybinding with too many strings for the "keys" array. There should only be one string value in the "keys" array.</value>
+    <value>• Found a keybinding with too many strings for the "keys" array. There should only be one string value in the "keys" array. Give each shortcut an entry of its own. For keys pressed one after another, put them in one string: "ctrl+k s".</value>
     <comment>{Locked="\"keys\"","•"} This glyph is a bullet, used in a bulleted list.</comment>
   </data>
   <data name="FailedToParseSubCommands" xml:space="preserve">
@@ -1468,6 +1468,18 @@ Applying on next launch closes nothing now: the swap happens once you have close
   <data name="TabCard_Local" xml:space="preserve">
     <value>{0} in {1}</value>
     <comment>{Locked="{0}"}{Locked="{1}"} Line on the same card, shown when the service has no details about the session. {0} is a program name, e.g. "claude"; {1} is the folder it runs in.</comment>
+  </data>
+  <data name="UnreachableKeySequence" xml:space="preserve">
+    <value>• A shortcut made of several keys begins with keys that are a shortcut of their own, so it never runs. Unbind the shorter one, or choose other keys.</value>
+    <comment>{Locked="•"} This glyph is a bullet, used in a bulleted list.</comment>
+  </data>
+  <data name="KeySequence_Waiting" xml:space="preserve">
+    <value>{0}, waiting for the next key</value>
+    <comment>{Locked="{0}"} Shown in a corner of the window after the first keys of a shortcut that is made of several keys pressed one after another. {0} is what was pressed so far, such as "ctrl+k".</comment>
+  </data>
+  <data name="KeySequence_NotBound" xml:space="preserve">
+    <value>{0} is not a shortcut</value>
+    <comment>{Locked="{0}"} Shown for a moment when the keys pressed one after another did not make up a shortcut. {0} is what was pressed, such as "ctrl+k x".</comment>
   </data>
   <data name="TabCard_Close" xml:space="preserve">
     <value>Close</value>

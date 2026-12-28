@@ -22,11 +22,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void Vkey(int32_t value) noexcept;
         int32_t ScanCode() const noexcept;
         void ScanCode(int32_t value) noexcept;
+        Control::KeyChord Previous() const noexcept;
+        void Previous(const Control::KeyChord& value) noexcept;
 
     private:
         winrt::Windows::System::VirtualKeyModifiers _modifiers{};
         int32_t _vkey{};
         int32_t _scanCode{};
+        Control::KeyChord _previous{ nullptr };
     };
 }
 

@@ -197,6 +197,27 @@
                                   Visibility="Collapsed" />
 
         <!--
+            What was pressed so far of a shortcut made of several keys. An overlay
+            like the ones above, so it keeps to the content row.
+        -->
+        <Border x:Name="KeySequenceNotice"
+                Grid.Row="2"
+                Grid.ColumnSpan="3"
+                Margin="0,0,24,20"
+                Padding="12,8"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}"
+                BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+            <TextBlock x:Name="KeySequenceText"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Border>
+
+        <!--
             A TeachingTip with IsLightDismissEnabled="True" will immediately
             dismiss itself if the window is unfocused (In Xaml Islands). This is
             tracked by MUX#4382
