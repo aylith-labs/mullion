@@ -344,15 +344,26 @@ namespace winrt::TerminalApp::implementation
             picture.BorderThickness({ 1, 1, 1, 1 });
             picture.BorderBrush(winrt::WUX::Media::SolidColorBrush{ winrt::Windows::UI::Color{ 100, 128, 128, 128 } });
             picture.Child(scaled);
-            picture.Tapped([weak = weak_from_this()](auto&&, auto&&) {
+            picture.Tapped([weak = weak_from_this()](auto&&, const winrt::WUXI::TappedRoutedEventArgs& args) {
+                args.Handled(true);
                 const auto self = weak.lock();
                 const auto owner = self ? self->page.get() : nullptr;
-                const auto shown = self ? self->tab.get() : nullptr;
-                if (owner && shown)
+                if (!owner)
                 {
-                    self->Close();
-                    owner->_SetFocusedTab(*shown);
+                    return;
                 }
+                // Not right away: XAML is still using the picture for this very
+                // tap, and closing the card takes it down.
+                owner->Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weak]() {
+                    const auto card = weak.lock();
+                    const auto strongPage = card ? card->page.get() : nullptr;
+                    const auto shown = card ? card->tab.get() : nullptr;
+                    if (strongPage && shown)
+                    {
+                        card->Close();
+                        strongPage->_SetFocusedTab(*shown);
+                    }
+                });
             });
             PlaceInRow(picture, PictureRow);
 
