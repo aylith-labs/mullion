@@ -1755,7 +1755,7 @@ namespace winrt::TerminalApp::implementation
     {
         // Whatever ran here is gone, also when that can't be seen from outside, as in WSL.
         auto& foreground = winrt::get_self<TerminalPaneContent>(content)->Foreground;
-        foreground.Agent = nullptr;
+        foreground.Program.clear();
         foreground.Process.reset();
         foreground.NextLook = std::chrono::steady_clock::time_point{};
         _lookForAgents->Run();
