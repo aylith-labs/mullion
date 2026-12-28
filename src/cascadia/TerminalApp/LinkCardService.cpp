@@ -139,6 +139,12 @@ namespace winrt::TerminalApp::implementation
 
     void HyperlinkPreviewService::ShowFileInExplorer(const hstring& path)
     {
+        if (::Microsoft::Console::Utils::IsRemoteUncPath(path))
+        {
+            // The page refuses to open it, and says so.
+            OpenFile(path);
+            return;
+        }
         RevealPath(path);
     }
 
