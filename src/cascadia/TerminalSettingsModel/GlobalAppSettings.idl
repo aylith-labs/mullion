@@ -246,6 +246,9 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(String, StartupActions);
         INHERITABLE_SETTING(Boolean, FocusFollowMouse);
         INHERITABLE_SETTING(Boolean, ScrollToZoom);
+        INHERITABLE_SETTING(Boolean, ImageClickToEnlarge);
+        INHERITABLE_SETTING(Boolean, ImageContextMenu);
+        INHERITABLE_SETTING(Boolean, ImageDragOut);
         INHERITABLE_SETTING(Boolean, HyperlinkClickable);
         INHERITABLE_SETTING(IVector<String>, HyperlinkClickableKinds);
         INHERITABLE_SETTING(HyperlinkClickModifier, HyperlinkPrimaryClickModifier);

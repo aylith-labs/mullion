@@ -151,6 +151,11 @@ class TextBufferTests
 
     TEST_METHOD(HyperlinkTrim);
     TEST_METHOD(NoHyperlinkTrim);
+    TEST_METHOD(HyperlinkTrimIsBatched);
+    TEST_METHOD(HyperlinkIdsInUseAreSkipped);
+    TEST_METHOD(OldestHyperlinksAreDropped);
+    TEST_METHOD(MarkRowsFollowTheBuffer);
+    TEST_METHOD(MarksAndGraphicsMoveWithTheirRows);
 
     TEST_METHOD(ReflowPromptRegions);
 };
@@ -2648,6 +2653,182 @@ void TextBufferTests::HyperlinkTrim()
     // The other hyperlink reference should not be deleted
     VERIFY_ARE_EQUAL(_buffer->_hyperlinkMap[otherId], otherUrl);
     VERIFY_ARE_EQUAL(_buffer->_hyperlinkCustomIdMap[finalOtherCustomId], otherId);
+}
+
+void TextBufferTests::MarksAndGraphicsMoveWithTheirRows()
+{
+    static constexpr til::CoordType height = 10;
+    TextBuffer buffer{ { 80, height }, TextAttribute{ 0x7f }, 12, false, &_renderer };
+
+    // Tags a row with text, a mark and a graphic, so that they can be told apart.
+    const auto tag = [&](const til::CoordType y, const til::CoordType id) {
+        auto& row = buffer.GetMutableRowByOffset(y);
+        row.ReplaceCharacters(0, 1, std::wstring_view{ &L"0123456789"[id], 1 });
+        buffer.SetScrollbarData(ScrollbarData{}, y);
+        row.GetMutableGraphics() = { GraphicsRowRef{ nullptr, id } };
+    };
+    const auto expect = [&](const std::vector<std::pair<til::CoordType, til::CoordType>>& expected) {
+        std::vector<til::CoordType> rows;
+        for (const auto& [y, id] : expected)
+        {
+            rows.push_back(y);
+            const auto& row = buffer.GetRowByOffset(y);
+            VERIFY_ARE_EQUAL(std::wstring(&L"0123456789"[id], 1), std::wstring{ row.GlyphAt(0) });
+            VERIFY_ARE_EQUAL(size_t{ 1 }, row.GetGraphics().size());
+            VERIFY_ARE_EQUAL(id, row.GetGraphics().front().row);
+        }
+
+        std::vector<til::CoordType> marks;
+        for (const auto& mark : buffer.GetMarkRows())
+        {
+            marks.push_back(mark.row);
+        }
+        VERIFY_IS_TRUE(rows == marks);
+
+        til::CoordType graphics = 0;
+        for (til::CoordType y = 0; y < height; ++y)
+        {
+            graphics += gsl::narrow_cast<til::CoordType>(buffer.GetRowByOffset(y).GetGraphics().size());
+        }
+        VERIFY_ARE_EQUAL(gsl::narrow_cast<til::CoordType>(expected.size()), graphics);
+    };
+
+    tag(2, 2);
+    tag(3, 3);
+    tag(5, 5);
+
+    Log::Comment(L"Up, down, and by more rows than there are to move");
+    buffer.ScrollRows(2, 4, -1);
+    expect({ { 1, 2 }, { 2, 3 }, { 4, 5 } });
+    buffer.ScrollRows(1, 4, 2);
+    expect({ { 3, 2 }, { 4, 3 }, { 6, 5 } });
+    buffer.ScrollRows(3, 1, 5);
+    expect({ { 4, 3 }, { 6, 5 }, { 8, 2 } });
+
+    Log::Comment(L"cls, with the rows to keep on both sides of the end of the buffer's memory");
+    for (auto i = 0; i < 4; ++i)
+    {
+        buffer.IncrementCircularBuffer();
+    }
+    expect({ { 0, 3 }, { 2, 5 }, { 4, 2 } });
+    tag(7, 7);
+    buffer.ClearScrollback(2, 6);
+    expect({ { 0, 5 }, { 2, 2 }, { 5, 7 } });
+}
+
+void TextBufferTests::HyperlinkTrimIsBatched()
+{
+    TextBuffer buffer{ { 80, 160 }, TextAttribute{ 0x7f }, 12, false, &_renderer };
+    const auto id = buffer.GetHyperlinkId(L"test.url", {});
+    buffer.AddHyperlinkToMap(L"test.url", id);
+    TextAttribute attr{ 0x7f };
+    attr.SetHyperlinkId(id);
+    buffer.GetMutableRowByOffset(0).SetAttrToEnd(70, attr);
+
+    // The link is gone from the buffer after the first row, but only looked for after 160 / 16 more.
+    for (auto i = 0; i < 10; ++i)
+    {
+        buffer.IncrementCircularBuffer();
+        VERIFY_IS_TRUE(buffer._hyperlinkMap.contains(id));
+    }
+    buffer.IncrementCircularBuffer();
+    VERIFY_IS_FALSE(buffer._hyperlinkMap.contains(id));
+}
+
+void TextBufferTests::HyperlinkIdsInUseAreSkipped()
+{
+    TextBuffer buffer{ { 80, 10 }, TextAttribute{ 0x7f }, 12, false, &_renderer };
+    const auto first = buffer.GetHyperlinkId(L"first.url", {});
+    buffer.AddHyperlinkToMap(L"first.url", first);
+    VERIFY_ARE_EQUAL(uint16_t{ 1 }, first);
+
+    buffer._currentHyperlinkId = 0xffff;
+    VERIFY_ARE_EQUAL(uint16_t{ 0xffff }, buffer.GetHyperlinkId(L"last.url", {}));
+    // 0 means no link, and 1 is still in use.
+    VERIFY_ARE_EQUAL(uint16_t{ 2 }, buffer.GetHyperlinkId(L"next.url", {}));
+    VERIFY_ARE_EQUAL(std::wstring{ L"first.url" }, buffer.GetHyperlinkUriFromId(first));
+}
+
+void TextBufferTests::OldestHyperlinksAreDropped()
+{
+    // Every cell is a link of its own, which is more links than there are ids.
+    static constexpr til::CoordType width = 80;
+    static constexpr til::CoordType height = 1000;
+    TextBuffer buffer{ { width, height }, TextAttribute{ 0x7f }, 12, false, &_renderer };
+
+    for (til::CoordType y = 0; y < height; ++y)
+    {
+        for (til::CoordType x = 0; x < width; ++x)
+        {
+            const auto url = fmt::format(L"{}.{}", x, y);
+            const auto id = buffer.GetHyperlinkId(url, {});
+            buffer.AddHyperlinkToMap(url, id);
+            TextAttribute attr{ 0x7f };
+            attr.SetHyperlinkId(id);
+            buffer.GetMutableRowByOffset(y).ReplaceAttributes(x, x + 1, attr);
+        }
+    }
+
+    VERIFY_IS_FALSE(buffer.GetRowByOffset(0).GetAttrByColumn(0).IsHyperlink());
+
+    // Whatever is still a link must lead to where it always did.
+    auto links = 0;
+    auto wrong = 0;
+    for (til::CoordType y = 0; y < height; ++y)
+    {
+        for (til::CoordType x = 0; x < width; ++x)
+        {
+            if (const auto id = buffer.GetRowByOffset(y).GetAttrByColumn(x).GetHyperlinkId())
+            {
+                ++links;
+                if (buffer.GetHyperlinkUriFromId(id) != fmt::format(L"{}.{}", x, y))
+                {
+                    ++wrong;
+                }
+            }
+        }
+    }
+    VERIFY_ARE_EQUAL(0, wrong);
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(links, 30000);
+    VERIFY_IS_TRUE(buffer.GetRowByOffset(height - 1).GetAttrByColumn(width - 1).IsHyperlink());
+}
+
+void TextBufferTests::MarkRowsFollowTheBuffer()
+{
+    TextBuffer buffer{ { 80, 10 }, TextAttribute{ 0x7f }, 12, false, &_renderer };
+    const auto rows = [&]() {
+        std::vector<til::CoordType> result;
+        for (const auto& mark : buffer.GetMarkRows())
+        {
+            result.push_back(mark.row);
+        }
+        return result;
+    };
+    const auto expect = [&](const std::vector<til::CoordType>& expected) {
+        VERIFY_IS_TRUE(expected == rows());
+    };
+
+    expect({});
+    buffer.SetScrollbarData(ScrollbarData{}, 3);
+    buffer.SetScrollbarData(ScrollbarData{}, 1);
+    expect({ 1, 3 });
+
+    buffer.IncrementCircularBuffer();
+    expect({ 0, 2 });
+    buffer.IncrementCircularBuffer();
+    expect({ 1 });
+
+    // Marking a row again, with or without a mark, lists it once.
+    buffer.SetScrollbarData(ScrollbarData{}, 1);
+    buffer.SetScrollbarData(ScrollbarData{}, 9);
+    expect({ 1, 9 });
+    buffer.ClearMarksInRange({ 0, 1 }, { 79, 1 });
+    expect({ 9 });
+    buffer.SetScrollbarData(ScrollbarData{}, 1);
+    expect({ 1, 9 });
+
+    buffer.ClearAllMarks();
+    expect({});
 }
 
 // This tests that when we increment the circular buffer, non-obsolete hyperlink references

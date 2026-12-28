@@ -217,6 +217,7 @@ public:
     std::wstring GetHyperlinkAtBufferPosition(const til::point bufferPos, HyperlinkSource* source = nullptr);
     uint16_t GetHyperlinkIdAtViewportPosition(const til::point viewportPos);
     std::vector<VisibleLink> GetVisibleLinksUnderLock();
+    std::shared_ptr<const GraphicsImage> GetImageAtViewportPosition(const til::point viewportPos) const;
     std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> GetHyperlinkIntervalFromViewportPosition(const til::point viewportPos);
 #pragma endregion
 

@@ -18,6 +18,9 @@ Abstract:
 #include <memory>
 #include <vector>
 
+class ROW;
+class TextBuffer;
+
 struct GraphicsImage
 {
     uint32_t id = 0;
@@ -93,6 +96,25 @@ namespace GraphicsPlaceholder
 
     // Returns the number encoded by a diacritic, or -1 if it isn't one.
     int DiacriticValue(char32_t ch) noexcept;
+
+    // Adjacent placeholder cells showing adjacent cells of the same image.
+    struct Run
+    {
+        uint32_t imageId = 0;
+        uint32_t placementId = 0;
+        // The first cell's position within the image, in cells.
+        til::CoordType row = 0;
+        til::CoordType column = 0;
+        // The buffer columns covered.
+        til::CoordType begin = 0;
+        til::CoordType length = 0;
+    };
+    std::vector<Run> DecodeRow(const ROW& row);
+}
+
+namespace GraphicsLookup
+{
+    std::shared_ptr<const GraphicsImage> ImageAt(const TextBuffer& buffer, til::point position);
 }
 
 class GraphicsStore

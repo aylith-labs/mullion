@@ -387,6 +387,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.coreOpenHyperlink = _core->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityOpenHyperlink = _interactivity->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityScrollPositionChanged = _interactivity->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
+        _revokers.ImageGestureMade = _interactivity->ImageGestureMade(winrt::auto_revoke, [weakThis = get_weak()](const auto gesture, const auto& image, const auto position) {
+            if (const auto self{ weakThis.get() }; self && !self->_IsClosing())
+            {
+                self->_imageGestureHandler(gesture, image, position);
+            }
+        });
         _revokers.ContextMenuRequested = _interactivity->ContextMenuRequested(winrt::auto_revoke, { get_weak(), &TermControl::_contextMenuHandler });
 
         // "Bubbled" events - ones we want to handle, by raising our own event.
@@ -2140,6 +2146,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (type == Windows::Devices::Input::PointerDeviceType::Mouse ||
             type == Windows::Devices::Input::PointerDeviceType::Pen)
         {
+            // Dragging an image out of the terminal starts from this point.
+            _lastPointerPoint = point;
+            const auto forgetPoint = wil::scope_exit([&]() { _lastPointerPoint = nullptr; });
             _interactivity->PointerMoved(point.PointerId(),
                                          TermControl::GetPressedMouseButtons(point),
                                          TermControl::GetPointerUpdateKind(point),
@@ -2758,6 +2767,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
 
             RestorePointerCursor.raise(*this, nullptr);
+
+            _closeImageViewer();
 
             // The page's browser process outlives nothing it does not have to.
             if (_hyperlinkEmbedHost)

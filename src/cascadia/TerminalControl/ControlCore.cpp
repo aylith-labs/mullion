@@ -444,8 +444,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
             }
 
-            // TODO:MSFT:20642297 - Support infinite scrollback here, if HistorySize is -1
-            _terminal->Create(viewportSize, Utils::ClampToShortMax(_settings.HistorySize(), 0), *_renderer);
+            _terminal->Create(viewportSize, _settings.HistorySize(), *_renderer);
             _terminal->UpdateSettings(_settings);
 
             if (SwapChainChanged)
@@ -941,6 +940,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Clicks go through here, and the restored line has nowhere to go. Hovering
         // asks HoveredUriText, which does report it.
         return RestoredLine::Parse(uri) ? winrt::hstring{} : winrt::hstring{ uri };
+    }
+
+    std::shared_ptr<const GraphicsImage> ControlCore::GetImage(const Core::Point pos) const
+    {
+        // Reading a row the buffer hasn't used yet makes it allocate one.
+        const auto lock = _terminal->LockForWriting();
+        return _terminal->GetImageAtViewportPosition(til::point{ pos });
     }
 
     std::vector<::Microsoft::Terminal::Core::VisibleLink> ControlCore::GetVisibleLinks()

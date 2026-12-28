@@ -483,6 +483,9 @@ namespace winrt::Microsoft::Terminal::Settings
         _CopyFormatting = windowSettings.CopyFormatting();
         _FocusFollowMouse = windowSettings.FocusFollowMouse();
         _ScrollToZoom = windowSettings.ScrollToZoom();
+        _ImageClickToEnlarge = windowSettings.ImageClickToEnlarge();
+        _ImageContextMenu = windowSettings.ImageContextMenu();
+        _ImageDragOut = windowSettings.ImageDragOut();
         _HyperlinkClickable = windowSettings.HyperlinkClickable();
         _HyperlinkClickableKinds = windowSettings.HyperlinkClickableKinds();
         _HyperlinkPrimaryClickModifier = static_cast<Control::HyperlinkClickModifier>(windowSettings.HyperlinkPrimaryClickModifier());

@@ -43,6 +43,9 @@
     X(bool, CopyOnSelect, false)                                                                                  \
     X(bool, FocusFollowMouse, false)                                                                              \
     X(bool, ScrollToZoom, true)                                                                                   \
+    X(bool, ImageClickToEnlarge, true)                                                                            \
+    X(bool, ImageContextMenu, true)                                                                               \
+    X(bool, ImageDragOut, true)                                                                                   \
     X(bool, HyperlinkClickable, true)                                                                             \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkClickableKinds, nullptr)         \
     X(winrt::hstring, HyperlinkPrimaryAction)                                                                     \

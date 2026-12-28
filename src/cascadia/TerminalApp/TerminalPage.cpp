@@ -131,7 +131,7 @@ namespace clipboard
         return ClipboardHandle{ success };
     }
 
-    void write(wil::zwstring_view text, std::string_view html, std::string_view rtf)
+    void write(wil::zwstring_view text, std::string_view html, std::string_view rtf, std::string_view png, std::string_view dib)
     {
         static const auto regular = [](const UINT format, const void* src, const size_t bytes) {
             wil::unique_hglobal handle{ THROW_LAST_ERROR_IF_NULL(GlobalAlloc(GMEM_MOVEABLE, bytes)) };
@@ -171,6 +171,18 @@ namespace clipboard
         if (!rtf.empty())
         {
             registered(L"Rich Text Format", rtf.data(), rtf.size());
+        }
+
+        // Programs that know transparency read the PNG, and it goes first so
+        // that they find it first. Windows makes the other bitmap formats from CF_DIB.
+        if (!png.empty())
+        {
+            registered(L"PNG", png.data(), png.size());
+        }
+
+        if (!dib.empty())
+        {
+            regular(CF_DIB, dib.data(), dib.size());
         }
     }
 
@@ -5208,11 +5220,15 @@ namespace winrt::TerminalApp::implementation
             const auto plain = args.Plain();
             const auto html = args.Html();
             const auto rtf = args.Rtf();
+            const auto png = args.Png();
+            const auto dib = args.Dib();
 
             clipboard::write(
                 { plain.data(), plain.size() },
                 { reinterpret_cast<const char*>(html.data()), html.size() },
-                { reinterpret_cast<const char*>(rtf.data()), rtf.size() });
+                { reinterpret_cast<const char*>(rtf.data()), rtf.size() },
+                { reinterpret_cast<const char*>(png.data()), png.size() },
+                { reinterpret_cast<const char*>(dib.data()), dib.size() });
         }
     }
 

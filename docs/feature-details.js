@@ -625,7 +625,7 @@ window.FEATURE_DETAILS = {
       "Press <code>Show Stith page</code>. The session's page opens in the card, which now stays until you press <code>Close</code> or <code>Escape</code>.",
     ],
     media: [
-      { base: "tab-session-card", caption: "A tab with a finished Claude Code session: its own status at the top, what Stith knows about it below." },
+      { kind: "compare", before: "tab-session-card-upstream", after: "tab-session-card", caption: "The pointer on a tab with a Claude Code session: upstream shows the profile, the title and a shortcut; Mullion shows what Stith knows about the session." },
     ],
     notes: [
       "A tab without an agent session keeps its plain tooltip, and so does one that runs shefrd or tmux.",
@@ -678,6 +678,113 @@ window.FEATURE_DETAILS = {
     ],
     upstream:
       "Windows Terminal has no view of its own resource use.",
+  },
+
+  "image-actions": {
+    problem:
+      "A terminal that draws pictures usually leaves them stuck there. A chart that is too small to read, or a screenshot you want to send on, meant finding the file it came from, if there was one.",
+    how:
+      "A click finds the image under the pointer and opens it over the window. It is the picture the program sent, not a shot of the screen, so enlarging it shows all of its detail. Text is read by the recognition built into Windows, on your own computer. An image you drag out is written to a temporary folder as a PNG first, and removed from there after a day. Programs that use the mouse themselves keep their clicks: hold Shift to reach the image instead.",
+    steps: [
+      "Show an image in a pane with a program that draws kitty graphics or Sixel.",
+      "Click it to enlarge it, and use the mouse wheel to zoom. Esc closes it.",
+      "Right-click it to copy it, copy the text in it, or save it.",
+      "Drag it into a folder, a chat or an editor to drop it there as a PNG file.",
+    ],
+    settings: [
+      { key: "image.clickToEnlarge", def: "true", note: "Click an image to enlarge it." },
+      { key: "image.contextMenu", def: "true", note: "Right-click an image for its menu." },
+      { key: "image.dragOut", def: "true", note: "Drag an image to another window." },
+    ],
+    media: [
+      { base: "image-actions-enlarged", caption: "A chart opened over the window, with its size and what you can do with it underneath." },
+      { base: "image-actions-menu", caption: "The menu of an image in the pane." },
+    ],
+    notes: [
+      "Copying text needs a Windows language pack with text recognition.",
+      "While text is selected, or with Ctrl or Alt held, a click goes to the terminal as before.",
+    ],
+    upstream:
+      "Windows Terminal draws Sixel images but has no actions for them, and no request for any was found.",
+  },
+
+  "long-scrollback": {
+    problem:
+      "Windows Terminal kept at most 32,767 lines, whatever the setting said. One long build or a day of logs is more than that, and the start of it was gone.",
+    how:
+      "The higher limit is Windows Terminal's own work, taken before it reached a release. Memory is only used for lines that were written, and <code>cls</code> gives it back. Mullion adds what a history that long needs. There are only about 65,000 numbers for links, and they used to be given out again while old links still had them, so an old link could open the wrong address. Now a number in use is skipped, and when there are too many links the oldest turn into plain text. Cleaning up after links that scrolled away, and finding the marks for the scroll bar, no longer read the whole history each time.",
+    steps: [
+      "Open Settings, choose a profile, and go to Advanced.",
+      "Set <code>History size</code>, for example to 1000000, and open a new tab with that profile.",
+      "Print something long, such as <code>1..200000</code> in PowerShell, and scroll to the top.",
+    ],
+    settings: [
+      { key: "historySize", def: "16384", note: "Set per profile. Every 100,000 lines take about 70 MB once they are filled, in a pane 120 columns wide." },
+    ],
+    media: [
+      { base: "long-scrollback", caption: "History size, in a profile's Advanced settings. The question mark beside it says how much memory a long history takes." },
+    ],
+    notes: [
+      "A pane that is already open keeps the history size it started with.",
+      "With a million lines, resizing the window or searching can pause the pane for up to a second.",
+      "Restoring a session brings back the last 32,767 lines of each pane, because a pane has to wait while its text is saved.",
+    ],
+    upstream:
+      "Infinite scrollback was asked for in #1410 in 2019. Pull request #18290, merged in November 2026, raised the limit to about a billion lines, and #20889 made <code>cls</code> give memory back.",
+  },
+
+  "program-status": {
+    problem:
+      "With several agents or long jobs in tabs, the only way to know which one had stopped to ask you something was to click through them.",
+    how:
+      "Programs report their state with a short terminal sequence, the Program Status Protocol (OSC 7501). Mullion says it understands it, reads the reports and draws the state on the tab. It never guesses from silence: a program that reports nothing gets no mark. When a tab has several panes, it shows the one that needs you most.",
+    steps: [
+      "Run a program that reports its state, such as Claude Code, and switch to another tab.",
+      "Watch its tab: a ring while it works, a question mark when it needs you.",
+      "Hover the tab to read what it is waiting for.",
+    ],
+    settings: [
+      { key: "showProgramStatus", def: "true", note: "Set per profile. When it is off, programs are told that Mullion doesn't support status reports." },
+    ],
+    media: [
+      { base: "program-status", caption: "Four programs in the background: one working, one waiting for an answer, one done, one that failed." },
+      { base: "program-status-setting", caption: "The switch is on a profile's Terminal Emulation page." },
+    ],
+    notes: [
+      "The mark of a finished program goes away once you have looked at its pane.",
+      "The number on the notification area icon needs that icon to be shown. Clicking the icon goes to a pane that is waiting.",
+      "While the taskbar button shows a number, the number takes the place of the tab icon that <code>showTabIconOnTaskbar</code> puts there.",
+    ],
+    upstream:
+      "Windows Terminal shows progress that a program reports, but not whether it is waiting for you. No request for this was found.",
+  },
+
+  "command-finished": {
+    problem:
+      "A build or a test run takes minutes, so you look at something else, and then find out much later that it had failed long ago.",
+    how:
+      "Shells can mark where a command starts and ends (shell integration, OSC 133). Mullion times the commands between those marks and tells you when one that ran long enough is over. The PowerShell prompt from Microsoft's shell integration guide marks only the prompt and the end, so there the time counts from when you press Enter.",
+    steps: [
+      "Set up shell integration for your shell, if it isn't already.",
+      "Open Settings, choose a profile, and go to Advanced.",
+      "Set <code>When a command finishes</code> to <em>Tell me unless I am looking at the pane</em>.",
+      "Run something that takes longer than ten seconds and switch to another tab.",
+    ],
+    settings: [
+      { key: "notifyOnCommandFinish", def: "never", note: "Set per profile: <code>never</code>, <code>unfocused</code> or <code>always</code>." },
+      { key: "notifyOnCommandFinishAfter", def: "10", note: "Shorter commands, in seconds, stay quiet." },
+      { key: "notifyOnCommandFinishAction", def: "all", note: "How to tell you: the bell on the tab, the taskbar, a desktop notification, or any mix." },
+    ],
+    media: [
+      { base: "command-finished", caption: "The bell on the Build tab: its command ended while another tab was in front." },
+      { base: "command-finished-setting", caption: "The setting on a profile's Advanced page. Open it to choose the seconds and how you are told." },
+    ],
+    notes: [
+      "Without shell integration nothing happens, because Mullion can't tell where a command ends.",
+      "Clicking the desktop notification goes to the pane.",
+    ],
+    upstream:
+      "Asked for in #6372 in 2020, still open. No pull request for it was found.",
   },
 
   "link-labels": {

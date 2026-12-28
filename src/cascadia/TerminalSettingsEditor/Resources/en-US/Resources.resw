@@ -2118,7 +2118,7 @@
     <comment>Name for a control to determine how many lines of text can be saved in a session. In terminals, the "history" is the output generated within your session.</comment>
   </data>
   <data name="Profile_HistorySize.Description" xml:space="preserve">
-    <value>The number of lines above the ones displayed in the window you can scroll back to.</value>
+    <value>The number of lines above the ones displayed in the window you can scroll back to. Every 100,000 lines take about 70 MB of memory once they are filled, in a pane 120 columns wide. Restoring a session brings back the last 32,767.</value>
     <comment>A description for what the "history size" setting does. Presented near "Profile_HistorySize".</comment>
   </data>
   <data name="Profile_Icon.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -4033,6 +4033,34 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Interaction_Section_WindowLayout.Text" xml:space="preserve">
     <value>Window and layout behavior</value>
     <comment>Title of a section that groups settings related to window sizing, arrangement, and grouping.</comment>
+  </data>
+  <data name="Interaction_Section_Images.Header" xml:space="preserve">
+    <value>Images</value>
+    <comment>Title of a section that groups settings for images shown in the terminal.</comment>
+  </data>
+  <data name="Interaction_Section_Images.Description" xml:space="preserve">
+    <value>What the mouse does with an image in the terminal. While a program handles the mouse, hold Shift.</value>
+    <comment>Description of the section of settings for images shown in the terminal. "Shift" is the key.</comment>
+  </data>
+  <data name="Globals_ImageClickToEnlarge.Header" xml:space="preserve">
+    <value>Click an image to enlarge it</value>
+    <comment>Header for a control to toggle whether clicking an image shows it enlarged.</comment>
+  </data>
+  <data name="Globals_ImageContextMenu.Header" xml:space="preserve">
+    <value>Right-click an image for its menu</value>
+    <comment>Header for a control to toggle whether right-clicking an image opens a menu for it.</comment>
+  </data>
+  <data name="Globals_ImageContextMenu.Description" xml:space="preserve">
+    <value>Copy the image, copy the text in it, or save it. When off, right-click pastes as usual.</value>
+    <comment>A description for what the "right-click an image for its menu" setting does. Presented near "Globals_ImageContextMenu.Header".</comment>
+  </data>
+  <data name="Globals_ImageDragOut.Header" xml:space="preserve">
+    <value>Drag an image to another window</value>
+    <comment>Header for a control to toggle whether an image can be dragged out of the terminal.</comment>
+  </data>
+  <data name="Globals_ImageDragOut.Description" xml:space="preserve">
+    <value>It is dropped as a PNG file. When off, dragging selects text.</value>
+    <comment>A description for what the "drag an image to another window" setting does. Presented near "Globals_ImageDragOut.Header".</comment>
   </data>
   <data name="Interaction_Section_MouseScrolling.Header" xml:space="preserve">
     <value>Mouse and scrolling</value>

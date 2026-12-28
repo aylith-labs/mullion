@@ -279,6 +279,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Mark that this pointer event actually started within our bounds.
         // We'll need this later, for PointerMoved events.
         _pointerPressedInBounds = true;
+        _imagePress.reset();
 
         // GH#9396: we prioritize hyper-link over VT mouse events
         ::Microsoft::Terminal::Core::HyperlinkSource hyperlinkSource{};
@@ -346,6 +347,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // MAX_CLICK_COUNT and add another if-statement
             const auto multiClickMapper = clickCount > MAX_CLICK_COUNT ? ((clickCount + MAX_CLICK_COUNT - 1) % MAX_CLICK_COUNT) + 1 : clickCount;
 
+            if (clickCount == 1 && hyperlink.empty())
+            {
+                if (auto image = _imageToPress(terminalPosition, modifiers))
+                {
+                    _imagePress = ImagePress{ std::move(image), pixelPosition };
+                    // Shift is only held here to take the mouse from a program,
+                    // not to select.
+                    if (shiftEnabled || _core->Settings().ImageDragOut())
+                    {
+                        _singleClickTouchdownPos = std::nullopt;
+                        return;
+                    }
+                }
+            }
+
             // Capture the position of the first click when no selection is active
             if (multiClickMapper == 1)
             {
@@ -386,6 +402,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         else if (WI_IsFlagSet(buttonState, MouseButtonState::IsRightButtonDown))
         {
+            // With text selected, a right-click is about the selection.
+            if (_core->Settings().ImageContextMenu() && !_core->HasSelection())
+            {
+                if (const auto image = _core->GetImage(terminalPosition.to_core_point()))
+                {
+                    ImageGestureMade.raise(ImageGesture::Menu, image, pixelPosition);
+                    return;
+                }
+            }
+
             if (_core->Settings().RightClickContextMenu())
             {
                 // Let the core know we're about to open a menu here. It has
@@ -416,6 +442,36 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    // Method Description:
+    // - Finds the image a left button press is meant for.
+    // Return Value:
+    // - The image, or null if the press isn't about one: with text selected it
+    //   clears the selection, and with a modifier held it selects. Shift is
+    //   fine while a program handles the mouse, because that's how to get past it.
+    std::shared_ptr<const GraphicsImage> ControlInteractivity::_imageToPress(const til::point terminalPosition, const ::Microsoft::Terminal::Core::ControlKeyStates modifiers) const
+    {
+        const auto& settings = _core->Settings();
+        if ((!settings.ImageClickToEnlarge() && !settings.ImageDragOut()) ||
+            modifiers.IsAltPressed() ||
+            modifiers.IsCtrlPressed() ||
+            (modifiers.IsShiftPressed() && !_core->IsVtMouseModeEnabled()) ||
+            _core->HasSelection())
+        {
+            return nullptr;
+        }
+        return _core->GetImage(terminalPosition.to_core_point());
+    }
+
+    // Method Description:
+    // - Tells a drag from a click, with the same quarter of a cell that starts a selection.
+    bool ControlInteractivity::_movedFromPress(const Core::Point pressed, const Core::Point now) const
+    {
+        const auto dx = now.X - pressed.X;
+        const auto dy = now.Y - pressed.Y;
+        const auto w = _core->FontSizeInDips().Width;
+        return dx * dx + dy * dy >= w * w / 16; // (w / 4)^2
+    }
+
     void ControlInteractivity::TouchPressed(const Core::Point contactPoint)
     {
         _touchAnchor = contactPoint;
@@ -430,6 +486,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
         // Returning true from this function indicates that the caller should do no further processing of this movement.
         bool handledCompletely = false;
+
+        if (_imagePress && WI_IsFlagSet(buttonState, MouseButtonState::IsLeftButtonDown))
+        {
+            const auto moved = _movedFromPress(_imagePress->position, pixelPosition);
+            if (_core->Settings().ImageDragOut())
+            {
+                if (moved)
+                {
+                    const auto press = std::exchange(_imagePress, std::nullopt);
+                    // Windows takes the pointer from here. What it does until
+                    // the image is dropped isn't ours.
+                    _pointerPressedInBounds = false;
+                    ImageGestureMade.raise(ImageGesture::Drag, press->image, press->position);
+                }
+                return true;
+            }
+            if (moved)
+            {
+                _imagePress.reset();
+            }
+        }
 
         // Short-circuit isReadOnly check to avoid warning dialog
         if (_focused && !_core->IsInReadOnlyMode() && _canSendVTMouseInput(modifiers))
@@ -563,6 +640,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _pointerPressedInBounds = false;
 
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
+
+        if (const auto press = std::exchange(_imagePress, std::nullopt); press && pointerUpdateKind == WM_LBUTTONUP)
+        {
+            _singleClickTouchdownPos = std::nullopt;
+            _tryStopAutoScroll(pointerId);
+            if (_core->Settings().ImageClickToEnlarge() && !_movedFromPress(press->position, pixelPosition))
+            {
+                ImageGestureMade.raise(ImageGesture::Enlarge, press->image, press->position);
+            }
+            return;
+        }
 
         // A plain click on a link opens it, but only if this was a click rather than
         // the start of a selection: no drag, the release is still over the same link,

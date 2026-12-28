@@ -22,6 +22,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 {
     struct ControlCore;
     struct ControlInteractivity;
+    enum class ImageGesture;
     struct TermControl;
     struct TermControlAutomationPeer;
 
@@ -618,6 +619,35 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _pasteTextWithBroadcast(const winrt::hstring& text);
 
+        // Images in the terminal: TermControl.Images.cpp
+        std::shared_ptr<const GraphicsImage> _activeImage;
+        Windows::UI::Input::PointerPoint _lastPointerPoint{ nullptr };
+        Windows::UI::Xaml::XamlRoot::Changed_revoker _imageViewerRootChanged;
+        void _imageGestureHandler(ImageGesture gesture, const std::shared_ptr<const GraphicsImage>& image, const Core::Point position);
+        void _openImageViewer();
+        void _closeImageViewer();
+        bool _imageViewerIsOpen();
+        void _layoutImageViewer();
+        void _fitImageViewer();
+        void _reportImageResult(const winrt::hstring& message, bool failed);
+        safe_void_coroutine _startImageDrag();
+        safe_void_coroutine _copyImage();
+        safe_void_coroutine _copyImageText();
+        safe_void_coroutine _saveImage();
+        safe_void_coroutine _ImageDragStarting(const Windows::UI::Xaml::UIElement& sender, const Windows::UI::Xaml::DragStartingEventArgs args);
+        void _ImageEnlargeClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _ImageCopyClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _ImageCopyTextClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _ImageSaveClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _ImageViewerCloseClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _ImageViewerClosed(const IInspectable& sender, const IInspectable& args);
+        void _ImageViewerKeyDown(const IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& args);
+        void _ImageViewerTapped(const IInspectable& sender, const Windows::UI::Xaml::Input::TappedRoutedEventArgs& args);
+        void _ImageViewerBarTapped(const IInspectable& sender, const Windows::UI::Xaml::Input::TappedRoutedEventArgs& args);
+        void _ImageViewerDoubleTapped(const IInspectable& sender, const Windows::UI::Xaml::Input::DoubleTappedRoutedEventArgs& args);
+        void _ImageViewerSizeChanged(const IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& args);
+        void _ImageViewerWheel(const IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+
         void _contextMenuHandler(IInspectable sender, Control::ContextMenuRequestedEventArgs args);
         void _showContextMenuAt(const winrt::Windows::Foundation::Point& controlRelativePos);
 
@@ -670,6 +700,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker interactivityScrollPositionChanged;
             til::event_revoker PasteFromClipboard;
             til::event_revoker ContextMenuRequested;
+            til::event_revoker ImageGestureMade;
         } _revokers{};
     };
 }

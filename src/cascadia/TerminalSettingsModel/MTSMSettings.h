@@ -61,6 +61,9 @@ Author(s):
     X(bool, CopyOnSelect, "copyOnSelect", false)                                                                                                                                                      \
     X(bool, FocusFollowMouse, "focusFollowMouse", false)                                                                                                                                              \
     X(bool, ScrollToZoom, "experimental.scrollToZoom", false)                                                                                                                                         \
+    X(bool, ImageClickToEnlarge, "image.clickToEnlarge", true)                                                                                                                                        \
+    X(bool, ImageContextMenu, "image.contextMenu", true)                                                                                                                                              \
+    X(bool, ImageDragOut, "image.dragOut", true)                                                                                                                                                      \
     X(bool, HyperlinkClickable, "hyperlink.clickable", true)                                                                                                                                          \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkClickableKinds, "hyperlink.clickableKinds", MakeDefaultClickableKinds())                                             \
     X(Model::HyperlinkClickModifier, HyperlinkPrimaryClickModifier, "hyperlink.primaryClickModifier", Model::HyperlinkClickModifier::None)                                                            \

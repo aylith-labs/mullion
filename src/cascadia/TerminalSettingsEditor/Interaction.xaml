@@ -219,6 +219,35 @@
             </local:SettingsExpander.Items>
         </local:SettingsExpander>
 
+        <!--  Section: Images in the terminal  -->
+        <local:SettingsExpander x:Uid="Interaction_Section_Images"
+                                IsExpanded="True"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE8B9;" />
+            </local:SettingsExpander.HeaderIcon>
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="ImageClickToEnlarge"
+                                    x:Uid="Globals_ImageClickToEnlarge"
+                                    IsForkFeature="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.ImageClickToEnlarge, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="ImageContextMenu"
+                                    x:Uid="Globals_ImageContextMenu"
+                                    IsForkFeature="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.ImageContextMenu, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="ImageDragOut"
+                                    x:Uid="Globals_ImageDragOut"
+                                    IsForkFeature="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.ImageDragOut, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
 
         <!--
             Confirm Close On, plus the fork's tab threshold it gates. A master setting
