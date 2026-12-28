@@ -13,6 +13,7 @@
 #include <til/u8u16convert.h>
 #include <wil/token_helpers.h>
 #include <winrt/TerminalApp.h>
+#include <winrt/Windows.ApplicationModel.Activation.h>
 #include <winrt/Windows.Data.Json.h>
 #include <sddl.h>
 #include <propkey.h>
@@ -120,7 +121,27 @@ struct Handoff
     wil::zwstring_view env;
     wil::zwstring_view cwd;
     uint32_t show;
+    // Windows started this process because "Launch at login" is on.
+    bool signIn;
 };
+
+// Whether Windows started this process at sign-in, through the package's
+// startupTask, rather than anyone asking for a window.
+static bool launchedAtSignIn() noexcept
+try
+{
+    if (!IsPackaged())
+    {
+        return false;
+    }
+    const auto args = winrt::Windows::ApplicationModel::AppInstance::GetActivatedEventArgs();
+    return args && args.Kind() == winrt::Windows::ApplicationModel::Activation::ActivationKind::StartupTask;
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
+}
 
 // Serializes all relevant parameters to a byte blob for a WM_COPYDATA message.
 // This allows us to hand off an invocation to an existing instance of the Terminal.
@@ -136,6 +157,8 @@ static std::vector<uint8_t> serializeHandoffPayload(int nCmdShow)
     serializeString(out, env);
     serializeString(out, cwd);
     serializeUint32(out, static_cast<uint32_t>(nCmdShow));
+    // Last, so that an older instance on the receiving end just doesn't read it.
+    serializeUint32(out, launchedAtSignIn() ? 1 : 0);
     return out;
 }
 
@@ -148,6 +171,13 @@ static Handoff deserializeHandoffPayload(const uint8_t* beg, const uint8_t* end)
     it = deserializeString(it, end, result.env);
     it = deserializeString(it, end, result.cwd);
     it = deserializeUint32(it, end, result.show);
+    // An older instance doesn't send this one.
+    if (it != end)
+    {
+        uint32_t signIn{};
+        it = deserializeUint32(it, end, signIn);
+        result.signIn = signIn != 0;
+    }
     return result;
 }
 
@@ -1831,6 +1861,14 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             if (const auto cds = reinterpret_cast<COPYDATASTRUCT*>(lParam); cds->dwData == TERMINAL_HANDOFF_MAGIC)
             {
                 const auto handoff = deserializeHandoffPayload(static_cast<const uint8_t*>(cds->lpData), static_cast<const uint8_t*>(cds->lpData) + cds->cbData);
+                // "Launch at login" is there so that the Terminal is up after
+                // signing in. Windows can take ten minutes to get to it, and by
+                // then the user may well have opened it themselves; one more
+                // window with the default profile is nothing anyone asked for.
+                if (handoff.signIn && !_windows.empty())
+                {
+                    return 0;
+                }
                 const auto argv = commandlineToArgArray(handoff.args.c_str());
                 // When a toast notification is clicked, Windows launches a new
                 // wt.exe with "--from-toast". That instance hands off here via
