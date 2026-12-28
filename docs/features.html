@@ -7,8 +7,8 @@
 <meta name="description" content="Every feature this Windows Terminal fork has that upstream doesn't, with dates, size, and links to the commits." />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='2' y='3' width='22' height='20' rx='4' fill='%23005fb8'/%3E%3Crect x='12' y='3' width='2' height='20' fill='%23fff'/%3E%3Crect x='2' y='8' width='22' height='1.6' fill='%23fff'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="site.css?v=2026-11-04a" />
-<script src="site.js?v=2026-10-25c"></script>
+<link rel="stylesheet" href="site.css?v=2026-12-28a" />
+<script src="site.js?v=2026-12-28a"></script>
 <script defer src="https://analytics.aylith.com/script.js" data-website-id="ff54ad51-b1c8-4a4c-a2dd-b6d77c4eb13d" data-domains="mullion.aylith.com"></script>
 </head>
 <body>
@@ -72,7 +72,10 @@
   </div>
 
   <div class="container" id="results" tabindex="-1">
-    <p class="result-count" id="result-count" aria-live="polite"></p>
+    <div class="result-line">
+      <p class="result-count" id="result-count" aria-live="polite"></p>
+      <a href="compare/windows-terminal.html">Compare with Windows Terminal</a>
+    </div>
     <div class="feature-grid" id="view-cards"></div>
     <div class="feature-grid preview" id="view-preview" hidden></div>
     <div class="table-scroll scroll-y" id="view-table" hidden>
@@ -93,6 +96,8 @@
     <span>Mullion, a fork of <a href="https://github.com/microsoft/terminal">microsoft/terminal</a>. MIT licensed.</span>
     <nav aria-label="Footer">
       <a href="index.html">Home</a>
+      <a href="about.html">About</a>
+      <a href="compare/windows-terminal.html">Compare</a>
       <a href="features.html" aria-current="page">Features</a>
       <a href="docs/">Docs</a>
       <a href="upstream.html">Upstream issues</a>
@@ -104,8 +109,8 @@
 </footer>
 
 <script src="table.js?v=2026-10-25c"></script>
-<script src="features.js?v=2026-10-25c"></script>
-<script src="feature-details.js?v=2026-10-25c"></script>
+<script src="features.js?v=2026-12-28a"></script>
+<script src="feature-details.js?v=2026-12-28a"></script>
 <script>
 (function () {
   var REPO = "https://github.com/aylith-labs/mullion/commit/";
@@ -135,7 +140,7 @@
     { key: "title", label: "Feature", cmp: byTitle,
       cell: function (f) {
         return '<td class="title-cell"><a class="has-desc" href="' + docHref(f) + '">' + esc(f.title) + "</a>" +
-          (f.standout ? " " + badge(f) : "") + '<div class="desc">' + f.desc + "</div></td>";
+          (f.standout ? " " + badge(f) : "") + " " + Mullion.nextTag(f) + '<div class="desc">' + f.desc + "</div></td>";
       } },
     { key: "kind", label: "Type", cmp: function (a, b) { return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind); },
       cell: function (f) { return '<td class="nowrap">' + kindTag(f) + "</td>"; } },
@@ -222,7 +227,7 @@
   }
 
   function metaRow(f) {
-    return '<div class="meta-row"><span>Added ' + Mullion.timeTag(f.dateAdded) + "</span>" + stats(f) + "</div>";
+    return '<div class="meta-row"><span>Added ' + Mullion.timeTag(f.dateAdded) + "</span>" + Mullion.nextTag(f) + stats(f) + "</div>";
   }
 
   function badge(f) { return f.standout ? Mullion.standoutTag() : ""; }
@@ -234,6 +239,7 @@
     if (!d || !d.media) { return null; }
     for (var i = 0; i < d.media.length; i++) {
       var m = d.media[i];
+      if (m.pending === true) { continue; }
       if (m.kind === "compare" && m.after) { return m.after; }
       if (m.kind !== "video" && m.base && !/badge/.test(m.base)) { return m.base; }
     }

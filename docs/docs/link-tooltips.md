@@ -123,6 +123,9 @@ instant.
 Local files get previews without any integration: Markdown renders with **Formatted / Raw**
 buttons, source files get syntax colouring, and images show a thumbnail.
 
+Paths on other computers aren't opened or previewed from printed text, and Markdown previews load no
+pictures from the web.
+
 ## Everything has an off switch
 
 Nothing here is required. Turn *Make links clickable* off and you keep the tooltips; turn

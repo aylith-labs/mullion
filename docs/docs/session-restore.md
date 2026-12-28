@@ -69,7 +69,6 @@ is how you turn a whole category on and still leave one program out.
 immediately and then say so, or ask first. It only applies when something is actually
 eligible to be resumed, so with nothing to resume you are never prompted.
 
-
 ## Keeping programs running
 
 Turn on **Keep running when the window is closed** for a profile, and its programs do not end with
@@ -96,6 +95,41 @@ starts, this is the way to get back to them.
 
 A small program, `mullion-keeper.exe`, holds on to them. It starts when it is needed, uses no
 processor time while the programs are quiet, and ends with the last one.
+
+## Let your agent set this up
+
+Paste this prompt into a coding agent that runs in the Terminal. It checks that the agent's
+conversation can come back after a restart and, for Claude Code, turns on thumbnails of the
+pictures it reads. It asks before it changes anything.
+
+````markdown
+## Set up my coding agent in Mullion
+
+I run a coding agent in Mullion, a Windows terminal. Set up these two things. Step 3 is only
+for Claude Code.
+
+1. Find Mullion's `settings.json`. In the portable version it is `settings\settings.json`,
+   in the folder that holds `mullion.exe`. If you find more than one, ask me which.
+2. So that my agent's conversation can come back after a restart, check that
+   `firstWindowPreference` is `persistedLayout` or `persistedLayoutAndContent`. If it is
+   neither, use `persistedLayoutAndContent`. Check that `resumeAgents` is not `false`.
+3. Only if I use Claude Code: to show thumbnails of the pictures it reads, add the lines
+   below to the profile it runs in. `WT_PROFILE_ID` holds that profile's `guid`. If you
+   cannot tell which profile it is, ask me. For any other agent, skip this step.
+
+```json
+"environment": {
+  "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1",
+  "CLAUDE_CODE_IMAGE_THUMBNAILS": "1"
+}
+```
+
+4. Show me every change and wait for my yes. Keep everything that is already there.
+5. Copy `settings.json` to `settings.json.bak` beside it, then make the changes. Check that
+   the file is still valid.
+6. Tell me to open a new tab and start my agent there. Do not close or restart Mullion: this
+   session may be running in it.
+````
 
 ## Saving pane contents
 
