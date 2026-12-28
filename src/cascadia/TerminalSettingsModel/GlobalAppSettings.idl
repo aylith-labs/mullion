@@ -195,6 +195,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, EnableColorSelection);
         INHERITABLE_SETTING(Int32, CiPollIntervalMinutes);
         INHERITABLE_SETTING(AgentIconStyle, AgentIcons);
+        INHERITABLE_SETTING(IVector<String>, MoreAgents);
         INHERITABLE_SETTING(WorkingIndicatorStyle, WorkingIndicator);
         INHERITABLE_SETTING(WorkingAnimation, WorkingAnimation);
         INHERITABLE_SETTING(Boolean, ResumeAgents);

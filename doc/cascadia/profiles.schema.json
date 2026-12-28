@@ -2766,6 +2766,14 @@
           ],
           "type": "string"
         },
+        "moreAgents": {
+          "default": [],
+          "description": "Programs that also get the icon of an agent on their tab. An icon can follow after an equals sign, an emoji or the path of an image: \"my-agent=🤖\". The name of an agent that is already known gives it another icon.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "workingIndicator": {
           "default": "animated",
           "description": "How a tab shows that its program is working. \"animated\" shows the animation chosen with workingAnimation, and \"static\" a mark that does not move. When animations are turned off, the mark never moves.",

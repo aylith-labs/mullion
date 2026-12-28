@@ -28,6 +28,7 @@ namespace Microsoft.Terminal.Settings.Editor
         // A few agents, to show what the choice looks like
         IObservableVector<AgentEntry> Samples { get; };
         Boolean ShowsAgentIcons { get; };
+        String MoreAgents;
 
         IInspectable CurrentWorkingIndicator;
         IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> WorkingIndicatorList { get; };

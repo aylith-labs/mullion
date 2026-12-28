@@ -1853,6 +1853,18 @@
     <value>A tab shows the icon of the agent that runs in it, instead of the icon of its profile.</value>
     <comment>Additional text presented near "Agents_AgentIcons.Header".</comment>
   </data>
+  <data name="Agents_MoreAgents.Header" xml:space="preserve">
+    <value>Other agents</value>
+    <comment>Header for a control to name programs that also get the icon of an agent on their tab.</comment>
+  </data>
+  <data name="Agents_MoreAgents.Description" xml:space="preserve">
+    <value>Programs that also get an agent's icon, separated by commas. To choose the icon, add an emoji or the path of an image after an equals sign.</value>
+    <comment>Additional text presented near "Agents_MoreAgents.Header".</comment>
+  </data>
+  <data name="Agents_MoreAgentsBox.PlaceholderText" xml:space="preserve">
+    <value>my-agent, other=🤖</value>
+    <comment>An example of what can be typed. "my-agent" and "other" are names of programs, and the emoji is the icon of the second one.</comment>
+  </data>
   <data name="Agents_AgentIconsColor.Content" xml:space="preserve">
     <value>Brand colors</value>
     <comment>An option for "Agent icons": in the colors of the maker of the agent.</comment>

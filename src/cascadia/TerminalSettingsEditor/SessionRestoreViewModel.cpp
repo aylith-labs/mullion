@@ -109,47 +109,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return ContentEnabled() && _Settings.GlobalSettings().PersistBufferPeriodically();
     }
 
-    static winrt::hstring _joinPrograms(const Windows::Foundation::Collections::IVector<winrt::hstring>& list)
-    {
-        if (!list)
-        {
-            return {};
-        }
-        std::wstring joined;
-        for (const auto& entry : list)
-        {
-            if (!joined.empty())
-            {
-                joined.append(L", ");
-            }
-            joined.append(entry);
-        }
-        return winrt::hstring{ joined };
-    }
-
-    static Windows::Foundation::Collections::IVector<winrt::hstring> _splitPrograms(std::wstring_view text)
-    {
-        std::vector<winrt::hstring> entries;
-        for (const auto& part : til::split_iterator{ text, L',' })
-        {
-            const auto trimmed = til::trim(part, L' ');
-            if (!trimmed.empty())
-            {
-                entries.emplace_back(trimmed);
-            }
-        }
-        // An empty list is stored as nothing at all, so the key drops out of
-        // settings.json instead of persisting as a confusing empty array.
-        if (entries.empty())
-        {
-            return nullptr;
-        }
-        return winrt::single_threaded_vector<winrt::hstring>(std::move(entries));
-    }
-
     winrt::hstring SessionRestoreViewModel::ResumeExtraProgramsText()
     {
-        return _joinPrograms(_Settings.GlobalSettings().ResumeExtraPrograms());
+        return JoinList(_Settings.GlobalSettings().ResumeExtraPrograms());
     }
 
     void SessionRestoreViewModel::ResumeExtraProgramsText(const winrt::hstring& value)
@@ -158,13 +120,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
-        _Settings.GlobalSettings().ResumeExtraPrograms(_splitPrograms(value));
+        _Settings.GlobalSettings().ResumeExtraPrograms(SplitList(value));
         _NotifyChanges(L"ResumeExtraProgramsText", L"AnyResumeEnabled", L"ResumeNotificationEnabled");
     }
 
     winrt::hstring SessionRestoreViewModel::ResumeExcludedProgramsText()
     {
-        return _joinPrograms(_Settings.GlobalSettings().ResumeExcludedPrograms());
+        return JoinList(_Settings.GlobalSettings().ResumeExcludedPrograms());
     }
 
     void SessionRestoreViewModel::ResumeExcludedProgramsText(const winrt::hstring& value)
@@ -173,7 +135,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
-        _Settings.GlobalSettings().ResumeExcludedPrograms(_splitPrograms(value));
+        _Settings.GlobalSettings().ResumeExcludedPrograms(SplitList(value));
         _NotifyChanges(L"ResumeExcludedProgramsText");
     }
 

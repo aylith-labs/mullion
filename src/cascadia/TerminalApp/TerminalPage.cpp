@@ -4441,7 +4441,7 @@ namespace winrt::TerminalApp::implementation
             return {};
         }
 
-        const auto& source{ tab->IconPath() };
+        const winrt::hstring source{ ::Mullion::Agents::PlainIcon(tab->IconPath()) };
         if (source == _taskbarIconSource)
         {
             return _taskbarIconPath;

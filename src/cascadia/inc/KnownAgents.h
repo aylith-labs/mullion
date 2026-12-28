@@ -97,6 +97,52 @@ namespace Mullion::Agents
         return IsIcon(icon) ? Find(icon.substr(IconScheme.size())) : nullptr;
     }
 
+    // An agent from the setting moreAgents: "my-agent" or "my-agent=🤖".
+    struct OwnAgent
+    {
+        std::wstring_view Name;
+        std::wstring_view Icon; // An emoji or a path. A robot when there is none.
+    };
+
+    constexpr OwnAgent ParseOwn(const std::wstring_view text) noexcept
+    {
+        constexpr auto trim = [](std::wstring_view part) {
+            while (part.starts_with(L' '))
+            {
+                part.remove_prefix(1);
+            }
+            while (part.ends_with(L' '))
+            {
+                part.remove_suffix(1);
+            }
+            return part;
+        };
+        const auto equals = text.find(L'=');
+        OwnAgent own{ trim(text.substr(0, equals)), equals == std::wstring_view::npos ? std::wstring_view{} : trim(text.substr(equals + 1)) };
+        if (own.Icon.empty())
+        {
+            own.Icon = L"\xE99A";
+        }
+        return own;
+    }
+
+    // "agent:=🤖" is an icon like any other, but on a tab it is treated as that of an agent.
+    inline constexpr std::wstring_view OwnIconScheme{ L"agent:=" };
+
+    inline std::wstring IconOf(const OwnAgent& agent)
+    {
+        std::wstring icon{ OwnIconScheme };
+        icon += agent.Icon;
+        return icon;
+    }
+
+    // Return Value:
+    // - the icon itself for one of those, and any other icon as it is
+    constexpr std::wstring_view PlainIcon(const std::wstring_view icon) noexcept
+    {
+        return icon.starts_with(OwnIconScheme) ? icon.substr(OwnIconScheme.size()) : icon;
+    }
+
     inline std::wstring IconOf(const Agent& agent)
     {
         std::wstring icon{ IconScheme };
