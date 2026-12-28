@@ -207,6 +207,9 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(UInt32, PaneResizeStep);
         INHERITABLE_SETTING(Boolean, CloseWindowOnLastTab);
         INHERITABLE_SETTING(Boolean, ShowTabIndex);
+        INHERITABLE_SETTING(Boolean, TabPicture);
+        INHERITABLE_SETTING(Int32, TabPictureDelay);
+        INHERITABLE_SETTING(Int32, TabPictureWidth);
 
         // Overrides for theme.tab.iconStyle and theme.tab.showCloseButton.
         // Deliberately absent from defaults.json: HasTabIconStyle() is then

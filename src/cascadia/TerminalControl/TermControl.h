@@ -156,6 +156,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void RenderEngineSwapChainChanged(IInspectable sender, IInspectable args);
         void _AttachDxgiSwapChainToXaml(HANDLE swapChainHandle);
+        // The views CreatePicture handed out, to follow a new swap chain.
+        std::vector<winrt::weak_ref<Windows::UI::Xaml::Controls::SwapChainPanel>> _pictures;
         safe_void_coroutine _RendererEnteredErrorState(IInspectable sender, IInspectable args);
 
         void _RenderRetryButton_Click(const IInspectable& button, const IInspectable& args);
@@ -176,6 +178,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         Windows::UI::Xaml::Automation::Peers::AutomationPeer OnCreateAutomationPeer();
         const Windows::UI::Xaml::Thickness GetPadding();
+        Windows::UI::Xaml::FrameworkElement CreatePicture();
 
         static Windows::Foundation::Size GetProposedDimensions(const IControlSettings& settings,
                                                                const uint32_t dpi,

@@ -102,6 +102,13 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring ProgramStatusText() const { return _programStatusText; }
         // Takes the tooltip down while the tab's card is shown in its place.
         void SuppressToolTip(bool suppress);
+        // The tooltip's own words, for the card that replaces it.
+        winrt::hstring ToolTipTitle() { return _CreateToolTipTitle(); }
+        winrt::hstring KeyChordText() const { return _keyChord; }
+        // Whether there is a terminal among the panes the tab shows.
+        bool ShowsTerminal() const;
+        // A live view of the panes the tab shows, for the caller to size.
+        winrt::Windows::UI::Xaml::FrameworkElement CreatePicture() const;
         std::vector<uint32_t> GetMruPanes() const { return _mruPanes; }
 
         winrt::TerminalApp::TerminalTabStatus TabStatus()

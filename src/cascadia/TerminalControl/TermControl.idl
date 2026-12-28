@@ -148,6 +148,10 @@ namespace Microsoft.Terminal.Control
 
         void WindowVisibilityChanged(Boolean showOrHide);
 
+        // A second, live view of this terminal, for a preview elsewhere in the
+        // window. Null until the terminal has been laid out once.
+        Windows.UI.Xaml.FrameworkElement CreatePicture();
+
         void ScrollViewport(Int32 viewTop);
 
         void CreateSearchBoxControl();

@@ -58,9 +58,18 @@ Middle-clicking a tab closes it whichever one you choose, so *Never* removes the
 keep hitting by accident without removing your ability to close a tab. This also overrides
 the active theme.
 
+## Live picture on hover
+
+Rest the pointer on a tab and a picture of its panes appears, still running: a build scrolls,
+a progress bar moves. Click the picture to switch to the tab. The selected tab shows none,
+because you are looking at it.
+
+It works with the strip on any side. You can turn it off, and set how long it waits
+(`tabPictureDelay`, 400 ms) and how wide it is (`tabPictureWidth`, 500 pixels).
+
 ## Session card on hover
 
-A tab that runs an agent session can show a card about it when you hover the tab. It is part
+A tab that runs an agent session also shows a card about it when you hover the tab. It is part
 of the Stith integration: see [The session card on tabs](integrations.md#the-session-card-on-tabs).
 
 ## A note on themes

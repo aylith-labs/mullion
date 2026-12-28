@@ -3208,6 +3208,25 @@
           ],
           "type": "string"
         },
+        "tabPicture": {
+          "default": true,
+          "description": "When set to true, resting the pointer on a tab that is not selected shows a live picture of its panes.",
+          "type": "boolean"
+        },
+        "tabPictureDelay": {
+          "default": 400,
+          "description": "How long the pointer rests on a tab before its picture appears, in milliseconds.",
+          "maximum": 5000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tabPictureWidth": {
+          "default": 500,
+          "description": "How wide the picture of a hovered tab is, in pixels. It is smaller when the window has no room for it.",
+          "maximum": 1600,
+          "minimum": 200,
+          "type": "integer"
+        },
         "showTabIndex": {
           "default": false,
           "description": "When set to true, each tab shows its position in the row ahead of its title, numbered from 1. Only the first nine positions have default switchToTab key bindings; the number is shown for every tab regardless.",

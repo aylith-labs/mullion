@@ -54,6 +54,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, AlwaysShowTabs);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabsFullscreen);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabIndex);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPicture);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPictureDelay);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPictureWidth);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, CloseWindowOnLastTab);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, DockSize);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabsInTitlebar);

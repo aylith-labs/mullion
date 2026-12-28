@@ -1388,7 +1388,66 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::RenderEngineSwapChainChanged(IInspectable /*sender*/, IInspectable /*args*/)
     {
         // This event comes in on the UI thread
-        _AttachDxgiSwapChainToXaml(_core->SwapChainHandle());
+        const auto handle = _core->SwapChainHandle();
+        _AttachDxgiSwapChainToXaml(handle);
+
+        std::erase_if(_pictures, [&](const auto& weakPicture) {
+            const auto picture = weakPicture.get();
+            if (picture)
+            {
+                LOG_IF_FAILED(picture.as<ISwapChainPanelNative2>()->SetSwapChainHandle(handle));
+            }
+            return !picture;
+        });
+    }
+
+    // Method Description:
+    // - Makes a second view of this terminal: the text, on its background. It
+    //   shows the surface the renderer draws into anyway, so it is live and
+    //   makes the renderer do nothing extra.
+    // Return Value:
+    // - The view at the terminal's own size, for the caller to scale. Null for a
+    //   terminal that has not been laid out and so has nothing to show.
+    Windows::UI::Xaml::FrameworkElement TermControl::CreatePicture()
+    {
+        const auto handle = _core->SwapChainHandle();
+        const auto size = _core->PanelSize();
+        if (_IsClosing() || !handle || size.Width <= 0 || size.Height <= 0)
+        {
+            return nullptr;
+        }
+
+        Windows::UI::Xaml::Controls::SwapChainPanel surface;
+        surface.Width(size.Width);
+        surface.Height(size.Height);
+        surface.Margin(SwapChainPanel().Margin());
+        surface.HorizontalAlignment(HorizontalAlignment::Left);
+        surface.VerticalAlignment(VerticalAlignment::Top);
+        if (FAILED_LOG(surface.as<ISwapChainPanelNative2>()->SetSwapChainHandle(handle)))
+        {
+            return nullptr;
+        }
+
+        std::erase_if(_pictures, [](const auto& weakPicture) { return !weakPicture.get(); });
+        _pictures.emplace_back(surface);
+
+        // The swap chain itself is transparent wherever there is no text. What
+        // is behind a translucent terminal has no place in a picture of it.
+        const winrt::Windows::UI::Color background = _core->BackgroundColor().with_alpha(255);
+        Controls::Grid picture;
+        picture.Background(Media::SolidColorBrush{ background });
+        if (const auto source = BackgroundImage().Source())
+        {
+            Controls::Image image;
+            image.Source(source);
+            image.Stretch(BackgroundImage().Stretch());
+            image.Opacity(BackgroundImage().Opacity());
+            image.HorizontalAlignment(BackgroundImage().HorizontalAlignment());
+            image.VerticalAlignment(BackgroundImage().VerticalAlignment());
+            picture.Children().Append(image);
+        }
+        picture.Children().Append(surface);
+        return picture;
     }
 
     // Method Description:

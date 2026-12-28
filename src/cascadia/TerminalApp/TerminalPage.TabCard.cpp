@@ -1,14 +1,18 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 //
-// The card shown when the pointer rests on a tab that runs an agent session:
-// what a hovered stith:// link shows, for the session in the tab.
+// The card shown when the pointer rests on a tab. It has two parts, and either
+// one is reason enough to show it:
 //
-// Offered while the stith integration is on. A tab without a session, and every
-// tab while the integration is off, keeps its plain tooltip.
+// - A live picture of the tab's panes, for a tab that is not the selected one.
+//   It opens at once. The tabPicture settings turn it off, time it and size it.
+// - The agent session in the tab: what a hovered stith:// link shows. Offered
+//   while the stith integration is on, and added when the session is known.
 //
-// The card is a stack of parts in one frame, built by TabCard::Open. The session
-// itself is drawn by LinkPreviewPaneContent, the same view the link preview pane
+// A tab with neither keeps its plain tooltip.
+//
+// The card is a stack of parts in one frame, built by TabCard::BuildFrame. The
+// session is drawn by LinkPreviewPaneContent, the same view the link preview pane
 // uses, so a field or a tab added to the integration shows up here by itself.
 
 #include "pch.h"
@@ -24,6 +28,7 @@ using namespace winrt::Microsoft::Terminal::Settings::Model;
 
 namespace winrt
 {
+    namespace MUX = Microsoft::UI::Xaml;
     namespace WUX = Windows::UI::Xaml;
     namespace WUXC = Windows::UI::Xaml::Controls;
     namespace WUXI = Windows::UI::Xaml::Input;
@@ -37,6 +42,15 @@ namespace
     constexpr double PageHeight{ 620 };
     // The card's own rows around the page: status, title, buttons, padding.
     constexpr double PageChrome{ 170 };
+    constexpr double PictureGap{ 10 };
+    // The card's rows, from the top.
+    constexpr int32_t PictureRow{ 0 };
+    constexpr int32_t TitleRow{ 1 };
+    constexpr int32_t StatusRow{ 2 };
+    constexpr int32_t ChoicesRow{ 3 };
+    constexpr int32_t SessionRow{ 4 };
+    constexpr int32_t LocalRow{ 5 };
+    constexpr int32_t ButtonsRow{ 6 };
     // Not "Margin": inside the page that names a XAML property.
     constexpr double WindowGap{ 8 };
     // How long the answer for a WSL pane is good for. Asking again starts a wsl.exe.
@@ -112,6 +126,17 @@ namespace winrt::TerminalApp::implementation
             return view && view->PageOpen();
         }
 
+        static bool CanShowSessions(const TerminalPage& owner)
+        {
+            return owner._hyperlinkPreviewService->CanPreview(SessionUri(L"00000000-0000-4000-8000-000000000000"), winrt::hstring{ StithId });
+        }
+
+        // The selected tab is on screen already.
+        static bool CanShowPicture(const TerminalPage& owner, const winrt::com_ptr<Tab>& shown)
+        {
+            return owner._currentWindowSettings().TabPicture() && owner._GetFocusedTabImpl() != shown && shown->ShowsTerminal();
+        }
+
         void Enter(const winrt::com_ptr<Tab>& entered)
         {
             const auto strongPage = page.get();
@@ -131,13 +156,20 @@ namespace winrt::TerminalApp::implementation
             const auto wasOpen = popup.IsOpen();
             Close();
             overTab = true;
-            if (!strongPage->_hyperlinkPreviewService->CanPreview(SessionUri(L"00000000-0000-4000-8000-000000000000"), winrt::hstring{ StithId }))
+            const auto withPicture = CanShowPicture(*strongPage, entered);
+            if (!withPicture && !CanShowSessions(*strongPage))
             {
                 return;
             }
             tab = entered->get_weak();
-            const auto delay = std::max(400, strongPage->_currentWindowSettings().HyperlinkTooltipShowDelay());
-            showTimer.Interval(std::chrono::milliseconds{ wasOpen ? 100 : delay });
+            const auto windowSettings = strongPage->_currentWindowSettings();
+            const auto delay = withPicture ? std::clamp(windowSettings.TabPictureDelay(), 0, 5000) : std::max(400, windowSettings.HyperlinkTooltipShowDelay());
+            if (withPicture)
+            {
+                // The card is sure to come, so the tooltip need not flash first.
+                entered->SuppressToolTip(true);
+            }
+            showTimer.Interval(std::chrono::milliseconds{ wasOpen ? std::min(100, delay) : delay });
             showTimer.Start();
         }
 
@@ -171,6 +203,9 @@ namespace winrt::TerminalApp::implementation
             popup.IsOpen(false);
             popup.Child(nullptr);
             frame = nullptr;
+            layout = nullptr;
+            picture = nullptr;
+            titleText = nullptr;
             pageButton = nullptr;
             closeButton = nullptr;
             localText = nullptr;
@@ -185,6 +220,151 @@ namespace winrt::TerminalApp::implementation
                 old->SuppressToolTip(false);
             }
             tab = nullptr;
+        }
+
+        void PlaceInRow(const winrt::WUX::FrameworkElement& element, int32_t row)
+        {
+            winrt::WUXC::Grid::SetRow(element, row);
+            layout.Children().Append(element);
+        }
+
+        // The empty card, with what every card has. Does nothing when there is
+        // one already.
+        void BuildFrame(const winrt::MUX::Controls::TabViewItem& item)
+        {
+            if (frame)
+            {
+                return;
+            }
+
+            layout = winrt::WUXC::Grid{};
+            for (auto row = PictureRow; row <= ButtonsRow; ++row)
+            {
+                winrt::WUXC::RowDefinition definition;
+                definition.Height(row == SessionRow ? winrt::WUX::GridLength{ 1, winrt::WUX::GridUnitType::Star } : winrt::WUX::GridLengthHelper::Auto());
+                layout.RowDefinitions().Append(definition);
+            }
+
+            // What the program in the tab says about itself, which is newer than
+            // anything stith has heard.
+            statusText = winrt::WUXC::TextBlock{};
+            statusText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
+            statusText.Margin({ 12, 10, 12, 0 });
+            PlaceInRow(statusText, StatusRow);
+            UpdateStatus();
+
+            const auto dark = item.ActualTheme() == winrt::WUX::ElementTheme::Dark;
+            frame = winrt::WUXC::Border{};
+            frame.RequestedTheme(item.ActualTheme());
+            frame.CornerRadius({ 8, 8, 8, 8 });
+            frame.BorderThickness({ 1, 1, 1, 1 });
+            // The same surface LinkPreviewPaneContent paints itself with.
+            frame.Background(winrt::WUX::Media::SolidColorBrush{ dark ? winrt::Windows::UI::Color{ 255, 40, 40, 40 } : winrt::Windows::UI::Color{ 255, 249, 249, 249 } });
+            frame.BorderBrush(winrt::WUX::Media::SolidColorBrush{ winrt::Windows::UI::Color{ 100, 128, 128, 128 } });
+            frame.Child(layout);
+            frame.PointerEntered([weak = weak_from_this()](auto&&, auto&&) {
+                if (const auto self = weak.lock())
+                {
+                    self->overCard = true;
+                    self->hideTimer.Stop();
+                }
+            });
+            frame.PointerExited([weak = weak_from_this()](auto&&, auto&&) {
+                if (const auto self = weak.lock())
+                {
+                    self->overCard = false;
+                    self->StartHiding();
+                }
+            });
+            frame.KeyDown([weak = weak_from_this()](auto&&, const winrt::WUXI::KeyRoutedEventArgs& args) {
+                if (const auto self = weak.lock(); self && args.Key() == winrt::Windows::System::VirtualKey::Escape)
+                {
+                    args.Handled(true);
+                    self->Close();
+                }
+            });
+            // The card grows when stith answers and when its page opens.
+            frame.SizeChanged([weak = weak_from_this()](auto&&, auto&&) {
+                if (const auto self = weak.lock())
+                {
+                    self->Place();
+                }
+            });
+        }
+
+        void Show(const winrt::MUX::Controls::TabViewItem& item)
+        {
+            if (const auto strongTab = tab.get())
+            {
+                strongTab->SuppressToolTip(true);
+            }
+            Update();
+            if (!popup.IsOpen())
+            {
+                popup.XamlRoot(item.XamlRoot());
+                popup.Child(frame);
+                Place();
+                popup.IsOpen(true);
+            }
+        }
+
+        // Opens the card on the picture alone. A session is added to it later,
+        // by Open: finding one can take seconds.
+        void OpenPicture()
+        {
+            const auto strongPage = page.get();
+            const auto strongTab = tab.get();
+            const auto item = strongTab ? strongTab->TabViewItem() : nullptr;
+            if (!strongPage || !item || !item.XamlRoot() || !CanShowPicture(*strongPage, strongTab))
+            {
+                return;
+            }
+            // The panes are laid out in this room whichever tab is shown. The
+            // tab itself is not on screen, so it has no size to ask for.
+            const auto width = strongPage->_tabContent.ActualWidth();
+            const auto height = strongPage->_tabContent.ActualHeight();
+            const auto panes = width > 0 && height > 0 ? strongTab->CreatePicture() : nullptr;
+            if (!panes)
+            {
+                strongTab->SuppressToolTip(false);
+                return;
+            }
+            panes.Width(width);
+            panes.Height(height);
+            pictureSize = { static_cast<float>(width), static_cast<float>(height) };
+
+            BuildFrame(item);
+            // Only until there is a session below, which brings its own.
+            layout.Padding({ 0, 0, 0, 10 });
+
+            winrt::WUXC::Viewbox scaled;
+            scaled.Child(panes);
+            picture = winrt::WUXC::Border{};
+            picture.Margin({ PictureGap, PictureGap, PictureGap, 0 });
+            picture.BorderThickness({ 1, 1, 1, 1 });
+            picture.BorderBrush(winrt::WUX::Media::SolidColorBrush{ winrt::Windows::UI::Color{ 100, 128, 128, 128 } });
+            picture.Child(scaled);
+            picture.Tapped([weak = weak_from_this()](auto&&, auto&&) {
+                const auto self = weak.lock();
+                const auto owner = self ? self->page.get() : nullptr;
+                const auto shown = self ? self->tab.get() : nullptr;
+                if (owner && shown)
+                {
+                    self->Close();
+                    owner->_SetFocusedTab(*shown);
+                }
+            });
+            PlaceInRow(picture, PictureRow);
+
+            const auto keys = strongTab->KeyChordText();
+            const auto title = strongTab->ToolTipTitle();
+            titleText = winrt::WUXC::TextBlock{};
+            titleText.Text(keys.empty() ? title : til::hstring_format(FMT_COMPILE(L"{}\n{}"), title, keys));
+            titleText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
+            titleText.Margin({ 12, 8, 12, 0 });
+            PlaceInRow(titleText, TitleRow);
+
+            Show(item);
         }
 
         void Open(const std::vector<Agent>& agents)
@@ -203,25 +383,13 @@ namespace winrt::TerminalApp::implementation
                 return;
             }
 
-            winrt::WUXC::Grid layout;
-            for (auto row = 0; row < 5; ++row)
+            BuildFrame(item);
+            layout.Padding({ 0, 0, 0, 0 });
+            if (titleText)
             {
-                winrt::WUXC::RowDefinition definition;
-                definition.Height(row == 2 ? winrt::WUX::GridLength{ 1, winrt::WUX::GridUnitType::Star } : winrt::WUX::GridLengthHelper::Auto());
-                layout.RowDefinitions().Append(definition);
+                // The session has a title of its own.
+                titleText.Visibility(winrt::WUX::Visibility::Collapsed);
             }
-            const auto place = [&](const winrt::WUX::FrameworkElement& element, int32_t row) {
-                winrt::WUXC::Grid::SetRow(element, row);
-                layout.Children().Append(element);
-            };
-
-            // What the program in the tab says about itself, which is newer than
-            // anything stith has heard.
-            statusText = winrt::WUXC::TextBlock{};
-            statusText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
-            statusText.Margin({ 12, 10, 12, 0 });
-            place(statusText, 0);
-            UpdateStatus();
 
             view = winrt::make_self<LinkPreviewPaneContent>();
             view->SetPreviewProvider(*strongPage->_hyperlinkPreviewService);
@@ -264,16 +432,16 @@ namespace winrt::TerminalApp::implementation
                 scroll.HorizontalScrollBarVisibility(winrt::WUXC::ScrollBarVisibility::Auto);
                 scroll.VerticalScrollBarVisibility(winrt::WUXC::ScrollBarVisibility::Disabled);
                 scroll.Content(choices);
-                place(scroll, 1);
+                PlaceInRow(scroll, ChoicesRow);
             }
 
-            place(view->GetRoot(), 2);
+            PlaceInRow(view->GetRoot(), SessionRow);
 
             localText = winrt::WUXC::TextBlock{};
             localText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
             localText.Margin({ 12, 0, 12, 12 });
             localText.Visibility(winrt::WUX::Visibility::Collapsed);
-            place(localText, 3);
+            PlaceInRow(localText, LocalRow);
 
             winrt::WUXC::StackPanel buttons;
             buttons.Orientation(winrt::WUXC::Orientation::Horizontal);
@@ -319,52 +487,9 @@ namespace winrt::TerminalApp::implementation
                 }
             });
             buttons.Children().Append(closeButton);
-            place(buttons, 4);
+            PlaceInRow(buttons, ButtonsRow);
 
-            const auto dark = item.ActualTheme() == winrt::WUX::ElementTheme::Dark;
-            frame = winrt::WUXC::Border{};
-            frame.RequestedTheme(item.ActualTheme());
-            frame.CornerRadius({ 8, 8, 8, 8 });
-            frame.BorderThickness({ 1, 1, 1, 1 });
-            // The same surface LinkPreviewPaneContent paints itself with.
-            frame.Background(winrt::WUX::Media::SolidColorBrush{ dark ? winrt::Windows::UI::Color{ 255, 40, 40, 40 } : winrt::Windows::UI::Color{ 255, 249, 249, 249 } });
-            frame.BorderBrush(winrt::WUX::Media::SolidColorBrush{ winrt::Windows::UI::Color{ 100, 128, 128, 128 } });
-            frame.Child(layout);
-            frame.PointerEntered([weak = weak_from_this()](auto&&, auto&&) {
-                if (const auto self = weak.lock())
-                {
-                    self->overCard = true;
-                    self->hideTimer.Stop();
-                }
-            });
-            frame.PointerExited([weak = weak_from_this()](auto&&, auto&&) {
-                if (const auto self = weak.lock())
-                {
-                    self->overCard = false;
-                    self->StartHiding();
-                }
-            });
-            frame.KeyDown([weak = weak_from_this()](auto&&, const winrt::WUXI::KeyRoutedEventArgs& args) {
-                if (const auto self = weak.lock(); self && args.Key() == winrt::Windows::System::VirtualKey::Escape)
-                {
-                    args.Handled(true);
-                    self->Close();
-                }
-            });
-            // The card grows when stith answers and when its page opens.
-            frame.SizeChanged([weak = weak_from_this()](auto&&, auto&&) {
-                if (const auto self = weak.lock())
-                {
-                    self->Place();
-                }
-            });
-
-            strongTab->SuppressToolTip(true);
-            Update();
-            popup.XamlRoot(item.XamlRoot());
-            popup.Child(frame);
-            Place();
-            popup.IsOpen(true);
+            Show(item);
             ShowAgent(agents.front());
         }
 
@@ -394,7 +519,7 @@ namespace winrt::TerminalApp::implementation
             const auto strongPage = page.get();
             const auto strongTab = tab.get();
             const auto root = strongTab ? strongTab->TabViewItem().XamlRoot() : nullptr;
-            if (!strongPage || !frame || !view || !root)
+            if (!strongPage || !frame || !root)
             {
                 return;
             }
@@ -402,13 +527,41 @@ namespace winrt::TerminalApp::implementation
             const auto size = root.Size();
             const auto roomX = std::max(1.0, size.Width - 2 * WindowGap);
             const auto roomY = std::max(1.0, size.Height - 2 * WindowGap);
-            const auto open = view->PageOpen();
+            const auto open = PageOpen();
+
+            // The picture keeps the shape of the window's content, and leaves
+            // half the window to whatever is below it.
+            auto pictureWidth = 0.0;
+            auto pictureHeight = 0.0;
+            if (picture)
+            {
+                const auto wanted = static_cast<double>(std::clamp(windowSettings.TabPictureWidth(), 200, 1600));
+                const auto scale = std::min({ wanted / pictureSize.Width,
+                                              std::max(1.0, roomX - 2 * PictureGap) / pictureSize.Width,
+                                              roomY / 2 / pictureSize.Height });
+                picture.Width(pictureSize.Width * scale);
+                picture.Height(pictureSize.Height * scale);
+                // The page needs the room.
+                picture.Visibility(open ? winrt::WUX::Visibility::Collapsed : winrt::WUX::Visibility::Visible);
+                if (!open)
+                {
+                    pictureWidth = pictureSize.Width * scale + 2 * PictureGap;
+                    pictureHeight = pictureSize.Height * scale + PictureGap;
+                }
+            }
+            if (!view)
+            {
+                frame.Width(std::min(pictureWidth, roomX));
+                frame.MaxHeight(roomY);
+                return;
+            }
+
             const auto maxWidth = windowSettings.HyperlinkTooltipMaxWidth();
             const auto maxHeight = windowSettings.HyperlinkTooltipMaxHeight();
             const auto summary = maxWidth > 0 ? std::min(SummaryWidth, static_cast<double>(maxWidth)) : SummaryWidth;
 
-            frame.Width(std::min(open ? PageWidth : summary, roomX));
-            frame.MaxHeight(open || maxHeight <= 0 ? roomY : std::min(static_cast<double>(maxHeight), roomY));
+            frame.Width(std::min(open ? PageWidth : std::max(summary, pictureWidth), roomX));
+            frame.MaxHeight(open || maxHeight <= 0 ? roomY : std::min(maxHeight + pictureHeight, roomY));
             view->PageHeight(std::clamp(roomY - PageChrome, 120.0, PageHeight));
             pageButton.Visibility(view->HasPage() ? winrt::WUX::Visibility::Visible : winrt::WUX::Visibility::Collapsed);
             pageButton.Content(winrt::box_value(view->PageLabel()));
@@ -460,6 +613,11 @@ namespace winrt::TerminalApp::implementation
         winrt::weak_ref<Tab> tab;
         winrt::WUXC::Primitives::Popup popup;
         winrt::WUXC::Border frame{ nullptr };
+        winrt::WUXC::Grid layout{ nullptr };
+        // The live picture, and the size its panes are laid out at.
+        winrt::WUXC::Border picture{ nullptr };
+        winrt::Windows::Foundation::Size pictureSize{};
+        winrt::WUXC::TextBlock titleText{ nullptr };
         winrt::WUXC::Button pageButton{ nullptr };
         winrt::WUXC::Button closeButton{ nullptr };
         winrt::WUXC::TextBlock localText{ nullptr };
@@ -531,13 +689,19 @@ namespace winrt::TerminalApp::implementation
         });
     }
 
-    // Finds the agent sessions in the tab and opens the card on them. Opens
-    // nothing when there are none, which leaves the tab its plain tooltip.
+    // Opens the card on the tab's picture, then finds the agent sessions in the
+    // tab and adds them. With neither the tab is left its plain tooltip.
     safe_void_coroutine TerminalPage::_showTabCard(std::shared_ptr<TabCard> card, uint32_t generation)
     {
         const auto tab = card->tab.get();
         const auto rootPane = tab ? tab->GetRootPane() : nullptr;
         if (!rootPane)
+        {
+            co_return;
+        }
+
+        card->OpenPicture();
+        if (!TabCard::CanShowSessions(*this))
         {
             co_return;
         }

@@ -1445,6 +1445,38 @@
     <value>Numbers each tab by its position, starting at 1.</value>
     <comment>A description for what the "show tab numbers" setting does. Presented near "Globals_ShowTabIndex.Header".</comment>
   </data>
+  <data name="Globals_TabPicture.Header" xml:space="preserve">
+    <value>Show a live picture when hovering a tab</value>
+    <comment>Header for a control to toggle whether resting the pointer on a tab shows a live picture of what is in it.</comment>
+  </data>
+  <data name="Globals_TabPicture.Description" xml:space="preserve">
+    <value>See what a tab is doing without switching to it.</value>
+    <comment>A description for what the "show a live picture when hovering a tab" setting does. Presented near "Globals_TabPicture.Header".</comment>
+  </data>
+  <data name="Globals_TabPictureDelay.Header" xml:space="preserve">
+    <value>Delay before the picture appears</value>
+    <comment>Header for a control to choose how long the pointer must rest on a tab before its picture appears.</comment>
+  </data>
+  <data name="Globals_TabPictureDelay.Description" xml:space="preserve">
+    <value>In milliseconds. Set to 0 to show it immediately.</value>
+    <comment>Additional text presented near "Globals_TabPictureDelay.Header".</comment>
+  </data>
+  <data name="Globals_TabPictureDelayBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delay before the picture appears</value>
+    <comment>Name for a control to choose how long the pointer must rest on a tab before its picture appears.</comment>
+  </data>
+  <data name="Globals_TabPictureWidth.Header" xml:space="preserve">
+    <value>Width of the picture</value>
+    <comment>Header for a control to choose how wide the picture of a hovered tab is.</comment>
+  </data>
+  <data name="Globals_TabPictureWidth.Description" xml:space="preserve">
+    <value>In pixels. A small window shows a smaller picture.</value>
+    <comment>Additional text presented near "Globals_TabPictureWidth.Header".</comment>
+  </data>
+  <data name="Globals_TabPictureWidthBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Width of the picture</value>
+    <comment>Name for a control to choose how wide the picture of a hovered tab is.</comment>
+  </data>
   <data name="Globals_CloseWindowOnLastTab.Header" xml:space="preserve">
     <value>Close the window after closing the last tab</value>
     <comment>Header for a control to toggle whether the window closes once its final tab is closed.</comment>

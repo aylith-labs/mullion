@@ -111,6 +111,9 @@ Author(s):
     X(uint32_t, PaneResizeStep, "paneResizeStep", 5)                                                                                                                                                  \
     X(bool, CloseWindowOnLastTab, "closeWindowOnLastTab", true)                                                                                                                                       \
     X(bool, ShowTabIndex, "showTabIndex", false)                                                                                                                                                      \
+    X(bool, TabPicture, "tabPicture", true)                                                                                                                                                           \
+    X(int32_t, TabPictureDelay, "tabPictureDelay", 400)                                                                                                                                               \
+    X(int32_t, TabPictureWidth, "tabPictureWidth", 500)                                                                                                                                               \
     X(Model::IconStyle, TabIconStyle, "tabIconStyle", Model::IconStyle::Default)                                                                                                                      \
     X(Model::TabCloseButtonVisibility, TabCloseButton, "tabCloseButton", Model::TabCloseButtonVisibility::Always)                                                                                     \
     X(Model::WindowDock, DockWindow, "dockWindow", Model::WindowDock::Off)                                                                                                                            \

@@ -107,6 +107,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         ::Microsoft::Console::Render::Renderer* GetRenderer() const noexcept;
         HANDLE SwapChainHandle() const;
+        // The size, in DIPs, that the terminal was last laid out at. Still true
+        // while its tab is in the background and nothing lays it out.
+        winrt::Windows::Foundation::Size PanelSize() const noexcept { return { _panelWidth, _panelHeight }; }
         void AttachToNewControl();
 
         void SizeChanged(const float width, const float height);

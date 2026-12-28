@@ -243,6 +243,45 @@
                     </local:SettingsExpander.Items>
                 </local:SettingsExpander>
 
+                <!--  The live picture on a hovered tab. The switch is in the header.  -->
+                <local:SettingsExpander x:Name="TabPicture"
+                                        x:Uid="Globals_TabPicture"
+                                        IsForkFeature="True">
+                    <local:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE890;" />
+                    </local:SettingsExpander.HeaderIcon>
+                    <local:SettingsExpander.Content>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.TabPicture, Mode=TwoWay}"
+                                      Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    </local:SettingsExpander.Content>
+                    <local:SettingsExpander.Items>
+                        <local:SettingsCard x:Name="TabPictureDelay"
+                                            x:Uid="Globals_TabPictureDelay"
+                                            IsEnabled="{x:Bind ViewModel.TabPicture, Mode=OneWay}"
+                                            IsForkFeature="True">
+                            <muxc:NumberBox x:Uid="Globals_TabPictureDelayBox"
+                                            LargeChange="100"
+                                            Maximum="5000"
+                                            Minimum="0"
+                                            SmallChange="50"
+                                            Style="{StaticResource NumberBoxSettingStyle}"
+                                            Value="{x:Bind ViewModel.TabPictureDelay, Mode=TwoWay}" />
+                        </local:SettingsCard>
+                        <local:SettingsCard x:Name="TabPictureWidth"
+                                            x:Uid="Globals_TabPictureWidth"
+                                            IsEnabled="{x:Bind ViewModel.TabPicture, Mode=OneWay}"
+                                            IsForkFeature="True">
+                            <muxc:NumberBox x:Uid="Globals_TabPictureWidthBox"
+                                            LargeChange="100"
+                                            Maximum="1600"
+                                            Minimum="200"
+                                            SmallChange="20"
+                                            Style="{StaticResource NumberBoxSettingStyle}"
+                                            Value="{x:Bind ViewModel.TabPictureWidth, Mode=TwoWay}" />
+                        </local:SettingsCard>
+                    </local:SettingsExpander.Items>
+                </local:SettingsExpander>
+
                 <!--  Position of new tab  -->
                 <local:SettingsCard x:Name="NewTabPosition"
                                     x:Uid="Globals_NewTabPosition">

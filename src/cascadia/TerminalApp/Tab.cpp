@@ -413,11 +413,37 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
-        if (_toolTipSuppressed != suppress)
+        if (_toolTipSuppressed == suppress)
         {
-            _toolTipSuppressed = suppress;
-            _UpdateToolTip();
+            return;
         }
+        _toolTipSuppressed = suppress;
+
+        // Not right away: this may be called while the pointer enters the tab, and
+        // XAML's tooltip service handles that same event. When it finds the tooltip
+        // gone, it fails with E_UNEXPECTED, which takes the process down.
+        TabViewItem().Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakThis = get_weak()]() {
+            if (const auto tab{ weakThis.get() })
+            {
+                tab->_UpdateToolTip();
+            }
+        });
+    }
+
+    bool Tab::ShowsTerminal() const
+    {
+        ASSERT_UI_THREAD();
+
+        const auto shown = _zoomedPane ? _zoomedPane : _rootPane;
+        return shown && shown->WalkTree([](const auto& pane) { return static_cast<bool>(pane->GetTerminalControl()); });
+    }
+
+    WUX::FrameworkElement Tab::CreatePicture() const
+    {
+        ASSERT_UI_THREAD();
+
+        const auto shown = _zoomedPane ? _zoomedPane : _rootPane;
+        return shown ? shown->CreatePicture() : nullptr;
     }
 
     // Method Description:
