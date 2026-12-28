@@ -5,18 +5,25 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "keep-running", title: "Close the window, and the program keeps running",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-28",
+    commits: ["b2051cc6a"], files: 51, ins: 1883, del: 27,
+    desc: "A build, a download or an agent goes on when you close its window, quit, or update Mullion. Open the window again and it is in its tab: the same program, with everything it printed in between.",
+  },
+  {
     id: "agents-page", title: "See which coding agent is in which tab",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
-    commits: ["cc28bdb66","9948fe941"], files: 54, ins: 2842, del: 44,
+    commits: ["cc28bdb66","9948fe941","25d8d37f9"], files: 57, ins: 3054, del: 109,
     desc: "A tab shows the icon of the coding agent that runs in it, in brand colors or in one color. While it works the tab shows one of six animations, or a mark that doesn't move. A new page, Agents, lists the agents Mullion knows and what a program can report.",
   },
   {
     id: "shaders", title: "Cursor trails and other shaders, in GLSL too",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
-    commits: ["e9f9fc33e"], files: 39, ins: 2680, del: 63,
-    desc: "Give a pane as many shaders as you like. Files made for Ghostty and Shadertoy work next to those made for Windows Terminal, and they know where the cursor is, so it can leave a trail. By default only the pane with the focus is animated.",
+    commits: ["e9f9fc33e","7f728ef4c"], files: 48, ins: 3734, del: 75,
+    desc: "Give a pane as many shaders as you like. Files made for Ghostty and Shadertoy work, and so do the presets of RetroArch, which imitate old screens. Shaders know where the cursor is, so it can leave a trail. By default only the pane with the focus is animated.",
   },
   {
     id: "gradients", title: "A background of soft colors that can move",

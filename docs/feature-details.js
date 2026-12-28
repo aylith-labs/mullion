@@ -34,6 +34,7 @@ window.FEATURE_DETAILS = {
     ],
     settings: [
       { key: "agentIcons", def: "\"color\"", note: "<code>color</code>, <code>monochrome</code> or <code>off</code>." },
+      { key: "moreAgents", def: "[]", note: "Names of other programs that count as an agent, each with an icon if you like: <code>\"my-agent=🤖\"</code>." },
       { key: "workingIndicator", def: "\"animated\"", note: "<code>animated</code> or <code>static</code>." },
       { key: "workingAnimation", def: "\"ring\"", note: "<code>ring</code>, <code>dots</code>, <code>bars</code>, <code>pulse</code>, <code>orbit</code> or <code>braille</code>." },
     ],
@@ -50,14 +51,41 @@ window.FEATURE_DETAILS = {
       "There is no request for it in Windows Terminal.",
   },
 
+  "keep-running": {
+    problem:
+      "A program ends with its window. Close the wrong one, or update the terminal, and an hour of work is gone. Session restore brings back the text and can start the program again, but it can't bring back the one that was running.",
+    how:
+      "When the window closes, a small program takes over the connection to your programs and reads what they print. When the window is restored, it gives them back: first the history, then the screen exactly as it was, then everything since. The programs notice nothing.",
+    steps: [
+      "Open a profile in Settings, go to <em>Advanced</em> and turn on <em>Keep running when the window is closed</em>.",
+      "Open a tab with it, start something that takes a while, and close the window.",
+      "Reopen the window from <em>Recently closed windows</em>, or start Mullion again.",
+      "<em>Settings → Session restore → Running without a window</em> lists what is running, with a button to open each and one to end it.",
+    ],
+    settings: [
+      { key: "keepRunning", def: "false", note: "Per profile. Applies to new tabs." },
+    ],
+    media: [
+      { base: "keep-running", caption: "Programs that are running without a window." },
+    ],
+    notes: [
+      "Closing a tab still ends its program.",
+      "Signing out of Windows ends everything. After that, session restore can start agents and multiplexers again.",
+      "The last 32 MB of what a program prints without a window are kept.",
+      "It doesn't work in windows opened as administrator.",
+    ],
+    upstream:
+      "Declined for Windows Terminal in #20077.",
+  },
+
   "shaders": {
     problem:
       "Windows Terminal runs one shader per pane, written in HLSL. Most terminal shaders are written in GLSL for Ghostty or Shadertoy, and one that follows the cursor couldn't be made at all.",
     how:
-      "GLSL files are translated when they are loaded. Each shader gets the picture the one before it has drawn. If a file has a mistake, Mullion shows what is wrong and in which line, and leaves it out.",
+      "GLSL files are translated when they are loaded. Each shader gets the picture the one before it has drawn. A RetroArch preset, a <code>.slangp</code> file, is several shaders in a row with their pictures and settings, and counts as one. If a file has a mistake, Mullion shows what is wrong and in which line, and leaves it out.",
     steps: [
       "Open a profile in Settings, go to <em>Appearance → Shaders</em> and select <em>Add a shader</em>.",
-      "Pick a <code>.glsl</code> or <code>.hlsl</code> file, and put several in order with the arrows.",
+      "Pick a <code>.glsl</code>, <code>.hlsl</code> or <code>.slangp</code> file, and put several in order with the arrows.",
       "Run <em>Toggle terminal visual effects</em> to turn all of them off and on.",
     ],
     settings: [
@@ -66,6 +94,7 @@ window.FEATURE_DETAILS = {
     ],
     media: [
       { base: "shaders", caption: "A cursor trail, from the samples that come with Mullion." },
+      { base: "shaders-retroarch", caption: "A preset from RetroArch that imitates a tube television." },
     ],
     notes: [
       "A shader that moves keeps the graphics card busy.",
