@@ -663,7 +663,8 @@ namespace winrt::TerminalApp::implementation
             try
             {
                 const auto baseUrl = _preview ? _preview.ResolvedUri() : winrt::hstring{};
-                auto element = winrt::Microsoft::Terminal::UI::Markdown::Builder::Convert(body, baseUrl);
+                const auto service = _preview ? _preview.IntegrationId() : winrt::hstring{};
+                auto element = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(body, baseUrl, service);
                 Control::HyperlinkPreviewHelpers::AttachLinkTooltips(element, _provider, _linkSettings, _compact, _depth);
                 return element;
             }

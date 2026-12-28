@@ -714,7 +714,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             try
             {
-                const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::Convert(text, L"");
+                const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(text, L"", _link.preview ? _link.preview.IntegrationId() : winrt::hstring{});
                 Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, settings, true, 0);
                 view.IsTextSelectionEnabled(!_sample);
                 return view;

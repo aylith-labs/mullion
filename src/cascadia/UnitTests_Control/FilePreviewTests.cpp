@@ -100,6 +100,7 @@ namespace ControlUnitTests
 #ifndef FILE_PREVIEW_STANDALONE
         TEST_METHOD(YamlFrontmatter);
         TEST_METHOD(OnlyLocalPictures);
+        TEST_METHOD(PicturesAServiceKeeps);
 #endif
     };
 
@@ -233,6 +234,45 @@ namespace ControlUnitTests
              })
         {
             VERIFY_IS_FALSE(DocumentPictures::MayLoad(uri), uri);
+        }
+    }
+
+    void FilePreviewTests::PicturesAServiceKeeps()
+    {
+        for (const auto uri : {
+                 L"https://github.com/user-attachments/assets/00000000-1111-2222-3333-444444444444",
+                 L"https://user-images.githubusercontent.com/1/2-3.png",
+                 L"https://private-user-images.githubusercontent.com/1/2-3.png?jwt=x",
+                 L"https://raw.githubusercontent.com/example/repo/main/a.png",
+                 L"HTTPS://RAW.GitHubUserContent.com:443/example/repo/main/a.png",
+             })
+        {
+            VERIFY_IS_TRUE(DocumentPictures::KeptByService(L"github", uri), uri);
+            // The same text from somewhere else, or in a file.
+            VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"slack", uri), uri);
+            VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"", uri), uri);
+            VERIFY_IS_FALSE(DocumentPictures::MayLoad(uri), uri);
+        }
+        for (const auto uri : {
+                 L"http://raw.githubusercontent.com/example/repo/main/a.png",
+                 L"https://raw.githubusercontent.com:8443/a.png",
+                 L"https://name@raw.githubusercontent.com/a.png",
+                 L"https://raw.githubusercontent.com@server.example/a.png",
+                 L"https://githubusercontent.com/a.png",
+                 L"https://evilgithubusercontent.com/a.png",
+                 L"https://raw.githubusercontent.com.server.example/a.png",
+                 L"https://server.example/raw.githubusercontent.com/a.png",
+                 L"https://github.com/example/repo/raw/main/a.png",
+                 L"https://github.com/user-attachments/files/1/a.zip",
+                 L"https://github.com/user-attachments/assets/../../login",
+                 L"https://github.com/user-attachments/assets/%2e%2e/%2e%2e/login",
+                 L"https://api.github.com/user-attachments/assets/1",
+                 L"https://192.168.1.1/a.png",
+                 L"file://server.example/share/a.png",
+                 L"",
+             })
+        {
+            VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"github", uri), uri);
         }
     }
 
