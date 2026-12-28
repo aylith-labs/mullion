@@ -67,7 +67,8 @@ html:not(.js) .up-else { display: inline !important; }
  * Each sits 8px under the button that opens it, or above it (.up) when home.js
  * finds no room below. The strip before it bridges the gap for the pointer. */
 .anchor { position: relative; display: inline-flex; max-width: 100%; }
-.has-pop { position: relative; z-index: 41; }
+/* Over the rest of the page, under the header. */
+.has-pop { position: relative; z-index: 30; }
 .pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(25rem, calc(100vw - 32px)); background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-pop); text-align: left; white-space: normal; }
 .pop::before { content: ""; position: absolute; left: 0; right: 0; top: -9px; height: 9px; }
 .pop.up { top: auto; bottom: calc(100% + 8px); }
@@ -275,7 +276,7 @@ html:not(.js) .up-else { display: inline !important; }
   .dp pre { font-size: .7rem; }
   .dw-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
   /* These two are taller than a picture on a phone; only they pay for it. */
-  .tw-p:is(#p-sess, #p-pipe):not(.on) { display: none; }
+  html.js .tw-p:is(#p-sess, #p-pipe):not(.on) { display: none; }
 }
 
 /* ---------------------------------------------------------------- Home: find a feature */
@@ -434,6 +435,7 @@ html:not(.js) .tw-p { grid-area: auto; visibility: visible; display: grid; }
 html:not(.js) .tw-p + .tw-p { border-top: 1px solid var(--border); }
 html:not(.js) .tw-say { min-height: 0; }
 html:not(.js) .tw-shot { border-radius: 0; }
+html:not(.js) .cr { margin-top: 20px; }
 
 /* ---------------------------------------------------------------- fingers */
 @media (pointer: coarse) {

@@ -150,9 +150,13 @@ button, input, select { font: inherit; color: inherit; }
 .site-nav a[aria-current="page"] { color: var(--text); background: var(--control-active); }
 .site-nav .ext { width: 12px; height: 12px; opacity: 0.7; }
 @media (max-width: 420px) {
-  .site-nav a { padding: 6px 9px; }
+  .site-header .container { gap: 4px; }
+  .site-nav { gap: 0; }
+  .site-nav a { padding: 6px; }
   .site-nav .ext { display: none; }
 }
+/* The narrowest phones keep the mark and drop the word; the link has a label. */
+@media (max-width: 340px) { .brand { font-size: 0; gap: 0; } }
 
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;

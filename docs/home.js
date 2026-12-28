@@ -56,13 +56,14 @@
 
   // Below the button if it fits, else above it, else the page scrolls to make
   // room, unless it was only pointed at. What still does not fit scrolls inside.
+  // The header takes 56px from the room above.
   function fit(pop, by, pointed) {
-    function room() { var b = by.getBoundingClientRect(); return { up: b.top - 18, down: innerHeight - b.bottom - 18, top: b.top }; }
+    function room() { var b = by.getBoundingClientRect(); return { up: b.top - 74, down: innerHeight - b.bottom - 18, top: b.top }; }
     pop.classList.remove("up");
     pop.style.maxHeight = "";
     var need = pop.offsetHeight, m = room();
     if (need > m.down && need > m.up && !pointed && !up({ target: by }, ".site-header")) {
-      scrollBy({ top: Math.min(need - m.down, m.top - 64), behavior: "instant" });
+      scrollBy({ top: Math.min(need - m.down, m.top - 72), behavior: "instant" });
       m = room();
     }
     // On a phone the second install button is under the first: a card that
