@@ -5429,6 +5429,9 @@ namespace winrt::TerminalApp::implementation
             const auto& profile = _settings.GetProfileForArgs(newTerminalArgs);
             const auto control = _AttachControlToContent(newTerminalArgs.ContentId());
             auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
+            // The control may have been through a settings reload since it was
+            // opened. The pane it comes from still knew, and put it in here.
+            winrt::get_self<TerminalPaneContent>(paneContent)->RememberLaunch(newTerminalArgs);
             auto movedPane = std::make_shared<Pane>(paneContent);
             _recordPaneOpened(movedPane);
             return movedPane;

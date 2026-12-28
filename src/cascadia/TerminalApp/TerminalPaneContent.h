@@ -49,6 +49,7 @@ namespace winrt::TerminalApp::implementation
                             const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void MarkAsDefterm();
+        void RememberLaunch(const winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs& args);
 
         winrt::Microsoft::Terminal::Settings::Model::Profile GetProfile() const
         {
@@ -87,6 +88,9 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::Profile _profile{ nullptr };
         std::shared_ptr<TerminalSettingsCache> _cache{};
         bool _isDefTermSession{ false };
+        // The commandline, directory, title and tab color this pane was opened with,
+        // each only if its profile has another one. See RememberLaunch.
+        winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs _launch{ nullptr };
         winrt::hstring _resumeCommand{};
         winrt::hstring _resumeDirectory{};
 
