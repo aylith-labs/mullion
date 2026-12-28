@@ -15,6 +15,7 @@ animate, a pane in a small window on top, and where this settings page appears.
 
 *Follow Windows* is the default and is almost always the right answer: turning animations off
 system-wide is a recognised accessibility need, and an app that ignores it is the problem.
+Both it and *Never animate* are also in the **More options** menu (⋮) beside the filter button.
 The explicit options exist for the two cases the system setting cannot express — you want a
 calm Terminal and animated everything else, or the reverse.
 

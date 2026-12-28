@@ -916,6 +916,8 @@ namespace winrt::TerminalApp::implementation
         void _PopulateContextMenu(const Microsoft::Terminal::Control::TermControl& control, const Microsoft::UI::Xaml::Controls::CommandBarFlyout& sender, const bool withSelection);
         void _PopulateQuickFixMenu(const Microsoft::Terminal::Control::TermControl& control, const Windows::UI::Xaml::Controls::MenuFlyout& sender);
         void _PopulateWorkspaceFlyout();
+        bool _ReopenClosedWindow(const winrt::Microsoft::Terminal::Settings::Model::WindowLayout& layout);
+        bool _ReopenLastClosedWindow();
         winrt::Windows::UI::Xaml::Controls::MenuFlyout _CreateRunAsAdminFlyout(int profileIndex);
 
         winrt::Microsoft::Terminal::Control::TermControl _senderOrActiveControl(const winrt::Windows::Foundation::IInspectable& sender);

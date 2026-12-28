@@ -910,6 +910,14 @@
     <value>Rename this window...</value>
     <comment>Menu item text shown when the current window already has a name</comment>
   </data>
+  <data name="RecentlyClosedWindowsMenuItem" xml:space="preserve">
+    <value>Recently closed windows</value>
+    <comment>Menu item that opens a list of windows that were closed. Choosing one opens it again with its tabs.</comment>
+  </data>
+  <data name="RecentlyClosedWindowEntry" xml:space="preserve">
+    <value>{0} ({1} tabs)</value>
+    <comment>{Locked="{0}"}{Locked="{1}"} Entry in the list of recently closed windows. {0} is the title the window had; {1} is how many tabs it had, always 2 or more.</comment>
+  </data>
   <data name="WindowListUnnamedEntry" xml:space="preserve">
     <value>#{0} (unnamed)</value>
     <comment>{locked="{0}"}{0} is the window ID number. Shown in the workspace flyout for windows that have no name assigned.</comment>

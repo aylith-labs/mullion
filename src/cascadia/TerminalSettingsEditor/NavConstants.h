@@ -9,11 +9,6 @@
 // These tags are stored as the Tag property on NavigationViewItems.
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
-    inline constexpr std::wstring_view openJsonTag{ L"OpenJson_Nav" };
-    // Not a page: a footer switch that decides whether rows print their
-    // descriptions. It carries a tag only so ItemInvoked can recognise it and
-    // decline to navigate anywhere.
-    inline constexpr std::wstring_view showDescriptionsTag{ L"ShowDescriptions_Nav" };
     inline constexpr std::wstring_view launchTag{ L"Launch_Nav" };
     inline constexpr std::wstring_view sessionRestoreTag{ L"SessionRestore_Nav" };
     inline constexpr std::wstring_view interactionTag{ L"Interaction_Nav" };
@@ -49,10 +44,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         std::pair{ extensionsTag, L"\xEA86" }, /* Puzzle */
         std::pair{ profilesTag, L"\xE7EE" }, /* Other User */
         std::pair{ globalProfileTag, L"\xE7EE" }, /* Other User */
-        // Code, not the Settings cog: this opens settings.json in an editor, and a
-        // cog at the foot of a page that is already Settings said nothing about that.
-        std::pair{ openJsonTag, L"\xE943" }, /* Code */
-        std::pair{ showDescriptionsTag, L"\xE7B3" }, /* Reading Mode */
         // An open book rather than a bare question mark, which read as a tooltip
         // affordance next to the "?" help buttons on every row.
         std::pair{ documentationTag, L"\xE82D" }, /* Dictionary */

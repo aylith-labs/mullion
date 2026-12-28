@@ -180,19 +180,21 @@ namespace winrt::TerminalApp::implementation
             // layout will only ever be non-null if there were >0 tabs persisted in
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
             const auto actions = wil::to_vector(layout.TabLayout());
-            const auto idx = LoadPersistedLayoutIdx().value_or(0);
+            // Without an index this is a window being opened again while the
+            // app runs: a saved workspace, or one that was recently closed.
+            const auto idx = LoadPersistedLayoutIdx();
             // A layout is newTab, splitPane, focus and move actions; only
             // the newTabs are tabs (a two-tab layout is three actions).
             const auto tabs = std::count_if(actions.begin(), actions.end(), [](const auto& action) {
                 return action && action.Action() == ShortcutAction::NewTab;
             });
-            const auto detail = fmt::format(FMT_COMPILE(L"persisted layout {}"), idx);
+            const auto detail = idx ? fmt::format(FMT_COMPILE(L"persisted layout {}"), *idx) : std::wstring{ L"saved or recently closed window" };
             try
             {
                 namespace AL = ::Microsoft::Terminal::ActivityLog;
                 AL::Record({
                     .kind = AL::Kind::LayoutRestore,
-                    .reason = L"firstWindowPreference restores the previous session's windows",
+                    .reason = idx ? L"firstWindowPreference restores the previous session's windows" : L"a closed window was opened again",
                     .cause = L"restore",
                     .detail = fmt::format(FMT_COMPILE(L"{}, {} startup actions"), detail, actions.size()),
                     .windowId = _WindowProperties ? std::optional<uint64_t>{ _WindowProperties->WindowId() } : std::nullopt,

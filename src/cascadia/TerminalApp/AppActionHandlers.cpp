@@ -120,6 +120,13 @@ namespace winrt::TerminalApp::implementation
 
             args.Handled(true);
         }
+        // Nothing of this window's own left to bring back: the last window that
+        // was closed is next. ControlPipeRunAction refuses the action in this
+        // state, because the pipe never opens a window.
+        else if (_ReopenLastClosedWindow())
+        {
+            args.Handled(true);
+        }
     }
 
     void TerminalPage::_HandleCloseWindow(const IInspectable& /*sender*/,

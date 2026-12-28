@@ -599,7 +599,7 @@
     <comment>A command to change how transparent the background of the window is</comment>
   </data>
   <data name="RestoreLastClosedCommandKey" xml:space="preserve">
-    <value>Restore the last closed pane or tab</value>
+    <value>Restore the last closed pane, tab or window</value>
   </data>
   <data name="SelectAllCommandKey" xml:space="preserve">
     <value>Select all text</value>

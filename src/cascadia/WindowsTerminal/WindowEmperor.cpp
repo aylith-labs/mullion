@@ -15,6 +15,7 @@
 #include <wil/registry.h>
 #include <wil/token_helpers.h>
 #include <winrt/TerminalApp.h>
+#include <winrt/Windows.ApplicationModel.Activation.h>
 #include <winrt/Windows.Data.Json.h>
 #include <sddl.h>
 #include <propkey.h>
@@ -122,7 +123,27 @@ struct Handoff
     wil::zwstring_view env;
     wil::zwstring_view cwd;
     uint32_t show;
+    // Windows started this process because "Launch at login" is on.
+    bool signIn;
 };
+
+// Whether Windows started this process at sign-in, through the package's
+// startupTask, rather than anyone asking for a window.
+static bool launchedAtSignIn() noexcept
+try
+{
+    if (!IsPackaged())
+    {
+        return false;
+    }
+    const auto args = winrt::Windows::ApplicationModel::AppInstance::GetActivatedEventArgs();
+    return args && args.Kind() == winrt::Windows::ApplicationModel::Activation::ActivationKind::StartupTask;
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
+}
 
 // Serializes all relevant parameters to a byte blob for a WM_COPYDATA message.
 // This allows us to hand off an invocation to an existing instance of the Terminal.
@@ -138,6 +159,8 @@ static std::vector<uint8_t> serializeHandoffPayload(int nCmdShow)
     serializeString(out, env);
     serializeString(out, cwd);
     serializeUint32(out, static_cast<uint32_t>(nCmdShow));
+    // Last, so that an older instance on the receiving end just doesn't read it.
+    serializeUint32(out, launchedAtSignIn() ? 1 : 0);
     return out;
 }
 
@@ -150,6 +173,13 @@ static Handoff deserializeHandoffPayload(const uint8_t* beg, const uint8_t* end)
     it = deserializeString(it, end, result.env);
     it = deserializeString(it, end, result.cwd);
     it = deserializeUint32(it, end, result.show);
+    // An older instance doesn't send this one.
+    if (it != end)
+    {
+        uint32_t signIn{};
+        it = deserializeUint32(it, end, signIn);
+        result.signIn = signIn != 0;
+    }
     return result;
 }
 
@@ -1760,6 +1790,7 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
         {
         case WM_CLOSE_TERMINAL_WINDOW:
         {
+            const auto closedAt = std::chrono::steady_clock::now();
             const auto globalSettings = _app.Logic().Settings().GlobalSettings();
             // Keep the last window in the array so that we can persist it on exit.
             // We check for AllowHeadless(), as that being true prevents us from ever quitting in the first place.
@@ -1769,7 +1800,11 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                 globalSettings.ShouldUsePersistedLayout() &&
                 !globalSettings.AllowHeadless();
 
-            if (!shouldKeepWindow)
+            if (shouldKeepWindow)
+            {
+                _lastWindowClosedAt = closedAt;
+            }
+            else
             {
                 // Did the window counter get out of sync? It shouldn't.
                 assert(_windowCount == gsl::narrow_cast<int32_t>(_windows.size()));
@@ -1821,6 +1856,9 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                         CATCH_LOG();
 
                         _windows.erase(it);
+                        // After the erase for the same reason as Close(): this
+                        // reads the panes, which may call into XAML.
+                        _rememberClosedWindow(*strong);
                         try
                         {
                             strong->Close();
@@ -1949,6 +1987,14 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             if (const auto cds = reinterpret_cast<COPYDATASTRUCT*>(lParam); cds->dwData == TERMINAL_HANDOFF_MAGIC)
             {
                 const auto handoff = deserializeHandoffPayload(static_cast<const uint8_t*>(cds->lpData), static_cast<const uint8_t*>(cds->lpData) + cds->cbData);
+                // "Launch at login" is there so that the Terminal is up after
+                // signing in. Windows can take ten minutes to get to it, and by
+                // then the user may well have opened it themselves; one more
+                // window with the default profile is nothing anyone asked for.
+                if (handoff.signIn && !_windows.empty())
+                {
+                    return 0;
+                }
                 const auto argv = commandlineToArgArray(handoff.args.c_str());
                 // When a toast notification is clicked, Windows launches a new
                 // wt.exe with "--from-toast". That instance hands off here via
@@ -2285,6 +2331,186 @@ catch (...)
     LOG_CAUGHT_EXCEPTION();
 }
 
+// Writes the scrollback of every pane in a window to "buffer_{guid}.txt", for
+// TerminalPage::_MakeTerminalPane to read back. Returns the names of the files.
+std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
+{
+    using namespace std::string_view_literals;
+
+    const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+    const auto admin = _app.Logic().IsRunningElevated();
+    const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
+    std::vector<std::wstring> filenames;
+
+    // If the app is running elevated, we create files with a mandatory
+    // integrity label (ML) of "High" (HI) for reading and writing (NR, NW).
+    wil::unique_hlocal_security_descriptor sd;
+    SECURITY_ATTRIBUTES sa{};
+    if (admin)
+    {
+        unsigned long cb;
+        THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
+        sa.nLength = sizeof(SECURITY_ATTRIBUTES);
+        sa.lpSecurityDescriptor = sd.get();
+    }
+
+    for (const auto pane : host.Logic().Panes())
+    {
+        try
+        {
+            const auto term = pane.try_as<winrt::TerminalApp::ITerminalPaneContent>();
+            if (!term)
+            {
+                continue;
+            }
+            const auto control = term.GetTermControl();
+            if (!control)
+            {
+                continue;
+            }
+            const auto connection = control.Connection();
+            if (!connection)
+            {
+                continue;
+            }
+            const auto sessionId = connection.SessionId();
+            if (sessionId == winrt::guid{})
+            {
+                continue;
+            }
+
+            auto filename = fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId);
+            const auto path = settingsDirectory / filename;
+
+            if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
+            {
+                control.PersistTo(reinterpret_cast<int64_t>(file.get()));
+                filenames.emplace_back(std::move(filename));
+            }
+        }
+        CATCH_LOG();
+    }
+
+    return filenames;
+}
+
+// Called for a window that is closing while the app stays up, before its panes
+// are torn down. Only the last window used to be saved, so closing a full one
+// first and a forgotten one second lost everything in the full one.
+void WindowEmperor::_rememberClosedWindow(AppHost& host)
+try
+{
+    const auto logic = host.Logic();
+    const auto name = logic.WindowProperties().WindowName();
+
+    // No layout means the window's last tab closed, and no newTab action that
+    // it held nothing but Settings. Neither is worth offering again.
+    const auto layoutWithTabs = [&]() -> WindowLayout {
+        if (const auto layout = logic.GetWindowLayout())
+        {
+            for (const auto& action : layout.TabLayout())
+            {
+                if (action.Action() == ShortcutAction::NewTab)
+                {
+                    return layout;
+                }
+            }
+        }
+        return nullptr;
+    };
+    if (!layoutWithTabs())
+    {
+        return;
+    }
+
+    // Out of sight first: what follows takes a moment, and this window was told
+    // to close.
+    ::ShowWindow(host.GetWindow()->GetHandle(), SW_HIDE);
+
+    // The other windows wait for this, so not as long as on the way out. Panes
+    // that don't answer keep the command that was last captured for them.
+    logic.CaptureResumeCommandsNow(1500);
+    const auto layout = layoutWithTabs();
+    if (!layout)
+    {
+        return;
+    }
+
+    const auto state = ApplicationState::SharedInstance();
+    if (_app.Logic().Settings().GlobalSettings().FirstWindowPreference() == FirstWindowPreference::PersistedLayoutAndContent)
+    {
+        _writePaneBuffers(host);
+    }
+
+    ClosedWindow closed{ .at = std::chrono::steady_clock::now(), .layout = layout, .name = name };
+    if (name.empty())
+    {
+        layout.Title(logic.Title());
+        state.AddRecentlyClosedWindow(layout);
+    }
+    else
+    {
+        // A named window has a place of its own to be saved in. Saved a second
+        // time, now that the resume commands are in.
+        state.SaveWorkspace(name, layout);
+
+        ActionAndArgs action;
+        action.Action(ShortcutAction::OpenWorkspace);
+        action.Args(OpenWorkspaceArgs{ name });
+        WindowLayout stub;
+        stub.TabLayout(winrt::single_threaded_vector<ActionAndArgs>({ action }));
+        closed.layout = stub;
+    }
+    _closedWindows.emplace_back(std::move(closed));
+}
+CATCH_LOG()
+
+// Closing every window one after another is how people quit, and what the
+// promotion of a new build asks for. Those windows are one session, whichever
+// of them happened to be last, so the next launch restores all of them: every
+// window that closed no more than half a minute before the one after it.
+void WindowEmperor::_restoreWindowsClosedOnTheWayOut(const ApplicationState& state) const
+try
+{
+    static constexpr auto maxGap = 30s;
+
+    // Not set unless the app is exiting because its last window closed. On a
+    // quit, or when Windows ends the session, the windows that count are the
+    // ones still open.
+    if (!_lastWindowClosedAt || _windowCount > 0)
+    {
+        return;
+    }
+
+    std::set<winrt::hstring> openNames;
+    for (const auto& w : _windows)
+    {
+        openNames.emplace(w->Logic().WindowProperties().WindowName());
+    }
+
+    auto next = *_lastWindowClosedAt;
+    auto restored = false;
+    for (auto it = _closedWindows.rbegin(); it != _closedWindows.rend() && next - it->at <= maxGap; ++it)
+    {
+        next = it->at;
+
+        // Skip the ones that were opened again since. An unnamed window left the
+        // list when that happened; a named one is open, or closed once more.
+        const auto wanted = it->name.empty() ? state.RemoveRecentlyClosedWindow(it->layout) : openNames.emplace(it->name).second;
+        if (wanted)
+        {
+            state.AppendPersistedWindowLayout(it->layout);
+            restored = true;
+        }
+    }
+
+    if (restored)
+    {
+        state.Flush();
+    }
+}
+CATCH_LOG()
+
 void WindowEmperor::_finalizeSessionPersistence() const
 {
     using namespace std::string_view_literals;
@@ -2315,6 +2541,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
 
     _persistState(state);
 
+    if (wantsPersistence)
+    {
+        _restoreWindowsClosedOnTheWayOut(state);
+    }
+
     // If we neither need a cleanup nor want to persist, we can exit early.
     if (!_needsPersistenceCleanup && !wantsPersistence)
     {
@@ -2329,58 +2560,60 @@ void WindowEmperor::_finalizeSessionPersistence() const
 
     if (persistBuffers)
     {
-        // If the app is running elevated, we create files with a mandatory
-        // integrity label (ML) of "High" (HI) for reading and writing (NR, NW).
-        wil::unique_hlocal_security_descriptor sd;
-        SECURITY_ATTRIBUTES sa{};
-        if (admin)
-        {
-            unsigned long cb;
-            THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
-            sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-            sa.lpSecurityDescriptor = sd.get();
-        }
-
         // Persist all terminal buffers to "buffer_{guid}.txt" files.
         // We remember the filenames so that we can clean up old ones later.
         for (const auto& w : _windows)
         {
-            const auto panes = w->Logic().Panes();
-            for (const auto pane : panes)
+            for (auto& filename : _writePaneBuffers(*w))
             {
-                try
+                bufferFilenames.emplace(std::move(filename));
+            }
+        }
+
+        // Windows that closed earlier wrote theirs then, and need them when they
+        // are opened again: recently closed ones, saved workspaces, and those that
+        // _restoreWindowsClosedOnTheWayOut just queued for the next launch.
+        const auto keep = [&](const WindowLayout& layout) {
+            const auto actions = layout ? layout.TabLayout() : nullptr;
+            if (!actions)
+            {
+                return;
+            }
+            for (const auto& action : actions)
+            {
+                INewContentArgs content{ nullptr };
+                if (const auto newTab = action.Args().try_as<NewTabArgs>())
                 {
-                    const auto term = pane.try_as<winrt::TerminalApp::ITerminalPaneContent>();
-                    if (!term)
+                    content = newTab.ContentArgs();
+                }
+                else if (const auto splitPane = action.Args().try_as<SplitPaneArgs>())
+                {
+                    content = splitPane.ContentArgs();
+                }
+                if (const auto terminal = content ? content.try_as<NewTerminalArgs>() : nullptr)
+                {
+                    if (const auto sessionId = terminal.SessionId(); sessionId != winrt::guid{})
                     {
-                        continue;
-                    }
-                    const auto control = term.GetTermControl();
-                    if (!control)
-                    {
-                        continue;
-                    }
-                    const auto connection = control.Connection();
-                    if (!connection)
-                    {
-                        continue;
-                    }
-                    const auto sessionId = connection.SessionId();
-                    if (sessionId == winrt::guid{})
-                    {
-                        continue;
-                    }
-
-                    auto filename = fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId);
-                    const auto path = settingsDirectory / filename;
-
-                    if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
-                    {
-                        control.PersistTo(reinterpret_cast<int64_t>(file.get()));
-                        bufferFilenames.emplace(std::move(filename));
+                        bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId));
                     }
                 }
-                CATCH_LOG();
+            }
+        };
+        for (const auto& layouts : { state.RecentlyClosedWindows(), state.PersistedWindowLayouts() })
+        {
+            if (layouts)
+            {
+                for (const auto& layout : layouts)
+                {
+                    keep(layout);
+                }
+            }
+        }
+        if (const auto workspaces = state.AllPersistedWorkspaces())
+        {
+            for (const auto& workspace : workspaces)
+            {
+                keep(workspace.Value());
             }
         }
     }

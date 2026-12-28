@@ -19,6 +19,25 @@ Only the last one restores pane contents, so *Saving pane contents* below has no
 under the others. *Resume programs* needs a layout to put programs back into, so it is off
 entirely under "Open a tab with the default profile".
 
+Every window comes back, not only the one that closed last. Windows closed one right after
+another, less than half a minute apart, count as one session, so it does not matter which of
+them you close first.
+
+## Reopening a closed window
+
+Closed a window you still needed, while others are open? The window button at the start of the
+tab row has **Recently closed windows**. Choosing one opens it where it was, with its tabs and
+panes, and starts what *Resume programs* below would start. The last ten are kept, also after
+a restart.
+
+The action **Restore the last closed pane, tab or window** (`restoreLastClosed`) does the same
+from the command palette or a key of your choice: first what was closed in this window, then the
+last closed window.
+
+What was on screen comes back too, under "Restore window layout and content". A window whose
+last tab closed on its own is not in the list, and neither is one you gave a name: that one is
+in the same menu, under its name.
+
 ## Resume programs
 
 Restoring a layout gives you the panes back; resuming programs puts something in them. Each
