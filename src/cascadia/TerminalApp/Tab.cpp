@@ -11,6 +11,7 @@
 #include "ShefrdIntegration.h"
 #include "CommandFinish.h"
 #include "../../types/inc/ColorFix.hpp"
+#include "../inc/KnownAgents.h"
 
 #include <ThrottledFunc.h>
 
@@ -621,6 +622,13 @@ namespace winrt::TerminalApp::implementation
         _lastIconPath = iconPath;
         _lastIconStyle = iconStyle;
 
+        if (const auto hide = _ProgressReplacesIcon(); hide != _iconHidden)
+        {
+            HideIcon(hide);
+            _UpdateCompactLook();
+            return;
+        }
+
         // If the icon is currently hidden, just return here (but only after setting _lastIconPath to the new path
         // for when we show the icon again)
         if (_iconHidden)
@@ -687,6 +695,20 @@ namespace winrt::TerminalApp::implementation
             _iconHidden = hide;
             _UpdateItemIcon();
         }
+    }
+
+    // Method Description:
+    // - While a program is working, what says so takes the place of the icon of the profile.
+    //   The mark of an agent stays, to tell which of them is working, except on a tab that
+    //   has room for one of the two.
+    bool Tab::_ProgressReplacesIcon() const
+    {
+        return _showsProgress && (!::Mullion::Agents::IsIcon(_lastIconPath) || (_pinned && _pinnedToIcon));
+    }
+
+    void Tab::WorkingLook(const winrt::Microsoft::Terminal::UI::WorkingLook look)
+    {
+        _tabStatus.Look(look);
     }
 
     // Method Description:
@@ -1504,6 +1526,7 @@ namespace winrt::TerminalApp::implementation
         const auto nameOnly = _groupLook.NameOnly && !_headerControl.InRename();
         const auto iconOnly = _pinned && _pinnedToIcon && !_headerControl.InRename();
         const auto hasIcon = !_lastIconPath.empty() && _lastIconStyle != IconStyle::Hidden;
+        HideIcon(_ProgressReplacesIcon());
         _headerControl.ShowTitle(!nameOnly && (!_pinned || !_pinnedToIcon));
         _headerControl.ShowPin(_pinned && (!_pinnedToIcon || !hasIcon));
 
@@ -1957,27 +1980,28 @@ namespace winrt::TerminalApp::implementation
         {
             if (taskbarState == 3)
             {
-                // 3 is the indeterminate state, set the progress ring as such
-                _tabStatus.IsProgressRingIndeterminate(true);
+                // 3 is the indeterminate state
+                _tabStatus.IsWorking(true);
+                _tabStatus.IsProgressRingActive(false);
             }
             else
             {
                 // any non-indeterminate state has a value, set the progress ring as such
-                _tabStatus.IsProgressRingIndeterminate(false);
+                _tabStatus.IsWorking(false);
+                _tabStatus.IsProgressRingActive(true);
 
                 const auto progressValue = gsl::narrow<uint32_t>(taskbarProgress);
                 _tabStatus.ProgressValue(progressValue);
             }
-            // Hide the tab icon (the progress ring is placed over it)
-            HideIcon(true);
-            _tabStatus.IsProgressRingActive(true);
+            _showsProgress = true;
         }
         else
         {
-            // Show the tab icon
-            HideIcon(false);
+            _showsProgress = false;
+            _tabStatus.IsWorking(false);
             _tabStatus.IsProgressRingActive(false);
         }
+        HideIcon(_ProgressReplacesIcon());
 
         // fire an event signaling that our taskbar progress changed.
         TaskbarProgressChanged.raise(nullptr, nullptr);

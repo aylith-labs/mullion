@@ -43,6 +43,7 @@ namespace TerminalApp::SlotPromotion
 namespace TerminalApp::SessionResume
 {
     struct PaneProbe;
+    struct CaptureOutput;
 }
 
 namespace Microsoft::Terminal::Core
@@ -448,6 +449,8 @@ namespace winrt::TerminalApp::implementation
         // child shells ahead of WM_ENDSESSION -- keep their cached command.
         // Keyed by session id; each value is the resume command and the directory to restore the pane in.
         void _applyResumeCommands(const std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>>& commands, const std::set<std::wstring>& probed, const std::set<std::wstring>& unknown);
+        // For a look at some of the panes: only adds what it found.
+        void _RememberResumeCommands(const ::TerminalApp::SessionResume::CaptureOutput& output);
         void _queueResumeCommand(const Microsoft::Terminal::Control::TermControl& control, const hstring& command);
         safe_void_coroutine _flushPendingResumes();
         safe_void_coroutine _runResumeCommand(Microsoft::Terminal::Control::TermControl control, hstring command);
@@ -598,8 +601,20 @@ namespace winrt::TerminalApp::implementation
         void _UpdateTabView();
         void _UpdateTabWidthMode();
 
+        // Which coding agent runs in a pane. See TerminalPage.Agents.cpp.
+        std::shared_ptr<ThrottledFunc<>> _lookForAgents;
+        bool _lookingForAgents{ false };
+        bool _lookForAgentsAgain{ false };
+        void _SetUpAgentLookup();
+        void _WatchForAgents(const Microsoft::Terminal::Control::TermControl& control);
+        safe_void_coroutine _LookForAgents();
+        void _UpdateAllTabIcons();
+        winrt::hstring _AgentIcon(const winrt::TerminalApp::IPaneContent& content) const;
+        winrt::Microsoft::Terminal::UI::WorkingLook _WorkingLook() const;
+
         // Motion. Resolves globals.motion against the Windows animation setting
         // and writes the answer where the whole process can read it.
+        bool _MotionEnabled() const;
         void _ApplyMotionPreference();
 
         // Tab strip placement. _ApplyTabPosition is always safe to call again:

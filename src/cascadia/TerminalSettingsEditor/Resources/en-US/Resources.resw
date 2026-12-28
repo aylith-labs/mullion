@@ -1837,6 +1837,178 @@
     <value>Startup</value>
     <comment>Header for the "startup" menu item. This navigates to a page that lets you see and modify settings related to the app's launch experience (i.e. screen position, mode, etc.)</comment>
   </data>
+  <data name="Nav_Agents.Content" xml:space="preserve">
+    <value>Agents</value>
+    <comment>Header for the "agents" menu item. This navigates to a page with the settings about coding agents, such as Claude Code or Codex.</comment>
+  </data>
+  <data name="Agents_PageDescription.Text" xml:space="preserve">
+    <value>What Mullion does for coding agents that run in its tabs.</value>
+    <comment>Introductory text at the top of the Agents settings page. {Locked="Mullion"}</comment>
+  </data>
+  <data name="Agents_AgentIcons.Header" xml:space="preserve">
+    <value>Agent icons</value>
+    <comment>Header for a control to choose how the icon of a coding agent looks on the tab it runs in.</comment>
+  </data>
+  <data name="Agents_AgentIcons.Description" xml:space="preserve">
+    <value>A tab shows the icon of the agent that runs in it, instead of the icon of its profile.</value>
+    <comment>Additional text presented near "Agents_AgentIcons.Header".</comment>
+  </data>
+  <data name="Agents_AgentIconsColor.Content" xml:space="preserve">
+    <value>Brand colors</value>
+    <comment>An option for "Agent icons": in the colors of the maker of the agent.</comment>
+  </data>
+  <data name="Agents_AgentIconsMonochrome.Content" xml:space="preserve">
+    <value>Monochrome</value>
+    <comment>An option for "Agent icons": in the color of the text on the tab.</comment>
+  </data>
+  <data name="Agents_AgentIconsOff.Content" xml:space="preserve">
+    <value>Off</value>
+    <comment>An option for "Agent icons": the tab keeps the icon of its profile.</comment>
+  </data>
+  <data name="Agents_WorkingIndicator.Header" xml:space="preserve">
+    <value>While an agent works</value>
+    <comment>Header for a control to choose what a tab shows while its program is working.</comment>
+  </data>
+  <data name="Agents_WorkingIndicator.Description" xml:space="preserve">
+    <value>Also for any other program that says it is busy. Never moves while Motion is off or reduced on the Appearance page.</value>
+    <comment>Additional text presented near "Agents_WorkingIndicator.Header".</comment>
+  </data>
+  <data name="Agents_WorkingIndicatorAnimated.Content" xml:space="preserve">
+    <value>Animated</value>
+    <comment>An option for "While an agent works".</comment>
+  </data>
+  <data name="Agents_WorkingIndicatorStatic.Content" xml:space="preserve">
+    <value>Static</value>
+    <comment>An option for "While an agent works": a mark that does not move.</comment>
+  </data>
+  <data name="Agents_WorkingAnimation.Header" xml:space="preserve">
+    <value>Animation</value>
+    <comment>Header for a control to choose one of several small animations.</comment>
+  </data>
+  <data name="Agents_WorkingAnimationRing.Content" xml:space="preserve">
+    <value>Ring</value>
+    <comment>The name of an animation: a turning ring.</comment>
+  </data>
+  <data name="Agents_WorkingAnimationDots.Content" xml:space="preserve">
+    <value>Dots</value>
+    <comment>The name of an animation: three dots that light up one after another.</comment>
+  </data>
+  <data name="Agents_WorkingAnimationBars.Content" xml:space="preserve">
+    <value>Bars</value>
+    <comment>The name of an animation: three bars that grow and shrink.</comment>
+  </data>
+  <data name="Agents_WorkingAnimationPulse.Content" xml:space="preserve">
+    <value>Pulse</value>
+    <comment>The name of an animation: a dot that grows and shrinks.</comment>
+  </data>
+  <data name="Agents_WorkingAnimationOrbit.Content" xml:space="preserve">
+    <value>Orbit</value>
+    <comment>The name of an animation: a dot that goes round a circle.</comment>
+  </data>
+  <data name="Agents_WorkingAnimationBraille.Content" xml:space="preserve">
+    <value>Command line</value>
+    <comment>The name of an animation: the turning dots that command line programs draw with braille characters.</comment>
+  </data>
+  <data name="Agents_ShowProgramStatus.Header" xml:space="preserve">
+    <value>Show the status of an agent on its tab</value>
+    <comment>Header for a control to toggle showing whether the program in a tab is working, finished or waiting for the user.</comment>
+  </data>
+  <data name="Agents_ShowProgramStatus.Description" xml:space="preserve">
+    <value>For all profiles. A profile can have its own setting, under Terminal Emulation.</value>
+    <comment>Additional text presented near "Agents_ShowProgramStatus.Header".</comment>
+  </data>
+  <data name="Agents_Supported.Header" xml:space="preserve">
+    <value>Supported agents</value>
+    <comment>Header for a list of the coding agents that are recognized.</comment>
+  </data>
+  <data name="Agents_Supported.Description" xml:space="preserve">
+    <value>Recognized by the program that runs in the pane, also inside WSL.</value>
+    <comment>Additional text presented near "Agents_Supported.Header". {Locked="WSL"}</comment>
+  </data>
+  <data name="Agents_SupportResume" xml:space="preserve">
+    <value>Reopens its conversation</value>
+    <comment>Shown beside a coding agent whose conversation is opened again when the terminal starts.</comment>
+  </data>
+  <data name="Agents_Statuses.Header" xml:space="preserve">
+    <value>What an agent can say</value>
+    <comment>Header for a list of the statuses a program can report to the terminal.</comment>
+  </data>
+  <data name="Agents_Statuses.Description" xml:space="preserve">
+    <value>A program reports its status with the escape sequence OSC 7501. The tab shows the one that needs you most.</value>
+    <comment>Additional text presented near "Agents_Statuses.Header". {Locked="OSC 7501"}</comment>
+  </data>
+  <data name="Agents_StatusWorking.Header" xml:space="preserve">
+    <value>Working</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusWorking.Description" xml:space="preserve">
+    <value>The tab shows what is chosen above.</value>
+    <comment>Additional text presented near "Agents_StatusWorking.Header".</comment>
+  </data>
+  <data name="Agents_StatusProgress.Header" xml:space="preserve">
+    <value>Working, with a percentage</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusProgress.Description" xml:space="preserve">
+    <value>The tab shows a ring that fills up.</value>
+    <comment>Additional text presented near "Agents_StatusProgress.Header".</comment>
+  </data>
+  <data name="Agents_StatusBlocked.Header" xml:space="preserve">
+    <value>Waiting for you</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusBlocked.Description" xml:space="preserve">
+    <value>Can say what for: permission, question or auth.</value>
+    <comment>Additional text presented near "Agents_StatusBlocked.Header".</comment>
+  </data>
+  <data name="Agents_StatusDone.Header" xml:space="preserve">
+    <value>Finished</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusDone.Description" xml:space="preserve">
+    <value>Shown until you look at the pane.</value>
+    <comment>Additional text presented near "Agents_StatusDone.Header".</comment>
+  </data>
+  <data name="Agents_StatusFailed.Header" xml:space="preserve">
+    <value>Failed</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusFailed.Description" xml:space="preserve">
+    <value>Shown until you look at the pane.</value>
+    <comment>Additional text presented near "Agents_StatusFailed.Header".</comment>
+  </data>
+  <data name="Agents_StatusIdle.Header" xml:space="preserve">
+    <value>Idle</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusIdle.Description" xml:space="preserve">
+    <value>Shows nothing.</value>
+    <comment>Additional text presented near "Agents_StatusIdle.Header".</comment>
+  </data>
+  <data name="Agents_StatusClear.Header" xml:space="preserve">
+    <value>Forget the status</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusClear.Description" xml:space="preserve">
+    <value>Removes what the program said before.</value>
+    <comment>Additional text presented near "Agents_StatusClear.Header".</comment>
+  </data>
+  <data name="Agents_StatusExample.Header" xml:space="preserve">
+    <value>Try it</value>
+    <comment>What a program can say about itself. One row of a list.</comment>
+  </data>
+  <data name="Agents_StatusExample.Description" xml:space="preserve">
+    <value>Run this in a Bash shell.</value>
+    <comment>Additional text presented near "Agents_StatusExample.Header".</comment>
+  </data>
+  <data name="Documentation_TopicAgents.Header" xml:space="preserve">
+    <value>Agents</value>
+    <comment>Header for a documentation topic about coding agents, such as Claude Code.</comment>
+  </data>
+  <data name="Documentation_TopicAgents.Description" xml:space="preserve">
+    <value>The icon of an agent on its tab, how a tab shows that it works or waits for you, and how a program reports that.</value>
+    <comment>Additional text presented near "Documentation_TopicAgents.Header".</comment>
+  </data>
   <data name="Nav_SessionRestore.Content" xml:space="preserve">
     <value>Session Restore</value>
     <comment>Header for the "session restore" menu item. This navigates to a page that lets you see and modify settings about putting a previous session's windows, panes, scrollback and running programs back.</comment>

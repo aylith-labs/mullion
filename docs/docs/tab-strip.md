@@ -19,6 +19,8 @@ characters of title before it is cut off; a tab in a sidebar gets a whole line, 
 titles — branch names, working directories, agent sessions — stay readable. With many tabs
 open the sidebar also scrolls sensibly, whereas a horizontal strip compresses.
 
+A tab in which a coding agent runs shows the icon of that agent. See [Agents](agents.md).
+
 > [!NOTE]
 > Only **Top** can draw the tabs into the title bar. Choose Bottom, Left or Right and the
 > window gets a normal title bar above the content, because there is no longer a tab strip

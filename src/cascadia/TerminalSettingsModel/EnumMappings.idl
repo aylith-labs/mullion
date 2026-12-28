@@ -37,6 +37,9 @@ namespace Microsoft.Terminal.Settings.Model
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.NewTabButtonPosition> NewTabButtonPosition { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.SettingsUIHost> SettingsUIHost { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.MotionPreference> MotionPreference { get; };
+        static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.AgentIconStyle> AgentIconStyle { get; };
+        static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.WorkingIndicatorStyle> WorkingIndicatorStyle { get; };
+        static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.WorkingAnimation> WorkingAnimation { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.IconStyle> IconStyle { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.TabCloseButtonVisibility> TabCloseButtonVisibility { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.WindowDock> WindowDock { get; };

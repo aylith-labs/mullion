@@ -5,10 +5,15 @@
 #include "Utils.h"
 
 #include "../types/inc/utils.hpp"
+#include "../inc/KnownAgents.h"
 
 #include <Shlobj.h>
 #include <Shlobj_core.h>
 #include <wincodec.h>
+
+#include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Xaml.Interop.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
 
 namespace winrt
 {
@@ -62,6 +67,69 @@ namespace winrt::Microsoft::Terminal::UI::implementation
         using type = winrt::Windows::UI::Xaml::Controls::FontIconSource;
     };
 #pragma endregion
+
+#pragma region PathIconSource
+    template<typename TIconSource>
+    struct PathIconSource
+    {
+    };
+
+    template<>
+    struct PathIconSource<winrt::Microsoft::UI::Xaml::Controls::IconSource>
+    {
+        using type = winrt::Microsoft::UI::Xaml::Controls::PathIconSource;
+    };
+
+    template<>
+    struct PathIconSource<winrt::Windows::UI::Xaml::Controls::IconSource>
+    {
+        using type = winrt::Windows::UI::Xaml::Controls::PathIconSource;
+    };
+#pragma endregion
+
+    // Method Description:
+    // - The mark of a coding agent, for an icon like "agent:claude". Drawn from path data, so
+    //   it is sharp at any size, and one without a color of its own takes that of the text.
+    // Return Value:
+    // - null when we don't know the agent
+    template<typename TIconSource>
+    TIconSource _getAgentIcon(const std::wstring_view icon, const bool monochrome)
+    {
+        const auto agent = ::Mullion::Agents::FromIcon(icon);
+        if (!agent)
+        {
+            return nullptr;
+        }
+
+        TIconSource iconSource{ nullptr };
+        if (agent->Icon.empty())
+        {
+            typename FontIconSource<TIconSource>::type robot;
+            robot.FontFamily(winrt::Windows::UI::Xaml::Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
+            robot.FontSize(14);
+            robot.Glyph(L"\xE99A");
+            iconSource = robot;
+        }
+        else
+        {
+            // A geometry belongs to one parent only, so every icon gets its own.
+            const auto geometry = winrt::Windows::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(winrt::xaml_typename<winrt::Windows::UI::Xaml::Media::Geometry>(),
+                                                                                                    winrt::box_value(winrt::hstring{ agent->Icon }));
+            typename PathIconSource<TIconSource>::type mark;
+            mark.Data(geometry.as<winrt::Windows::UI::Xaml::Media::Geometry>());
+            iconSource = mark;
+        }
+
+        if (!monochrome && agent->Color != ::Mullion::Agents::NoColor)
+        {
+            const winrt::Windows::UI::Color color{ 0xFF,
+                                                   gsl::narrow_cast<uint8_t>(agent->Color >> 16),
+                                                   gsl::narrow_cast<uint8_t>(agent->Color >> 8),
+                                                   gsl::narrow_cast<uint8_t>(agent->Color) };
+            iconSource.Foreground(winrt::Windows::UI::Xaml::Media::SolidColorBrush{ color });
+        }
+        return iconSource;
+    }
 
     // Method Description:
     // - Creates an IconSource for the given path. The icon returned is a colored
@@ -127,7 +195,16 @@ namespace winrt::Microsoft::Terminal::UI::implementation
     {
         TIconSource iconSource{ nullptr };
 
-        if (iconPath.size() != 0)
+        // Before the paths: "agent:claude" would pass for a URI.
+        if (::Mullion::Agents::IsIcon(iconPath))
+        {
+            try
+            {
+                iconSource = _getAgentIcon<TIconSource>(iconPath, monochrome);
+            }
+            CATCH_LOG();
+        }
+        else if (iconPath.size() != 0)
         {
             const auto expandedIconPath{ _expandIconPath(iconPath) };
             iconSource = _getColoredBitmapIcon<TIconSource>(expandedIconPath, monochrome);
@@ -185,6 +262,11 @@ namespace winrt::Microsoft::Terminal::UI::implementation
         //      Asserts, well treat it as such. Otherwise, we'll default to a Segoe
         //      UI icon, so things like emoji will work.
         return _getIconSource<Windows::UI::Xaml::Controls::IconSource>(path, false);
+    }
+
+    Windows::UI::Xaml::Controls::IconSource IconPathConverter::MonochromeIconSourceWUX(const hstring& path)
+    {
+        return _getIconSource<Windows::UI::Xaml::Controls::IconSource>(path, true);
     }
 
     static Microsoft::UI::Xaml::Controls::IconSource _IconSourceMUX(const hstring& path, bool monochrome)

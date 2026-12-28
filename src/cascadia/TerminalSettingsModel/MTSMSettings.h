@@ -39,6 +39,9 @@ Author(s):
     X(bool, MullionLinks, "mullionLinks", false)                                                                                   \
     X(bool, EnableColorSelection, "experimental.enableColorSelection", false)                                                      \
     X(int32_t, CiPollIntervalMinutes, "ciPollIntervalMinutes", 15)                                                                 \
+    X(Model::AgentIconStyle, AgentIcons, "agentIcons", Model::AgentIconStyle::Color)                                               \
+    X(Model::WorkingIndicatorStyle, WorkingIndicator, "workingIndicator", Model::WorkingIndicatorStyle::Animated)                  \
+    X(Model::WorkingAnimation, WorkingAnimation, "workingAnimation", Model::WorkingAnimation::Ring)                                \
     X(bool, ResumeAgents, "resumeAgents", true)                                                                                    \
     X(bool, ResumeMultiplexers, "resumeMultiplexers", true)                                                                        \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ResumeExtraPrograms, "resumeExtraPrograms", nullptr)       \

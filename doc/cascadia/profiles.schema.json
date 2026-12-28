@@ -2756,6 +2756,38 @@
           "description": "When set to true, a pane that was running a session multiplexer (shefrd, herdr, tmux, screen, zellij) re-runs it on the next start, reattaching to the session its server is still holding. Requires firstWindowPreference to be persistedLayout or persistedLayoutAndContent.",
           "type": "boolean"
         },
+        "agentIcons": {
+          "default": "color",
+          "description": "Whether a tab shows the icon of the coding agent that runs in it, instead of the icon of its profile. \"color\" shows it in the colors of its maker, \"monochrome\" in the color of the text, and \"off\" keeps the icon of the profile.",
+          "enum": [
+            "color",
+            "monochrome",
+            "off"
+          ],
+          "type": "string"
+        },
+        "workingIndicator": {
+          "default": "animated",
+          "description": "How a tab shows that its program is working. \"animated\" shows the animation chosen with workingAnimation, and \"static\" a mark that does not move. When animations are turned off, the mark never moves.",
+          "enum": [
+            "animated",
+            "static"
+          ],
+          "type": "string"
+        },
+        "workingAnimation": {
+          "default": "ring",
+          "description": "The animation on a tab whose program is working, when workingIndicator is \"animated\".",
+          "enum": [
+            "ring",
+            "dots",
+            "bars",
+            "pulse",
+            "orbit",
+            "braille"
+          ],
+          "type": "string"
+        },
         "resumeExtraPrograms": {
           "default": [],
           "description": "Additional program names to bring back. Each is re-run exactly as it was found, with its original arguments. Use this for programs that are neither known agents nor multiplexers.",

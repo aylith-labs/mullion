@@ -92,9 +92,13 @@
                           MinHeight="0"
                           Margin="3,0,8,0"
                           IsActive="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
-                          IsIndeterminate="{x:Bind TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
+                          IsIndeterminate="False"
                           Visibility="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
                           Value="{x:Bind TabStatus.ProgressValue, Mode=OneWay}" />
+        <mtu:WorkingIndicator x:Name="HeaderWorkingIndicator"
+                              Margin="2,0,8,0"
+                              IsActive="{x:Bind TabStatus.IsWorking, Mode=OneWay}"
+                              Look="{x:Bind TabStatus.Look, Mode=OneWay}" />
         <FontIcon x:Name="HeaderProgramBlockedIcon"
                   Margin="0,0,8,0"
                   FontFamily="{ThemeResource SymbolThemeFontFamily}"

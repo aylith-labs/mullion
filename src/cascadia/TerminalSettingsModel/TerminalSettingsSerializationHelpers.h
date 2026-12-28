@@ -797,6 +797,35 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::MotionPreference
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::AgentIconStyle)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "color", ValueType::Color },
+        pair_type{ "monochrome", ValueType::Monochrome },
+        pair_type{ "off", ValueType::Off },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::WorkingIndicatorStyle)
+{
+    JSON_MAPPINGS(2) = {
+        pair_type{ "animated", ValueType::Animated },
+        pair_type{ "static", ValueType::Static },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::WorkingAnimation)
+{
+    JSON_MAPPINGS(6) = {
+        pair_type{ "ring", ValueType::Ring },
+        pair_type{ "dots", ValueType::Dots },
+        pair_type{ "bars", ValueType::Bars },
+        pair_type{ "pulse", ValueType::Pulse },
+        pair_type{ "orbit", ValueType::Orbit },
+        pair_type{ "braille", ValueType::Braille },
+    };
+};
+
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::WindowDock)
 {
     JSON_MAPPINGS(5) = {

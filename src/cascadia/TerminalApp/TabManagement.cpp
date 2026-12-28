@@ -294,9 +294,11 @@ namespace winrt::TerminalApp::implementation
     // - tab: the Tab to update the title for.
     void TerminalPage::_UpdateTabIcon(Tab& tab)
     {
+        tab.WorkingLook(_WorkingLook());
+
         if (const auto content{ tab.GetActiveContent() })
         {
-            const auto& icon{ content.Icon() };
+            auto icon{ content.Icon() };
             const auto windowSettings = _currentWindowSettings();
 
             // The tabIconStyle setting overrides the theme when the user has
@@ -305,9 +307,21 @@ namespace winrt::TerminalApp::implementation
             // touched - the Settings UI cannot write theme values at all, which
             // is why this override exists. See doc/json-only-settings.md.
             const auto theme = _settings.GlobalSettings().CurrentTheme(windowSettings);
-            const auto iconStyle = windowSettings.HasTabIconStyle() ?
-                                       windowSettings.TabIconStyle() :
-                                       ((theme && theme.Tab()) ? theme.Tab().IconStyle() : IconStyle::Default);
+            auto iconStyle = windowSettings.HasTabIconStyle() ?
+                                 windowSettings.TabIconStyle() :
+                                 ((theme && theme.Tab()) ? theme.Tab().IconStyle() : IconStyle::Default);
+
+            if (iconStyle != IconStyle::Hidden)
+            {
+                if (const auto agent{ _AgentIcon(content) }; !agent.empty())
+                {
+                    icon = agent;
+                    if (_settings.GlobalSettings().AgentIcons() == AgentIconStyle::Monochrome)
+                    {
+                        iconStyle = IconStyle::Monochrome;
+                    }
+                }
+            }
 
             tab.UpdateIcon(icon, iconStyle);
         }
@@ -1739,6 +1753,10 @@ namespace winrt::TerminalApp::implementation
     //   pane's profile asks for, tells the user in the ways the profile asks for.
     void TerminalPage::_OnCommandFinished(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args)
     {
+        // Whatever ran here is gone, also when that can't be seen from outside, as in WSL.
+        winrt::get_self<TerminalPaneContent>(content)->Foreground = {};
+        _lookForAgents->Run();
+
         const auto profile{ content.GetProfile() };
         if (!profile)
         {

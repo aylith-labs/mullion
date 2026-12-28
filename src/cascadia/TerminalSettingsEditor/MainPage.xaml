@@ -438,6 +438,10 @@
                                      x:Uid="Nav_Integrations"
                                      Tag="Integrations_Nav" />
 
+            <muxc:NavigationViewItem x:Name="AgentsNavItem"
+                                     x:Uid="Nav_Agents"
+                                     Tag="Agents_Nav" />
+
             <muxc:NavigationViewItemHeader x:Uid="Nav_GroupAppearance"
                                            Margin="0,12,0,0" />
 

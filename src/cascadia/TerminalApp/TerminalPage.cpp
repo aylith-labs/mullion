@@ -509,26 +509,28 @@ namespace winrt::TerminalApp::implementation
     //   force animations off and had no way to say "whatever Windows says".
     //   That flag still forces them off under "system", so an existing
     //   settings.json keeps behaving as it did.
-    void TerminalPage::_ApplyMotionPreference()
+    bool TerminalPage::_MotionEnabled() const
     {
-        auto enabled = true;
         switch (_settings.GlobalSettings().Motion())
         {
         case MotionPreference::Full:
-            enabled = true;
-            break;
+            return true;
         case MotionPreference::Reduced:
-            enabled = false;
-            break;
+            return false;
         default:
             try
             {
-                enabled = !_currentWindowSettings().DisableAnimations() &&
-                          winrt::Windows::UI::ViewManagement::UISettings{}.AnimationsEnabled();
+                return !_currentWindowSettings().DisableAnimations() &&
+                       winrt::Windows::UI::ViewManagement::UISettings{}.AnimationsEnabled();
             }
             CATCH_LOG();
-            break;
+            return true;
         }
+    }
+
+    void TerminalPage::_ApplyMotionPreference()
+    {
+        const auto enabled = _MotionEnabled();
 
         namespace Anim = winrt::Windows::UI::Xaml::Media::Animation;
         Anim::Timeline::AllowDependentAnimations(enabled);
@@ -1600,6 +1602,8 @@ namespace winrt::TerminalApp::implementation
         {
             _tabRow.ShowWorkspacesButton(theme.Window() ? theme.Window().ShowWorkspacesButton() : true);
         }
+
+        _SetUpAgentLookup();
 
         _adjustProcessPriorityThrottled = std::make_shared<ThrottledFunc<>>(
             DispatcherQueue::GetForCurrentThread(),
@@ -3272,6 +3276,8 @@ namespace winrt::TerminalApp::implementation
         // Add an event handler for when the terminal or tab wants to set a
         // progress indicator on the taskbar
         term.SetTaskbarProgress({ get_weak(), &TerminalPage::_SetTaskbarProgressHandler });
+
+        _WatchForAgents(term);
 
         // The event's sender is the control's core, which knows nothing of
         // the control around it, so hand the handler the control as well.
@@ -5972,6 +5978,9 @@ namespace winrt::TerminalApp::implementation
         _showTabsFullscreen = _currentWindowSettings().ShowTabsFullscreen();
 
         _ApplyMotionPreference();
+
+        // Nobody looked while the icons of agents were off.
+        _lookForAgents->Run();
 
         _tabRow.ShowElevationShield(IsRunningElevated() && _currentWindowSettings().ShowAdminShield());
 

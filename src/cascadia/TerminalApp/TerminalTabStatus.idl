@@ -9,8 +9,11 @@ namespace TerminalApp
 
         Boolean IsConnectionClosed { get; set; };
         Boolean IsPaneZoomed { get; set; };
+        // Says how far along a program is.
         Boolean IsProgressRingActive { get; set; };
-        Boolean IsProgressRingIndeterminate { get; set; };
+        // A program is working, and did not say how far along it is.
+        Boolean IsWorking { get; set; };
+        Microsoft.Terminal.UI.WorkingLook Look { get; set; };
         Boolean BellIndicator { get; set; };
         Boolean IsProgramBlocked { get; set; };
         Boolean IsProgramDone { get; set; };

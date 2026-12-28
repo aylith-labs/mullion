@@ -8,6 +8,7 @@
 #include "MainPage.g.cpp"
 #include "Launch.h"
 #include "SessionRestore.h"
+#include "Agents.h"
 #include "Interaction.h"
 #include "LinkTooltip.h"
 #include "Integrations.h"
@@ -27,6 +28,7 @@
 #include "IntegrationsViewModel.h"
 #include "LaunchViewModel.h"
 #include "SessionRestoreViewModel.h"
+#include "AgentsViewModel.h"
 #include "NewTabMenuViewModel.h"
 #include "NewTabMenu.h"
 #include "NavConstants.h"
@@ -1108,6 +1110,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     contentFrame().Navigate(xaml_typename<Editor::Integrations>(), winrt::make<NavigateToPageArgs>(_integrationsVM, *this, elementToFocus));
                     _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_Integrations/Content"), BreadcrumbSubPage::None));
                 }
+            }
+            else if (*clickedItemTag == agentsTag)
+            {
+                contentFrame().Navigate(xaml_typename<Editor::Agents>(), winrt::make<NavigateToPageArgs>(winrt::make<AgentsViewModel>(_settingsClone), *this, elementToFocus));
+                _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_Agents/Content"), BreadcrumbSubPage::None));
             }
             else if (*clickedItemTag == compatibilityTag)
             {

@@ -54,6 +54,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, NewTabButtonPosition> NewTabButtonPosition();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, SettingsUIHost> SettingsUIHost();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, MotionPreference> MotionPreference();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, AgentIconStyle> AgentIconStyle();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, WorkingIndicatorStyle> WorkingIndicatorStyle();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, WorkingAnimation> WorkingAnimation();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, IconStyle> IconStyle();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, TabCloseButtonVisibility> TabCloseButtonVisibility();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, WindowDock> WindowDock();

@@ -1,0 +1,75 @@
+# Agents
+
+What Mullion does for coding agents, such as Claude Code or Codex, that run in its tabs. The
+settings are on their own page: **Settings → Agents**.
+
+## Which agent is in which tab
+
+A tab shows the icon of the agent that runs in it, instead of the icon of its profile. When the
+agent ends, the profile's icon comes back.
+
+**Agent icons** decides how it looks:
+
+| Choice | `agentIcons` | |
+|---|---|---|
+| Brand colors | `"color"` | In the colors of the agent's maker |
+| Monochrome | `"monochrome"` | In the color of the text on the tab |
+| Off | `"off"` | The tab keeps the icon of its profile |
+
+The page lists the agents Mullion knows. An agent is recognized by its program, or by the name it
+gives when it reports a status. Mullion only looks at the programs in a pane when something in
+that pane changes. In WSL it looks at most once a minute, so the icon can take a moment there. With
+[shell integration](shell-integration.md) on, it goes away as soon as the agent ends.
+
+For agents with **Reopens its conversation** beside them, a pane comes back with the same
+conversation when Mullion starts again. See [Session restore](session-restore.md).
+
+## While an agent works
+
+**While an agent works** is either **Animated** or **Static**. Static is a mark that does not move:
+quieter, and lighter over a remote desktop connection.
+
+**Animation** has six to choose from: a ring, dots, bars, a pulse, an orbit, and the turning dots
+that command line programs draw. In `settings.json` these are `workingIndicator` (`"animated"` or
+`"static"`) and `workingAnimation` (`"ring"`, `"dots"`, `"bars"`, `"pulse"`, `"orbit"` or
+`"braille"`).
+
+This is also what other programs get that say they are busy. One that says how far along it is gets
+a ring that fills up. When [Motion](window-behaviour.md) is off, nothing moves, whatever is chosen
+here.
+
+## What an agent can say
+
+A program tells Mullion what it is doing with the escape sequence `OSC 7501`:
+
+```
+ESC ] 7501 ; state=working:app=claude-code ESC \
+```
+
+| `state` | On the tab |
+|---|---|
+| `working` | The mark chosen above. With `progress=40`, a ring that is filled for 40% |
+| `blocked` | A question mark: it waits for you. `kind` can say what for: `permission`, `question` or `auth` |
+| `done` | A check mark, until you look at the pane |
+| `error` | An error mark, until you look at the pane |
+| `idle` | Nothing |
+| `clear` | Removes what was said before |
+
+It can add `app`, its own name, and `msg` and `title`, a text in base64. The text is in the
+tooltip of the tab. With several panes in a tab, the tab shows the one that needs you most.
+
+Try it in a Bash shell:
+
+```bash
+printf '\033]7501;state=blocked:kind=question\033\\'
+```
+
+A program can ask whether the terminal understands this by sending `ESC ] 7501 ; ? ESC \`. Mullion
+answers with the same sequence. The format is the
+[Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status).
+
+Mullion also understands the older sequence for progress, `ESC ] 9 ; 4 ; 3 ESC \` for busy and
+`ESC ] 9 ; 4 ; 0 ESC \` for not busy, which many programs send already.
+
+**Show the status of an agent on its tab** turns `OSC 7501` off for all profiles
+(`showProgramStatus`). A profile can have its own value.

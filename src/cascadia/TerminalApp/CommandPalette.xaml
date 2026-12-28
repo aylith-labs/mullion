@@ -200,16 +200,6 @@
                         <!--  gutter for scrollbar  -->
                     </Grid.ColumnDefinitions>
 
-                    <mux:ProgressRing Grid.Column="0"
-                                      Width="15"
-                                      Height="15"
-                                      MinWidth="0"
-                                      MinHeight="0"
-                                      IsActive="{x:Bind Item.(local:TabPaletteItem.TabStatus).IsProgressRingActive, Mode=OneWay}"
-                                      IsIndeterminate="{x:Bind Item.(local:TabPaletteItem.TabStatus).IsProgressRingIndeterminate, Mode=OneWay}"
-                                      Visibility="{x:Bind Item.(local:TabPaletteItem.TabStatus).IsProgressRingActive, Mode=OneWay}"
-                                      Value="{x:Bind Item.(local:TabPaletteItem.TabStatus).ProgressValue, Mode=OneWay}" />
-
                     <ContentPresenter Grid.Column="0"
                                       Width="16"
                                       Height="16"
@@ -224,6 +214,20 @@
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal">
+
+                        <!--  Not over the icon, which can be the mark of the agent that is working  -->
+                        <mux:ProgressRing Width="15"
+                                          Height="15"
+                                          MinWidth="0"
+                                          MinHeight="0"
+                                          Margin="0,0,8,0"
+                                          IsActive="{x:Bind Item.(local:TabPaletteItem.TabStatus).IsProgressRingActive, Mode=OneWay}"
+                                          IsIndeterminate="False"
+                                          Visibility="{x:Bind Item.(local:TabPaletteItem.TabStatus).IsProgressRingActive, Mode=OneWay}"
+                                          Value="{x:Bind Item.(local:TabPaletteItem.TabStatus).ProgressValue, Mode=OneWay}" />
+                        <mtu:WorkingIndicator Margin="0,0,8,0"
+                                              IsActive="{x:Bind Item.(local:TabPaletteItem.TabStatus).IsWorking, Mode=OneWay}"
+                                              Look="{x:Bind Item.(local:TabPaletteItem.TabStatus).Look, Mode=OneWay}" />
 
                         <FontIcon Margin="0,0,8,0"
                                   FontFamily="{ThemeResource SymbolThemeFontFamily}"

@@ -60,6 +60,7 @@ namespace winrt::TerminalApp::implementation
         // it right now (a progress ring or iconStyle "hidden" blanks Icon()).
         const winrt::hstring& IconPath() const noexcept { return _lastIconPath; }
         void HideIcon(const bool hide);
+        void WorkingLook(const winrt::Microsoft::Terminal::UI::WorkingLook look);
 
         void ShowBellIndicator(const bool show);
         void ActivateBellIndicatorTimer();
@@ -285,6 +286,8 @@ namespace winrt::TerminalApp::implementation
 
         bool _receivedKeyDown{ false };
         bool _iconHidden{ false };
+        bool _showsProgress{ false };
+        bool _ProgressReplacesIcon() const;
         bool _pinned{ false };
         bool _pinnedToIcon{ false };
         uint32_t _numPinned{ 0 };

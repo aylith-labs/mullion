@@ -1,0 +1,13 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "AgentsViewModel.idl";
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    [default_interface] runtimeclass Agents : Windows.UI.Xaml.Controls.Page
+    {
+        Agents();
+        AgentsViewModel ViewModel { get; };
+    }
+}
