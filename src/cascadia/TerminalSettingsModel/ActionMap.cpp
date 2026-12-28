@@ -5,6 +5,7 @@
 #include "AllShortcutActions.h"
 #include "ActionMap.h"
 #include "Command.h"
+#include "../../types/inc/utils.hpp"
 #include <til/io.h>
 
 #include "ActionMap.g.cpp"
@@ -1263,8 +1264,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // read it, parse it's JSON, and retrieve all the sendInput actions.
     std::unordered_map<hstring, Model::Command> ActionMap::_loadLocalSnippets(const std::filesystem::path& currentWorkingDirectory)
     {
-        // This returns an empty string if we fail to load the file.
         std::filesystem::path localSnippetsPath = currentWorkingDirectory / std::filesystem::path{ ".wt.json" };
+        // A repository can bring this file as a link to another machine, and nobody chose to
+        // connect to that one. On a share that the pane is on, the file is still read.
+        if (!::Microsoft::Console::Utils::MayOpenReportedDirectory(localSnippetsPath.native(), currentWorkingDirectory.native()))
+        {
+            return {};
+        }
+        // This returns an empty string if we fail to load the file.
         const auto data = til::io::read_file_as_utf8_string_if_exists(localSnippetsPath);
         if (data.empty())
         {

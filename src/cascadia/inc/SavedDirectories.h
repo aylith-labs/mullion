@@ -7,6 +7,10 @@
 // another machine it is opened, and so connected to, when the window comes back. Printed
 // ones are checked now (Terminal::SetWorkingDirectory), so a remote directory that is
 // saved from here on was typed by the user. One that was saved before could be either.
+//
+// Not covered: a folder that was saved as a folder and became a link to another machine
+// later. It is opened when the window comes back, because it looks the same as a link that
+// the user chose to start a pane on.
 
 #pragma once
 
