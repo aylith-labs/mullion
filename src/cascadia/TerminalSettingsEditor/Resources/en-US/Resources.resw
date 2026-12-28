@@ -428,14 +428,6 @@
     <value>Which built-in buttons the tooltip shows. Buttons left off are still in its ⋯ menu. For a path, Copy link copies it as written and Copy path copies the Windows path it opens. A rule can override this for the links it matches.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipButtons.Header".</comment>
   </data>
-  <data name="Globals_HyperlinkTooltipHint.Header" xml:space="preserve">
-    <value>Show the "Click to follow link" hint</value>
-    <comment>{Locked="Click to follow link"} Header for a control to toggle the hint line at the bottom of the link tooltip.</comment>
-  </data>
-  <data name="Globals_HyperlinkTooltipHint.Description" xml:space="preserve">
-    <value>The line at the bottom of the tooltip explaining how to open the link.</value>
-    <comment>Additional text presented near "Globals_HyperlinkTooltipHint.Header".</comment>
-  </data>
   <data name="Globals_HyperlinkLabelLetters.Header" xml:space="preserve">
     <value>Letters for link labels</value>
     <comment>Header for a control to choose the letters that label links on screen, so that a link can be opened from the keyboard.</comment>
@@ -4576,10 +4568,10 @@ This action is applied immediately and cannot be undone.</value>
   </data>
   <data name="Globals_HyperlinkTooltipShowRule.Header" xml:space="preserve">
     <value>Show which rule matched</value>
-    <comment>Header for a control to toggle whether the link tooltip names the rule that produced it.</comment>
+    <comment>Header for a control to toggle whether the link card names the rule that applies to its link.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipShowRule.Description" xml:space="preserve">
-    <value>Names the rule the tooltip came from, on its far edge, and says so when no rule matched. Click the name to open that rule here.</value>
+    <value>Puts the rule's name beside "Edit the rule for this link" in the card's More menu, and says so when no rule matched.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipShowRule.Header".</comment>
   </data>
   <data name="Nav_Integrations.Content" xml:space="preserve">

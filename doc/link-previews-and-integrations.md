@@ -217,7 +217,7 @@ These global settings back them, in `settings.json` alongside the rules:
 | JSON key | Default | Meaning |
 |---|---|---|
 | `hyperlink.tooltipButtons` | `["copyLink", "showInPane"]` | The buttons every rule shows unless it overrides them. **Open is off by default** — a card is for looking, and the link is still clickable. |
-| `hyperlink.tooltipHint` | `true` | Whether the card ends with the "Click to follow link" line. Hidden anyway when `hyperlink.clickable` is off. |
+| `hyperlink.tooltipHint` | `true` | No longer used: the card's title is the link, and its tip says where it opens. Still read, so an old settings file loads as before. |
 | `hyperlink.previewInPane` | `false` | Hovering opens the preview in a pane rather than a card. |
 | `hyperlink.manualRuleOrder` | `false` | Leave the rules in the order you arranged them (and let the settings UI drag them) rather than grouping and sorting the list. |
 

@@ -376,17 +376,10 @@
                     </local:SettingsExpander.Items>
                 </local:SettingsExpander>
 
-                <local:SettingsCard x:Name="HyperlinkTooltipHint"
-                                    x:Uid="Globals_HyperlinkTooltipHint">
-                    <ToggleSwitch IsOn="{x:Bind ViewModel.HyperlinkTooltipHint, Mode=TwoWay}"
-                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
-                </local:SettingsCard>
-
                 <!--
                     Off by default: this is a diagnostic, and the answer it gives is
-                    most useful when a rule is not doing what you expected. Not under
-                    the button-row switch above, because it is not one of the buttons
-                    and stays useful with the whole row turned off.
+                    most useful when a rule is not doing what you expected. The card has
+                    the name in its More menu, so this is not one of the buttons above.
                 -->
                 <local:SettingsCard x:Name="HyperlinkTooltipShowRule"
                                     x:Uid="Globals_HyperlinkTooltipShowRule"

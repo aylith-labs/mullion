@@ -2706,12 +2706,12 @@
         },
         "hyperlink.tooltipHint": {
           "default": true,
-          "description": "When set to true, the link tooltip shows a line naming the gesture that follows the link. It is hidden anyway when hyperlink.clickable is false, since there would be no such gesture.",
+          "description": "[Deprecated] This setting no longer has any effect. The title of the link card is the link, and its tip says where it opens.",
           "type": "boolean"
         },
         "hyperlink.tooltipShowRule": {
           "default": false,
-          "description": "When set to true, the link tooltip names the rule under hyperlink.tooltipRules that produced it, on the edge furthest from the link, and says so when no rule matched. The name is a link into that rule's settings.",
+          "description": "When set to true, the link card's More menu names the rule under hyperlink.tooltipRules that applies to the link, beside the command that opens that rule's settings, and says so when no rule matched.",
           "type": "boolean"
         },
         "hyperlink.previewInPane": {
