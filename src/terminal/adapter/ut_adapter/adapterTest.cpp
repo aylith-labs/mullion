@@ -2074,6 +2074,8 @@ public:
         VERIFY_ARE_EQUAL(til::point(pageWidth - 1, 26), cursor.GetPosition());
         _stateMachine->ProcessString(L"a");
         VERIFY_ARE_EQUAL(til::point(1, 27), cursor.GetPosition());
+        // Text isn't erased with the page but moved into the history, and the image above it too.
+        _stateMachine->ProcessString(L"\r\x1b[K");
         show(L"inline=1;width=10", png, { pageWidth - 6, 25 });
         VERIFY_ARE_EQUAL(til::size(60, 80), placementAt(25)->geometry.size);
         show(L"inline=1", png, { pageWidth - 3, 25 });
