@@ -405,11 +405,11 @@ Microsoft::Console::ICU::unique_utext Microsoft::Console::ICU::UTextFromTextBuff
 
 // Returns a half-open [beg,end) range given a text start and end position.
 // This function is designed to be used with uregex_start64/uregex_end64.
-til::point_span Microsoft::Console::ICU::BufferRangeFromMatch(UText* ut, URegularExpression* re)
+til::point_span Microsoft::Console::ICU::BufferRangeFromMatch(UText* ut, URegularExpression* re, const int32_t group)
 {
     UErrorCode status = U_ZERO_ERROR;
-    const auto nativeIndexBeg = uregex_start64(re, 0, &status);
-    const auto nativeIndexEnd = uregex_end64(re, 0, &status);
+    const auto nativeIndexBeg = uregex_start64(re, group, &status);
+    const auto nativeIndexEnd = uregex_end64(re, group, &status);
 
     const auto& textBuffer = *static_cast<const TextBuffer*>(ut->context);
     til::point_span ret;

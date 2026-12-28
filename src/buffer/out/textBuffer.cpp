@@ -854,6 +854,7 @@ void TextBuffer::IncrementCircularBuffer(const TextAttribute& fillAttributes)
         // Now proceed to increment.
         // Incrementing it will cause the next line down to become the new "top" of the window (the new "0" in logical coordinates)
         _firstRow++;
+        _rowsDropped++;
 
         // If we pass up the height of the buffer, loop back to 0.
         if (_firstRow >= GetSize().Height())
@@ -909,6 +910,13 @@ til::point TextBuffer::GetLastNonSpaceCharacter(const Viewport* viewOptional) co
 const til::CoordType TextBuffer::GetFirstRowIndex() const noexcept
 {
     return _firstRow;
+}
+
+// How many rows have left the buffer at the top. Added to a row's offset, this
+// gives a number that stays with the row for as long as it's in the buffer.
+uint64_t TextBuffer::RowsDropped() const noexcept
+{
+    return _rowsDropped;
 }
 
 const Viewport TextBuffer::GetSize() const noexcept
@@ -1169,6 +1177,7 @@ void TextBuffer::ClearScrollback(const til::CoordType newFirstRow, const til::Co
     const auto startAbsolute = (_firstRow + newFirstRow) % _height;
     const auto keep = std::clamp(rowsToKeep, 0, _height);
     _firstRow = 0;
+    _rowsDropped += newFirstRow;
     ScrollRows(startAbsolute, keep, -startAbsolute);
 
     // Decommit any remaining pages that are no longer needed.

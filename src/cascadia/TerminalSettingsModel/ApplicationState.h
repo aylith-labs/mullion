@@ -40,6 +40,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     X(FileSource::Shared, winrt::hstring, SettingsHash, "settingsHash")                                                                                                   \
     X(FileSource::Shared, std::unordered_set<winrt::guid>, GeneratedProfiles, "generatedProfiles")                                                                        \
     X(FileSource::Local, Windows::Foundation::Collections::IVector<Model::WindowLayout>, PersistedWindowLayouts, "persistedWindowLayouts")                                \
+    X(FileSource::Local, Windows::Foundation::Collections::IVector<Model::WindowLayout>, RecentlyClosedWindows, "recentlyClosedWindows")                                  \
     X(FileSource::Shared, Windows::Foundation::Collections::IVector<hstring>, RecentCommands, "recentCommands")                                                           \
     X(FileSource::Shared, Windows::Foundation::Collections::IVector<winrt::Microsoft::Terminal::Settings::Model::InfoBarMessage>, DismissedMessages, "dismissedMessages") \
     X(FileSource::Local, Windows::Foundation::Collections::IVector<hstring>, AllowedCommandlines, "allowedCommandlines")                                                  \
@@ -49,6 +50,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     X(FileSource::Local, Windows::Foundation::Collections::IMap<hstring COMMA bool>, ExpandedSettingsGroups, "expandedSettingsGroups")                                    \
     X(FileSource::Local, bool, SettingsShowDescriptions, "settingsShowDescriptions", false)                                                                               \
     X(FileSource::Local, bool, SettingsAutoSave, "settingsAutoSave", false)                                                                                               \
+    X(FileSource::Local, bool, StreamerMode, "streamerMode", false)                                                                                                       \
     X(FileSource::Local, winrt::hstring, SettingsViewFilter, "settingsViewFilter")                                                                                        \
     X(FileSource::Local, Windows::Foundation::Collections::IVector<hstring>, SettingsSearchHistory, "settingsSearchHistory")                                              \
     X(FileSource::Local, int32_t, SettingsDialogWidth, "settingsDialogWidth", 0)                                                                                          \
@@ -64,6 +66,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(winrt::Windows::Foundation::IReference<Model::LaunchPosition>, InitialPosition, nullptr);
         WINRT_PROPERTY(winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::Size>, InitialSize, nullptr);
         WINRT_PROPERTY(winrt::Windows::Foundation::IReference<Model::LaunchMode>, LaunchMode, nullptr);
+        WINRT_PROPERTY(winrt::hstring, Title);
 
         friend ::Microsoft::Terminal::Settings::Model::JsonUtils::ConversionTrait<Model::WindowLayout>;
     };
@@ -112,6 +115,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         bool RenameWorkspace(const hstring& oldName, const hstring& newName);
         Model::WindowLayout TakeWorkspace(const hstring& name);
         Windows::Foundation::Collections::IMapView<hstring, Model::WindowLayout> AllPersistedWorkspaces();
+
+        void AddRecentlyClosedWindow(const Model::WindowLayout& layout);
+        bool RemoveRecentlyClosedWindow(const Model::WindowLayout& layout);
 
         void SaveWindowGeometry(const hstring& name, const Model::WindowGeometry& geometry);
         Model::WindowGeometry LookupWindowGeometry(const hstring& name);

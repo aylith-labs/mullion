@@ -85,6 +85,11 @@ public:
         return false;
     }
 
+    til::size GetCellSize() const noexcept override
+    {
+        return _cellSize;
+    }
+
     StateMachine& GetStateMachine() override
     {
         return *_stateMachine;
@@ -408,6 +413,7 @@ public:
     DummyRenderer _renderer;
     std::unique_ptr<TextBuffer> _textBuffer;
     til::inclusive_rect _viewport;
+    til::size _cellSize{ 10, 20 };
 
     til::point _expectedCursorPos;
 
@@ -1978,6 +1984,211 @@ public:
         VERIFY_IS_NOT_NULL(buffer.GetGraphicsStore().Find(9));
         _stateMachine->ProcessString(L"\x1b_Ga=d,d=I,i=9,q=2\x1b\\");
         VERIFY_IS_NULL(buffer.GetGraphicsStore().Find(9));
+    }
+
+    TEST_METHOD(ImageCellSizeTests)
+    {
+        Log::Comment(L"Starting test...");
+
+        _testGetSet->PrepData();
+        auto& buffer = *_testGetSet->_textBuffer;
+        auto& cursor = buffer.GetCursor();
+        _stateMachine->ProcessString(L"\x1b[?80l");
+
+        // 20 by 18 pixels, all of them red.
+        static constexpr std::wstring_view sixel{ L"\x1bP0;1q\"1;1;20;18#1;2;100;0;0#1!20~-#1!20~-#1!20~\x1b\\" };
+        const auto sliceAt = [&](const til::CoordType y) {
+            return buffer.GetRowByOffset(y).GetImageSlice();
+        };
+        const auto isRed = [&](const til::CoordType y, const til::CoordType column) {
+            return sliceAt(y)->Pixels(column)->rgbRed == 255;
+        };
+
+        Log::Comment(L"A Sixel image covers as many cells as its pixels need.");
+        cursor.SetPosition({ 0, 25 });
+        _stateMachine->ProcessString(sixel);
+        VERIFY_ARE_EQUAL(til::size(10, 20), sliceAt(25)->CellSize());
+        VERIFY_ARE_EQUAL(20, sliceAt(25)->PixelWidth());
+        VERIFY_IS_NULL(sliceAt(26));
+
+        Log::Comment(L"The font is twice as small. A new image in the same row covers twice the cells, and the old one the same as before.");
+        _testGetSet->_cellSize = { 5, 10 };
+        cursor.SetPosition({ 6, 25 });
+        _stateMachine->ProcessString(sixel);
+        VERIFY_ARE_EQUAL(til::size(5, 10), sliceAt(25)->CellSize());
+        VERIFY_ARE_EQUAL(50, sliceAt(25)->PixelWidth());
+        VERIFY_ARE_EQUAL(size_t{ 500 }, sliceAt(25)->Pixels().size());
+        for (const auto column : { 0, 1, 6, 7, 8, 9 })
+        {
+            VERIFY_IS_TRUE(isRed(25, column));
+        }
+        VERIFY_IS_FALSE(isRed(25, 2));
+        VERIFY_IS_FALSE(isRed(25, 5));
+        VERIFY_IS_NOT_NULL(sliceAt(26));
+
+        Log::Comment(L"Cells can be copied between rows whose images are of different cell sizes.");
+        _testGetSet->_cellSize = { 12, 26 };
+        cursor.SetPosition({ 0, 30 });
+        _stateMachine->ProcessString(sixel);
+        VERIFY_ARE_EQUAL(til::size(12, 26), sliceAt(30)->CellSize());
+        ImageSlice::CopyCells(buffer.GetRowByOffset(25), 6, buffer.GetMutableRowByOffset(30), 4, 8);
+        VERIFY_ARE_EQUAL(til::size(12, 26), sliceAt(30)->CellSize());
+        VERIFY_ARE_EQUAL(8 * 12, sliceAt(30)->PixelWidth());
+        VERIFY_IS_TRUE(isRed(30, 0));
+        VERIFY_IS_FALSE(isRed(30, 3));
+        VERIFY_IS_TRUE(isRed(30, 4));
+        VERIFY_IS_TRUE(isRed(30, 7));
+
+        Log::Comment(L"A kitty image of 1 by 13 pixels, one column wide, is 12 by 156 on the screen: 6 rows. It'd be 7 with cells of 10 by 20.");
+        cursor.SetPosition({ 0, 35 });
+        _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b_Ga=T,f=24,s=1,v=13,c=1,q=2;{}\x1b\\"), std::wstring(52, L'A')));
+        VERIFY_ARE_EQUAL(til::point(1, 40), cursor.GetPosition());
+        VERIFY_ARE_EQUAL(1u, buffer.GetRowByOffset(40).GetGraphics().size());
+        VERIFY_ARE_EQUAL(0u, buffer.GetRowByOffset(41).GetGraphics().size());
+    }
+
+    TEST_METHOD(ITermImagesTests)
+    {
+        Log::Comment(L"Starting test...");
+
+        // The same picture, 30 by 40 pixels, in three formats. A cell is 10 by 20.
+        static constexpr std::wstring_view png{
+            L"iVBORw0KGgoAAAANSUhEUgAAAB4AAAAoCAIAAABmcd1FAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAKklEQVR4nO3MMQkAAAwDsPr3PJiK9grkTi4pab1qtVqtVqvVarVarR7WD+TDoi0H0wchAAAAAE"
+            L"lFTkSuQmCC"
+        };
+        static constexpr std::wstring_view jpeg{
+            L"/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYxLjE5LjEwMQD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6srLZ2eD/////xABNAA"
+            L"EBAAAAAAAAAAAAAAAAAAAABgEBAQEAAAAAAAAAAAAAAAAAAAYHEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgAKAAeAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AiwEo38AA"
+            L"AAAAAAAB/9k="
+        };
+        static constexpr std::wstring_view gif{
+            L"R0lGODlhHgAoAPcfMQAAACQAAEgAAGwAAJAAALQAANgAAPwAAAAkACQkAEgkAGwkAJAkALQkANgkAPwkAABIACRIAEhIAGxIAJBIALRIANhIAPxIAABsACRsAEhsAGxsAJBsALRsANhsAPxsAACQAC"
+            L"SQAEiQAGyQAJCQALSQANiQAPyQAAC0ACS0AEi0AGy0AJC0ALS0ANi0APy0AADYACTYAEjYAGzYAJDYALTYANjYAPzYAAD8ACT8AEj8AGz8AJD8ALT8ANj8APz8AAAAVSQAVUgAVWwAVZAAVbQAVdgA"
+            L"VfwAVQAkVSQkVUgkVWwkVZAkVbQkVdgkVfwkVQBIVSRIVUhIVWxIVZBIVbRIVdhIVfxIVQBsVSRsVUhsVWxsVZBsVbRsVdhsVfxsVQCQVSSQVUiQVWyQVZCQVbSQVdiQVfyQVQC0VSS0VUi0VWy0VZ"
+            L"C0VbS0Vdi0Vfy0VQDYVSTYVUjYVWzYVZDYVbTYVdjYVfzYVQD8VST8VUj8VWz8VZD8VbT8Vdj8Vfz8VQAAqiQAqkgAqmwAqpAAqrQAqtgAqvwAqgAkqiQkqkgkqmwkqpAkqrQkqtgkqvwkqgBIqiRI"
+            L"qkhIqmxIqpBIqrRIqthIqvxIqgBsqiRsqkhsqmxsqpBsqrRsqthsqvxsqgCQqiSQqkiQqmyQqpCQqrSQqtiQqvyQqgC0qiS0qki0qmy0qpC0qrS0qti0qvy0qgDYqiTYqkjYqmzYqpDYqrTYqtjYqv"
+            L"zYqgD8qiT8qkj8qmz8qpD8qrT8qtj8qvz8qgAA/yQA/0gA/2wA/5AA/7QA/9gA//wA/wAk/yQk/0gk/2wk/5Ak/7Qk/9gk//wk/wBI/yRI/0hI/2xI/5BI/7RI/9hI//xI/wBs/yRs/0hs/2xs/5Bs"
+            L"/7Rs/9hs//xs/wCQ/ySQ/0iQ/2yQ/5CQ/7SQ/9iQ//yQ/wC0/yS0/0i0/2y0/5C0/7S0/9i0//y0/wDY/yTY/0jY/2zY/5DY/7TY/9jY//zY/wD8/yT8/0j8/2z8/5D8/7T8/9j8//z8/yH/C05FVF"
+            L"NDQVBFMi4wAwEAAAAh+QQEBAAfACwAAAAAHgAoAAAIZQAPCBxIsKDBgwgTKlzIkKGBgw8NRiw4cWLDixgzatRocWBHgR83ihxJEmPIkxA9llzJsuUBlBJdypy5ESbFlCBp6tx5M6ZPnkB52iRoM2TQ"
+            L"oyKHqkTKtKXSnD+NNp2q8OnLhAEBADs="
+        };
+
+        _testGetSet->PrepData();
+        auto& buffer = *_testGetSet->_textBuffer;
+        auto& cursor = buffer.GetCursor();
+        const auto graphicsAt = [&](const til::CoordType y) {
+            return buffer.GetRowByOffset(y).GetGraphics().size();
+        };
+        const auto anyGraphics = [&]() {
+            return buffer.AnyGraphics([](auto&) { return true; });
+        };
+        const auto show = [&](const std::wstring_view arguments, const std::wstring_view data, const til::point at = { 5, 25 }) {
+            // A row that was wrapped stays so when it's erased, and counts as text. The page would
+            // move below it, and the images above it would be kept in the history.
+            for (til::CoordType y = 20; y < 49; y++)
+            {
+                buffer.GetMutableRowByOffset(y).SetWrapForced(false);
+            }
+            _stateMachine->ProcessString(L"\x1b[2J");
+            cursor.SetPosition(at);
+            _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b]1337;File={}:{}\x07"), arguments, data));
+        };
+        const auto placementAt = [&](const til::CoordType y) {
+            return buffer.GetRowByOffset(y).GetGraphics()[0].placement;
+        };
+
+        Log::Comment(L"An image is shown in its own size, and the cursor goes after its last row.");
+        for (const auto data : { png, jpeg, gif })
+        {
+            show(L"inline=1", data);
+            VERIFY_ARE_EQUAL(1u, graphicsAt(25));
+            VERIFY_ARE_EQUAL(1u, graphicsAt(26));
+            VERIFY_ARE_EQUAL(0u, graphicsAt(27));
+            VERIFY_ARE_EQUAL(til::point(8, 26), cursor.GetPosition());
+            VERIFY_ARE_EQUAL(til::size(30, 40), placementAt(25)->image->size);
+            VERIFY_ARE_EQUAL(til::size(30, 40), placementAt(25)->geometry.size);
+            VERIFY_ARE_EQUAL(1200u, placementAt(25)->image->pixels.size());
+        }
+
+        Log::Comment(L"A file that isn't marked to be shown, or isn't an image, is ignored.");
+        show(L"name=YQ==;size=120", png);
+        VERIFY_IS_FALSE(anyGraphics());
+        VERIFY_ARE_EQUAL(til::point(5, 25), cursor.GetPosition());
+        show(L"inline=0", png);
+        VERIFY_IS_FALSE(anyGraphics());
+        show(L"inline=1", L"aGVsbG8gd29ybGQ=");
+        VERIFY_IS_FALSE(anyGraphics());
+        show(L"inline=1", L"");
+        VERIFY_IS_FALSE(anyGraphics());
+
+        Log::Comment(L"The size can be given in cells, in pixels and as a part of the page.");
+        show(L"inline=1;width=6", png);
+        VERIFY_ARE_EQUAL(til::size(60, 80), placementAt(25)->geometry.size);
+        VERIFY_ARE_EQUAL(til::point(11, 28), cursor.GetPosition());
+        show(L"inline=1;height=20px;width=auto", png);
+        VERIFY_ARE_EQUAL(til::size(15, 20), placementAt(25)->geometry.size);
+        VERIFY_ARE_EQUAL(til::point(7, 25), cursor.GetPosition());
+        const auto pageWidth = buffer.GetSize().Width();
+        show(L"inline=1;width=10%;height=2;preserveAspectRatio=0", png, { 0, 25 });
+        VERIFY_ARE_EQUAL(til::size(pageWidth, 40), placementAt(25)->geometry.size);
+
+        Log::Comment(L"An image keeps its shape in a box of another shape, unless told not to.");
+        show(L"inline=1;width=9;height=2", png);
+        VERIFY_ARE_EQUAL(til::size(30, 40), placementAt(25)->geometry.size);
+        VERIFY_ARE_EQUAL(til::point(30, 0), placementAt(25)->geometry.offset);
+        VERIFY_ARE_EQUAL(til::point(14, 26), cursor.GetPosition());
+        show(L"inline=1;width=9;height=2;preserveAspectRatio=0", png);
+        VERIFY_ARE_EQUAL(til::size(90, 40), placementAt(25)->geometry.size);
+        VERIFY_ARE_EQUAL(til::point(0, 0), placementAt(25)->geometry.offset);
+
+        Log::Comment(L"An image that is too wide is made smaller. What follows it goes to the next line.");
+        show(L"inline=1;width=100%;height=2;preserveAspectRatio=0", png, { pageWidth - 5, 25 });
+        VERIFY_ARE_EQUAL(til::size(50, 40), placementAt(25)->geometry.size);
+        VERIFY_ARE_EQUAL(til::point(pageWidth - 1, 26), cursor.GetPosition());
+        _stateMachine->ProcessString(L"a");
+        VERIFY_ARE_EQUAL(til::point(1, 27), cursor.GetPosition());
+        // Text isn't erased with the page but moved into the history, and the image above it too.
+        _stateMachine->ProcessString(L"\r\x1b[K");
+        show(L"inline=1;width=10", png, { pageWidth - 6, 25 });
+        VERIFY_ARE_EQUAL(til::size(60, 80), placementAt(25)->geometry.size);
+        show(L"inline=1", png, { pageWidth - 3, 25 });
+        _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b]1337;File=inline=1:{}\x07"), png));
+        VERIFY_ARE_EQUAL(til::point(3, 28), cursor.GetPosition());
+        VERIFY_ARE_EQUAL(0, placementAt(27)->column);
+
+        Log::Comment(L"The cursor can stay where it is.");
+        show(L"inline=1;doNotMoveCursor=1", png);
+        VERIFY_IS_TRUE(anyGraphics());
+        VERIFY_ARE_EQUAL(til::point(5, 25), cursor.GetPosition());
+
+        Log::Comment(L"A file can come in parts, split at any point.");
+        for (const auto length : { size_t{ 200 }, size_t{ 50 }, size_t{ 7 } })
+        {
+            _stateMachine->ProcessString(L"\x1b[2J");
+            cursor.SetPosition({ 5, 25 });
+            _stateMachine->ProcessString(L"\x1b]1337;MultipartFile=inline=1;size=120\x1b\\");
+            for (size_t i = 0; i < png.size(); i += length)
+            {
+                _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b]1337;FilePart={}\x1b\\"), png.substr(i, length)));
+            }
+            VERIFY_IS_FALSE(anyGraphics());
+            _stateMachine->ProcessString(L"\x1b]1337;FileEnd\x1b\\");
+            VERIFY_ARE_EQUAL(1u, graphicsAt(26));
+            VERIFY_ARE_EQUAL(til::point(8, 26), cursor.GetPosition());
+        }
+
+        Log::Comment(L"Parts without a beginning, or of a file that isn't shown, are ignored.");
+        _stateMachine->ProcessString(L"\x1b[2J");
+        _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b]1337;FilePart={}\x07\x1b]1337;FileEnd\x07"), png));
+        _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b]1337;MultipartFile=inline=0\x07\x1b]1337;FilePart={}\x07\x1b]1337;FileEnd\x07"), png));
+        VERIFY_IS_FALSE(anyGraphics());
+
+        Log::Comment(L"The questions a program asks first are answered.");
+        _stateMachine->ProcessString(L"\x1b]1337;ReportCellSize\x1b\\");
+        _testGetSet->ValidateInputEvent(L"\x1b]1337;ReportCellSize=20.0;10.0;1.0\x1b\\");
+        _stateMachine->ProcessString(L"\x1b]1337;Capabilities\x1b\\");
+        VERIFY_IS_TRUE(_testGetSet->_response.starts_with(L"\x1b]1337;Capabilities="));
+        VERIFY_IS_TRUE(_testGetSet->_response.find(L"Fi") != std::wstring::npos);
     }
 
     TEST_METHOD(RequestDisplayedExtentTests)
@@ -4047,11 +4258,11 @@ public:
 
     TEST_METHOD(WindowManipulationTypeTests)
     {
-        // Our pixel size reports are based on a virtual cell size of 10x20 pixels
-        // for compatibility with the VT240 and VT340 graphic terminals.
-        const auto cellSize = til::size{ 10, 20 };
+        // Applications scale their images with this, so it has to be the real size.
+        const auto cellSize = til::size{ 12, 26 };
 
         _testGetSet->PrepData();
+        _testGetSet->_cellSize = cellSize;
         const auto [textBuffer, viewport, _] = _testGetSet->GetBufferAndViewport();
 
         _pDispatch->WindowManipulation(DispatchTypes::WindowManipulationType::ReportTextSizeInCharacters, NULL, NULL);

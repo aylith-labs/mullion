@@ -126,6 +126,7 @@ $ProhibitedXamlFiles = @(
 # ForkPages in src/cascadia/TerminalSettingsEditor/SettingsViewFilter.cpp.
 $ForkPages = @(
     "Activity.xaml",
+    "Agents.xaml",
     "Documentation.xaml",
     "Integrations.xaml",
     "LinkTooltip.xaml",
@@ -171,6 +172,11 @@ $ClassMap = @{
     "Microsoft::Terminal::Settings::Editor::Integrations" = @{
         ResourceName    = "Nav_Integrations/Content"
         NavigationParam = "Integrations_Nav"
+        SubPage         = "BreadcrumbSubPage::None"
+    }
+    "Microsoft::Terminal::Settings::Editor::Agents" = @{
+        ResourceName    = "Nav_Agents/Content"
+        NavigationParam = "Agents_Nav"
         SubPage         = "BreadcrumbSubPage::None"
     }
     "Microsoft::Terminal::Settings::Editor::GlobalAppearance" = @{

@@ -138,6 +138,8 @@ namespace Microsoft::Console::Render
         void _invalidateCurrentCursor() const;
         void _invalidateOldComposition();
         void _prepareNewComposition();
+        void _updateHiddenText();
+        bool _isHidden(til::point screenPosition) const noexcept;
         [[nodiscard]] HRESULT _PrepareRenderInfo(_In_ IRenderEngine* const pEngine);
 
         // Constructor parameters, weakly referenced
@@ -174,6 +176,20 @@ namespace Microsoft::Console::Render
         Microsoft::Console::Types::Viewport _viewport;
         std::optional<CompositionCache> _compositionCache;
         std::vector<Cluster> _clusterBuffer;
+
+        struct HiddenKey
+        {
+            uint64_t generation = 0;
+            const TextBuffer* buffer = nullptr;
+            uint64_t mutation = 0;
+            til::CoordType top = 0;
+            til::CoordType bottom = 0;
+
+            bool operator==(const HiddenKey&) const = default;
+        };
+        HiddenKey _hiddenKey;
+        // Relative to the viewport, in order.
+        std::vector<til::point_span> _hidden;
         std::function<void()> _pfnBackgroundColorChanged;
         std::function<void()> _pfnFrameColorChanged;
         std::function<void()> _pfnRendererEnteredErrorState;

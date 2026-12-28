@@ -11,6 +11,7 @@
 #include "ShefrdIntegration.h"
 #include "CommandFinish.h"
 #include "../../types/inc/ColorFix.hpp"
+#include "../inc/KnownAgents.h"
 
 #include <ThrottledFunc.h>
 
@@ -92,6 +93,28 @@ namespace winrt::TerminalApp::implementation
         _UpdateMenuItemStates();
 
         _headerControl.TabStatus(_tabStatus);
+        _tabStatus.PropertyChanged([weakThis = get_weak()](auto&&, auto&&) {
+            const auto tab{ weakThis.get() };
+            if (!tab)
+            {
+                return;
+            }
+            // A pinned tab is as wide as what is in it.
+            if (tab->_pinned)
+            {
+                tab->_UpdateCompactLook();
+            }
+            if (tab->_group && tab->_group->StatusChanged)
+            {
+                tab->_group->StatusChanged();
+            }
+        });
+        _headerControl.GroupChipClicked([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto tab{ weakThis.get() })
+            {
+                tab->GroupNameClicked.raise();
+            }
+        });
 
         // Add an event handler for the header control to tell us when they want their title to change
         _headerControl.TitleChangeRequested([weakThis = get_weak()](auto&& title) {
@@ -106,6 +129,7 @@ namespace winrt::TerminalApp::implementation
         _headerControl.RenameEnded([weakThis = get_weak()](auto&&, auto&&) {
             if (auto tab{ weakThis.get() })
             {
+                tab->_UpdateCompactLook();
                 tab->RequestFocusActiveControl.raise();
             }
         });
@@ -413,11 +437,37 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
-        if (_toolTipSuppressed != suppress)
+        if (_toolTipSuppressed == suppress)
         {
-            _toolTipSuppressed = suppress;
-            _UpdateToolTip();
+            return;
         }
+        _toolTipSuppressed = suppress;
+
+        // Not right away: this may be called while the pointer enters the tab, and
+        // XAML's tooltip service handles that same event. When it finds the tooltip
+        // gone, it fails with E_UNEXPECTED, which takes the process down.
+        TabViewItem().Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakThis = get_weak()]() {
+            if (const auto tab{ weakThis.get() })
+            {
+                tab->_UpdateToolTip();
+            }
+        });
+    }
+
+    bool Tab::ShowsTerminal() const
+    {
+        ASSERT_UI_THREAD();
+
+        const auto shown = _zoomedPane ? _zoomedPane : _rootPane;
+        return shown && shown->WalkTree([](const auto& pane) { return static_cast<bool>(pane->GetTerminalControl()); });
+    }
+
+    WUX::FrameworkElement Tab::CreatePicture() const
+    {
+        ASSERT_UI_THREAD();
+
+        const auto shown = _zoomedPane ? _zoomedPane : _rootPane;
+        return shown ? shown->CreatePicture() : nullptr;
     }
 
     // Method Description:
@@ -496,6 +546,7 @@ namespace winrt::TerminalApp::implementation
             {
                 ShowBellIndicator(false);
             }
+            _TextMatchesSeen();
         }
     }
 
@@ -535,6 +586,12 @@ namespace winrt::TerminalApp::implementation
         _showTabIndex = windowSettings.ShowTabIndex();
         _UpdateIndexLabel();
 
+        // A strip on the side has the width for a title anyway.
+        const auto position = windowSettings.TabPosition();
+        _stripIsVertical = position == TabPosition::Left || position == TabPosition::Right;
+        _pinnedToIcon = windowSettings.PinnedTabsShowIconOnly() && !_stripIsVertical;
+        _UpdateCompactLook();
+
         const auto shefrd = ::TerminalApp::ShefrdIntegrationEnabled(settings) ? Visibility::Visible : Visibility::Collapsed;
         _shefrdSeparator.Visibility(shefrd);
         _moveToShefrdMenuItem.Visibility(shefrd);
@@ -565,6 +622,13 @@ namespace winrt::TerminalApp::implementation
         _lastIconPath = iconPath;
         _lastIconStyle = iconStyle;
 
+        if (const auto hide = _ProgressReplacesIcon(); hide != _iconHidden)
+        {
+            HideIcon(hide);
+            _UpdateCompactLook();
+            return;
+        }
+
         // If the icon is currently hidden, just return here (but only after setting _lastIconPath to the new path
         // for when we show the icon again)
         if (_iconHidden)
@@ -576,14 +640,49 @@ namespace winrt::TerminalApp::implementation
         {
             // The TabViewItem Icon needs MUX while the IconSourceElement in the CommandPalette needs WUX...
             Icon({});
-            TabViewItem().IconSource(IconSource{ nullptr });
         }
         else
         {
             Icon(_lastIconPath);
-            bool isMonochrome = iconStyle == IconStyle::Monochrome;
-            TabViewItem().IconSource(Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, isMonochrome));
         }
+        _UpdateItemIcon();
+        _UpdateCompactLook();
+    }
+
+    // Method Description:
+    // - Puts the icon on the tab itself, or takes it off: when the user wants
+    //   none, while the progress ring is in its place, and when all there is to
+    //   see is the name of a group.
+    // - What marks the group comes before the icon. The TabView has no room for
+    //   anything there, so the icon of a tab in a group moves to the header.
+    void Tab::_UpdateItemIcon()
+    {
+        const auto shown = !_iconHidden && !_groupLook.NameOnly && _lastIconStyle != IconStyle::Hidden && !_lastIconPath.empty();
+        const auto monochrome = _lastIconStyle == IconStyle::Monochrome;
+        _iconInHeader = _group != nullptr;
+
+        Controls::IconElement headerIcon{ nullptr };
+        if (shown && _iconInHeader)
+        {
+            headerIcon = Microsoft::Terminal::UI::IconPathConverter::IconWUX(_lastIconPath);
+            if (monochrome)
+            {
+                if (const auto bitmap = headerIcon.try_as<Controls::IconSourceElement>())
+                {
+                    if (const auto source = bitmap.IconSource().try_as<Controls::BitmapIconSource>())
+                    {
+                        source.ShowAsMonochrome(true);
+                    }
+                    else if (const auto mark = bitmap.IconSource().try_as<Controls::PathIconSource>())
+                    {
+                        // The mark of an agent. Without a color of its own it takes that of the text.
+                        mark.ClearValue(Controls::IconSource::ForegroundProperty());
+                    }
+                }
+            }
+        }
+        _headerControl.ShowIcon(headerIcon);
+        TabViewItem().IconSource(shown && !_iconInHeader ? Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, monochrome) : IconSource{ nullptr });
     }
 
     // Method Description:
@@ -597,18 +696,24 @@ namespace winrt::TerminalApp::implementation
 
         if (_iconHidden != hide)
         {
-            if (hide)
-            {
-                Icon({});
-                TabViewItem().IconSource(IconSource{ nullptr });
-            }
-            else
-            {
-                Icon(_lastIconPath);
-                TabViewItem().IconSource(Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, _lastIconStyle == IconStyle::Monochrome));
-            }
+            Icon(hide || _lastIconStyle == IconStyle::Hidden ? winrt::hstring{} : _lastIconPath);
             _iconHidden = hide;
+            _UpdateItemIcon();
         }
+    }
+
+    // Method Description:
+    // - While a program is working, what says so takes the place of the icon of the profile.
+    //   The mark of an agent stays, to tell which of them is working, except on a tab that
+    //   has room for one of the two.
+    bool Tab::_ProgressReplacesIcon() const
+    {
+        return _showsProgress && (!::Mullion::Agents::IsIcon(_lastIconPath) || (_pinned && _pinnedToIcon));
+    }
+
+    void Tab::WorkingLook(const winrt::Microsoft::Terminal::UI::WorkingLook look)
+    {
+        _tabStatus.Look(look);
     }
 
     // Method Description:
@@ -620,6 +725,46 @@ namespace winrt::TerminalApp::implementation
         ASSERT_UI_THREAD();
 
         _tabStatus.BellIndicator(show);
+    }
+
+    // Method Description:
+    // - Text the user wants to know about appeared in this tab. Counts it until
+    //   they have a look.
+    void Tab::AddTextMatches(const uint32_t count)
+    {
+        ASSERT_UI_THREAD();
+
+        _textMatches += count;
+        _tabStatus.WatchCount(_textMatches > 99 ? winrt::hstring{ L"99+" } : winrt::to_hstring(_textMatches));
+        _tabStatus.ShowsWatch(true);
+    }
+
+    void Tab::_TextMatchesSeen()
+    {
+        if (_textMatches)
+        {
+            _textMatches = 0;
+            _tabStatus.WatchCount({});
+            UpdateWatching();
+        }
+    }
+
+    // Method Description:
+    // - Shows whether the user asked for text in one of the panes. Not for what
+    //   the settings watch for: that is always so, and says nothing.
+    void Tab::UpdateWatching()
+    {
+        ASSERT_UI_THREAD();
+
+        auto watching = false;
+        if (_rootPane)
+        {
+            _rootPane->WalkTree([&](const auto& pane) {
+                const auto control = pane->GetTerminalControl();
+                watching |= control && control.IsWatchingText();
+            });
+        }
+        _tabStatus.ShowsWatch(watching || _textMatches > 0);
     }
 
     // Method Description:
@@ -729,7 +874,12 @@ namespace winrt::TerminalApp::implementation
             {
                 newTabAction.Action(ShortcutAction::OpenSettings);
                 newTabAction.Args(OpenSettingsArgs{ SettingsTarget::SettingsUI });
-                return std::vector<ActionAndArgs>{ std::move(newTabAction) };
+                std::vector<ActionAndArgs> settingsActions{ std::move(newTabAction) };
+                if (_pinned)
+                {
+                    settingsActions.emplace_back(ShortcutAction::ToggleTabPinned, nullptr);
+                }
+                return settingsActions;
             }
 
             newTabAction.Action(ShortcutAction::NewTab);
@@ -779,6 +929,24 @@ namespace winrt::TerminalApp::implementation
             zoomPaneAction.Action(ShortcutAction::TogglePaneZoom);
 
             state.args.emplace_back(std::move(zoomPaneAction));
+        }
+
+        if (_pinned)
+        {
+            // A new tab isn't pinned.
+            state.args.emplace_back(ShortcutAction::ToggleTabPinned, nullptr);
+        }
+
+        if (_group)
+        {
+            // Which group it is, is a matter of its name. Another window may have
+            // one that is already open or collapsed, and keeps it that way.
+            winrt::Windows::Foundation::IReference<bool> collapsed;
+            if (kind == BuildStartupKind::Persist)
+            {
+                collapsed = _group->Collapsed;
+            }
+            state.args.emplace_back(ShortcutAction::GroupTab, GroupTabArgs{ _group->Name, _group->Color, collapsed });
         }
 
         return state.args;
@@ -880,6 +1048,50 @@ namespace winrt::TerminalApp::implementation
         }
 
         return nullptr;
+    }
+
+    // Method Description:
+    // - Removes a pane from this tab, whichever one is active.
+    std::shared_ptr<Pane> Tab::DetachPane(const std::shared_ptr<Pane>& pane)
+    {
+        ASSERT_UI_THREAD();
+
+        if (pane != _activePane && pane != _rootPane)
+        {
+            _UpdateActivePane(pane);
+        }
+        return DetachPane();
+    }
+
+    // Method Description:
+    // - Puts something else into one of this tab's panes. What was there isn't
+    //   closed: it went to another window.
+    void Tab::ReplacePaneContent(const std::shared_ptr<Pane>& pane, const winrt::TerminalApp::IPaneContent& content)
+    {
+        ASSERT_UI_THREAD();
+
+        const auto id{ pane->Id() };
+        if (id)
+        {
+            _DetachEventHandlersFromContent(*id);
+        }
+        pane->ReplaceContent(content);
+        if (id)
+        {
+            _AttachEventHandlersToContent(*id, content);
+        }
+        pane->EnableBroadcast(_tabStatus.IsInputBroadcastActive());
+
+        if (pane == _activePane)
+        {
+            // The title, the icon and whatever else goes by the active pane.
+            _UpdateActivePane(pane);
+        }
+        else
+        {
+            _UpdateProgressState();
+        }
+        _RecalculateAndApplyTabColor();
     }
 
     // Method Description:
@@ -1196,6 +1408,154 @@ namespace winrt::TerminalApp::implementation
         UpdateTitle();
     }
 
+    bool Tab::IsPinned() const noexcept
+    {
+        return _pinned;
+    }
+
+    // Method Description:
+    // - Marks this tab as pinned. Where it belongs in the row is up to the page.
+    void Tab::SetPinned(const bool pinned)
+    {
+        ASSERT_UI_THREAD();
+
+        _pinned = pinned;
+        _pinTabMenuItem.Text(pinned ? RS_(L"UnpinTabText") : RS_(L"PinTabText"));
+        _UpdateItemStatus();
+        _UpdateCompactLook();
+        _updateIsClosable();
+    }
+
+    // Method Description:
+    // - What a screen reader says after the tab's name.
+    void Tab::_UpdateItemStatus()
+    {
+        winrt::hstring status;
+        if (_pinned)
+        {
+            status = RS_(L"PinnedTabStatus");
+        }
+        else if (_group)
+        {
+            status = winrt::hstring{ RS_fmt(L"TabGroupStatus", _group->Name) };
+        }
+        Automation::AutomationProperties::SetItemStatus(TabViewItem(), status);
+    }
+
+    // Method Description:
+    // - Puts this tab in a group, or in none. Where it belongs in the row is up
+    //   to the page, which also says how to show it, with UpdateGroupLook.
+    void Tab::Group(std::shared_ptr<TabGroup> group)
+    {
+        ASSERT_UI_THREAD();
+
+        _group = std::move(group);
+    }
+
+    void Tab::UpdateGroupLook(const GroupLook& look)
+    {
+        ASSERT_UI_THREAD();
+
+        _groupLook = look;
+        if (_group)
+        {
+            winrt::hstring name;
+            winrt::hstring toolTip;
+            if (look.First)
+            {
+                name = _group->Collapsed ? til::hstring_format(FMT_COMPILE(L"{}  {}"), _group->Name, look.Count) : _group->Name;
+                toolTip = winrt::hstring{ RS_fmt(L"TabGroupChipHelp", _group->Name, look.Count) };
+            }
+            _headerControl.ShowGroup(name, toolTip, _group->Color, look.Attention);
+        }
+        else
+        {
+            _headerControl.HideGroup();
+        }
+
+        // The status of one tab would pass for that of the whole group.
+        const auto status = look.NameOnly ? winrt::TerminalApp::TerminalTabStatus{} : _tabStatus;
+        if (look.NameOnly != (_headerControl.TabStatus() != _tabStatus))
+        {
+            _headerControl.TabStatus(status);
+            _UpdateItemIcon();
+            _updateIsClosable();
+            _UpdateIndexLabel();
+        }
+        else if (_iconInHeader != (_group != nullptr))
+        {
+            _UpdateItemIcon();
+        }
+        _UpdateItemStatus();
+        _UpdateCompactLook();
+    }
+
+    // Method Description:
+    // - Whether the user would want to know about this tab if it wasn't shown.
+    bool Tab::WantsAttention() const
+    {
+        return _tabStatus.IsProgramBlocked() || _tabStatus.BellIndicator() || _textMatches > 0;
+    }
+
+    void Tab::SharedWidth(const std::optional<double> width)
+    {
+        if (_sharedWidth != width)
+        {
+            _sharedWidth = width;
+            _ApplyWidth();
+        }
+    }
+
+    void Tab::_ApplyWidth()
+    {
+        const auto item = TabViewItem();
+        if (const auto width = _ownWidth ? _ownWidth : _sharedWidth)
+        {
+            item.MinWidth(*width);
+            item.MaxWidth(*width);
+        }
+        else
+        {
+            item.ClearValue(FrameworkElement::MinWidthProperty());
+            item.ClearValue(FrameworkElement::MaxWidthProperty());
+        }
+    }
+
+    // Method Description:
+    // - A pinned tab is only its icon and whatever status it shows, unless the
+    //   user wants to read its title, or is changing it. With its title, and
+    //   without an icon to know it by, it has a pin.
+    // - The first tab of a collapsed group is only the name of the group.
+    void Tab::_UpdateCompactLook()
+    {
+        const auto nameOnly = _groupLook.NameOnly && !_headerControl.InRename();
+        const auto iconOnly = _pinned && _pinnedToIcon && !_headerControl.InRename();
+        const auto hasIcon = !_lastIconPath.empty() && _lastIconStyle != IconStyle::Hidden;
+        HideIcon(_ProgressReplacesIcon());
+        _headerControl.ShowTitle(!nameOnly && (!_pinned || !_pinnedToIcon));
+        _headerControl.ShowPin(_pinned && (!_pinnedToIcon || !hasIcon));
+
+        // The TabView gives every tab a width of its own choosing, so this has to
+        // say how much is needed. The progress ring takes the icon's place.
+        static constexpr double nameMargin = 16;
+        static constexpr double iconWidth = 44;
+        static constexpr double glyphWidth = 20;
+        const auto glyphs = _tabStatus.IsProgramBlocked() + _tabStatus.IsProgramDone() + _tabStatus.IsProgramFailed() +
+                            _tabStatus.BellIndicator() + _tabStatus.IsPaneZoomed() + _tabStatus.IsReadOnlyActive() +
+                            _tabStatus.IsConnectionClosed() + _tabStatus.IsInputBroadcastActive() + _showTabIndex +
+                            _tabStatus.ShowsWatch() + (_textMatches > 0);
+        _ownWidth = std::nullopt;
+        if (iconOnly)
+        {
+            _ownWidth = iconWidth + glyphs * glyphWidth;
+        }
+        else if (nameOnly && !_stripIsVertical)
+        {
+            _ownWidth = _headerControl.GroupChipWidth() + nameMargin;
+        }
+        _ApplyWidth();
+    }
+
     // Method Description:
     // - Show a TextBox in the Header to allow the user to set a string
     //     to use as an override for the tab's text
@@ -1208,6 +1568,7 @@ namespace winrt::TerminalApp::implementation
         ASSERT_UI_THREAD();
 
         _headerControl.BeginRename();
+        _UpdateCompactLook();
     }
 
     // Method Description:
@@ -1388,6 +1749,21 @@ namespace winrt::TerminalApp::implementation
                     if (tab && content)
                     {
                         tab->TabCommandFinished.raise(content, args);
+                    }
+                });
+
+            // Raised on a background thread.
+            events.TextMatched = terminal.GetTermControl().TextMatched(
+                winrt::auto_revoke,
+                [dispatcher, weakThis, weakTerminal = winrt::make_weak(terminal)](auto&&, auto args) -> safe_void_coroutine {
+                    const auto weakThisCopy = weakThis;
+                    const auto weakTerminalCopy = weakTerminal;
+                    co_await wil::resume_foreground(dispatcher);
+                    const auto tab{ weakThisCopy.get() };
+                    const auto content{ weakTerminalCopy.get() };
+                    if (tab && content)
+                    {
+                        tab->TabTextMatched.raise(content, args);
                     }
                 });
 
@@ -1609,27 +1985,28 @@ namespace winrt::TerminalApp::implementation
         {
             if (taskbarState == 3)
             {
-                // 3 is the indeterminate state, set the progress ring as such
-                _tabStatus.IsProgressRingIndeterminate(true);
+                // 3 is the indeterminate state
+                _tabStatus.IsWorking(true);
+                _tabStatus.IsProgressRingActive(false);
             }
             else
             {
                 // any non-indeterminate state has a value, set the progress ring as such
-                _tabStatus.IsProgressRingIndeterminate(false);
+                _tabStatus.IsWorking(false);
+                _tabStatus.IsProgressRingActive(true);
 
                 const auto progressValue = gsl::narrow<uint32_t>(taskbarProgress);
                 _tabStatus.ProgressValue(progressValue);
             }
-            // Hide the tab icon (the progress ring is placed over it)
-            HideIcon(true);
-            _tabStatus.IsProgressRingActive(true);
+            _showsProgress = true;
         }
         else
         {
-            // Show the tab icon
-            HideIcon(false);
+            _showsProgress = false;
+            _tabStatus.IsWorking(false);
             _tabStatus.IsProgressRingActive(false);
         }
+        HideIcon(_ProgressReplacesIcon());
 
         // fire an event signaling that our taskbar progress changed.
         TaskbarProgressChanged.raise(nullptr, nullptr);
@@ -1797,6 +2174,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     tab->ShowBellIndicator(false);
                 }
+                tab->_TextMatchesSeen();
             }
         });
 
@@ -2174,11 +2552,43 @@ namespace winrt::TerminalApp::implementation
             Automation::AutomationProperties::SetHelpText(_restartConnectionMenuItem, restartConnectionToolTip);
         }
 
+        {
+            // "Pin tab"
+            Controls::FontIcon pinSymbol;
+            pinSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
+            pinSymbol.Glyph(L"\xE718");
+
+            _pinTabMenuItem.Click([weakThis](auto&&, auto&&) {
+                if (auto tab{ weakThis.get() })
+                {
+                    tab->_dispatch.DoAction(*tab, ActionAndArgs{ ShortcutAction::ToggleTabPinned, nullptr });
+                }
+            });
+            _pinTabMenuItem.Text(RS_(L"PinTabText"));
+            _pinTabMenuItem.Icon(pinSymbol);
+
+            const auto pinToolTip = RS_(L"PinTabToolTip");
+
+            WUX::Controls::ToolTipService::SetToolTip(_pinTabMenuItem, box_value(pinToolTip));
+            Automation::AutomationProperties::SetHelpText(_pinTabMenuItem, pinToolTip);
+        }
+
+        {
+            // "Tab group". The page fills it in when the menu opens.
+            Controls::FontIcon groupSymbol;
+            groupSymbol.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
+            groupSymbol.Glyph(L"\xF168"); // GroupList
+            _groupMenuItem.Text(RS_(L"TabGroupMenuText"));
+            _groupMenuItem.Icon(groupSymbol);
+        }
+
         // Build the menu
         Controls::MenuFlyout contextMenuFlyout;
         Controls::MenuFlyoutSeparator menuSeparator;
         contextMenuFlyout.Items().Append(chooseColorMenuItem);
         contextMenuFlyout.Items().Append(renameTabMenuItem);
+        contextMenuFlyout.Items().Append(_pinTabMenuItem);
+        contextMenuFlyout.Items().Append(_groupMenuItem);
         contextMenuFlyout.Items().Append(_duplicateTabMenuItem);
         contextMenuFlyout.Items().Append(_splitTabMenuItem);
         _AppendMoveMenuItems(contextMenuFlyout);
@@ -2231,18 +2641,19 @@ namespace winrt::TerminalApp::implementation
         _closeTabsAfterMenuItem.IsEnabled(tabIndex < numOfTabs - 1);
 
         // enabled if not left-most tab
-        _moveLeftMenuItem.IsEnabled(tabIndex > 0);
+        _moveLeftMenuItem.IsEnabled(tabIndex > (_pinned ? 0u : _numPinned));
 
         // enabled if not last tab
-        _moveRightMenuItem.IsEnabled(tabIndex < numOfTabs - 1);
+        _moveRightMenuItem.IsEnabled(tabIndex + 1 < (_pinned ? _numPinned : numOfTabs));
     }
 
-    void Tab::UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs)
+    void Tab::UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs, const uint32_t numPinned)
     {
         ASSERT_UI_THREAD();
 
         TabViewIndex(idx);
         TabViewNumTabs(numTabs);
+        _numPinned = numPinned;
         _EnableMenuItems();
         _UpdateSwitchToTabKeyChord();
         _UpdateIndexLabel();
@@ -2261,7 +2672,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
-        _headerControl.ShowIndex(_showTabIndex);
+        _headerControl.ShowIndex(_showTabIndex && !_groupLook.NameOnly);
         if (_showTabIndex)
         {
             _headerControl.IndexLabel(winrt::to_hstring(TabViewIndex() + 1));
@@ -3034,15 +3445,15 @@ namespace winrt::TerminalApp::implementation
     // - Update our close button's visibility, to reflect both the ReadOnly
     //   state of the tab content, and also if if we were told to have a visible
     //   close button at all.
-    //   - the tab being read-only takes precedence. That will always suppress
-    //     the close button.
+    //   - the tab being read-only or pinned, or showing only the name of its
+    //     group, takes precedence. That will always suppress the close button.
     //   - Otherwise we'll use the state set in CloseButtonVisibility to control
     //     the tab's visibility.
     void Tab::_updateIsClosable()
     {
         bool isClosable = true;
 
-        if (ReadOnly())
+        if (ReadOnly() || _pinned || _groupLook.NameOnly)
         {
             isClosable = false;
         }

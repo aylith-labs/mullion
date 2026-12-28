@@ -72,6 +72,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         // queries
         Model::Command GetActionByKeyChord(const Control::KeyChord& keys) const;
+        bool IsKeySequenceStart(const Control::KeyChord& keys);
+        Windows::Foundation::Collections::IVector<Control::KeyChord> KeySequenceConflicts(const Control::KeyChord& keys);
         Model::Command GetActionByID(const winrt::hstring& cmdID) const;
         bool IsKeyChordExplicitlyUnbound(const Control::KeyChord& keys) const;
         Control::KeyChord GetKeyBindingForAction(const winrt::hstring& cmdID);
@@ -155,6 +157,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // we can give the SUI a view of the key chords and the commands they map to
         Windows::Foundation::Collections::IMap<Control::KeyChord, Model::Command> _ResolvedKeyToActionMapCache{ nullptr };
         Windows::Foundation::Collections::IVector<Model::Command> _AllCommandsCache{ nullptr };
+        // What the shortcuts made of several keys begin with. Asked on every key press.
+        std::unordered_set<Control::KeyChord, KeyChordHash, KeyChordEquality> _KeySequenceStartsCache;
 
         til::shared_mutex<std::unordered_map<std::filesystem::path, std::unordered_map<hstring, Model::Command>>> _cwdLocalSnippetsCache{};
 

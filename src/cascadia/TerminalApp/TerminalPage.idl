@@ -33,6 +33,7 @@ namespace TerminalApp
         String Content { get; };
         UInt32 TabIndex { get; };
         Windows.Foundation.IReference<Windows.Foundation.Point> WindowPosition { get; };
+        Boolean PoppedOut { get; };
     };
 
     interface IDialogPresenter

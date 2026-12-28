@@ -19,6 +19,25 @@ Only the last one restores pane contents, so *Saving pane contents* below has no
 under the others. *Resume programs* needs a layout to put programs back into, so it is off
 entirely under "Open a tab with the default profile".
 
+Every window comes back, not only the one that closed last. Windows closed one right after
+another, less than half a minute apart, count as one session, so it does not matter which of
+them you close first.
+
+## Reopening a closed window
+
+Closed a window you still needed, while others are open? The window button at the start of the
+tab row has **Recently closed windows**. Choosing one opens it where it was, with its tabs and
+panes, and starts what *Resume programs* below would start. The last ten are kept, also after
+a restart.
+
+The action **Restore the last closed pane, tab or window** (`restoreLastClosed`) does the same
+from the command palette or a key of your choice: first what was closed in this window, then the
+last closed window.
+
+What was on screen comes back too, under "Restore window layout and content". A window whose
+last tab closed on its own is not in the list, and neither is one you gave a name: that one is
+in the same menu, under its name.
+
 ## Resume programs
 
 Restoring a layout gives you the panes back; resuming programs puts something in them. Each
@@ -27,6 +46,7 @@ category is separate, because they fail differently.
 **Resume coding agents** — a pane that was running Claude Code, Codex, Copilot or another
 recognised agent reopens *the same conversation*, keeping the flags it was started with.
 This is not "run the command again": the agent is asked to resume, so the history is intact.
+Which agents that works for is on the [Agents](agents.md) page.
 
 **Resume session multiplexers** — a pane running shefrd, herdr, tmux, screen or zellij
 reattaches to the session its server is still holding. The server outlived the Terminal, so
@@ -91,6 +111,13 @@ Restoring what was on screen means writing each pane's scrollback to disk.
 Without **Save pane contents periodically**, scrollback is only written when the Terminal
 closes normally — so a crash, a power cut, or End Task loses it. With it on, the Terminal
 writes every *N* seconds; shorter loses less in a crash, longer writes less to disk.
+
+**Mark where restored contents end** prints a line between what was saved and what comes
+next: `[Restored · saved 28.12.2026 09:05]`. The time is when the contents were saved. Point
+at the line to see how long ago the pane was saved and restored. It keeps those times when the
+pane is saved again, so older lines still answer after another restart. It only shows its
+times: there is nothing to open or copy. Turn it off and restored text runs straight into the
+new prompt. The key is `showRestoredLine`, on by default.
 
 **What saving has been costing** shows the last seven days of saves, oldest on the left, so
 the trade-off is a number rather than a guess. If that looks expensive, lengthen the

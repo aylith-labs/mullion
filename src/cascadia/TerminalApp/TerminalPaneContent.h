@@ -7,6 +7,11 @@
 #include "NotificationEventArgs.g.h"
 #include "BasicPaneEvents.h"
 
+namespace Mullion::Agents
+{
+    struct Agent;
+}
+
 namespace winrt::TerminalApp::implementation
 {
     struct TerminalSettingsCache;
@@ -49,6 +54,9 @@ namespace winrt::TerminalApp::implementation
                             const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void MarkAsDefterm();
+        // Not to close by itself when its program ends, whatever the profile says.
+        void StayOpen() noexcept { _stayOpen = true; }
+        void RememberLaunch(const winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs& args);
 
         winrt::Microsoft::Terminal::Settings::Model::Profile GetProfile() const
         {
@@ -65,6 +73,18 @@ namespace winrt::TerminalApp::implementation
         // Where the resumed program was running, read from the program itself. Persisted
         // as the pane's starting directory, so the command runs where it belongs.
         void ResumeDirectory(const winrt::hstring& directory) { _resumeDirectory = directory; }
+
+        // The program this pane runs, as TerminalPage last found it. See TerminalPage.Agents.cpp.
+        struct ForegroundProgram
+        {
+            // Null when it is not a coding agent.
+            const ::Mullion::Agents::Agent* Agent{ nullptr };
+            // To see when it is gone. Null in WSL, and while there is only the shell.
+            wil::shared_handle Process;
+            // Not before then, in WSL.
+            std::chrono::steady_clock::time_point NextLook{};
+        };
+        ForegroundProgram Foreground;
 
         winrt::hstring Title() { return _control.Title(); }
         uint64_t TaskbarState() { return _control.TaskbarState(); }
@@ -87,6 +107,10 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::Profile _profile{ nullptr };
         std::shared_ptr<TerminalSettingsCache> _cache{};
         bool _isDefTermSession{ false };
+        bool _stayOpen{ false };
+        // The commandline, directory, title and tab color this pane was opened with,
+        // each only if its profile has another one. See RememberLaunch.
+        winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs _launch{ nullptr };
         winrt::hstring _resumeCommand{};
         winrt::hstring _resumeDirectory{};
 

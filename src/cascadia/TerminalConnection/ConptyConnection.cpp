@@ -6,10 +6,13 @@
 
 #include <conpty-static.h>
 #include <winmeta.h>
+#include <wil/stl.h>
+#include <wil/win32_helpers.h>
 
 #include "CTerminalHandoff.h"
 #include "../../types/inc/utils.hpp"
 #include <ActivityLog.h>
+#include <ShellIntegration.h>
 
 #include "ConptyConnection.g.cpp"
 
@@ -30,6 +33,26 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 {
     // Every connection's output thread adds to it; see OutputBytes().
     static std::atomic<uint64_t> s_outputBytes{ 0 };
+
+    // Where the shell integration scripts are, beside the binaries. Empty if they
+    // aren't there.
+    static const std::wstring& _shellIntegrationFolder()
+    {
+        static const auto folder = []() -> std::wstring {
+            try
+            {
+                std::filesystem::path path{ wil::GetModuleFileNameW<std::wstring>(wil::GetModuleInstanceHandle()) };
+                path.replace_filename(L"ShellIntegration");
+                if (std::filesystem::exists(path / L"mullion.ps1"))
+                {
+                    return path.native();
+                }
+            }
+            CATCH_LOG();
+            return {};
+        }();
+        return folder;
+    }
 
     // Function Description:
     // - launches the client application attached to the new pseudoconsole
@@ -64,6 +87,16 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             // Convert connection Guid to string and ignore the enclosing '{}'.
             environment.as_map().insert_or_assign(L"WT_SESSION", Utils::GuidToPlainString(_sessionId));
 
+            // The same identifier under our own name, for programs that need to tell us apart from
+            // Windows Terminal. A Windows Terminal that is started from here inherits this one but
+            // sets its own WT_SESSION, so the two are only equal inside of Mullion.
+            // We don't set TERM_PROGRAM, because it takes precedence over WT_SESSION: Programs that
+            // don't know our name would stop using the features they use in Windows Terminal.
+            environment.as_map().insert_or_assign(L"MULLION_SESSION", Utils::GuidToPlainString(_sessionId));
+
+            // GH#11057: This is how terminals say that they support 24-bit color.
+            environment.as_map().try_emplace(L"COLORTERM", L"truecolor");
+
             // The profile Guid does include the enclosing '{}'
             environment.as_map().insert_or_assign(L"WT_PROFILE_ID", Utils::GuidToString(_profileGuid));
 
@@ -92,6 +125,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             static constexpr std::wstring_view builtinWslEnvVars[] = {
                 L"WT_SESSION",
                 L"WT_PROFILE_ID",
+                L"MULLION_SESSION",
+                L"COLORTERM",
             };
             // Misdiagnosis in MSVC 14.44.35207. No pointer arithmetic in sight.
 #pragma warning(suppress : 26481) // Don't use pointer arithmetic. Use span instead (bounds.1).
@@ -101,6 +136,30 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 {
                     additionalWslEnv.append(key);
                     additionalWslEnv.push_back(L':');
+                }
+            }
+
+            std::optional<::ShellIntegration::Launch> launch;
+            if (const auto& folder = _shellIntegrationFolder(); _shellIntegration && !folder.empty())
+            {
+                // The profile's own variables are the last to be set, below.
+                const auto lookup = [&](const wchar_t* name) -> std::wstring {
+                    if (_environment)
+                    {
+                        if (const auto value = _environment.TryLookup(name))
+                        {
+                            return std::wstring{ winrt::unbox_value_or<hstring>(value, L"") };
+                        }
+                    }
+                    const auto& map = environment.as_map();
+                    const auto it = map.find(name);
+                    return it == map.end() ? std::wstring{} : it->second;
+                };
+                launch = ::ShellIntegration::Prepare(cmdline, folder, lookup(L"PROMPT"), lookup(L"ENV"));
+                if (launch && launch->Wsl && wslEnvVars.emplace(::ShellIntegration::FolderVariable).second)
+                {
+                    additionalWslEnv.append(::ShellIntegration::FolderVariable);
+                    additionalWslEnv.append(L"/p:");
                 }
             }
 
@@ -126,6 +185,15 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                         }
                     }
                     CATCH_LOG();
+                }
+            }
+
+            if (launch)
+            {
+                cmdline = std::move(launch->Commandline);
+                for (auto& [name, value] : launch->Environment)
+                {
+                    environment.as_map().insert_or_assign(name, std::move(value));
                 }
             }
 
@@ -281,6 +349,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             _sessionId = unbox_prop_or<winrt::guid>(settings, L"sessionId", _sessionId);
             _environment = settings.TryLookup(L"environment").try_as<Windows::Foundation::Collections::ValueSet>();
             _profileGuid = unbox_prop_or<winrt::guid>(settings, L"profileGuid", _profileGuid);
+            _shellIntegration = unbox_prop_or<bool>(settings, L"shellIntegration", false);
 
             _flags = 0;
 
@@ -487,6 +556,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             THROW_IF_FAILED(ConptyCreatePseudoConsole(til::unwrap_coord_size(dimensions), pipe.client.get(), pipe.client.get(), _flags, &_hPC));
             _pipe = std::move(pipe.server);
 
+            _sendCellSize();
+
             if (_initialParentHwnd != 0)
             {
                 THROW_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(_initialParentHwnd)));
@@ -514,6 +585,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
                 TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
 
+            _sendCellSize();
             THROW_IF_FAILED(ConptyResizePseudoConsole(_hPC.get(), til::unwrap_coord_size(dimensions)));
             THROW_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(_initialParentHwnd)));
 
@@ -764,6 +836,31 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         else if (_isConnected())
         {
             THROW_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(newParent)));
+        }
+    }
+
+    void ConptyConnection::SetCellSize(uint32_t width, uint32_t height)
+    {
+        const til::size cellSize{ Utils::ClampToShortMax(width, 1), Utils::ClampToShortMax(height, 1) };
+        if (_cellSize == cellSize)
+        {
+            return;
+        }
+
+        // If we haven't connected yet, Start() will send it.
+        _cellSize = cellSize;
+        if (_isConnected())
+        {
+            _sendCellSize();
+        }
+    }
+
+    // Images are the only thing that suffers if this fails, so it doesn't throw.
+    void ConptyConnection::_sendCellSize() const
+    {
+        if (_cellSize)
+        {
+            LOG_IF_FAILED(ConptySetPseudoConsoleCellSize(_hPC.get(), til::unwrap_coord_size(_cellSize)));
         }
     }
 

@@ -212,6 +212,16 @@ namespace Microsoft.Terminal.Control
         String Body { get; };
     }
 
+    // Text the user wants to know about was printed.
+    runtimeclass TextMatchedEventArgs
+    {
+        // How many matches there are since the last one of these.
+        UInt32 Count { get; };
+        // The last of them, and the line it is in.
+        String Text { get; };
+        String Line { get; };
+    }
+
     // A command the shell marked with OSC 133 came to its end.
     runtimeclass CommandFinishedEventArgs
     {

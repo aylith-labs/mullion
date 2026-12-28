@@ -18,10 +18,13 @@ Author(s):
 
 #include "Font.g.h"
 #include "FontKeyValuePair.g.h"
+#include "GradientColor.g.h"
+#include "ShaderEntry.g.h"
 #include "Appearances.g.h"
 #include "AppearanceViewModel.g.h"
 #include "Utils.h"
 #include "ViewModelHelpers.h"
+#include "../inc/Gradient.h"
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
@@ -33,6 +36,42 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         WINRT_PROPERTY(hstring, Name);
         WINRT_PROPERTY(hstring, LocalizedName);
+    };
+
+    struct ShaderEntry : ShaderEntryT<ShaderEntry>
+    {
+        ShaderEntry(const Model::IMediaResource& resource);
+
+        winrt::Windows::UI::Text::TextDecorations Decorations() const noexcept;
+
+        WINRT_PROPERTY(winrt::hstring, Name);
+        WINRT_PROPERTY(winrt::hstring, Details);
+        WINRT_PROPERTY(bool, Found, false);
+    };
+
+    struct GradientColor : GradientColorT<GradientColor>
+    {
+        GradientColor(winrt::weak_ref<AppearanceViewModel> vm, const ::Gradient::Point& point);
+
+        const ::Gradient::Point& Point() const noexcept { return _point; }
+
+        winrt::Windows::UI::Color Color() const noexcept;
+        void Color(const winrt::Windows::UI::Color& value);
+        double X() const noexcept { return _point.x; }
+        void X(double value) { _set(_point.x, value, L"X"); }
+        double Y() const noexcept { return _point.y; }
+        void Y(double value) { _set(_point.y, value, L"Y"); }
+        double Size() const noexcept { return _point.size; }
+        void Size(double value) { _set(_point.size, value, L"Size"); }
+
+        til::property_changed_event PropertyChanged;
+
+    private:
+        void _set(double& member, double value, const wchar_t* name);
+        void _changed(const wchar_t* name);
+
+        winrt::weak_ref<AppearanceViewModel> _vm;
+        ::Gradient::Point _point;
     };
 
     struct FontKeyValuePair : FontKeyValuePairT<FontKeyValuePair>
@@ -104,6 +143,26 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void SetFontWeightFromDouble(double fontWeight);
 
+        winrt::hstring FontRangesText() const;
+        void FontRangesText(const winrt::hstring& text);
+        winrt::hstring FontRangesError() const;
+
+        // shaders
+        Windows::Foundation::Collections::IObservableVector<Editor::ShaderEntry> ShaderList();
+        bool HasShaderList() const;
+        void AddShader(const winrt::hstring& path);
+        void DeleteShader(const Editor::ShaderEntry& entry);
+        void MoveShaderUp(const Editor::ShaderEntry& entry);
+
+        // background gradient
+        Windows::Foundation::Collections::IObservableVector<Editor::GradientColor> GradientColors();
+        bool HasGradientColors() const;
+        bool CanAddGradientColor() const;
+        void AddGradientColor();
+        void DeleteGradientColor(const Editor::GradientColor& color);
+        void UseGradient(std::wstring_view name);
+        void SaveGradientColors();
+
         const FontFaceDependentsData& FontFaceDependents();
         winrt::hstring MissingFontFaces();
         winrt::hstring ProportionalFontFaces();
@@ -173,6 +232,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     PROJECTED(_appearance.SourceProfile().FontInfo(), FontWeight)          \
     PROJECTED(_appearance.SourceProfile().FontInfo(), EnableBuiltinGlyphs) \
     PROJECTED(_appearance.SourceProfile().FontInfo(), EnableColorGlyphs)   \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldFontFace)        \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldFontWeight)      \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), ItalicFontFace)      \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), ItalicFontWeight)    \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldItalicFontFace)  \
+    PROJECTED(_appearance.SourceProfile().FontInfo(), BoldItalicFontWeight)\
+    PROJECTED(_appearance.SourceProfile().FontInfo(), FontRanges)          \
     CUSTOM(FontAxes)                                                       \
     CUSTOM(FontFeatures)                                                   \
     PROJECTED(_appearance, RetroTerminalEffect)                            \
@@ -184,6 +250,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     PROJECTED(_appearance, BackgroundImageOpacity)                         \
     PROJECTED(_appearance, BackgroundImageStretchMode)                     \
     PROJECTED(_appearance, BackgroundImageAlignment)                       \
+    PROJECTED(_appearance, Shaders)                                        \
+    PROJECTED(_appearance, ShaderAnimation)                                \
+    PROJECTED(_appearance, BackgroundGradient)                             \
+    PROJECTED(_appearance, BackgroundGradientMotion)                       \
     PROJECTED(_appearance, IntenseTextStyle)                               \
     PROJECTED(_appearance, AdjustIndistinguishableColors)                  \
     PROJECTED(_appearance, Foreground)                                     \
@@ -215,6 +285,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         double _parseCellSizeValue(const hstring& val) const;
         Editor::ColorSchemeViewModel _schemeWithName(const winrt::hstring& schemeName) const;
 
+        void _loadShaderList();
+        std::vector<Model::IMediaResource> _shaders() const;
+
+        Windows::Foundation::Collections::IObservableVector<Editor::ShaderEntry> _shaderList{ nullptr };
+        void _loadGradientColors();
+        std::vector<winrt::hstring> _gradientLines() const;
+
+        Windows::Foundation::Collections::IObservableVector<Editor::GradientColor> _gradientColors{ nullptr };
         Model::AppearanceConfig _appearance;
         winrt::hstring _lastBgImagePath;
         winrt::hstring _lastLightSchemeName;
@@ -245,12 +323,58 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void FontFaceBox_TextChanged(const winrt::Windows::UI::Xaml::Controls::AutoSuggestBox&, const winrt::Windows::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs&);
         void DeleteFontKeyValuePair_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         safe_void_coroutine BackgroundImage_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        safe_void_coroutine AddShader_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void DeleteShader_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void MoveShaderUp_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void AddGradientColor_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void DeleteGradientColor_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void GradientPreset_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void BIAlignment_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
 
         // manually bind FontWeight
         Windows::Foundation::IInspectable CurrentFontWeight() const;
         void CurrentFontWeight(const Windows::Foundation::IInspectable& enumEntry);
         bool IsCustomFontWeight();
+
+        // The fonts and weights to choose from for bold and italic text. The first
+        // one of each is what the text gets without a choice.
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> StyleFontList() const noexcept { return _styleFontList; }
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> StyleFontWeightList() const noexcept { return _styleFontWeightList; }
+
+#define STYLE_FONT(name)                                                                                            \
+    int32_t Current##name##Font() const { return _indexOf(_styleFonts, Appearance().name##FontFace()); }            \
+    void Current##name##Font(const int32_t index)                                                                   \
+    {                                                                                                               \
+        if (index >= 0 && index < gsl::narrow_cast<int32_t>(_styleFonts.size()))                                    \
+        {                                                                                                           \
+            const auto appearance = Appearance();                                                                   \
+            const auto font = _styleFonts[index];                                                                   \
+            if (font.empty())                                                                                       \
+            {                                                                                                       \
+                appearance.Clear##name##FontFace();                                                                 \
+            }                                                                                                       \
+            /* Does nothing if it's the font already. */                                                            \
+            appearance.name##FontFace(font);                                                                        \
+        }                                                                                                           \
+    }                                                                                                               \
+    int32_t Current##name##FontWeight() const { return _indexOf(_styleWeights, Appearance().name##FontWeight()); }  \
+    void Current##name##FontWeight(const int32_t index)                                                             \
+    {                                                                                                               \
+        if (index >= 0 && index < gsl::narrow_cast<int32_t>(_styleWeights.size()))                                  \
+        {                                                                                                           \
+            const auto appearance = Appearance();                                                                   \
+            const auto weight = _styleWeights[index];                                                               \
+            if (weight == 0)                                                                                        \
+            {                                                                                                       \
+                appearance.Clear##name##FontWeight();                                                               \
+            }                                                                                                       \
+            appearance.name##FontWeight(weight);                                                                    \
+        }                                                                                                           \
+    }
+        STYLE_FONT(Bold)
+        STYLE_FONT(Italic)
+        STYLE_FONT(BoldItalic)
+#undef STYLE_FONT
 
         til::property_changed_event PropertyChanged;
         winrt::Windows::UI::Xaml::FrameworkElement::Loaded_revoker _loadedRevoker;
@@ -263,6 +387,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         DEPENDENCY_PROPERTY(Editor::AppearanceViewModel, Appearance);
         WINRT_PROPERTY(Editor::ProfileViewModel, SourceProfile, nullptr);
         GETSET_BINDABLE_ENUM_SETTING(BackgroundImageStretchMode, Windows::UI::Xaml::Media::Stretch, Appearance().BackgroundImageStretchMode);
+        GETSET_BINDABLE_ENUM_SETTING(ShaderAnimation, Microsoft::Terminal::Control::ShaderAnimation, Appearance().ShaderAnimation);
+        GETSET_BINDABLE_ENUM_SETTING(GradientMotion, Microsoft::Terminal::Control::GradientMotion, Appearance().BackgroundGradientMotion);
 
         GETSET_BINDABLE_ENUM_SETTING(IntenseTextStyle, Microsoft::Terminal::Settings::Model::IntenseStyle, Appearance().IntenseTextStyle);
 
@@ -276,6 +402,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Windows::Foundation::Collections::IObservableVector<winrt::hstring> _FontAxesNames;
         Windows::Foundation::Collections::IObservableVector<winrt::hstring> _FontFeaturesNames;
         std::wstring _fontNameFilter;
+        // What the entries of the two lists stand for.
+        std::vector<winrt::hstring> _styleFonts;
+        std::vector<int32_t> _styleWeights;
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> _styleFontList{ nullptr };
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> _styleFontWeightList{ nullptr };
         bool _fontFaceBoxHasUserInput = false;
         bool _ShowAllFonts = false;
 
@@ -284,6 +415,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void _updateFontName(winrt::hstring fontSpec);
         void _updateFontNameFilter(std::wstring_view filter);
         void _updateFilteredFontList();
+        void _updateStyleFontLists();
+        void _notifyStyleFonts();
+        template<typename T>
+        static int32_t _indexOf(const std::vector<T>& list, const T& value) noexcept
+        {
+            const auto it = std::find(list.begin(), list.end(), value);
+            return it == list.end() ? -1 : gsl::narrow_cast<int32_t>(it - list.begin());
+        }
         void _UpdateBIAlignmentControl(const int32_t val);
         void _UpdateWithNewViewModel();
     };

@@ -8,6 +8,7 @@
 #include "MainPage.g.cpp"
 #include "Launch.h"
 #include "SessionRestore.h"
+#include "Agents.h"
 #include "Interaction.h"
 #include "LinkTooltip.h"
 #include "Integrations.h"
@@ -27,6 +28,7 @@
 #include "IntegrationsViewModel.h"
 #include "LaunchViewModel.h"
 #include "SessionRestoreViewModel.h"
+#include "AgentsViewModel.h"
 #include "NewTabMenuViewModel.h"
 #include "NewTabMenu.h"
 #include "NavConstants.h"
@@ -73,6 +75,27 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             }
             _setThemeOnPopups(child, theme);
         }
+    }
+
+    // The first element called `name` below `root` in the visual tree. For parts of a
+    // control's template, which FindName does not see from outside it.
+    static winrt::Windows::UI::Xaml::FrameworkElement _findDescendant(const winrt::Windows::UI::Xaml::DependencyObject& root,
+                                                                      const std::wstring_view name)
+    {
+        const auto childCount = winrt::Windows::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(root);
+        for (int32_t i = 0; i < childCount; i++)
+        {
+            const auto child = winrt::Windows::UI::Xaml::Media::VisualTreeHelper::GetChild(root, i);
+            if (const auto element = child.try_as<winrt::Windows::UI::Xaml::FrameworkElement>(); element && element.Name() == name)
+            {
+                return element;
+            }
+            if (const auto found = _findDescendant(child, name))
+            {
+                return found;
+            }
+        }
+        return nullptr;
     }
 
     // How often the unsaved-change backstop runs while the settings page is up.
@@ -285,27 +308,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 WUX::Controls::ToolTipService::SetToolTip(navItem, box_value(*navItemContentString));
             }
         }
-        OpenJsonNavItem().Icon(_fontIconForNavTag(openJsonTag));
-        WUX::Controls::ToolTipService::SetToolTip(OpenJsonNavItem(), box_value(RS_(L"Nav_OpenJSON/Content")));
-
-        // The footer items are not in the loop above -- it walks MenuItems -- so this
-        // one gets its icon and tooltip the same way Open JSON does: the tooltip is the
-        // label, because with the pane collapsed the icon is all there is and the
-        // tooltip is the only thing that says what it does. The longer explanation goes
-        // to HelpText, and the switch itself carries it as a tooltip via its x:Uid, so
-        // hovering the row names the setting and hovering the switch explains it.
-        //
-        // Its Content is the switch rather than a label, so the row has no name to
-        // borrow and gets one explicitly; without it the automation tree shows an
-        // unnamed list item wrapping a named switch.
-        ShowDescriptionsNavItem().Icon(_fontIconForNavTag(showDescriptionsTag));
-        Automation::AutomationProperties::SetName(ShowDescriptionsNavItem(), RS_(L"Nav_ShowDescriptions/OnContent"));
-        WUX::Controls::ToolTipService::SetToolTip(ShowDescriptionsNavItem(), box_value(RS_(L"Nav_ShowDescriptions/OnContent")));
+        // Not through x:Uid: this resource was a navigation item's, so its key names
+        // Content, which a menu item does not have. Kept because it is translated.
+        OpenJsonItem().Text(RS_(L"Nav_OpenJSON/Content"));
+        WUX::Controls::ToolTipService::SetToolTip(OpenJsonItem(), box_value(RS_(L"Nav_OpenJSON/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip")));
 
         Automation::AutomationProperties::SetHelpText(SaveButton(), RS_(L"Settings_SaveSettingsButton/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
         Automation::AutomationProperties::SetHelpText(ResetButton(), RS_(L"Settings_ResetSettingsButton/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
-        Automation::AutomationProperties::SetHelpText(OpenJsonNavItem(), RS_(L"Nav_OpenJSON/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
-        Automation::AutomationProperties::SetHelpText(ShowDescriptionsNavItem(), RS_(L"Nav_ShowDescriptions/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
+        Automation::AutomationProperties::SetHelpText(OpenJsonItem(), RS_(L"Nav_OpenJSON/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
+        Automation::AutomationProperties::SetHelpText(ShowDescriptionsItem(), RS_(L"Nav_ShowDescriptions/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
         Automation::AutomationProperties::SetHelpText(AutoSaveSwitch(), RS_(L"Settings_AutoSaveSwitch/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
 
         _breadcrumbs = single_threaded_observable_vector<IInspectable>();
@@ -535,9 +546,40 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto requestedTheme = hasThemeForSettings ? theme.Settings().RequestedTheme() : theme.RequestedTheme();
         _setThemeOnPopups(SettingsSearchBox(), requestedTheme);
 
+        _UseSidebarIconForPaneToggle();
         _PlaceSearchBox(SettingsNav().IsPaneOpen());
 
         _ArmDirtyTracking();
+    }
+
+    // MUX draws the button that collapses the pane as a hamburger, which says "menu".
+    // This pane is a sidebar, so the button gets the sidebar glyph instead.
+    //
+    // The button is a part of NavigationView's template, and its own template puts an
+    // AnimatedIcon in it. Changing that one icon in place, rather than handing
+    // NavigationView a whole PaneToggleButtonStyle, keeps everything else about the
+    // button MUX's. If a part is missing the hamburger stays, which still works.
+    void MainPage::_UseSidebarIconForPaneToggle()
+    {
+        const auto toggle = _findDescendant(SettingsNav(), L"TogglePaneButton").try_as<WUX::Controls::Control>();
+        if (!toggle)
+        {
+            return;
+        }
+        toggle.ApplyTemplate();
+        const auto icon = _findDescendant(toggle, L"Icon").try_as<MUX::Controls::AnimatedIcon>();
+        if (!icon)
+        {
+            return;
+        }
+
+        MUX::Controls::FontIconSource glyph{};
+        glyph.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
+        glyph.FontSize(16);
+        glyph.Glyph(L"\xE90C"); // DockLeft
+        icon.FallbackIconSource(glyph);
+        // Without an animation to play, the fallback is what it shows.
+        icon.Source(nullptr);
     }
 
     // The one search box lives in the pane while the pane is open - above the
@@ -547,8 +589,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // on a single control. Done on the -ing events, not -ed, so the box is already
     // in place when the animation starts instead of jumping when it ends.
     //
-    // The view filter button moves on the same events: beside the box in the header
-    // while the pane is closed, and up to the menu button's row while it is open.
+    // The view filter and more buttons move on the same events: beside the box in the
+    // header while the pane is closed, and up to the pane toggle's row while it is open.
     void MainPage::_PlaceSearchBox(bool paneOpen)
     {
         using XamlPanel = winrt::Windows::UI::Xaml::Controls::Panel;
@@ -569,7 +611,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const XamlPanel paneSearch{ PaneSearchHost() };
         const XamlPanel paneFilter{ PaneFilterHost() };
         move(SettingsSearchBox(), paneOpen ? paneSearch : header, paneOpen ? header : paneSearch);
-        move(ViewFilterButton(), paneOpen ? paneFilter : header, paneOpen ? header : paneFilter);
+        move(NavButtons(), paneOpen ? paneFilter : header, paneOpen ? header : paneFilter);
     }
 
     void MainPage::SettingsNav_PaneOpening(const MUX::Controls::NavigationView&, const IInspectable&)
@@ -721,30 +763,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 return;
             }
 
-            const auto navString = clickedItemContainer.Tag().try_as<hstring>();
-
-            // Handled ahead of the scroll-to-top below, because this row is a toggle
-            // rather than a destination and snapping the page back to the top because
-            // someone flipped a switch in the footer would be its own small bug.
-            if (navString && *navString == showDescriptionsTag)
-            {
-                // With the pane open, the switch is sitting right there and is the only
-                // thing that flips it: if this flipped it too, a click the switch did
-                // not swallow would be counted twice and cancel itself out.
-                //
-                // Collapsed, the pane draws the item as an icon and never realizes its
-                // content, so there is no switch to click and nothing to double-fire.
-                // The row has to be the control, or the setting is unreachable for as
-                // long as the pane stays narrow - which here is most of the time.
-                // Assigning IsOn raises Toggled, so the one handler still does the work.
-                if (!SettingsNav().IsPaneOpen())
-                {
-                    const auto toggle = ShowDescriptionsSwitch();
-                    toggle.IsOn(!toggle.IsOn());
-                }
-                return;
-            }
-
             if (clickedItemContainer.IsSelected())
             {
                 // Clicked on the selected item.
@@ -757,31 +775,28 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 SettingsMainPage_ScrollViewer().ScrollToVerticalOffset(0);
             }
 
-            if (navString)
-            {
-                if (*navString == openJsonTag)
-                {
-                    const auto window = CoreWindow::GetForCurrentThread();
-                    const auto rAltState = window.GetKeyState(VirtualKey::RightMenu);
-                    const auto lAltState = window.GetKeyState(VirtualKey::LeftMenu);
-                    const auto altPressed = WI_IsFlagSet(lAltState, CoreVirtualKeyStates::Down) ||
-                                            WI_IsFlagSet(rAltState, CoreVirtualKeyStates::Down);
-                    const auto target = altPressed ? SettingsTarget::DefaultsFile : SettingsTarget::SettingsFile;
-
-                    TraceLoggingWrite(
-                        g_hTerminalSettingsEditorProvider,
-                        "OpenJson",
-                        TraceLoggingDescription("Event emitted when the user clicks the Open JSON button in the settings UI"),
-                        TraceLoggingValue(target == SettingsTarget::DefaultsFile ? "DefaultsFile" : "SettingsFile", "SettingsTarget", "The target settings file"),
-                        TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
-                        TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
-
-                    OpenJson.raise(nullptr, target);
-                    return;
-                }
-            }
             _Navigate(clickedItemContainer.Tag(), BreadcrumbSubPage::None);
         }
+    }
+
+    void MainPage::OpenJsonItem_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*args*/)
+    {
+        const auto window = CoreWindow::GetForCurrentThread();
+        const auto rAltState = window.GetKeyState(VirtualKey::RightMenu);
+        const auto lAltState = window.GetKeyState(VirtualKey::LeftMenu);
+        const auto altPressed = WI_IsFlagSet(lAltState, CoreVirtualKeyStates::Down) ||
+                                WI_IsFlagSet(rAltState, CoreVirtualKeyStates::Down);
+        const auto target = altPressed ? SettingsTarget::DefaultsFile : SettingsTarget::SettingsFile;
+
+        TraceLoggingWrite(
+            g_hTerminalSettingsEditorProvider,
+            "OpenJson",
+            TraceLoggingDescription("Event emitted when the user clicks the Open JSON button in the settings UI"),
+            TraceLoggingValue(target == SettingsTarget::DefaultsFile ? "DefaultsFile" : "SettingsFile", "SettingsTarget", "The target settings file"),
+            TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
+            TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+
+        OpenJson.raise(nullptr, target);
     }
 
     void MainPage::_PreNavigateHelper()
@@ -1095,6 +1110,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     contentFrame().Navigate(xaml_typename<Editor::Integrations>(), winrt::make<NavigateToPageArgs>(_integrationsVM, *this, elementToFocus));
                     _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_Integrations/Content"), BreadcrumbSubPage::None));
                 }
+            }
+            else if (*clickedItemTag == agentsTag)
+            {
+                contentFrame().Navigate(xaml_typename<Editor::Agents>(), winrt::make<NavigateToPageArgs>(winrt::make<AgentsViewModel>(_settingsClone), *this, elementToFocus));
+                _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_Agents/Content"), BreadcrumbSubPage::None));
             }
             else if (*clickedItemTag == compatibilityTag)
             {
@@ -1428,7 +1448,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         const auto enabled = SettingsCard::ImprintEnabled();
 
-        for (const auto& item : { SessionRestoreNavItem(), LinkTooltipNavItem(), IntegrationsNavItem() })
+        for (const auto& item : { SessionRestoreNavItem(), LinkTooltipNavItem(), IntegrationsNavItem(), AgentsNavItem() })
         {
             if (!item)
             {
@@ -1478,7 +1498,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         // like they can run before the page has a baseline.
         _applyingChromePreferences = true;
         const auto showDescriptions = state.SettingsShowDescriptions();
-        ShowDescriptionsSwitch().IsOn(showDescriptions);
         _autoSave = state.SettingsAutoSave();
         AutoSaveSwitch().IsOn(_autoSave);
         _applyingChromePreferences = false;
@@ -1538,8 +1557,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         // Nav entries with nothing left to show go, and then any group heading left
-        // with no entries under it. The footer (Show descriptions, Open JSON) is not in
-        // MenuItems, so it is never touched.
+        // with no entries under it.
         const auto apply = [&](const auto& items) {
             if (!items)
             {
@@ -1605,26 +1623,47 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
-    void MainPage::ShowDescriptionsSwitch_Toggled(const IInspectable& sender, const RoutedEventArgs& /*args*/)
+    // Both groups are read back each time the menu opens, rather than kept in step:
+    // the Appearance page edits the motion setting too, and so does discarding changes.
+    void MainPage::MoreMenu_Opening(const IInspectable& /*sender*/, const IInspectable& /*args*/)
     {
-        if (_applyingChromePreferences)
-        {
-            return;
-        }
+        ShowDescriptionsItem().IsChecked(Model::ApplicationState::SharedInstance().SettingsShowDescriptions());
 
-        // Read the switch rather than any projected property: Toggled and a binding's
-        // write-back are not ordered against each other, so anything read through the
-        // binding here can still be reporting the old value. Same trap as
-        // CompatibilityViewModel::AylithImprintToggled.
-        const auto toggle = sender.try_as<ToggleSwitch>();
-        if (!toggle)
-        {
-            return;
-        }
+        const auto motion = _settingsClone.GlobalSettings().Motion();
+        MotionSystemItem().IsChecked(motion == Model::MotionPreference::System);
+        MotionReducedItem().IsChecked(motion == Model::MotionPreference::Reduced);
+        MotionFullItem().IsChecked(motion == Model::MotionPreference::Full);
+        MotionFullItem().Visibility(motion == Model::MotionPreference::Full ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
+    }
 
-        const auto isOn = toggle.IsOn();
+    void MainPage::ShowDescriptionsItem_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*args*/)
+    {
+        // Click comes after the item has flipped itself.
+        const auto isOn = ShowDescriptionsItem().IsChecked();
         SettingsCard::DescriptionsVisible(isOn);
         Model::ApplicationState::SharedInstance().SettingsShowDescriptions(isOn);
+    }
+
+    // Unlike the item above this is a real setting, globals.motion, so it is an edit
+    // like any other: it takes effect in this window right away and is saved with Save.
+    void MainPage::MotionItem_Click(const IInspectable& sender, const RoutedEventArgs& /*args*/)
+    {
+        const auto motion = sender == MotionReducedItem() ? Model::MotionPreference::Reduced :
+                            sender == MotionFullItem()    ? Model::MotionPreference::Full :
+                                                            Model::MotionPreference::System;
+        const auto globals = _settingsClone.GlobalSettings();
+        if (globals.Motion() == motion)
+        {
+            return;
+        }
+        globals.Motion(motion);
+        _ApplyMotionPreference();
+        ViewModelChangeHook::Notify();
+
+        if (const auto page = contentFrame().Content().try_as<Editor::GlobalAppearance>())
+        {
+            get_self<GlobalAppearanceViewModel>(page.ViewModel())->MotionChangedElsewhere();
+        }
     }
 
     void MainPage::AutoSaveSwitch_Toggled(const IInspectable& sender, const RoutedEventArgs& /*args*/)

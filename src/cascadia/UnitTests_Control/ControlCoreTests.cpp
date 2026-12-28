@@ -8,6 +8,7 @@
 #include "MockConnection.h"
 #include "../TerminalApp/CommandFinish.h"
 #include "../TerminalControl/LinkLabels.h"
+#include "../TerminalControl/RestoredLine.h"
 #include "../../inc/TestUtils.h"
 
 using namespace Microsoft::Console;
@@ -55,8 +56,14 @@ namespace ControlUnitTests
         TEST_METHOD(TestShapeGlyphsKeepTheirColor);
 
         TEST_METHOD(TestCommandFinished);
+        TEST_METHOD(TestWatchText);
+        TEST_METHOD(TestViMode);
         TEST_METHOD(TestCommandFinishedWithoutStartMark);
         TEST_METHOD(TestCommandFinishWording);
+
+        TEST_METHOD(TestRestoredLineAddress);
+        TEST_METHOD(TestRestoredLineIsNoLinkToOpen);
+        TEST_METHOD(TestRestoredLineCanBeOff);
 
         TEST_METHOD(TestProgramStatusParsing);
         TEST_METHOD(TestProgramStatusRecords);
@@ -1113,6 +1120,81 @@ namespace ControlUnitTests
         VERIFY_IS_NULL(core->GetProgramStatus());
     }
 
+    void ControlCoreTests::TestWatchText()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        const auto write = [&](const std::wstring_view text) { conn->WriteInput(winrt_wstring_to_array_view(text)); };
+        const auto find = [&]() {
+            const auto lock = core->_terminal->LockForWriting();
+            return core->_terminal->FindWatchedText();
+        };
+
+        write(L"an error before\r\n");
+        VERIFY_IS_FALSE(core->IsWatchingText());
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"What is there already is not new");
+        {
+            const auto lock = core->_terminal->LockForWriting();
+            core->_terminal->SetWatchedText({ L"err(or|no)" });
+        }
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"What comes after it is, once");
+        write(L"all is well\r\nan \x1b[31mERR\x1b[mOR after\r\n");
+        auto matches = find();
+        VERIFY_ARE_EQUAL(1u, matches.size());
+        VERIFY_ARE_EQUAL(L"ERROR", matches[0].Text);
+        VERIFY_ARE_EQUAL(L"an ERROR after", matches[0].Line);
+        VERIFY_ARE_EQUAL(2u, matches[0].Row);
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"Painting the same line again is not new, another one in an old place is");
+        write(L"\x1b[3;1Han ERROR after");
+        VERIFY_ARE_EQUAL(0u, find().size());
+        write(L"\x1b[2;1Hnow errno 5");
+        VERIFY_ARE_EQUAL(1u, find().size());
+
+        Log::Comment(L"Nothing is missed or counted twice when the lines scroll");
+        write(L"\x1b[4;1H");
+        for (auto i = 0; i < 50; ++i)
+        {
+            write(L"line\r\nerror\r\n");
+        }
+        VERIFY_ARE_EQUAL(50u, find().size());
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"Not even when the first ones leave the buffer");
+        const auto height = core->_terminal->GetTextBuffer().GetSize().Height();
+        for (auto i = 0; i < height; ++i)
+        {
+            write(L"line\r\n");
+        }
+        write(L"error\r\n");
+        matches = find();
+        VERIFY_ARE_EQUAL(1u, matches.size());
+        VERIFY_IS_GREATER_THAN(core->_terminal->GetTextBuffer().RowsDropped(), 0u);
+        {
+            const auto lock = core->_terminal->LockForWriting();
+            VERIFY_IS_TRUE(core->_terminal->SelectRow(matches[0].Row, matches[0].Start, matches[0].End));
+            VERIFY_IS_FALSE(core->_terminal->SelectRow(0, { 0, 0 }, { 5, 0 }));
+        }
+
+        Log::Comment(L"Selected text is taken for what it is");
+        core->WatchText(L"a+b (c)");
+        VERIFY_IS_TRUE(core->IsWatchingText());
+        write(L"aab c\r\nA+B (C)\r\n");
+        VERIFY_ARE_EQUAL(1u, find().size());
+        core->StopWatchingText();
+        VERIFY_IS_FALSE(core->IsWatchingText());
+        write(L"a+b (c)\r\n");
+        VERIFY_ARE_EQUAL(0u, find().size());
+    }
+
     void ControlCoreTests::TestCommandFinished()
     {
         auto [settings, conn] = _createSettingsAndConnection();
@@ -1254,6 +1336,186 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"as1" }, NormalizeLetters(L"A s;S1\x00e9"));
         VERIFY_ARE_EQUAL(std::wstring{ DefaultLetters }, NormalizeLetters(L""));
         VERIFY_ARE_EQUAL(std::wstring{ DefaultLetters }, NormalizeLetters(L"aaa"));
+    }
+
+    void ControlCoreTests::TestViMode()
+    {
+        using ::Microsoft::Terminal::Core::ControlKeyStates;
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->ViMode(true);
+        settings->ViModeKeys(winrt::single_threaded_vector<winrt::hstring>({ L"H lineStart", L"not a shortcut" }));
+        auto core = createCore(*settings, *conn);
+        _standardInit(core);
+
+        std::wstring copied;
+        core->WriteToClipboard([&](auto&&, const Control::WriteToClipboardEventArgs& args) { copied = args.Plain(); });
+        std::optional<bool> searching;
+        core->ViSearchRequested([&](const bool goForward) { searching = goForward; });
+
+        for (auto i = 1; i <= 40; ++i)
+        {
+            conn->WriteInput(winrt_wstring_to_array_view(L"line " + std::to_wstring(i) + L" of forty\r\n"));
+        }
+        conn->WriteInput(winrt_wstring_to_array_view(L"$ "));
+
+        const auto press = [&](const std::string_view keys) {
+            for (const auto key : keys)
+            {
+                const auto scan = VkKeyScanW(static_cast<wchar_t>(key));
+                const auto vkey = LOBYTE(scan);
+                ControlKeyStates mods;
+                if (HIBYTE(scan) & 1)
+                {
+                    mods |= ControlKeyStates::ShiftPressed;
+                }
+                VERIFY_IS_TRUE(core->TryViModeKey(vkey, static_cast<WORD>(MapVirtualKeyW(vkey, MAPVK_VK_TO_VSC)), mods));
+            }
+        };
+        const auto cursor = [&]() { return core->_terminal->ViCursor(); };
+
+        Log::Comment(L"Outside of mark mode the keys are the shell's");
+        VERIFY_IS_FALSE(core->TryViModeKey('J', 0x24, {}));
+
+        core->ToggleMarkMode();
+        VERIFY_IS_TRUE(core->InViMode());
+        VERIFY_ARE_EQUAL((til::point{ 2, 40 }), cursor());
+
+        press("kk");
+        VERIFY_ARE_EQUAL((til::point{ 2, 38 }), cursor());
+        press("w");
+        VERIFY_ARE_EQUAL((til::point{ 5, 38 }), cursor());
+        press("yy");
+        VERIFY_ARE_EQUAL(std::wstring{ L"line 39 of forty" }, copied);
+        VERIFY_IS_FALSE(core->InViMode());
+
+        Log::Comment(L"A selection includes the character under the cursor");
+        core->ToggleMarkMode();
+        press("ggwve");
+        VERIFY_IS_TRUE(core->ViInfo()->Selecting == ::Microsoft::Terminal::Core::Terminal::ViSelecting::Characters);
+        press("y");
+        VERIFY_ARE_EQUAL(std::wstring{ L"1 of" }, copied);
+
+        Log::Comment(L"Nothing selected, nothing copied");
+        core->ToggleMarkMode();
+        VERIFY_IS_TRUE(core->TryViModeKey(VK_RETURN, 0x1c, {}));
+        VERIFY_ARE_EQUAL(std::wstring{ L"1 of" }, copied);
+        VERIFY_IS_FALSE(core->InViMode());
+
+        Log::Comment(L"A shortcut from the settings, and a block");
+        core->ToggleMarkMode();
+        press("gg$H");
+        VERIFY_ARE_EQUAL((til::point{ 0, 0 }), cursor());
+        VERIFY_IS_TRUE(core->TryViModeKey('V', 0x2f, ControlKeyStates::LeftCtrlPressed));
+        press("jl");
+        press("y");
+        VERIFY_ARE_EQUAL(std::wstring{ L"li\r\nli" }, copied);
+
+        Log::Comment(L"Searching, with the keys that repeat it");
+        core->ToggleMarkMode();
+        press("gg/");
+        VERIFY_IS_TRUE(searching == true);
+        Control::SearchRequest request{};
+        request.Text = L"line 3";
+        request.GoForward = true;
+        VERIFY_IS_TRUE(core->ViSearch(request));
+        VERIFY_ARE_EQUAL((til::point{ 0, 2 }), cursor());
+        press("n");
+        VERIFY_ARE_EQUAL((til::point{ 0, 29 }), cursor());
+        press("N");
+        VERIFY_ARE_EQUAL((til::point{ 0, 2 }), cursor());
+        press("N");
+        VERIFY_ARE_EQUAL((til::point{ 0, 38 }), cursor());
+        request.Text = L"no such text";
+        VERIFY_IS_FALSE(core->ViSearch(request));
+
+        Log::Comment(L"Shortcuts of the terminal still work, and keys without a meaning don't reach the shell");
+        VERIFY_IS_FALSE(core->TryViModeKey('P', 0x19, ControlKeyStates::LeftCtrlPressed | ControlKeyStates::ShiftPressed));
+        press("x");
+        VERIFY_IS_TRUE(core->InViMode());
+
+        Log::Comment(L"Escape stops selecting first");
+        press("v");
+        VERIFY_IS_TRUE(core->TryViModeKey(VK_ESCAPE, 1, {}));
+        VERIFY_IS_TRUE(core->InViMode());
+        VERIFY_IS_TRUE(core->TryViModeKey(VK_ESCAPE, 1, {}));
+        VERIFY_IS_FALSE(core->InViMode());
+        VERIFY_IS_FALSE(core->HasSelection());
+    }
+
+    void ControlCoreTests::TestRestoredLineAddress()
+    {
+        using namespace ::Microsoft::Terminal::RestoredLine;
+
+        const Times times{ 1798441500, 1798452600 };
+        VERIFY_ARE_EQUAL(std::wstring{ L"mullion-restored:1798441500/1798452600" }, Uri(times));
+        VERIFY_IS_TRUE(times == Parse(Uri(times)));
+
+        Log::Comment(L"Any program can print the scheme, so only two plain numbers count");
+        for (const auto uri : { L"", L"https://a.test", L"mullion-restored:", L"mullion-restored:1", L"mullion-restored:/", L"mullion-restored:1/", L"mullion-restored:1/2/3", L"mullion-restored:-1/2", L"mullion-restored:1/2x", L"mullion-restored:999999999999/1" })
+        {
+            VERIFY_IS_FALSE(Parse(uri).has_value(), uri);
+        }
+
+        const int64_t now = 1798452600;
+        VERIFY_ARE_EQUAL(std::wstring{ L"just now" }, Age(now + 500, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"just now" }, Age(now - 59, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"1 minute ago" }, Age(now - 60, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"3 hours ago" }, Age(now - 3 * 3600 - 300, now));
+        VERIFY_ARE_EQUAL(std::wstring{ L"2 days ago" }, Age(now - 2 * 86400, now));
+
+        Log::Comment(L"2000-01-01 00:00:00 UTC");
+        VERIFY_ARE_EQUAL(946684800ll, FromFileTime(FILETIME{ 0x256D4000, 0x01BF53EB }));
+        VERIFY_IS_FALSE(DateAndTime(now).empty());
+    }
+
+    void ControlCoreTests::TestRestoredLineIsNoLinkToOpen()
+    {
+        using namespace ::Microsoft::Terminal::RestoredLine;
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        const Times times{ 1798441500, 1798452600 };
+        conn->WriteInput(winrt_wstring_to_array_view(Message(L"Restored", times)));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]8;;https://a.test\x1b\\a\x1b]8;;\x1b\\"));
+
+        Log::Comment(L"Hovering it finds the times");
+        core->SetHoveredCell({ 4, 0 });
+        VERIFY_IS_TRUE(times == Parse(core->HoveredUriText()));
+        Log::Comment(L"The padding around the words is not part of it");
+        core->SetHoveredCell({ 0, 0 });
+        VERIFY_IS_TRUE(core->HoveredUriText().empty());
+
+        Log::Comment(L"A click finds nothing to open, and it gets no label");
+        VERIFY_IS_TRUE(core->GetHyperlink({ 4, 0 }).empty());
+        VERIFY_ARE_EQUAL(L"https://a.test", core->GetHyperlink({ 0, 1 }));
+        const auto links = core->GetVisibleLinks();
+        VERIFY_ARE_EQUAL(1u, links.size());
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://a.test" }, links[0].uri);
+    }
+
+    void ControlCoreTests::TestRestoredLineCanBeOff()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        const auto path = std::filesystem::temp_directory_path() / L"mullion-restored-line-test.txt";
+        {
+            constexpr std::wstring_view contents{ L"\xfeffold output\r\n" };
+            std::ofstream file{ path, std::ios::binary | std::ios::trunc };
+            file.write(reinterpret_cast<const char*>(contents.data()), contents.size() * sizeof(wchar_t));
+        }
+        const auto cleanup = wil::scope_exit([&]() noexcept {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        });
+
+        core->RestoreFromPath(path.c_str(), false);
+        VERIFY_ARE_EQUAL(L"old output\r\n", core->ReadEntireBuffer());
     }
 
     void ControlCoreTests::TestCommandFinishWording()

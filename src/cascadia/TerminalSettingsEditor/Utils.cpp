@@ -232,7 +232,15 @@ namespace winrt::Microsoft::Terminal::Settings
         }
 
         control.StartBringIntoView();
-        control.Focus(FocusState::Programmatic);
+        if (!control.Focus(FocusState::Programmatic))
+        {
+            // A number box, for one, can't take the focus itself, only the text box in it can.
+            // Without this the focus stays in the search box, with its list of results open.
+            if (const auto inner = Input::FocusManager::FindFirstFocusableElement(control).try_as<Controls::Control>())
+            {
+                inner.Focus(FocusState::Programmatic);
+            }
+        }
     }
 
     // Sends the editor to one topic on the Documentation page. The window root a page is

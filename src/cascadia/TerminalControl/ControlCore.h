@@ -28,6 +28,7 @@
 namespace Microsoft::Console::Render::Atlas
 {
     class AtlasEngine;
+    struct CustomShader;
 }
 
 namespace Microsoft::Console::Render
@@ -107,6 +108,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         ::Microsoft::Console::Render::Renderer* GetRenderer() const noexcept;
         HANDLE SwapChainHandle() const;
+        // The size, in DIPs, that the terminal was last laid out at. Still true
+        // while its tab is in the background and nothing lays it out.
+        winrt::Windows::Foundation::Size PanelSize() const noexcept { return { _panelWidth, _panelHeight }; }
         void AttachToNewControl();
 
         void SizeChanged(const float width, const float height);
@@ -137,6 +141,33 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool TryMarkModeKeybinding(const WORD vkey,
                                    const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
 
+        // How far the shell of a new pane has come.
+        struct StartProgress
+        {
+            til::point cursor;
+            bool atPrompt = false; // only known with shell integration
+        };
+        StartProgress GetStartProgress() const;
+
+        // What has become of characters that were typed at a position.
+        struct Echo
+        {
+            size_t count = 0; // this many are on the screen
+            til::point end; // and the next one belongs here
+            bool secret = false;
+        };
+        void HideSecrets(bool hide);
+        til::point CursorInBuffer() const;
+        Echo FindEcho(til::point from, std::wstring_view typed) const;
+
+        std::wstring TextToReadAloud() const;
+        bool HasOutputToReadAloud() const;
+
+        bool InViMode() const;
+        std::optional<::Microsoft::Terminal::Core::Terminal::ViInfo> ViInfo() const;
+        bool TryViModeKey(const WORD vkey, const WORD scanCode, const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
+        bool ViSearch(const SearchRequest& request);
+
         void GotFocus();
         void LostFocus();
 
@@ -159,7 +190,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void Close();
         void PersistTo(HANDLE handle) const;
-        void RestoreFromPath(const wchar_t* path) const;
+        void RestoreFromPath(const wchar_t* path, bool showRestoredLine) const;
 
         void ClearQuickFix();
 
@@ -171,6 +202,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const size_t TaskbarProgress() const noexcept;
         Control::ProgramStatusInfo GetProgramStatus() const;
         void MarkProgramStatusSeen();
+
+        void WatchText(const winrt::hstring& text);
+        void StopWatchingText();
+        bool IsWatchingText() const noexcept;
+        void GoToMatch(const Control::TextMatchedEventArgs& match);
 
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
@@ -307,10 +343,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<IInspectable, Control::ShowWindowArgs> ShowWindowChanged;
         til::typed_event<IInspectable, Control::UpdateSelectionMarkersEventArgs> UpdateSelectionMarkers;
         til::typed_event<IInspectable, Control::OpenHyperlinkEventArgs> OpenHyperlink;
+        // Raised by the vi keys that search, with true for the one that goes forward.
+        til::event<winrt::delegate<bool>> ViSearchRequested;
         til::typed_event<IInspectable, Control::CompletionsChangedEventArgs> CompletionsChanged;
         til::typed_event<IInspectable, Control::SearchMissingCommandEventArgs> SearchMissingCommand;
         til::typed_event<IInspectable, Control::ShowNotificationEventArgs> ShowNotification;
         til::typed_event<IInspectable, Control::CommandFinishedEventArgs> CommandFinished;
+        til::typed_event<IInspectable, Control::TextMatchedEventArgs> TextMatched;
         til::typed_event<> ProgramStatusChanged;
         til::typed_event<> RefreshQuickFixUI;
         til::typed_event<IInspectable, Control::WindowSizeChangedEventArgs> WindowSizeChanged;
@@ -324,8 +363,28 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             std::unique_ptr<til::throttled_func<>> outputIdle;
             std::unique_ptr<til::throttled_func<bool>> focusChanged;
+            std::unique_ptr<til::throttled_func<>> findWatchedText;
             std::shared_ptr<ThrottledFunc<Control::ScrollPositionChangedArgs>> updateScrollBar;
         };
+
+        // What the user asked for in this pane, and what they asked for in settings.
+        std::vector<winrt::hstring> _watchedTexts;
+        std::vector<std::wstring> _watchedPatterns;
+        // Read on the thread of the connection.
+        std::atomic<bool> _watchesText{ false };
+        void _updateWatchedTextUnderLock();
+
+        struct ViSearchText
+        {
+            std::wstring Text;
+            bool GoForward{ true };
+            bool CaseSensitive{ false };
+            bool RegularExpression{ false };
+        };
+        ViSearchText _viSearch;
+        void _updateViModeUnderLock();
+        void _updateHiddenPatternsUnderLock();
+        bool _viFindNext(const bool otherWay, const int32_t count);
 
         void _setupDispatcherAndCallbacks();
         void _closeConnection();
@@ -334,6 +393,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _setFontSizeUnderLock(float fontSize);
         void _updateFont();
+        void _updateConnectionCellSize();
         void _raiseFontSizeChanged();
         void _refreshSizeUnderLock();
         void _updateSelectionUI();
@@ -363,6 +423,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
 #pragma region RendererCallbacks
         void _rendererWarning(const HRESULT hr, wil::zwstring_view parameter);
+        // What has been said about shaders already.
+        std::set<std::wstring> _shaderErrors;
+        std::vector<::Microsoft::Console::Render::Atlas::CustomShader> _loadShaders(const IControlAppearance& appearance);
+        void _applyShadersUnderLock(std::vector<::Microsoft::Console::Render::Atlas::CustomShader> shaders, const IControlAppearance& appearance);
         safe_void_coroutine _renderEngineSwapChainChanged(const HANDLE handle);
         void _rendererBackgroundColorChanged();
         void _rendererTabColorChanged();
@@ -413,6 +477,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FontInfo _actualFont;
         bool _builtinGlyphs = true;
         bool _colorGlyphs = true;
+        FontVariants _fontVariants;
         CSSLengthPercentage _cellWidth;
         CSSLengthPercentage _cellHeight;
         float _accumulatedFontSizeDelta = 0.f; // Preserved across reloads to prevent user zoom from being overwritten.

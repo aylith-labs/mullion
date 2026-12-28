@@ -1,0 +1,14 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.Control
+{
+    // Hides what looks like a secret in every pane of every window.
+    static runtimeclass StreamerMode
+    {
+        static Boolean On;
+
+        // Raised on the thread that changed it.
+        static event Windows.Foundation.EventHandler<Boolean> Changed;
+    }
+}

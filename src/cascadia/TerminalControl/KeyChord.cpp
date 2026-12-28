@@ -4,6 +4,8 @@
 #include "pch.h"
 #include "KeyChord.h"
 
+#include <bit>
+
 #include "KeyChord.g.cpp"
 
 using VirtualKeyModifiers = winrt::Windows::System::VirtualKeyModifiers;
@@ -52,6 +54,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // --> Taint hashes of KeyChord without _vkey.
         auto h = static_cast<uint64_t>(_modifiers) << 32;
         h |= _vkey ? _vkey : (_scanCode | 0xBABE0000);
+        if (_previous)
+        {
+            // Rotated, so that pressing the same key twice doesn't cancel out.
+            h ^= std::rotl(_previous.Hash(), 1);
+        }
 
         // I didn't like how std::hash uses the byte-wise FNV1a for integers.
         // So I built my own std::hash with murmurhash3.
@@ -85,7 +92,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Bitwise operators are used because MSVC doesn't support compiling
         // boolean operators into bitwise ones at the time of writing.
         const auto otherSelf = winrt::get_self<KeyChord>(other);
-        return _modifiers == otherSelf->_modifiers && ((_vkey | otherSelf->_vkey) ? _vkey == otherSelf->_vkey : _scanCode == otherSelf->_scanCode);
+        if (_modifiers != otherSelf->_modifiers || ((_vkey | otherSelf->_vkey) ? _vkey != otherSelf->_vkey : _scanCode != otherSelf->_scanCode))
+        {
+            return false;
+        }
+        if (!_previous || !otherSelf->_previous)
+        {
+            return !_previous && !otherSelf->_previous;
+        }
+        return _previous.Equals(otherSelf->_previous);
     }
 
     VirtualKeyModifiers KeyChord::Modifiers() const noexcept
@@ -116,5 +131,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void KeyChord::ScanCode(int32_t value) noexcept
     {
         _scanCode = value;
+    }
+
+    Control::KeyChord KeyChord::Previous() const noexcept
+    {
+        return _previous;
+    }
+
+    void KeyChord::Previous(const Control::KeyChord& value) noexcept
+    {
+        _previous = value;
     }
 }

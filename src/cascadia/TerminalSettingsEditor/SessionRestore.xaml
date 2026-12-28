@@ -131,6 +131,13 @@
                                         Value="{x:Bind ViewModel.BufferPersistIntervalSeconds, Mode=TwoWay}" />
                     </local:SettingsCard>
 
+                    <local:SettingsCard x:Name="ShowRestoredLine"
+                                        x:Uid="Globals_ShowRestoredLine"
+                                        IsEnabled="{x:Bind ViewModel.ContentEnabled, Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.ShowRestoredLine, Mode=TwoWay}"
+                                      Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    </local:SettingsCard>
+
                     <!--
                         Not greyed with the rest: a record of what saving has
                         already cost stays worth reading after you turn saving

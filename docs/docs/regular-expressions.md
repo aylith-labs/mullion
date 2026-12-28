@@ -1,8 +1,8 @@
 # Regular expressions
 
-Three places in the Terminal take a regular expression: the **profile matcher** on the
-Dropdown Menu page, the **Pattern** field on a Link Tooltip rule, and the patterns an
-integration declares for itself.
+Four places in the Terminal take a regular expression: the **profile matcher** on the
+Dropdown Menu page, the **Pattern** field on a Link Tooltip rule, **Watch for text** in a
+profile, and the patterns an integration declares for itself.
 
 All of them use the same engine — **ICU regular expressions**, the flavour Java and Perl
 programmers will recognise. It is *not* the .NET flavour, so a few .NET-only conveniences
@@ -37,6 +37,7 @@ This is the single most common surprise, and the answer is not the same everywhe
 | Where | Has to match | Case |
 |---|---|---|
 | Profile matcher | the **whole** value | sensitive |
+| **Watch for text** in a profile | **anywhere** in the output | insensitive |
 | Link Tooltip rule, kind **Link** | **anywhere** inside the link | insensitive |
 | Link Tooltip rule, kind **Text** | found **anywhere** in the output; what it finds becomes the match | sensitive |
 

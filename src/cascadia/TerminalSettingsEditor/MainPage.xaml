@@ -180,9 +180,10 @@
                         for it there; up here only when the pane is down to its icons.
                     -->
                     <!--
-                        The view filter button keeps the box company here, in the second
-                        column. With the pane open it moves too, but not beside the box: up
-                        to the pane's header row, beside the menu button (PaneFilterHost).
+                        The view filter and more buttons keep the box company here, in the
+                        second column. With the pane open they move too, but not beside the
+                        box: up to the pane's header row, beside the button that collapses
+                        the pane (PaneFilterHost).
                     -->
                     <Grid x:Name="HeaderSearchHost"
                           Grid.Column="1"
@@ -252,11 +253,14 @@
                         with rows missing must not look like a page that has none.
                         MainPage::_PlaceSearchBox moves it with the pane.
                     -->
+                    <StackPanel x:Name="NavButtons"
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="4">
                     <muxc:DropDownButton x:Name="ViewFilterButton"
-                                         x:Uid="Nav_ViewFilterButton"
-                                         Grid.Column="1"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Center">
+                                         x:Uid="Nav_ViewFilterButton">
                         <!--
                             Two icons rather than one recoloured from code: a brush looked
                             up from code is the app theme's, and this window can be in the
@@ -303,16 +307,69 @@
                             </MenuFlyout>
                         </muxc:DropDownButton.Flyout>
                     </muxc:DropDownButton>
+
+                    <!--
+                        What belongs to the Settings window as a whole and is wanted now and
+                        then: these used to be two rows at the foot of the pane. The items get
+                        their state when the menu opens (MainPage::MoreMenu_Opening), because
+                        the Appearance page can change the animations setting too.
+
+                        "Animations: always" is the third value of that setting. It is offered
+                        on the Appearance page; here it is only shown while it is the one in
+                        effect, so that the menu never shows a group with nothing selected.
+                    -->
+                    <Button x:Name="MoreButton"
+                            x:Uid="Nav_MoreButton"
+                            VerticalAlignment="Stretch">
+                        <FontIcon FontSize="14"
+                                  Glyph="&#xE712;"
+                                  RenderTransformOrigin="0.5,0.5">
+                            <FontIcon.RenderTransform>
+                                <RotateTransform Angle="90" />
+                            </FontIcon.RenderTransform>
+                        </FontIcon>
+                        <Button.Flyout>
+                            <MenuFlyout Opening="MoreMenu_Opening"
+                                        Placement="BottomEdgeAlignedRight">
+                                <ToggleMenuFlyoutItem x:Name="ShowDescriptionsItem"
+                                                      x:Uid="Nav_ShowDescriptions"
+                                                      Click="ShowDescriptionsItem_Click" />
+                                <MenuFlyoutSeparator />
+                                <muxc:RadioMenuFlyoutItem x:Name="MotionSystemItem"
+                                                          x:Uid="Nav_MotionSystem"
+                                                          Click="MotionItem_Click"
+                                                          GroupName="SettingsMotion" />
+                                <muxc:RadioMenuFlyoutItem x:Name="MotionReducedItem"
+                                                          x:Uid="Nav_MotionReduced"
+                                                          Click="MotionItem_Click"
+                                                          GroupName="SettingsMotion" />
+                                <muxc:RadioMenuFlyoutItem x:Name="MotionFullItem"
+                                                          x:Uid="Nav_MotionFull"
+                                                          Click="MotionItem_Click"
+                                                          GroupName="SettingsMotion"
+                                                          Visibility="Collapsed" />
+                                <MenuFlyoutSeparator />
+                                <!--  Its text is set in code, from the resource the pane's row had: that one is translated.  -->
+                                <MenuFlyoutItem x:Name="OpenJsonItem"
+                                                Click="OpenJsonItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE943;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    </StackPanel>
                     </Grid>
                 </Grid>
             </Grid>
         </muxc:NavigationView.Header>
 
         <!--
-            The view filter's home while the pane is open: the menu button's row, which
-            is otherwise empty to the right of the button. MUX collapses PaneHeader in
-            the compact state (NavigationView.xaml, ListSizeCompact), which is when the
-            button goes back beside the search box in the header.
+            Where the view filter and more buttons are while the pane is open: the row of
+            the button that collapses it, which is otherwise empty. MUX collapses
+            PaneHeader in the compact state (NavigationView.xaml, ListSizeCompact), which
+            is when they go back beside the search box in the header.
         -->
         <muxc:NavigationView.PaneHeader>
             <Grid x:Name="PaneFilterHost"
@@ -381,6 +438,10 @@
                                      x:Uid="Nav_Integrations"
                                      Tag="Integrations_Nav" />
 
+            <muxc:NavigationViewItem x:Name="AgentsNavItem"
+                                     x:Uid="Nav_Agents"
+                                     Tag="Agents_Nav" />
+
             <muxc:NavigationViewItemHeader x:Uid="Nav_GroupAppearance"
                                            Margin="0,12,0,0" />
 
@@ -439,27 +500,6 @@
                                      x:Uid="Nav_Documentation"
                                      Tag="Documentation_Nav" />
         </muxc:NavigationView.MenuItems>
-
-        <muxc:NavigationView.FooterMenuItems>
-            <!--
-                Not a page, so it never selects and ItemInvoked declines to navigate
-                for it (MainPage.cpp::SettingsNav_ItemInvoked). The switch inside is
-                the only thing that toggles it, so that clicking the row and clicking
-                the switch cannot both fire and cancel each other out.
-            -->
-            <muxc:NavigationViewItem x:Name="ShowDescriptionsNavItem"
-                                     SelectsOnInvoked="False"
-                                     Tag="ShowDescriptions_Nav">
-                <ToggleSwitch x:Name="ShowDescriptionsSwitch"
-                              x:Uid="Nav_ShowDescriptions"
-                              Toggled="ShowDescriptionsSwitch_Toggled" />
-            </muxc:NavigationViewItem>
-
-            <muxc:NavigationViewItem x:Name="OpenJsonNavItem"
-                                     x:Uid="Nav_OpenJSON"
-                                     SelectsOnInvoked="False"
-                                     Tag="OpenJson_Nav" />
-        </muxc:NavigationView.FooterMenuItems>
 
         <Grid>
             <Grid.RowDefinitions>

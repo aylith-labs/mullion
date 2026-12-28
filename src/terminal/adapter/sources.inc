@@ -35,6 +35,8 @@ SOURCES= \
     ..\InteractDispatch.cpp \
     ..\MacroBuffer.cpp \
     ..\PageManager.cpp \
+    ..\ImageDecoder.cpp \
+    ..\ITermImages.cpp \
     ..\KittyGraphics.cpp \
     ..\SixelParser.cpp \
     ..\adaptDispatchGraphics.cpp \

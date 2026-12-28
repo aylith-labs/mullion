@@ -599,7 +599,7 @@
     <comment>A command to change how transparent the background of the window is</comment>
   </data>
   <data name="RestoreLastClosedCommandKey" xml:space="preserve">
-    <value>Restore the last closed pane or tab</value>
+    <value>Restore the last closed pane, tab or window</value>
   </data>
   <data name="SelectAllCommandKey" xml:space="preserve">
     <value>Select all text</value>
@@ -778,6 +778,82 @@
     <value>Focus next tab with a bell</value>
     <comment>A command that selects the next tab, in tab order, whose bell indicator is showing.</comment>
   </data>
+  <data name="GroupTabCommandKey" xml:space="preserve">
+    <value>Add tab to group "{0}"</value>
+    <comment>{0} is the name of a group of tabs, chosen by the user.</comment>
+  </data>
+  <data name="GroupTabNewCommandKey" xml:space="preserve">
+    <value>Add tab to a new group...</value>
+    <comment>Name of an action. It makes a group of tabs and asks for its name.</comment>
+  </data>
+  <data name="UngroupTabCommandKey" xml:space="preserve">
+    <value>Remove tab from its group</value>
+    <comment>Name of an action.</comment>
+  </data>
+  <data name="ToggleTabGroupCommandKey" xml:space="preserve">
+    <value>Collapse or expand tab group</value>
+    <comment>Name of an action. A collapsed group shows only its name.</comment>
+  </data>
+  <data name="WatchSelectedTextCommandKey" xml:space="preserve">
+    <value>Watch for the selected text</value>
+    <comment>Name of an action. The user is told when the text appears in the pane again.</comment>
+  </data>
+  <data name="WatchTextCommandKey" xml:space="preserve">
+    <value>Watch for "{0}"</value>
+    <comment>{0} is text the user is told about when it appears in the pane.</comment>
+  </data>
+  <data name="ToggleStreamerModeCommandKey" xml:space="preserve">
+    <value>Turn streamer mode on or off</value>
+    <comment>Name of an action. Streamer mode hides passwords and keys, for sharing the screen.</comment>
+  </data>
+  <data name="ReadAloudCommandKey" xml:space="preserve">
+    <value>Read aloud, or stop reading</value>
+    <comment>Name of an action. A voice reads the selected text, or what the last command printed.</comment>
+  </data>
+  <data name="PopOutPaneCommandKey" xml:space="preserve">
+    <value>Pop out the pane, or put it back</value>
+    <comment>Name of an action. It moves a pane to a small window that stays on top of all others, or from there back to where it was.</comment>
+  </data>
+  <data name="StopWatchingTextCommandKey" xml:space="preserve">
+    <value>Stop watching for text</value>
+    <comment>Name of an action. It ends what "Watch for the selected text" started.</comment>
+  </data>
+  <data name="FocusTabGroupCommandKey" xml:space="preserve">
+    <value>Go to tab group "{0}"</value>
+    <comment>{0} is the name of a group of tabs, chosen by the user.</comment>
+  </data>
+  <data name="FocusTabGroupIndexCommandKey" xml:space="preserve">
+    <value>Go to tab group {0}</value>
+    <comment>{0} is the position of a group of tabs in the tab row, starting at 1.</comment>
+  </data>
+  <data name="FocusNextTabGroupCommandKey" xml:space="preserve">
+    <value>Go to the next tab group</value>
+    <comment>Name of an action.</comment>
+  </data>
+  <data name="MoveTabGroup" xml:space="preserve">
+    <value>Move tab group</value>
+    <comment>Name of an action. It moves a group of tabs along the row or to another window.</comment>
+  </data>
+  <data name="MoveTabGroupCommandKey" xml:space="preserve">
+    <value>Move tab group {0}</value>
+    <comment>{0} will be replaced with one of "MoveTabDirectionForward" or "MoveTabDirectionBackward".</comment>
+  </data>
+  <data name="MoveTabGroupToNewWindowCommandKey" xml:space="preserve">
+    <value>Move tab group to a new window</value>
+    <comment>Name of an action.</comment>
+  </data>
+  <data name="MoveTabGroupToWindowCommandKey" xml:space="preserve">
+    <value>Move tab group to window "{0}"</value>
+    <comment>{0} is the name of a window, chosen by the user.</comment>
+  </data>
+  <data name="CloseTabGroupCommandKey" xml:space="preserve">
+    <value>Close tab group</value>
+    <comment>Name of an action. It closes every tab in the group.</comment>
+  </data>
+  <data name="ToggleTabPinnedCommandKey" xml:space="preserve">
+    <value>Pin or unpin tab</value>
+    <comment>Name of an action. Pinned tabs come first in the row.</comment>
+  </data>
   <data name="EqualizePanesCommandKey" xml:space="preserve">
     <value>Resize all panes equally</value>
     <comment>A command that resizes every pane in the current tab so they share the space equally.</comment>
@@ -930,6 +1006,14 @@
   </data>
   <data name="RowsToScrollActionArgumentLocalized" xml:space="preserve">
     <value>Rows to scroll</value>
+  </data>
+  <data name="TextActionArgumentLocalized" xml:space="preserve">
+    <value>Text</value>
+    <comment>Argument of an action. The text to be told about when it appears.</comment>
+  </data>
+  <data name="CollapsedActionArgumentLocalized" xml:space="preserve">
+    <value>Collapsed</value>
+    <comment>Argument of an action. Whether a group of tabs shows only its name.</comment>
   </data>
   <data name="ColorActionArgumentLocalized" xml:space="preserve">
     <value>Color</value>

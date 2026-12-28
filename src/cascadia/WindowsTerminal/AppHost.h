@@ -129,6 +129,7 @@ private:
                                  const winrt::Windows::UI::Xaml::Data::PropertyChangedEventArgs& args);
 
     void _initialResizeAndRepositionWindow(HWND hwnd, til::rect proposedRect, winrt::Microsoft::Terminal::Settings::Model::LaunchMode& launchMode);
+    static void _avoidPoppedOutWindows(const WindowEmperor& windows, RECT& rect, const RECT& workArea);
     bool _applyRememberedGeometry(HWND hwnd, winrt::Microsoft::Terminal::Settings::Model::LaunchMode& launchMode);
 
     void _resizeWindow(HWND hwnd, til::size newSize);

@@ -36,14 +36,19 @@ Author(s):
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, DisabledProfileSources, "disabledProfileSources", nullptr) \
     X(bool, AllowHeadless, "compatibility.allowHeadless", false)                                                                   \
     X(bool, ControlPipeEnabled, "controlPipe", true)                                                                               \
+    X(bool, MullionLinks, "mullionLinks", false)                                                                                   \
     X(bool, EnableColorSelection, "experimental.enableColorSelection", false)                                                      \
     X(int32_t, CiPollIntervalMinutes, "ciPollIntervalMinutes", 15)                                                                 \
+    X(Model::AgentIconStyle, AgentIcons, "agentIcons", Model::AgentIconStyle::Color)                                               \
+    X(Model::WorkingIndicatorStyle, WorkingIndicator, "workingIndicator", Model::WorkingIndicatorStyle::Animated)                  \
+    X(Model::WorkingAnimation, WorkingAnimation, "workingAnimation", Model::WorkingAnimation::Ring)                                \
     X(bool, ResumeAgents, "resumeAgents", true)                                                                                    \
     X(bool, ResumeMultiplexers, "resumeMultiplexers", true)                                                                        \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ResumeExtraPrograms, "resumeExtraPrograms", nullptr)       \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ResumeExcludedPrograms, "resumeExcludedPrograms", nullptr) \
     X(bool, PersistBufferPeriodically, "persistBufferPeriodically", true)                                                          \
     X(int32_t, BufferPersistIntervalSeconds, "bufferPersistIntervalSeconds", 300)                                                  \
+    X(bool, ShowRestoredLine, "showRestoredLine", true)                                                                            \
     X(Model::ResumeSessionNotification, ResumeSessionNotification, "resumeSessionNotification", Model::ResumeSessionNotification::Toast) \
     X(IntegrationSettingsMap, Integrations, "integrations", MakeIntegrationSettingsMap())                                          \
     X(bool, AylithImprint, "aylith.imprint", false)                                                                                \
@@ -59,6 +64,8 @@ Author(s):
     X(hstring, WordDelimiters, "wordDelimiters", DEFAULT_WORD_DELIMITERS)                                                                                                                             \
     X(bool, CopyOnSelect, "copyOnSelect", false)                                                                                                                                                      \
     X(bool, FocusFollowMouse, "focusFollowMouse", false)                                                                                                                                              \
+    X(bool, ViMode, "viMode", false)                                                                                                                                                                  \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ViModeKeys, "viModeKeys", nullptr)                                                                                            \
     X(bool, ScrollToZoom, "experimental.scrollToZoom", false)                                                                                                                                         \
     X(bool, ImageClickToEnlarge, "image.clickToEnlarge", true)                                                                                                                                        \
     X(bool, ImageContextMenu, "image.contextMenu", true)                                                                                                                                              \
@@ -100,6 +107,7 @@ Author(s):
     X(bool, DetectURLs, "experimental.detectURLs", true)                                                                                                                                              \
     X(bool, AlwaysShowTabs, "alwaysShowTabs", true)                                                                                                                                                   \
     X(Model::NewTabPosition, NewTabPosition, "newTabPosition", Model::NewTabPosition::AfterLastTab)                                                                                                   \
+    X(Model::NewTabGroup, NewTabGroup, "newTabGroup", Model::NewTabGroup::None)                                                                                                                       \
     X(bool, ShowTitleInTitlebar, "showTerminalTitleInTitlebar", true)                                                                                                                                 \
     X(Model::ConfirmOnClose, ConfirmOnClose, "warning.confirmOnClose", Model::ConfirmOnClose::Automatic)                                                                                              \
     X(int32_t, ConfirmOnCloseTabThreshold, "warning.confirmOnCloseTabThreshold", 3)                                                                                                                   \
@@ -109,8 +117,20 @@ Author(s):
     X(Model::NewTabButtonPosition, NewTabButtonPosition, "newTabButtonPosition", Model::NewTabButtonPosition::Bottom)                                                                                 \
     X(Model::SettingsUIHost, SettingsUIHost, "settingsUIHost", Model::SettingsUIHost::Tab)                                                                                                            \
     X(uint32_t, PaneResizeStep, "paneResizeStep", 5)                                                                                                                                                  \
+    X(int32_t, KeySequenceTimeout, "keySequenceTimeout", 3000)                                                                                                                                        \
     X(bool, CloseWindowOnLastTab, "closeWindowOnLastTab", true)                                                                                                                                       \
     X(bool, ShowTabIndex, "showTabIndex", false)                                                                                                                                                      \
+    X(bool, PinnedTabsShowIconOnly, "pinnedTabsShowIconOnly", true)                                                                                                                                   \
+    X(uint32_t, InactivePaneDim, "inactivePaneDim", 0)                                                                                                                                                \
+    X(hstring, InactivePaneDimColor, "inactivePaneDimColor", L"")                                                                                                                                     \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, StreamerModeHide, "streamerModeHide", nullptr)                                                                                \
+    X(bool, StreamerModeShowKeys, "streamerModeShowKeys", false)                                                                                                                                      \
+    X(hstring, ReadAloudVoice, "readAloudVoice", L"")                                                                                                                                                 \
+    X(double, ReadAloudSpeed, "readAloudSpeed", 1.0)                                                                                                                                                  \
+    X(bool, ShowPaneStarting, "showPaneStarting", false)                                                                                                                                              \
+    X(bool, TabPicture, "tabPicture", true)                                                                                                                                                           \
+    X(int32_t, TabPictureDelay, "tabPictureDelay", 400)                                                                                                                                               \
+    X(int32_t, TabPictureWidth, "tabPictureWidth", 500)                                                                                                                                               \
     X(Model::IconStyle, TabIconStyle, "tabIconStyle", Model::IconStyle::Default)                                                                                                                      \
     X(Model::TabCloseButtonVisibility, TabCloseButton, "tabCloseButton", Model::TabCloseButtonVisibility::Always)                                                                                     \
     X(Model::WindowDock, DockWindow, "dockWindow", Model::WindowDock::Off)                                                                                                                            \
@@ -172,6 +192,7 @@ Author(s):
     X(bool, RightClickContextMenu, "rightClickContextMenu", false)                                                                                             \
     X(Windows::Foundation::Collections::IVector<IMediaResource>, BellSound, "bellSound", nullptr)                                                              \
     X(bool, Elevate, "elevate", false)                                                                                                                         \
+    X(bool, ShellIntegration, "shellIntegration", true)                                                                                                        \
     X(bool, AutoMarkPrompts, "autoMarkPrompts", true)                                                                                                          \
     X(bool, ShowMarks, "showMarksOnScrollbar", false)                                                                                                          \
     X(bool, RepositionCursorWithMouse, "experimental.repositionCursorWithMouse", false)                                                                        \
@@ -187,6 +208,8 @@ Author(s):
     X(CommandFinishNotification, NotifyOnCommandFinish, "notifyOnCommandFinish", CommandFinishNotification::Never)                                             \
     X(int32_t, NotifyOnCommandFinishAfter, "notifyOnCommandFinishAfter", 10)                                                                                   \
     X(CommandFinishAction, NotifyOnCommandFinishAction, "notifyOnCommandFinishAction", CommandFinishAction::All)                                               \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, WatchFor, "watchFor", nullptr)                                                         \
+    X(CommandFinishAction, WatchForAction, "watchForAction", CommandFinishAction::All)                                                                         \
     X(bool, AllowKeypadMode, "compatibility.allowDECNKM", false)                                                                                               \
     X(hstring, DragDropDelimiter, "dragDropDelimiter", L" ")                                                                                                   \
     X(Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle, "pathTranslationStyle", Microsoft::Terminal::Control::PathTranslationStyle::None)
@@ -208,6 +231,13 @@ Author(s):
     X(IFontFeatureMap, FontFeatures, "features")                                       \
     X(bool, EnableBuiltinGlyphs, "builtinGlyphs", true)                                \
     X(bool, EnableColorGlyphs, "colorGlyphs", true)                                    \
+    X(hstring, BoldFontFace, "boldFace")                                               \
+    X(int32_t, BoldFontWeight, "boldWeight", 0)                                        \
+    X(hstring, ItalicFontFace, "italicFace")                                           \
+    X(int32_t, ItalicFontWeight, "italicWeight", 0)                                    \
+    X(hstring, BoldItalicFontFace, "boldItalicFace")                                   \
+    X(int32_t, BoldItalicFontWeight, "boldItalicWeight", 0)                            \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, FontRanges, "ranges", nullptr) \
     X(winrt::hstring, CellWidth, "cellWidth")                                          \
     X(winrt::hstring, CellHeight, "cellHeight")
 
@@ -216,8 +246,12 @@ Author(s):
     X(uint32_t, CursorHeight, "cursorHeight", DEFAULT_CURSOR_HEIGHT)                                                                                               \
     X(float, BackgroundImageOpacity, "backgroundImageOpacity", 1.0f)                                                                                               \
     X(winrt::Windows::UI::Xaml::Media::Stretch, BackgroundImageStretchMode, "backgroundImageStretchMode", winrt::Windows::UI::Xaml::Media::Stretch::UniformToFill) \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, BackgroundGradient, "backgroundGradient", nullptr)                                         \
+    X(winrt::Microsoft::Terminal::Control::GradientMotion, BackgroundGradientMotion, "backgroundGradientMotion", winrt::Microsoft::Terminal::Control::GradientMotion::None)\
     X(bool, RetroTerminalEffect, "experimental.retroTerminalEffect", false)                                                                                        \
     X(IMediaResource, PixelShaderPath, "experimental.pixelShaderPath", implementation::MediaResource::Empty())                                                     \
+    X(winrt::Windows::Foundation::Collections::IVector<IMediaResource>, Shaders, "shaders", nullptr)                                                               \
+    X(winrt::Microsoft::Terminal::Control::ShaderAnimation, ShaderAnimation, "shaderAnimation", winrt::Microsoft::Terminal::Control::ShaderAnimation::Focused)     \
     X(IMediaResource, PixelShaderImagePath, "experimental.pixelShaderImagePath", implementation::MediaResource::Empty())                                           \
     X(ConvergedAlignment, BackgroundImageAlignment, "backgroundImageAlignment", ConvergedAlignment::Horizontal_Center | ConvergedAlignment::Vertical_Center)       \
     X(IMediaResource, BackgroundImagePath, "backgroundImage", implementation::MediaResource::Empty())                                                              \

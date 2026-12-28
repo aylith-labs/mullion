@@ -31,6 +31,23 @@ namespace Microsoft.Terminal.Settings.Editor
         String AutomationName { get; };
     }
 
+    runtimeclass ShaderEntry
+    {
+        String Name { get; };
+        // The folder, or that the file isn't there.
+        String Details { get; };
+        Windows.UI.Text.TextDecorations Decorations { get; };
+    }
+
+    runtimeclass GradientColor : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        Windows.UI.Color Color;
+        // In percent. See Gradient.h
+        Double X;
+        Double Y;
+        Double Size;
+    }
+
     runtimeclass AppearanceViewModel : Windows.UI.Xaml.Data.INotifyPropertyChanged, IInheritableViewModel
     {
         Boolean IsDefault;
@@ -83,6 +100,17 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.UI.Text.FontWeight, FontWeight);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Boolean, EnableBuiltinGlyphs);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Boolean, EnableColorGlyphs);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(String, BoldFontFace);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Int32, BoldFontWeight);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(String, ItalicFontFace);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Int32, ItalicFontWeight);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(String, BoldItalicFontFace);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Int32, BoldItalicFontWeight);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.Foundation.Collections.IVector<String>, FontRanges);
+        // One line for each font. See FontRanges.h
+        String FontRangesText;
+        // Empty when all of them can be read
+        String FontRangesError { get; };
 
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(String, DarkColorSchemeName);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(String, LightColorSchemeName);
@@ -93,6 +121,15 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Single, BackgroundImageOpacity);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.UI.Xaml.Media.Stretch, BackgroundImageStretchMode);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Settings.Model.ConvergedAlignment, BackgroundImageAlignment);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.Foundation.Collections.IVector<String>, BackgroundGradient);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Control.GradientMotion, BackgroundGradientMotion);
+        IObservableVector<GradientColor> GradientColors { get; };
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.Foundation.Collections.IVector<Microsoft.Terminal.Settings.Model.IMediaResource>, Shaders);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Control.ShaderAnimation, ShaderAnimation);
+        IObservableVector<ShaderEntry> ShaderList { get; };
+        Boolean HasShaderList { get; };
+        Boolean HasGradientColors { get; };
+        Boolean CanAddGradientColor { get; };
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Settings.Model.IntenseStyle, IntenseTextStyle);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Core.AdjustTextMode, AdjustIndistinguishableColors);
 
@@ -123,9 +160,24 @@ namespace Microsoft.Terminal.Settings.Editor
         IInspectable CurrentBackgroundImageStretchMode;
         IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> BackgroundImageStretchModeList { get; };
 
+        IInspectable CurrentShaderAnimation;
+        IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> ShaderAnimationList { get; };
+
+        IInspectable CurrentGradientMotion;
+        IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> GradientMotionList { get; };
+
         IInspectable CurrentFontWeight;
         Boolean IsCustomFontWeight { get; };
         IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> FontWeightList { get; };
+
+        IObservableVector<IInspectable> StyleFontList { get; };
+        IObservableVector<IInspectable> StyleFontWeightList { get; };
+        Int32 CurrentBoldFont;
+        Int32 CurrentBoldFontWeight;
+        Int32 CurrentItalicFont;
+        Int32 CurrentItalicFontWeight;
+        Int32 CurrentBoldItalicFont;
+        Int32 CurrentBoldItalicFontWeight;
 
         IInspectable CurrentIntenseTextStyle;
         IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> IntenseTextStyleList { get; };

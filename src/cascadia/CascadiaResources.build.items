@@ -59,6 +59,13 @@
       <DeploymentContent>true</DeploymentContent>
       <Link>Skills\mullion\%(RecursiveDir)%(FileName)%(Extension)</Link>
     </Content>
+    <!-- What a shell runs to tell the terminal about its prompts and commands. The
+         connection looks for ShellIntegration beside the binaries, and starts the
+         shell without it when it isn't there; build.yml checks that it is. -->
+    <Content Include="$(OpenConsoleDir)src\cascadia\ShellIntegration\**\*">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>ShellIntegration\%(RecursiveDir)%(FileName)%(Extension)</Link>
+    </Content>
     <!-- WebView2's loader, beside the binaries, for the link card's HTML host and its
          Details page (HyperlinkHtmlHost). It is loaded by name at runtime (nothing
          links it), so a package without it still runs, it just never offers Details.

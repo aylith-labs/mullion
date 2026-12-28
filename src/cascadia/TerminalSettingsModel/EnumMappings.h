@@ -28,6 +28,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // Global Settings
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Windows::UI::Xaml::ElementTheme> ElementTheme();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, NewTabPosition> NewTabPosition();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::Terminal::Settings::Model::NewTabGroup> NewTabGroup();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode> TabViewWidthMode();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::Terminal::Control::DefaultInputScope> DefaultInputScope();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, FirstWindowPreference> FirstWindowPreference();
@@ -53,6 +54,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, NewTabButtonPosition> NewTabButtonPosition();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, SettingsUIHost> SettingsUIHost();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, MotionPreference> MotionPreference();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, AgentIconStyle> AgentIconStyle();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, WorkingIndicatorStyle> WorkingIndicatorStyle();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, WorkingAnimation> WorkingAnimation();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, IconStyle> IconStyle();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, TabCloseButtonVisibility> TabCloseButtonVisibility();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, WindowDock> WindowDock();
@@ -62,6 +66,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, CommandFinishNotification> CommandFinishNotification();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, Microsoft::Terminal::Control::ScrollbarState> ScrollbarState();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Windows::UI::Xaml::Media::Stretch> BackgroundImageStretchMode();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::Terminal::Control::GradientMotion> GradientMotion();
+        static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::Terminal::Control::ShaderAnimation> ShaderAnimation();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::Terminal::Control::TextAntialiasingMode> TextAntialiasingMode();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::Microsoft::Terminal::Core::CursorStyle> CursorStyle();
         static winrt::Windows::Foundation::Collections::IMap<winrt::hstring, uint16_t> FontWeight();

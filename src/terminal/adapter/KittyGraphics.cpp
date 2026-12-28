@@ -4,12 +4,12 @@
 #include "precomp.h"
 
 #include "KittyGraphics.hpp"
+#include "ImageDecoder.hpp"
 #include "SixelParser.hpp"
 #include "adaptDispatch.hpp"
 #include "../parser/ascii.hpp"
 
 #include <unordered_set>
-#include <wincodec.h>
 #define ZLIB_CONST
 #include <zlib.h>
 
@@ -18,35 +18,10 @@ using namespace Microsoft::Console::VirtualTerminal;
 
 namespace
 {
-    constexpr size_t MaxDataSize = GraphicsStore::Quota;
-    constexpr int64_t MaxImageDimension = 10000;
+    constexpr size_t MaxDataSize = ImageDecoder::MaxDataSize;
+    constexpr int64_t MaxImageDimension = ImageDecoder::MaxDimension;
     constexpr int64_t MaxCells = 1000;
     constexpr std::wstring_view TempFileMarker = L"tty-graphics-protocol";
-
-    int base64Value(const wchar_t ch) noexcept
-    {
-        if (ch >= L'A' && ch <= L'Z')
-        {
-            return ch - L'A';
-        }
-        if (ch >= L'a' && ch <= L'z')
-        {
-            return ch - L'a' + 26;
-        }
-        if (ch >= L'0' && ch <= L'9')
-        {
-            return ch - L'0' + 52;
-        }
-        if (ch == L'+')
-        {
-            return 62;
-        }
-        if (ch == L'/')
-        {
-            return 63;
-        }
-        return -1;
-    }
 
     std::wstring finalPathOf(const HANDLE handle)
     {
@@ -299,82 +274,6 @@ namespace
         }
     }
 
-    bool decodePng(const std::span<const uint8_t> data, til::size& size, std::vector<uint32_t>& pixels)
-    {
-        // WIC requires COM. If the thread is already initialized in a different
-        // apartment, that's fine too, since the factory is free threaded.
-        const auto hrInit = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        auto uninitialize = wil::scope_exit([&]() noexcept {
-            if (SUCCEEDED(hrInit))
-            {
-                CoUninitialize();
-            }
-        });
-
-        const auto factory = wil::CoCreateInstanceNoThrow<IWICImagingFactory>(CLSID_WICImagingFactory);
-        if (!factory)
-        {
-            return false;
-        }
-        wil::com_ptr<IWICStream> stream;
-        if (FAILED(factory->CreateStream(stream.addressof())) ||
-            FAILED(stream->InitializeFromMemory(const_cast<BYTE*>(data.data()), gsl::narrow_cast<DWORD>(data.size()))))
-        {
-            return false;
-        }
-        wil::com_ptr<IWICBitmapDecoder> decoder;
-        if (FAILED(factory->CreateDecoder(GUID_ContainerFormatPng, nullptr, decoder.addressof())) ||
-            FAILED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand)))
-        {
-            return false;
-        }
-        wil::com_ptr<IWICBitmapFrameDecode> frame;
-        UINT width = 0;
-        UINT height = 0;
-        if (FAILED(decoder->GetFrame(0, frame.addressof())) || FAILED(frame->GetSize(&width, &height)))
-        {
-            return false;
-        }
-        if (width == 0 || height == 0 || width > MaxImageDimension || height > MaxImageDimension)
-        {
-            return false;
-        }
-        wil::com_ptr<IWICFormatConverter> converter;
-        if (FAILED(factory->CreateFormatConverter(converter.addressof())) ||
-            FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
-        {
-            return false;
-        }
-        pixels.resize(static_cast<size_t>(width) * height);
-        if (FAILED(converter->CopyPixels(nullptr, width * 4, gsl::narrow_cast<UINT>(pixels.size() * 4), reinterpret_cast<BYTE*>(pixels.data()))))
-        {
-            return false;
-        }
-        size = { gsl::narrow_cast<til::CoordType>(width), gsl::narrow_cast<til::CoordType>(height) };
-        return true;
-    }
-
-    // Reads the dimensions from the header chunk, which must come first in a PNG.
-    bool readPngSize(const std::span<const uint8_t> data, til::size& size) noexcept
-    {
-        static constexpr uint8_t header[]{ 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R' };
-        if (data.size() < 24 || memcmp(data.data(), &header[0], sizeof(header)) != 0)
-        {
-            return false;
-        }
-        const auto readU32 = [&](const size_t offset) {
-            return (uint32_t{ til::at(data, offset) } << 24) | (uint32_t{ til::at(data, offset + 1) } << 16) | (uint32_t{ til::at(data, offset + 2) } << 8) | til::at(data, offset + 3);
-        };
-        const auto width = readU32(16);
-        const auto height = readU32(20);
-        if (width == 0 || height == 0 || width > MaxImageDimension || height > MaxImageDimension)
-        {
-            return false;
-        }
-        size = { gsl::narrow_cast<til::CoordType>(width), gsl::narrow_cast<til::CoordType>(height) };
-        return true;
-    }
-
     uint32_t premultiply(const uint32_t r, const uint32_t g, const uint32_t b, const uint32_t a) noexcept
     {
         const auto pr = (r * a + 127) / 255;
@@ -574,7 +473,7 @@ bool KittyGraphics::_commitValue() noexcept
 
 void KittyGraphics::_decodeBase64(const wchar_t ch)
 {
-    const auto value = base64Value(ch);
+    const auto value = ImageDecoder::Base64Value(ch);
     if (value < 0 || _payloadTooLarge)
     {
         return;
@@ -742,14 +641,7 @@ void KittyGraphics::_transmit(const Control& control, std::vector<uint8_t> data)
         }
     }
 
-    // Images without an id are stored as well, so that they count towards the
-    // quota. Images evicted by the quota are removed from the screen too.
-    const auto evicted = store.Add(image);
-    if (!evicted.empty())
-    {
-        _erase(buffer, [&](const GraphicsRowRef& ref) { return std::ranges::any_of(evicted, [&](const auto& e) noexcept { return e == ref.placement->image; }); }, false);
-        buffer.TriggerRedrawAll();
-    }
+    _addToStore(image);
 
     if (action == L'T')
     {
@@ -1115,7 +1007,7 @@ std::shared_ptr<GraphicsImage> KittyGraphics::_load(const Control& control, std:
     }
     else if (format == 100)
     {
-        if (dimensionsOnly ? !readPngSize(bytes, image->size) : !decodePng(bytes, image->size, image->pixels))
+        if (!ImageDecoder::Decode(bytes, ImageDecoder::Formats::Png, dimensionsOnly, *image))
         {
             error = { L"EBADPNG", L"Failed to decode PNG data" };
             return nullptr;
@@ -1133,9 +1025,7 @@ std::shared_ptr<GraphicsImage> KittyGraphics::_load(const Control& control, std:
 
 bool KittyGraphics::_place(const Control& control, const std::shared_ptr<const GraphicsImage>& image, Error& error)
 {
-    auto page = _dispatcher._pages.ActivePage();
-    auto& buffer = page.Buffer();
-    auto& cursor = page.Cursor();
+    auto& buffer = _dispatcher._pages.ActivePage().Buffer();
     const auto cell = _cellSize();
     const auto imageWidth = image->size.width;
     const auto imageHeight = image->size.height;
@@ -1194,9 +1084,50 @@ bool KittyGraphics::_place(const Control& control, const std::shared_ptr<const G
         _erase(buffer, [=](const GraphicsRowRef& ref) noexcept { return ref.placement->image->id == id && ref.placement->placementId == placementId; }, false);
     }
 
+    _show(placement, cursorRows, control.GetUnsigned('C') != 1, false);
+    return true;
+}
+
+// Method Description:
+// - Shows an image that has no id, for another protocol.
+// Arguments:
+// - placement: all but the column, which is where the cursor is
+// - moveCursor: whether the cursor goes to the cell after the image, in its last row
+void KittyGraphics::Show(const std::shared_ptr<GraphicsPlacement>& placement, const bool moveCursor)
+{
+    if (placement->image->ByteSize() <= GraphicsStore::Quota)
+    {
+        _addToStore(placement->image);
+        _show(placement, placement->rows, moveCursor, true);
+    }
+}
+
+void KittyGraphics::_addToStore(const std::shared_ptr<const GraphicsImage>& image)
+{
+    // Images without an id are stored as well, so that they count towards the
+    // quota. Images evicted by the quota are removed from the screen too.
+    const auto evicted = _store().Add(image);
+    if (!evicted.empty())
+    {
+        auto& buffer = _dispatcher._pages.ActivePage().Buffer();
+        _erase(buffer, [&](const GraphicsRowRef& ref) { return std::ranges::any_of(evicted, [&](const auto& e) noexcept { return e == ref.placement->image; }); }, false);
+        buffer.TriggerRedrawAll();
+    }
+}
+
+// Method Description:
+// - Attaches a placement to the rows from the cursor on, and moves the cursor.
+// Arguments:
+// - cursorRows: how many rows the cursor moves by, counting the one it is in
+// - wrapLater: what happens after an image that reaches the right edge. If true,
+//   the cursor waits there, as it does after text. Otherwise it goes to the next row.
+void KittyGraphics::_show(const std::shared_ptr<GraphicsPlacement>& placement, const til::CoordType cursorRows, const bool moveCursor, const bool wrapLater)
+{
+    auto page = _dispatcher._pages.ActivePage();
+    auto& buffer = page.Buffer();
+    auto& cursor = page.Cursor();
     const auto origin = cursor.GetPosition();
     placement->column = origin.x;
-    const auto moveCursor = control.GetUnsigned('C') != 1;
     const auto [topMargin, bottomMargin] = _dispatcher._GetVerticalMargins(page, true);
     const auto inMargins = origin.y >= topMargin && origin.y <= bottomMargin;
     const auto fullPageMargins = topMargin == page.Top();
@@ -1243,6 +1174,12 @@ bool KittyGraphics::_place(const Control& control, const std::shared_ptr<const G
     {
         const auto x = origin.x + placement->columns;
         const auto y = std::clamp(anchorY + cursorRows - 1, page.Top(), page.Bottom() - 1);
+        if (x >= page.Width() && wrapLater)
+        {
+            cursor.SetPosition({ page.Width() - 1, y });
+            cursor.DelayEOLWrap();
+            return;
+        }
         if (x >= page.Width())
         {
             cursor.SetPosition({ page.Width() - 1, y });
@@ -1257,7 +1194,6 @@ bool KittyGraphics::_place(const Control& control, const std::shared_ptr<const G
         }
         cursor.ResetDelayEOLWrap();
     }
-    return true;
 }
 
 void KittyGraphics::_placeVirtual(const Control& control, const GraphicsImage& image)
@@ -1360,7 +1296,7 @@ GraphicsStore& KittyGraphics::_store() const
 
 til::size KittyGraphics::_cellSize() const noexcept
 {
-    return SixelParser::CellSizeForLevel();
+    return _dispatcher._api.GetCellSize();
 }
 
 void KittyGraphics::_respond(const Control& control, const uint32_t id, const Error* error, const std::wstring_view extraKeys) const

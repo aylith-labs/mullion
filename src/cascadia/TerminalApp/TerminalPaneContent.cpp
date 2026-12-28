@@ -21,6 +21,22 @@ using namespace winrt::Microsoft::Terminal::TerminalConnection;
 
 namespace winrt::TerminalApp::implementation
 {
+    // The part of a control's settings that a newTab or splitPane action can carry.
+    static NewTerminalArgs _argsFromSettings(const winrt::Microsoft::Terminal::Control::IControlSettings& settings)
+    {
+        NewTerminalArgs args{};
+        args.StartingDirectory(settings.StartingDirectory());
+        args.TabTitle(settings.StartingTitle());
+        args.Commandline(settings.Commandline());
+        args.SuppressApplicationTitle(settings.SuppressApplicationTitle());
+        // StartingTabColor is prioritized over other colors
+        if (const auto color{ settings.StartingTabColor() ? settings.StartingTabColor() : settings.TabColor() })
+        {
+            args.TabColor(winrt::Windows::Foundation::IReference<winrt::Windows::UI::Color>{ static_cast<winrt::Windows::UI::Color>(til::color{ color.Value() }) });
+        }
+        return args;
+    }
+
     TerminalPaneContent::TerminalPaneContent(const winrt::Microsoft::Terminal::Settings::Model::Profile& profile,
                                              const std::shared_ptr<TerminalSettingsCache>& cache,
                                              const winrt::Microsoft::Terminal::Control::TermControl& control) :
@@ -29,6 +45,43 @@ namespace winrt::TerminalApp::implementation
         _profile{ profile }
     {
         _setupControlEvents();
+        RememberLaunch(_argsFromSettings(_control.Settings()));
+    }
+
+    // Method Description:
+    // - Remembers what this pane was opened with that its profile doesn't say:
+    //   the "cmd /k build" of a `wt cmd /k build`, its -d and its --title.
+    // - A settings reload hands the control the plain settings of the profile
+    //   (UpdateSettings), and the light/dark switch is a reload as well. Reading
+    //   these back from the control after that saved the pane as a bare tab of the
+    //   profile, and that is what came back at the next launch.
+    // - What the profile does say is left out, so that a pane still follows an
+    //   edit of its profile.
+    void TerminalPaneContent::RememberLaunch(const NewTerminalArgs& args)
+    {
+        NewTerminalArgs launch{};
+        const auto profileSettings{ _cache->TryLookup(_profile) };
+        const auto ofProfile{ profileSettings ? _argsFromSettings(profileSettings->DefaultSettings()) : NewTerminalArgs{} };
+
+        if (args.Commandline() != ofProfile.Commandline())
+        {
+            launch.Commandline(args.Commandline());
+        }
+        if (args.StartingDirectory() != ofProfile.StartingDirectory())
+        {
+            launch.StartingDirectory(args.StartingDirectory());
+        }
+        if (args.TabTitle() != ofProfile.TabTitle())
+        {
+            launch.TabTitle(args.TabTitle());
+            // Only means something along with the title it holds on to.
+            launch.SuppressApplicationTitle(args.SuppressApplicationTitle());
+        }
+        if (const auto color{ args.TabColor() }; color && (!ofProfile.TabColor() || color.Value() != ofProfile.TabColor().Value()))
+        {
+            launch.TabColor(color);
+        }
+        _launch = launch;
     }
 
     void TerminalPaneContent::_setupControlEvents()
@@ -87,36 +140,30 @@ namespace winrt::TerminalApp::implementation
 
     INewContentArgs TerminalPaneContent::GetNewTerminalArgs(const BuildStartupKind kind) const
     {
-        NewTerminalArgs args{};
-        const auto& controlSettings = _control.Settings();
+        auto args{ _argsFromSettings(_control.Settings()) };
 
         args.Profile(::Microsoft::Console::Utils::GuidToString(_profile.Guid()));
+        if (!_launch.Commandline().empty())
+        {
+            args.Commandline(_launch.Commandline());
+        }
+        if (!_launch.StartingDirectory().empty())
+        {
+            args.StartingDirectory(_launch.StartingDirectory());
+        }
+        if (!_launch.TabTitle().empty())
+        {
+            args.TabTitle(_launch.TabTitle());
+            args.SuppressApplicationTitle(_launch.SuppressApplicationTitle());
+        }
+        if (_launch.TabColor())
+        {
+            args.TabColor(_launch.TabColor());
+        }
         // If we know the user's working directory use it instead of the profile.
         if (const auto dir = _control.WorkingDirectory(); ::Microsoft::Console::Utils::IsValidDirectory(dir.c_str()))
         {
             args.StartingDirectory(dir);
-        }
-        else
-        {
-            args.StartingDirectory(controlSettings.StartingDirectory());
-        }
-        args.TabTitle(controlSettings.StartingTitle());
-        args.Commandline(controlSettings.Commandline());
-        args.SuppressApplicationTitle(controlSettings.SuppressApplicationTitle());
-        if (controlSettings.TabColor() || controlSettings.StartingTabColor())
-        {
-            til::color c;
-            // StartingTabColor is prioritized over other colors
-            if (const auto color = controlSettings.StartingTabColor())
-            {
-                c = til::color(color.Value());
-            }
-            else
-            {
-                c = til::color(controlSettings.TabColor().Value());
-            }
-
-            args.TabColor(winrt::Windows::Foundation::IReference<winrt::Windows::UI::Color>{ static_cast<winrt::Windows::UI::Color>(c) });
         }
 
         // TODO:GH#9800 - we used to be able to persist the color scheme that a
@@ -240,7 +287,7 @@ namespace winrt::TerminalApp::implementation
             co_return;
         }
 
-        if (_profile)
+        if (_profile && !_stayOpen)
         {
             const auto mode = _profile.CloseOnExit();
 

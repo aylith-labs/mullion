@@ -16,6 +16,8 @@
     <ClCompile Include="..\InteractDispatch.cpp" />
     <ClCompile Include="..\MacroBuffer.cpp" />
     <ClCompile Include="..\PageManager.cpp" />
+    <ClCompile Include="..\ImageDecoder.cpp" />
+    <ClCompile Include="..\ITermImages.cpp" />
     <ClCompile Include="..\KittyGraphics.cpp" />
     <ClCompile Include="..\SixelParser.cpp" />
     <ClCompile Include="..\adaptDispatchGraphics.cpp" />
@@ -34,6 +36,8 @@
     <ClInclude Include="..\MacroBuffer.hpp" />
     <ClInclude Include="..\PageManager.hpp" />
     <ClInclude Include="..\ProgramStatus.hpp" />
+    <ClInclude Include="..\ImageDecoder.hpp" />
+    <ClInclude Include="..\ITermImages.hpp" />
     <ClInclude Include="..\KittyGraphics.hpp" />
     <ClInclude Include="..\SixelParser.hpp" />
     <ClInclude Include="..\precomp.h" />

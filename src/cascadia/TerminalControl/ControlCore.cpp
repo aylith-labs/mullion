@@ -12,6 +12,8 @@
 #include <unicode.hpp>
 
 #include "EventArgs.h"
+#include "../inc/FontRanges.h"
+#include "RestoredLine.h"
 #include "../../renderer/atlas/AtlasEngine.h"
 #include "../../renderer/base/renderer.hpp"
 #include "../../renderer/uia/UiaRenderer.hpp"
@@ -27,6 +29,8 @@ using namespace ::Microsoft::Terminal::Core;
 using namespace winrt::Windows::Graphics::Display;
 using namespace winrt::Windows::System;
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
+
+namespace RestoredLine = ::Microsoft::Terminal::RestoredLine;
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
@@ -246,6 +250,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _focusChanged(focused);
             });
 
+        // Looks for watched text. Only called when there is any to watch for. It
+        // doesn't wait for the output to pause, because a program may never do that.
+        shared->findWatchedText = std::make_unique<til::throttled_func<>>(
+            til::throttled_func_options{
+                .delay = std::chrono::milliseconds{ 250 },
+                .trailing = true,
+            },
+            [this]() {
+                // The same as above goes for the use of `this` here.
+                std::vector<::Microsoft::Terminal::Core::TextWatch::Match> matches;
+                {
+                    const auto lock = _terminal->LockForWriting();
+                    matches = _terminal->FindWatchedText();
+                }
+                if (!matches.empty())
+                {
+                    auto& last = matches.back();
+                    const auto args = winrt::make_self<implementation::TextMatchedEventArgs>();
+                    args->Count(gsl::narrow_cast<uint32_t>(matches.size()));
+                    args->Text(winrt::hstring{ last.Text });
+                    args->Line(winrt::hstring{ last.Line });
+                    args->Row = last.Row;
+                    args->Start = last.Start;
+                    args->End = last.End;
+                    TextMatched.raise(*this, *args);
+                }
+            });
+
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
         shared->updateScrollBar = std::make_shared<ThrottledFunc<Control::ScrollPositionChangedArgs>>(
             _dispatcher,
@@ -298,6 +330,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // we're re-attached to a new control (on a possibly new UI thread).
         const auto shared = _shared.lock();
         shared->outputIdle.reset();
+        shared->findWatchedText.reset();
         shared->updateScrollBar.reset();
     }
 
@@ -350,6 +383,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 const auto width = vp.Width();
                 const auto height = vp.Height();
 
+                _updateConnectionCellSize();
                 newConnection.Resize(height, width);
             }
             // Window owner too.
@@ -462,6 +496,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetRetroTerminalEffect(_settings.RetroTerminalEffect());
             _renderEngine->SetPixelShaderPath(_settings.PixelShaderPath());
             _renderEngine->SetPixelShaderImagePath(_settings.PixelShaderImagePath());
+            _applyShadersUnderLock(_loadShaders(_settings), _settings);
             _renderEngine->SetGraphicsAPI(parseGraphicsAPI(_settings.GraphicsAPI()));
             _renderEngine->SetDisablePartialInvalidation(_settings.DisablePartialInvalidation());
             _renderEngine->SetSoftwareRendering(_settings.SoftwareRendering());
@@ -473,6 +508,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->EnableTransparentBackground(_isBackgroundTransparent());
 
             _initializedTerminal.store(true, std::memory_order_relaxed);
+            _terminal->SetWatchedText(_watchedPatterns);
         } // scope for TerminalLock
 
         _raiseFontSizeChanged();
@@ -639,7 +675,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             else if (vkey == VK_RETURN && mods.IsCtrlPressed() && !mods.IsAltPressed() && !mods.IsShiftPressed())
             {
                 // Ctrl + Enter --> Open URL
-                if (const auto uri = _terminal->GetHyperlinkAtBufferPosition(_terminal->GetSelectionAnchor()); !uri.empty())
+                if (const auto uri = _terminal->GetHyperlinkAtBufferPosition(_terminal->GetSelectionAnchor()); RestoredLine::Parse(uri))
+                {
+                    // It only says when the pane was saved. There is nothing to open.
+                }
+                else if (!uri.empty())
                 {
                     lock.unlock();
                     OpenHyperlink.raise(*this, winrt::make<OpenHyperlinkEventArgs>(winrt::hstring{ uri }));
@@ -839,19 +879,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::ToggleShaderEffects()
     {
         const auto path = _settings.PixelShaderPath();
+        auto shaders = _loadShaders(_settings);
         const auto lock = _terminal->LockForWriting();
         // Originally, this action could be used to enable the retro effects
         // even when they're set to `false` in the settings. If the user didn't
         // specify a custom pixel shader, manually enable the legacy retro
         // effect first. This will ensure that a toggle off->on will still work,
         // even if they currently have retro effect off.
-        if (path.empty())
+        if (path.empty() && shaders.empty())
         {
             _renderEngine->SetRetroTerminalEffect(!_renderEngine->GetRetroTerminalEffect());
         }
         else
         {
-            _renderEngine->SetPixelShaderPath(_renderEngine->GetPixelShaderPath().empty() ? std::wstring_view{ path } : std::wstring_view{});
+            const auto on = !_renderEngine->GetPixelShaderPath().empty() || _renderEngine->HasCustomShaders();
+            _renderEngine->SetPixelShaderPath(on ? std::wstring_view{} : std::wstring_view{ path });
+            _renderEngine->SetCustomShaders(on ? decltype(shaders){} : std::move(shaders));
         }
         // Always redraw after toggling effects. This way even if the control
         // does not have focus it will update immediately.
@@ -929,7 +972,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     winrt::hstring ControlCore::GetHyperlink(const Core::Point pos, ::Microsoft::Terminal::Core::HyperlinkSource* source) const
     {
         const auto lock = _terminal->LockForReading();
-        return winrt::hstring{ _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source) };
+        const auto uri = _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source);
+        // Clicks go through here, and the restored line has nowhere to go. Hovering
+        // asks HoveredUriText, which does report it.
+        return RestoredLine::Parse(uri) ? winrt::hstring{} : winrt::hstring{ uri };
     }
 
     std::shared_ptr<const GraphicsImage> ControlCore::GetImage(const Core::Point pos) const
@@ -942,7 +988,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     std::vector<::Microsoft::Terminal::Core::VisibleLink> ControlCore::GetVisibleLinks()
     {
         const auto lock = _terminal->LockForWriting();
-        return _terminal->GetVisibleLinksUnderLock();
+        auto links = _terminal->GetVisibleLinksUnderLock();
+        std::erase_if(links, [](const auto& link) { return RestoredLine::Parse(link.uri).has_value(); });
+        return links;
     }
 
     // Whether a click should activate a link of this kind at all: the master
@@ -993,6 +1041,155 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return _lastHoveredCell.has_value() ? Windows::Foundation::IReference<Core::Point>{ _lastHoveredCell.value().to_core_point() } : nullptr;
     }
 
+    static FontVariants _readFontVariants(const IControlSettings& settings)
+    {
+        static constexpr auto weight = [](const int32_t value) noexcept {
+            return gsl::narrow_cast<unsigned int>(std::max(value, 0));
+        };
+
+        FontVariants variants;
+        variants.bold = { std::wstring{ settings.BoldFontFace() }, weight(settings.BoldFontWeight()) };
+        variants.italic = { std::wstring{ settings.ItalicFontFace() }, weight(settings.ItalicFontWeight()) };
+        variants.boldItalic = { std::wstring{ settings.BoldItalicFontFace() }, weight(settings.BoldItalicFontWeight()) };
+
+        if (const auto lines = settings.FontRanges())
+        {
+            for (const auto& line : lines)
+            {
+                // The settings page is where a line that can't be read is reported.
+                if (const auto entry = ::Microsoft::Terminal::FontRanges::Parse(line))
+                {
+                    for (const auto& [first, last] : entry->ranges)
+                    {
+                        variants.ranges.push_back({ first, last, entry->font });
+                    }
+                }
+            }
+        }
+        return variants;
+    }
+
+    void ControlCore::HideSecrets(const bool hide)
+    {
+        const auto lock = _terminal->LockForWriting();
+        _terminal->HideSecrets(hide);
+        if (_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            _renderer->TriggerRedrawAll();
+        }
+    }
+
+    void ControlCore::_updateHiddenPatternsUnderLock()
+    {
+        std::vector<std::wstring> patterns;
+        if (const auto fromSettings = _settings.StreamerModeHide())
+        {
+            for (const auto& pattern : fromSettings)
+            {
+                if (!pattern.empty())
+                {
+                    patterns.emplace_back(pattern);
+                }
+            }
+        }
+        _terminal->SetHiddenPatterns(std::move(patterns));
+    }
+
+    til::point ControlCore::CursorInBuffer() const
+    {
+        const auto lock = _terminal->LockForReading();
+        return _terminal->GetTextBuffer().GetCursor().GetPosition();
+    }
+
+    // Method Description:
+    // - Tells how much of what was typed the program has shown so far. For a
+    //   password that is nothing: the cursor stays where it was.
+    ControlCore::Echo ControlCore::FindEcho(const til::point from, const std::wstring_view typed) const
+    {
+        const auto lock = _terminal->LockForReading();
+        const auto& buffer = _terminal->GetTextBuffer();
+        const auto cursor = buffer.GetCursor().GetPosition();
+        Echo echo{ .end = from };
+        if (cursor.y != from.y)
+        {
+            return echo;
+        }
+
+        const auto& row = buffer.GetRowByOffset(from.y);
+        while (echo.count < typed.size() && echo.end.x < cursor.x && row.GlyphAt(echo.end.x) == typed.substr(echo.count, 1))
+        {
+            echo.end.x = row.NavigateToNext(echo.end.x);
+            echo.count++;
+        }
+
+        if (echo.count != 0)
+        {
+            for (const auto& span : _terminal->GetHiddenSpans(from.y, from.y + 1))
+            {
+                echo.secret = echo.secret || (span.start < echo.end && span.end > from);
+            }
+        }
+        return echo;
+    }
+
+    // Method Description:
+    // - What there is to read aloud: the selection, or what the last command
+    //   printed. That is known only with shell integration.
+    std::wstring ControlCore::TextToReadAloud() const
+    {
+        const auto lock = _terminal->LockForReading();
+        if (_terminal->IsSelectionActive())
+        {
+            return _terminal->RetrieveSelectedTextFromBuffer(false).plainText;
+        }
+
+        const auto marks = _terminal->GetMarkExtents();
+        const auto last = std::find_if(marks.rbegin(), marks.rend(), [](const auto& mark) { return mark.HasOutput(); });
+        if (last == marks.rend())
+        {
+            return {};
+        }
+
+        // One row at a time: GetPlainText leaves out where the lines end.
+        const auto& buffer = _terminal->GetTextBuffer();
+        const auto width = buffer.GetSize().Width();
+        const auto begin = *last->commandEnd;
+        const auto end = *last->outputEnd;
+        std::wstring text;
+        for (auto y = begin.y; y <= end.y; ++y)
+        {
+            const auto& row = buffer.GetRowByOffset(y);
+            const auto from = y == begin.y ? begin.x : 0;
+            const auto to = y == end.y ? end.x : width;
+            if (from < to)
+            {
+                text.append(row.GetText(from, to));
+            }
+            if (!row.WasWrapForced())
+            {
+                text.push_back(L'\n');
+            }
+        }
+        return text;
+    }
+
+    bool ControlCore::HasOutputToReadAloud() const
+    {
+        const auto lock = _terminal->LockForReading();
+        const auto marks = _terminal->GetMarkExtents();
+        return std::any_of(marks.begin(), marks.end(), [](const auto& mark) { return mark.HasOutput(); });
+    }
+
+    ControlCore::StartProgress ControlCore::GetStartProgress() const
+    {
+        const auto lock = _terminal->LockForReading();
+        const auto& buffer = _terminal->GetTextBuffer();
+        return {
+            .cursor = buffer.GetCursor().GetPosition(),
+            .atPrompt = buffer.GetCurrentAttributes().GetMarkAttributes() == MarkKind::Command,
+        };
+    }
+
     // Method Description:
     // - Updates the settings of the current terminal.
     // - INVARIANT: This method can only be called if the caller DOES NOT HAVE writing lock on the terminal.
@@ -1007,6 +1204,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             _builtinGlyphs = _settings.EnableBuiltinGlyphs();
             _colorGlyphs = _settings.EnableColorGlyphs();
+            _fontVariants = _readFontVariants(_settings);
             _cellWidth = CSSLengthPercentage::FromString(_settings.CellWidth().c_str());
             _cellHeight = CSSLengthPercentage::FromString(_settings.CellHeight().c_str());
             _runtimeOpacity = std::nullopt;
@@ -1019,6 +1217,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             // Update the terminal core with its new Core settings
             _terminal->UpdateSettings(_settings);
+            _updateWatchedTextUnderLock();
+            _updateViModeUnderLock();
+            _updateHiddenPatternsUnderLock();
 
             if (_initializedTerminal.load(std::memory_order_relaxed))
             {
@@ -1049,8 +1250,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - INVARIANT: This method can only be called if the caller DOES NOT HAVE writing lock on the terminal.
     void ControlCore::ApplyAppearance(const bool focused)
     {
-        const auto lock = _terminal->LockForWriting();
         const IControlAppearance newAppearance{ focused ? _settings : _unfocusedAppearance };
+        auto shaders = _loadShaders(newAppearance);
+        const auto lock = _terminal->LockForWriting();
         // Update the terminal core with its new Core settings
         _terminal->UpdateAppearance(newAppearance);
         if ((focused || !_hasUnfocusedAppearance) && _focusedColorSchemeOverride)
@@ -1065,6 +1267,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetRetroTerminalEffect(newAppearance.RetroTerminalEffect());
             _renderEngine->SetPixelShaderPath(newAppearance.PixelShaderPath());
             _renderEngine->SetPixelShaderImagePath(newAppearance.PixelShaderImagePath());
+            _applyShadersUnderLock(std::move(shaders), newAppearance);
 
             // Incase EnableUnfocusedAcrylic is disabled and Focused Acrylic is set to true,
             // the terminal should ignore the unfocused opacity from settings.
@@ -1215,6 +1418,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             //      actually fail. We need a way to gracefully fallback.
             LOG_IF_FAILED(_renderEngine->UpdateDpi(newDpi));
             LOG_IF_FAILED(_renderEngine->UpdateFont(_desiredFont, _actualFont, featureMap, axesMap));
+
+            _terminal->SetCellSize(_actualFont.GetSize());
+            _updateConnectionCellSize();
+        }
+    }
+
+    // Applications ask for the size of a cell to scale their images. ConPTY answers
+    // them, so it needs to know. This must come before a call to Resize(), because
+    // that's when applications ask again.
+    void ControlCore::_updateConnectionCellSize()
+    {
+        if (const auto conpty{ _connection.try_as<TerminalConnection::ConptyConnection>() })
+        {
+            const auto cellSize = _terminal->GetCellSize();
+            conpty.SetCellSize(cellSize.width, cellSize.height);
         }
     }
 
@@ -1241,6 +1459,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _desiredFont.SetEnableBuiltinGlyphs(_builtinGlyphs);
         _desiredFont.SetEnableColorGlyphs(_colorGlyphs);
+        _desiredFont.SetVariants(_fontVariants);
         _desiredFont.SetCellSize(_cellWidth, _cellHeight);
 
         const auto before = _actualFont.GetSize();
@@ -1851,6 +2070,73 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         CommandFinished.raise(*this, make<implementation::CommandFinishedEventArgs>(hstring{ command }, std::chrono::duration_cast<Windows::Foundation::TimeSpan>(duration), reference));
     }
 
+    // Method Description:
+    // - Tells the terminal what to look for: what the profile says, and what the
+    //   user picked in this pane. Changing nothing is not a reason to start over.
+    void ControlCore::_updateWatchedTextUnderLock()
+    {
+        std::vector<std::wstring> patterns;
+        if (const auto fromSettings = _settings.WatchFor())
+        {
+            for (const auto& pattern : fromSettings)
+            {
+                patterns.emplace_back(pattern);
+            }
+        }
+        for (const auto& text : _watchedTexts)
+        {
+            patterns.emplace_back(::Microsoft::Terminal::Core::TextWatch::Escape(text));
+        }
+
+        if (patterns != _watchedPatterns)
+        {
+            _watchedPatterns = patterns;
+            _watchesText.store(!patterns.empty(), std::memory_order_relaxed);
+            // There is nothing to look at before the terminal has a size.
+            if (_initializedTerminal.load(std::memory_order_relaxed))
+            {
+                _terminal->SetWatchedText(std::move(patterns));
+            }
+        }
+    }
+
+    // Method Description:
+    // - Starts to raise TextMatched when this text is printed, until the pane is
+    //   closed or StopWatchingText is called.
+    void ControlCore::WatchText(const winrt::hstring& text)
+    {
+        if (!text.empty() && std::find(_watchedTexts.begin(), _watchedTexts.end(), text) == _watchedTexts.end())
+        {
+            const auto lock = _terminal->LockForWriting();
+            _watchedTexts.push_back(text);
+            _updateWatchedTextUnderLock();
+        }
+    }
+
+    void ControlCore::StopWatchingText()
+    {
+        const auto lock = _terminal->LockForWriting();
+        _watchedTexts.clear();
+        _updateWatchedTextUnderLock();
+    }
+
+    bool ControlCore::IsWatchingText() const noexcept
+    {
+        return !_watchedTexts.empty();
+    }
+
+    // Method Description:
+    // - Scrolls to the text and selects it, if it is still there.
+    void ControlCore::GoToMatch(const Control::TextMatchedEventArgs& match)
+    {
+        const auto matchImpl = winrt::get_self<implementation::TextMatchedEventArgs>(match);
+        const auto lock = _terminal->LockForWriting();
+        if (_terminal->SelectRow(matchImpl->Row, matchImpl->Start, matchImpl->End))
+        {
+            _updateSelectionUI();
+        }
+    }
+
     void ControlCore::OpenCWD()
     {
         const auto workingDirectory = WorkingDirectory();
@@ -1983,7 +2269,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto lock = _terminal->LockForWriting();
 
         // GH #19358: select the focused search result before clearing search
-        if (const auto focusedSearchResult = _terminal->GetSearchHighlightFocused())
+        if (_terminal->InViMode())
+        {
+            // Typing in the search box may have scrolled away from the cursor.
+            _terminal->ViGoTo(_terminal->ViCursor());
+            _updateSelectionUI();
+        }
+        else if (const auto focusedSearchResult = _terminal->GetSearchHighlightFocused())
         {
             // search results are buffer-relative, whereas the selection functions expect viewport-relative coordinates
             const auto scrollOffset{ _terminal->GetScrollOffset() };
@@ -2020,7 +2312,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _terminal->SerializeMainBuffer(handle);
     }
 
-    void ControlCore::RestoreFromPath(const wchar_t* path) const
+    void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine) const
     {
         wil::unique_handle file{ CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
 
@@ -2056,45 +2348,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        // The last save is what the user gets back, so its time is the one that matters.
         FILETIME lastWriteTime;
-        FILETIME localFileTime;
-        SYSTEMTIME lastWriteSystemTime;
-
-        // Get the last write time in UTC
-        if (!GetFileTime(file.get(), nullptr, nullptr, &lastWriteTime))
-        {
-            return;
-        }
-
-        // Convert UTC FILETIME to local FILETIME
-        if (!FileTimeToLocalFileTime(&lastWriteTime, &localFileTime))
-        {
-            return;
-        }
-
-        // Convert local FILETIME to SYSTEMTIME
-        if (!FileTimeToSystemTime(&localFileTime, &lastWriteSystemTime))
-        {
-            return;
-        }
-
-        wchar_t dateBuf[256];
-        const auto dateLen = GetDateFormatEx(nullptr, 0, &lastWriteSystemTime, nullptr, &dateBuf[0], ARRAYSIZE(dateBuf), nullptr);
-        wchar_t timeBuf[256];
-        const auto timeLen = GetTimeFormatEx(nullptr, 0, &lastWriteSystemTime, nullptr, &timeBuf[0], ARRAYSIZE(timeBuf));
-
         std::wstring message;
-        if (dateLen > 0 && timeLen > 0)
+        if (showRestoredLine && GetFileTime(file.get(), nullptr, nullptr, &lastWriteTime))
         {
-            const auto msg = RS_(L"SessionRestoreMessage");
-            const std::wstring_view date{ &dateBuf[0], gsl::narrow_cast<size_t>(dateLen) };
-            const std::wstring_view time{ &timeBuf[0], gsl::narrow_cast<size_t>(timeLen) };
-            // This escape sequence string
-            // * sets the color to white on a bright black background ("\x1b[100;37m")
-            // * prints "  [Restored <date> <time>]  <spaces until end of line>  "
-            // * resets the color ("\x1b[m")
-            // * newlines
-            message = fmt::format(FMT_COMPILE(L"\x1b[100;37m  [{} {} {}]\x1b[K\x1b[m\r\n"), msg, date, time);
+            const RestoredLine::Times times{ RestoredLine::FromFileTime(lastWriteTime), _time64(nullptr) };
+            if (const auto saved = RestoredLine::DateAndTime(times.saved); !saved.empty())
+            {
+                message = RestoredLine::Message(RS_fmt(L"RestoredLineText", saved), times);
+            }
         }
 
         wchar_t buffer[32 * 1024];
@@ -2124,6 +2387,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _terminal->Write(L"\r\n");
                 }
                 _terminal->Write(message);
+                // What was here before the restart is no news.
+                _terminal->SetWatchedText(_watchedPatterns);
                 break;
             }
         }
@@ -2443,6 +2708,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (shared->outputIdle)
             {
                 (*shared->outputIdle)();
+            }
+            if (_watchesText.load(std::memory_order_relaxed) && shared->findWatchedText)
+            {
+                (*shared->findWatchedText)();
             }
         }
         catch (...)
@@ -2810,6 +3079,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto lock = _terminal->LockForWriting();
             _renderer->AllowCursorVisibility(Render::InhibitionSource::Host, focused || _forceCursorVisible);
             out = _terminal->FocusChanged(focused);
+            if (_renderEngine)
+            {
+                _renderEngine->SetFocused(focused);
+                _renderer->NotifyPaintFrame();
+            }
         }
         if (out && !out->empty())
         {
@@ -2821,12 +3095,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         // If we're:
         // * Not fully opaque
-        // * rendering on top of an image
+        // * rendering on top of an image or a gradient
         //
         // then the renderer should not render "default background" text with a
         // fully opaque background. Doing that would cover up our nice
         // transparency, or our acrylic, or our image.
-        return Opacity() < 1.0f || !_settings.BackgroundImage().empty() || _settings.UseBackgroundImageForWindow();
+        const auto gradient = _settings.BackgroundGradient();
+        return Opacity() < 1.0f || !_settings.BackgroundImage().empty() || _settings.UseBackgroundImageForWindow() || (gradient && gradient.Size() != 0);
     }
 
     uint64_t ControlCore::OwningHwnd()

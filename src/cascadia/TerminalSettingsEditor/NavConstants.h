@@ -9,16 +9,12 @@
 // These tags are stored as the Tag property on NavigationViewItems.
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
-    inline constexpr std::wstring_view openJsonTag{ L"OpenJson_Nav" };
-    // Not a page: a footer switch that decides whether rows print their
-    // descriptions. It carries a tag only so ItemInvoked can recognise it and
-    // decline to navigate anywhere.
-    inline constexpr std::wstring_view showDescriptionsTag{ L"ShowDescriptions_Nav" };
     inline constexpr std::wstring_view launchTag{ L"Launch_Nav" };
     inline constexpr std::wstring_view sessionRestoreTag{ L"SessionRestore_Nav" };
     inline constexpr std::wstring_view interactionTag{ L"Interaction_Nav" };
     inline constexpr std::wstring_view linkTooltipTag{ L"LinkTooltip_Nav" };
     inline constexpr std::wstring_view integrationsTag{ L"Integrations_Nav" };
+    inline constexpr std::wstring_view agentsTag{ L"Agents_Nav" };
     inline constexpr std::wstring_view compatibilityTag{ L"Compatibility_Nav" };
     inline constexpr std::wstring_view activityTag{ L"Activity_Nav" };
     inline constexpr std::wstring_view actionsTag{ L"Actions_Nav" };
@@ -40,6 +36,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         std::pair{ interactionTag, L"\xE7C9" }, /* Touch Pointer */
         std::pair{ linkTooltipTag, L"\xE71B" }, /* Link */
         std::pair{ integrationsTag, L"\xE774" }, /* Globe */
+        std::pair{ agentsTag, L"\xE99A" }, /* Robot */
         std::pair{ globalAppearanceTag, L"\xE771" }, /* Personalize */
         std::pair{ colorSchemesTag, L"\xE790" }, /* Color */
         std::pair{ compatibilityTag, L"\xEC7A" }, /* Developer Tools */
@@ -49,10 +46,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         std::pair{ extensionsTag, L"\xEA86" }, /* Puzzle */
         std::pair{ profilesTag, L"\xE7EE" }, /* Other User */
         std::pair{ globalProfileTag, L"\xE7EE" }, /* Other User */
-        // Code, not the Settings cog: this opens settings.json in an editor, and a
-        // cog at the foot of a page that is already Settings said nothing about that.
-        std::pair{ openJsonTag, L"\xE943" }, /* Code */
-        std::pair{ showDescriptionsTag, L"\xE7B3" }, /* Reading Mode */
         // An open book rather than a bare question mark, which read as a tooltip
         // affordance next to the "?" help buttons on every row.
         std::pair{ documentationTag, L"\xE82D" }, /* Dictionary */

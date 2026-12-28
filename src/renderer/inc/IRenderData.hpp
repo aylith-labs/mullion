@@ -66,6 +66,10 @@ namespace Microsoft::Console::Render
         virtual std::wstring GetHyperlinkUri(uint16_t id) const = 0;
         virtual std::wstring GetHyperlinkCustomId(uint16_t id) const = 0;
         virtual std::vector<size_t> GetPatternId(const til::point location) const = 0;
+        // Text that must not be readable on the screen. The first is 0 if there can't be
+        // any, and changes with what counts as such; the second gets rows of the buffer.
+        virtual uint64_t GetHiddenGeneration() const noexcept { return 0; }
+        virtual std::vector<til::point_span> GetHiddenSpans(til::CoordType /*top*/, til::CoordType /*bottom*/) const { return {}; }
 
         // This block used to be IUiaData.
         virtual std::pair<COLORREF, COLORREF> GetAttributeColors(const TextAttribute& attr) const noexcept = 0;

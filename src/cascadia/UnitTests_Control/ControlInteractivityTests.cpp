@@ -1272,6 +1272,13 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(42u, at(1, 9)->id);
         VERIFY_IS_NULL(at(2, 9).get());
 
+        Log::Comment(L"Applications are told the size of a cell as it is on the screen");
+        const auto fontSize = core->_actualFont.GetSize();
+        VERIFY_ARE_EQUAL(fontSize, core->_terminal->GetCellSize());
+
+        // The rest of the test depends on how many cells an image covers.
+        core->_terminal->SetCellSize({ 10, 20 });
+
         Log::Comment(L"A Sixel image, 20x18 pixels, without the padding of its last cells");
         write(L"\x1b[12;1H\x1bP0;1q\"1;1;20;18#1;2;100;0;0#1!20~-#1!20~-#1!20~\x1b\\");
         const auto sixel = at(0, 11);

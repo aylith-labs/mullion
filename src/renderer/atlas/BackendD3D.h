@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <stb_rect_pack.h>
 #include <til/flat_set.h>
 
@@ -274,6 +276,32 @@ namespace Microsoft::Console::Render::Atlas
         ATLAS_ATTR_COLD size_t _drawCursorForegroundSlowPath(const CursorRect& c, size_t offset);
         void _drawSelection(const RenderingPayload& p);
         void _executeCustomShader(RenderingPayload& p);
+        void _updateShaderGlobals(const RenderingPayload& p);
+        void _updateShaderCursor(const RenderingPayload& p, u64 now);
+        bool _shaderMoves(ID3DBlob* blob) const;
+
+        struct CustomShaderPass
+        {
+            wil::com_ptr<ID3D11PixelShader> shader;
+            // GLSL expects that what is beyond the edge looks like the edge.
+            bool clamp = false;
+        };
+        struct CustomShaderTarget
+        {
+            wil::com_ptr<ID3D11Texture2D> texture;
+            wil::com_ptr<ID3D11ShaderResourceView> resourceView;
+            wil::com_ptr<ID3D11RenderTargetView> targetView;
+        };
+        // What the shaders were made from.
+        struct CustomShaderSource
+        {
+            std::wstring path;
+            std::wstring imagePath;
+            std::vector<CustomShader> shaders;
+            bool retro = false;
+
+            bool operator==(const CustomShaderSource&) const = default;
+        };
 
         wil::com_ptr<ID3D11RenderTargetView> _renderTargetView;
         wil::com_ptr<ID3D11InputLayout> _inputLayout;
@@ -293,7 +321,20 @@ namespace Microsoft::Console::Render::Atlas
         wil::com_ptr<ID3D11Texture2D> _customOffscreenTexture;
         wil::com_ptr<ID3D11ShaderResourceView> _customOffscreenTextureView;
         wil::com_ptr<ID3D11VertexShader> _customVertexShader;
-        wil::com_ptr<ID3D11PixelShader> _customPixelShader;
+        CustomShaderSource _customShaderSource;
+        std::vector<CustomShaderPass> _customShaderPasses;
+        // Between two shaders. The first one reads _customOffscreenTexture, which has to
+        // stay as it is, because the next frame may draw only a part of it.
+        std::array<CustomShaderTarget, 2> _customShaderTargets;
+        wil::com_ptr<ID3D11Buffer> _customShaderGlobalsBuffer;
+        wil::com_ptr<ID3D11SamplerState> _customShaderClampSamplerState;
+        ShaderGlobals _customShaderGlobals;
+        u64 _customShaderStart = 0;
+        u64 _customShaderLastFrame = 0;
+        u64 _customShaderCursorChange = 0;
+        u64 _customShaderFocusChange = 0;
+        bool _customShaderCursorSeen = false;
+        bool _customShaderMoves = false;
         wil::com_ptr<ID3D11Buffer> _customShaderConstantBuffer;
         wil::com_ptr<ID3D11SamplerState> _customShaderSamplerState;
         wil::com_ptr<ID3D11Texture2D> _customShaderTexture;

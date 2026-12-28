@@ -15,6 +15,17 @@ namespace TerminalAppLocalTests
 
 namespace winrt::TerminalApp::implementation
 {
+    // A named, colored set of tabs that sit next to each other. The tabs in it
+    // own it, so a group is gone when its last tab leaves.
+    struct TabGroup
+    {
+        winrt::hstring Name;
+        winrt::Windows::UI::Color Color{};
+        bool Collapsed{ false };
+        // A tab in the group has something new to tell the user.
+        std::function<void()> StatusChanged;
+    };
+
     struct Tab : TabT<Tab>
     {
     public:
@@ -33,6 +44,8 @@ namespace winrt::TerminalApp::implementation
 
         std::shared_ptr<Pane> DetachRoot();
         std::shared_ptr<Pane> DetachPane();
+        std::shared_ptr<Pane> DetachPane(const std::shared_ptr<Pane>& pane);
+        void ReplacePaneContent(const std::shared_ptr<Pane>& pane, const winrt::TerminalApp::IPaneContent& content);
         void AttachPane(std::shared_ptr<Pane> pane);
 
         void AttachColorPicker(winrt::TerminalApp::ColorPickupFlyout& colorPicker);
@@ -47,9 +60,13 @@ namespace winrt::TerminalApp::implementation
         // it right now (a progress ring or iconStyle "hidden" blanks Icon()).
         const winrt::hstring& IconPath() const noexcept { return _lastIconPath; }
         void HideIcon(const bool hide);
+        void WorkingLook(const winrt::Microsoft::Terminal::UI::WorkingLook look);
 
         void ShowBellIndicator(const bool show);
         void ActivateBellIndicatorTimer();
+
+        void AddTextMatches(uint32_t count);
+        void UpdateWatching();
 
         float CalcSnappedDimension(const bool widthOrHeight, const float dimension) const;
         std::optional<winrt::Microsoft::Terminal::Settings::Model::SplitDirection> PreCalculateCanSplit(winrt::Microsoft::Terminal::Settings::Model::SplitDirection splitType,
@@ -74,6 +91,32 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring GetTabText() const;
         void ResetTabText();
         void ActivateTabRenamer();
+        bool IsPinned() const noexcept;
+        void SetPinned(bool pinned);
+
+        // How a tab shows that it is in a group. The page knows, because it
+        // depends on the tabs around it.
+        struct GroupLook
+        {
+            // The first tab of the group carries its name.
+            bool First{ false };
+            // The first tab of a collapsed group is nothing but that name.
+            bool NameOnly{ false };
+            bool Attention{ false };
+            uint32_t Count{ 0 };
+        };
+        const std::shared_ptr<TabGroup>& Group() const noexcept { return _group; }
+        void Group(std::shared_ptr<TabGroup> group);
+        void UpdateGroupLook(const GroupLook& look);
+        bool WantsAttention() const;
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem GroupMenu() const { return _groupMenuItem; }
+        til::event<winrt::delegate<>> GroupNameClicked;
+
+        // The width of a tab that needs little of it. Nothing for all others.
+        std::optional<double> OwnWidth() const noexcept { return _ownWidth; }
+        double GroupNameWidth() { return _headerControl.GroupChipWidth(); }
+        // The width the page gives this tab, instead of the one the strip does.
+        void SharedWidth(std::optional<double> width);
 
         std::optional<winrt::Windows::UI::Color> GetTabColor();
         void SetRuntimeTabColor(const winrt::Windows::UI::Color& color);
@@ -102,6 +145,13 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring ProgramStatusText() const { return _programStatusText; }
         // Takes the tooltip down while the tab's card is shown in its place.
         void SuppressToolTip(bool suppress);
+        // The tooltip's own words, for the card that replaces it.
+        winrt::hstring ToolTipTitle() { return _CreateToolTipTitle(); }
+        winrt::hstring KeyChordText() const { return _keyChord; }
+        // Whether there is a terminal among the panes the tab shows.
+        bool ShowsTerminal() const;
+        // A live view of the panes the tab shows, for the caller to size.
+        winrt::Windows::UI::Xaml::FrameworkElement CreatePicture() const;
         std::vector<uint32_t> GetMruPanes() const { return _mruPanes; }
 
         winrt::TerminalApp::TerminalTabStatus TabStatus()
@@ -111,7 +161,7 @@ namespace winrt::TerminalApp::implementation
 
         void SetDispatch(const winrt::TerminalApp::ShortcutActionDispatch& dispatch);
 
-        void UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs);
+        void UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs, const uint32_t numPinned);
         void SetActionMap(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap);
 
         void ThemeColor(const winrt::Microsoft::Terminal::Settings::Model::ThemeColor& focused,
@@ -134,6 +184,7 @@ namespace winrt::TerminalApp::implementation
         til::event<winrt::delegate<>> TabRaiseVisualBell;
         til::event<winrt::delegate<winrt::hstring /*title*/, winrt::hstring /*body*/, winrt::TerminalApp::IPaneContent /*content*/>> TabToastNotificationRequested;
         til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/, winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs>> TabCommandFinished;
+        til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/, winrt::Microsoft::Terminal::Control::TextMatchedEventArgs>> TabTextMatched;
         til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/>> TabProgramStatusChanged;
         til::typed_event<IInspectable, IInspectable> TaskbarProgressChanged;
 
@@ -194,7 +245,7 @@ namespace winrt::TerminalApp::implementation
         std::shared_ptr<Pane> _activePane{ nullptr };
         std::shared_ptr<Pane> _zoomedPane{ nullptr };
 
-        winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle;
+        winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle{};
         winrt::hstring _lastIconPath{};
         std::optional<winrt::Windows::UI::Color> _runtimeTabColor{};
         winrt::TerminalApp::TabHeaderControl _headerControl{};
@@ -221,6 +272,7 @@ namespace winrt::TerminalApp::implementation
             winrt::Microsoft::Terminal::Control::TermControl::CharSent_revoker CharSent;
             winrt::Microsoft::Terminal::Control::TermControl::StringSent_revoker StringSent;
             winrt::Microsoft::Terminal::Control::TermControl::CommandFinished_revoker CommandFinished;
+            winrt::Microsoft::Terminal::Control::TermControl::TextMatched_revoker TextMatched;
             winrt::Microsoft::Terminal::Control::TermControl::ProgramStatusChanged_revoker ProgramStatusChanged;
 
             winrt::TerminalApp::TerminalPaneContent::RestartTerminalRequested_revoker RestartTerminalRequested;
@@ -234,7 +286,22 @@ namespace winrt::TerminalApp::implementation
 
         bool _receivedKeyDown{ false };
         bool _iconHidden{ false };
+        bool _showsProgress{ false };
+        bool _ProgressReplacesIcon() const;
+        bool _pinned{ false };
+        bool _pinnedToIcon{ false };
+        uint32_t _numPinned{ 0 };
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _pinTabMenuItem{};
+        std::shared_ptr<TabGroup> _group;
+        GroupLook _groupLook;
+        bool _iconInHeader{ false };
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem _groupMenuItem{};
+        bool _stripIsVertical{ false };
+        std::optional<double> _ownWidth;
+        std::optional<double> _sharedWidth;
         bool _changingActivePane{ false };
+        uint32_t _textMatches{ 0 };
+        void _TextMatchesSeen();
 
         winrt::hstring _runtimeTabText{};
         bool _inRename{ false };
@@ -248,6 +315,10 @@ namespace winrt::TerminalApp::implementation
         void _UpdateHeaderControlMaxWidth(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void _CreateContextMenu();
+        void _UpdateCompactLook();
+        void _ApplyWidth();
+        void _UpdateItemIcon();
+        void _UpdateItemStatus();
         winrt::hstring _CreateToolTipTitle();
 
         void _DetachEventHandlersFromContent(const uint32_t paneId);

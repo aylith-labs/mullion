@@ -58,6 +58,7 @@ static const std::array settingsLoadWarningsLabels{
     USES_RESOURCE(L"DuplicateRemainingProfilesEntry"),
     USES_RESOURCE(L"InvalidUseOfContent"),
     USES_RESOURCE(L"InvalidRegex"),
+    USES_RESOURCE(L"UnreachableKeySequence"),
 };
 
 static_assert(settingsLoadWarningsLabels.size() == static_cast<size_t>(SettingsLoadWarnings::WARNINGS_SIZE));
@@ -153,6 +154,7 @@ namespace winrt::TerminalApp::implementation
     {
         // Now that we know we can do XAML, build our page.
         _root = winrt::make_self<TerminalPage>(*_WindowProperties, _manager);
+        _root->PoppedOut(_poppedOut);
 
         // Pass in information about the initial state of the window.
         // * If we were supposed to start from serialized "content", do that,
@@ -178,19 +180,21 @@ namespace winrt::TerminalApp::implementation
             // layout will only ever be non-null if there were >0 tabs persisted in
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
             const auto actions = wil::to_vector(layout.TabLayout());
-            const auto idx = LoadPersistedLayoutIdx().value_or(0);
+            // Without an index this is a window being opened again while the
+            // app runs: a saved workspace, or one that was recently closed.
+            const auto idx = LoadPersistedLayoutIdx();
             // A layout is newTab, splitPane, focus and move actions; only
             // the newTabs are tabs (a two-tab layout is three actions).
             const auto tabs = std::count_if(actions.begin(), actions.end(), [](const auto& action) {
                 return action && action.Action() == ShortcutAction::NewTab;
             });
-            const auto detail = fmt::format(FMT_COMPILE(L"persisted layout {}"), idx);
+            const auto detail = idx ? fmt::format(FMT_COMPILE(L"persisted layout {}"), *idx) : std::wstring{ L"saved or recently closed window" };
             try
             {
                 namespace AL = ::Microsoft::Terminal::ActivityLog;
                 AL::Record({
                     .kind = AL::Kind::LayoutRestore,
-                    .reason = L"firstWindowPreference restores the previous session's windows",
+                    .reason = idx ? L"firstWindowPreference restores the previous session's windows" : L"a closed window was opened again",
                     .cause = L"restore",
                     .detail = fmt::format(FMT_COMPILE(L"{}, {} startup actions"), detail, actions.size()),
                     .windowId = _WindowProperties ? std::optional<uint64_t>{ _WindowProperties->WindowId() } : std::nullopt,
@@ -351,7 +355,12 @@ namespace winrt::TerminalApp::implementation
 
     bool TerminalWindow::GetInitialAlwaysOnTop()
     {
-        return _currentWindowSettings().AlwaysOnTop();
+        return _poppedOut || _currentWindowSettings().AlwaysOnTop();
+    }
+
+    bool TerminalWindow::PoppedOut() const
+    {
+        return _root ? _root->PoppedOut() : _poppedOut;
     }
 
     bool TerminalWindow::GetInitialShowTabsFullscreen()
@@ -715,6 +724,11 @@ namespace winrt::TerminalApp::implementation
     // - LaunchMode enum that indicates the launch mode
     LaunchMode TerminalWindow::GetLaunchMode()
     {
+        if (_poppedOut)
+        {
+            return LaunchMode::FocusMode;
+        }
+
         if (_contentBounds)
         {
             return LaunchMode::DefaultMode;
@@ -815,7 +829,7 @@ namespace winrt::TerminalApp::implementation
     //   should actually restore what we saved.
     bool TerminalWindow::ShouldRememberGeometry()
     {
-        return _currentWindowSettings().RememberWindowGeometry();
+        return PoppedOut() || _currentWindowSettings().RememberWindowGeometry();
     }
 
     // Method Description:
@@ -832,6 +846,12 @@ namespace winrt::TerminalApp::implementation
         if (!ShouldRememberGeometry())
         {
             return nullptr;
+        }
+
+        // All small windows of popped out panes share one place.
+        if (_poppedOut)
+        {
+            return ApplicationState::SharedInstance().LookupWindowGeometry(L"(popped out pane)");
         }
 
         // Tear-out: the drag operation decides where this window goes.
@@ -1481,6 +1501,15 @@ namespace winrt::TerminalApp::implementation
             return winrt::TerminalApp::ControlPipeStatus::NoSuchPane;
         }
         return _root->ControlPipeSendInput(tabIndex, paneId, std::move(text), std::move(requireContains));
+    }
+
+    // See TerminalPage.Links.cpp
+    void TerminalWindow::OpenLink(const winrt::hstring& link)
+    {
+        if (_root)
+        {
+            _root->OpenLink(link);
+        }
     }
 
     winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId)

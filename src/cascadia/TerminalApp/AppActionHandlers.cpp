@@ -5,6 +5,7 @@
 #include "App.h"
 
 #include "TerminalPage.h"
+#include "PoppedOutPaneContent.h"
 #include "ScratchpadContent.h"
 #include "../WinRTUtils/inc/WtExeUtils.h"
 #include "../../types/inc/utils.hpp"
@@ -64,6 +65,11 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandleDuplicateTab(const IInspectable& /*sender*/,
                                            const ActionEventArgs& args)
     {
+        // A small window is for the one pane it was made for.
+        if (_OwnPlace())
+        {
+            return;
+        }
         _DuplicateFocusedTab();
         args.Handled(true);
     }
@@ -112,6 +118,13 @@ namespace winrt::TerminalApp::implementation
             }
             _previouslyClosedPanesAndTabs.pop_back();
 
+            args.Handled(true);
+        }
+        // Nothing of this window's own left to bring back: the last window that
+        // was closed is next. ControlPipeRunAction refuses the action in this
+        // state, because the pipe never opens a window.
+        else if (_ReopenLastClosedWindow())
+        {
             args.Handled(true);
         }
     }
@@ -300,6 +313,11 @@ namespace winrt::TerminalApp::implementation
         {
             args.Handled(false);
         }
+        else if (_OwnPlace())
+        {
+            // A small window is for the one pane it was made for.
+            args.Handled(false);
+        }
         else if (const auto& realArgs = args.ActionArgs().try_as<SplitPaneArgs>())
         {
             if (_shouldBailForInvalidProfileIndex(_settings, realArgs.ContentArgs()))
@@ -342,6 +360,32 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        args.Handled(true);
+    }
+
+    void TerminalPage::_HandleToggleTabPinned(const IInspectable& sender,
+                                              const ActionEventArgs& args)
+    {
+        const auto tab = _senderOrFocusedTab(sender);
+        const auto index = tab ? _GetTabIndex(*tab) : std::nullopt;
+        if (!index)
+        {
+            return;
+        }
+
+        const auto selected = _tabView.SelectedItem();
+        // A group is somewhere after the pinned tabs.
+        tab->Group(nullptr);
+        tab->SetPinned(!tab->IsPinned());
+        // The last of the pinned ones, or the first of the others.
+        const auto pinned = _PinnedTabCount();
+        _TryMoveTab(*index, gsl::narrow_cast<int32_t>(tab->IsPinned() ? pinned - 1 : pinned));
+        _UpdateTabIndices();
+        // Moving a tab selects it, but this may be one in the background.
+        if (selected && _tabView.SelectedItem() != selected)
+        {
+            _tabView.SelectedItem(selected);
+        }
         args.Handled(true);
     }
 
@@ -487,6 +531,13 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandleOpenSettings(const IInspectable& /*sender*/,
                                            const ActionEventArgs& args)
     {
+        if (const auto home{ _HomeOfPoppedOut() })
+        {
+            home->_HandleOpenSettings(nullptr, args);
+            home->SummonWindowRequested.raise(*home, nullptr);
+            return;
+        }
+
         if (const auto& realArgs = args.ActionArgs().try_as<OpenSettingsArgs>())
         {
             _LaunchSettings(realArgs.Target());
@@ -504,6 +555,13 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandleNewTab(const IInspectable& /*sender*/,
                                      const ActionEventArgs& args)
     {
+        if (const auto home{ _HomeOfPoppedOut() })
+        {
+            home->_HandleNewTab(nullptr, args);
+            home->SummonWindowRequested.raise(*home, nullptr);
+            return;
+        }
+
         if (args == nullptr)
         {
             LOG_IF_FAILED(_OpenNewTab(nullptr));
@@ -864,6 +922,7 @@ namespace winrt::TerminalApp::implementation
                 std::copy(begin(_tabs) + index + 1, end(_tabs), std::back_inserter(tabsToRemove));
             }
 
+            std::erase_if(tabsToRemove, [](const auto& tab) { return tab.IsPinned(); });
             _RemoveTabs(tabsToRemove);
 
             actionArgs.Handled(!tabsToRemove.empty());
@@ -894,6 +953,7 @@ namespace winrt::TerminalApp::implementation
             // Since _RemoveTabs is asynchronous, create a snapshot of the  tabs we want to remove
             std::vector<winrt::TerminalApp::Tab> tabsToRemove;
             std::copy(begin(_tabs) + index + 1, end(_tabs), std::back_inserter(tabsToRemove));
+            std::erase_if(tabsToRemove, [](const auto& tab) { return tab.IsPinned(); });
             _RemoveTabs(tabsToRemove);
 
             // TODO:GH#7182 For whatever reason, if you run this action
@@ -1126,6 +1186,50 @@ namespace winrt::TerminalApp::implementation
         if (_settings.GlobalSettings().DebugFeaturesEnabled())
         {
             ShowTerminalWorkingDirectory();
+            args.Handled(true);
+        }
+    }
+
+    void TerminalPage::_HandleWatchText(const IInspectable& /*sender*/, const ActionEventArgs& args)
+    {
+        const auto control{ _GetActiveControl() };
+        if (!control)
+        {
+            return;
+        }
+
+        const auto realArgs = args.ActionArgs().try_as<WatchTextArgs>();
+        auto text = realArgs ? realArgs.Text() : winrt::hstring{};
+        if (text.empty() && control.HasSelection())
+        {
+            // A line at most: what a program prints next time may not break in the
+            // same places.
+            const auto selected = control.SelectedText(true);
+            std::wstring_view line{ selected };
+            line = til::trim(line.substr(0, line.find_first_of(L"\r\n")), L' ');
+            text = winrt::hstring{ line };
+        }
+        if (!text.empty())
+        {
+            control.WatchText(text);
+            if (const auto tab{ _GetFocusedTabImpl() })
+            {
+                tab->UpdateWatching();
+            }
+            args.Handled(true);
+        }
+    }
+
+    void TerminalPage::_HandleStopWatchingText(const IInspectable& /*sender*/, const ActionEventArgs& args)
+    {
+        const auto control{ _GetActiveControl() };
+        if (control && control.IsWatchingText())
+        {
+            control.StopWatchingText();
+            if (const auto tab{ _GetFocusedTabImpl() })
+            {
+                tab->UpdateWatching();
+            }
             args.Handled(true);
         }
     }
@@ -1447,6 +1551,15 @@ namespace winrt::TerminalApp::implementation
                 });
                 args.Handled(res);
             }
+        }
+    }
+
+    void TerminalPage::_HandleReadAloud(const IInspectable& sender,
+                                        const ActionEventArgs& args)
+    {
+        if (const auto& control{ _senderOrActiveControl(sender) })
+        {
+            args.Handled(control.ReadAloud());
         }
     }
 

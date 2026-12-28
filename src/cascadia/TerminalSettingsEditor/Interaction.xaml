@@ -8,6 +8,7 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:local="using:Microsoft.Terminal.Settings.Editor"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:mtu="using:Microsoft.Terminal.UI"
       xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
       mc:Ignorable="d">
 
@@ -113,6 +114,122 @@
                      Text="{x:Bind ViewModel.WordDelimiters, Mode=TwoWay}" />
         </local:SettingsCard>
 
+        <!--  Mark mode with vi keys  -->
+        <local:SettingsExpander x:Name="ViMode"
+                                x:Uid="Globals_ViMode"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE92E;" />
+            </local:SettingsExpander.HeaderIcon>
+            <ToggleSwitch x:Uid="Globals_ViModeSwitch"
+                          IsOn="{x:Bind ViewModel.ViMode, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="ViModeKeys"
+                                    x:Uid="Globals_ViModeKeys">
+                    <StackPanel>
+                        <TextBox x:Uid="Globals_ViModeKeysBox"
+                                 Width="300"
+                                 MinHeight="88"
+                                 MaxHeight="200"
+                                 AcceptsReturn="True"
+                                 FontFamily="Cascadia Mono, Consolas"
+                                 IsSpellCheckEnabled="False"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 Text="{x:Bind ViewModel.ViModeKeysText, Mode=TwoWay}" />
+                        <TextBlock MaxWidth="300"
+                                   Margin="0,4,0,0"
+                                   Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                   Text="{x:Bind ViewModel.ViModeKeysError, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(ViewModel.ViModeKeysError), Mode=OneWay}" />
+                    </StackPanel>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
+        <!--  Read aloud  -->
+        <local:SettingsExpander x:Name="ReadAloud"
+                                x:Uid="Globals_ReadAloud"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE767;" />
+            </local:SettingsExpander.HeaderIcon>
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="ReadAloudVoice"
+                                    x:Uid="Globals_ReadAloudVoice">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8">
+                        <ComboBox x:Uid="Globals_ReadAloudVoiceBox"
+                                  ItemsSource="{x:Bind ViewModel.ReadAloudVoiceList, Mode=OneWay}"
+                                  SelectedIndex="{x:Bind ViewModel.CurrentReadAloudVoice, Mode=TwoWay}"
+                                  Style="{StaticResource ComboBoxSettingStyle}" />
+                        <Button x:Uid="Globals_ReadAloudListen"
+                                Click="{x:Bind ViewModel.ListenToVoice}" />
+                    </StackPanel>
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="ReadAloudSpeed"
+                                    x:Uid="Globals_ReadAloudSpeed">
+                    <Grid MinWidth="200">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="ReadAloudSpeedSlider"
+                                x:Uid="Globals_ReadAloudSpeedSlider"
+                                Grid.Column="0"
+                                Maximum="6"
+                                Minimum="0.5"
+                                SmallChange="0.25"
+                                StepFrequency="0.25"
+                                Value="{x:Bind ViewModel.ReadAloudSpeed, Mode=TwoWay}" />
+                        <TextBlock Grid.Column="1"
+                                   Style="{StaticResource SliderValueLabelStyle}"
+                                   Text="{Binding ElementName=ReadAloudSpeedSlider, Path=Value, Mode=OneWay}" />
+                    </Grid>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
+        <!--  Streamer mode. The switch is not a setting: it works at once, like the action  -->
+        <local:SettingsExpander x:Name="StreamerMode"
+                                x:Uid="Globals_StreamerMode"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xED1A;" />
+            </local:SettingsExpander.HeaderIcon>
+            <ToggleSwitch x:Uid="Globals_StreamerModeSwitch"
+                          IsOn="{x:Bind ViewModel.StreamerMode, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="StreamerModeShowKeys"
+                                    x:Uid="Globals_StreamerModeShowKeys">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.StreamerModeShowKeys, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="StreamerModeHide"
+                                    x:Uid="Globals_StreamerModeHide">
+                    <StackPanel>
+                        <TextBox x:Uid="Globals_StreamerModeHideBox"
+                                 Width="300"
+                                 MinHeight="64"
+                                 MaxHeight="200"
+                                 AcceptsReturn="True"
+                                 FontFamily="Cascadia Mono, Consolas"
+                                 IsSpellCheckEnabled="False"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 Text="{x:Bind ViewModel.StreamerModeHideText, Mode=TwoWay}" />
+                        <TextBlock MaxWidth="300"
+                                   Margin="0,4,0,0"
+                                   Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                   Text="{x:Bind ViewModel.StreamerModeHideError, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(ViewModel.StreamerModeHideError), Mode=OneWay}" />
+                    </StackPanel>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
         <!--  Enable Color Selection  -->
         <local:SettingsCard x:Name="EnableColorSelection"
                             x:Uid="Globals_EnableColorSelection"
@@ -187,6 +304,33 @@
                       ItemsSource="{x:Bind ViewModel.SettingsUIHostList}"
                       SelectedItem="{x:Bind ViewModel.CurrentSettingsUIHost, Mode=TwoWay}"
                       Style="{StaticResource ComboBoxSettingStyle}" />
+        </local:SettingsCard>
+
+        <!--  mullion:// links  -->
+        <local:SettingsCard x:Name="MullionLinks"
+                            x:Uid="Globals_MullionLinks"
+                            IsForkFeature="True">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE71B;" />
+            </local:SettingsCard.HeaderIcon>
+            <ToggleSwitch IsOn="{x:Bind ViewModel.MullionLinks, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+        </local:SettingsCard>
+
+        <!--  How long a shortcut made of several keys waits for the next one  -->
+        <local:SettingsCard x:Name="KeySequenceTimeout"
+                            x:Uid="Globals_KeySequenceTimeout"
+                            IsForkFeature="True">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE765;" />
+            </local:SettingsCard.HeaderIcon>
+            <muxc:NumberBox x:Uid="Globals_KeySequenceTimeoutBox"
+                            LargeChange="1000"
+                            Maximum="60000"
+                            Minimum="0"
+                            SmallChange="500"
+                            Style="{StaticResource NumberBoxSettingStyle}"
+                            Value="{x:Bind ViewModel.KeySequenceTimeout, Mode=TwoWay}" />
         </local:SettingsCard>
 
         <!--  Section: Mouse & scrolling  -->
