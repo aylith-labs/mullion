@@ -881,6 +881,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _tipWhenCut(title, name, tip);
             titleElement = _linkButton(L"title", title, name, {}, [](LinkCard& self) { self._openLink(); });
         }
+        else if (!working && !preview.Error().empty() && preview.Error() != name)
+        {
+            // With the number, for whoever wants to look it up.
+            _tip(title, preview.Error());
+        }
         else
         {
             _tipWhenCut(title, name);
@@ -1184,7 +1189,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             else if (state == State::NoAnswer)
             {
-                sign(Glyph::Warn, Tone::Need, RS_(L"LinkCard_NoAnswerLong"));
+                sign(Glyph::Warn, Tone::Need, _webProblem().second);
             }
             else if (state == State::HoldsKey)
             {
@@ -1263,7 +1268,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             break;
         case State::NoAnswer:
         {
-            note(RS_(L"LinkCard_NoAnswer"), {}, true);
+            const auto [words, all] = _webProblem();
+            note(words, all, true);
             const auto retry = _button(L"LinkCardSubtle", L"details", Glyph::Retry, RS_(L"LinkCard_TryAgain"), RS_(L"LinkCard_AskPageAgain"), [](LinkCard& self) {
                 self._fetchWebPage(Previews::HyperlinkWebAllow::Once);
             });

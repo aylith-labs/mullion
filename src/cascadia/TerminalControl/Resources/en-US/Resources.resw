@@ -678,6 +678,20 @@
   <data name="LinkCard_NeverRuns" xml:space="preserve">
     <value>Show in Explorer. A click never runs this file</value>
   </data>
+  <data name="LinkCard_LimitReached" xml:space="preserve">
+    <value>{} limit reached</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_LimitText" xml:space="preserve">
+    <value>It was asked too often in a short time. Try again later, or open the link in the browser.</value>
+  </data>
+  <data name="LinkCard_NoAccessText" xml:space="preserve">
+    <value>The account or token used here may not see it. You can still open the link in the browser.</value>
+  </data>
+  <data name="LinkCard_NoAccessTo" xml:space="preserve">
+    <value>No access on {}</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
   <data name="LinkCard_NoAnswer" xml:space="preserve">
     <value>No answer in 5 s</value>
   </data>
@@ -688,11 +702,22 @@
   <data name="LinkCard_NoAnswerLong" xml:space="preserve">
     <value>No answer in 5 seconds</value>
   </data>
+  <data name="LinkCard_NoAnswerShort" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="LinkCard_NoAnswerShortLong" xml:space="preserve">
+    <value>{} did not send the page</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
+  </data>
   <data name="LinkCard_NoComments" xml:space="preserve">
     <value>No comments yet</value>
   </data>
   <data name="LinkCard_NoDetails" xml:space="preserve">
     <value>No details</value>
+  </data>
+  <data name="LinkCard_NoDetailsFrom" xml:space="preserve">
+    <value>No details from {}</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
   </data>
   <data name="LinkCard_NoDetailsLong" xml:space="preserve">
     <value>The page has no title, description or picture</value>
@@ -703,6 +728,13 @@
   <data name="LinkCard_NoRoomFor" xml:space="preserve">
     <value>No room for: {}</value>
     <comment>{Locked="{}"} {} is a list of fields.</comment>
+  </data>
+  <data name="LinkCard_NoSuchSite" xml:space="preserve">
+    <value>Site not found</value>
+  </data>
+  <data name="LinkCard_NoSuchSiteLong" xml:space="preserve">
+    <value>There is no site named {}</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
   </data>
   <data name="LinkCard_NoValue" xml:space="preserve">
     <value>no value</value>
@@ -726,8 +758,19 @@
   <data name="LinkCard_NotCopied" xml:space="preserve">
     <value>Not copied</value>
   </data>
+  <data name="LinkCard_NotFoundOn" xml:space="preserve">
+    <value>Not found on {}</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
   <data name="LinkCard_NotFoundText" xml:space="preserve">
     <value>It may have been removed, or your account has no access to it. You can still open the link in the browser.</value>
+  </data>
+  <data name="LinkCard_NotSecure" xml:space="preserve">
+    <value>No secure connection</value>
+  </data>
+  <data name="LinkCard_NotSecureLong" xml:space="preserve">
+    <value>No secure connection to {}: its certificate may be wrong or out of date</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
   </data>
   <data name="LinkCard_NothingChanged" xml:space="preserve">
     <value>Nothing was changed.</value>
@@ -798,6 +841,13 @@
   <data name="LinkCard_RawText" xml:space="preserve">
     <value>Raw text</value>
   </data>
+  <data name="LinkCard_Refused" xml:space="preserve">
+    <value>Cannot be reached</value>
+  </data>
+  <data name="LinkCard_RefusedLong" xml:space="preserve">
+    <value>{} cannot be reached, or does not take connections</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
+  </data>
   <data name="LinkCard_Remove" xml:space="preserve">
     <value>Remove</value>
   </data>
@@ -838,6 +888,10 @@
   <data name="LinkCard_SavedRows" xml:space="preserve">
     <value>Saved for all {}.</value>
     <comment>{Locked="{}"} {} is a kind of link, like "pull requests".</comment>
+  </data>
+  <data name="LinkCard_ServiceProblem" xml:space="preserve">
+    <value>{} has a problem</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
   </data>
   <data name="LinkCard_Settings" xml:space="preserve">
     <value>Settings</value>

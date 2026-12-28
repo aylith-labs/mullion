@@ -686,7 +686,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto kind = preview.ErrorKind();
         if (_mode == Mode::SignedOut)
         {
-            panel.Children().Append(_sayText(kind == Previews::HyperlinkErrorKind::SignedOut ? RS_(L"LinkCard_SignedOutText") : RS_(L"LinkCard_NotConfiguredText")));
+            panel.Children().Append(_sayText(kind == Previews::HyperlinkErrorKind::SignedOut ? RS_(L"LinkCard_SignedOutText") :
+                                              kind == Previews::HyperlinkErrorKind::NoAccess  ? RS_(L"LinkCard_NoAccessText") :
+                                                                                                RS_(L"LinkCard_NotConfiguredText")));
             const auto settings = _button(L"LinkCardButton", L"settings", Glyph::Settings, winrt::hstring{ RS_fmt(L"LinkCard_OpenServiceSettings", std::wstring_view{ service }) }, {}, [](LinkCard& self) {
                 self._host.provider.OpenSettingsPage(self._link.preview.IntegrationId());
                 self._requestClose(false);
@@ -708,7 +710,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         else
         {
-            panel.Children().Append(_sayText(kind == Previews::HyperlinkErrorKind::NotFound ? RS_(L"LinkCard_NotFoundText") : RS_(L"LinkCard_FailedText")));
+            panel.Children().Append(_sayText(kind == Previews::HyperlinkErrorKind::NotFound    ? RS_(L"LinkCard_NotFoundText") :
+                                              kind == Previews::HyperlinkErrorKind::RateLimited ? RS_(L"LinkCard_LimitText") :
+                                                                                                  RS_(L"LinkCard_FailedText")));
         }
         if (kind != Previews::HyperlinkErrorKind::NotFound)
         {
@@ -855,7 +859,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     safe_void_coroutine LinkCard::_fetchTab(winrt::hstring key)
     {
-        if (!_tabsAsked.emplace(key).second)
+        // The rest of the preview is on its way, and may well have it.
+        if (_link.preview.IsPartial() || !_tabsAsked.emplace(key).second)
         {
             co_return;
         }

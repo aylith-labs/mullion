@@ -211,6 +211,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         safe_void_coroutine _readIcon(Windows::Storage::Streams::IBuffer bytes);
         safe_void_coroutine _fetchTab(winrt::hstring key);
         void _arrived(const Control::HyperlinkPreview& preview);
+        safe_void_coroutine _fetchRest();
+        void _restArrived(const Control::HyperlinkPreview& preview);
+        std::pair<winrt::hstring, winrt::hstring> _webProblem() const;
         void _useWebPreview(bool arrived);
         void _cancel();
         Control::HyperlinkPreview _fileShell(const winrt::hstring& path) const;

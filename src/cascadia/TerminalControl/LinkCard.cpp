@@ -304,15 +304,52 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto& preview = _link.preview;
         const auto service = _service();
-        if (preview.ErrorKind() == Previews::HyperlinkErrorKind::SignedOut && !service.empty())
+        if (service.empty())
         {
-            return winrt::hstring{ RS_fmt(L"LinkCard_NeedsNewToken", std::wstring_view{ service }) };
+            return preview.Error();
         }
-        if (preview.ErrorKind() == Previews::HyperlinkErrorKind::TimedOut && !service.empty())
+        const std::wstring_view name{ service };
+        switch (preview.ErrorKind())
         {
-            return winrt::hstring{ RS_fmt(L"LinkCard_NoAnswerFrom", std::wstring_view{ service }) };
+        case Previews::HyperlinkErrorKind::SignedOut:
+            return winrt::hstring{ RS_fmt(L"LinkCard_NeedsNewToken", name) };
+        case Previews::HyperlinkErrorKind::TimedOut:
+            return winrt::hstring{ RS_fmt(L"LinkCard_NoAnswerFrom", name) };
+        case Previews::HyperlinkErrorKind::NoAccess:
+            return winrt::hstring{ RS_fmt(L"LinkCard_NoAccessTo", name) };
+        case Previews::HyperlinkErrorKind::RateLimited:
+            return winrt::hstring{ RS_fmt(L"LinkCard_LimitReached", name) };
+        case Previews::HyperlinkErrorKind::ServerError:
+            return winrt::hstring{ RS_fmt(L"LinkCard_ServiceProblem", name) };
+        default:
+            break;
         }
-        return preview.Error();
+        // Without a number it is a sentence that says more than these.
+        if (preview.ErrorStatus() == 0)
+        {
+            return preview.Error();
+        }
+        return winrt::hstring{ preview.ErrorKind() == Previews::HyperlinkErrorKind::NotFound ? RS_fmt(L"LinkCard_NotFoundOn", name) : RS_fmt(L"LinkCard_NoDetailsFrom", name) };
+    }
+
+    // Why a web page did not answer: a few words, and all of it.
+    std::pair<winrt::hstring, winrt::hstring> LinkCard::_webProblem() const
+    {
+        const auto page = _link.preview.WebPage();
+        const std::wstring host{ page.Host() };
+        switch (page.Failure())
+        {
+        case Previews::HyperlinkWebFailure::TimedOut:
+            return { RS_(L"LinkCard_NoAnswer"), RS_(L"LinkCard_NoAnswerLong") };
+        case Previews::HyperlinkWebFailure::NoSuchSite:
+            return { RS_(L"LinkCard_NoSuchSite"), winrt::hstring{ RS_fmt(L"LinkCard_NoSuchSiteLong", host) } };
+        case Previews::HyperlinkWebFailure::Refused:
+            return { RS_(L"LinkCard_Refused"), winrt::hstring{ RS_fmt(L"LinkCard_RefusedLong", host) } };
+        case Previews::HyperlinkWebFailure::Certificate:
+            return { RS_(L"LinkCard_NotSecure"), winrt::hstring{ RS_fmt(L"LinkCard_NotSecureLong", host) } };
+        default:
+            return { RS_(L"LinkCard_NoAnswerShort"), winrt::hstring{ RS_fmt(L"LinkCard_NoAnswerShortLong", host) } };
+        }
     }
 
     // A file is known by its name before anything has read it.
@@ -464,7 +501,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         const auto kind = _link.preview.ErrorKind();
         _mode = _link.preview.Error().empty()                                                                              ? Mode::Ready :
-                kind == Previews::HyperlinkErrorKind::SignedOut || kind == Previews::HyperlinkErrorKind::NotConfigured ? Mode::SignedOut :
+                kind == Previews::HyperlinkErrorKind::SignedOut || kind == Previews::HyperlinkErrorKind::NotConfigured || kind == Previews::HyperlinkErrorKind::NoAccess ? Mode::SignedOut :
                                                                                                                              Mode::Failed;
         _tabViews.clear();
         _tabsAsked.clear();
@@ -505,7 +542,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         try
         {
             const auto operation = path.empty() && refresh                             ? provider.RefreshAsync(text, integration) :
-                                   path.empty()                                        ? provider.GetPreviewAsync(text, integration) :
+                                   path.empty()                                        ? provider.GetFirstPreviewAsync(text, integration) :
                                    ::Microsoft::Console::Utils::SplitRemoteFileUri(path) ? provider.GetRemoteFilePreviewAsync(path, _host.distribution()) :
                                                                                          provider.GetFilePreviewAsync(path);
             _operation = operation;
@@ -521,6 +558,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 // A second look that did not work out takes nothing away. Answers that came
                 // for a tab in the meantime were dropped, so those are asked for again.
+                self->_link.preview.IsPartial(false);
                 self->_tabsAsked.clear();
                 self->_tabsFailed.clear();
                 self->_tabViews.clear();
@@ -528,6 +566,78 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 co_return;
             }
             self->_arrived(preview);
+            if (preview && preview.IsPartial())
+            {
+                self->_fetchRest();
+            }
+        }
+    }
+
+    // The title is there. What takes longer comes later: checks, reviews, comments.
+    safe_void_coroutine LinkCard::_fetchRest()
+    {
+        const auto weakThis{ get_weak() };
+        const auto dispatcher{ Dispatcher() };
+        const auto generation = _generation;
+
+        Previews::HyperlinkPreview preview{ nullptr };
+        try
+        {
+            const auto operation = _host.provider.GetPreviewAsync(_link.uri, _link.settings.integration);
+            _operation = operation;
+            preview = co_await operation;
+        }
+        CATCH_LOG();
+
+        co_await winrt::resume_foreground(dispatcher);
+        if (const auto self = weakThis.get(); self && !self->_closed && self->_generation == generation)
+        {
+            self->_operation = nullptr;
+            self->_restArrived(preview);
+        }
+    }
+
+    void LinkCard::_restArrived(const Previews::HyperlinkPreview& preview)
+    {
+        const auto first = _link.preview;
+        if (!preview || !preview.Error().empty())
+        {
+            // What is there stays. A tab that is still empty is asked for on its own.
+            first.IsPartial(false);
+        }
+        else
+        {
+            preview.SourceText(_link.uri);
+            _link.preview = preview;
+        }
+
+        // A text that did not change is kept: somebody may be reading it.
+        const auto find = [](const Previews::HyperlinkPreview& from, const std::wstring_view key) -> Previews::HyperlinkPreviewTab {
+            if (const auto tabs = from.Tabs())
+            {
+                for (const auto& tab : tabs)
+                {
+                    if (tab && std::wstring_view{ tab.Key() } == key)
+                    {
+                        return tab;
+                    }
+                }
+            }
+            return nullptr;
+        };
+        std::erase_if(_tabViews, [&](const auto& entry) {
+            const auto before = find(first, entry.first);
+            const auto now = find(_link.preview, entry.first);
+            return !before || !now || before.Pending() || now.Pending() ||
+                   before.Kind() != Previews::HyperlinkPreviewTabKind::Body || now.Kind() != before.Kind() ||
+                   now.Body() != before.Body() || now.Format() != before.Format() || _shape() == Shape::Message;
+        });
+        _tabsAsked.clear();
+        _tabsFailed.clear();
+        if (!HasWork())
+        {
+            // Otherwise it is drawn when they are done with what they are typing.
+            _draw();
         }
     }
 
@@ -539,6 +649,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto provider{ _host.provider };
         const auto dispatcher{ Dispatcher() };
         const auto address{ _host.target(_link) };
+
+        // What somebody said yes to is what they were looking at.
+        const auto shown{ allow == Previews::HyperlinkWebAllow::BySetting ? nullptr : _link.preview.WebPage() };
 
         _cancel();
         const auto generation = ++_generation;
@@ -554,7 +667,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Previews::HyperlinkPreview preview{ nullptr };
         try
         {
-            const auto operation = provider.GetWebPreviewAsync(address, allow, _link.preview ? _link.preview.WebPage() : nullptr);
+            const auto operation = provider.GetWebPreviewAsync(address, allow, shown);
             _operation = operation;
             preview = co_await operation;
         }
@@ -575,6 +688,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         else if (const auto old = self->_link.preview ? self->_link.preview.WebPage() : nullptr)
         {
             old.State(Previews::HyperlinkWebState::NoAnswer);
+            old.Failure(Previews::HyperlinkWebFailure::Other);
         }
         self->_tabViews.clear();
         const auto settings = self->_host.settings();
@@ -781,6 +895,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto text = _holdText();
+        // How far down somebody has read.
+        const auto reading = [this]() {
+            const auto found = _parts.find(L"text");
+            return found == _parts.end() ? nullptr : found->second.get().try_as<Controls::ScrollViewer>();
+        };
+        const auto scrolled = _open && _full.area && reading() ? reading().VerticalOffset() : 0.0;
+        const auto scrolledTab = _tabKey;
 
         _decideSide();
         const auto below = _side == Side::Below;
@@ -865,6 +986,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
         _returnToText(text);
+        if (const auto scroll = scrolled > 0 && _open && _tabKey == scrolledTab ? reading() : nullptr)
+        {
+            // It cannot go anywhere before it knows how tall its text is.
+            UpdateLayout();
+            scroll.ChangeView(nullptr, scrolled, nullptr, true);
+        }
         _waitForPointer();
     }
 
