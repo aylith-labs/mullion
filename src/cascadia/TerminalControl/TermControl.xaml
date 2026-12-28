@@ -88,6 +88,13 @@
                               x:Uid="SearchCommandButton"
                               Click="_SearchCommandHandler"
                               Icon="Find" />
+                <AppBarButton x:Name="ReadAloudButton"
+                              Click="_ReadAloudClick">
+                    <AppBarButton.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  Glyph="&#xE767;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
             </mux:CommandBarFlyout.SecondaryCommands>
         </mux:CommandBarFlyout>
 
@@ -118,6 +125,13 @@
                               x:Uid="SearchCommandSelectionButton"
                               Click="_SearchCommandHandler"
                               Icon="Find" />
+                <AppBarButton x:Name="ReadAloudWithSelectionButton"
+                              Click="_ReadAloudClick">
+                    <AppBarButton.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  Glyph="&#xE767;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
             </mux:CommandBarFlyout.SecondaryCommands>
         </mux:CommandBarFlyout>
 
@@ -1281,6 +1295,10 @@
             <local:VisualBellLight x:Name="BellLight" />
         </Grid.Lights>
 
+        <!--  Its colors are visuals of the compositor. See TermControl.Gradient.cpp  -->
+        <Grid x:Name="BackgroundGradient"
+              AutomationProperties.AccessibilityView="Raw"
+              IsHitTestVisible="False" />
         <Image x:Name="BackgroundImage"
                AutomationProperties.AccessibilityView="Raw" />
         <Grid>
@@ -1363,6 +1381,11 @@
                         <Path Name="SelectionEndMarker"
                               Data="M 0 0 L 0 4.1992188 L 0 7 L 0 14 L 1 14 L 1 5.5996094 L 5 0 L 0 0 z "
                               Visibility="Collapsed" />
+                        <!--  The cursor of mark mode with vi keys  -->
+                        <Rectangle x:Name="ViModeCursor"
+                                   IsHitTestVisible="False"
+                                   StrokeThickness="1"
+                                   Visibility="Collapsed" />
                     </Canvas>
                 </SwapChainPanel>
 
@@ -1377,6 +1400,75 @@
                                         Closed="_CloseSearchBoxControl"
                                         Search="_Search"
                                         SearchChanged="_SearchChanged" />
+
+                <!--  Streamer mode: the keys that were pressed last  -->
+                <Border x:Name="PressedKeys"
+                        MaxWidth="640"
+                        Margin="12,0,12,40"
+                        Padding="16,8,16,9"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.AccessibilityView="Raw"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="PressedKeysText"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="20"
+                               Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
+
+                <!--  Shown while this pane is read aloud. On the left, because the right corner has more to show  -->
+                <Button x:Name="ReadAloudStop"
+                        Margin="12,0,0,6"
+                        Padding="8,4,10,5"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        AllowFocusOnInteraction="False"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        Click="_ReadAloudClick"
+                        IsTabStop="False"
+                        Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  FontSize="11"
+                                  Glyph="&#xE71A;" />
+                        <TextBlock x:Uid="ReadAloudStopText"
+                                   FontSize="12" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Mark mode with vi keys: what is being selected, and the keys of a shortcut so far  -->
+                <Border x:Name="ViModeBadge"
+                        Margin="0,0,12,6"
+                        Padding="8,2,8,3"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8">
+                        <TextBlock x:Name="ViModeBadgeText"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" />
+                        <TextBlock x:Name="ViModeBadgeKeys"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                   Opacity="0.75"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
             </Grid>
 
             <ScrollBar x:Name="ScrollBar"

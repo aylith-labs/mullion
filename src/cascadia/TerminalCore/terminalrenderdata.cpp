@@ -38,6 +38,15 @@ void Terminal::SetFontInfo(const FontInfo& fontInfo)
     _fontInfo = fontInfo;
 }
 
+void Terminal::SetCellSize(const til::size cellSize) noexcept
+{
+    _assertLocked();
+    if (cellSize)
+    {
+        _cellSize = cellSize;
+    }
+}
+
 TimerDuration Terminal::GetBlinkInterval() noexcept
 {
     if (!_cursorBlinkInterval)

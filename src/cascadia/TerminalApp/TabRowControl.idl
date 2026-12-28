@@ -27,6 +27,10 @@ namespace TerminalApp
         event Windows.Foundation.TypedEventHandler<Object, Object> PromoteRequested;
         event Windows.Foundation.TypedEventHandler<Object, Object> CopyBuildInfoRequested;
 
+        // A button for as long as streamer mode is on, which turns it off.
+        Boolean ShowStreamerMode;
+        event Windows.Foundation.TypedEventHandler<Object, Object> StopStreamerModeRequested;
+
         // The control pipe badge (doc/control-pipe.md). Hidden until this window
         // sees a pipe request, then a count of the ones not yet looked at; its
         // flyout lists the latest few and links to the Activity page for the rest.

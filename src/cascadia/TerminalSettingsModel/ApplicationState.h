@@ -51,6 +51,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     X(FileSource::Local, Windows::Foundation::Collections::IMap<hstring COMMA Windows::Foundation::Size>, LinkCardSizes, "linkCardSizes")                                 \
     X(FileSource::Local, bool, SettingsShowDescriptions, "settingsShowDescriptions", false)                                                                               \
     X(FileSource::Local, bool, SettingsAutoSave, "settingsAutoSave", false)                                                                                               \
+    X(FileSource::Local, bool, StreamerMode, "streamerMode", false)                                                                                                       \
     X(FileSource::Local, winrt::hstring, SettingsViewFilter, "settingsViewFilter")                                                                                        \
     X(FileSource::Local, Windows::Foundation::Collections::IVector<hstring>, SettingsSearchHistory, "settingsSearchHistory")                                              \
     X(FileSource::Local, int32_t, SettingsDialogWidth, "settingsDialogWidth", 0)                                                                                          \

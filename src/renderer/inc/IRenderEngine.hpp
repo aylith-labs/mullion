@@ -111,6 +111,8 @@ namespace Microsoft::Console::Render
         const til::point_span* searchHighlightFocused;
         std::span<const til::point_span> selectionSpans;
         til::color selectionBackground;
+        // All colors by their index, for shaders.
+        std::span<const COLORREF> colorTable;
     };
 
     enum class GridLines

@@ -82,6 +82,8 @@ namespace winrt::TerminalApp::implementation
 
         int32_t SetStartupCommandline(TerminalApp::CommandlineArgs args);
         void SetStartupContent(const winrt::hstring& content, const Windows::Foundation::IReference<Windows::Foundation::Rect>& contentBounds);
+        void SetPoppedOut() noexcept { _poppedOut = true; }
+        bool PoppedOut() const;
         void SetStartupActions(const Windows::Foundation::Collections::IVector<winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs>& actions);
         void SetPersistedLayout(const winrt::Microsoft::Terminal::Settings::Model::WindowLayout& layout);
         int32_t ExecuteCommandline(TerminalApp::CommandlineArgs args);
@@ -161,6 +163,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::Collections::IVector<winrt::TerminalApp::ControlPipePaneInfo> ControlPipeListPanes(winrt::hstring containing);
         winrt::TerminalApp::ControlPipeCaptureResult ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines);
         winrt::TerminalApp::ControlPipeStatus ControlPipeSendInput(uint32_t tabIndex, uint32_t paneId, winrt::hstring text, winrt::hstring requireContains);
+        void OpenLink(const winrt::hstring& link);
         winrt::TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
         winrt::TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason);
         winrt::TerminalApp::ControlPipeStatus ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason);
@@ -198,6 +201,7 @@ namespace winrt::TerminalApp::implementation
         bool _gotSettingsStartupActions{ false };
         std::vector<winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs> _settingsStartupArgs{};
         Windows::Foundation::IReference<Windows::Foundation::Rect> _contentBounds{ nullptr };
+        bool _poppedOut{ false };
 
         winrt::com_ptr<TerminalApp::implementation::WindowProperties> _WindowProperties{ nullptr };
 

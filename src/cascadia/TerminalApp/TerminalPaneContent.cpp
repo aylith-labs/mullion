@@ -287,7 +287,7 @@ namespace winrt::TerminalApp::implementation
             co_return;
         }
 
-        if (_profile)
+        if (_profile && !_stayOpen)
         {
             const auto mode = _profile.CloseOnExit();
 

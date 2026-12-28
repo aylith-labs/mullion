@@ -71,6 +71,25 @@ JSON_ENUM_MAPPER(::winrt::Windows::UI::Xaml::Media::Stretch)
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::ShaderAnimation)
+{
+    static constexpr std::array<pair_type, 3> mappings = {
+        pair_type{ "always", ValueType::Always },
+        pair_type{ "focused", ValueType::Focused },
+        pair_type{ "never", ValueType::Never }
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::GradientMotion)
+{
+    static constexpr std::array<pair_type, 4> mappings = {
+        pair_type{ "none", ValueType::None },
+        pair_type{ "drift", ValueType::Drift },
+        pair_type{ "breathe", ValueType::Breathe },
+        pair_type{ "orbit", ValueType::Orbit }
+    };
+};
+
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::ScrollbarState)
 {
     static constexpr std::array<pair_type, 3> mappings = {
@@ -296,6 +315,15 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::NewTabPosition)
     JSON_MAPPINGS(2) = {
         pair_type{ "afterLastTab", ValueType::AfterLastTab },
         pair_type{ "afterCurrentTab", ValueType::AfterCurrentTab },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::NewTabGroup)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "none", ValueType::None },
+        pair_type{ "currentTab", ValueType::CurrentTab },
+        pair_type{ "folder", ValueType::Folder },
     };
 };
 
@@ -766,6 +794,35 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::MotionPreference
         pair_type{ "system", ValueType::System },
         pair_type{ "full", ValueType::Full },
         pair_type{ "reduced", ValueType::Reduced },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::AgentIconStyle)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "color", ValueType::Color },
+        pair_type{ "monochrome", ValueType::Monochrome },
+        pair_type{ "off", ValueType::Off },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::WorkingIndicatorStyle)
+{
+    JSON_MAPPINGS(2) = {
+        pair_type{ "animated", ValueType::Animated },
+        pair_type{ "static", ValueType::Static },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::WorkingAnimation)
+{
+    JSON_MAPPINGS(6) = {
+        pair_type{ "ring", ValueType::Ring },
+        pair_type{ "dots", ValueType::Dots },
+        pair_type{ "bars", ValueType::Bars },
+        pair_type{ "pulse", ValueType::Pulse },
+        pair_type{ "orbit", ValueType::Orbit },
+        pair_type{ "braille", ValueType::Braille },
     };
 };
 

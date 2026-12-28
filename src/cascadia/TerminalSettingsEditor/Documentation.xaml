@@ -48,6 +48,17 @@
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="TopicViKeys"
+                                x:Uid="Documentation_TopicViKeys"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="vi-keys">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE92E;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="TopicRegularExpressions"
                                 x:Uid="Documentation_TopicRegularExpressions"
                                 Click="TopicCard_Click"
@@ -58,6 +69,61 @@
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="TopicShellIntegration"
+                                x:Uid="Documentation_TopicShellIntegration"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="shell-integration">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE756;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
+            <local:SettingsCard x:Name="TopicShaders"
+                                x:Uid="Documentation_TopicShaders"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="shaders">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7F4;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
+            <local:SettingsCard x:Name="TopicGradients"
+                                x:Uid="Documentation_TopicGradients"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="gradients">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
+            <local:SettingsCard x:Name="TopicStreamerMode"
+                                x:Uid="Documentation_TopicStreamerMode"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="streamer-mode">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xED1A;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
+            <local:SettingsCard x:Name="TopicReadAloud"
+                                x:Uid="Documentation_TopicReadAloud"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="read-aloud">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE767;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="TopicExtensions"
                                 x:Uid="Documentation_TopicExtensions"
                                 Click="TopicCard_Click"
@@ -65,6 +131,17 @@
                                 Tag="extensions">
                 <local:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xEA86;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
+            <local:SettingsCard x:Name="TopicFonts"
+                                x:Uid="Documentation_TopicFonts"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="fonts">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D2;" />
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
@@ -101,6 +178,17 @@
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="TopicLinks"
+                                x:Uid="Documentation_TopicLinks"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="links">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8A7;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="TopicIntegrations"
                                 x:Uid="Documentation_TopicIntegrations"
                                 Click="TopicCard_Click"
@@ -109,6 +197,17 @@
                                 Tag="integrations">
                 <local:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE774;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
+            <local:SettingsCard x:Name="TopicAgents"
+                                x:Uid="Documentation_TopicAgents"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="agents">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE99A;" />
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 

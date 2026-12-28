@@ -53,6 +53,9 @@ namespace Microsoft::Console::VirtualTerminal
         virtual BufferState GetBufferAndViewport() = 0;
         virtual void SetViewportPosition(const til::point position) = 0;
 
+        // The size of a character cell in pixels. Never empty.
+        virtual til::size GetCellSize() const noexcept = 0;
+
         virtual bool IsVtInputEnabled() const = 0;
 
         enum class Mode : size_t

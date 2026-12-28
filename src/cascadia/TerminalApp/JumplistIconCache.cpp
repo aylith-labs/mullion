@@ -4,7 +4,10 @@
 #include "pch.h"
 #include "JumplistIconCache.h"
 
-#include <d2d1_1.h>
+#include "../inc/KnownAgents.h"
+
+#include <d2d1_3.h>
+#include <d2d1svg.h>
 #include <dwrite_3.h>
 #include <wincodec.h>
 
@@ -99,8 +102,37 @@ namespace
         return ico;
     }
 
+    // Fills the mark of an agent. Direct2D reads path data only as part of an SVG document,
+    // which is made for that and not drawn.
+    void DrawMark(ID2D1RenderTarget* target, ID2D1Brush* brush, std::wstring_view mark)
+    {
+        const auto context = wil::com_query<ID2D1DeviceContext5>(target);
+        wil::com_ptr<ID2D1SvgDocument> document;
+        THROW_IF_FAILED(context->CreateSvgDocument(nullptr, D2D1::SizeF(16.0f, 16.0f), document.put()));
+
+        wil::com_ptr<ID2D1SvgElement> root;
+        wil::com_ptr<ID2D1SvgElement> element;
+        document->GetRoot(root.put());
+        THROW_IF_FAILED(root->CreateChild(L"path", element.put()));
+
+        // XAML puts the fill rule in front, which SVG doesn't know. All marks have the same: F0.
+        const std::wstring data{ til::starts_with(mark, L"F0") ? mark.substr(2) : mark };
+        THROW_IF_FAILED(element->SetAttributeValue(L"d", D2D1_SVG_ATTRIBUTE_STRING_TYPE_SVG, data.c_str()));
+        wil::com_ptr<ID2D1SvgPathData> path;
+        THROW_IF_FAILED(element->GetAttributeValue(L"d", __uuidof(ID2D1SvgPathData), path.put_void()));
+        wil::com_ptr<ID2D1PathGeometry1> geometry;
+        THROW_IF_FAILED(path->CreatePathGeometry(D2D1_FILL_MODE_ALTERNATE, geometry.put()));
+
+        constexpr auto margin = 2.0f;
+        constexpr auto scale = (static_cast<float>(IconSize) - 2 * margin) / 16.0f;
+        target->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) * D2D1::Matrix3x2F::Translation(margin, margin));
+        target->FillGeometry(geometry.get(), brush);
+        target->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
+
     // Renders `glyph` centred on a transparent 32x32 bitmap and returns it as PNG.
-    std::vector<uint8_t> RasterizeToPng(std::wstring_view glyph, uint32_t foreground)
+    // With a `mark`, that is drawn instead.
+    std::vector<uint8_t> RasterizeToPng(std::wstring_view glyph, std::wstring_view mark, uint32_t foreground)
     {
         auto wic{ winrt::create_instance<IWICImagingFactory>(CLSID_WICImagingFactory, CLSCTX_INPROC_SERVER) };
 
@@ -144,16 +176,23 @@ namespace
         target->BeginDraw();
         target->Clear(D2D1::ColorF(0, 0.0f));
         THROW_IF_FAILED(target->CreateSolidColorBrush(colour, brush.put()));
+        if (!mark.empty())
+        {
+            DrawMark(target.get(), brush.get(), mark);
+        }
         // ENABLE_COLOR_FONT is what makes a colour emoji come out in colour
         // rather than as a monochrome outline. On a render target that does not
         // support it the flag is ignored, which degrades rather than fails.
-        target->DrawTextW(
-            glyph.data(),
-            gsl::narrow_cast<UINT32>(glyph.size()),
-            format.get(),
-            D2D1::RectF(0.0f, 0.0f, static_cast<float>(IconSize), static_cast<float>(IconSize)),
-            brush.get(),
-            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        else
+        {
+            target->DrawTextW(
+                glyph.data(),
+                gsl::narrow_cast<UINT32>(glyph.size()),
+                format.get(),
+                D2D1::RectF(0.0f, 0.0f, static_cast<float>(IconSize), static_cast<float>(IconSize)),
+                brush.get(),
+                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        }
         THROW_IF_FAILED(target->EndDraw());
 
         // CreateStreamOnHGlobal rather than SHCreateMemStream: it is in ole32,
@@ -213,7 +252,7 @@ namespace TerminalApp
         _ok = false;
     }
 
-    std::optional<std::wstring> JumplistIconCache::Ensure(std::wstring_view glyph) noexcept
+    std::optional<std::wstring> JumplistIconCache::Ensure(std::wstring_view glyph, const bool monochrome) noexcept
     try
     {
         if (!_ok || glyph.empty())
@@ -221,9 +260,24 @@ namespace TerminalApp
             return std::nullopt;
         }
 
+        auto foreground = _foreground;
+        std::wstring_view mark;
+        if (const auto agent = ::Mullion::Agents::FromIcon(glyph))
+        {
+            mark = agent->Icon;
+            if (mark.empty())
+            {
+                glyph = L"\xE99A"; // Robot
+            }
+            if (!monochrome && agent->Color != ::Mullion::Agents::NoColor)
+            {
+                foreground = agent->Color;
+            }
+        }
+
         // Keyed on glyph AND colour: the same glyph rendered for a light theme
         // is the wrong file for a dark one.
-        const auto key = til::hash(glyph) ^ til::hash(_foreground);
+        const auto key = til::hash(glyph) ^ til::hash(foreground);
         const auto name = fmt::format(FMT_COMPILE(L"{:016x}.ico"), key);
         const auto path = _dir / name;
 
@@ -234,7 +288,7 @@ namespace TerminalApp
             return path.wstring();
         }
 
-        const auto ico = WrapPngInIco(RasterizeToPng(glyph, _foreground));
+        const auto ico = WrapPngInIco(RasterizeToPng(glyph, mark, foreground));
 
         // Write to a sibling temp file and move it into place, so two Terminals
         // rasterizing the same glyph at once cannot leave a torn .ico behind for

@@ -6,6 +6,7 @@
 #include "../TerminalSettingsModel/ColorScheme.h"
 #include "../TerminalSettingsModel/CascadiaSettings.h"
 #include "../TerminalSettingsModel/ActionMap.h"
+#include "../TerminalSettingsModel/KeySequence.h"
 #include "JsonTestClass.h"
 #include "TestUtils.h"
 
@@ -38,8 +39,13 @@ namespace SettingsModelUnitTests
         TEST_METHOD(TestScrollArgs);
         TEST_METHOD(TestToggleCommandPaletteArgs);
         TEST_METHOD(TestMoveTabArgs);
+        TEST_METHOD(TestTabGroupArgs);
         TEST_METHOD(TestGetKeyBindingForAction);
         TEST_METHOD(KeybindingsWithoutVkey);
+        TEST_METHOD(KeySequenceText);
+        TEST_METHOD(KeySequenceEquality);
+        TEST_METHOD(KeySequencePress);
+        TEST_METHOD(KeySequenceConflicts);
     };
 
     void KeyBindingsTests::KeyChords()
@@ -103,6 +109,145 @@ namespace SettingsModelUnitTests
             VERIFY_ARE_EQUAL(expectedVkey, actualKeyChord.Vkey());
             VERIFY_ARE_EQUAL(tc.scanCode, actualKeyChord.ScanCode());
         }
+    }
+
+    void KeyBindingsTests::KeySequenceText()
+    {
+        for (const auto text : { L"ctrl+k s", L"ctrl+k ctrl+s", L"ctrl+k ctrl+k", L"ctrl+b shift+comma 3", L"f1 space" })
+        {
+            VERIFY_ARE_EQUAL(winrt::hstring{ text }, KeyChordSerialization::ToString(KeyChordSerialization::FromString(text)));
+        }
+
+        const auto keys = KeyChordSerialization::FromString(L"ctrl+k s");
+        VERIFY_ARE_EQUAL(static_cast<int32_t>('S'), keys.Vkey());
+        VERIFY_ARE_EQUAL(VirtualKeyModifiers::None, keys.Modifiers());
+        VERIFY_ARE_EQUAL(static_cast<int32_t>('K'), keys.Previous().Vkey());
+        VERIFY_ARE_EQUAL(VirtualKeyModifiers::Control, keys.Previous().Modifiers());
+        VERIFY_IS_NULL(keys.Previous().Previous());
+
+        Log::Comment(L"More than one space means the same");
+        VERIFY_ARE_EQUAL(L"ctrl+k s", KeyChordSerialization::ToString(KeyChordSerialization::FromString(L" ctrl+k   s ")));
+
+        Log::Comment(L"A space at the end of a chord is still the space bar");
+        VERIFY_ARE_EQUAL(L"ctrl+space", KeyChordSerialization::ToString(KeyChordSerialization::FromString(L"ctrl+ ")));
+
+        Log::Comment(L"One bad key spoils all of them");
+        VERIFY_THROWS(KeyChordSerialization::FromString(L"ctrl+k nonsense"), winrt::hresult_invalid_argument);
+    }
+
+    void KeyBindingsTests::KeySequenceEquality()
+    {
+        const auto parse = [](const wchar_t* text) { return KeyChordSerialization::FromString(text); };
+        const auto same = [](const KeyChord& a, const KeyChord& b) {
+            return a.Equals(b) && b.Equals(a) && a.Hash() == b.Hash();
+        };
+
+        VERIFY_IS_TRUE(same(parse(L"ctrl+k s"), parse(L"ctrl+k s")));
+        for (const auto other : { L"s", L"ctrl+k", L"ctrl+j s", L"ctrl+k ctrl+s", L"ctrl+k ctrl+k s" })
+        {
+            VERIFY_IS_FALSE(parse(L"ctrl+k s").Equals(parse(other)));
+            VERIFY_IS_FALSE(parse(other).Equals(parse(L"ctrl+k s")));
+            VERIFY_ARE_NOT_EQUAL(parse(L"ctrl+k s").Hash(), parse(other).Hash());
+        }
+        VERIFY_ARE_NOT_EQUAL(parse(L"a b").Hash(), parse(L"b a").Hash());
+    }
+
+    void KeyBindingsTests::KeySequencePress()
+    {
+        using Match = ::Microsoft::Terminal::Settings::Model::KeySequence::Match;
+
+        const auto json = VerifyParseSucceeded(R"([
+            { "command": "copy", "id": "Test.Copy", "keys": "ctrl+k s" },
+            { "command": "paste", "id": "Test.Paste", "keys": "ctrl+k ctrl+s" },
+            { "command": "find", "id": "Test.Find", "keys": "ctrl+k g g" },
+            { "command": "closeTab", "id": "Test.Close", "keys": "ctrl+j" },
+            { "command": "newTab", "id": "Test.New", "keys": "ctrl+j n" }
+        ])");
+        auto actionMap = winrt::make_self<implementation::ActionMap>();
+        actionMap->LayerJson(json, OriginTag::User);
+
+        const auto view = actionMap.as<IActionMapView>();
+        ::Microsoft::Terminal::Settings::Model::KeySequence sequence;
+        Command cmd{ nullptr };
+        const auto press = [&](const VirtualKeyModifiers modifiers, const int32_t vkey) {
+            return sequence.Press(KeyChord{ modifiers, vkey, 0 }, view, cmd);
+        };
+        const auto none = VirtualKeyModifiers::None;
+        const auto ctrl = VirtualKeyModifiers::Control;
+
+        Log::Comment(L"Keys of a longer shortcut mean nothing on their own");
+        VERIFY_ARE_EQUAL(Match::None, press(none, 'S'));
+        VERIFY_IS_NULL(sequence.Keys());
+
+        Log::Comment(L"Two keys, with the modifier of the second one on the way");
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, 'K'));
+        VERIFY_ARE_EQUAL(L"ctrl+k", KeyChordSerialization::ToString(sequence.Keys()));
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, VK_CONTROL));
+        VERIFY_ARE_EQUAL(Match::Action, press(ctrl, 'S'));
+        VERIFY_ARE_EQUAL(L"Test.Paste", cmd.ID());
+        VERIFY_ARE_EQUAL(L"ctrl+k ctrl+s", KeyChordSerialization::ToString(sequence.Keys()));
+
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, 'K'));
+        VERIFY_ARE_EQUAL(Match::Action, press(none, 'S'));
+        VERIFY_ARE_EQUAL(L"Test.Copy", cmd.ID());
+
+        Log::Comment(L"Three keys");
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, 'K'));
+        VERIFY_ARE_EQUAL(Match::Waiting, press(none, 'G'));
+        VERIFY_ARE_EQUAL(L"ctrl+k g", KeyChordSerialization::ToString(sequence.Keys()));
+        VERIFY_ARE_EQUAL(Match::Action, press(none, 'G'));
+        VERIFY_ARE_EQUAL(L"Test.Find", cmd.ID());
+
+        Log::Comment(L"A key that leads nowhere is used up, and the next one starts over");
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, 'K'));
+        VERIFY_ARE_EQUAL(Match::NotBound, press(none, 'X'));
+        VERIFY_ARE_EQUAL(L"ctrl+k x", KeyChordSerialization::ToString(sequence.Keys()));
+        VERIFY_ARE_EQUAL(Match::None, press(none, 'S'));
+
+        Log::Comment(L"Escape cancels, and leaves nothing to report");
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, 'K'));
+        VERIFY_ARE_EQUAL(Match::NotBound, press(none, VK_ESCAPE));
+        VERIFY_IS_NULL(sequence.Keys());
+        VERIFY_ARE_EQUAL(Match::None, press(none, 'S'));
+
+        Log::Comment(L"Forgotten after a timeout");
+        VERIFY_ARE_EQUAL(Match::Waiting, press(ctrl, 'K'));
+        sequence.Reset();
+        VERIFY_ARE_EQUAL(Match::None, press(none, 'S'));
+
+        Log::Comment(L"The shorter shortcut wins");
+        VERIFY_ARE_EQUAL(Match::Action, press(ctrl, 'J'));
+        VERIFY_ARE_EQUAL(L"Test.Close", cmd.ID());
+    }
+
+    void KeyBindingsTests::KeySequenceConflicts()
+    {
+        const auto json = VerifyParseSucceeded(R"([
+            { "command": "copy", "id": "Test.Copy", "keys": "ctrl+k s" },
+            { "command": "paste", "id": "Test.Paste", "keys": "ctrl+k g g" },
+            { "command": "closeTab", "id": "Test.Close", "keys": "ctrl+j" },
+            { "command": "globalSummon", "id": "Test.Summon", "keys": "ctrl+k w" },
+            { "command": "quakeMode", "id": "Test.Quake", "keys": "ctrl+q" }
+        ])");
+        auto actionMap = winrt::make_self<implementation::ActionMap>();
+        actionMap->LayerJson(json, OriginTag::User);
+
+        const auto conflicts = [&](const wchar_t* text) {
+            return actionMap->KeySequenceConflicts(KeyChordSerialization::FromString(text)).Size();
+        };
+        VERIFY_ARE_EQUAL(3u, conflicts(L"ctrl+k"));
+        VERIFY_ARE_EQUAL(1u, conflicts(L"ctrl+k g"));
+        VERIFY_ARE_EQUAL(1u, conflicts(L"ctrl+k s t"));
+        VERIFY_ARE_EQUAL(1u, conflicts(L"ctrl+j n"));
+        VERIFY_ARE_EQUAL(0u, conflicts(L"ctrl+k t"));
+        VERIFY_ARE_EQUAL(0u, conflicts(L"ctrl+k s"));
+
+        Log::Comment(L"One that was just removed is no conflict");
+        actionMap->DeleteKeyBinding(KeyChordSerialization::FromString(L"ctrl+k g g"));
+        VERIFY_ARE_EQUAL(0u, conflicts(L"ctrl+k g"));
+
+        Log::Comment(L"Windows can't register several keys as a hotkey");
+        VERIFY_ARE_EQUAL(1u, actionMap->GlobalHotkeys().Size());
     }
 
     void KeyBindingsTests::ManyKeysSameAction()
@@ -660,6 +805,57 @@ namespace SettingsModelUnitTests
             VERIFY_ARE_EQUAL(0u, invalidActionMap->_KeyMap.size());
             VERIFY_THROWS(invalidActionMap->LayerJson(bindingsInvalidJson, OriginTag::None);, std::exception);
         }
+    }
+
+    void KeyBindingsTests::TestTabGroupArgs()
+    {
+        const std::string bindingsString{ R"([
+            { "keys": ["a"], "id": "Test.GroupTabNew", "command": "groupTab" },
+            { "keys": ["b"], "id": "Test.GroupTab", "command": { "action": "groupTab", "name": "Servers", "color": "#112233", "collapsed": true } },
+            { "keys": ["c"], "id": "Test.FocusByName", "command": { "action": "focusTabGroup", "name": "Servers" } },
+            { "keys": ["d"], "id": "Test.FocusByIndex", "command": { "action": "focusTabGroup", "index": 2 } },
+            { "keys": ["e"], "id": "Test.MoveBack", "command": { "action": "moveTabGroup", "direction": "backward" } },
+            { "keys": ["f"], "id": "Test.MoveToWindow", "command": { "action": "moveTabGroup", "window": "new" } },
+            { "keys": ["g"], "id": "Test.MoveNowhere", "command": "moveTabGroup" }
+        ])" };
+
+        const auto bindingsJson = VerifyParseSucceeded(bindingsString);
+        auto actionMap = winrt::make_self<implementation::ActionMap>();
+        actionMap->LayerJson(bindingsJson, OriginTag::None);
+        // The last one doesn't say where to, so it isn't there.
+        VERIFY_ARE_EQUAL(6u, actionMap->_KeyMap.size());
+
+        const auto get = [&](const char key) {
+            return ::TestUtils::GetActionAndArgs(*actionMap, KeyChord{ false, false, false, false, static_cast<int32_t>(key), 0 });
+        };
+        {
+            const auto actionAndArgs = get('A');
+            VERIFY_ARE_EQUAL(ShortcutAction::GroupTab, actionAndArgs.Action());
+            const auto args = actionAndArgs.Args().as<GroupTabArgs>();
+            VERIFY_IS_TRUE(args.Name().empty());
+            VERIFY_IS_NULL(args.Color());
+            VERIFY_IS_NULL(args.Collapsed());
+        }
+        {
+            const auto args = get('B').Args().as<GroupTabArgs>();
+            VERIFY_ARE_EQUAL(L"Servers", args.Name());
+            VERIFY_IS_NOT_NULL(args.Color());
+            VERIFY_ARE_EQUAL(til::color(0x11, 0x22, 0x33), til::color(args.Color().Value()));
+            VERIFY_IS_NOT_NULL(args.Collapsed());
+            VERIFY_IS_TRUE(args.Collapsed().Value());
+        }
+        {
+            const auto args = get('C').Args().as<FocusTabGroupArgs>();
+            VERIFY_ARE_EQUAL(L"Servers", args.Name());
+            VERIFY_IS_NULL(args.Index());
+        }
+        {
+            const auto args = get('D').Args().as<FocusTabGroupArgs>();
+            VERIFY_IS_NOT_NULL(args.Index());
+            VERIFY_ARE_EQUAL(2u, args.Index().Value());
+        }
+        VERIFY_ARE_EQUAL(MoveTabDirection::Backward, get('E').Args().as<MoveTabGroupArgs>().Direction());
+        VERIFY_ARE_EQUAL(L"new", get('F').Args().as<MoveTabGroupArgs>().Window());
     }
 
     void KeyBindingsTests::TestToggleCommandPaletteArgs()

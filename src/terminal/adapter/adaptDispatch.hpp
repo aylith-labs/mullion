@@ -30,6 +30,7 @@ class AdapterTest;
 
 namespace Microsoft::Console::VirtualTerminal
 {
+    class ITermImages;
     class KittyGraphics;
 
     class AdaptDispatch : public ITermDispatch
@@ -325,6 +326,9 @@ namespace Microsoft::Console::VirtualTerminal
         std::shared_ptr<SixelParser> _sixelParser;
         friend class KittyGraphics;
         std::shared_ptr<KittyGraphics> _kittyGraphics;
+        friend class ITermImages;
+        std::shared_ptr<ITermImages> _itermImages;
+        KittyGraphics& _graphics();
         std::unique_ptr<FontBuffer> _fontBuffer;
         std::shared_ptr<MacroBuffer> _macroBuffer;
         std::optional<unsigned int> _initialCodePage;

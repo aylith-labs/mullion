@@ -22,6 +22,13 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_FONT_SETTING(Windows.Foundation.Collections.IMap<String COMMA Single>, FontAxes);
         INHERITABLE_FONT_SETTING(Boolean, EnableBuiltinGlyphs);
         INHERITABLE_FONT_SETTING(Boolean, EnableColorGlyphs);
+        INHERITABLE_FONT_SETTING(String, BoldFontFace);
+        INHERITABLE_FONT_SETTING(Int32, BoldFontWeight);
+        INHERITABLE_FONT_SETTING(String, ItalicFontFace);
+        INHERITABLE_FONT_SETTING(Int32, ItalicFontWeight);
+        INHERITABLE_FONT_SETTING(String, BoldItalicFontFace);
+        INHERITABLE_FONT_SETTING(Int32, BoldItalicFontWeight);
+        INHERITABLE_FONT_SETTING(Windows.Foundation.Collections.IVector<String>, FontRanges);
         INHERITABLE_FONT_SETTING(String, CellWidth);
         INHERITABLE_FONT_SETTING(String, CellHeight);
     }

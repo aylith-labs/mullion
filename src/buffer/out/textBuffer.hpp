@@ -133,6 +133,7 @@ public:
 
     uint64_t GetLastMutationId() const noexcept;
     const til::CoordType GetFirstRowIndex() const noexcept;
+    uint64_t RowsDropped() const noexcept;
 
     const Microsoft::Console::Types::Viewport GetSize() const noexcept;
 
@@ -430,6 +431,7 @@ private:
 
     TextAttribute _currentAttributes;
     til::CoordType _firstRow = 0; // indexes top row (not necessarily 0)
+    uint64_t _rowsDropped = 0; // how many rows have left at the top
     uint64_t _lastMutationId = 0;
 
     Cursor _cursor;

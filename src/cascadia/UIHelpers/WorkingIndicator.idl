@@ -1,0 +1,29 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.UI
+{
+    // The animations are in the order the settings have them. Static does not move.
+    enum WorkingLook
+    {
+        Ring,
+        Dots,
+        Bars,
+        Pulse,
+        Orbit,
+        Braille,
+        Static
+    };
+
+    // Says that a program is working, for as long as it is active. 16 by 16.
+    [default_interface] runtimeclass WorkingIndicator : Windows.UI.Xaml.Controls.UserControl
+    {
+        WorkingIndicator();
+
+        WorkingLook Look;
+        static Windows.UI.Xaml.DependencyProperty LookProperty { get; };
+
+        Boolean IsActive;
+        static Windows.UI.Xaml.DependencyProperty IsActiveProperty { get; };
+    }
+}

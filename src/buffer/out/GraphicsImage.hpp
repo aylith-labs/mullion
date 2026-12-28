@@ -54,6 +54,9 @@ struct GraphicsGeometry
     til::CoordType rows = 0;
     // The cell size that virtual pixel values are relative to.
     til::size virtualCellSize;
+    // The size to draw at in virtual pixels, if it isn't a number of cells.
+    // The image is stretched to it. Empty means that it isn't given.
+    til::size size;
 
     GraphicsRect Destination(til::size cellSize) const noexcept;
 };

@@ -61,6 +61,7 @@ namespace Microsoft::Console::Render::Atlas
 
         // getter
         [[nodiscard]] std::wstring_view GetPixelShaderPath() noexcept;
+        [[nodiscard]] bool HasCustomShaders() const noexcept;
         [[nodiscard]] bool GetRetroTerminalEffect() const noexcept;
         [[nodiscard]] Types::Viewport GetViewportInCharacters(const Types::Viewport& viewInPixels) const noexcept;
         [[nodiscard]] Types::Viewport GetViewportInPixels(const Types::Viewport& viewInCharacters) const noexcept;
@@ -71,6 +72,9 @@ namespace Microsoft::Console::Render::Atlas
         [[nodiscard]] HRESULT SetHwnd(HWND hwnd) noexcept;
         void SetPixelShaderPath(std::wstring_view value) noexcept;
         void SetPixelShaderImagePath(std::wstring_view value) noexcept;
+        void SetCustomShaders(std::vector<CustomShader> value) noexcept;
+        void SetShaderAnimation(ShaderAnimation value) noexcept;
+        void SetFocused(bool focused) noexcept;
         void SetRetroTerminalEffect(bool enable) noexcept;
         void SetSoftwareRendering(bool enable) noexcept;
         void SetDisablePartialInvalidation(bool enable) noexcept;
@@ -87,7 +91,10 @@ namespace Microsoft::Console::Render::Atlas
         void _flushBufferLine();
         void _mapRegularText(size_t offBeg, size_t offEnd);
         void _mapBuiltinGlyphs(size_t offBeg, size_t offEnd);
-        void _mapCharacters(const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
+        const FontRange* _findFontRange(size_t offset, size_t offEnd) const noexcept;
+        const FontRange* _findFontRange(char32_t codepoint) const noexcept;
+        void _mapCharacters(const FontRange* range, const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
+        void _mapCharactersToFont(bool fallback, const std::wstring& fontName, bool italic, const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
         void _mapComplex(IDWriteFontFace2* mappedFontFace, u32 idx, u32 length, ShapedRow& row);
         ATLAS_ATTR_COLD void _mapReplacementCharacter(u32 from, u32 to, ShapedRow& row);
         void _fillColorBitmap(const size_t y, const size_t x1, const size_t x2, const u32 fgColor, const u32 bgColor, const u32 ulColor) noexcept;
@@ -168,6 +175,8 @@ namespace Microsoft::Console::Render::Atlas
             u16x2 lastPaintBufferLineCoord{};
             // UpdateHyperlinkHoveredId()
             u16 hyperlinkHoveredId = 0;
+            // SetFocused()
+            bool focused = false;
 
             // These tracks the highlighted regions on the screen that are yet to be painted.
             std::span<const til::point_span> searchHighlights;

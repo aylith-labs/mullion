@@ -55,6 +55,10 @@ public:
     int dpi = USER_DEFAULT_SCREEN_DPI;
     ULONG cursorPixelWidth = 1;
 
+    // The size of a character cell in the terminal that is attached via ConPTY.
+    // Until it tells us (PtySignal::SetCellSize), this is the size of the VT340.
+    til::size ptyCellSize{ 10, 20 };
+
     NTSTATUS ntstatusConsoleInputInitStatus;
     wil::unique_event_nothrow hConsoleInputInitEvent;
     DWORD dwInputThreadId;

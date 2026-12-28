@@ -155,6 +155,17 @@ try
             _DoSetWindowParent(reparentMessage);
             break;
         }
+        case PtySignal::SetCellSize:
+        {
+            CellSizeData msg = { 0 };
+            if (!_GetData(&msg, sizeof(msg)))
+            {
+                return S_OK;
+            }
+
+            _DoSetCellSize(msg);
+            break;
+        }
         default:
             THROW_HR(E_UNEXPECTED);
         }
@@ -247,6 +258,24 @@ void PtySignalInputThread::_DoSetWindowParent(const SetParentData& data)
     auto Unlock = wil::scope_exit([&] { UnlockConsole(); });
 
     ServiceLocator::SetPseudoWindowOwner(reinterpret_cast<HWND>(data.handle));
+}
+
+// Method Description:
+// - Stores the size of a character cell in the attached terminal. It's what we tell
+//   applications that ask for it, and how we know how many cells an image covers.
+// Arguments:
+// - data - Packet information containing the width and height in pixels
+// Return Value:
+// - <none>
+void PtySignalInputThread::_DoSetCellSize(const CellSizeData& data) const noexcept
+{
+    LockConsole();
+    auto Unlock = wil::scope_exit([&] { UnlockConsole(); });
+
+    if (data.width > 0 && data.height > 0)
+    {
+        ServiceLocator::LocateGlobals().ptyCellSize = { data.width, data.height };
+    }
 }
 
 // Method Description:

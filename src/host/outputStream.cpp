@@ -71,6 +71,15 @@ bool ConhostInternalGetSet::IsConPTY() const noexcept
 }
 
 // Routine Description:
+// - Retrieves the size of a character cell in pixels. Under ConPTY this is the size
+//   in the attached terminal. A console window of our own never changes it, and so
+//   it keeps the VT340 size.
+til::size ConhostInternalGetSet::GetCellSize() const noexcept
+{
+    return ServiceLocator::LocateGlobals().ptyCellSize;
+}
+
+// Routine Description:
 // - Retrieves the state machine for the active output buffer.
 // Arguments:
 // - <none>

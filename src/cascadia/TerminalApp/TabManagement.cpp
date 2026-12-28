@@ -102,6 +102,8 @@ namespace winrt::TerminalApp::implementation
     // - insertPosition: Optional parameter to indicate the position of tab.
     void TerminalPage::_InitializeTab(winrt::com_ptr<Tab> newTabImpl, uint32_t insertPosition)
     {
+        const auto currentTab = _GetFocusedTabImpl();
+
         newTabImpl->Initialize();
 
         // Push the current settings into the tab on when it's initialized.
@@ -123,6 +125,9 @@ namespace winrt::TerminalApp::implementation
                 }
             }
         }
+
+        // Pinned tabs come first, and a new tab isn't one of them.
+        insertPosition = std::max(insertPosition, _PinnedTabCount());
 
         // Add the new tab to the list of our tabs.
         _tabs.InsertAt(insertPosition, *newTabImpl);
@@ -169,6 +174,15 @@ namespace winrt::TerminalApp::implementation
                 {
                     page->_SendDesktopNotification(title, body, tab, content);
                 }
+            }
+        });
+
+        newTabImpl->TabTextMatched([weakThis{ get_weak() }, weakTab{ newTabImpl->get_weak() }](const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::TextMatchedEventArgs& args) {
+            const auto page{ weakThis.get() };
+            const auto tab{ weakTab.get() };
+            if (page && tab)
+            {
+                page->_OnTextMatched(tab, content, args);
             }
         });
 
@@ -229,9 +243,32 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
+        newTabImpl->GroupNameClicked([weakTab, weakThis{ get_weak() }]() {
+            const auto page = weakThis.get();
+            const auto tab = weakTab.get();
+            if (page && tab)
+            {
+                page->_ToggleTabGroup(tab->Group());
+            }
+        });
+        if (const auto menu = tabViewItem.ContextFlyout())
+        {
+            menu.Opening([weakTab, weakThis{ get_weak() }](auto&&, auto&&) {
+                const auto page = weakThis.get();
+                const auto tab = weakTab.get();
+                if (page && tab)
+                {
+                    page->_FillTabGroupMenu(tab);
+                }
+            });
+        }
+
         // This kicks off TabView::SelectionChanged, in response to which
         // we'll attach the terminal's Xaml control to the Xaml root.
         _tabView.SelectedItem(tabViewItem);
+
+        _SettleTabGroup(insertPosition);
+        _ApplyNewTabGroup(newTabImpl, currentTab);
     }
 
     // Method Description:
@@ -257,9 +294,11 @@ namespace winrt::TerminalApp::implementation
     // - tab: the Tab to update the title for.
     void TerminalPage::_UpdateTabIcon(Tab& tab)
     {
+        tab.WorkingLook(_WorkingLook());
+
         if (const auto content{ tab.GetActiveContent() })
         {
-            const auto& icon{ content.Icon() };
+            auto icon{ content.Icon() };
             const auto windowSettings = _currentWindowSettings();
 
             // The tabIconStyle setting overrides the theme when the user has
@@ -268,9 +307,21 @@ namespace winrt::TerminalApp::implementation
             // touched - the Settings UI cannot write theme values at all, which
             // is why this override exists. See doc/json-only-settings.md.
             const auto theme = _settings.GlobalSettings().CurrentTheme(windowSettings);
-            const auto iconStyle = windowSettings.HasTabIconStyle() ?
-                                       windowSettings.TabIconStyle() :
-                                       ((theme && theme.Tab()) ? theme.Tab().IconStyle() : IconStyle::Default);
+            auto iconStyle = windowSettings.HasTabIconStyle() ?
+                                 windowSettings.TabIconStyle() :
+                                 ((theme && theme.Tab()) ? theme.Tab().IconStyle() : IconStyle::Default);
+
+            if (iconStyle != IconStyle::Hidden)
+            {
+                if (const auto agent{ _AgentIcon(content) }; !agent.empty())
+                {
+                    icon = agent;
+                    if (_settings.GlobalSettings().AgentIcons() == AgentIconStyle::Monochrome)
+                    {
+                        iconStyle = IconStyle::Monochrome;
+                    }
+                }
+            }
 
             tab.UpdateIcon(icon, iconStyle);
         }
@@ -315,6 +366,7 @@ namespace winrt::TerminalApp::implementation
         {
             // collapse/show the tabs themselves
             _tabView.Visibility(isVisible ? Visibility::Visible : Visibility::Collapsed);
+            _QueueTabWidths();
         }
         if (_tabRow)
         {
@@ -380,7 +432,14 @@ namespace winrt::TerminalApp::implementation
             // made through VT).
             // Duplicate tabs intentionally ignore NewTabPosition() and always open next to the source tab.
             const auto insertPosition = tab.TabViewIndex() + 1;
-            _CreateNewTabFromPane(_MakePane(nullptr, tab, nullptr), insertPosition);
+            const auto group = tab.Group();
+            const auto duplicate = _GetTabImpl(_CreateNewTabFromPane(_MakePane(nullptr, tab, nullptr), insertPosition));
+            if (duplicate && group)
+            {
+                // It is right behind the source tab already.
+                duplicate->Group(group);
+                _UpdateTabGroups();
+            }
 
             const auto runtimeTabText{ tab.GetTabText() };
             if (!runtimeTabText.empty())
@@ -761,7 +820,7 @@ namespace winrt::TerminalApp::implementation
         // To close the window here, we need to close the hosting window.
         if (_tabs.Size() == 0)
         {
-            if (allowReplacementTab && !_currentWindowSettings().CloseWindowOnLastTab())
+            if (allowReplacementTab && !_poppedOut && !_currentWindowSettings().CloseWindowOnLastTab())
             {
                 // Keep the window and start it over with a fresh tab. Leaving an
                 // empty window would be worse than either alternative: there is
@@ -814,7 +873,17 @@ namespace winrt::TerminalApp::implementation
             // modulo tabCount, we clamp the values to the range [0,
             // tabCount) while still supporting moving leftward from 0 to
             // tabCount - 1.
-            const auto newTabIndex = ((tabCount + index + (bMoveRight ? 1 : -1)) % tabCount);
+            auto newTabIndex = index;
+            do
+            {
+                newTabIndex = ((tabCount + newTabIndex + (bMoveRight ? 1 : -1)) % tabCount);
+                // The tabs of a collapsed group are out of the way.
+                const auto group = _GetTabImpl(_tabs.GetAt(newTabIndex))->Group();
+                if (!group || !group->Collapsed)
+                {
+                    break;
+                }
+            } while (newTabIndex != index);
             _SelectTab(newTabIndex);
         }
         else
@@ -1357,7 +1426,8 @@ namespace winrt::TerminalApp::implementation
         }
 
         // `tab.Shutdown()` in `_RemoveTab()` sets the content to null = This checks if the tab is closed.
-        if (tab.Content())
+        // A pinned tab has no close button, and this is a shortcut for that.
+        if (tab.Content() && !tab.IsPinned())
         {
             ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"middleClick" } };
             _HandleCloseTabRequested(tab);
@@ -1430,6 +1500,9 @@ namespace winrt::TerminalApp::implementation
     // - eventArgs: the event's constituent arguments
     void TerminalPage::_OnTabSelectionChanged(const IInspectable& sender, const WUX::Controls::SelectionChangedEventArgs& /*eventArgs*/)
     {
+        // The selected tab is shown even in a collapsed group.
+        _UpdateTabGroups();
+
         if (!_rearranging && !_removing)
         {
             auto tabView = sender.as<MUX::Controls::TabView>();
@@ -1451,12 +1524,35 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_UpdateTabIndices()
     {
         const auto size = _tabs.Size();
+        const auto pinned = _PinnedTabCount();
         for (uint32_t i = 0; i < size; ++i)
         {
             auto tab{ _tabs.GetAt(i) };
             auto tabImpl{ winrt::get_self<Tab>(tab) };
-            tabImpl->UpdateTabViewIndex(i, size);
+            tabImpl->UpdateTabViewIndex(i, size, pinned);
         }
+        _UpdateTabGroups();
+    }
+
+    uint32_t TerminalPage::_PinnedTabCount() const
+    {
+        uint32_t count = 0;
+        for (const auto& tab : _tabs)
+        {
+            count += tab.IsPinned() ? 1 : 0;
+        }
+        return count;
+    }
+
+    // Method Description:
+    // - The nearest place to `index` where the given tab may be. Pinned tabs come
+    //   first, and stay among themselves.
+    uint32_t TerminalPage::_ClampTabIndex(const winrt::TerminalApp::Tab& tab, const int32_t index) const
+    {
+        const auto pinned = gsl::narrow_cast<int32_t>(_PinnedTabCount());
+        const auto first = tab.IsPinned() ? 0 : pinned;
+        const auto last = (tab.IsPinned() ? pinned : gsl::narrow_cast<int32_t>(_tabs.Size())) - 1;
+        return gsl::narrow_cast<uint32_t>(std::clamp(index, first, std::max(first, last)));
     }
 
     // Method Description:
@@ -1482,16 +1578,17 @@ namespace winrt::TerminalApp::implementation
     // - Moves the tab to another index in the tabs row (if required).
     // Arguments:
     // - currentTabIndex: the current index of the tab to move
-    // - suggestedNewTabIndex: the new index of the tab, might get clamped to fit int the tabs row boundaries
+    // - suggestedNewTabIndex: the new index of the tab, might get clamped to fit into the tabs row boundaries,
+    //   and to keep pinned tabs together
     // Return Value:
     // - <none>
     void TerminalPage::_TryMoveTab(const uint32_t currentTabIndex,
                                    const int32_t suggestedNewTabIndex)
     {
-        auto newTabIndex = gsl::narrow_cast<uint32_t>(std::clamp<int32_t>(suggestedNewTabIndex, 0, _tabs.Size() - 1));
+        auto tab = _tabs.GetAt(currentTabIndex);
+        const auto newTabIndex = _ClampTabIndex(tab, suggestedNewTabIndex);
         if (currentTabIndex != newTabIndex)
         {
-            auto tab = _tabs.GetAt(currentTabIndex);
             auto tabViewItem = tab.TabViewItem();
             _tabs.RemoveAt(currentTabIndex);
             _tabs.InsertAt(newTabIndex, tab);
@@ -1500,6 +1597,7 @@ namespace winrt::TerminalApp::implementation
             _tabView.TabItems().RemoveAt(currentTabIndex);
             _tabView.TabItems().InsertAt(newTabIndex, tabViewItem);
             _tabView.SelectedItem(tabViewItem);
+            _SettleTabGroup(newTabIndex);
 
             if (auto autoPeer = Automation::Peers::FrameworkElementAutomationPeer::FromElement(*this))
             {
@@ -1533,7 +1631,27 @@ namespace winrt::TerminalApp::implementation
                 auto& tabs{ _tabs };
                 auto tab = tabs.GetAt(from.value());
                 tabs.RemoveAt(from.value());
+                // Dropped among the pinned tabs without being one, or the other
+                // way around: go to the nearest place that is right.
                 tabs.InsertAt(to.value(), tab);
+                if (const auto allowed = gsl::narrow_cast<int>(_ClampTabIndex(tab, to.value())); allowed != to.value())
+                {
+                    tabs.RemoveAt(to.value());
+                    tabs.InsertAt(allowed, tab);
+
+                    // This is not the user's doing anymore.
+                    const auto items = _tabView.TabItems();
+                    const auto item = tab.TabViewItem();
+                    const auto dropped = to.value();
+                    _rearranging = false;
+                    items.RemoveAt(dropped);
+                    items.InsertAt(allowed, item);
+                    to = allowed;
+                }
+                _rearranging = false;
+                _SettleTabGroup(to.value());
+                // A collapsed group came along, so it may be elsewhere by now.
+                to = gsl::narrow_cast<int>(_GetTabIndex(tab).value_or(to.value()));
                 _UpdateTabIndices();
             }
             CATCH_LOG();
@@ -1635,6 +1753,13 @@ namespace winrt::TerminalApp::implementation
     //   pane's profile asks for, tells the user in the ways the profile asks for.
     void TerminalPage::_OnCommandFinished(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args)
     {
+        // Whatever ran here is gone, also when that can't be seen from outside, as in WSL.
+        auto& foreground = winrt::get_self<TerminalPaneContent>(content)->Foreground;
+        foreground.Agent = nullptr;
+        foreground.Process.reset();
+        foreground.NextLook = std::chrono::steady_clock::time_point{};
+        _lookForAgents->Run();
+
         const auto profile{ content.GetProfile() };
         if (!profile)
         {
@@ -1680,6 +1805,40 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - Text the user wants to know about appeared in one of our panes. Tells them
+    //   in the ways the pane's profile asks for, unless they are looking at it.
+    void TerminalPage::_OnTextMatched(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::TextMatchedEventArgs& args)
+    {
+        const auto profile{ content.GetProfile() };
+        if (!profile || _IsLookingAtPane(tab, content))
+        {
+            return;
+        }
+
+        const auto action{ profile.WatchForAction() };
+        if (WI_IsFlagSet(action, CommandFinishAction::Tab))
+        {
+            tab->AddTextMatches(args.Count());
+        }
+        if (WI_IsFlagSet(action, CommandFinishAction::Taskbar))
+        {
+            RaiseVisualBell.raise(nullptr, nullptr);
+        }
+        if (WI_IsFlagSet(action, CommandFinishAction::Notification))
+        {
+            const winrt::hstring title{ RS_fmt(L"TextMatched_Title", ::TerminalApp::CommandFinish::Shorten(args.Text(), 60)) };
+            const auto line{ ::TerminalApp::CommandFinish::Shorten(args.Line()) };
+            const winrt::hstring body{ args.Count() > 1 ? RS_fmt(L"TextMatched_BodyMore", line, args.Count() - 1) : line };
+            _SendDesktopNotification(title, body, tab, content, true, [weakControl{ winrt::make_weak(content.GetTermControl()) }, args]() {
+                if (const auto control{ weakControl.get() })
+                {
+                    control.GoToMatch(args);
+                }
+            });
+        }
+    }
+
+    // Method Description:
     // - Sends a desktop toast notification with the given title and body.
     //   When the toast is activated (clicked), the window is summoned and
     //   the originating tab is focused.
@@ -1688,7 +1847,7 @@ namespace winrt::TerminalApp::implementation
     // - body: The body text. If empty, a standard tab-activity message is built.
     // - tab: The tab to switch to when the toast is activated.
     // - evenWhenFocused: send it although the user is looking at the pane.
-    void TerminalPage::_SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused)
+    void TerminalPage::_SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused, std::function<void()> onActivated)
     {
         // Don't send a notification if the window is focused and the requesting
         // pane is the active pane. The user is already looking at it - unless
@@ -1745,12 +1904,12 @@ namespace winrt::TerminalApp::implementation
             .Tag = tabTag
         };
 
-        implementation::DesktopNotification::SendNotification(args, [weakThis{ get_weak() }, weakTab{ tab->get_weak() }, weakContent{ winrt::make_weak(content) }]() {
+        implementation::DesktopNotification::SendNotification(args, [weakThis{ get_weak() }, weakTab{ tab->get_weak() }, weakContent{ winrt::make_weak(content) }, onActivated = std::move(onActivated)]() {
             if (const auto page{ weakThis.get() })
             {
                 // The toast Activated callback runs on a background thread.
                 // Marshal to the UI thread for tab focus and window summon.
-                page->Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakPage{ page->get_weak() }, weakTab, weakContent]() {
+                page->Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakPage{ page->get_weak() }, weakTab, weakContent, onActivated]() {
                     if (const auto p{ weakPage.get() })
                     {
                         if (const auto t{ weakTab.get() })
@@ -1771,6 +1930,10 @@ namespace winrt::TerminalApp::implementation
                                             rootPane->FocusPane(pane);
                                         }
                                     });
+                                }
+                                if (onActivated)
+                                {
+                                    onActivated();
                                 }
                             }
                             else

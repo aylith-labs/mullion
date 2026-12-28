@@ -436,6 +436,7 @@ try
         _CheckViewportAndScroll();
 
         _scheduleRenditionBlink();
+        _updateHiddenText();
 
         // Add the previous cursor / composition to the dirty rect.
         _invalidateCurrentCursor();
@@ -1469,8 +1470,16 @@ void Renderer::_PaintBufferOutputHelper(_In_ IRenderEngine* const pEngine,
 
                 // Advance the cluster and column counts. Graphics placeholders
                 // are drawn as images, so their text is replaced with a space.
-                const auto chars = it->Chars();
-                _clusterBuffer.emplace_back(chars.starts_with(GraphicsPlaceholder::Character) ? std::wstring_view{ L" " } : chars, columnCount);
+                auto chars = it->Chars();
+                if (chars.starts_with(GraphicsPlaceholder::Character))
+                {
+                    chars = L" ";
+                }
+                else if (!_hidden.empty() && _isHidden(thisPoint) && !_IsAllSpaces(chars)) [[unlikely]]
+                {
+                    chars = L"\x2022";
+                }
+                _clusterBuffer.emplace_back(chars, columnCount);
                 it += std::max(it->Columns(), 1); // prevent infinite loop for no visible columns
                 cols += columnCount;
 
@@ -1813,6 +1822,79 @@ void Renderer::_invalidateOldComposition()
     }
 }
 
+// Finds the text that must not be readable. This is done for each frame before it is
+// painted, because what has been on the screen once is on the recording.
+void Renderer::_updateHiddenText()
+{
+    HiddenKey key{ .generation = _pData->GetHiddenGeneration() };
+    if (key.generation == 0 && _hidden.empty()) [[likely]]
+    {
+        _hiddenKey = key;
+        return;
+    }
+
+    if (key.generation != 0)
+    {
+        const auto& buffer = _pData->GetTextBuffer();
+        key.buffer = &buffer;
+        key.mutation = buffer.GetLastMutationId();
+        key.top = _viewport.Top();
+        key.bottom = _viewport.BottomExclusive();
+        if (key == _hiddenKey)
+        {
+            return;
+        }
+    }
+
+    std::vector<til::point_span> hidden;
+    if (key.generation != 0)
+    {
+        hidden = _pData->GetHiddenSpans(key.top, key.bottom);
+        for (auto& span : hidden)
+        {
+            span.start.y -= key.top;
+            span.end.y -= key.top;
+        }
+    }
+
+    // A row may have to change although nobody wrote to it, because the next one completes the match.
+    const auto screen = _viewport.ToOrigin();
+    const auto invalidate = [&](const std::vector<til::point_span>& spans, const std::vector<til::point_span>& others) {
+        for (const auto& span : spans)
+        {
+            if (std::find(others.begin(), others.end(), span) != others.end())
+            {
+                continue;
+            }
+            til::rect rows{ 0, span.start.y, til::CoordTypeMax, span.end.y + 1 };
+            if (screen.TrimToViewport(&rows))
+            {
+                for (const auto pEngine : _engines)
+                {
+                    LOG_IF_FAILED(pEngine->Invalidate(&rows));
+                }
+            }
+        }
+    };
+    invalidate(_hidden, hidden);
+    invalidate(hidden, _hidden);
+
+    _hidden = std::move(hidden);
+    _hiddenKey = key;
+}
+
+bool Renderer::_isHidden(const til::point screenPosition) const noexcept
+{
+    for (const auto& span : _hidden)
+    {
+        if (screenPosition >= span.start && screenPosition < span.end)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Invalidate the line that the active TSF composition is on,
 // so that _PaintBufferOutput() actually gets a chance to draw it.
 void Renderer::_prepareNewComposition()
@@ -1897,6 +1979,7 @@ void Renderer::_PaintCursor(_In_ IRenderEngine* const pEngine)
     info.searchHighlightFocused = _pData->GetSearchHighlightFocused();
     info.selectionSpans = _pData->GetSelectionSpans();
     info.selectionBackground = _renderSettings.GetColorTableEntry(TextColor::SELECTION_BACKGROUND);
+    info.colorTable = _renderSettings.GetColorTable();
     return pEngine->PrepareRenderInfo(std::move(info));
 }
 

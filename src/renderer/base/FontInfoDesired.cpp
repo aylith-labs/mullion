@@ -39,6 +39,16 @@ void FontInfoDesired::SetEnableColorGlyphs(bool colorGlyphs) noexcept
     _colorGlyphs = colorGlyphs;
 }
 
+void FontInfoDesired::SetVariants(FontVariants variants) noexcept
+{
+    _variants = std::move(variants);
+}
+
+const FontVariants& FontInfoDesired::GetVariants() const noexcept
+{
+    return _variants;
+}
+
 const CSSLengthPercentage& FontInfoDesired::GetCellWidth() const noexcept
 {
     return _cellWidth;

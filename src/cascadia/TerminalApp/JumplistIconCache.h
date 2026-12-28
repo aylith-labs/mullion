@@ -39,7 +39,9 @@ namespace TerminalApp
         // Returns the path to an .ico rendering `glyph`, or nullopt if it could
         // not be produced. Never throws: a missing icon is worth degrading over,
         // not worth failing the whole jump list for.
-        std::optional<std::wstring> Ensure(std::wstring_view glyph) noexcept;
+        // Also takes the icon of an agent, such as "agent:claude", which has a
+        // colour of its own unless `monochrome`.
+        std::optional<std::wstring> Ensure(std::wstring_view glyph, bool monochrome = false) noexcept;
 
         // Deletes every cached file that Ensure() did not hand out since this
         // object was constructed. Bounded growth matters here: the cache is keyed

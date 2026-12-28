@@ -4,9 +4,9 @@
   "title": "Microsoft's Windows Terminal Settings Profile Schema",
   "$defs": {
     "KeyChordSegment": {
-      "pattern": "^(?:(?:ctrl|alt|shift|win)\\+)*(?:app|backspace|browser_(?:back|forward|refresh|stop|search|favorites|home)|comma|delete|down|end|enter|esc|escape|home|insert|left|menu|minus|pagedown|pageup|period|pgdn|pgup|plus|right|space|tab|up|f(?:1\\d?|2[0-4]?|[3-9])|numpad\\d|numpad_(?:\\d|add|decimal|divide|minus|multiply|period|plus|subtract)|(?:vk|sc)\\((?:[1-9]|1?\\d{2}|2[0-4]\\d|25[0-5])\\)|[^\\s+])(?:\\+(?:ctrl|alt|shift|win))*$",
+      "pattern": "^(?:(?:ctrl|alt|shift|win)\\+)*(?:app|backspace|browser_(?:back|forward|refresh|stop|search|favorites|home)|comma|delete|down|end|enter|esc|escape|home|insert|left|menu|minus|pagedown|pageup|period|pgdn|pgup|plus|right|space|tab|up|f(?:1\\d?|2[0-4]?|[3-9])|numpad\\d|numpad_(?:\\d|add|decimal|divide|minus|multiply|period|plus|subtract)|(?:vk|sc)\\((?:[1-9]|1?\\d{2}|2[0-4]\\d|25[0-5])\\)|[^\\s+])(?:\\+(?:ctrl|alt|shift|win))*(?: (?:(?:ctrl|alt|shift|win)\\+)*(?:app|backspace|browser_(?:back|forward|refresh|stop|search|favorites|home)|comma|delete|down|end|enter|esc|escape|home|insert|left|menu|minus|pagedown|pageup|period|pgdn|pgup|plus|right|space|tab|up|f(?:1\\d?|2[0-4]?|[3-9])|numpad\\d|numpad_(?:\\d|add|decimal|divide|minus|multiply|period|plus|subtract)|(?:vk|sc)\\((?:[1-9]|1?\\d{2}|2[0-4]\\d|25[0-5])\\)|[^\\s+])(?:\\+(?:ctrl|alt|shift|win))*)*$",
       "type": "string",
-      "description": "The string should fit the format \"[ctrl+][alt+][shift+][win+]<KeyName>\", where each modifier is optional. KeyName is either any single key character, an explicit virtual key or scan code in the form vk(nnn) and sc(nnn) respectively, or one of the special names listed at https://docs.microsoft.com/en-us/windows/terminal/customize-settings/actions#accepted-modifiers-and-keys"
+      "description": "The string should fit the format \"[ctrl+][alt+][shift+][win+]<KeyName>\", where each modifier is optional. For keys pressed one after another, put a space between them: \"ctrl+k s\". KeyName is either any single key character, an explicit virtual key or scan code in the form vk(nnn) and sc(nnn) respectively, or one of the special names listed at https://docs.microsoft.com/en-us/windows/terminal/customize-settings/actions#accepted-modifiers-and-keys"
     },
     "Color": {
       "default": "#",
@@ -255,6 +255,42 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "backgroundGradient": {
+          "description": "Soft spots of color when unfocused. Each is a color, how far it is from the left and from the top, and its size, such as \"#7a3cff66 15% 20% 60%\".",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "shaders": {
+          "description": "Files with shaders when unfocused, in HLSL, or in GLSL as Ghostty and Shadertoy have them. Each gets what the one before it has drawn.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shaderAnimation": {
+          "default": "focused",
+          "description": "When shaders that look at the time are drawn anew for every frame when unfocused.",
+          "enum": [
+            "always",
+            "focused",
+            "never"
+          ],
+          "type": "string"
+        },
+        "backgroundGradientMotion": {
+          "default": "none",
+          "description": "How the background gradient moves when unfocused.",
+          "enum": [
+            "none",
+            "drift",
+            "breathe",
+            "orbit"
+          ],
+          "type": "string"
+        },
         "backgroundImageStretchMode": {
           "default": "uniformToFill",
           "description": "Sets how the background image is resized to fill the window when unfocused.",
@@ -416,6 +452,50 @@
           "description": "When set to true, Emoji are displayed in full color. When set to false, they are displayed in the text's foreground color.",
           "type": "boolean"
         },
+        "boldFace": {
+          "default": "",
+          "description": "Name of the font for bold text. When it's empty, bold text has the font set by \"face\".",
+          "type": "string"
+        },
+        "boldWeight": {
+          "default": 0,
+          "description": "Weight of bold text, from 100 (thin) to 990 (extra-black). 0 is the usual weight: 700.",
+          "maximum": 990,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "italicFace": {
+          "default": "",
+          "description": "Name of the font for italic text. When it's empty, italic text has the font set by \"face\".",
+          "type": "string"
+        },
+        "italicWeight": {
+          "default": 0,
+          "description": "Weight of italic text, from 100 (thin) to 990 (extra-black). 0 is the usual weight: the one set by \"weight\".",
+          "maximum": 990,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "boldItalicFace": {
+          "default": "",
+          "description": "Name of the font for bold italic text. When it's empty, bold italic text has the font set by \"face\".",
+          "type": "string"
+        },
+        "boldItalicWeight": {
+          "default": 0,
+          "description": "Weight of bold italic text, from 100 (thin) to 990 (extra-black). 0 is the usual weight: the one of bold text.",
+          "maximum": 990,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ranges": {
+          "description": "Fonts for certain characters. Each entry has characters, an equals sign and the name of a font, such as \"U+E000-U+F8FF=Symbols Nerd Font Mono\". Several ranges are separated by commas. The first entry that has a character counts.",
+          "items": {
+            "type": "string",
+            "pattern": "^\\s*[Uu]\\+[0-9A-Fa-f]{1,6}(\\s*-\\s*([Uu]\\+)?[0-9A-Fa-f]{1,6})?(\\s*,\\s*[Uu]\\+[0-9A-Fa-f]{1,6}(\\s*-\\s*([Uu]\\+)?[0-9A-Fa-f]{1,6})?)*\\s*=\\s*\\S.*$"
+          },
+          "type": "array"
+        },
         "cellWidth": {
           "$ref": "#/$defs/CSSLengthPercentage",
           "description": "Override the width of the terminal's cells. The override works similar to CSS' letter-spacing. It defaults to the natural glyph advance width of the primary font rounded to the nearest pixel."
@@ -527,6 +607,18 @@
         "workspaces",
         "focusBellTab",
         "equalizePanes",
+        "toggleTabPinned",
+        "groupTab",
+        "ungroupTab",
+        "toggleTabGroup",
+        "focusTabGroup",
+        "moveTabGroup",
+        "closeTabGroup",
+        "watchText",
+        "stopWatchingText",
+        "popOutPane",
+        "readAloud",
+        "toggleStreamerMode",
         "wt",
         "unbound"
       ],
@@ -1594,6 +1686,107 @@
         "direction"
       ]
     },
+    "GroupTabAction": {
+      "description": "Arguments for putting a tab in a group",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "groupTab"
+            },
+            "name": {
+              "type": "string",
+              "description": "The name of the group. It is made if there is none yet. Without a name, the tab gets a new group and you are asked for the name."
+            },
+            "color": {
+              "$ref": "#/$defs/Color",
+              "description": "The color of the group"
+            },
+            "collapsed": {
+              "type": "boolean",
+              "description": "Whether only the name of the group is shown, and not its tabs"
+            }
+          }
+        }
+      ]
+    },
+    "WatchTextAction": {
+      "description": "Arguments for watching for text",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "watchText"
+            },
+            "text": {
+              "type": "string",
+              "description": "The text to be told about when it appears in the pane. Without it, that is the selected text."
+            }
+          }
+        }
+      ]
+    },
+    "FocusTabGroupAction": {
+      "description": "Arguments for going to a tab group",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "focusTabGroup"
+            },
+            "name": {
+              "type": "string",
+              "description": "The name of the group. Without a name or an index, it goes to the next group."
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The position of the group in the tab row, starting at 0"
+            }
+          }
+        }
+      ]
+    },
+    "MoveTabGroupAction": {
+      "description": "Arguments for moving a tab group",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "moveTabGroup"
+            },
+            "direction": {
+              "$ref": "#/$defs/MoveTabDirection",
+              "description": "The direction to move the group"
+            },
+            "window": {
+              "type": "string",
+              "description": "The window to move the group to, or \"new\" for a new one"
+            }
+          }
+        }
+      ]
+    },
     "MultipleActionsAction": {
       "description": "Arguments for the multiple actions command",
       "allOf": [
@@ -2318,6 +2511,18 @@
               "$ref": "#/$defs/MoveTabAction"
             },
             {
+              "$ref": "#/$defs/GroupTabAction"
+            },
+            {
+              "$ref": "#/$defs/FocusTabGroupAction"
+            },
+            {
+              "$ref": "#/$defs/WatchTextAction"
+            },
+            {
+              "$ref": "#/$defs/MoveTabGroupAction"
+            },
+            {
               "$ref": "#/$defs/MultipleActionsAction"
             },
             {
@@ -2559,6 +2764,38 @@
           "default": true,
           "description": "When set to true, a pane that was running a session multiplexer (shefrd, herdr, tmux, screen, zellij) re-runs it on the next start, reattaching to the session its server is still holding. Requires firstWindowPreference to be persistedLayout or persistedLayoutAndContent.",
           "type": "boolean"
+        },
+        "agentIcons": {
+          "default": "color",
+          "description": "Whether a tab shows the icon of the coding agent that runs in it, instead of the icon of its profile. \"color\" shows it in the colors of its maker, \"monochrome\" in the color of the text, and \"off\" keeps the icon of the profile.",
+          "enum": [
+            "color",
+            "monochrome",
+            "off"
+          ],
+          "type": "string"
+        },
+        "workingIndicator": {
+          "default": "animated",
+          "description": "How a tab shows that its program is working. \"animated\" shows the animation chosen with workingAnimation, and \"static\" a mark that does not move. When animations are turned off, the mark never moves.",
+          "enum": [
+            "animated",
+            "static"
+          ],
+          "type": "string"
+        },
+        "workingAnimation": {
+          "default": "ring",
+          "description": "The animation on a tab whose program is working, when workingIndicator is \"animated\".",
+          "enum": [
+            "ring",
+            "dots",
+            "bars",
+            "pulse",
+            "orbit",
+            "braille"
+          ],
+          "type": "string"
         },
         "resumeExtraPrograms": {
           "default": [],
@@ -3257,6 +3494,30 @@
           ],
           "type": "string"
         },
+        "tabPicture": {
+          "default": true,
+          "description": "When set to true, resting the pointer on a tab that is not selected shows a live picture of its panes.",
+          "type": "boolean"
+        },
+        "tabPictureDelay": {
+          "default": 400,
+          "description": "How long the pointer rests on a tab before its picture appears, in milliseconds.",
+          "maximum": 5000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tabPictureWidth": {
+          "default": 500,
+          "description": "How wide the picture of a hovered tab is, in pixels. It is smaller when the window has no room for it.",
+          "maximum": 1600,
+          "minimum": 200,
+          "type": "integer"
+        },
+        "pinnedTabsShowIconOnly": {
+          "default": true,
+          "description": "When set to true, a pinned tab shows only its icon and its status, without its title. Tabs on the left or right side of the window keep their title.",
+          "type": "boolean"
+        },
         "showTabIndex": {
           "default": false,
           "description": "When set to true, each tab shows its position in the row ahead of its title, numbered from 1. Only the first nine positions have default switchToTab key bindings; the number is shown for every tab regardless.",
@@ -3266,6 +3527,13 @@
           "default": true,
           "description": "When set to true, closing the last tab closes the window. When set to false, the window stays open and a new tab with the default profile takes its place. Tearing the last tab out into another window still closes the window it left.",
           "type": "boolean"
+        },
+        "keySequenceTimeout": {
+          "default": 3000,
+          "description": "How long to wait for the next key of a shortcut made of several keys, such as \"ctrl+k s\", in milliseconds. 0 waits until a key is pressed.",
+          "maximum": 60000,
+          "minimum": 0,
+          "type": "integer"
         },
         "paneResizeStep": {
           "default": 5,
@@ -3333,6 +3601,43 @@
             "titleLength"
           ],
           "type": "string"
+        },
+        "viMode": {
+          "default": false,
+          "description": "When set to true, mark mode has the keys of vi: h, j, k and l move a cursor through the text of the pane, v selects, y copies and / searches.",
+          "type": "boolean"
+        },
+        "streamerModeHide": {
+          "description": "Regular expressions for text that streamer mode hides, besides passwords, tokens and keys. If one has a group, only what the group matches is hidden.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "streamerModeShowKeys": {
+          "default": false,
+          "description": "When set to true, streamer mode shows the keys you press at the bottom of the pane. What you type into a password prompt is never shown.",
+          "type": "boolean"
+        },
+        "readAloudVoice": {
+          "default": "",
+          "description": "The voice for the readAloud action, such as \"Microsoft Zira\". Leave it empty for the voice chosen in Windows.",
+          "type": "string"
+        },
+        "readAloudSpeed": {
+          "default": 1,
+          "description": "How fast the readAloud action reads. 1 is the usual speed of the voice.",
+          "maximum": 6,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "viModeKeys": {
+          "description": "Your own keys for mark mode when \"viMode\" is on. Each one is the keys, a space and the action, such as \"H lineStart\", \"gh lineStart\" or \"<ctrl+e> down\". The action \"none\" takes a key away.",
+          "items": {
+            "pattern": "^\\S+ (left|down|up|right|nextWord|previousWord|wordEnd|nextBigWord|previousBigWord|bigWordEnd|lineStart|textStart|lineEnd|top|bottom|screenTop|screenMiddle|screenBottom|halfPageUp|halfPageDown|pageUp|pageDown|previousParagraph|nextParagraph|findForward|findBackward|tillForward|tillBackward|repeatFind|repeatFindBackward|previousPrompt|nextPrompt|previousLink|nextLink|scrollToTop|scrollToMiddle|scrollToBottom|select|selectLines|selectBlock|otherEnd|selectAll|copy|copyLine|openLink|search|searchBackward|nextMatch|previousMatch|exit|none)$",
+            "type": "string"
+          },
+          "type": "array"
         },
         "wordDelimiters": {
           "default": " ./\\()\"'-:,.;<>~!@#$%^&*|+=[]{}~?│",
@@ -3408,6 +3713,39 @@
           ],
           "type": "string"
         },
+        "showPaneStarting": {
+          "default": false,
+          "description": "When set to true, a light runs around a new pane until its shell is ready.",
+          "type": "boolean"
+        },
+        "inactivePaneDim": {
+          "default": 0,
+          "description": "How much the panes that aren't active are dimmed, as a percentage. 0 doesn't dim them. Panes that receive what is typed in another are never dimmed.",
+          "maximum": 80,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inactivePaneDimColor": {
+          "default": "",
+          "description": "The colour that inactivePaneDim dims with, such as \"#000000\". Leave it empty for each pane's own background, which makes its text and images fade.",
+          "pattern": "^(#[A-Fa-f0-9]{3}(?:[A-Fa-f0-9]{3})?)?$",
+          "type": "string"
+        },
+        "mullionLinks": {
+          "default": false,
+          "description": "When set to true, a mullion:// link in a browser or any other program opens a folder, a workspace or a running pane here. A link that wants to run a command asks you first. Turning it on registers the links with Windows for your user account; turning it off takes that back.",
+          "type": "boolean"
+        },
+        "newTabGroup": {
+          "default": "none",
+          "description": "Which group of tabs a new tab joins by itself. \"currentTab\" is the group of the tab you were in. \"folder\" puts tabs that start in the same folder in one group, named after it.",
+          "enum": [
+            "none",
+            "currentTab",
+            "folder"
+          ],
+          "type": "string"
+        },
         "newTabPosition": {
           "default": "afterLastTab",
           "description": "Position of newly created tabs. Possible values are \"afterLastTab\" and \"afterCurrentTab\".",
@@ -3458,6 +3796,11 @@
             "string",
             "null"
           ]
+        },
+        "shellIntegration": {
+          "default": true,
+          "description": "When set to true, a shell that this profile starts tells the terminal where each prompt, command and output begins, how the command ended, and which folder it is in. Works with PowerShell, cmd, Git Bash, and bash, zsh and fish in WSL, when the command line starts the shell and nothing else. None of your files are changed, and a shell that already does this is left alone.",
+          "type": "boolean"
         },
         "compatibility.reloadEnvironmentVariables": {
           "default": true,
@@ -3521,6 +3864,22 @@
           "description": "How \"notifyOnCommandFinish\" says it: `tab` shows the bell on the tab, `taskbar` flashes the taskbar button, `notification` shows a desktop notification. An array of these can be used.",
           "$ref": "#/$defs/CommandFinishAction"
         },
+        "watchFor": {
+          "description": "Text to be told about when it appears in a pane you are not looking at. Each entry is a regular expression, and upper and lower case are the same.",
+          "items": {
+            "type": "string",
+            "format": "regex"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "watchForAction": {
+          "default": "all",
+          "description": "How \"watchFor\" and the `watchText` action say it: `tab` counts the matches on the tab, `taskbar` flashes the taskbar button, `notification` shows a desktop notification. An array of these can be used.",
+          "$ref": "#/$defs/CommandFinishAction"
+        },
         "unfocusedAppearance": {
           "$ref": "#/$defs/AppearanceConfig",
           "description": "Sets the appearance of the terminal when it is unfocused.",
@@ -3575,6 +3934,42 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "backgroundGradient": {
+          "description": "Soft spots of color. Each is a color, how far it is from the left and from the top, and its size, such as \"#7a3cff66 15% 20% 60%\".",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "shaders": {
+          "description": "Files with shaders, in HLSL, or in GLSL as Ghostty and Shadertoy have them. Each gets what the one before it has drawn.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shaderAnimation": {
+          "default": "focused",
+          "description": "When shaders that look at the time are drawn anew for every frame.",
+          "enum": [
+            "always",
+            "focused",
+            "never"
+          ],
+          "type": "string"
+        },
+        "backgroundGradientMotion": {
+          "default": "none",
+          "description": "How the background gradient moves.",
+          "enum": [
+            "none",
+            "drift",
+            "breathe",
+            "orbit"
+          ],
+          "type": "string"
         },
         "backgroundImageStretchMode": {
           "default": "uniformToFill",

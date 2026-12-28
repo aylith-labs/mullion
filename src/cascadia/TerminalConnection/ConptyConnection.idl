@@ -21,6 +21,9 @@ namespace Microsoft.Terminal.TerminalConnection
 
         void ReparentWindow(UInt64 newParent);
 
+        // The size of a character cell, in pixels.
+        void SetCellSize(UInt32 width, UInt32 height);
+
         UInt64 RootProcessHandle();
 
         static event NewConnectionHandler NewConnection;

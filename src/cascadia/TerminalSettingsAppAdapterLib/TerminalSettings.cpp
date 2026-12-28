@@ -358,8 +358,22 @@ namespace winrt::Microsoft::Terminal::Settings
             _PixelShaderImagePath = pixelShaderImage.Resolved();
         }
 
+        std::vector<winrt::hstring> shaders;
+        if (const auto resources = appearance.Shaders())
+        {
+            for (const auto& shader : resources)
+            {
+                // One that isn't there is kept, so that somebody says so.
+                shaders.emplace_back(shader.Ok() ? shader.Resolved() : shader.Path());
+            }
+        }
+        _Shaders = winrt::single_threaded_vector(std::move(shaders));
+        _ShaderAnimation = appearance.ShaderAnimation();
+
         _BackgroundImageOpacity = appearance.BackgroundImageOpacity();
         _BackgroundImageStretchMode = appearance.BackgroundImageStretchMode();
+        _BackgroundGradient = appearance.BackgroundGradient();
+        _BackgroundGradientMotion = appearance.BackgroundGradientMotion();
         std::tie(_BackgroundImageHorizontalAlignment, _BackgroundImageVerticalAlignment) = ConvertConvergedAlignment(appearance.BackgroundImageAlignment());
 
         _RetroTerminalEffect = appearance.RetroTerminalEffect();
@@ -408,6 +422,13 @@ namespace winrt::Microsoft::Terminal::Settings
         _FontAxes = fontInfo.FontAxes();
         _EnableBuiltinGlyphs = fontInfo.EnableBuiltinGlyphs();
         _EnableColorGlyphs = fontInfo.EnableColorGlyphs();
+        _BoldFontFace = fontInfo.BoldFontFace();
+        _BoldFontWeight = fontInfo.BoldFontWeight();
+        _ItalicFontFace = fontInfo.ItalicFontFace();
+        _ItalicFontWeight = fontInfo.ItalicFontWeight();
+        _BoldItalicFontFace = fontInfo.BoldItalicFontFace();
+        _BoldItalicFontWeight = fontInfo.BoldItalicFontWeight();
+        _FontRanges = fontInfo.FontRanges();
         _CellWidth = fontInfo.CellWidth();
         _CellHeight = fontInfo.CellHeight();
         _Padding = profile.Padding();
@@ -463,6 +484,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _AllowVtClipboardWrite = profile.AllowVtClipboardWrite();
         _AllowOscNotifications = profile.AllowOscNotifications();
         _ShowProgramStatus = profile.ShowProgramStatus();
+        _WatchFor = profile.WatchFor();
         _PathTranslationStyle = profile.PathTranslationStyle();
         _DragDropDelimiter = profile.DragDropDelimiter();
     }
@@ -482,6 +504,13 @@ namespace winrt::Microsoft::Terminal::Settings
         _CopyOnSelect = windowSettings.CopyOnSelect();
         _CopyFormatting = windowSettings.CopyFormatting();
         _FocusFollowMouse = windowSettings.FocusFollowMouse();
+        _ShowPaneStarting = windowSettings.ShowPaneStarting();
+        _ReadAloudVoice = windowSettings.ReadAloudVoice();
+        _ReadAloudSpeed = windowSettings.ReadAloudSpeed();
+        _StreamerModeHide = windowSettings.StreamerModeHide();
+        _ShowPressedKeys = windowSettings.StreamerModeShowKeys();
+        _ViMode = windowSettings.ViMode();
+        _ViModeKeys = windowSettings.ViModeKeys();
         _ScrollToZoom = windowSettings.ScrollToZoom();
         _ImageClickToEnlarge = windowSettings.ImageClickToEnlarge();
         _ImageContextMenu = windowSettings.ImageContextMenu();

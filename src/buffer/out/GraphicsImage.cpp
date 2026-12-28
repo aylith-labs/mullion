@@ -70,6 +70,10 @@ GraphicsRect GraphicsGeometry::Destination(const til::size cellSize) const noexc
     const auto left = offset.x * scaleX;
     const auto top = offset.y * scaleY;
 
+    if (size)
+    {
+        return { left, top, left + size.width * scaleX, top + size.height * scaleY };
+    }
     if (columns > 0 && rows > 0)
     {
         // The image is scaled to fit the requested area while keeping its aspect ratio.

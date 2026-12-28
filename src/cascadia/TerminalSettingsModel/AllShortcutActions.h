@@ -88,6 +88,11 @@
     ON_ALL_ACTIONS(OpenWindowRenamer)       \
     ON_ALL_ACTIONS(DisplayWorkingDirectory) \
     ON_ALL_ACTIONS(SearchForText)           \
+    ON_ALL_ACTIONS(WatchText)               \
+    ON_ALL_ACTIONS(StopWatchingText)        \
+    ON_ALL_ACTIONS(PopOutPane)              \
+    ON_ALL_ACTIONS(ReadAloud)               \
+    ON_ALL_ACTIONS(ToggleStreamerMode)      \
     ON_ALL_ACTIONS(GlobalSummon)            \
     ON_ALL_ACTIONS(QuakeMode)               \
     ON_ALL_ACTIONS(FocusPane)               \
@@ -122,7 +127,14 @@
     ON_ALL_ACTIONS(OpenWorkspace)           \
     ON_ALL_ACTIONS(Workspaces)              \
     ON_ALL_ACTIONS(FocusBellTab)            \
-    ON_ALL_ACTIONS(EqualizePanes)
+    ON_ALL_ACTIONS(EqualizePanes)           \
+    ON_ALL_ACTIONS(ToggleTabPinned)         \
+    ON_ALL_ACTIONS(GroupTab)                \
+    ON_ALL_ACTIONS(UngroupTab)              \
+    ON_ALL_ACTIONS(ToggleTabGroup)          \
+    ON_ALL_ACTIONS(FocusTabGroup)           \
+    ON_ALL_ACTIONS(MoveTabGroup)            \
+    ON_ALL_ACTIONS(CloseTabGroup)
 
 #define ALL_SHORTCUT_ACTIONS_WITH_ARGS             \
     ON_ALL_ACTIONS_WITH_ARGS(AdjustFontSize)       \
@@ -133,11 +145,15 @@
     ON_ALL_ACTIONS_WITH_ARGS(ExecuteCommandline)   \
     ON_ALL_ACTIONS_WITH_ARGS(FindMatch)            \
     ON_ALL_ACTIONS_WITH_ARGS(SearchForText)        \
+    ON_ALL_ACTIONS_WITH_ARGS(WatchText)            \
     ON_ALL_ACTIONS_WITH_ARGS(GlobalSummon)         \
     ON_ALL_ACTIONS_WITH_ARGS(MoveFocus)            \
     ON_ALL_ACTIONS_WITH_ARGS(MovePane)             \
     ON_ALL_ACTIONS_WITH_ARGS(SwapPane)             \
     ON_ALL_ACTIONS_WITH_ARGS(MoveTab)              \
+    ON_ALL_ACTIONS_WITH_ARGS(GroupTab)             \
+    ON_ALL_ACTIONS_WITH_ARGS(FocusTabGroup)        \
+    ON_ALL_ACTIONS_WITH_ARGS(MoveTabGroup)         \
     ON_ALL_ACTIONS_WITH_ARGS(NewTab)               \
     ON_ALL_ACTIONS_WITH_ARGS(NewWindow)            \
     ON_ALL_ACTIONS_WITH_ARGS(NextTab)              \

@@ -83,6 +83,12 @@
       </uap:VisualElements>
 
       <Extensions>
+        <!-- Windows keeps an app's own registration in the registry to the app, so
+             the links have to be declared here. The mullionLinks setting decides
+             whether one does anything. -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="mullion-test" Parameters="&quot;%1&quot;" />
+        </uap3:Extension>
         <uap3:Extension Category="windows.appExecutionAlias" Executable="mult.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="mult.exe" />

@@ -33,6 +33,14 @@ $TaefSources = @(
     "$Tests\LinkCardFactsTests.cpp"
     "$Tests\LinkCardLayoutTests.cpp"
     "$Tests\WebPageFetcherTests.cpp"
+    "$Tests\MullionLinkTests.cpp"
+    "$Tests\ShellIntegrationTests.cpp"
+    "$Tests\ViModeTests.cpp"
+    "$Tests\FontRangesTests.cpp"
+    "$Tests\ReadAloudTests.cpp"
+    "$Tests\SecretsTests.cpp"
+    "$Tests\GradientTests.cpp"
+    "$Tests\KnownAgentsTests.cpp"
 )
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null

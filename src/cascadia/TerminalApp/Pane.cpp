@@ -1127,6 +1127,69 @@ Controls::Grid Pane::GetRootElement()
 }
 
 // Method Description:
+// - Makes a live view of this pane and everything split off it, laid out the way
+//   the panes are. A pane that is not a terminal can't be shown in two places at
+//   once, so it is represented by its title.
+// Return Value:
+// - The view, which fills whatever room it is given.
+FrameworkElement Pane::CreatePicture() const
+{
+    if (_IsLeaf())
+    {
+        const auto control{ GetTerminalControl() };
+        if (const auto picture{ control ? control.CreatePicture() : nullptr })
+        {
+            return picture;
+        }
+
+        Controls::TextBlock title;
+        title.Text(_content ? _content.Title() : winrt::hstring{});
+        // The whole picture is scaled down, and this with it.
+        title.FontSize(32);
+        title.TextWrapping(TextWrapping::Wrap);
+        title.TextAlignment(TextAlignment::Center);
+        title.HorizontalAlignment(HorizontalAlignment::Center);
+        title.VerticalAlignment(VerticalAlignment::Center);
+        return title;
+    }
+
+    const auto vertical = _splitState == SplitState::Vertical;
+    Controls::Grid grid;
+    for (const auto share : { _desiredSplitPosition, 1.0f - _desiredSplitPosition })
+    {
+        const auto length = GridLengthHelper::FromValueAndType(share, GridUnitType::Star);
+        if (vertical)
+        {
+            Controls::ColumnDefinition column;
+            column.Width(length);
+            grid.ColumnDefinitions().Append(column);
+        }
+        else
+        {
+            Controls::RowDefinition row;
+            row.Height(length);
+            grid.RowDefinitions().Append(row);
+        }
+    }
+    grid.ColumnSpacing(CombinedPaneBorderSize);
+    grid.RowSpacing(CombinedPaneBorderSize);
+
+    const auto first = _firstChild->CreatePicture();
+    const auto second = _secondChild->CreatePicture();
+    if (vertical)
+    {
+        Controls::Grid::SetColumn(second, 1);
+    }
+    else
+    {
+        Controls::Grid::SetRow(second, 1);
+    }
+    grid.Children().Append(first);
+    grid.Children().Append(second);
+    return grid;
+}
+
+// Method Description:
 // - If this is the last focused pane, returns itself. Returns nullptr if this
 //   is a leaf and it's not focused. If it's a parent, it returns nullptr if it nor
 //   any children of this pane were the last pane to be focused, or the Pane that
@@ -1224,6 +1287,7 @@ TermControl Pane::GetTerminalControl() const
 void Pane::ClearActive()
 {
     _lastActive = false;
+    _insideActive = false;
     if (!_IsLeaf())
     {
         _firstChild->ClearActive();
@@ -1243,7 +1307,72 @@ void Pane::ClearActive()
 void Pane::SetActive()
 {
     _lastActive = true;
+    if (!_IsLeaf())
+    {
+        _firstChild->_SetInsideActive();
+        _secondChild->_SetInsideActive();
+    }
     UpdateVisuals();
+}
+
+void Pane::_SetInsideActive()
+{
+    _insideActive = true;
+    if (_IsLeaf())
+    {
+        _UpdateDim();
+    }
+    else
+    {
+        _firstChild->_SetInsideActive();
+        _secondChild->_SetInsideActive();
+    }
+}
+
+// Method Description:
+// - Dims this pane, or stops that. A layer over the content rather than the
+//   content's own opacity: that would show what is behind the window, and it
+//   dims images like everything else.
+// - The only pane of a tab is never dimmed, nor is one that gets what is typed
+//   in another.
+void Pane::_UpdateDim()
+{
+    if (!_IsLeaf())
+    {
+        return;
+    }
+
+    const auto typedInto = _lastActive || _insideActive || (_broadcastEnabled && !_content.ReadOnly());
+    if (_themeResources.dimStrength <= 0.0 || typedInto || !_tabHasMultiplePanes || _highContrast)
+    {
+        _dimOverlay.Background(nullptr);
+        return;
+    }
+
+    auto color = Colors::Black();
+    if (_themeResources.dimColor)
+    {
+        color = *_themeResources.dimColor;
+    }
+    else if (const auto& background{ _content.BackgroundBrush() })
+    {
+        auto own = Colors::Transparent();
+        if (const auto& solid{ background.try_as<Media::SolidColorBrush>() })
+        {
+            own = solid.Color();
+        }
+        else if (const auto& acrylic{ background.try_as<Media::AcrylicBrush>() })
+        {
+            own = acrylic.TintColor();
+        }
+        // Without any of its own, a picture for the whole window shows through.
+        if (own.A != 0)
+        {
+            color = own;
+        }
+    }
+    color.A = static_cast<uint8_t>(std::lround(std::clamp(_themeResources.dimStrength, 0.0, 1.0) * 255.0));
+    _dimOverlay.Background(Media::SolidColorBrush{ color });
 }
 
 // Method Description:
@@ -1327,6 +1456,7 @@ void Pane::UpdateVisuals()
 
     _UpdatePaneHeaderBrush();
     _UpdateDividerBrush();
+    _UpdateDim();
 }
 
 // Method Description:
@@ -1892,6 +2022,29 @@ void Pane::_setPaneContent(IPaneContent content)
 }
 
 // Method Description:
+// - Puts something else into this leaf, and hands back what was there without
+//   closing it.
+IPaneContent Pane::ReplaceContent(IPaneContent content)
+{
+    assert(_IsLeaf());
+    _gotFocusRevoker.revoke();
+    _lostFocusRevoker.revoke();
+    _borderFirst.Child(nullptr);
+
+    auto previous = _takePaneContent();
+    _setPaneContent(std::move(content));
+
+    if (const auto& root{ _content.GetRoot() })
+    {
+        _borderFirst.Child(root);
+        _gotFocusRevoker = root.GotFocus(winrt::auto_revoke, { this, &Pane::_ContentGotFocusHandler });
+        _lostFocusRevoker = root.LostFocus(winrt::auto_revoke, { this, &Pane::_ContentLostFocusHandler });
+    }
+    UpdateVisuals();
+    return previous;
+}
+
+// Method Description:
 // - Works out what to show in a leaf's title header: the content's own title if
 //   it has one, then the profile's name, and "Terminal" as a last resort.
 // - Shells routinely set the title to the working directory. A full path fills
@@ -2020,6 +2173,11 @@ void Pane::_SetupLeafLayout(const winrt::Windows::UI::Xaml::UIElement& control)
     _root.Children().Append(_paneHeaderBorder);
     _root.Children().Append(_borderFirst);
 
+    // The pointer goes through it, to the content.
+    _dimOverlay.IsHitTestVisible(false);
+    Controls::Grid::SetRow(_dimOverlay, 1);
+    _root.Children().Append(_dimOverlay);
+
     if (control)
     {
         _borderFirst.Child(control);
@@ -2040,6 +2198,7 @@ void Pane::SetPaneTitlebarVisibility(const PaneTitlebarVisibility visibility, co
     if (_IsLeaf())
     {
         _ApplyPaneTitlebarVisibility();
+        _UpdateDim();
     }
     else
     {
@@ -2106,10 +2265,6 @@ void Pane::_UpdatePaneHeaderBrush()
     if (_themeResources.headerBackgroundBrush)
     {
         _paneHeaderBorder.Background(_themeResources.headerBackgroundBrush);
-    }
-    if (_themeResources.headerForegroundBrush)
-    {
-        _paneHeaderText.Foreground(_themeResources.headerForegroundBrush);
     }
 }
 
@@ -2658,6 +2813,7 @@ void Pane::_UpdateBorders()
     if (_IsLeaf())
     {
         _borderFirst.BorderThickness(ThicknessHelper::FromLengths(left, top, right, bottom));
+        _dimOverlay.Margin(_borderFirst.BorderThickness());
     }
     else
     {

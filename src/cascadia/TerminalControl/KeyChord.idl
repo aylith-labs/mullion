@@ -16,5 +16,10 @@ namespace Microsoft.Terminal.Control
         Windows.System.VirtualKeyModifiers Modifiers;
         Int32 Vkey;
         Int32 ScanCode;
+
+        // For a shortcut made of several keys: what is pressed before this one.
+        // Null for the first key, and so for every ordinary shortcut. Part of what
+        // makes two chords equal.
+        KeyChord Previous;
     }
 }

@@ -56,6 +56,10 @@ namespace TerminalApp
 
         Int32 SetStartupCommandline(CommandlineArgs args);
         void SetStartupContent(String json, Windows.Foundation.IReference<Windows.Foundation.Rect> bounds);
+        // Before the window is made: it is a small one for one pane. See
+        // TerminalPage.PopOut.cpp.
+        void SetPoppedOut();
+        Boolean PoppedOut { get; };
         void SetStartupActions(Windows.Foundation.Collections.IVector<Microsoft.Terminal.Settings.Model.ActionAndArgs> actions);
         void SetPersistedLayout(Microsoft.Terminal.Settings.Model.WindowLayout layout);
         Int32 ExecuteCommandline(CommandlineArgs args);
@@ -162,6 +166,9 @@ namespace TerminalApp
 
         void AttachContent(String content, UInt32 tabIndex);
         void SendContentToOther(RequestReceiveContentArgs args);
+
+        // Does what a mullion:// link asks for, once this window has started.
+        void OpenLink(String link);
 
         // The control pipe (see doc/control-pipe.md). Call these on the UI
         // thread only. None of them focus, activate or otherwise disturb the

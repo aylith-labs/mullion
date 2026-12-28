@@ -337,6 +337,11 @@ CATCH_RETURN()
     return _api.s->misc->customPixelShaderPath;
 }
 
+[[nodiscard]] bool AtlasEngine::HasCustomShaders() const noexcept
+{
+    return !_api.s->misc->customShaders.empty();
+}
+
 [[nodiscard]] bool AtlasEngine::GetRetroTerminalEffect() const noexcept
 {
     return _api.s->misc->useRetroTerminalEffect;
@@ -414,6 +419,38 @@ try
     }
 }
 CATCH_LOG()
+
+void AtlasEngine::SetCustomShaders(std::vector<CustomShader> value) noexcept
+try
+{
+    if (_api.s->misc->customShaders != value)
+    {
+        _api.s.write()->misc.write()->customShaders = std::move(value);
+        _resolveTransparencySettings();
+    }
+}
+CATCH_LOG()
+
+void AtlasEngine::SetShaderAnimation(const ShaderAnimation value) noexcept
+{
+    if (_api.s->misc->shaderAnimation != value)
+    {
+        _api.s.write()->misc.write()->shaderAnimation = value;
+    }
+}
+
+void AtlasEngine::SetFocused(const bool focused) noexcept
+{
+    if (_api.focused != focused)
+    {
+        _api.focused = focused;
+        // Shaders can tell, and some only move now.
+        if (HasCustomShaders() || !_api.s->misc->customPixelShaderPath.empty())
+        {
+            _api.invalidatedRows = invalidatedRowsAll;
+        }
+    }
+}
 
 void AtlasEngine::SetRetroTerminalEffect(bool enable) noexcept
 {
@@ -511,7 +548,7 @@ void AtlasEngine::_resolveTransparencySettings() noexcept
 {
     // An opaque background allows us to use true "independent" flips. See AtlasEngine::_createSwapChain().
     // We can't enable them if custom shaders are specified, because it's unknown, whether they support opaque inputs.
-    const bool useAlpha = _api.enableTransparentBackground || !_api.s->misc->customPixelShaderPath.empty();
+    const bool useAlpha = _api.enableTransparentBackground || !_api.s->misc->customPixelShaderPath.empty() || HasCustomShaders();
     // If the user asks for ClearType, but also for a transparent background
     // (which our ClearType shader doesn't simultaneously support)
     // then we need to sneakily force the renderer to grayscale AA.
@@ -646,10 +683,9 @@ void AtlasEngine::_resolveFontMetrics(const FontInfoDesired& fontInfoDesired, Fo
     wil::com_ptr<IDWriteFontFamily> primaryFontFamily;
     wil::com_ptr<IDWriteFontFallbackBuilder> fontFallbackBuilder;
 
-    // Resolves a comma-separated font list similar to CSS' font-family property. The first font in the list
-    // that can be resolved successfully will be the primary font which dictates the cell size among others.
-    // All remaining fonts are "secondary" fonts used for font fallback.
-    til::iterate_font_families(faceName, [&](std::wstring&& fontName) {
+    // Returns the family with the given name, or remembers that it's missing.
+    const auto findFamily = [&](const std::wstring& fontName) {
+        wil::com_ptr<IDWriteFontFamily> family;
         u32 index = 0;
         BOOL exists = false;
         THROW_IF_FAILED(fontCollection->FindFamilyName(fontName.c_str(), &index, &exists));
@@ -664,20 +700,35 @@ void AtlasEngine::_resolveFontMetrics(const FontInfoDesired& fontInfoDesired, Fo
             }
         }
 
-        if (!exists)
+        if (exists)
+        {
+            THROW_IF_FAILED(fontCollection->GetFontFamily(index, family.addressof()));
+        }
+        else
         {
             if (!missingFontNames.empty())
             {
                 missingFontNames.append(L", ");
             }
             missingFontNames.append(fontName);
+        }
+        return family;
+    };
+
+    // Resolves a comma-separated font list similar to CSS' font-family property. The first font in the list
+    // that can be resolved successfully will be the primary font which dictates the cell size among others.
+    // All remaining fonts are "secondary" fonts used for font fallback.
+    til::iterate_font_families(faceName, [&](std::wstring&& fontName) {
+        auto family = findFamily(fontName);
+        if (!family)
+        {
             return;
         }
 
         if (!primaryFontFamily)
         {
             primaryFontName = std::move(fontName);
-            THROW_IF_FAILED(fontCollection->GetFontFamily(index, primaryFontFamily.addressof()));
+            primaryFontFamily = std::move(family);
         }
         else
         {
@@ -699,6 +750,72 @@ void AtlasEngine::_resolveFontMetrics(const FontInfoDesired& fontInfoDesired, Fo
                 /* scale                  */ 1.0f));
         }
     });
+
+    std::array<FontVariant, 4> fontVariants;
+    std::vector<FontRange> fontRanges;
+    if (fontMetrics)
+    {
+        const auto& variants = fontInfoDesired.GetVariants();
+        const std::array<const FontVariants::Style*, 4> styles{ nullptr, &variants.bold, &variants.italic, &variants.boldItalic };
+
+        for (size_t i = 0; i < fontVariants.size(); ++i)
+        {
+            auto& variant = fontVariants[i];
+            const auto bold = WI_IsFlagSet(static_cast<FontRelevantAttributes>(i), FontRelevantAttributes::Bold);
+            variant.italic = WI_IsFlagSet(static_cast<FontRelevantAttributes>(i), FontRelevantAttributes::Italic);
+            variant.weight = gsl::narrow_cast<u16>(bold ? DWRITE_FONT_WEIGHT_BOLD : requestedWeight);
+
+            const auto style = styles[i];
+            if (!style)
+            {
+                continue;
+            }
+            // Bold italic text is as heavy as bold text, unless it's told otherwise.
+            if (const auto weight = !style->weight && variant.italic && bold ? variants.bold.weight : style->weight)
+            {
+                variant.weight = gsl::narrow_cast<u16>(std::clamp(weight, 1u, 999u));
+                variant.hasOwnWeight = true;
+            }
+            if (style->face.empty())
+            {
+                continue;
+            }
+            const auto family = findFamily(style->face);
+            if (!family)
+            {
+                continue;
+            }
+
+            // A font that was chosen for bold or italic text and has no such letters is used
+            // the way it is, rather than being thickened or slanted.
+            wil::com_ptr<IDWriteFont> font;
+            THROW_IF_FAILED(family->GetFirstMatchingFont(static_cast<DWRITE_FONT_WEIGHT>(variant.weight), DWRITE_FONT_STRETCH_NORMAL, variant.italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL, font.addressof()));
+            const auto simulations = font->GetSimulations();
+            if (WI_IsFlagSet(simulations, DWRITE_FONT_SIMULATIONS_OBLIQUE))
+            {
+                variant.italic = false;
+            }
+            if (WI_IsFlagSet(simulations, DWRITE_FONT_SIMULATIONS_BOLD) && !variant.hasOwnWeight)
+            {
+                variant.weight = DWRITE_FONT_WEIGHT_NORMAL;
+            }
+            variant.name = style->face;
+        }
+
+        std::unordered_map<std::wstring_view, bool> known;
+        for (const auto& range : variants.ranges)
+        {
+            const auto [it, isNew] = known.try_emplace(range.face);
+            if (isNew)
+            {
+                it->second = findFamily(range.face) != nullptr;
+            }
+            if (it->second)
+            {
+                fontRanges.push_back(FontRange{ .first = range.first, .last = range.last, .name = range.face });
+            }
+        }
+    }
 
     if (!missingFontNames.empty() && _p.warningCallback)
     {
@@ -723,6 +840,14 @@ void AtlasEngine::_resolveFontMetrics(const FontInfoDesired& fontInfoDesired, Fo
     {
         THROW_IF_FAILED(fontFallbackBuilder->AddMappings(_api.systemFontFallback.get()));
         THROW_IF_FAILED(fontFallbackBuilder->CreateFontFallback(fontFallback.put()));
+    }
+
+    wil::com_ptr<IDWriteFontFallback> noFallback;
+    if (!fontRanges.empty() || std::ranges::any_of(fontVariants, [](const auto& v) noexcept { return !v.name.empty(); }))
+    {
+        wil::com_ptr<IDWriteFontFallbackBuilder> builder;
+        THROW_IF_FAILED(_p.dwriteFactory->CreateFontFallbackBuilder(builder.addressof()));
+        THROW_IF_FAILED(builder->CreateFontFallback(noFallback.addressof()));
     }
 
     wil::com_ptr<IDWriteFont> primaryFont;
@@ -850,6 +975,14 @@ void AtlasEngine::_resolveFontMetrics(const FontInfoDesired& fontInfoDesired, Fo
         fontMetrics->fontCollection = std::move(fontCollection);
         fontMetrics->fontFallback = std::move(fontFallback);
         fontMetrics->fontFallback.try_query_to(fontMetrics->fontFallback1.put());
+        fontMetrics->noFallback = std::move(noFallback);
+        fontMetrics->noFallback1.reset();
+        if (fontMetrics->noFallback)
+        {
+            fontMetrics->noFallback.try_query_to(fontMetrics->noFallback1.put());
+        }
+        fontMetrics->fontVariants = std::move(fontVariants);
+        fontMetrics->fontRanges = std::move(fontRanges);
         fontMetrics->fontName = std::move(primaryFontName);
         fontMetrics->fontSize = fontSizeInPx;
         fontMetrics->cellSize = { cellWidth, cellHeight };

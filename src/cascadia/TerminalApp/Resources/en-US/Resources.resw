@@ -239,6 +239,86 @@
   <data name="TabColorClearButton.Content" xml:space="preserve">
     <value>Reset</value>
   </data>
+  <data name="TabGroupMenuText" xml:space="preserve">
+    <value>Tab group</value>
+    <comment>Menu item of a tab. Opens a list of the groups of tabs.</comment>
+  </data>
+  <data name="TabGroupMenuNew" xml:space="preserve">
+    <value>New group...</value>
+    <comment>Menu item. It puts the tab in a new group and asks for its name.</comment>
+  </data>
+  <data name="TabGroupMenuEdit" xml:space="preserve">
+    <value>Name and color...</value>
+    <comment>Menu item. It opens a small panel with the name and the color of the tab group.</comment>
+  </data>
+  <data name="TabGroupMenuLeave" xml:space="preserve">
+    <value>Remove from group</value>
+    <comment>Menu item. It takes the tab out of its group.</comment>
+  </data>
+  <data name="TabGroupCollapse" xml:space="preserve">
+    <value>Collapse group</value>
+    <comment>Button and menu item. A collapsed group shows only its name.</comment>
+  </data>
+  <data name="TabGroupExpand" xml:space="preserve">
+    <value>Expand group</value>
+    <comment>Button and menu item. The opposite of "TabGroupCollapse".</comment>
+  </data>
+  <data name="TabGroupMoveBack" xml:space="preserve">
+    <value>Move group back</value>
+    <comment>Button. It moves the group of tabs toward the start of the row.</comment>
+  </data>
+  <data name="TabGroupMoveForward" xml:space="preserve">
+    <value>Move group forward</value>
+    <comment>Button. It moves the group of tabs toward the end of the row.</comment>
+  </data>
+  <data name="TabGroupNewTab" xml:space="preserve">
+    <value>New tab in group</value>
+    <comment>Button. It opens a tab in the group.</comment>
+  </data>
+  <data name="TabGroupUngroup" xml:space="preserve">
+    <value>Ungroup</value>
+    <comment>Button. The tabs stay open, but are no longer a group.</comment>
+  </data>
+  <data name="TabGroupClose" xml:space="preserve">
+    <value>Close group</value>
+    <comment>Button. It closes every tab in the group.</comment>
+  </data>
+  <data name="TabGroupName" xml:space="preserve">
+    <value>Name</value>
+    <comment>Label of the box with the name of a tab group.</comment>
+  </data>
+  <data name="TabGroupDefaultName" xml:space="preserve">
+    <value>Group {0}</value>
+    <comment>Name of a tab group until the user picks one. {0} is a number.</comment>
+  </data>
+  <data name="TabGroupColor" xml:space="preserve">
+    <value>Color {0}</value>
+    <comment>What a screen reader says for one of the colors a tab group can have. {0} is a number.</comment>
+  </data>
+  <data name="TabGroupStatus" xml:space="preserve">
+    <value>In group {0}</value>
+    <comment>What a screen reader says about a tab after its name. {0} is the name of its group.</comment>
+  </data>
+  <data name="TabGroupChipHelp" xml:space="preserve">
+    <value>{0}, {1} tabs. Click to collapse or expand.</value>
+    <comment>Tooltip of the name of a tab group in the tab row. {0} is the name of the group, {1} is how many tabs it has.</comment>
+  </data>
+  <data name="PinTabText" xml:space="preserve">
+    <value>Pin tab</value>
+    <comment>Menu item of a tab. Moves the tab to the front of the row and keeps it there.</comment>
+  </data>
+  <data name="UnpinTabText" xml:space="preserve">
+    <value>Unpin tab</value>
+    <comment>Menu item of a pinned tab. The opposite of "PinTabText".</comment>
+  </data>
+  <data name="PinTabToolTip" xml:space="preserve">
+    <value>Pinned tabs come first and stay open when you close other tabs</value>
+    <comment>Tooltip of the menu item "PinTabText".</comment>
+  </data>
+  <data name="PinnedTabStatus" xml:space="preserve">
+    <value>Pinned</value>
+    <comment>What a screen reader says about a pinned tab, after its name.</comment>
+  </data>
   <data name="RenameTabText" xml:space="preserve">
     <value>Rename tab</value>
   </data>
@@ -253,7 +333,7 @@
     <value>Warnings were found while parsing your keybindings:</value>
   </data>
   <data name="TooManyKeysForChord" xml:space="preserve">
-    <value>• Found a keybinding with too many strings for the "keys" array. There should only be one string value in the "keys" array.</value>
+    <value>• Found a keybinding with too many strings for the "keys" array. There should only be one string value in the "keys" array. Give each shortcut an entry of its own. For keys pressed one after another, put them in one string: "ctrl+k s".</value>
     <comment>{Locked="\"keys\"","•"} This glyph is a bullet, used in a bulleted list.</comment>
   </data>
   <data name="FailedToParseSubCommands" xml:space="preserve">
@@ -749,6 +829,49 @@
   <data name="ControlNoticeDialog.PrimaryButtonText" xml:space="preserve">
     <value>OK</value>
   </data>
+  <data name="LinkRefusedTitle" xml:space="preserve">
+    <value>Mullion didn't open the link</value>
+    <comment>Title of a message. {Locked="Mullion"}</comment>
+  </data>
+  <data name="LinkRefusedOff" xml:space="preserve">
+    <value>Links that open Mullion are turned off. You can turn them on in Settings, under Interaction.</value>
+    <comment>Text of the message "LinkRefusedTitle". "Interaction" is the settings page of that name. {Locked="Mullion"}</comment>
+  </data>
+  <data name="LinkRefusedUnknown" xml:space="preserve">
+    <value>It isn't a link that Mullion knows, or it asks for something that a link may not do.</value>
+    <comment>Text of the message "LinkRefusedTitle". {Locked="Mullion"}</comment>
+  </data>
+  <data name="LinkNoWorkspace" xml:space="preserve">
+    <value>There is no workspace named "{0}".</value>
+    <comment>Text of the message "LinkRefusedTitle". {0} is the name of a workspace.</comment>
+  </data>
+  <data name="LinkNoSession" xml:space="preserve">
+    <value>The pane it points to isn't open any more.</value>
+    <comment>Text of the message "LinkRefusedTitle".</comment>
+  </data>
+  <data name="LinkNoProfile" xml:space="preserve">
+    <value>There is no profile named "{0}".</value>
+    <comment>Text of the message "LinkRefusedTitle". {0} is the name of a profile.</comment>
+  </data>
+  <data name="LinkCommandDialog.Title" xml:space="preserve">
+    <value>Run this command?</value>
+    <comment>Title of a question asked when a link wants to run a command.</comment>
+  </data>
+  <data name="LinkCommandDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Run</value>
+    <comment>Button that runs the command in a new tab.</comment>
+  </data>
+  <data name="LinkCommandDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LinkCommandWarning.Text" xml:space="preserve">
+    <value>A link wants to run it in a new tab. Run it only if you know what it does and trust where the link came from.</value>
+    <comment>Shown above the command in the question "LinkCommandDialog.Title".</comment>
+  </data>
+  <data name="LinkCommandFolder" xml:space="preserve">
+    <value>In {0}</value>
+    <comment>Shown below the command in the question "LinkCommandDialog.Title". {0} is the path of a folder.</comment>
+  </data>
   <data name="NoticeDebug" xml:space="preserve">
     <value>Debug</value>
   </data>
@@ -905,6 +1028,42 @@
     <value>Command failed with exit code {0}</value>
     <comment>{0} is a number. Title of a desktop notification shown when a command that ran for a while has ended with an error.</comment>
   </data>
+  <data name="TextMatched_Title" xml:space="preserve">
+    <value>"{0}" appeared</value>
+    <comment>{0} is text the user asked to be told about. Title of a desktop notification.</comment>
+  </data>
+  <data name="TextMatched_BodyMore" xml:space="preserve">
+    <value>{0}&#10;and {1} more</value>
+    <comment>{0} is a line of text from a terminal, {1} is a number of other matches. Body of a desktop notification.</comment>
+  </data>
+  <data name="PopOutPaneText" xml:space="preserve">
+    <value>Pop out the pane</value>
+    <comment>An entry in the menu of a terminal. It moves the pane to a small window that stays on top of all others.</comment>
+  </data>
+  <data name="PoppedOutPutBack" xml:space="preserve">
+    <value>Put it back</value>
+    <comment>A button and a menu entry. "It" is a pane that was moved to a small window of its own. This moves it back to where it was.</comment>
+  </data>
+  <data name="PoppedOutPutBackButton.Content" xml:space="preserve">
+    <value>Put it back</value>
+    <comment>A button in a small window that holds a pane. It moves the pane back to where it was, and the small window closes.</comment>
+  </data>
+  <data name="PoppedOutShow" xml:space="preserve">
+    <value>Show it</value>
+    <comment>A button. "It" is the small window a pane was moved to. This brings that window to the front.</comment>
+  </data>
+  <data name="PoppedOutMessage" xml:space="preserve">
+    <value>This pane is in a small window</value>
+    <comment>Shown in the place of a pane that was moved to a small window that stays on top of all others.</comment>
+  </data>
+  <data name="WatchTextMenuText" xml:space="preserve">
+    <value>Tell me when this appears again</value>
+    <comment>An entry in the menu for selected text.</comment>
+  </data>
+  <data name="StopWatchingTextMenuText" xml:space="preserve">
+    <value>Stop watching for text</value>
+    <comment>An entry in the menu of a terminal. It ends what "Tell me when this appears again" started.</comment>
+  </data>
   <data name="CommandFinished_Body" xml:space="preserve">
     <value>{0}&#10;Took {1}</value>
     <comment>{0} is the command line, {1} is how long it ran, such as "2m 14s". Body of a desktop notification.</comment>
@@ -978,6 +1137,18 @@
   <data name="SlotBadgeButton_TooltipHint.Text" xml:space="preserve">
     <value>Click to copy</value>
     <comment>Last line of the tooltip on the DEV/TEST badge, telling the reader the badge is clickable. The lines above it show the commit, branch and build time.</comment>
+  </data>
+  <data name="StreamerModeButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Turn off streamer mode</value>
+    <comment>Name of a button that is there while passwords and keys are hidden.</comment>
+  </data>
+  <data name="StreamerModeButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Passwords and keys are shown as dots. Click to turn this off.</value>
+    <comment>Tooltip of the button "Streamer mode".</comment>
+  </data>
+  <data name="StreamerModeButtonText.Text" xml:space="preserve">
+    <value>Streamer mode</value>
+    <comment>A label that is there while passwords and keys are hidden, for sharing the screen.</comment>
   </data>
   <data name="PipeActivityButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Control pipe activity</value>
@@ -1476,6 +1647,18 @@ Applying on next launch closes nothing now: the swap happens once you have close
   <data name="TabCard_Local" xml:space="preserve">
     <value>{0} in {1}</value>
     <comment>{Locked="{0}"}{Locked="{1}"} Line on the same card, shown when the service has no details about the session. {0} is a program name, e.g. "claude"; {1} is the folder it runs in.</comment>
+  </data>
+  <data name="UnreachableKeySequence" xml:space="preserve">
+    <value>• A shortcut made of several keys begins with keys that are a shortcut of their own, so it never runs. Unbind the shorter one, or choose other keys.</value>
+    <comment>{Locked="•"} This glyph is a bullet, used in a bulleted list.</comment>
+  </data>
+  <data name="KeySequence_Waiting" xml:space="preserve">
+    <value>{0}, waiting for the next key</value>
+    <comment>{Locked="{0}"} Shown in a corner of the window after the first keys of a shortcut that is made of several keys pressed one after another. {0} is what was pressed so far, such as "ctrl+k".</comment>
+  </data>
+  <data name="KeySequence_NotBound" xml:space="preserve">
+    <value>{0} is not a shortcut</value>
+    <comment>{Locked="{0}"} Shown for a moment when the keys pressed one after another did not make up a shortcut. {0} is what was pressed, such as "ctrl+k x".</comment>
   </data>
   <data name="TabCard_Close" xml:space="preserve">
     <value>Close</value>

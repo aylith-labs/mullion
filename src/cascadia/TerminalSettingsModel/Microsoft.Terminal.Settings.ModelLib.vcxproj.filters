@@ -71,6 +71,7 @@
     <ClInclude Include="WindowSettings.h" />
     <ClInclude Include="TerminalSettingsSerializationHelpers.h" />
     <ClInclude Include="KeyChordSerialization.h" />
+    <ClInclude Include="KeySequence.h" />
     <ClInclude Include="Profile.h" />
     <ClInclude Include="SettingsTypes.h" />
     <ClInclude Include="TerminalWarnings.h" />

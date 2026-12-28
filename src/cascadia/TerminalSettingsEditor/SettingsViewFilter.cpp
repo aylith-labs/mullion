@@ -41,6 +41,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation::ViewFilt
         };
         constexpr std::array ForkPages{
             ForkPage{ L"Activity_Nav", L"Microsoft.Terminal.Settings.Editor.Activity" },
+            ForkPage{ L"Agents_Nav", L"Microsoft.Terminal.Settings.Editor.Agents" },
             ForkPage{ L"Documentation_Nav", L"Microsoft.Terminal.Settings.Editor.Documentation" },
             ForkPage{ L"Integrations_Nav", L"Microsoft.Terminal.Settings.Editor.Integrations" },
             ForkPage{ L"LinkTooltip_Nav", L"Microsoft.Terminal.Settings.Editor.LinkTooltip" },

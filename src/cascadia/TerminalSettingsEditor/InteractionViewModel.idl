@@ -29,6 +29,7 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, SnapToGridOnResize);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, FocusFollowMouse);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(UInt32, PaneResizeStep);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, KeySequenceTimeout);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ScrollToZoom);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ImageClickToEnlarge);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ImageContextMenu);
@@ -36,9 +37,25 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ScrollToChangeOpacity);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(String, SearchWebDefaultQueryUrl);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(String, WordDelimiters);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ViMode);
+        // The same as the setting, with one shortcut per line.
+        String ViModeKeysText;
+        String ViModeKeysError { get; };
+        // Not a setting, and so not part of what is saved.
+        Boolean StreamerMode;
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, StreamerModeShowKeys);
+        // The same as the setting, with one pattern per line.
+        String StreamerModeHideText;
+        String StreamerModeHideError { get; };
+        // The first one is the voice that Windows prefers.
+        Windows.Foundation.Collections.IObservableVector<IInspectable> ReadAloudVoiceList { get; };
+        Int32 CurrentReadAloudVoice;
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Double, ReadAloudSpeed);
+        void ListenToVoice(IInspectable sender, Windows.UI.Xaml.RoutedEventArgs args);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, WarnAboutLargePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Microsoft.Terminal.Control.WarnAboutMultiLinePaste, WarnAboutMultiLinePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, EnableColorSelection);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, MullionLinks);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, ConfirmOnCloseTabThreshold);
 
         Boolean ConfirmOnCloseThresholdEnabled { get; };

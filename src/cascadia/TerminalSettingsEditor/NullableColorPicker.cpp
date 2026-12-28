@@ -52,7 +52,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     L"ColorSchemeVM",
                     xaml_typename<Editor::ColorSchemeViewModel>(),
                     xaml_typename<Editor::NullableColorPicker>(),
-                    PropertyMetadata{ nullptr });
+                    PropertyMetadata{ nullptr, PropertyChangedCallback{ &NullableColorPicker::_OnColorSchemeVMChanged } });
         }
         if (!_CurrentColorProperty)
         {
@@ -90,6 +90,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     xaml_typename<Editor::NullableColorPicker>(),
                     PropertyMetadata{ box_value(Windows::UI::Colors::Transparent()) });
         }
+    }
+
+    // The chips are the colors of a scheme. For a setting that belongs to no
+    // profile there is none, and they would be 16 empty squares.
+    void NullableColorPicker::_OnColorSchemeVMChanged(const DependencyObject& d, const DependencyPropertyChangedEventArgs& e)
+    {
+        const auto picker = get_self<NullableColorPicker>(d.as<Editor::NullableColorPicker>());
+        picker->SchemeColors().Visibility(e.NewValue() ? winrt::Windows::UI::Xaml::Visibility::Visible : winrt::Windows::UI::Xaml::Visibility::Collapsed);
     }
 
     void NullableColorPicker::_OnCurrentColorValueChanged(const DependencyObject& d, const DependencyPropertyChangedEventArgs& /*e*/)

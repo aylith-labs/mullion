@@ -48,6 +48,15 @@ winrt::com_ptr<FontConfig> FontConfig::CopyFontInfo(const FontConfig* source, wi
     {
         fontInfo->_FontFeatures = cloneFontMap(*source->_FontFeatures);
     }
+    if (source->_FontRanges && *source->_FontRanges)
+    {
+        std::vector<winrt::hstring> ranges;
+        for (const auto& range : *source->_FontRanges)
+        {
+            ranges.emplace_back(range);
+        }
+        fontInfo->_FontRanges = winrt::single_threaded_vector(std::move(ranges));
+    }
 
     return fontInfo;
 }

@@ -15,6 +15,8 @@ namespace Microsoft.Terminal.Settings.Editor
         static String ThemeNameConverter(Microsoft.Terminal.Settings.Model.Theme theme);
         Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Model.Theme> ThemeList { get; };
 
+        IInspectable CurrentNewTabGroup;
+        Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> NewTabGroupList { get; };
         IInspectable CurrentNewTabPosition;
         Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> NewTabPositionList { get; };
 
@@ -59,8 +61,15 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, AlwaysShowTabs);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTabsFullscreen);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTabIndex);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, PinnedTabsShowIconOnly);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, TabPicture);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, TabPictureDelay);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, TabPictureWidth);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, CloseWindowOnLastTab);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(UInt32, DockSize);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(UInt32, InactivePaneDim);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowPaneStarting);
+        Windows.Foundation.IReference<Microsoft.Terminal.Core.Color> CurrentInactivePaneDimColor;
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTabsInTitlebar);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, UseAcrylicInTabRow);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTitleInTitlebar);

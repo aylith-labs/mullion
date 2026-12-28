@@ -15,18 +15,19 @@ protocol to use.
 
 ## Ask
 
-1. **Identify mullion.** Set `TERM_PROGRAM=mullion` in every session, and add `TERM_PROGRAM` to
-   `WSLENV` so programs under WSL see it.
+1. **Identify mullion.** Done with `MULLION_SESSION`, which every session has, under WSL too. Not with
+   `TERM_PROGRAM=mullion`: programs that don't know the name then stop using what they use in Windows
+   Terminal. Claude Code 2.1.358, for one, leaves its extended keyboard mode off.
 2. **Implement kitty's desktop-notification protocol, OSC 99**
    (https://sw.kovidgoyal.net/kitty/desktop-notifications/): metadata `i=<id>`, `d=0` chunking with
    `p=title|body`, and `a=focus,report`. Show the notification through the existing toast path, focus
    window, tab and pane on activation as OSC 777 does today, and with `report` write
    `ESC ] 99 ; i=<id> ; ESC \` to that pane's input.
 3. **Optional:** answer the `p=?` capability query, so programs can detect support without relying on
-   `TERM_PROGRAM`.
+   an environment variable.
 
 ## Sender side
 
 Already shipped in shefrd (`26efe08ad`): where the terminal reports clicks (kitty today, mullion once
-`TERM_PROGRAM=mullion` is set) it sends OSC 99 with `i=shefrd-<n>:a=focus,report`, reads the report off
+it is told to: it waits for `TERM_PROGRAM=mullion`, and has to look for `MULLION_SESSION` instead) it sends OSC 99 with `i=shefrd-<n>:a=focus,report`, reads the report off
 stdin, and focuses the pane the notification came from. Plain Windows Terminal keeps OSC 777.

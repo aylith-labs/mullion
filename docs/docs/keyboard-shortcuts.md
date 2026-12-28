@@ -39,6 +39,27 @@ working and simply loses that way of reaching it.
 > Terminal. Windows keeps `Win+L`, `Ctrl+Alt+Del` and a handful of others for itself, and
 > no setting here can take them back.
 
+## Shortcuts made of several keys
+
+A shortcut can be keys pressed one after another, such as `Ctrl+K` and then `S`. That gives
+you room for many shortcuts behind one key.
+
+To record one, press the first key, then **+** next to the box, then the next key. In
+`settings.json`, put a space between them:
+
+```jsonc
+{ "keys": "ctrl+k s", "id": "Terminal.DuplicatePaneAuto" }
+```
+
+While you are in the middle of one, the corner of the window shows what you pressed so far.
+After three seconds it is forgotten; change that with `keySequenceTimeout`, or with *Time to
+finish a shortcut of several keys* on the Interaction page.
+
+A shortcut can't begin with the keys of another one, because the shorter one always wins.
+The Shortcuts page tells you when that happens and offers to remove the one in the way.
+
+Global shortcuts, such as the one that summons a window, can only be a single key press.
+
 ## Scan codes, for keyboards that disagree
 
 A chord can name a physical key rather than the character printed on it, written as

@@ -14,6 +14,8 @@
 #include "../../types/inc/Viewport.hpp"
 #include "../../types/inc/GlyphWidth.hpp"
 #include "../../cascadia/terminalcore/ITerminalInput.hpp"
+#include "TextWatch.hpp"
+#include "../inc/ViMode.h"
 
 #include <til/generational.h>
 #include <til/ticket_lock.h>
@@ -116,6 +118,7 @@ public:
     void UpdateColorScheme(const winrt::Microsoft::Terminal::Core::ICoreScheme& scheme);
     void SetHighContrastMode(bool hc) noexcept;
     void SetFontInfo(const FontInfo& fontInfo);
+    void SetCellSize(const til::size cellSize) noexcept;
     void SetCursorStyle(const ::Microsoft::Console::VirtualTerminal::DispatchTypes::CursorStyle cursorStyle);
     void SetOptionalFeatures(winrt::Microsoft::Terminal::Core::ICoreSettings settings);
     bool IsXtermBracketedPasteModeEnabled() const noexcept;
@@ -161,6 +164,7 @@ public:
     void UnknownSequence() noexcept override;
     void ReturnResponse(const std::wstring_view response) override;
     bool IsConPTY() const noexcept override;
+    til::size GetCellSize() const noexcept override;
     Microsoft::Console::VirtualTerminal::StateMachine& GetStateMachine() noexcept override;
     BufferState GetBufferAndViewport() noexcept override;
     void SetViewportPosition(const til::point position) noexcept override;
@@ -241,6 +245,8 @@ public:
     std::wstring GetHyperlinkUri(uint16_t id) const override;
     std::wstring GetHyperlinkCustomId(uint16_t id) const override;
     std::vector<size_t> GetPatternId(const til::point viewportPos) const override;
+    uint64_t GetHiddenGeneration() const noexcept override;
+    std::vector<til::point_span> GetHiddenSpans(til::CoordType top, til::CoordType bottom) const override;
 
     std::pair<COLORREF, COLORREF> GetAttributeColors(const TextAttribute& attr) const noexcept override;
     std::span<const til::point_span> GetSelectionSpans() const noexcept override;
@@ -276,6 +282,10 @@ public:
     void ScrollToSearchHighlight(til::CoordType searchScrollOffset);
 
     void UpdatePatternsUnderLock();
+
+    void SetWatchedText(std::vector<std::wstring> patterns);
+    std::vector<::Microsoft::Terminal::Core::TextWatch::Match> FindWatchedText();
+    bool SelectRow(uint64_t row, til::point start, til::point end);
 
     const std::optional<til::color> GetTabColor() const;
 
@@ -357,6 +367,38 @@ public:
     TextCopyData RetrieveSelectedTextFromBuffer(const bool singleLine, const bool withControlSequences = false, const bool html = false, const bool rtf = false) const;
 #pragma endregion
 
+#pragma region ViMode
+    // These methods are defined in TerminalViMode.cpp
+    enum class ViSelecting
+    {
+        Nothing,
+        Characters,
+        Lines,
+        Block
+    };
+
+    struct ViInfo
+    {
+        til::point Position; // in the viewport
+        til::CoordType Cells = 1;
+        bool Visible = false;
+        ViSelecting Selecting = ViSelecting::Nothing;
+        std::wstring Pending;
+    };
+
+    void HideSecrets(const bool hide) noexcept;
+    void SetHiddenPatterns(std::vector<std::wstring> patterns);
+
+    void SetViMode(const bool enabled, const ViMode::Keys& keys);
+    bool InViMode() const noexcept;
+    ViMode::Command ViPress(const std::wstring_view key);
+    bool ViUsesKey(const std::wstring_view key) const;
+    bool ViWaitsForCharacter() const noexcept;
+    til::point ViCursor() const noexcept;
+    void ViGoTo(const til::point position);
+    std::optional<ViInfo> GetViInfo() const;
+#pragma endregion
+
 #ifndef NDEBUG
     bool _suppressLockChecks = false;
 #endif
@@ -386,6 +428,8 @@ private:
     std::function<void()> _pfnProgramStatusChanged;
     std::function<void()> _pfnClearQuickFix;
     std::function<void(int32_t, int32_t)> _pfnWindowSizeChanged;
+
+    ::Microsoft::Terminal::Core::TextWatch _textWatch;
 
     RenderSettings _renderSettings;
     std::unique_ptr<::Microsoft::Console::VirtualTerminal::StateMachine> _stateMachine;
@@ -431,6 +475,11 @@ private:
     size_t _firstTextPatternId = 4;
     std::vector<std::wstring> _textPatterns;
 
+    // Streamer mode. The patterns are the user's own, on top of Secrets::Patterns.
+    bool _hideSecrets = false;
+    uint64_t _hiddenGeneration = 1;
+    std::vector<std::wstring> _hiddenPatterns;
+
     std::wstring _answerbackMessage;
     std::wstring _workingDirectory;
     std::wstring _startingDirectory;
@@ -440,6 +489,8 @@ private:
     // This default fake font value is only used to check if the font is a raster font.
     // Otherwise, the font is changed to a real value with the renderer via TriggerFontChange.
     FontInfo _fontInfo{ DEFAULT_FONT_FACE, TMPF_TRUETYPE, 10, { 0, DEFAULT_FONT_SIZE }, CP_UTF8, false };
+    // In pixels. Until the font has been measured this is the size of the VT340, the same as in ConPTY.
+    til::size _cellSize{ 10, 20 };
 #pragma region Text Selection
     // a selection is represented as a range between two COORDs (start and end)
     // the pivot is the til::point that remains selected when you extend a selection in any direction
@@ -460,6 +511,23 @@ private:
     SelectionEndpoint _selectionEndpoint = SelectionEndpoint::None;
     bool _anchorInactiveSelectionEndpoint = false;
 #pragma endregion
+
+    // Mark mode with vi keys. The selection follows from this, not the other way round.
+    struct ViState
+    {
+        ViMode::Point Cursor;
+        ViMode::Point Anchor; // where selecting began
+        ViSelecting Selecting = ViSelecting::Nothing;
+        int Column = 0; // the one that going up and down keeps to
+    };
+    std::optional<ViState> _vi;
+    ViMode::Keys _viKeys;
+    ViMode::Command _viLastFind;
+    bool _viModeEnabled = false;
+    void _StartViMode();
+    void _UpdateViSelection();
+    void _ScrollViTo(const til::CoordType row);
+    ViMode::Point _ViLast(const til::point end) const;
 
     std::unique_ptr<TextBuffer> _mainBuffer;
     std::unique_ptr<TextBuffer> _altBuffer;

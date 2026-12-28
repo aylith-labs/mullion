@@ -15,11 +15,13 @@
 
 #include "../../types/inc/ColorFix.hpp"
 #include "../../types/inc/utils.hpp"
+#include "../inc/KnownAgents.h"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "ActivityPaneContent.h"
 #include "App.h"
 #include "DebugTapConnection.h"
 #include "LinkPreviewPaneContent.h"
+#include "PoppedOutPaneContent.h"
 #include "MarkdownPaneContent.h"
 #include "PaneSessionCapture.h"
 #include "Remoting.h"
@@ -509,26 +511,28 @@ namespace winrt::TerminalApp::implementation
     //   force animations off and had no way to say "whatever Windows says".
     //   That flag still forces them off under "system", so an existing
     //   settings.json keeps behaving as it did.
-    void TerminalPage::_ApplyMotionPreference()
+    bool TerminalPage::_MotionEnabled() const
     {
-        auto enabled = true;
         switch (_settings.GlobalSettings().Motion())
         {
         case MotionPreference::Full:
-            enabled = true;
-            break;
+            return true;
         case MotionPreference::Reduced:
-            enabled = false;
-            break;
+            return false;
         default:
             try
             {
-                enabled = !_currentWindowSettings().DisableAnimations() &&
-                          winrt::Windows::UI::ViewManagement::UISettings{}.AnimationsEnabled();
+                return !_currentWindowSettings().DisableAnimations() &&
+                       winrt::Windows::UI::ViewManagement::UISettings{}.AnimationsEnabled();
             }
             CATCH_LOG();
-            break;
+            return true;
         }
+    }
+
+    void TerminalPage::_ApplyMotionPreference()
+    {
+        const auto enabled = _MotionEnabled();
 
         namespace Anim = winrt::Windows::UI::Xaml::Media::Animation;
         Anim::Timeline::AllowDependentAnimations(enabled);
@@ -1280,6 +1284,7 @@ namespace winrt::TerminalApp::implementation
                 if (const auto page{ weakThis.get() })
                 {
                     page->_ClampVerticalTabList();
+                    page->_QueueTabWidths();
                 }
             });
         }
@@ -1475,6 +1480,12 @@ namespace winrt::TerminalApp::implementation
     {
         // Hookup the key bindings
         _HookupKeyBindings(_settings.ActionMap());
+        _bindings->KeySequenceChanged([weakThis = get_weak()](const winrt::hstring& keys, const bool waiting) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_ShowKeySequence(keys, waiting);
+            }
+        });
 
         _tabContent = this->TabContent();
         _tabRow = this->TabRow();
@@ -1500,6 +1511,7 @@ namespace winrt::TerminalApp::implementation
         _tabRow.PromoteRequested({ get_weak(), &TerminalPage::_PromoteSlotRequested });
         _tabRow.CopyBuildInfoRequested({ get_weak(), &TerminalPage::_CopyBuildInfoRequested });
         _tabRow.ShowAllControlPipeCallsRequested({ get_weak(), &TerminalPage::_ShowAllControlPipeCallsRequested });
+        _FollowStreamerMode();
         RefreshPendingPromotion();
         _ReconcileCiPollInterval();
 
@@ -1578,7 +1590,7 @@ namespace winrt::TerminalApp::implementation
         // _OnFirstLayout will remove this handler so it doesn't get called more than once.
         _layoutUpdatedRevoker = _tabContent.LayoutUpdated(winrt::auto_revoke, { this, &TerminalPage::_OnFirstLayout });
 
-        _isAlwaysOnTop = _currentWindowSettings().AlwaysOnTop();
+        _isAlwaysOnTop = _poppedOut || _currentWindowSettings().AlwaysOnTop();
         _showTabsFullscreen = _currentWindowSettings().ShowTabsFullscreen();
 
         // DON'T set up Toasts/TeachingTips here. They should be loaded and
@@ -1592,6 +1604,8 @@ namespace winrt::TerminalApp::implementation
         {
             _tabRow.ShowWorkspacesButton(theme.Window() ? theme.Window().ShowWorkspacesButton() : true);
         }
+
+        _SetUpAgentLookup();
 
         _adjustProcessPriorityThrottled = std::make_shared<ThrottledFunc<>>(
             DispatcherQueue::GetForCurrentThread(),
@@ -2041,6 +2055,10 @@ namespace winrt::TerminalApp::implementation
                 if (auto self{ weak.get() })
                 {
                     self->Initialized.raise(*self, nullptr);
+                    if (!self->_pendingLink.empty())
+                    {
+                        self->OpenLink(std::exchange(self->_pendingLink, {}));
+                    }
                 }
             });
         }
@@ -2790,6 +2808,11 @@ namespace winrt::TerminalApp::implementation
                                                                             winrt::guid(),
                                                                             profile.Guid());
 
+            if (profile.ShellIntegration())
+            {
+                valueSet.Insert(L"shellIntegration", Windows::Foundation::PropertyValue::CreateBoolean(true));
+            }
+
             if (inheritCursor)
             {
                 valueSet.Insert(L"inheritCursor", Windows::Foundation::PropertyValue::CreateBoolean(true));
@@ -3031,7 +3054,15 @@ namespace winrt::TerminalApp::implementation
             vkey,
             scanCode,
         };
-        const auto cmd = actionMap.GetActionByKeyChord(keyChord);
+        winrt::Microsoft::Terminal::Settings::Model::Command cmd{ nullptr };
+        const auto match = _bindings->Press(keyChord, cmd);
+        if (match == AppKeyBindings::Match::Waiting || match == AppKeyBindings::Match::NotBound)
+        {
+            // Part of a shortcut made of several keys: nothing else gets to see it.
+            _ClearKeyboardState(vkey, scanCode);
+            e.Handled(true);
+            return;
+        }
         if (!cmd)
         {
             return;
@@ -3039,8 +3070,14 @@ namespace winrt::TerminalApp::implementation
 
         bool handled{ false };
         {
-            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = std::wstring{ KeyChordSerialization::ToString(keyChord) } } };
+            const auto keys = _bindings->PressedKeys();
+            ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = std::wstring{ KeyChordSerialization::ToString(keys) } } };
             handled = _actionDispatch->DoAction(cmd.ActionAndArgs());
+            if (!handled && keys.Previous())
+            {
+                // The last of several keys means nothing without the ones before it.
+                e.Handled(true);
+            }
         }
         if (!handled)
         {
@@ -3072,18 +3109,14 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto actionMap = _settings.ActionMap())
             {
-                if (const auto cmd = actionMap.GetActionByKeyChord({
-                        modifiers.IsCtrlPressed(),
-                        modifiers.IsAltPressed(),
-                        modifiers.IsShiftPressed(),
-                        modifiers.IsWinPressed(),
-                        gsl::narrow_cast<int32_t>(vkey),
-                        scanCode,
-                    }))
-                {
-                    ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = L"Alt+Space" } };
-                    return _actionDispatch->DoAction(cmd.ActionAndArgs());
-                }
+                return _bindings->TryKeyChord({
+                    modifiers.IsCtrlPressed(),
+                    modifiers.IsAltPressed(),
+                    modifiers.IsShiftPressed(),
+                    modifiers.IsWinPressed(),
+                    gsl::narrow_cast<int32_t>(vkey),
+                    scanCode,
+                });
             }
         }
         return false;
@@ -3171,6 +3204,18 @@ namespace winrt::TerminalApp::implementation
     {
         _bindings->SetDispatch(*_actionDispatch);
         _bindings->SetActionMap(actionMap);
+        _bindings->KeySequenceTimeout(std::chrono::milliseconds{ std::clamp(_currentWindowSettings().KeySequenceTimeout(), 0, 60000) });
+    }
+
+    // Shows how far the user is in a shortcut made of several keys, or that the keys
+    // led nowhere. Without keys, takes the notice down.
+    void TerminalPage::_ShowKeySequence(const winrt::hstring& keys, const bool waiting)
+    {
+        if (!keys.empty())
+        {
+            KeySequenceText().Text(waiting ? RS_fmt(L"KeySequence_Waiting", keys) : RS_fmt(L"KeySequence_NotBound", keys));
+        }
+        KeySequenceNotice().Visibility(keys.empty() ? Visibility::Collapsed : Visibility::Visible);
     }
 
     // Method Description:
@@ -3234,6 +3279,8 @@ namespace winrt::TerminalApp::implementation
         // Add an event handler for when the terminal or tab wants to set a
         // progress indicator on the taskbar
         term.SetTaskbarProgress({ get_weak(), &TerminalPage::_SetTaskbarProgressHandler });
+
+        _WatchForAgents(term);
 
         // The event's sender is the control's core, which knows nothing of
         // the control around it, so hand the handler the control as well.
@@ -3667,6 +3714,12 @@ namespace winrt::TerminalApp::implementation
         // so the generic restore path re-opens the named window which in
         // turn claims its own workspace. Unnamed windows don't have a stable
         // key, so their full layout is stored directly in the vector.
+        //
+        // A popped out pane is part of the layout it was popped out of.
+        if (_OwnPlace())
+        {
+            return;
+        }
         if (const auto layout = GetWindowLayout())
         {
             const auto& windowName = _WindowProperties.WindowName();
@@ -3769,6 +3822,12 @@ namespace winrt::TerminalApp::implementation
         const auto cause{ ::TerminalApp::ActivityCause::Any() ? ::TerminalApp::ActivityCause::Current() :
                                                                 ::TerminalApp::ActivityCause::Cause{ .cause = L"windowClose" } };
 
+        // Closing the small window of a popped out pane puts the pane back.
+        if (_PutOwnPaneBack())
+        {
+            co_return;
+        }
+
         if (_ShouldWarnOnClose() &&
             !_displayingCloseDialog)
         {
@@ -3798,6 +3857,9 @@ namespace winrt::TerminalApp::implementation
         }
 
         ::TerminalApp::ActivityCause::Scope scope{ cause };
+        // What was popped out of this window closes with it, and the saved layout has
+        // this window as the last one.
+        _BringAllPanesHome();
         _raiseCloseWindowRequested({});
     }
 
@@ -3881,6 +3943,7 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto tabImpl{ _GetFocusedTabImpl() })
             {
+                _BringPanesHome(tabImpl);
                 if (const auto pane{ tabImpl->GetActivePane() })
                 {
                     // Leaving, not closing: the pane's control carries on in
@@ -4007,7 +4070,8 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_MoveContent(std::vector<Settings::Model::ActionAndArgs>&& actions,
                                     const winrt::hstring& windowName,
                                     const uint32_t tabIndex,
-                                    const std::optional<winrt::Windows::Foundation::Point>& dragPoint)
+                                    const std::optional<winrt::Windows::Foundation::Point>& dragPoint,
+                                    const bool poppedOut)
     {
         const auto winRtActions{ winrt::single_threaded_vector<ActionAndArgs>(std::move(actions)) };
         const auto str{ ActionAndArgs::Serialize(winRtActions) };
@@ -4018,6 +4082,7 @@ namespace winrt::TerminalApp::implementation
         {
             request->WindowPosition(*dragPoint);
         }
+        request->PoppedOut(poppedOut);
         RequestMoveContent.raise(*this, *request);
     }
 
@@ -4045,6 +4110,7 @@ namespace winrt::TerminalApp::implementation
                 // _RemoveTab records this as a tabMove, and Shutdown's
                 // paneClose rows are skipped: the controls live on over there.
                 ::TerminalApp::ActivityCause::Scope scope{ { .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
+                _BringPanesHome(tab);
                 auto startupActions = tab->BuildStartupActions(BuildStartupKind::Content);
                 _DetachTabFromWindow(tab);
                 _MoveContent(std::move(startupActions), windowId, 0);
@@ -4082,7 +4148,19 @@ namespace winrt::TerminalApp::implementation
             {
                 const auto currentTabIndex = tabIndex.value();
                 const auto delta = direction == MoveTabDirection::Forward ? 1 : -1;
-                _TryMoveTab(currentTabIndex, currentTabIndex + delta);
+                auto target = gsl::narrow_cast<int32_t>(currentTabIndex) + delta;
+                const auto groupAt = [&](const int32_t index) {
+                    return index >= 0 && index < gsl::narrow_cast<int32_t>(_tabs.Size()) ? _GetTabImpl(_tabs.GetAt(index))->Group() : nullptr;
+                };
+                if (const auto group = groupAt(target); group && group->Collapsed && group != tab->Group())
+                {
+                    // There is only one thing to be seen there, so step over all of it.
+                    while (groupAt(target + delta) == group)
+                    {
+                        target += delta;
+                    }
+                }
+                _TryMoveTab(currentTabIndex, target);
             }
         }
 
@@ -4152,9 +4230,13 @@ namespace winrt::TerminalApp::implementation
             _SelectTab(tabIndex);
         }
 
-        for (const auto& action : args)
         {
-            _actionDispatch->DoAction(action);
+            const auto wasAttaching = std::exchange(_attachingContent, true);
+            const auto restore = wil::scope_exit([&]() noexcept { _attachingContent = wasAttaching; });
+            for (const auto& action : args)
+            {
+                _actionDispatch->DoAction(action);
+            }
         }
 
         // After handling all the actions, then re-check the tabIndex. We might
@@ -4369,13 +4451,13 @@ namespace winrt::TerminalApp::implementation
 
         _taskbarIconSource = source;
         _taskbarIconPath = source;
-        if (::Microsoft::Console::Utils::IsLikelyToBeEmojiOrSymbolIcon(source))
+        if (::Mullion::Agents::IsIcon(source) || ::Microsoft::Console::Utils::IsLikelyToBeEmojiOrSymbolIcon(source))
         {
             if (!_taskbarIconCache)
             {
                 _taskbarIconCache.emplace(L"TaskbarIcons");
             }
-            const auto rasterized{ _taskbarIconCache->Ensure(source) };
+            const auto rasterized{ _taskbarIconCache->Ensure(source, _settings.GlobalSettings().AgentIcons() == AgentIconStyle::Monochrome) };
             _taskbarIconPath = rasterized ? hstring{ *rasterized } : hstring{};
         }
         return _taskbarIconPath;
@@ -4423,6 +4505,13 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_SetAcceleratorForMenuItem(WUX::Controls::MenuFlyoutItem& menuItem,
                                                   const KeyChord& keyChord)
     {
+        if (keyChord.Previous())
+        {
+            // Several keys, one after the other: there is no accelerator for that.
+            menuItem.KeyboardAcceleratorTextOverride(KeyChordSerialization::ToString(keyChord));
+            return;
+        }
+
 #ifdef DEP_MICROSOFT_UI_XAML_708_FIXED
         // work around https://github.com/microsoft/microsoft-ui-xaml/issues/708 in case of VK_OEM_COMMA
         if (keyChord.Vkey() != VK_OEM_COMMA)
@@ -5526,6 +5615,7 @@ namespace winrt::TerminalApp::implementation
             const auto& profile = _settings.GetProfileForArgs(newTerminalArgs);
             const auto control = _AttachControlToContent(newTerminalArgs.ContentId());
             auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
+            _PoppedOutPaneArrived(newTerminalArgs.ContentId(), paneContent);
             // The control may have been through a settings reload since it was
             // opened. The pane it comes from still knew, and put it in here.
             winrt::get_self<TerminalPaneContent>(paneContent)->RememberLaunch(newTerminalArgs);
@@ -5980,12 +6070,15 @@ namespace winrt::TerminalApp::implementation
         // Reload the current value of alwaysOnTop from the settings file. This
         // will let the user hot-reload this setting, but any runtime changes to
         // the alwaysOnTop setting will be lost.
-        _isAlwaysOnTop = _currentWindowSettings().AlwaysOnTop();
+        _isAlwaysOnTop = _poppedOut || _currentWindowSettings().AlwaysOnTop();
         AlwaysOnTopChanged.raise(*this, nullptr);
 
         _showTabsFullscreen = _currentWindowSettings().ShowTabsFullscreen();
 
         _ApplyMotionPreference();
+
+        // Nobody looked while the icons of agents were off.
+        _lookForAgents->Run();
 
         _tabRow.ShowElevationShield(IsRunningElevated() && _currentWindowSettings().ShowAdminShield());
 
@@ -7637,6 +7730,18 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void TerminalPage::_updatePaneResources(const winrt::Windows::UI::Xaml::ElementTheme& requestedTheme)
     {
+        const auto windowSettings = _currentWindowSettings();
+        _paneResources.dimStrength = std::min(windowSettings.InactivePaneDim(), 80u) / 100.0;
+        _paneResources.dimColor.reset();
+        if (const auto text = windowSettings.InactivePaneDimColor(); !text.empty())
+        {
+            try
+            {
+                _paneResources.dimColor = static_cast<winrt::Windows::UI::Color>(::Microsoft::Console::Utils::ColorFromHexString(winrt::to_string(text)));
+            }
+            CATCH_LOG();
+        }
+
         const auto res = Application::Current().Resources();
         const auto accentColorKey = winrt::box_value(L"SystemAccentColor");
         if (res.HasKey(accentColorKey))
@@ -7700,12 +7805,6 @@ namespace winrt::TerminalApp::implementation
             {
                 _paneResources.headerBackgroundBrush = ThemeLookup(res, requestedTheme, pageBgKey).try_as<winrt::Windows::UI::Xaml::Media::Brush>();
             }
-        }
-
-        const auto foregroundKey = winrt::box_value(L"DefaultTextForegroundThemeBrush");
-        if (res.HasKey(foregroundKey))
-        {
-            _paneResources.headerForegroundBrush = ThemeLookup(res, requestedTheme, foregroundKey).try_as<winrt::Windows::UI::Xaml::Media::Brush>();
         }
     }
 
@@ -8094,6 +8193,15 @@ namespace winrt::TerminalApp::implementation
             makeItem(RS_(L"PaneClose"), L"\xE89F", ActionAndArgs{ ShortcutAction::ClosePane, nullptr }, menu);
         }
 
+        if (!_poppedOut)
+        {
+            makeItem(RS_(L"PopOutPaneText"), L"\xE8A7", ActionAndArgs{ ShortcutAction::PopOutPane, nullptr }, menu);
+        }
+        else if (_OwnPlace())
+        {
+            makeItem(RS_(L"PoppedOutPutBack"), L"\xE944", ActionAndArgs{ ShortcutAction::PopOutPane, nullptr }, menu);
+        }
+
         if (control.ConnectionState() >= ConnectionState::Closed)
         {
             makeItem(RS_(L"RestartConnectionText"), L"\xE72C", ActionAndArgs{ ShortcutAction::RestartConnection, nullptr }, menu);
@@ -8102,6 +8210,12 @@ namespace winrt::TerminalApp::implementation
         if (withSelection)
         {
             makeItem(RS_(L"SearchWebText"), L"\xF6FA", ActionAndArgs{ ShortcutAction::SearchForText, nullptr }, menu);
+            makeItem(RS_(L"WatchTextMenuText"), L"\xE7B3", ActionAndArgs{ ShortcutAction::WatchText, nullptr }, menu);
+        }
+
+        if (control.IsWatchingText())
+        {
+            makeItem(RS_(L"StopWatchingTextMenuText"), L"\xED1A", ActionAndArgs{ ShortcutAction::StopWatchingText, nullptr }, menu);
         }
 
         makeItem(RS_(L"TabClose"), L"\xE711", ActionAndArgs{ ShortcutAction::CloseTab, CloseTabArgs{ _GetFocusedTabIndex().value() } }, menu);
@@ -8629,6 +8743,7 @@ namespace winrt::TerminalApp::implementation
     {
         // "-1" is a new window torn out by the drag.
         ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"tabDrag", .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ windowId }), .moving = true } };
+        _BringPanesHome(_stashed.draggedTab);
         auto startupActions = _stashed.draggedTab->BuildStartupActions(BuildStartupKind::Content);
         _DetachTabFromWindow(_stashed.draggedTab);
 
