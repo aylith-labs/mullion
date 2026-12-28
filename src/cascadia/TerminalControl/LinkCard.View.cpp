@@ -10,6 +10,8 @@
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Documents.h>
 
+#include "../inc/WebAddress.h"
+
 using namespace winrt::Windows::UI::Xaml;
 using namespace ::Microsoft::Terminal::LinkCard;
 namespace WF = winrt::Windows::Foundation;
@@ -1059,6 +1061,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LineHost().Content(_line.root);
     }
 
+    // The site this address sends its visitors to, when that is another one and nobody said
+    // yes to it yet. Empty otherwise.
+    winrt::hstring LinkCard::_ledTo() const
+    {
+        const auto page = _link.preview ? _link.preview.WebPage() : nullptr;
+        if (!page || page.State() != Previews::HyperlinkWebState::NotAsked)
+        {
+            return {};
+        }
+        const auto typed = ::Microsoft::Terminal::WebLinks::Parse(_address());
+        return typed && typed->host != std::wstring_view{ page.Host() } ? page.Host() : winrt::hstring{};
+    }
+
     // A web address nothing more is known about, or only its title: this line is the
     // whole card, so it has no arrow, and the More button the full card keeps at its foot.
     void LinkCard::_buildWebLine()
@@ -1132,10 +1147,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _tipWhenCut(text, address, _openTip());
             const auto link = _linkButton(L"title", text, address, {}, [](LinkCard& self) { self._openLink(); });
             link.Margin(ThicknessHelper::FromLengths(0, 6, 0, 6));
-            Controls::Grid::SetColumn(link, 1);
-            _line.root.Children().Append(link);
             _line.title = link;
             _line.wraps = text;
+            FrameworkElement words = link;
+            if (const auto other = _ledTo(); !other.empty())
+            {
+                // Said yes to one site, and the answer was to go to this one. Without a word
+                // it looks as if the button did nothing. Under the address, which needs the
+                // width it has.
+                _line.below = _text(winrt::hstring{ RS_fmt(L"LinkCard_LeadsTo", HostEnd(other, 32)) }, Tone::Quiet, 13);
+                // Never cut at the end: that is the part that says whose site it is.
+                _line.below.TextWrapping(TextWrapping::Wrap);
+                _line.below.MaxLines(0);
+                _line.below.Margin(ThicknessHelper::FromLengths(0, -4, 0, 8));
+                _tip(_line.below, winrt::hstring{ RS_fmt(L"LinkCard_LeadsToTip", std::wstring_view{ other }) });
+                Controls::StackPanel both;
+                both.Children().Append(link);
+                both.Children().Append(_line.below);
+                words = both;
+            }
+            Controls::Grid::SetColumn(words, 1);
+            _line.root.Children().Append(words);
         }
 
         const auto ask = [&]() {
@@ -1286,6 +1318,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             used = std::min(available, static_cast<double>(block.DesiredSize().Width));
             block.InvalidateMeasure();
+            if (const auto& below = _line.below)
+            {
+                below.Measure(NoLimit);
+                used = std::max(used, std::min(available, std::ceil(static_cast<double>(below.DesiredSize().Width))));
+                below.InvalidateMeasure();
+            }
         }
 
         const auto fit = [&]() {

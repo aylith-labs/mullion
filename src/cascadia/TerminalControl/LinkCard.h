@@ -350,6 +350,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement _value(const Control::HyperlinkPreviewField& field);
         void _fillArea();
         void _emptyArea();
+        winrt::hstring _ledTo() const;
         struct HeldText
         {
             Windows::UI::Xaml::DependencyObject text{ nullptr };
@@ -552,6 +553,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             FrameworkElement logo{ nullptr };
             FrameworkElement folder{ nullptr };
             TextBlock wraps{ nullptr };
+            // Quiet words under it.
+            TextBlock below{ nullptr };
             Button fold{ nullptr };
             Border handle{ nullptr };
             // Go under 660, 560 and 440.

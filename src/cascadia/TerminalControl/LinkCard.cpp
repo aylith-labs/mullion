@@ -583,6 +583,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             self->_open = true;
         }
         self->_draw();
+        if (const auto other = self->_ledTo(); !other.empty())
+        {
+            self->_say(winrt::hstring{ RS_fmt(L"LinkCard_LeadsToTip", std::wstring_view{ other }) });
+        }
         if (page && page.ImagesPending())
         {
             self->_fetchWebImages();

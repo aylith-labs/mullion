@@ -696,5 +696,12 @@ namespace Microsoft::Terminal::LinkCard
         return { std::wstring{ text.substr(0, host) }, std::wstring{ text.substr(host, end - host) }, std::wstring{ text.substr(end) } };
     }
 
+    // A host that is too long loses its start. Whose site it is stands at the end, and the
+    // start is whatever its owner likes.
+    inline std::wstring HostEnd(const std::wstring_view host, const size_t most)
+    {
+        return host.size() <= most ? std::wstring{ host } : L"\u2026" + std::wstring{ host.substr(host.size() - most) };
+    }
+
 #pragma endregion
 }

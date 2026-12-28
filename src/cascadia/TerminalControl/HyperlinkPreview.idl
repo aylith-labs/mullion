@@ -91,7 +91,7 @@ namespace Microsoft.Terminal.Control
         NoDetails, // the page answered and has no title
         NoAnswer, // no connection, or no answer in 5 seconds
         File, // the address is a file, see HyperlinkPreview.File
-        HoldsKey, // never fetched, whatever the setting says
+        HoldsKey, // looks like it holds a key: not fetched, whatever the setting says
         OnYourNetwork, // nothing was sent; always asks
         TurnedOff // hyperlink.webDetails is "never"
     };
@@ -266,7 +266,8 @@ namespace Microsoft.Terminal.Control
         HyperlinkPreviewWebPage();
 
         HyperlinkWebState State;
-        // As typed in the address, and as the page names itself ("" when it does not).
+        // As typed in the address; for NotAsked, the site it led to. SiteName is what the
+        // page calls itself ("" when it does not).
         String Host;
         String SiteName;
         String Title;
@@ -405,7 +406,8 @@ namespace Microsoft.Terminal.Control
         // One tab's content, built now. Answers a tab the preview handed over
         // Pending: the surface asks for it when the user opens that tab, and
         // the result replaces the shell in the preview's Tabs. Null when
-        // nothing claims the text any more, or when the tab has since gone.
+        // nothing claims the text any more, when the tab has since gone, or when the
+        // request failed.
         Windows.Foundation.IAsyncOperation<HyperlinkPreviewTab> GetTabAsync(String text, String integrationHint, String tabKey);
         // Runs one of the preview's actions. choiceId is the picked option for
         // a Choice action, empty for a Button; fieldValues carries whatever the

@@ -434,5 +434,8 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"/a@b" }, a.rest);
         a = SplitAddress(L"ACME-142");
         VERIFY_ARE_EQUAL(std::wstring{ L"ACME-142" }, a.rest);
+
+        VERIFY_ARE_EQUAL(std::wstring{ L"example.net" }, HostEnd(L"example.net", 11));
+        VERIFY_ARE_EQUAL(std::wstring{ L"\u2026example.net" }, HostEnd(L"docs.example.com.example.net", 11));
     }
 }

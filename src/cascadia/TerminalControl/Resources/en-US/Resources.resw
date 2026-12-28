@@ -587,7 +587,15 @@
     <comment>A switch: leave out the fields that are already in a row.</comment>
   </data>
   <data name="LinkCard_HoldsKey" xml:space="preserve">
-    <value>The address holds a key, so Mullion never asks the page for details</value>
+    <value>The address looks like it holds a key, so Mullion does not ask the page for details</value>
+  </data>
+  <data name="LinkCard_LeadsTo" xml:space="preserve">
+    <value>Leads to {}</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
+  </data>
+  <data name="LinkCard_LeadsToTip" xml:space="preserve">
+    <value>This address leads to {}. That site has not been asked yet.</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
   </data>
   <data name="LinkCard_InRow" xml:space="preserve">
     <value>in row {}</value>
