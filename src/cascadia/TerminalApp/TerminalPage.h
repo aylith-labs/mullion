@@ -446,6 +446,17 @@ namespace winrt::TerminalApp::implementation
         std::vector<std::pair<Microsoft::Terminal::Control::TermControl, hstring>> _pendingResumes;
         bool _resumeFlushQueued{ false };
 
+        // TerminalPage.TabCard.cpp
+        struct TabCard;
+        std::shared_ptr<TabCard> _tabCard;
+        void _hookTabCard(const winrt::com_ptr<Tab>& tab);
+        safe_void_coroutine _showTabCard(std::shared_ptr<TabCard> card, uint32_t generation);
+
+        // TerminalPage.ShefrdMove.cpp
+        safe_void_coroutine _moveTabsToShefrd(std::vector<winrt::TerminalApp::Tab> tabs);
+        winrt::Windows::Foundation::IAsyncAction _showShefrdMessage(winrt::hstring text);
+        std::atomic<bool> _movingToShefrd{ false };
+
         void _UpdateTabIndices();
 
         TerminalApp::Tab _settingsTab{ nullptr };

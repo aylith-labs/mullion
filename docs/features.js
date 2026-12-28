@@ -5,6 +5,27 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "tab-session-card", title: "Hover a tab to see the agent session in it",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-27",
+    commits: ["c196a6f8a","8a605b3ca","2f9e1deea","9893645a7"], files: 12, ins: 797, del: 32,
+    desc: "Resting on a tab that runs an agent session opens the card its Stith link would show: status, project, branch, model and last activity, with the session's whole page one click away. The program's own status is at the top, and a tab with several agents gets a button for each.",
+  },
+  {
+    id: "move-to-shefrd", title: "Move tabs into shefrd, one or all",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    dateAdded: "2026-12-27",
+    commits: ["eedd44502","a8be3015f"], files: 20, ins: 1629, del: 18,
+    desc: "Send one tab, or every tab in the window, to the shefrd session manager. Pick a space or make a new one, and take the tabs as panes of one shefrd tab or as a tab each. An agent carries on in the same conversation; a busy tab is left unticked.",
+  },
+  {
+    id: "resource-use", title: "See what the Terminal costs while your tabs are quiet",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    dateAdded: "2026-12-27",
+    commits: ["37e631b18","3ce65aed0"], files: 17, ins: 815, del: 4,
+    desc: "Settings → Activity → Resource use shows the CPU time Mullion itself spends, by thread, with quiet minutes kept apart from the minutes when a tab is printing. Measured once a minute and kept in a file beside the activity log.",
+  },
+  {
     id: "link-labels", title: "Open any link from the keyboard by typing its label",
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-12-27",

@@ -81,6 +81,18 @@ keeps its own, because each has its own settings folder.
 `activity.1.jsonl` and a new one is started. One previous file is kept, so the most you ever
 hold is roughly twice the limit.
 
+## Resource use
+
+The **Resource use** tab answers a different question: what does the Terminal itself cost
+when nothing is happening? Once a minute it records its own CPU time, by thread, along with
+its memory and how much your tabs printed. The table keeps **quiet** minutes, when all tabs
+together printed under 1 KB, apart from the rest, because a spinner in one tab makes the
+Terminal draw and would hide the idle figure.
+
+Programs running inside your tabs are not counted. The measurements go to
+`resources.jsonl`, beside `activity.jsonl`, and stop when the activity log is off. The file
+is capped at 2 MB, with one previous file kept.
+
 ## Why it defaults to on
 
 A terminal that launches things on your behalf — a default-terminal handoff, a shell

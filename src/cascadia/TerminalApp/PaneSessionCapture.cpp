@@ -411,6 +411,117 @@ namespace TerminalApp::SessionResume
             return ids;
         }
 
+        // What Claude Code records about each of its running processes in
+        // %USERPROFILE%\.claude\sessions\<pid>.json.
+        struct ClaudeRecord
+        {
+            // Empty for a conversation with nothing saved yet, which --resume
+            // would refuse.
+            std::wstring SessionId;
+            bool Working{ false };
+        };
+
+        std::wstring ClaudeHome()
+        {
+            wchar_t profile[MAX_PATH]{};
+            const auto length = GetEnvironmentVariableW(L"USERPROFILE", profile, ARRAYSIZE(profile));
+            return length == 0 || length >= ARRAYSIZE(profile) ? std::wstring{} : std::wstring{ profile } + LR"(\.claude)";
+        }
+
+        // The value of a string property. Enough for this file, whose values we
+        // want hold no escapes: a quote inside any other value is escaped, so
+        // `"key":"` cannot appear in one.
+        std::string JsonString(std::string_view json, std::string_view key)
+        {
+            const auto needle = fmt::format(FMT_COMPILE("\"{}\":\""), key);
+            const auto start = json.find(needle);
+            if (start == std::string_view::npos)
+            {
+                return {};
+            }
+            const auto value = json.substr(start + needle.size());
+            return std::string{ value.substr(0, value.find('"')) };
+        }
+
+        // In any project folder, not only the one for the current directory: a
+        // project that was moved keeps its conversations under the old path, and
+        // Claude Code finds them there by id.
+        bool ClaudeTranscriptExists(const std::wstring& home, const std::wstring& sessionId)
+        {
+            WIN32_FIND_DATAW data{};
+            const wil::unique_hfind find{ FindFirstFileW((home + LR"(\projects\*)").c_str(), &data) };
+            if (!find)
+            {
+                return false;
+            }
+            do
+            {
+                if (WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_DIRECTORY) && data.cFileName[0] != L'.')
+                {
+                    const auto path = fmt::format(FMT_COMPILE(LR"({}\projects\{}\{}.jsonl)"), home, data.cFileName, sessionId);
+                    WIN32_FILE_ATTRIBUTE_DATA info{};
+                    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info) && (info.nFileSizeLow != 0 || info.nFileSizeHigh != 0))
+                    {
+                        return true;
+                    }
+                }
+            } while (FindNextFileW(find.get(), &data));
+            return false;
+        }
+
+        // nullopt when there is no record for this very process: an older Claude
+        // Code, or a file left by an earlier process that had the same pid.
+        std::optional<ClaudeRecord> ClaudeRecordOf(DWORD pid)
+        {
+            const auto home = ClaudeHome();
+            if (home.empty())
+            {
+                return std::nullopt;
+            }
+            const wil::unique_hfile file{ CreateFileW(fmt::format(FMT_COMPILE(LR"({}\sessions\{}.json)"), home, pid).c_str(),
+                                                      GENERIC_READ,
+                                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                                      nullptr,
+                                                      OPEN_EXISTING,
+                                                      FILE_ATTRIBUTE_NORMAL,
+                                                      nullptr) };
+            if (!file)
+            {
+                return std::nullopt;
+            }
+            std::string json(16 * 1024, '\0');
+            DWORD read = 0;
+            if (!ReadFile(file.get(), json.data(), static_cast<DWORD>(json.size()), &read, nullptr))
+            {
+                return std::nullopt;
+            }
+            json.resize(read);
+
+            const wil::unique_handle process{ OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) };
+            FILETIME created{};
+            FILETIME ignored{};
+            if (!process || !GetProcessTimes(process.get(), &created, &ignored, &ignored, &ignored))
+            {
+                return std::nullopt;
+            }
+            const auto startedAt = (static_cast<uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+            if (JsonString(json, "procStart") != std::to_string(startedAt))
+            {
+                return std::nullopt;
+            }
+
+            ClaudeRecord record;
+            const auto status = JsonString(json, "status");
+            record.Working = !status.empty() && status != "idle";
+            record.SessionId = til::u8u16(JsonString(json, "sessionId"));
+            if (record.SessionId.find_first_not_of(L"0123456789abcdefABCDEF-") != std::wstring::npos ||
+                !ClaudeTranscriptExists(home, record.SessionId))
+            {
+                record.SessionId.clear();
+            }
+            return record;
+        }
+
         // Every live agy process holds an open handle to
         // %USERPROFILE%\.gemini\antigravity-cli\presence\<conversation-id>.lock.
         // Filtering first with share mode 0 skips idle lock files without
@@ -616,7 +727,11 @@ for d in /proc/[0-9]*; do
       fi
     fi
   fi
-  printf '%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\n' "$w" "$p" "$2" "$3" "$6" "$c" "$g" "$a"
+  b=""
+  if [ -r "$HOME/.claude/sessions/$p.json" ]; then
+    b=$(grep -o '"status":"[a-z]*"' "$HOME/.claude/sessions/$p.json" | head -1 | cut -d'"' -f4)
+  fi
+  printf '%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\n' "$w" "$p" "$2" "$3" "$6" "$c" "$g" "$a" "$b"
 done
 exit 0
 )SH";
@@ -720,6 +835,7 @@ exit 0
             std::wstring Cwd;
             std::wstring AgentSessionId;
             std::vector<std::wstring> Argv;
+            bool Working{ false };
         };
 
         long ToLong(const std::wstring& text) noexcept
@@ -761,6 +877,7 @@ exit 0
                 record.Tpgid = ToLong(fields[4]);
                 record.Cwd = fields[5];
                 record.AgentSessionId = fields[6];
+                record.Working = fields.size() > 8 && !fields[8].empty() && fields[8] != L"idle";
                 for (auto& arg : SplitOn(fields[7], ArgSep))
                 {
                     if (!arg.empty())
@@ -793,6 +910,70 @@ exit 0
             }
         }
         return argv0;
+    }
+
+    std::wstring_view ProgramName(const std::vector<std::wstring>& argv) noexcept
+    {
+        if (argv.empty())
+        {
+            return {};
+        }
+        const auto name = BaseName(argv[0]);
+        const auto hosted = NameIn(name, ScriptHosts, std::size(ScriptHosts)) && argv.size() > 1 && !argv[1].starts_with(L'-');
+        return hosted ? BaseName(argv[1]) : name;
+    }
+
+    std::vector<std::wstring> SplitArguments(const std::wstring& commandLine)
+    {
+        return SplitCommandLine(commandLine);
+    }
+
+    std::vector<std::wstring> StripClaudePrompt(const std::vector<std::wstring>& argv)
+    {
+        // Flags that take no value, so what follows one is the prompt.
+        static constexpr std::wstring_view switches[]{
+            L"--dangerously-skip-permissions", L"--allow-dangerously-skip-permissions", L"--verbose", L"--ide", L"--chrome", L"--no-chrome", L"--strict-mcp-config", L"--disable-slash-commands", L"--bare"
+        };
+        // Flags that take any number of values.
+        static constexpr std::wstring_view lists[]{
+            L"--allowedTools", L"--allowed-tools", L"--disallowedTools", L"--disallowed-tools", L"--tools", L"--add-dir", L"--mcp-config", L"--betas"
+        };
+
+        std::vector<std::wstring> kept;
+        kept.reserve(argv.size());
+        auto takesOne = false;
+        auto takesMany = false;
+        for (size_t i = 0; i < argv.size(); ++i)
+        {
+            const auto& arg = argv[i];
+            if (i == 0)
+            {
+                kept.push_back(arg);
+                continue;
+            }
+            if (arg.starts_with(L'-'))
+            {
+                takesMany = NameIn(arg, lists, std::size(lists));
+                takesOne = !takesMany && arg.find(L'=') == std::wstring::npos && !NameIn(arg, switches, std::size(switches));
+                // These pick a conversation too, and would argue with --resume
+                // or make another copy of it.
+                if (arg != L"-c" && arg != L"--fork-session")
+                {
+                    kept.push_back(arg);
+                }
+                else
+                {
+                    takesOne = false;
+                }
+                continue;
+            }
+            if (takesOne || takesMany)
+            {
+                kept.push_back(arg);
+                takesOne = false;
+            }
+        }
+        return kept;
     }
 
     const AgentRow* FindAgent(std::wstring_view name) noexcept
@@ -1026,6 +1207,10 @@ exit 0
         }
 
         auto rebuilt = StripSessionSelectors(argv);
+        if (agent->Name == L"claude")
+        {
+            rebuilt = StripClaudePrompt(rebuilt);
+        }
         if (rebuilt.empty())
         {
             return std::nullopt;
@@ -1128,6 +1313,10 @@ exit 0
                     shell = record;
                 }
             }
+            if (shell)
+            {
+                out.ShellCwds.emplace(pane.SessionId, shell->Cwd);
+            }
             if (!shell || shell->Tpgid <= 0 || shell->Tpgid == shell->Pgrp)
             {
                 // Nothing in the foreground but the shell itself.
@@ -1152,7 +1341,10 @@ exit 0
                 continue;
             }
 
-            captured.push_back(CapturedPane{ pane.SessionId, foreground->Argv, foreground->AgentSessionId, {} });
+            CapturedPane found{ pane.SessionId, foreground->Argv, foreground->AgentSessionId, {} };
+            found.Pid = static_cast<unsigned long>(foreground->Pid);
+            found.Working = foreground->Working;
+            captured.push_back(std::move(found));
         }
 
         // --- native panes
@@ -1169,7 +1361,16 @@ exit 0
                 {
                     continue;
                 }
-                const auto worker = FirstWorkerBelow(pane.RootPid, all);
+                auto worker = FirstWorkerBelow(pane.RootPid, all);
+                if (pane.IncludeRoot)
+                {
+                    const auto root = std::find_if(all.begin(), all.end(), [&](const auto& proc) { return proc.Pid == pane.RootPid; });
+                    if (root != all.end() && !NameIn(BaseName(root->Name), ShellNames, std::size(ShellNames)))
+                    {
+                        worker = root->Pid;
+                    }
+                    out.ShellCwds.emplace(pane.SessionId, CurrentDirectoryOf(pane.RootPid));
+                }
                 if (!worker)
                 {
                     continue;
@@ -1184,6 +1385,7 @@ exit 0
                 // The program's own directory beats the pane's: it is what the
                 // program actually runs in, and it is known even when the shell
                 // never reported a cwd.
+                found.Pid = *worker;
                 found.Cwd = CurrentDirectoryOf(*worker);
                 const auto cwd = found.Cwd.empty() ? pane.Cwd : found.Cwd;
                 if (found.Cwd.empty())
@@ -1197,11 +1399,18 @@ exit 0
                     name = BaseName(found.Argv[1]);
                 }
 
-                // No /proc here, so the session id is the newest transcript
-                // recorded for this directory. Panes sharing a cwd take
-                // successive transcripts rather than all claiming the newest
-                // one -- still a guess, but not a guess that collides.
-                if (til::equals_insensitive_ascii(name, L"claude") && !cwd.empty())
+                // Claude Code says which conversation each of its processes has
+                // open. A version that does not leaves only the newest
+                // transcript recorded for this directory: panes sharing a cwd
+                // take successive transcripts rather than all claiming the
+                // newest one -- still a guess, but not a guess that collides.
+                const auto isClaude = til::equals_insensitive_ascii(name, L"claude");
+                if (const auto record = isClaude ? ClaudeRecordOf(*worker) : std::nullopt)
+                {
+                    found.AgentSessionId = record->SessionId;
+                    found.Working = record->Working;
+                }
+                else if (isClaude && !cwd.empty())
                 {
                     const auto entry = transcriptsByCwd.find(cwd);
                     if (entry == transcriptsByCwd.end())

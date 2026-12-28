@@ -101,6 +101,7 @@
     <ClInclude Include="ActivityRecord.h" />
     <ClInclude Include="ProcessCapture.h" />
     <ClInclude Include="ProbeGate.h" />
+    <ClInclude Include="ShefrdIntegration.h" />
     <ClInclude Include="HyperlinkPreviewService.h" />
     <ClInclude Include="FilePreviewReader.h" />
     <ClInclude Include="MinMaxCloseControl.h">
@@ -244,6 +245,14 @@
       <SubType>Code</SubType>
     </ClCompile>
     <ClCompile Include="TerminalPage.SessionResume.cpp">
+      <DependentUpon>TerminalPage.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="TerminalPage.TabCard.cpp">
+      <DependentUpon>TerminalPage.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="TerminalPage.ShefrdMove.cpp">
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>

@@ -961,6 +961,15 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         const auto state = ApplicationState::SharedInstance();
         const auto layouts = state.PersistedWindowLayouts();
 
+        // What this process costs, once a minute, for the Activity page.
+        try
+        {
+            _resourceSampler = std::make_unique<ResourceSampler>([]() {
+                return winrt::Microsoft::Terminal::TerminalConnection::ConptyConnection::OutputBytes();
+            });
+        }
+        CATCH_LOG();
+
         // The process starting, before any window: every paneOpen and
         // layoutRestore row after this one belongs to this run (loggerPid).
         try
@@ -1108,6 +1117,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         DispatchMessageW(&msg);
     }
 
+    _resourceSampler.reset();
     _recordAppExit();
     _finalizeSessionPersistence();
     // TerminateProcess below drops whatever is still queued, in every module.
