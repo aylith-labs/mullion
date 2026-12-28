@@ -5,6 +5,20 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "image-actions", title: "Enlarge, copy, save and drag images out of the terminal",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-28",
+    commits: ["29dce0c3b","8ee18dd90"], files: 32, ins: 1817, del: 139,
+    desc: "Click a picture in a pane and it opens over the window, where you can zoom in. Right-click it to copy it, save it as a PNG or copy the text in it, or drag it into another program. It works for kitty graphics and Sixel images.",
+  },
+  {
+    id: "long-scrollback", title: "Scroll back through a million lines and more",
+    cat: "ui", catLabel: "UI & theming", kind: "improvement",
+    dateAdded: "2026-12-28",
+    commits: ["c43388172","23d2a29ec","ac0bd710c","104cb2aa3"], files: 26, ins: 730, del: 295,
+    desc: "A pane can keep as many lines as your memory holds, where the limit used to be 32,767. It takes Windows Terminal's own change early and adds to it: old links keep leading where they always did, images stay with their lines, and output full of links doesn't slow down as the history grows.",
+  },
+  {
     id: "tab-session-card", title: "Hover a tab to see the agent session in it",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-27",
@@ -386,7 +400,7 @@ window.FEATURES = [
     id: "settings-accordions", title: "Settings groups that stay open",
     cat: "settings", catLabel: "Settings UI", kind: "improvement",
     dateAdded: "2026-09-06",
-    commits: ["720e60490","b763b1d1a","7defca6aa","6c101bb0d"], files: 14, ins: 626, del: 324,
+    commits: ["720e60490","b763b1d1a","7defca6aa","6c101bb0d","31b15d92c"], files: 15, ins: 640, del: 335,
     desc: "Related settings fold into one group with the master switch in its header, the way Profiles → Appearance already did, and a group you opened stays open — through Save, Discard, switching pages and restarting the Terminal.",
   },
   {
