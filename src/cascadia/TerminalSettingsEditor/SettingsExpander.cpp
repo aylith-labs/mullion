@@ -331,7 +331,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         for (uint32_t i = 0; i < items.Size(); ++i)
         {
-            if (const auto element{ items.GetAt(i).try_as<FrameworkElement>() })
+            // The styles are for cards, and XAML throws if anything else gets one. That takes the
+            // whole app down, so other elements are left as they are.
+            if (const auto element{ items.GetAt(i).try_as<Editor::SettingsCard>() })
             {
                 if (element.ReadLocalValue(FrameworkElement::StyleProperty()) == DependencyProperty::UnsetValue())
                 {

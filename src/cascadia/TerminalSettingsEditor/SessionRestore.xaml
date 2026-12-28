@@ -108,7 +108,7 @@
                 <TextBlock VerticalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Text="{x:Bind ViewModel.KeptProgramsSummary, Mode=OneWay}" />
-                <local:SettingsExpander.Items>
+                <local:SettingsExpander.ItemsHeader>
                     <ItemsControl IsTabStop="False"
                                   ItemsSource="{x:Bind ViewModel.KeptPrograms}">
                         <ItemsControl.ItemTemplate>
@@ -142,7 +142,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </local:SettingsExpander.Items>
+                </local:SettingsExpander.ItemsHeader>
             </local:SettingsExpander>
 
             <!--
