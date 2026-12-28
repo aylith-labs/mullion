@@ -140,7 +140,7 @@
     { key: "title", label: "Feature", cmp: byTitle,
       cell: function (f) {
         return '<td class="title-cell"><a class="has-desc" href="' + docHref(f) + '">' + esc(f.title) + "</a>" +
-          (f.standout ? " " + badge(f) : "") + '<div class="desc">' + f.desc + "</div></td>";
+          (f.standout ? " " + badge(f) : "") + " " + Mullion.nextTag(f) + '<div class="desc">' + f.desc + "</div></td>";
       } },
     { key: "kind", label: "Type", cmp: function (a, b) { return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind); },
       cell: function (f) { return '<td class="nowrap">' + kindTag(f) + "</td>"; } },
@@ -227,7 +227,7 @@
   }
 
   function metaRow(f) {
-    return '<div class="meta-row"><span>Added ' + Mullion.timeTag(f.dateAdded) + "</span>" + stats(f) + "</div>";
+    return '<div class="meta-row"><span>Added ' + Mullion.timeTag(f.dateAdded) + "</span>" + Mullion.nextTag(f) + stats(f) + "</div>";
   }
 
   function badge(f) { return f.standout ? Mullion.standoutTag() : ""; }

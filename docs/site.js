@@ -554,6 +554,10 @@
     return '<span class="tag tag-success has-tip" tabindex="0" data-tip="' + STANDOUT_TIP + '">Standout</span>';
   }
 
+  // For a feature the download does not have yet: features.js marks it (after).
+  var NEXT = "In the next release";
+  function nextTag(f) { return f.after && f.after === window.RELEASE ? '<small class="nx">' + NEXT + "</small>" : ""; }
+
   // One floating tooltip for every [data-tip], placed under its anchor (above
   // when there is no room) and kept inside the viewport, which a CSS-only
   // tooltip cannot do for a tag near either edge.
@@ -720,6 +724,8 @@
     timeTag: timeTag,
     dropdown: dropdown,
     standoutTag: standoutTag,
+    nextTag: nextTag,
+    NEXT: NEXT,
     catalogue: catalogue,
     relative: relative,
     effectiveTheme: effectiveTheme

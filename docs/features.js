@@ -331,7 +331,7 @@ window.FEATURES = [
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-11",
     commits: ["da7452dd4","416b19d56","9db608aee","1fc43fed4","395a8c621"], files: 14, ins: 249, del: 56,
-    desc: "Show in pane puts a link's whole preview into a real pane with room to read it. Set it to follow hovered links and it updates as the pointer crosses them, with hover cards off in that tab; pin a link and hovering others only borrows the pane until you move away. Links inside a preview get previews of their own, one card per level.",
+    desc: "Show in pane puts a link's whole preview into a real pane with room to read it. Set it to follow hovered links and it shows each one the pointer crosses, with hover cards off in that tab; pin a link and hovering others only borrows the pane until you move away. Links inside a preview get previews of their own, one card per level.",
   },
   {
     id: "path-smarts", title: "Paths that resolve where they were printed",

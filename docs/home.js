@@ -14,7 +14,7 @@
   function tag(n, c, t) { var x = document.createElement(n); if (c) { x.className = c; } if (t) { x.textContent = t; } return x; }
 
   // Beside a feature that the download does not have yet (features.js, after).
-  var NEXT = "In the next release";
+  var NEXT = Mullion.NEXT;
 
   // A capture in both themes, or a part of one. p: { b, w, h, x, o } as in
   // find.js; the image is moved inside a box of the part's own shape.
@@ -273,7 +273,8 @@
     // A text as " word word": every word can be found by its beginning.
     function words(x) { return " " + x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
     // What a feature is worth to a search: each word has to be somewhere in it,
-    // itself or one that means the same; 0 when one is missing.
+    // itself or one that means the same; 0 when one is missing. A filler word
+    // may be missing.
     function worth(f, asked) {
       var sum = 0;
       for (var i = 0; i < asked.length; i++) {
@@ -281,18 +282,23 @@
         asked[i].forEach(function (w, same) {
           f.s.forEach(function (x) { if (x[0].indexOf(" " + w) >= 0) { best = Math.max(best, same ? x[1] / 2 : x[1]); } });
         });
-        if (!best) { return 0; }
-        sum += best;
+        if (!best && !asked[i].filler) { return 0; }
+        sum += asked[i].filler ? best / 10 : best;
       }
       return sum;
     }
     // The words of a search, each with those that mean the same. Small words
-    // count only when there is nothing else.
+    // count only when there is nothing else. Fillers say little about a feature
+    // ("open pdf", "dropdown terminal"): beside other words they only break ties.
     function ask(q) {
       var all = words(q).trim().split(" "), big = all.filter(function (w) { return !/^(a|an|the|to|in|on|of|for|and|or|my|how|do|does|i|is|it|with|from|when|can)$/.test(w); });
-      return (big.length ? big : all).map(function (w) {
+      if (!big.length) { big = all; }
+      function filler(w) { return /^(open|terminals?|windows?|mullion)$/.test(w); }
+      var only = big.every(filler);
+      return big.map(function (w) {
         var one = w.length > 3 ? w.replace(/s$/, "") : w, out = [one];
         window.FIND_SAME.forEach(function (g) { if (g.some(function (x) { return one.length > 2 && x.indexOf(one) === 0; })) { out = out.concat(g); } });
+        out.filler = !only && filler(w);
         return out;
       });
     }

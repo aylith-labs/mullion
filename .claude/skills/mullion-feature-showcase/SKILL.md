@@ -195,7 +195,8 @@ and one about how Mullion itself is built and tried out (`maintainer: true`).
 
 A feature that is newer than the release behind the download button has
 `after: "<RELEASE>"`, the value of `RELEASE` at the top of `features.js`. The home
-page and Compare then say "In the next release" beside it. `check-site.mjs` warns
+page, Compare, the Features page and the feature's own page then say "In the next
+release" beside it. `check-site.mjs` warns
 when the mark is missing. **After publishing a release, set `RELEASE` to its
 commit and run `node tools/Build-DocsHome.mjs`**: every mark goes off, with no
 other edit.

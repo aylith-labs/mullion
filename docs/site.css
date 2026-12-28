@@ -302,6 +302,8 @@ button, input, select { font: inherit; color: inherit; }
 .tag-accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
 .tag-success { background: var(--success-bg); border-color: transparent; color: var(--success); }
 .tag-bug { background: var(--bug-bg); border-color: transparent; color: var(--bug); }
+/* On a feature that the download does not have yet. */
+.nx { flex: none; justify-self: start; padding: 1px 8px; border: 1px solid var(--accent-border); border-radius: 5px; background: var(--accent-soft); color: var(--accent-text); font-size: .8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 /* A tag that explains itself on hover. It sits above a card's stretched
    title link, which would otherwise swallow the hover. */
 .has-tip { position: relative; z-index: 1; cursor: help; }

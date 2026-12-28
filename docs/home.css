@@ -455,7 +455,6 @@ html.js .cr { display: none; }
 .cr-c { display: none; }
 
 /* "In the next release": the download does not have this yet. */
-.nx { flex: none; justify-self: start; padding: 1px 8px; border: 1px solid var(--accent-border); border-radius: 5px; background: var(--accent-soft); color: var(--accent-text); font-size: .8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- without a script */
 html:not(.js) .tw { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }

@@ -102,6 +102,7 @@
     '<span class="tag tag-accent">' + esc(feature.catLabel) + "</span>" +
     (feature.standout ? Mullion.standoutTag() : "") +
     '<span class="tag">Added&nbsp;' + Mullion.timeTag(feature.dateAdded) + "</span>" +
+    Mullion.nextTag(feature) +
     "</div>";
   html += "<h1>" + esc(feature.title) + "</h1>";
   html += '<p class="lede">' + feature.desc + "</p>";
