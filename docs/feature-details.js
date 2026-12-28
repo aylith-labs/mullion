@@ -380,7 +380,7 @@ window.FEATURE_DETAILS = {
       { key: "inactivePaneDimColor", def: "\"\"", note: "Empty means the background of each pane." },
     ],
     media: [
-      { base: "dim-panes", caption: "Three panes. The one at the bottom right is the one you type in." },
+      { base: "dim-panes", caption: "Three panes. The one at the bottom left is the one you type in." },
     ],
     notes: [
       "A pane that receives what you type in another one isn't dimmed.",
