@@ -57,6 +57,17 @@ all panes, isn't dimmed. Nor is any pane while Windows uses a contrast theme.
 
 In `settings.json` these are `inactivePaneDim` and `inactivePaneDimColor`.
 
+## See that a new pane is starting
+
+A pane is empty until its shell has started, which can take seconds. With **Appearance → Show that a
+new pane is starting**, a light in Windows' accent colour runs around the pane until the prompt is
+ready. It's off by default. In `settings.json` it is `showPaneStarting`.
+
+[Shell integration](shell-integration.md) tells Mullion when the prompt is there. Without it, the
+light goes once the shell's first output has come to a rest, and after eight seconds at the latest.
+You won't see it with a shell that starts in an instant, or in a very small pane. If animations are
+off, the edge is lit without moving.
+
 ## Where settings open
 
 **Appearance → Open settings in** decides what happens when you open this page.

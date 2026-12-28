@@ -1587,6 +1587,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _initializedTerminal = true;
 
+        if (reason == InitializeReason::Create)
+        {
+            _watchStarting();
+        }
+
         // Likewise, run the event handlers outside of lock (they could
         // be reentrant)
         Initialized.raise(*this, nullptr);
@@ -2847,6 +2852,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RestorePointerCursor.raise(*this, nullptr);
 
             _closeImageViewer();
+            _endStarting(false);
 
             // The page's browser process outlives nothing it does not have to.
             if (_hyperlinkEmbedHost)

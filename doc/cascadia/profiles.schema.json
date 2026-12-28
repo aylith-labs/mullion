@@ -3570,6 +3570,11 @@
           ],
           "type": "string"
         },
+        "showPaneStarting": {
+          "default": false,
+          "description": "When set to true, a light runs around a new pane until its shell is ready.",
+          "type": "boolean"
+        },
         "inactivePaneDim": {
           "default": 0,
           "description": "How much the panes that aren't active are dimmed, as a percentage. 0 doesn't dim them. Panes that receive what is typed in another are never dimmed.",

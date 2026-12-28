@@ -221,6 +221,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, PinnedTabsShowIconOnly);
         INHERITABLE_SETTING(UInt32, InactivePaneDim);
         INHERITABLE_SETTING(String, InactivePaneDimColor);
+        INHERITABLE_SETTING(Boolean, ShowPaneStarting);
         INHERITABLE_SETTING(Boolean, TabPicture);
         INHERITABLE_SETTING(Int32, TabPictureDelay);
         INHERITABLE_SETTING(Int32, TabPictureWidth);

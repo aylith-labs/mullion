@@ -1052,6 +1052,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return variants;
     }
 
+    ControlCore::StartProgress ControlCore::GetStartProgress() const
+    {
+        const auto lock = _terminal->LockForReading();
+        const auto& buffer = _terminal->GetTextBuffer();
+        return {
+            .cursor = buffer.GetCursor().GetPosition(),
+            .atPrompt = buffer.GetCurrentAttributes().GetMarkAttributes() == MarkKind::Command,
+        };
+    }
+
     // Method Description:
     // - Updates the settings of the current terminal.
     // - INVARIANT: This method can only be called if the caller DOES NOT HAVE writing lock on the terminal.

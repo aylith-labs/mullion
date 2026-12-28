@@ -490,6 +490,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _CopyOnSelect = windowSettings.CopyOnSelect();
         _CopyFormatting = windowSettings.CopyFormatting();
         _FocusFollowMouse = windowSettings.FocusFollowMouse();
+        _ShowPaneStarting = windowSettings.ShowPaneStarting();
         _ViMode = windowSettings.ViMode();
         _ViModeKeys = windowSettings.ViModeKeys();
         _ScrollToZoom = windowSettings.ScrollToZoom();

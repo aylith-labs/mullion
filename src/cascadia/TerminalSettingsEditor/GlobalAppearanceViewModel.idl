@@ -68,6 +68,7 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, CloseWindowOnLastTab);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(UInt32, DockSize);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(UInt32, InactivePaneDim);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowPaneStarting);
         Windows.Foundation.IReference<Microsoft.Terminal.Core.Color> CurrentInactivePaneDimColor;
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTabsInTitlebar);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, UseAcrylicInTabRow);

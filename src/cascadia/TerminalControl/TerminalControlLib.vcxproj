@@ -109,6 +109,7 @@
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="TermControl.Images.cpp" />
     <ClCompile Include="TermControl.ViMode.cpp" />
+    <ClCompile Include="TermControl.Starting.cpp" />
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />

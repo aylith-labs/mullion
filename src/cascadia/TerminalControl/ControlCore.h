@@ -140,6 +140,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool TryMarkModeKeybinding(const WORD vkey,
                                    const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
 
+        // How far the shell of a new pane has come.
+        struct StartProgress
+        {
+            til::point cursor;
+            bool atPrompt = false; // only known with shell integration
+        };
+        StartProgress GetStartProgress() const;
+
         bool InViMode() const;
         std::optional<::Microsoft::Terminal::Core::Terminal::ViInfo> ViInfo() const;
         bool TryViModeKey(const WORD vkey, const WORD scanCode, const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);

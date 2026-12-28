@@ -147,6 +147,14 @@
                     </local:SettingsExpander.Items>
                 </local:SettingsExpander>
 
+                <!--  Show that a new pane is starting  -->
+                <local:SettingsCard x:Name="ShowPaneStarting"
+                                    x:Uid="Globals_ShowPaneStarting"
+                                    IsForkFeature="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.ShowPaneStarting, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+
                 <!--
                     Motion. This replaces the older animations toggle, which
                     could only force animations off: it had no way to say

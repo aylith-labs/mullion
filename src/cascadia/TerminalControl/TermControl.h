@@ -616,6 +616,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         safe_void_coroutine _updateSelectionMarkers(IInspectable sender, Control::UpdateSelectionMarkersEventArgs args);
 
         bool _updateViMode();
+
+        struct Starting
+        {
+            SafeDispatcherTimer timer;
+            std::chrono::steady_clock::time_point begin;
+            std::optional<std::chrono::steady_clock::time_point> lastOutput;
+            til::point output;
+            Windows::UI::Xaml::Controls::Grid light{ nullptr };
+            Windows::UI::Xaml::Media::Animation::Storyboard turn{ nullptr };
+        };
+        std::optional<Starting> _starting;
+        void _watchStarting();
+        void _startingTick();
+        void _showStartingLight();
+        void _endStarting(bool fade);
         void _viSearchRequested(const bool goForward);
         bool _finishViSearch(const SearchRequest& request);
 

@@ -308,6 +308,14 @@
     <value>Choose when a pane shows its own title bar above its contents.</value>
     <comment>A description for what the "Pane title bars" setting does.</comment>
   </data>
+  <data name="Globals_ShowPaneStarting.Header" xml:space="preserve">
+    <value>Show that a new pane is starting</value>
+    <comment>Header for a toggle. A pane is empty until its shell, such as PowerShell, has started.</comment>
+  </data>
+  <data name="Globals_ShowPaneStarting.Description" xml:space="preserve">
+    <value>A light runs around the pane until its prompt is ready.</value>
+    <comment>A description for what the "Show that a new pane is starting" setting does. Presented near "Globals_ShowPaneStarting.Header".</comment>
+  </data>
   <data name="Globals_InactivePaneDim.Header" xml:space="preserve">
     <value>Dim inactive panes (%)</value>
     <comment>Header for a slider from 0 to 80. A tab can show several panes, of which one is active.</comment>
