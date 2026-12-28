@@ -120,6 +120,9 @@ public:
     void SetOptionalFeatures(winrt::Microsoft::Terminal::Core::ICoreSettings settings);
     bool IsXtermBracketedPasteModeEnabled() const noexcept;
     std::wstring_view GetWorkingDirectory() noexcept;
+    // Where the pane starts, as the user's settings say. SetWorkingDirectory below is what
+    // a program printed, and is checked.
+    void SetStartingDirectory(std::wstring_view path);
     std::wstring_view GetWorkingDirectoryHost() noexcept;
 
     til::point GetViewportRelativeCursorPosition() const noexcept;
@@ -429,6 +432,7 @@ private:
 
     std::wstring _answerbackMessage;
     std::wstring _workingDirectory;
+    std::wstring _startingDirectory;
     std::wstring _workingDirectoryHost;
     bool _highContrastMode = false;
 

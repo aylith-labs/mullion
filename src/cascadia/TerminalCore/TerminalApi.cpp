@@ -6,6 +6,7 @@
 #include "tracing.hpp"
 
 #include "../src/inc/unicode.hpp"
+#include "../../types/inc/utils.hpp"
 
 using namespace Microsoft::Terminal::Core;
 using namespace Microsoft::Console::Render;
@@ -214,9 +215,24 @@ void Terminal::SetTaskbarProgress(const ::Microsoft::Console::VirtualTerminal::D
     }
 }
 
+void Terminal::SetStartingDirectory(std::wstring_view path)
+{
+    _assertLocked();
+    _startingDirectory = path;
+    _workingDirectory = path;
+}
+
+// Every sequence that names a directory ends up here.
 void Terminal::SetWorkingDirectory(std::wstring_view uri)
 {
     _assertLocked();
+
+    // Whatever is stored here gets opened later without anybody asking for it, so a
+    // printed \\server\share would connect to that server, and may sign in to it.
+    if (uri == _workingDirectory || !::Microsoft::Console::Utils::MayReportDirectory(uri, _startingDirectory))
+    {
+        return;
+    }
 
     static bool logged = false;
     if (!logged)
@@ -237,7 +253,8 @@ void Terminal::SetWorkingDirectory(std::wstring_view uri)
 void Terminal::SetWorkingDirectoryHost(std::wstring_view host)
 {
     _assertLocked();
-    _workingDirectoryHost = host;
+    // The name is handed to other programs, which would take this one for an option.
+    _workingDirectoryHost = host.starts_with(L'-') ? std::wstring_view{} : host;
 }
 
 void Terminal::PlayMidiNote(const int noteNumber, const int velocity, const std::chrono::microseconds duration)
