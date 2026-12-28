@@ -3,6 +3,8 @@
 
 #include "precomp.h"
 
+#include <til/unicode.h>
+
 #include "GraphicsImage.hpp"
 #include "textBuffer.hpp"
 
