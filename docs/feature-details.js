@@ -976,7 +976,7 @@ window.FEATURE_DETAILS = {
       { key: "hyperlink.integrationDisplayMode", def: "\"above\"", note: "Where the integration's logo sits on the card: <code>none</code>, <code>above</code> or <code>left</code>." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "integration-previews-github-upstream", after: "integration-previews-github", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s title, state, author and comment count, with its description and comments behind tabs." },
+      { kind: "compare", aligned: true, before: "integration-previews-github-upstream", after: "integration-previews-github-card", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s title, state and comment count, with its description and comments behind tabs." },
       { base: "integration-previews-settings", caption: "Part of an integration’s page: credentials kept in Windows Credential Manager, never in settings.json, and which fields the card shows." },
     ],
     notes: [
