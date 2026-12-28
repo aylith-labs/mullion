@@ -1422,13 +1422,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (_line.wraps)
         {
+            // At 150% XAML rounds what is around the text to thirds of a unit, and so may leave
+            // it a little less than it asked for. It would wrap, in a card that is one line high.
             const auto& block = _line.wraps;
+            const auto room = std::max(0.0, available - 1);
             block.Measure(NoLimit);
-            if (block.DesiredSize().Width > available)
+            if (block.DesiredSize().Width > room)
             {
-                block.Measure({ gsl::narrow_cast<float>(available), NoLimit.Height });
+                block.Measure({ gsl::narrow_cast<float>(room), NoLimit.Height });
             }
-            used = std::min(available, static_cast<double>(block.DesiredSize().Width));
+            used = std::min(available, std::ceil(static_cast<double>(block.DesiredSize().Width)) + 1);
             block.InvalidateMeasure();
             if (const auto& below = _line.below)
             {
