@@ -7684,17 +7684,17 @@ namespace winrt::TerminalApp::implementation
             _tabRow.Background(TitlebarBrush());
         }
 
+        // A vertical strip: the space under its tabs has the tab row's color, and
+        // the drag handle beside it is a step lighter or darker so that it can be
+        // found. Both are opaque on purpose, a translucent one leaves a
+        // see-through seam between the strip and the terminal.
+        const auto rowColor = bgColor.layer_over(backgroundSolidBrush.Color());
         if (_tabStripPanel)
         {
-            _tabStripPanel.Background(backgroundSolidBrush);
+            _tabStripPanel.Background(Media::SolidColorBrush{ rowColor });
         }
-
-        // The drag handle beside a vertical strip: the tab row's color, a step
-        // lighter or darker so that it can be found. Opaque on purpose, a
-        // translucent one leaves a see-through seam between strip and terminal.
         if (_tabStripSplitter)
         {
-            const auto rowColor = bgColor.layer_over(backgroundSolidBrush.Color());
             const auto step = ColorFix::GetLightness(rowColor) >= 0.6f ? -0.1f : 0.1f;
             _tabStripSplitter.Background(Media::SolidColorBrush{ til::color{ ColorFix::AdjustLightness(rowColor, step) } });
         }
