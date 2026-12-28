@@ -29,6 +29,7 @@ namespace ControlUnitTests
         TEST_METHOD(SessionsAndPanes);
         TEST_METHOD(NothingFetchedSaysNothing);
         TEST_METHOD(ReadsTheLinkItself);
+        TEST_METHOD(AFailedTabIsNotAnEmptyOne);
     };
 
     using Values = std::map<std::wstring, std::wstring, std::less<>>;
@@ -238,6 +239,29 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"4f2a91c7" }, read(L"stith", { { L"id", L"4f2a91c7-0000" } }).number);
         VERIFY_ARE_EQUAL(std::wstring{ L"w1N:p39" }, read(L"shefrd", { { L"pane", L"w1N:p39" } }).number);
         VERIFY_ARE_EQUAL(std::wstring{}, read(L"slack", { { L"channel", L"C0EXAMPLE" } }).number);
+    }
+
+    void LinkCardFactsTests::AFailedTabIsNotAnEmptyOne()
+    {
+        const auto comments = [](const bool answered, const bool isArray, const bool fetchFailed, const std::set<std::wstring>& steps) {
+            return LinkCards::TabFailed(L"comments:/comments", L"comments", true, answered, isArray, fetchFailed, steps);
+        };
+        // "No comments" needs an answer that says so.
+        VERIFY_IS_FALSE(comments(true, true, false, {}));
+        VERIFY_IS_FALSE(comments(true, true, false, { L"transitions" }));
+        // Never asked for, because nothing says there is anything.
+        VERIFY_IS_FALSE(comments(false, false, false, {}));
+
+        VERIFY_IS_TRUE(comments(false, false, false, { L"comments" }));
+        VERIFY_IS_TRUE(comments(true, false, false, { L"comments" }));
+        VERIFY_IS_TRUE(comments(true, false, false, {}));
+        VERIFY_IS_TRUE(comments(false, false, true, {}));
+
+        // A tab of the first answer has no request of its own; its path names it.
+        VERIFY_IS_TRUE(LinkCards::TabFailed(L"item:/body", L"", false, true, false, false, { L"item" }));
+        VERIFY_IS_TRUE(LinkCards::TabFailed(L"comments:", L"", true, true, false, false, { L"comments" }));
+        VERIFY_IS_FALSE(LinkCards::TabFailed(L"item:/body", L"", false, true, false, false, { L"comments" }));
+        VERIFY_IS_FALSE(LinkCards::TabFailed(L"/body", L"", false, true, false, false, { L"/body" }));
     }
 
     void LinkCardFactsTests::NothingFetchedSaysNothing()

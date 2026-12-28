@@ -895,8 +895,23 @@ namespace winrt::TerminalApp::implementation
         co_await wil::resume_foreground(dispatcher);
 
         const auto self = weakThis.get();
-        if (!self || self->_generation != generation || self->_preview != preview || !built)
+        if (!self || self->_generation != generation || self->_preview != preview)
         {
+            co_return;
+        }
+        if (!built)
+        {
+            // There was no answer, which is not the same as nothing. The tab stays
+            // pending, so opening it again asks again.
+            if (self->_selectedTab == index)
+            {
+                const auto host = self->CommentsHost().Visibility() == Visibility::Visible ? self->CommentsHost() : self->BodyHost();
+                host.Children().Clear();
+                Controls::TextBlock message;
+                message.Text(RS_(L"LinkPreviewTabFailed"));
+                message.TextWrapping(TextWrapping::Wrap);
+                host.Children().Append(message);
+            }
             co_return;
         }
 

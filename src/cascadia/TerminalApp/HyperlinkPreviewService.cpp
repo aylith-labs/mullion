@@ -27,6 +27,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -258,6 +259,10 @@ namespace winrt::TerminalApp::implementation
         // and putting it on a hover card would train the user to ignore the
         // error line. Surfaced only when the fetch produced nothing else.
         std::vector<std::wstring> OptionalErrors;
+        // Their ids, so that what they would have filled is not taken for empty.
+        std::set<std::wstring> FailedSteps;
+        // One of them may well work next time: the answer is not kept for long.
+        bool Incomplete{ false };
     };
 }
 
@@ -1304,6 +1309,12 @@ namespace
         return nullptr;
     }
 
+    // Slack answers 200 to everything, and says in the body that it was a no.
+    bool SlackRefused(const bool slack, const IJsonValue& answer)
+    {
+        return slack && answer && answer.ValueType() == JsonValueType::Object && !answer.GetObject().GetNamedBoolean(L"ok", true);
+    }
+
     // Answers that do not belong to one link: who is signed in, what a channel or
     // a person is called. Asked once, on a thread of its own, and kept for an hour
     // for every window. The caller waits for as long as it likes and goes on
@@ -1344,7 +1355,7 @@ namespace
         const auto answer = promise->get_future().share();
         answers[key] = Kept{ answer, now };
 
-        [](std::shared_ptr<std::promise<IJsonValue>> out, Snapshot::Step asked, std::wstring name, TemplateValueMap groups, TemplateValueMap settings, TemplateValueMap credentials, std::map<std::wstring, IJsonValue> results) -> safe_void_coroutine {
+        [](std::shared_ptr<std::promise<IJsonValue>> out, Snapshot::Step asked, bool slack, std::wstring name, TemplateValueMap groups, TemplateValueMap settings, TemplateValueMap credentials, std::map<std::wstring, IJsonValue> results) -> safe_void_coroutine {
             co_await winrt::resume_background();
             IJsonValue value{ nullptr };
             try
@@ -1360,11 +1371,15 @@ namespace
                 if (outcome.Error.empty())
                 {
                     value = ParseJson(outcome.Body);
+                    if (SlackRefused(slack, value))
+                    {
+                        value = nullptr;
+                    }
                 }
             }
             CATCH_LOG();
             out->set_value(value);
-        }(promise, step, plugin.Name, context.Groups ? *context.Groups : TemplateValueMap{}, context.Settings ? *context.Settings : TemplateValueMap{}, context.Credentials ? *context.Credentials : TemplateValueMap{}, context.Results ? *context.Results : std::map<std::wstring, IJsonValue>{});
+        }(promise, step, plugin.Id == L"slack", plugin.Name, context.Groups ? *context.Groups : TemplateValueMap{}, context.Settings ? *context.Settings : TemplateValueMap{}, context.Credentials ? *context.Credentials : TemplateValueMap{}, context.Results ? *context.Results : std::map<std::wstring, IJsonValue>{});
         return answer;
     }
 
@@ -1446,13 +1461,31 @@ namespace
                     outcome.Results[step.Id] = parsed;
                 }
                 outcome.Last = parsed;
+                if (step.Optional && stepOutcome.Error.empty() && SlackRefused(plugin.Id == L"slack", parsed))
+                {
+                    stepOutcome.Error = fmt::format(L"{}: {}", plugin.Name, ValueToString(ResolvePointer(parsed, L"/error")));
+                    stepOutcome.ErrorKind = Control::HyperlinkErrorKind::Other;
+                }
+            }
+            else if (stepOutcome.Error.empty())
+            {
+                // Something else than JSON came back, or nothing.
+                outcome.FailedSteps.insert(step.Id);
+                continue;
             }
 
-            if (!stepOutcome.Error.empty())
+            if (stepOutcome.Error.empty())
+            {
+                outcome.FailedSteps.erase(step.Id);
+            }
+            else
             {
                 if (step.Optional)
                 {
+                    // Not there and not allowed are answers, and stay that way.
+                    outcome.Incomplete |= !step.IsCommand && stepOutcome.ErrorKind != Control::HyperlinkErrorKind::NotFound && stepOutcome.ErrorKind != Control::HyperlinkErrorKind::SignedOut;
                     outcome.OptionalErrors.push_back(std::move(stepOutcome.Error));
+                    outcome.FailedSteps.insert(step.Id);
                     continue;
                 }
                 outcome.Error = std::move(stepOutcome.Error);
@@ -1904,12 +1937,16 @@ namespace
         WWH::HttpClient& Plain;
         WWH::HttpClient& Lenient;
         ULONGLONG Deadline{};
+        // Why the last question that failed did, so that "no answer" is not read as
+        // "there is none". A 404 is an answer and is not kept here.
+        mutable Control::HyperlinkErrorKind Failure{ Control::HyperlinkErrorKind::None };
 
         IJsonValue Get(const std::wstring& url) const
         {
             const auto now = GetTickCount64();
             if (now >= Deadline)
             {
+                Failure = Control::HyperlinkErrorKind::TimedOut;
                 return nullptr;
             }
             HttpCall call;
@@ -1932,6 +1969,10 @@ namespace
             JsonValue value{ nullptr };
             if (!outcome.Error.empty() || outcome.Body.empty() || !JsonValue::TryParse(winrt::hstring{ outcome.Body }, value))
             {
+                if (outcome.ErrorKind != Control::HyperlinkErrorKind::NotFound)
+                {
+                    Failure = outcome.ErrorKind == Control::HyperlinkErrorKind::None ? Control::HyperlinkErrorKind::Other : outcome.ErrorKind;
+                }
                 return nullptr;
             }
             return value;
@@ -1941,7 +1982,7 @@ namespace
     // Who the account is and what it can reach, the same discovery the settings
     // page runs: /user, /user/orgs, and the owners of /user/repos, which is also
     // what fine-grained tokens with no visible memberships still answer. Cached
-    // for the session; a failed /user caches nothing, so the next hover retries.
+    // for the session; one that failed is used once, so the next hover retries.
     void DiscoverGitHubOwners(const GitHubClient& client)
     {
         auto& state = OwnerState();
@@ -1961,6 +2002,9 @@ namespace
         std::vector<std::wstring> owners;
         std::map<std::wstring, std::vector<std::wstring>> byRepo;
         AddOwnerOnce(owners, std::wstring{ user.GetObject().GetNamedString(L"login", L"") });
+        // A token that may not list organizations is told so every time: that is an
+        // answer, and says nothing about the reference being looked for.
+        const auto before = std::exchange(client.Failure, Control::HyperlinkErrorKind::None);
 
         const auto pages = [&](std::wstring_view resource, const auto& each) {
             for (int page = 1; page <= 3; ++page)
@@ -1995,9 +2039,15 @@ namespace
             AddOwnerOnce(byRepo[LowerName(std::wstring{ repo.GetNamedString(L"name", L"") })], owner);
         });
 
+        const auto complete = client.Failure == Control::HyperlinkErrorKind::None || client.Failure == Control::HyperlinkErrorKind::SignedOut;
+        if (complete)
+        {
+            client.Failure = before;
+        }
+
         std::scoped_lock lock{ state.Mutex };
         state.DiscoveryToken = client.Token;
-        state.DiscoveredAt = GetTickCount64();
+        state.DiscoveredAt = complete ? GetTickCount64() : 0;
         state.Owners = std::move(owners);
         state.OwnersByRepo = std::move(byRepo);
     }
@@ -2353,6 +2403,7 @@ namespace
                 // A pick that no longer finds the reference is never silently
                 // replaced by a guess: the card asks again instead.
                 const auto pickFailed = !picked.empty() && !resolved;
+                const auto pickUnknown = pickFailed && client.Failure != Control::HyperlinkErrorKind::None;
 
                 // 2. Pinned organizations, in the user's order.
                 for (const auto& owner : ::Microsoft::Terminal::GitHubOwners(setting(L"candidateOwners")))
@@ -2408,12 +2459,19 @@ namespace
 
                 if (!resolved)
                 {
-                    if (candidates.empty())
+                    if (GetTickCount64() >= client.Deadline)
                     {
-                        preview.ErrorKind(GetTickCount64() >= client.Deadline ? Control::HyperlinkErrorKind::TimedOut : Control::HyperlinkErrorKind::NotFound);
-                        preview.Error(winrt::hstring{ GetTickCount64() >= client.Deadline ?
-                                                          fmt::format(L"GitHub took too long to find which {} {}#{} refers to.", repo, repo, number) :
-                                                          fmt::format(L"No GitHub repository named {} has #{}.", repo, number) });
+                        client.Failure = Control::HyperlinkErrorKind::TimedOut;
+                    }
+                    if (candidates.empty() || pickUnknown)
+                    {
+                        const auto failure = client.Failure;
+                        preview.ErrorKind(failure == Control::HyperlinkErrorKind::None ? Control::HyperlinkErrorKind::NotFound : failure);
+                        preview.Error(winrt::hstring{
+                            failure == Control::HyperlinkErrorKind::None      ? fmt::format(L"No GitHub repository named {} has #{}.", repo, number) :
+                            failure == Control::HyperlinkErrorKind::TimedOut  ? fmt::format(L"GitHub took too long to find which {} {}#{} refers to.", repo, repo, number) :
+                            failure == Control::HyperlinkErrorKind::SignedOut ? fmt::format(L"GitHub refused the saved token while looking for {}#{}.", repo, number) :
+                                                                                fmt::format(L"GitHub could not say which {} {}#{} refers to.", repo, repo, number) });
                         return preview;
                     }
                     preview.ErrorKind(Control::HyperlinkErrorKind::NotFound);
@@ -3729,8 +3787,8 @@ namespace winrt::TerminalApp::implementation
 
         // A failure is cached too, briefly: a wrong token should not mean a
         // fresh round trip on every hover, but it should recover quickly once
-        // the token is fixed.
-        const auto seconds = preview.Error().empty() ? std::max(1, plugin->CacheSeconds) : 30;
+        // the token is fixed. The same goes for an answer with a part missing.
+        const auto seconds = preview.Error().empty() && !pipeline->Incomplete ? std::max(1, plugin->CacheSeconds) : 30;
         strongThis->_cacheStore(cacheKey, preview, std::move(pipeline), seconds);
 
         co_return preview;
@@ -3795,9 +3853,11 @@ namespace winrt::TerminalApp::implementation
 
         co_await winrt::resume_background();
 
-        // Same rule as a preview: nothing here may throw. A tab that cannot be
-        // built comes back empty, and the surface says so in its own words.
+        // Same rule as a preview: nothing here may throw. Null means that there was
+        // no answer, and the surface says that; an answer with nothing in it is an
+        // empty tab.
         Control::HyperlinkPreviewTab row{ nullptr };
+        auto failed = true;
         try
         {
             // `plugin` and therefore `tab` live in the coroutine frame, and a
@@ -3829,9 +3889,17 @@ namespace winrt::TerminalApp::implementation
 
             const ResultReader reader{ &pipeline };
             row = BuildTab(*tab, reader, true, CommentFinisher(*plugin, groups, reader));
+
+            const auto value = reader.Json(tab->Path);
+            const auto stepRan = tab->StepId.empty() || pipeline.Results.contains(tab->StepId);
+            failed = Facts::TabFailed(tab->Path, tab->StepId, tab->IsList, stepRan, value && value.ValueType() == JsonValueType::Array, !pipeline.Error.empty(), pipeline.FailedSteps);
         }
         CATCH_LOG();
 
+        if (!row && failed)
+        {
+            co_return nullptr;
+        }
         if (!row)
         {
             // Not the same thing as a failure: an issue really can have no

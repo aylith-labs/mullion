@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -578,6 +579,17 @@ namespace Microsoft::Terminal::LinkCards
             facts.number = facts.numberLong = from.group(L"pane");
         }
         return facts;
+    }
+
+    // A tab nothing could be built for. True when that is because a request failed, or
+    // answered with something else than a list: the tab must then not say that there is
+    // nothing. "path" is the tab's own, "step:/pointer"; "stepId" is the request that runs
+    // when the tab is opened, if it has one.
+    inline bool TabFailed(const std::wstring_view path, const std::wstring_view stepId, const bool isList, const bool answered, const bool isArray, const bool fetchFailed, const std::set<std::wstring>& failedSteps)
+    {
+        const auto failed = [&](const std::wstring_view id) { return !id.empty() && failedSteps.contains(std::wstring{ id }); };
+        const auto source = path.starts_with(L'/') ? std::wstring_view{} : path.substr(0, path.find(L':'));
+        return fetchFailed || failed(stepId) || failed(source) || (isList && answered && !isArray);
     }
 
     inline Facts For(const std::wstring_view service, const std::wstring_view kind, const Source& from)

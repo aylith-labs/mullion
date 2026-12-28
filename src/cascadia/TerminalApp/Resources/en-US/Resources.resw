@@ -1481,6 +1481,10 @@ Applying on next launch closes nothing now: the swap happens once you have close
     <value>Could not complete that action.</value>
     <comment>Shown in the link preview pane when an action failed and the integration gave no reason of its own.</comment>
   </data>
+  <data name="LinkPreviewTabFailed" xml:space="preserve">
+    <value>This part could not be loaded.</value>
+    <comment>Shown in the link preview pane in place of a tab's content, such as the comments, when the request for it failed.</comment>
+  </data>
   <data name="LinkPreviewNoUndo" xml:space="preserve">
     <value>Applied. This change cannot be undone from here.</value>
     <comment>Shown in the link preview pane after an action succeeded but the far end offers no way to reverse it, so that no Undo button is a stated answer rather than a blank space.</comment>
