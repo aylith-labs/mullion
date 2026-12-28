@@ -476,7 +476,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (actionId == L"reveal")
         {
-            if (!file.empty())
+            if (::Microsoft::Console::Utils::IsRemoteUncPath(file))
+            {
+                // Explorer would connect to that machine. Open refuses the same path, and says so.
+                if (const auto target = _linkTarget(link); !target.empty())
+                {
+                    OpenHyperlink.raise(*this, winrt::make<OpenHyperlinkEventArgs>(target));
+                }
+            }
+            else if (!file.empty())
             {
                 // /select, so the file itself comes up selected rather than just its folder.
                 const auto args = fmt::format(LR"(/select,"{}")", file);
