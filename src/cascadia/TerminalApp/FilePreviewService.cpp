@@ -57,9 +57,28 @@ namespace winrt::TerminalApp::implementation
                 // Off the UI thread, so a "~/..." path may read the distribution's home.
                 const auto candidates = Lintel::PathCandidates(plain, true, distro, ::Microsoft::Console::Utils::RegisteredWslDistros(), Mullion::PathHomesFor(distro, true));
                 std::vector<bool> exists;
-                for (const auto& candidate : candidates) { std::error_code error; exists.push_back(std::filesystem::exists(candidate.path, error)); }
+                auto remote = false;
+                for (const auto& candidate : candidates)
+                {
+                    const auto state = ::Microsoft::Console::Utils::FindLocalPath(candidate.path);
+                    remote = remote || state == ::Microsoft::Console::Utils::LocalPathState::Remote;
+                    exists.push_back(state == ::Microsoft::Console::Utils::LocalPathState::Present);
+                }
                 const auto selected = Lintel::SelectPathCandidate(candidates, exists);
                 co_await ui;
+                if (remote || plain.empty())
+                {
+                    // Another machine. Copying the text asks nobody; for the rest, the page
+                    // says that this kind of address is not opened.
+                    if (actionId == L"copyLink" || actionId == L"copyPath")
+                    {
+                        Windows::ApplicationModel::DataTransfer::DataPackage data;
+                        data.SetText(text);
+                        Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(data);
+                    }
+                    else if (LinkAction) LinkAction(text, actionId == L"reveal" ? hstring{ L"open" } : actionId, effective.integration, {});
+                    co_return;
+                }
                 if (!selected) co_return;
                 path = selected->path;
                 target = ::Microsoft::Console::Utils::FilePathToUri(selected->path);

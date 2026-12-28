@@ -38,6 +38,7 @@ class UtilsTests
     TEST_METHOD(TestStripUriFragment);
     TEST_METHOD(TestFileHosts);
     TEST_METHOD(TestRemotePathsInDisguise);
+    TEST_METHOD(TestFindLocalPath);
     TEST_METHOD(TestReportedDirectories);
     TEST_METHOD(TestRemoteFileUri);
     TEST_METHOD(TestIsValidDirectory);
@@ -832,6 +833,24 @@ void UtilsTests::TestRemotePathsInDisguise()
     }
 
     VERIFY_ARE_EQUAL(std::wstring{}, ResolveFileUriTarget(LR"(file://%3F/C:/../UNC/server.example/share/x.md)", L""));
+}
+
+// A click must not connect to a machine that it then refuses to open anything on.
+void UtilsTests::TestFindLocalPath()
+{
+    wchar_t windows[MAX_PATH];
+    VERIFY_IS_TRUE(GetWindowsDirectoryW(windows, ARRAYSIZE(windows)) > 0);
+    const std::wstring directory{ windows };
+    VERIFY_IS_TRUE(FindLocalPath(directory) == LocalPathState::Present);
+    VERIFY_IS_TRUE(FindLocalPath(directory + LR"(\System32\kernel32.dll)") == LocalPathState::Present);
+    VERIFY_IS_TRUE(FindLocalPath(directory + LR"(\no such file.txt)") == LocalPathState::Missing);
+    VERIFY_IS_TRUE(FindLocalPath(L"") == LocalPathState::Missing);
+
+    VERIFY_IS_TRUE(FindLocalPath(LR"(\\server.example\share\x.md)") == LocalPathState::Remote);
+    VERIFY_IS_TRUE(FindLocalPath(LR"(//?/C:/../UNC/server.example/share/x.md)") == LocalPathState::Remote);
+    // This machine's own share, by a spelling of ::1 that does not count as a local name.
+    // The answer would be Present if it had been opened.
+    VERIFY_IS_TRUE(FindLocalPath(LR"(\\0--1.ipv6-literal.net\c$\Windows)") == LocalPathState::Remote);
 }
 
 // A directory a program printed is opened later by a timer, a split or a new tab.

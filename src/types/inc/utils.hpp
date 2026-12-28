@@ -158,6 +158,15 @@ namespace Microsoft::Console::Utils
     // True for a \\server\... or //server/... path whose server is not Local or Wsl,
     // including the \\.\ device namespace. \\?\C:\... is a local long path and is not.
     bool IsRemoteUncPath(std::wstring_view path) noexcept;
+    // Whether a path is there. One on another machine is never asked about: asking already
+    // connects to it, so a refusal afterwards would come too late.
+    enum class LocalPathState
+    {
+        Missing,
+        Present,
+        Remote
+    };
+    LocalPathState FindLocalPath(std::wstring_view path) noexcept;
     // Whether a directory a program printed (OSC 7, OSC 9;9) may become the pane's own.
     // Saving the layout, splitting and duplicating all open that directory later, some of
     // them on a timer. `startingDirectory` is where the pane was started.

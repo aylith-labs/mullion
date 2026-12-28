@@ -4623,11 +4623,18 @@ namespace winrt::TerminalApp::implementation
         try
         {
             auto uriString{ eventArgs.Uri() };
-            // A remote host resolves to nothing, so the link stays a URI and _IsUriSupported
-            // refuses it below without anything touching \\host\... first.
+            // A remote host resolves to nothing, and is refused without anything touching
+            // \\host\... first.
             if (til::starts_with_insensitive_ascii(std::wstring_view{ uriString }, L"file://"))
-                if (auto resolved = Utils::ResolveFileUriTarget(std::wstring_view{ uriString }, _GetWslDistroForControl(sender)); !resolved.empty())
-                    uriString = winrt::hstring{ resolved };
+            {
+                const auto resolved = Utils::ResolveFileUriTarget(std::wstring_view{ uriString }, _GetWslDistroForControl(sender));
+                if (resolved.empty())
+                {
+                    _ShowCouldNotOpenDialog(RS_(L"UnsupportedSchemeText"), uriString);
+                    co_return;
+                }
+                uriString = winrt::hstring{ resolved };
+            }
             if (Lintel::ClassifyPath(std::wstring_view{ uriString }) != Lintel::PathKind::None)
             {
                 const auto distro = _GetWslDistroForControl(sender);
@@ -4636,13 +4643,20 @@ namespace winrt::TerminalApp::implementation
                 // Off the UI thread, so a "~/..." path may read the distribution's home.
                 const auto candidates = Lintel::PathCandidates(std::wstring_view{ uriString }, true, distro, Utils::RegisteredWslDistros(), Mullion::PathHomesFor(distro, true));
                 std::vector<bool> exists;
+                auto remote = false;
                 for (const auto& candidate : candidates)
                 {
-                    std::error_code error;
-                    exists.push_back(std::filesystem::exists(candidate.path, error));
+                    const auto state = Utils::FindLocalPath(candidate.path);
+                    remote = remote || state == Utils::LocalPathState::Remote;
+                    exists.push_back(state == Utils::LocalPathState::Present);
                 }
                 const auto selected = Lintel::SelectPathCandidate(candidates, exists);
                 co_await wil::resume_foreground(dispatcher);
+                if (remote)
+                {
+                    _ShowCouldNotOpenDialog(RS_(L"UnsupportedSchemeText"), uriString);
+                    co_return;
+                }
                 if (!selected)
                 {
                     _ShowCouldNotOpenDialog(L"Path is missing or ambiguous across WSL distributions.", uriString);
