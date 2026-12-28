@@ -547,6 +547,39 @@ namespace Microsoft::Terminal::LinkCards
         return uri;
     }
 
+    // What the link itself says, for a card whose answer is still on its way.
+    inline Facts FromLink(const std::wstring_view service, const Source& from)
+    {
+        Facts facts;
+        if (service == L"github")
+        {
+            const auto owner = from.group(L"owner");
+            const auto repo = from.group(L"repo");
+            facts.project = owner.empty() || repo.empty() ? repo : owner + L"/" + repo;
+            if (!owner.empty() && !repo.empty())
+            {
+                facts.projectUri = L"https://github.com/" + facts.project;
+            }
+            const auto number = from.group(L"number");
+            facts.number = number.empty() ? from.group(L"sha").substr(0, 7) : L"#" + number;
+            facts.numberLong = facts.project.empty() ? facts.number : facts.project + L" " + facts.number;
+        }
+        else if (service == L"jira")
+        {
+            facts.number = facts.numberLong = from.group(L"key");
+        }
+        else if (service == L"stith")
+        {
+            facts.numberLong = from.group(L"id");
+            facts.number = facts.numberLong.substr(0, 8);
+        }
+        else if (service == L"shefrd")
+        {
+            facts.number = facts.numberLong = from.group(L"pane");
+        }
+        return facts;
+    }
+
     inline Facts For(const std::wstring_view service, const std::wstring_view kind, const Source& from)
     {
         using namespace details;

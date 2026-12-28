@@ -394,8 +394,9 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetRemoteFilePreviewAsync(String remoteFileUri, String distro);
         // At once, and without asking anybody: the service, its icon, the number and
         // addresses that are in the link itself, for a card that is still loading.
-        // LinkKind and AllFields are empty. The whole preview when it is cached, null
-        // when CanPreview says no.
+        // LinkKind is empty when only the answer tells an issue from a pull request, and
+        // AllFields always is. The whole preview when it is cached, null when CanPreview
+        // says no.
         HyperlinkPreview GetPreviewShell(String text, String integrationHint);
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetPreviewAsync(String text, String integrationHint);
         // Same, but ignores (and replaces) anything cached -- what to call

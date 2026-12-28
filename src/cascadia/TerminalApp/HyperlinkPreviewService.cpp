@@ -3607,15 +3607,24 @@ namespace winrt::TerminalApp::implementation
         {
             preview.ResolvedUri(hstring{ Expand(found->Matcher->LinkTemplate, context, Escape::None) });
         }
-        // What kind it is can depend on the answer (an issue number may be a pull
-        // request), so this is only good for the size of the card and the number.
-        auto kind = KindOf(plugin, context);
-        if (!kind && !plugin.LinkKinds.empty())
+        else if (source.starts_with(L"https://") || source.starts_with(L"http://"))
         {
-            kind = &plugin.LinkKinds.front();
+            preview.ResolvedUri(text);
+        }
+        const auto kind = KindOf(plugin, context);
+        // "repo#138" can be an issue or a pull request, and only the answer tells.
+        if (kind && (!kind->When.empty() || plugin.LinkKinds.size() == 1 || !ValueOf(found->Groups, L"isissue").empty()))
+        {
+            preview.LinkKind(hstring{ kind->Key });
         }
         preview.CardKind(kind && kind->Card == L"message" ? Control::HyperlinkCardKind::Message : Control::HyperlinkCardKind::Item);
-        ShowFacts(ReadFacts(plugin, kind ? kind->Key : std::wstring{}, context, ResultReader{ &nothing }), preview);
+        Facts::Source link;
+        link.group = [&](const std::wstring_view key) { return ValueOf(found->Groups, key); };
+        ShowFacts(Facts::FromLink(plugin.Id, link), preview);
+        if (!preview.Number().empty())
+        {
+            preview.NumberUri(preview.ResolvedUri());
+        }
         return preview;
     }
     catch (...)

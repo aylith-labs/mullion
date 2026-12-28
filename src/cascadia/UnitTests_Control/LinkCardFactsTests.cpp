@@ -28,6 +28,7 @@ namespace ControlUnitTests
         TEST_METHOD(SlackMarkup);
         TEST_METHOD(SessionsAndPanes);
         TEST_METHOD(NothingFetchedSaysNothing);
+        TEST_METHOD(ReadsTheLinkItself);
     };
 
     using Values = std::map<std::wstring, std::wstring, std::less<>>;
@@ -212,6 +213,31 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"Working" }, Facts(L"shefrd", L"pane", { { L"pane:/label", L"build" }, { L"pane:/status", L"working" } }, link).state);
         VERIFY_ARE_EQUAL(std::wstring{ L"Asleep" }, Facts(L"shefrd", L"pane", { { L"pane:/label", L"build" }, { L"pane:/status", L"idle" }, { L"pane:/asleep", L"true" } }, link).state);
         VERIFY_ARE_EQUAL(std::wstring{}, Facts(L"shefrd", L"pane", { { L"pane:/found", L"false" } }, link).number);
+    }
+
+    void LinkCardFactsTests::ReadsTheLinkItself()
+    {
+        const auto read = [](const std::wstring_view service, const std::map<std::wstring, std::wstring>& groups) {
+            ::Microsoft::Terminal::LinkCards::Source link;
+            link.group = [&](const std::wstring_view key) {
+                const auto found = groups.find(std::wstring{ key });
+                return found == groups.end() ? std::wstring{} : found->second;
+            };
+            return ::Microsoft::Terminal::LinkCards::FromLink(service, link);
+        };
+        const auto pull = read(L"github", { { L"owner", L"aylith-labs" }, { L"repo", L"mullion" }, { L"number", L"138" } });
+        VERIFY_ARE_EQUAL(std::wstring{ L"#138" }, pull.number);
+        VERIFY_ARE_EQUAL(std::wstring{ L"aylith-labs/mullion #138" }, pull.numberLong);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://github.com/aylith-labs/mullion" }, pull.projectUri);
+        // "mullion#138" does not say whose repository it is.
+        const auto bare = read(L"github", { { L"repo", L"mullion" }, { L"number", L"138" } });
+        VERIFY_ARE_EQUAL(std::wstring{ L"mullion #138" }, bare.numberLong);
+        VERIFY_ARE_EQUAL(std::wstring{}, bare.projectUri);
+        VERIFY_ARE_EQUAL(std::wstring{ L"9f2c41a" }, read(L"github", { { L"owner", L"aylith-labs" }, { L"repo", L"mullion" }, { L"sha", L"9f2c41a0d2" } }).number);
+        VERIFY_ARE_EQUAL(std::wstring{ L"ACME-142" }, read(L"jira", { { L"key", L"ACME-142" } }).number);
+        VERIFY_ARE_EQUAL(std::wstring{ L"4f2a91c7" }, read(L"stith", { { L"id", L"4f2a91c7-0000" } }).number);
+        VERIFY_ARE_EQUAL(std::wstring{ L"w1N:p39" }, read(L"shefrd", { { L"pane", L"w1N:p39" } }).number);
+        VERIFY_ARE_EQUAL(std::wstring{}, read(L"slack", { { L"channel", L"C0EXAMPLE" } }).number);
     }
 
     void LinkCardFactsTests::NothingFetchedSaysNothing()
