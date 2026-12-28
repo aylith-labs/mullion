@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "CodeBlock.h"
+#include "DocumentPictures.h"
 #include "MarkdownToXaml.h"
 #include "MarkdownBlocks.h"
 #include <winrt/Windows.UI.Xaml.Automation.h>
@@ -680,10 +681,11 @@ void MarkdownToXaml::_RenderNode(cmark_node* node, cmark_event_type ev_type)
             try
             {
                 winrt::Windows::Foundation::Uri uri{ _baseUri, urlHstring };
-                // A preview renders on hover, so an image on another machine's share would be
-                // an SMB connection nobody asked for. Only this machine and WSL are loaded.
-                if (const auto host = uri.Host(); uri.SchemeName() == L"file" && !host.empty() && !til::equals_insensitive_ascii(host, L"wsl.localhost") && !til::equals_insensitive_ascii(host, L"wsl$"))
+                if (!DocumentPictures::MayLoad(uri.AbsoluteUri()))
                 {
+                    // The description comes after this as text of its own.
+                    const auto host = uri.Host();
+                    _NewRun().Text(host.empty() ? winrt::hstring{ L"[Picture not loaded] " } : winrt::hstring{ L"[Picture from " + host + L" not loaded] " });
                     break;
                 }
 

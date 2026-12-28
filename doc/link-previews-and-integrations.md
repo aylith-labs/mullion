@@ -39,6 +39,8 @@ Lintel owns the shared detection patterns, path policy, language mappings and ic
 
 
 Local Markdown previews offer **Formatted / Raw** buttons in both the hover card and pane.
+A picture in Markdown is loaded only when it is a file on this machine or in WSL. For one on the web
+or on another machine, its place says where it is from and that it was not loaded.
 Formatted mode displays YAML frontmatter as metadata and applies syntax colors to fenced
 code. Invalid metadata retains its original YAML with an error. Raw mode preserves the
 source; source-code file previews also use syntax highlighting.
