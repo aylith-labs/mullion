@@ -1,0 +1,191 @@
+# Mullion for ARM64: built on an x64 machine as the x64 one is, then tested and started on a
+# real ARM64 one. Only by hand, before a release: the x64 build finds nearly everything that
+# can break, and this takes as long again.
+name: ARM64
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: C:\vcpkg-archives
+      VCPKG_BINARY_SOURCES: clear;files,C:\vcpkg-archives,readwrite
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 400
+
+      - uses: NuGet/setup-nuget@v4
+
+      # The same packages as the x64 build, so the same cache.
+      - id: nuget-cache
+        uses: actions/cache@v6
+        with:
+          path: packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('NuGet.Config', 'dep/nuget/packages.config', 'build/packages.config') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - id: vcpkg-env
+        name: Ensure vcpkg binary cache directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          $img = if ($env:ImageVersion) { $env:ImageVersion } else { 'unknown' }
+          "image-version=$img" >> $env:GITHUB_OUTPUT
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v6
+        with:
+          path: C:\vcpkg-archives
+          key: vcpkg-${{ runner.os }}-arm64-${{ steps.vcpkg-env.outputs.image-version }}-${{ hashFiles('vcpkg.json', 'dep/vcpkg-overlay-triplets/**', 'dep/vcpkg-overlay-ports/**') }}
+          restore-keys: vcpkg-${{ runner.os }}-arm64-${{ steps.vcpkg-env.outputs.image-version }}-
+
+      - name: Restore NuGet packages
+        if: steps.nuget-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          foreach ($config in '.\dep\nuget\packages.config', '.\build\packages.config') {
+            nuget restore $config -SolutionDirectory .
+            if ($LASTEXITCODE -ne 0) { throw "$config restore failed" }
+          }
+
+      - name: Release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = Join-Path $env:RUNNER_TEMP 'release-notes.json'
+          .\tools\Write-ReleaseNotes.ps1 -OutFile $notes
+          "MULLION_RELEASE_NOTES=$notes" >> $env:GITHUB_ENV
+
+      - name: Restore and build
+        shell: pwsh
+        run: |
+          Import-Module .\tools\OpenConsole.psm1 -Force
+          Set-MsbuildDevEnvironment
+          .\tools\Deploy-TerminalSlots.ps1 -StageOnly -SolutionFilter "$PWD\OpenConsole.ci.slnf" -NoLtcg -Platform ARM64
+
+      # From the Test payload, like the x64 one in portable-acquisition.yml.
+      - name: Portable ZIP
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content dep/nuget/packages.config)).packages.package | Where-Object id -eq 'Microsoft.UI.Xaml' | Select-Object -ExpandProperty version
+          $package = Join-Path $env:RUNNER_TEMP 'xaml.nupkg'
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.ui.xaml/$version/microsoft.ui.xaml.$version.nupkg" -OutFile $package
+          $xaml = Join-Path $env:RUNNER_TEMP 'xaml-package'
+          New-Item -ItemType Directory $xaml | Out-Null
+          tar -xf $package -C $xaml
+          if ($LASTEXITCODE -ne 0) { throw 'XAML extraction failed' }
+          $made = & ./build/scripts/New-UnpackagedTerminalDistribution.ps1 -TerminalLayout C:\TerminalSlots\test-staged -XamlAppX "$xaml/tools/AppX/arm64/Release/Microsoft.UI.Xaml.2.8.appx" -PortableMode
+          $portable = @($made | Where-Object { $_ -is [IO.DirectoryInfo] })
+          if ($portable.Count -ne 1) { throw 'Unexpected producer output' }
+          Copy-Item LICENSE, NOTICE.md -Destination $portable[0].FullName
+          Copy-Item "$xaml/license.txt" -Destination "$($portable[0].FullName)/Microsoft.UI.Xaml-LICENSE.txt"
+
+          # One x64 file among them would only be noticed by whoever needs it.
+          foreach ($file in Get-ChildItem $portable[0].FullName -Recurse -File -Include *.exe, *.dll) {
+            $bytes = [IO.File]::ReadAllBytes($file.FullName)
+            $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
+            if ($machine -ne 0xAA64) { throw ('{0} is not ARM64 but {1:X4}' -f $file.Name, $machine) }
+          }
+
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/portable"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($portable[0].FullName, "$out/mullion-windows-arm64-portable.zip")
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portable-arm64
+          path: ${{ runner.temp }}/portable
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Collect the unit tests
+        shell: pwsh
+        run: |
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/tests"
+          $taef = Get-ChildItem .\packages\Microsoft.Taef.*\build\Binaries\arm64 -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $taef) { throw 'TAEF for ARM64 was not found' }
+          Copy-Item $taef.FullName "$out/taef" -Recurse
+          Copy-Item .\bin\ARM64\Release\*.dll $out
+          Copy-Item .\bin\ARM64\Release\UnitTests_Control $out -Recurse
+          Get-ChildItem $out -Recurse -Include *.pdb, *.lib, *.exp, *.ilk | Remove-Item
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tests-arm64
+          path: ${{ runner.temp }}/tests
+          if-no-files-found: error
+          retention-days: 2
+
+  run:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: tests-arm64
+          path: ${{ runner.temp }}/tests
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: portable-arm64
+          path: ${{ runner.temp }}/portable
+
+      # The same suites as in build.yml.
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP/tests"
+          $failed = @()
+          foreach ($suite in 'Types.Unit.Tests.dll', 'UnitTests_Control\Control.Unit.Tests.dll', 'TextBuffer.Unit.Tests.dll', 'ConParser.Unit.Tests.dll', 'ConAdapter.Unit.Tests.dll', 'Conhost.Unit.Tests.dll') {
+            if (-not (Test-Path $suite)) { throw "missing test binary: $suite" }
+            Write-Host "== $suite ==" -ForegroundColor Cyan
+            & .\taef\te.exe $suite
+            if ($LASTEXITCODE -ne 0) { $failed += $suite }
+          }
+          if ($failed) { throw "failing suites: $($failed -join ', ')" }
+
+      - name: Start it, run a command and take a picture
+        if: always()
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/mullion"
+          Expand-Archive "$env:RUNNER_TEMP/portable/mullion-windows-arm64-portable.zip" -DestinationPath $dir
+          $proof = "$dir/session-proof.txt"
+          $process = Start-Process "$dir/mullion.exe" -ArgumentList "new-tab -d `"$dir`" -- cmd.exe /d /k `"echo %PROCESSOR_ARCHITECTURE%>session-proof.txt & ver`"" -WorkingDirectory $dir -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(90)
+            do { Start-Sleep -Milliseconds 500; $process.Refresh() } while (-not $process.HasExited -and (-not $process.MainWindowHandle -or -not (Test-Path $proof)) -and (Get-Date) -lt $deadline)
+            if ($process.HasExited) { throw "Mullion ended with $($process.ExitCode)" }
+            if (-not $process.MainWindowHandle) { throw 'No window appeared' }
+            if (-not (Test-Path $proof)) { throw 'The command did not run' }
+            "The shell says: $(Get-Content $proof)"
+            Start-Sleep 5
+            & ./tools/Capture-Window.ps1 -ProcessId $process.Id -Out "$env:RUNNER_TEMP/mullion-arm64.png"
+          } finally {
+            if (-not $process.HasExited) { $null = $process.CloseMainWindow(); if (-not $process.WaitForExit(5000)) { Stop-Process -Id $process.Id } }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: picture-arm64
+          path: ${{ runner.temp }}/mullion-arm64.png
+          if-no-files-found: warn
+          retention-days: 14
