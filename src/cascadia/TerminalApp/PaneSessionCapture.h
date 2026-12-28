@@ -43,6 +43,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -115,6 +116,12 @@ namespace TerminalApp::SessionResume
         // from its PEB). The restored pane starts here, so the resume command runs
         // in the directory its conversation belongs to.
         std::wstring Cwd;
+        // The foreground program's process: a Windows pid, or one inside the
+        // distro for a WSL pane.
+        unsigned long Pid{ 0 };
+        // An agent that is in the middle of a turn, when it says so. Only Claude
+        // Code publishes it.
+        bool Working{ false };
     };
 
     // What to type into the restored pane's shell.
@@ -150,11 +157,25 @@ namespace TerminalApp::SessionResume
         // exact agent session id from and the directory is the only handle we
         // have on which conversation was open.
         std::wstring Cwd;
+        // Also report the pane's own root process when that is the program,
+        // as in a profile whose command line is `ssh host`. Off for a restore,
+        // which starts that program by itself.
+        bool IncludeRoot{ false };
     };
 
     // argv[0] reduced to the name a table row would match: no directory, no
     // .exe/.cmd/.bat suffix. `/home/me/.local/bin/claude` -> `claude`.
     std::wstring_view BaseName(std::wstring_view argv0) noexcept;
+
+    // The program a command line is really about: `node /path/to/claude` is claude.
+    std::wstring_view ProgramName(const std::vector<std::wstring>& argv) noexcept;
+
+    // Drops the opening prompt from a Claude Code command line. Reopening a
+    // conversation with it would send that prompt a second time.
+    std::vector<std::wstring> StripClaudePrompt(const std::vector<std::wstring>& argv);
+
+    // A command line, one argument each, quoted the way CommandLineToArgvW reads it.
+    std::vector<std::wstring> SplitArguments(const std::wstring& commandLine);
 
     const AgentRow* FindAgent(std::wstring_view name) noexcept;
     bool IsMultiplexer(std::wstring_view name) noexcept;
@@ -185,6 +206,9 @@ namespace TerminalApp::SessionResume
         // just timed out. Their previous answer still stands; clearing it
         // would throw away a good resume command because WSL was busy.
         std::vector<std::wstring> Unknown;
+        // Where each pane's shell is, by session, for panes whose shell never
+        // told us. A program in the foreground reports its own in Panes.
+        std::map<std::wstring, std::wstring> ShellCwds;
     };
 
     // Blocking. One process snapshot plus at most one wsl.exe launch per

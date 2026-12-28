@@ -8,6 +8,7 @@
 #include "Tab.g.cpp"
 #include "Utils.h"
 #include "ActivityCause.h"
+#include "ShefrdIntegration.h"
 #include "CommandFinish.h"
 #include "../../types/inc/ColorFix.hpp"
 
@@ -372,6 +373,12 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void Tab::_UpdateToolTip()
     {
+        if (_toolTipSuppressed)
+        {
+            WUX::Controls::ToolTipService::SetToolTip(TabViewItem(), nullptr);
+            return;
+        }
+
         auto titleRun = WUX::Documents::Run();
         titleRun.Text(_CreateToolTipTitle());
 
@@ -400,6 +407,17 @@ namespace winrt::TerminalApp::implementation
         WUX::Controls::ToolTip toolTip{};
         toolTip.Content(textBlock);
         WUX::Controls::ToolTipService::SetToolTip(TabViewItem(), toolTip);
+    }
+
+    void Tab::SuppressToolTip(bool suppress)
+    {
+        ASSERT_UI_THREAD();
+
+        if (_toolTipSuppressed != suppress)
+        {
+            _toolTipSuppressed = suppress;
+            _UpdateToolTip();
+        }
     }
 
     // Method Description:
@@ -516,6 +534,11 @@ namespace winrt::TerminalApp::implementation
 
         _showTabIndex = windowSettings.ShowTabIndex();
         _UpdateIndexLabel();
+
+        const auto shefrd = ::TerminalApp::ShefrdIntegrationEnabled(settings) ? Visibility::Visible : Visibility::Collapsed;
+        _shefrdSeparator.Visibility(shefrd);
+        _moveToShefrdMenuItem.Visibility(shefrd);
+        _moveAllToShefrdMenuItem.Visibility(shefrd);
 
         // Update the settings on all our panes.
         _rootPane->WalkTree([&](const auto& pane) {
@@ -1563,6 +1586,7 @@ namespace winrt::TerminalApp::implementation
         {
             _programStatusText = text;
             _UpdateToolTip();
+            ProgramStatusTextChanged.raise();
         }
 
         auto taskbarState = state.State();
@@ -1906,12 +1930,30 @@ namespace winrt::TerminalApp::implementation
             _moveRightMenuItem.Text(RS_(L"TabMoveRight"));
         }
 
+        // Move to shefrd: shown while the shefrd integration is on, see UpdateSettings.
+        const auto shefrdItem = [weakThis](const Controls::MenuFlyoutItem& item, const winrt::hstring& text, const winrt::hstring& toolTip, ShortcutAction action) {
+            item.Click([weakThis, action](auto&&, auto&&) {
+                if (auto tab{ weakThis.get() })
+                {
+                    tab->_dispatch.DoAction(*tab, ActionAndArgs{ action, nullptr });
+                }
+            });
+            item.Text(text);
+            WUX::Controls::ToolTipService::SetToolTip(item, box_value(toolTip));
+            Automation::AutomationProperties::SetHelpText(item, toolTip);
+        };
+        shefrdItem(_moveToShefrdMenuItem, RS_(L"MoveTabToShefrdText"), RS_(L"MoveTabToShefrdToolTip"), ShortcutAction::MoveTabToShefrd);
+        shefrdItem(_moveAllToShefrdMenuItem, RS_(L"MoveAllTabsToShefrdText"), RS_(L"MoveAllTabsToShefrdToolTip"), ShortcutAction::MoveAllTabsToShefrd);
+
         // Create a sub-menu for our extended move tab items.
         Controls::MenuFlyoutSubItem moveSubMenu;
         moveSubMenu.Text(RS_(L"TabMoveSubMenu"));
         moveSubMenu.Items().Append(_moveToNewWindowMenuItem);
         moveSubMenu.Items().Append(_moveRightMenuItem);
         moveSubMenu.Items().Append(_moveLeftMenuItem);
+        moveSubMenu.Items().Append(_shefrdSeparator);
+        moveSubMenu.Items().Append(_moveToShefrdMenuItem);
+        moveSubMenu.Items().Append(_moveAllToShefrdMenuItem);
         flyout.Items().Append(moveSubMenu);
     }
 

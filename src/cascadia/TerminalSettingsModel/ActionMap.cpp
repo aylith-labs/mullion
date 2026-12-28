@@ -127,6 +127,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::RenameWindow, USES_RESOURCE(L"ResetWindowNameCommandKey") },
                 { ShortcutAction::ResetFontSize, USES_RESOURCE(L"ResetFontSizeCommandKey") },
                 { ShortcutAction::RestartConnection, USES_RESOURCE(L"RestartConnectionKey") },
+                { ShortcutAction::MoveTabToShefrd, USES_RESOURCE(L"MoveTabToShefrdKey") },
+                { ShortcutAction::MoveAllTabsToShefrd, USES_RESOURCE(L"MoveAllTabsToShefrdKey") },
                 { ShortcutAction::ResizePane, USES_RESOURCE(L"ResizePaneCommandKey") },
                 { ShortcutAction::RestoreLastClosed, USES_RESOURCE(L"RestoreLastClosedCommandKey") },
                 { ShortcutAction::SaveSnippet, USES_RESOURCE(L"SaveSnippetNamePrefix") },

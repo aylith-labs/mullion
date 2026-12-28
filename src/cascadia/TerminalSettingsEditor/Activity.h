@@ -17,6 +17,7 @@
 #include "Activity.g.h"
 #include "ActivityViewModel.g.h"
 #include "ActivityEntryViewModel.g.h"
+#include "ActivityResourceRow.g.h"
 #include "ViewModelHelpers.h"
 #include "Utils.h"
 
@@ -118,6 +119,22 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool _showCommandLineInTooltip{ false };
     };
 
+    struct ActivityResourceRow : ActivityResourceRowT<ActivityResourceRow>
+    {
+        ActivityResourceRow() = default;
+        ActivityResourceRow(winrt::hstring name, winrt::hstring quiet, winrt::hstring busy) :
+            _name{ std::move(name) }, _quiet{ std::move(quiet) }, _busy{ std::move(busy) } {}
+
+        winrt::hstring Name() const noexcept { return _name; }
+        winrt::hstring Quiet() const noexcept { return _quiet; }
+        winrt::hstring Busy() const noexcept { return _busy; }
+
+    private:
+        winrt::hstring _name;
+        winrt::hstring _quiet;
+        winrt::hstring _busy;
+    };
+
     struct ActivityViewModel : ActivityViewModelT<ActivityViewModel>, ViewModelHelper<ActivityViewModel>
     {
     public:
@@ -169,6 +186,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool HasLogPath() const noexcept { return !_logPath.empty(); }
         bool HasEntries() const noexcept { return _entries.Size() != 0; }
 
+        winrt::hstring ResourceStatus() const noexcept { return _resourceStatus; }
+        bool HasResourceRows() const noexcept { return _resourceRows.Size() != 0; }
+        winrt::Windows::Foundation::Collections::IObservableVector<Editor::ActivityResourceRow> ResourceRows() const noexcept { return _resourceRows; }
+
         void Reload();
 
     private:
@@ -191,6 +212,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool _showCommandLines{ true };
         winrt::hstring _statusText;
         winrt::hstring _logPath;
+        winrt::hstring _resourceStatus;
+        winrt::Windows::Foundation::Collections::IObservableVector<Editor::ActivityResourceRow> _resourceRows{ winrt::single_threaded_observable_vector<Editor::ActivityResourceRow>() };
 
         // True only while Reload() swaps the contents of a choice vector. A
         // ComboBox whose items are cleared writes SelectedIndex -1 back through
@@ -201,6 +224,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void _rebuildChoices();
         void _applyFilter();
+        void _reloadResources();
     };
 
     struct Activity : public HasScrollViewer<Activity>, ActivityT<Activity>

@@ -36,6 +36,15 @@ namespace Microsoft.Terminal.Settings.Editor
         Boolean HasReasonText { get; };
     }
 
+    // One line of the "Resource use" tab: a group of the Terminal's own threads
+    // and what it costs with the tabs quiet and with them printing.
+    [default_interface] runtimeclass ActivityResourceRow
+    {
+        String Name { get; };
+        String Quiet { get; };
+        String Busy { get; };
+    }
+
     runtimeclass ActivityViewModel : Windows.UI.Xaml.Data.INotifyPropertyChanged
     {
         ActivityViewModel(Microsoft.Terminal.Settings.Model.CascadiaSettings settings);
@@ -60,6 +69,10 @@ namespace Microsoft.Terminal.Settings.Editor
         String LogPath { get; };
         Boolean HasLogPath { get; };
         Boolean HasEntries { get; };
+
+        String ResourceStatus { get; };
+        Boolean HasResourceRows { get; };
+        Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.ActivityResourceRow> ResourceRows { get; };
 
         void Reload();
         // Set the event-type filter to one kind, by its name in the log

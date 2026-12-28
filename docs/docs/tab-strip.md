@@ -58,6 +58,11 @@ Middle-clicking a tab closes it whichever one you choose, so *Never* removes the
 keep hitting by accident without removing your ability to close a tab. This also overrides
 the active theme.
 
+## Session card on hover
+
+A tab that runs an agent session can show a card about it when you hover the tab. It is part
+of the Stith integration: see [The session card on tabs](integrations.md#the-session-card-on-tabs).
+
 ## A note on themes
 
 Both of the last two are window settings that sit *in front of* the theme. The reason is

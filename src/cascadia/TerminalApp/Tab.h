@@ -98,6 +98,10 @@ namespace winrt::TerminalApp::implementation
         std::vector<std::shared_ptr<Pane>> PanesWaitingForUser() const;
 
         std::shared_ptr<Pane> GetRootPane() const { return _rootPane; }
+        // What the program in the tab says it is doing, as the tooltip words it.
+        winrt::hstring ProgramStatusText() const { return _programStatusText; }
+        // Takes the tooltip down while the tab's card is shown in its place.
+        void SuppressToolTip(bool suppress);
         std::vector<uint32_t> GetMruPanes() const { return _mruPanes; }
 
         winrt::TerminalApp::TerminalTabStatus TabStatus()
@@ -126,6 +130,7 @@ namespace winrt::TerminalApp::implementation
         til::typed_event<TerminalApp::TerminalPaneContent> RestartTerminalRequested;
 
         til::typed_event<TerminalApp::Tab, IInspectable> ActivePaneChanged;
+        til::event<winrt::delegate<>> ProgramStatusTextChanged;
         til::event<winrt::delegate<>> TabRaiseVisualBell;
         til::event<winrt::delegate<winrt::hstring /*title*/, winrt::hstring /*body*/, winrt::TerminalApp::IPaneContent /*content*/>> TabToastNotificationRequested;
         til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/, winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs>> TabCommandFinished;
@@ -153,6 +158,9 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _splitTabMenuItem{};
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _moveToNewWindowMenuItem{};
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _moveRightMenuItem{};
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutSeparator _shefrdSeparator{};
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _moveToShefrdMenuItem{};
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _moveAllToShefrdMenuItem{};
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _moveLeftMenuItem{};
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _exportTabMenuItem{};
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _findMenuItem{};
@@ -259,6 +267,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Control::ProgramStatusInfo _GetProgramStatus() const;
         // What the tooltip says about the program. Empty when there is nothing to say.
         winrt::hstring _programStatusText;
+        bool _toolTipSuppressed{ false };
 
         void _UpdateConnectionClosedState();
         void _RestartActivePaneConnection();

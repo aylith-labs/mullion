@@ -38,6 +38,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 
         static void StartInboundListener();
         static void FlushActivityLog() noexcept;
+        static uint64_t OutputBytes() noexcept;
 
         static winrt::event_token NewConnection(const NewConnectionHandler& handler);
         static void NewConnection(const winrt::event_token& token);

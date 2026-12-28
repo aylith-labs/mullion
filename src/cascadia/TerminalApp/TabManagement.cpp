@@ -136,6 +136,7 @@ namespace winrt::TerminalApp::implementation
 
         // Hookup our event handlers to the new terminal
         _RegisterTabEvents(*newTabImpl);
+        _hookTabCard(newTabImpl);
 
         // Don't capture a strong ref to the tab. If the tab is removed as this
         // is called, we don't really care anymore about handling the event.

@@ -153,6 +153,28 @@
                     </ToolTipService.ToolTip>
                 </Grid>
             </DataTemplate>
+
+            <!--  A thread group on the "Resource use" tab. System brushes only, as above.  -->
+            <DataTemplate x:Key="ActivityResourceRowTemplate"
+                          x:DataType="local:ActivityResourceRow">
+                <Grid Margin="0,4"
+                      ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               Text="{x:Bind Name}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1"
+                               HorizontalAlignment="Right"
+                               Text="{x:Bind Quiet}" />
+                    <TextBlock Grid.Column="2"
+                               HorizontalAlignment="Right"
+                               Text="{x:Bind Busy}" />
+                </Grid>
+            </DataTemplate>
         </ResourceDictionary>
     </Page.Resources>
 
@@ -395,6 +417,40 @@
                             </local:SettingsCard>
                         </local:SettingsExpander.Items>
                     </local:SettingsExpander>
+                </StackPanel>
+            </PivotItem>
+
+            <!--
+                What the Terminal itself costs, from resources.jsonl. Last, so the
+                tab indexes OnNavigatedTo selects by keep their meaning.
+            -->
+            <PivotItem x:Uid="Activity_ResourcesTab">
+                <StackPanel Padding="0,8,0,0"
+                            Spacing="8">
+                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="{x:Bind ViewModel.ResourceStatus, Mode=OneWay}"
+                               TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="12"
+                          Visibility="{x:Bind ViewModel.HasResourceRows, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="280" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="Activity_ResourcesCpuHeader"
+                                   Grid.Column="0"
+                                   FontWeight="SemiBold" />
+                        <TextBlock x:Uid="Activity_ResourcesQuietHeader"
+                                   Grid.Column="1"
+                                   HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" />
+                        <TextBlock x:Uid="Activity_ResourcesBusyHeader"
+                                   Grid.Column="2"
+                                   HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" />
+                    </Grid>
+                    <ItemsControl ItemTemplate="{StaticResource ActivityResourceRowTemplate}"
+                                  ItemsSource="{x:Bind ViewModel.ResourceRows, Mode=OneWay}" />
                 </StackPanel>
             </PivotItem>
         </Pivot>

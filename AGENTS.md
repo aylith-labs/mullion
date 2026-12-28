@@ -233,8 +233,20 @@ better here: one run over a stack of commits clears everyone's backlog at once, 
 push of a one-line fix costs the whole queue its answer. Check for a live run before pushing:
 
 ```powershell
-gh run list --repo aylith-labs/mullion --limit 3
+wsl.exe -d Ubuntu -- bash -lc 'stith builds mullion'
 ```
+
+That prints each run with its expected finish, from how long past runs took. **Wait for the queue:
+unless I say "asap" or "right now", do not cancel a run, push over one, or build some other way to
+get an answer sooner.** To wait for one, run this in the background and carry on:
+
+```powershell
+wsl.exe -d Ubuntu -- bash -lc 'stith builds wait aylith-labs/mullion@main --timeout 1h'
+```
+
+It exits 0 when the build passed, 1 when it failed or was cancelled, and 3 when nothing is building
+there, which right after a push means GitHub has not started the run yet. Aim for $0: standard GitHub
+runners are free for this public repo, larger ones are not, and this PC is the last resort.
 
 Note that `gh` resolves to `microsoft/terminal` in this checkout unless `--repo` is given, since
 `upstream` is a remote here — a bare `gh run list` reports on Microsoft's CI, not ours.

@@ -28,6 +28,9 @@ using namespace ::Microsoft::Console;
 
 namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 {
+    // Every connection's output thread adds to it; see OutputBytes().
+    static std::atomic<uint64_t> s_outputBytes{ 0 };
+
     // Function Description:
     // - launches the client application attached to the new pseudoconsole
     void ConptyConnection::_LaunchAttachedClient()
@@ -942,6 +945,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 break;
             }
 
+            s_outputBytes.fetch_add(read, std::memory_order_relaxed);
+
             if (_isStateAtOrBeyond(ConnectionState::Closing))
             {
                 break;
@@ -985,6 +990,11 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
     void ConptyConnection::FlushActivityLog() noexcept
     {
         ::Microsoft::Terminal::ActivityLog::Flush();
+    }
+
+    uint64_t ConptyConnection::OutputBytes() noexcept
+    {
+        return s_outputBytes.load(std::memory_order_relaxed);
     }
 
     void ConptyConnection::StartInboundListener()
