@@ -45,7 +45,7 @@ Compact pairs well with Top; Title length pairs well with a sidebar.
 
 ## Profile icon on tabs
 
-Whether the profile's icon appears on its tab: **Show in colour**, **Show in one colour**, or
+Whether the profile's icon appears on its tab: **Show in color**, **Show in one color**, or
 **Hide**. Monochrome is the quiet option — you keep the at-a-glance distinction between
 PowerShell and a WSL distribution without a row of coloured logos.
 

@@ -329,7 +329,7 @@
     <comment>Read by a screen reader for the slider next to "Globals_InactivePaneDim.Header".</comment>
   </data>
   <data name="Globals_InactivePaneDimColor.Header" xml:space="preserve">
-    <value>Colour to dim with</value>
+    <value>Color to dim with</value>
     <comment>Header for a control to choose a colour. Shown inside "Globals_InactivePaneDim.Header".</comment>
   </data>
   <data name="Globals_InactivePaneDimColor_NullableColorPicker.NullColorButtonLabel" xml:space="preserve">
@@ -1458,7 +1458,7 @@
     <comment>A description for what the "profile icon on tabs" setting does. "Theme" here means a colour and chrome theme chosen further up this page.</comment>
   </data>
   <data name="Globals_TabIconStyleDefault.Content" xml:space="preserve">
-    <value>Show in colour</value>
+    <value>Show in color</value>
     <comment>An option for the "profile icon on tabs" setting. The icon is drawn as the profile defines it, in full colour.</comment>
   </data>
   <data name="Globals_TabIconStyleHidden.Content" xml:space="preserve">
@@ -1466,7 +1466,7 @@
     <comment>An option for the "profile icon on tabs" setting. No icon is drawn.</comment>
   </data>
   <data name="Globals_TabIconStyleMonochrome.Content" xml:space="preserve">
-    <value>Show in one colour</value>
+    <value>Show in one color</value>
     <comment>An option for the "profile icon on tabs" setting. The icon is drawn in a single flat colour instead of its own colours.</comment>
   </data>
   <data name="Globals_TabCloseButton.Header" xml:space="preserve">
