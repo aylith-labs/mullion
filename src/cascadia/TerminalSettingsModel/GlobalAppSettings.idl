@@ -174,6 +174,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(IVector<String>, ResumeExcludedPrograms);
         INHERITABLE_SETTING(Boolean, PersistBufferPeriodically);
         INHERITABLE_SETTING(Int32, BufferPersistIntervalSeconds);
+        INHERITABLE_SETTING(Boolean, ShowRestoredLine);
         INHERITABLE_SETTING(ResumeSessionNotification, ResumeSessionNotification);
         INHERITABLE_SETTING(ConfirmOnClose, ConfirmOnClose);
         INHERITABLE_SETTING(Int32, ConfirmOnCloseTabThreshold);

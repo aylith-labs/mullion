@@ -5612,7 +5612,7 @@ namespace winrt::TerminalApp::implementation
             const auto admin = IsRunningElevated();
             const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
             const auto path = fmt::format(FMT_COMPILE(L"{}\\{}{}.txt"), settingsDir, filenamePrefix, sessionId);
-            control.RestoreFromPath(path);
+            control.RestoreFromPath(path, _settings.GlobalSettings().ShowRestoredLine());
         }
 
         if (!resumeCommand.empty())

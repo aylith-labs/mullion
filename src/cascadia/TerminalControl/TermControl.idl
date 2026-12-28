@@ -146,7 +146,7 @@ namespace Microsoft.Terminal.Control
         Boolean ExpandSelectionToWord();
         void LabelLinks(LinkLabelAction action, String letters);
         void ClearBuffer(ClearBufferType clearType);
-        void RestoreFromPath(String path);
+        void RestoreFromPath(String path, Boolean showRestoredLine);
         void PersistTo(Int64 handle);
         void PersistToPathInBackground(String path, Boolean elevated);
         static Int64 TakePersistMicroseconds();

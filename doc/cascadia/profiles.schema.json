@@ -2794,6 +2794,11 @@
           "minimum": 5,
           "type": "integer"
         },
+        "showRestoredLine": {
+          "default": true,
+          "description": "When set to true, a restored pane prints a \"Restored\" line after its old contents, with the time they were saved. Pointing at it shows how long ago that was. Only applies when firstWindowPreference is persistedLayoutAndContent.",
+          "type": "boolean"
+        },
         "hyperlink.clickable": {
           "default": true,
           "description": "When set to false, clicking a link does nothing: links are still detected, highlighted on hover and previewed, and the tooltip's own buttons are how you act on one.",
