@@ -866,7 +866,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         fold.Margin(ThicknessHelper::FromLengths(0, 0, 8, 0));
         _line.leads.Children().Append(fold);
         auto logo = _logo();
-        if (isFile)
+        const auto refused = _refused();
+        if (isFile && !refused)
         {
             const auto link = _linkButton(L"icon", logo, _openTip(), _openTip(), [](LinkCard& self) { self._openLink(); });
             link.IsTabStop(false);
@@ -914,7 +915,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (isFile && preview.File())
         {
             const auto path = preview.File().Path();
-            titleElement = _linkButton(L"title", title, name, (path.empty() ? name : path) + L"\n" + tip, [](LinkCard& self) { self._openLink(); });
+            if (refused)
+            {
+                _tip(title, path);
+            }
+            else
+            {
+                titleElement = _linkButton(L"title", title, name, (path.empty() ? name : path) + L"\n" + tip, [](LinkCard& self) { self._openLink(); });
+            }
         }
         else if (nameless)
         {
@@ -1094,7 +1102,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _addTail(state, 4);
                 }
             }
-            if (_link.settings.actionsEnabled && _link.settings.showInPane)
+            if (_link.settings.actionsEnabled && _link.settings.showInPane && !refused)
             {
                 _line.acts.Children().Append(_iconButton(L"pane", Glyph::Pane, RS_(L"LinkCard_ShowInPane"), RS_(L"LinkCard_ShowInPane"), [](LinkCard& self) {
                     self._host.act(self._link, L"showInPane");
@@ -1111,7 +1119,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             _addTail(_ring(RS_(L"LinkCard_GettingDetails")), 8);
         }
-        else if (_mode == Mode::Failed && preview.ErrorKind() != Previews::HyperlinkErrorKind::NotFound)
+        else if (_mode == Mode::Failed && preview.ErrorKind() != Previews::HyperlinkErrorKind::NotFound && !refused)
         {
             const auto retry = _button(L"LinkCardSubtle", L"retry", Glyph::Retry, RS_(L"LinkCard_TryAgain"), winrt::hstring{ RS_fmt(L"LinkCard_AskAgain", std::wstring_view{ _service() }) }, [](LinkCard& self) { self._fetchPreview(true); });
             _line.narrow.push_back(retry.label);
@@ -1157,10 +1165,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 _line.acts.Children().Append(_copyButton(L"copy", isFile ? RS_(L"LinkCard_CopyPath") : RS_(L"LinkCard_CopyLink"), true).button);
             }
-            const auto runs = isFile && preview.File() && preview.File().Runs();
-            const auto open = _iconButton(L"open", runs ? Glyph::Folder : Glyph::Open, _openName(), isFile ? tip : _openName(), [](LinkCard& self) { self._openLink(); });
-            _line.narrow.push_back(open);
-            _line.acts.Children().Append(open);
+            if (!refused)
+            {
+                const auto runs = isFile && preview.File() && preview.File().Runs();
+                const auto open = _iconButton(L"open", runs ? Glyph::Folder : Glyph::Open, _openName(), isFile ? tip : _openName(), [](LinkCard& self) { self._openLink(); });
+                _line.narrow.push_back(open);
+                _line.acts.Children().Append(open);
+            }
         }
         if (_pinned)
         {
@@ -1192,6 +1203,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto page = preview ? preview.WebPage() : nullptr;
         const auto state = page ? page.State() : State::TurnedOff;
         const auto file = preview ? preview.File() : nullptr;
+        const auto refused = _refused();
         const auto known = page && (((state == State::TitleOnly || state == State::Details) && !page.Title().empty()) || (state == State::File && file));
 
         const auto note = [&](const winrt::hstring& text, const winrt::hstring& tip, const bool canGo) {
@@ -1249,23 +1261,35 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             const auto address = _address();
             const auto text = _addressText(_warning.empty() ? address : _warning);
-            _tipWhenCut(text, address, _openTip());
-            const auto link = _linkButton(L"title", text, address, {}, [](LinkCard& self) { self._openLink(); });
+            _tipWhenCut(text, address, refused ? winrt::hstring{} : _openTip());
+            FrameworkElement link = text;
+            if (!refused)
+            {
+                link = _linkButton(L"title", text, address, {}, [](LinkCard& self) { self._openLink(); });
+            }
             link.Margin(ThicknessHelper::FromLengths(0, 6, 0, 6));
             _line.title = link;
             _line.wraps = text;
             FrameworkElement words = link;
-            if (const auto other = _ledTo(); !other.empty())
+            const auto other = _ledTo();
+            if (refused)
+            {
+                _line.below = _text(RS_(L"LinkCard_OnAnotherMachine"), Tone::Quiet, 13);
+            }
+            else if (!other.empty())
             {
                 // Said yes to one site, and the answer was to go to this one. Without a word
                 // it looks as if the button did nothing. Under the address, which needs the
                 // width it has.
                 _line.below = _text(winrt::hstring{ RS_fmt(L"LinkCard_LeadsTo", HostEnd(other, 32)) }, Tone::Quiet, 13);
+                _tip(_line.below, winrt::hstring{ RS_fmt(L"LinkCard_LeadsToTip", std::wstring_view{ other }) });
+            }
+            if (_line.below)
+            {
                 // Never cut at the end: that is the part that says whose site it is.
                 _line.below.TextWrapping(TextWrapping::Wrap);
                 _line.below.MaxLines(0);
                 _line.below.Margin(ThicknessHelper::FromLengths(0, -4, 0, 8));
-                _tip(_line.below, winrt::hstring{ RS_fmt(L"LinkCard_LeadsToTip", std::wstring_view{ other }) });
                 Controls::StackPanel both;
                 both.Children().Append(link);
                 both.Children().Append(_line.below);
@@ -1345,7 +1369,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 _line.acts.Children().Append(_copyButton(L"copy", RS_(L"LinkCard_CopyLink"), true).button);
             }
-            if (!_host.target(_link).empty())
+            if (!refused && !_host.target(_link).empty())
             {
                 const auto open = _iconButton(L"open", Glyph::Open, RS_(L"LinkCard_OpenInBrowser"), RS_(L"LinkCard_OpenInBrowser"), [](LinkCard& self) { self._openLink(); });
                 _line.acts.Children().Append(open);

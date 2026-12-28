@@ -701,12 +701,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_isFile())
         {
             // Its first line still has the name of the file.
-            const auto line = _across();
-            line.Children().Append(_icon(Glyph::Warn, Tone::Need));
+            // A grid, not a row: a row gives the words all the width they ask for, and the
+            // card then cuts them off.
+            Controls::Grid line;
+            _addColumn(line, 0, GridUnitType::Auto);
+            _addColumn(line, 1, GridUnitType::Star);
+            const auto sign = _icon(Glyph::Warn, Tone::Need);
+            sign.VerticalAlignment(VerticalAlignment::Top);
+            sign.Margin(ThicknessHelper::FromLengths(0, 2, 0, 0));
+            _put(line, sign, 0, 0);
             const auto words = _text(_problem(), Tone::Text, 14, true);
             words.TextWrapping(TextWrapping::Wrap);
+            words.MaxLines(0);
             words.Margin(ThicknessHelper::FromLengths(8, 0, 0, 0));
-            line.Children().Append(words);
+            _put(line, words, 0, 1);
             panel.Children().Append(line);
         }
         else
@@ -715,7 +723,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                               kind == Previews::HyperlinkErrorKind::RateLimited ? RS_(L"LinkCard_LimitText") :
                                                                                                   RS_(L"LinkCard_FailedText")));
         }
-        if (kind != Previews::HyperlinkErrorKind::NotFound)
+        if (kind != Previews::HyperlinkErrorKind::NotFound && !_refused())
         {
             panel.Children().Append(_button(L"LinkCardButton", L"retry", Glyph::Retry, RS_(L"LinkCard_TryAgain"), {}, [](LinkCard& self) { self._fetchPreview(true); }).button);
         }
@@ -1385,8 +1393,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         };
         if (settings.actionsEnabled)
         {
-            const auto runs = isFile && _link.preview.File() && _link.preview.File().Runs();
-            add(_button(L"LinkCardSubtle", L"openFoot", runs ? Glyph::Folder : Glyph::Open, _openName(), isFile ? _openTip() : RS_(L"LinkCard_CtrlClick"), [](LinkCard& self) { self._openLink(); }).button);
+            if (!_refused())
+            {
+                const auto runs = isFile && _link.preview.File() && _link.preview.File().Runs();
+                add(_button(L"LinkCardSubtle", L"openFoot", runs ? Glyph::Folder : Glyph::Open, _openName(), isFile ? _openTip() : RS_(L"LinkCard_CtrlClick"), [](LinkCard& self) { self._openLink(); }).button);
+            }
             if (settings.showCopyLink || settings.showCopyPath)
             {
                 const auto copy = _copyButton(L"copyFoot", isFile ? RS_(L"LinkCard_CopyPath") : RS_(L"LinkCard_CopyLink"), false);
@@ -1533,6 +1544,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto ready = _mode == Mode::Ready;
         const auto path = _host.file(_link);
         const auto remote = ::Microsoft::Console::Utils::SplitRemoteFileUri(path).has_value();
+        const auto refused = _refused();
         Controls::MenuFlyout menu;
 
         if (ready && preview && !preview.CopyText().empty())
@@ -1551,7 +1563,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _addItem(menu, L'\uE8C8', isFile ? RS_(L"LinkCard_CopyPath") : RS_(L"LinkCard_CopyLink"), [text](LinkCard& self) { self._copyText(text); });
                 }
             }
-            if (!path.empty() && !remote && !(preview && preview.File() && preview.File().Runs()))
+            if (!path.empty() && !remote && !refused && !(preview && preview.File() && preview.File().Runs()))
             {
                 _addItem(menu, L'\uE8B7', RS_(L"LinkCard_ShowInExplorer"), [path](LinkCard& self) {
                     self._host.provider ? self._host.provider.ShowFileInExplorer(path) : self._host.act(self._link, L"reveal");
@@ -1568,7 +1580,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _addItem(menu, L'\uE8C8', RS_(L"LinkCard_CopyAsShown"), [link](LinkCard& self) { self._copyText(link); });
                 }
             }
-            if (!settings.showInPane || !_open)
+            if (!refused && (!settings.showInPane || !_open))
             {
                 _addItem(menu, L'\uE90D', RS_(L"LinkCard_ShowInPane"), [](LinkCard& self) {
                     self._host.act(self._link, L"showInPane");

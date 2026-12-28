@@ -802,6 +802,9 @@
   <data name="LinkCard_NothingNamed" xml:space="preserve">
     <value>Nothing has this name.</value>
   </data>
+  <data name="LinkCard_OnAnotherMachine" xml:space="preserve">
+    <value>This file is on another machine, so Mullion does not open it</value>
+  </data>
   <data name="LinkCard_OnTheFirstLine" xml:space="preserve">
     <value>on the first line</value>
   </data>

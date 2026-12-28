@@ -9,6 +9,7 @@
 #include "LinkCard.g.cpp"
 #include "HyperlinkPreview.h"
 #include "../inc/LintelFileTypes.g.h"
+#include "../../inc/LintelPaths.h"
 #include "../../types/inc/utils.hpp"
 #include <LibraryResources.h>
 #include <winrt/Windows.Graphics.Imaging.h>
@@ -311,6 +312,26 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return shape == Shape::File || shape == Shape::Image;
     }
 
+    // A file on another machine that nothing here opens, whoever asks. The card does not
+    // offer what ends in a refusal. A machine this pane is connected to is another matter:
+    // its files are read over that connection.
+    bool LinkCard::_refused() const
+    {
+        if (_leadsAway)
+        {
+            return true;
+        }
+        const std::wstring path{ _host.file(_link) };
+        if (path.empty())
+        {
+            return til::starts_with_insensitive_ascii(std::wstring_view{ _address() }, L"file:");
+        }
+        const auto kind = Lintel::ClassifyPath(path);
+        return !::Microsoft::Console::Utils::SplitRemoteFileUri(path) &&
+               (kind == Lintel::PathKind::Windows || kind == Lintel::PathKind::Unc) &&
+               ::Microsoft::Console::Utils::IsRemoteUncPath(path);
+    }
+
     void LinkCard::_cancel()
     {
         if (_operation)
@@ -324,6 +345,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     winrt::hstring LinkCard::_problem() const
     {
         const auto& preview = _link.preview;
+        if (_isFile() && !_leadsAway && _refused())
+        {
+            return RS_(L"LinkCard_OnAnotherMachine");
+        }
         const auto service = _service();
         if (service.empty())
         {
@@ -571,10 +596,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         CATCH_LOG();
 
+        auto leadsAway = false;
+        if (preview && !preview.Error().empty() && Lintel::ClassifyPath(std::wstring_view{ path }) == Lintel::PathKind::Windows)
+        {
+            // This reads the links on the path.
+            co_await winrt::resume_background();
+            leadsAway = ::Microsoft::Console::Utils::LeadsToRemotePath(path);
+        }
+
         co_await winrt::resume_foreground(dispatcher);
         if (const auto self = weakThis.get(); self && !self->_closed && self->_generation == generation)
         {
             self->_operation = nullptr;
+            self->_leadsAway = leadsAway;
             if (again && (!preview || !preview.Error().empty()))
             {
                 // A second look that did not work out takes nothing away. Answers that came

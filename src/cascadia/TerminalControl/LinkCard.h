@@ -227,6 +227,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Shape _shape() const;
         bool _isLink() const { return _shape() == Shape::Link; }
         bool _isFile() const;
+        bool _refused() const;
         bool _isLine() const { return !_open; }
         bool _keepsHeight() const;
         Extent _savedSize(Shape shape, bool line) const;
@@ -470,6 +471,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             winrt::hstring label;
         };
         std::optional<Undo> _undo;
+        // The path is one on this machine that leads to another: known once somebody looked.
+        bool _leadsAway{ false };
         struct Form
         {
             winrt::hstring action;

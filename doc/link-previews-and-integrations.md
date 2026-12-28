@@ -1081,7 +1081,8 @@ selectable text, line numbers, image/PDF zoom, PDF pages, and Office sheet/slide
 **Fit** scales the entire image or PDF page into the preview area and follows width changes;
 50%, 100%, and 200% return to a fixed zoom level.
 A path on another machine is never opened for a preview, however it is written, and neither is
-one that gets there through a symbolic link or a junction on this machine.
+one that gets there through a symbolic link or a junction on this machine. A click on one is
+refused too, so its card has no Open and no Show in pane: it says why, and copies the path.
 Existing preview switches and explicit integration selections still apply. File previews
 do not change the “No rule matched” attribution: built-in capability is independent of rules.
 
