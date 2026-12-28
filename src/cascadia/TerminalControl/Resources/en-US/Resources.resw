@@ -674,7 +674,7 @@
     <value>No answer in 5 s</value>
   </data>
   <data name="LinkCard_NoAnswerFrom" xml:space="preserve">
-    <value>No answer from {}</value>
+    <value>{} did not answer in time</value>
     <comment>{Locked="{}"} {} is the name of a service.</comment>
   </data>
   <data name="LinkCard_NoAnswerLong" xml:space="preserve">
