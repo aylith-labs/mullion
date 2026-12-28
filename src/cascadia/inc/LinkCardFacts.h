@@ -623,6 +623,26 @@ namespace Microsoft::Terminal::LinkCards
         return refusal == Refusal::SignedOut || refusal == Refusal::NotFound || refusal == Refusal::NoAccess;
     }
 
+    // Whether a template needs the answer of a step: "{{item:/head/sha}}" needs "item".
+    // "{{/pointer}}" reads whatever came last, so it may need any of them.
+    inline bool NeedsAnswerOf(const std::wstring_view text, const std::wstring_view stepId)
+    {
+        for (auto at = text.find(L"{{"); at != text.npos; at = text.find(L"{{", at))
+        {
+            at = text.find_first_not_of(L' ', at + 2);
+            if (at == text.npos)
+            {
+                break;
+            }
+            const auto name = text.substr(at);
+            if (name.starts_with(L'/') || (name.starts_with(stepId) && name.substr(stepId.size()).starts_with(L':')))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // A tab nothing could be built for. True when that is because a request failed, or
     // answered with something else than a list: the tab must then not say that there is
     // nothing. "path" is the tab's own, "step:/pointer"; "stepId" is the request that runs

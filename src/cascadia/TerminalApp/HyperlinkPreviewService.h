@@ -111,15 +111,32 @@ namespace winrt::TerminalApp::implementation
             std::chrono::steady_clock::time_point Expiry{};
         };
 
-        // GetPreviewAsync and RefreshAsync differ only in whether they are
-        // allowed to answer from the cache.
+        // GetPreviewAsync, GetFirstPreviewAsync and RefreshAsync differ only in whether
+        // they may answer from the cache, and how long they wait.
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> _previewAsync(winrt::hstring text,
                                                                                                                         winrt::hstring integrationHint,
-                                                                                                                        bool bypassCache);
+                                                                                                                        bool bypassCache,
+                                                                                                                        bool first);
+
+        // One run of an integration's requests, shared by everybody who asks for the same
+        // thing before it has ended. The previews are guarded by _mutex.
+        struct Flight
+        {
+            winrt::Microsoft::Terminal::Control::HyperlinkPreview First{ nullptr };
+            winrt::Microsoft::Terminal::Control::HyperlinkPreview Whole{ nullptr };
+            std::shared_ptr<HyperlinkPreviewPipeline> Pipeline;
+            wil::unique_event HasFirst{ wil::EventOptions::ManualReset }; // or has ended
+            wil::unique_event HasWhole{ wil::EventOptions::ManualReset };
+        };
+        // Fills the results in and says when there is a first answer. Does not throw.
+        using Fetch = std::function<winrt::Microsoft::Terminal::Control::HyperlinkPreview(HyperlinkPreviewPipeline&, const std::function<void(const winrt::Microsoft::Terminal::Control::HyperlinkPreview&)>&)>;
+        std::pair<std::shared_ptr<Flight>, bool> _join(const std::wstring& key);
+        safe_void_coroutine _fly(std::shared_ptr<Flight> flight, Fetch fetch, int32_t cacheSeconds, std::wstring key);
 
         std::shared_ptr<const HyperlinkPreviewSnapshot> _currentSnapshot() const;
         winrt::Microsoft::Terminal::Control::HyperlinkPreview _cacheLookup(const std::wstring& key);
         std::shared_ptr<HyperlinkPreviewPipeline> _cachedPipeline(const std::wstring& key);
+        // With _mutex held.
         void _cacheStore(const std::wstring& key,
                          const winrt::Microsoft::Terminal::Control::HyperlinkPreview& preview,
                          std::shared_ptr<HyperlinkPreviewPipeline> pipeline,
@@ -129,6 +146,7 @@ namespace winrt::TerminalApp::implementation
         mutable std::mutex _mutex;
         std::shared_ptr<const HyperlinkPreviewSnapshot> _snapshot;
         std::map<std::wstring, CacheEntry> _cache;
+        std::map<std::wstring, std::shared_ptr<Flight>> _flights;
         // UI thread only. What the user can change from a card is read from here
         // rather than from the snapshot, so a change shows at once.
         winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings _globals{ nullptr };

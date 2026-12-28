@@ -31,6 +31,7 @@ namespace ControlUnitTests
         TEST_METHOD(ReadsTheLinkItself);
         TEST_METHOD(AFailedTabIsNotAnEmptyOne);
         TEST_METHOD(KnowsWhyAServiceSaidNo);
+        TEST_METHOD(KnowsWhatARequestWaitsFor);
     };
 
     using Values = std::map<std::wstring, std::wstring, std::less<>>;
@@ -270,6 +271,21 @@ namespace ControlUnitTests
         {
             VERIFY_IS_FALSE(LinkCards::IsFinal(refusal));
         }
+    }
+
+    void LinkCardFactsTests::KnowsWhatARequestWaitsFor()
+    {
+        using LinkCards::NeedsAnswerOf;
+        VERIFY_IS_TRUE(NeedsAnswerOf(L"https://example.com/{{sha}}{{item:/head/sha}}/checks", L"item"));
+        VERIFY_IS_TRUE(NeedsAnswerOf(L"{{ item:/id }}", L"item"));
+        VERIFY_IS_TRUE(NeedsAnswerOf(L"{{comments:}}", L"comments"));
+        VERIFY_IS_TRUE(NeedsAnswerOf(L"{{/id}}", L"item"));
+
+        VERIFY_IS_FALSE(NeedsAnswerOf(L"https://example.com/item:/{{owner}}/{{repo}}", L"item"));
+        VERIFY_IS_FALSE(NeedsAnswerOf(L"{{items:/id}}{{settings.item}}", L"item"));
+        VERIFY_IS_FALSE(NeedsAnswerOf(L"{{item", L"item"));
+        VERIFY_IS_FALSE(NeedsAnswerOf(L"{{", L"item"));
+        VERIFY_IS_FALSE(NeedsAnswerOf(L"", L"item"));
     }
 
     void LinkCardFactsTests::AFailedTabIsNotAnEmptyOne()
