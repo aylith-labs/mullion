@@ -671,6 +671,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto choices = _action(preview.StateActionKey());
         if (!choices || !choices.Options() || choices.Options().Size() == 0)
         {
+            if (preview.IsPartial() && preview.LinkService() == L"jira")
+            {
+                // Which states come next is still on its way. The room for the arrow is kept,
+                // or the title would move.
+                const auto room = _after(_icon(Glyph::Down, fore, 14), 5);
+                room.Opacity(0);
+                content.Children().Append(room);
+            }
             Controls::Border chip;
             chip.Height(24);
             chip.Padding(ThicknessHelper::FromLengths(6, 0, 8, 0));
@@ -829,6 +837,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto working = ready || _mode == Mode::Loading;
         // A file is known by its name from the start.
         const auto named = ready || isFile;
+        // The words of a message come before the name of who wrote it.
+        const auto nameless = isMessage && ready && preview.IsPartial() && preview.Author().empty();
 
         // The left end.
         const auto fold = _foldButton();
@@ -850,6 +860,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         else if (_mode == Mode::SignedOut)
         {
             _addLead(_icon(Glyph::Lock, Tone::Quiet), 8);
+        }
+        else if (nameless)
+        {
+            Controls::Border round;
+            round.Width(16);
+            round.Height(16);
+            round.CornerRadius(CornerRadiusHelper::FromUniformRadius(8));
+            round.Background(_brush(Tone::Placeholder));
+            _addLead(round, 8);
         }
         else if (isMessage && ready)
         {
@@ -875,6 +894,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto path = preview.File().Path();
             titleElement = _linkButton(L"title", title, name, (path.empty() ? name : path) + L"\n" + tip, [](LinkCard& self) { self._openLink(); });
+        }
+        else if (nameless)
+        {
+            Controls::Grid place;
+            place.Width(84);
+            place.Height(20);
+            Controls::Border bar;
+            bar.Height(12);
+            bar.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
+            bar.Background(_brush(Tone::Placeholder));
+            place.Children().Append(bar);
+            titleElement = place;
         }
         else if (working && !isMessage)
         {
