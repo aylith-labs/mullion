@@ -31,6 +31,7 @@ namespace Microsoft::Console::VirtualTerminal
         KittyGraphics(AdaptDispatch& dispatcher) noexcept;
         StringHandler Command();
         void Reset() noexcept;
+        void Show(const std::shared_ptr<GraphicsPlacement>& placement, const bool moveCursor);
 
     private:
         struct Control
@@ -74,6 +75,8 @@ namespace Microsoft::Console::VirtualTerminal
 
         std::shared_ptr<GraphicsImage> _load(const Control& control, std::vector<uint8_t> data, Error& error) const;
         bool _place(const Control& control, const std::shared_ptr<const GraphicsImage>& image, Error& error);
+        void _addToStore(const std::shared_ptr<const GraphicsImage>& image);
+        void _show(const std::shared_ptr<GraphicsPlacement>& placement, const til::CoordType cursorRows, const bool moveCursor, const bool wrapLater);
         void _placeVirtual(const Control& control, const GraphicsImage& image);
         void _cursorMayMove(const Control& control) const noexcept;
         bool _isImageUnused(const TextBuffer& buffer, uint32_t id) const;

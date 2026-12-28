@@ -4,6 +4,7 @@
 #include "precomp.h"
 
 #include "adaptDispatch.hpp"
+#include "ITermImages.hpp"
 #include "KittyGraphics.hpp"
 #include "SixelParser.hpp"
 #include "../../inc/unicode.hpp"
@@ -3104,6 +3105,7 @@ void AdaptDispatch::HardReset(bool erase)
     {
         _kittyGraphics->Reset();
     }
+    _itermImages = nullptr;
     {
         auto& textBuffer = _pages.ActivePage().Buffer();
         if (textBuffer.TryGetGraphicsStore())
@@ -3720,11 +3722,21 @@ void AdaptDispatch::DoConEmuAction(const std::wstring_view string)
 // - Ascribes to the ITermDispatch interface
 // - Currently, the actions we support are:
 //   * `OSC1337;SetMark`: mark a line as a prompt line
-// - Not actually used in conhost
+//   * the ones that show images, see ITermImages
 // Arguments:
 // - string: contains the parameters that define which action we do
 void AdaptDispatch::DoITerm2Action(const std::wstring_view string)
 {
+    if (ITermImages::Handles(string))
+    {
+        if (!_itermImages)
+        {
+            _itermImages = std::make_shared<ITermImages>(*this);
+        }
+        _itermImages->Command(string);
+        return;
+    }
+
     if constexpr (!Feature_ScrollbarMarks::IsEnabled())
     {
         return;
@@ -4029,11 +4041,16 @@ ITermDispatch::StringHandler AdaptDispatch::DefineSixelImage(const VTInt macroPa
 // - a function to receive the control data and payload of the command.
 ITermDispatch::StringHandler AdaptDispatch::KittyGraphicsCommand()
 {
+    return _graphics().Command();
+}
+
+KittyGraphics& AdaptDispatch::_graphics()
+{
     if (!_kittyGraphics)
     {
         _kittyGraphics = std::make_shared<KittyGraphics>(*this);
     }
-    return _kittyGraphics->Command();
+    return *_kittyGraphics;
 }
 
 // Method Description:
