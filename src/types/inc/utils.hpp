@@ -158,6 +158,10 @@ namespace Microsoft::Console::Utils
     // True for a \\server\... or //server/... path whose server is not Local or Wsl,
     // including the \\.\ device namespace. \\?\C:\... is a local long path and is not.
     bool IsRemoteUncPath(std::wstring_view path) noexcept;
+    // Whether a directory a program printed (OSC 7, OSC 9;9) may become the pane's own.
+    // Saving the layout, splitting and duplicating all open that directory later, some of
+    // them on a timer. `startingDirectory` is where the pane was started.
+    bool MayReportDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept;
 
     // A file on another machine, carried as file://<host>/<path>. The path is POSIX, or
     // ~/... for the remote user's home (file://<host>/~/...).

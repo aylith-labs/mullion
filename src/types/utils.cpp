@@ -1569,6 +1569,42 @@ catch (...)
     return true;
 }
 
+// "\\server\share" of a plain UNC path in lower case, or nothing.
+static std::wstring _shareOf(std::wstring_view path)
+{
+    static constexpr std::wstring_view separators{ LR"(\/)" };
+    const auto separator = [](const wchar_t ch) { return ch == L'\\' || ch == L'/'; };
+    if (path.size() < 3 || !separator(path[0]) || !separator(path[1]) || separator(path[2]) || path[2] == L'?' || path[2] == L'.')
+    {
+        return {};
+    }
+    const auto server = path.find_first_of(separators, 2);
+    if (server == std::wstring_view::npos || server + 1 >= path.size() || separator(path[server + 1]))
+    {
+        return {};
+    }
+    std::wstring share{ path.substr(0, path.find_first_of(separators, server + 1)) };
+    std::transform(share.begin(), share.end(), share.begin(), [](const wchar_t ch) { return ch == L'/' ? L'\\' : til::tolower_ascii(ch); });
+    return share;
+}
+
+bool Utils::MayReportDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept
+try
+{
+    if (!IsRemoteUncPath(directory))
+    {
+        return true;
+    }
+    // A share the user started the pane on is one they chose, so moving around in it is
+    // no news to that server.
+    const auto share = _shareOf(directory);
+    return !share.empty() && !_hasParentPart(directory) && share == _shareOf(startingDirectory);
+}
+catch (...)
+{
+    return false;
+}
+
 std::wstring Utils::RemoteFileUri(std::wstring_view host, std::wstring_view posixPath)
 {
     std::wstring uri{ L"file://" };

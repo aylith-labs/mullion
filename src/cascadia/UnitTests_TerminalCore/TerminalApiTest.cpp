@@ -400,4 +400,35 @@ void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
     stateMachine.ProcessString(L"\x1b]7;file://localhost/C:/Users\x1b\\");
     VERIFY_IS_TRUE(term.GetWorkingDirectoryHost().empty());
     VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"C:\\Users");
+
+    // A share on another machine is not stored in any spelling, since saving the layout
+    // would open it.
+    for (const auto sequence : {
+             L"\x1b]9;9;\\\\server.example\\share\x1b\\",
+             L"\x1b]9;9;\"//server.example/share\"\x1b\\",
+             L"\x1b]9;9;\\\\?\\UNC\\server.example\\share\x1b\\",
+             L"\x1b]7;file:////server.example/share\x1b\\",
+             L"\x1b]7;file://///server.example/share\x1b\\",
+             L"\x1b]7;file://%3F/C:/../UNC/server.example/share\x1b\\",
+         })
+    {
+        stateMachine.ProcessString(sequence);
+        VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"C:\\Users");
+    }
+
+    // A distribution's own files are on this machine.
+    stateMachine.ProcessString(L"\x1b]9;9;\\\\wsl.localhost\\Ubuntu\\home\x1b\\");
+    VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"\\\\wsl.localhost\\Ubuntu\\home");
+
+    // The share the user's own settings started the pane on.
+    term.SetStartingDirectory(L"\\\\nas.example\\work");
+    VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"\\\\nas.example\\work");
+    stateMachine.ProcessString(L"\x1b]9;9;\\\\nas.example\\work\\src\x1b\\");
+    VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"\\\\nas.example\\work\\src");
+    stateMachine.ProcessString(L"\x1b]9;9;\\\\server.example\\share\x1b\\");
+    VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"\\\\nas.example\\work\\src");
+
+    // Not a host name, but an option of whatever is asked about that host.
+    stateMachine.ProcessString(L"\x1b]7;file://-option/home\x1b\\");
+    VERIFY_IS_TRUE(term.GetWorkingDirectoryHost().empty());
 }

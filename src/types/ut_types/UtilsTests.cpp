@@ -38,6 +38,7 @@ class UtilsTests
     TEST_METHOD(TestStripUriFragment);
     TEST_METHOD(TestFileHosts);
     TEST_METHOD(TestRemotePathsInDisguise);
+    TEST_METHOD(TestReportedDirectories);
     TEST_METHOD(TestRemoteFileUri);
     TEST_METHOD(TestIsValidDirectory);
     TEST_METHOD(TestWslDistroIgnoresWindowsShells);
@@ -831,6 +832,57 @@ void UtilsTests::TestRemotePathsInDisguise()
     }
 
     VERIFY_ARE_EQUAL(std::wstring{}, ResolveFileUriTarget(LR"(file://%3F/C:/../UNC/server.example/share/x.md)", L""));
+}
+
+// A directory a program printed is opened later by a timer, a split or a new tab.
+void UtilsTests::TestReportedDirectories()
+{
+    for (const auto directory : {
+             LR"(C:\Users)",
+             LR"(D:/)",
+             LR"(\\?\C:\Users)",
+             LR"(\\wsl.localhost\Ubuntu\home\user)",
+             LR"(//wsl.localhost/Ubuntu/home/user)",
+             LR"(\\wsl$\Debian\home)",
+             LR"(\\?\UNC\wsl.localhost\Ubuntu\home)",
+             LR"(/home/user)",
+             LR"(\\localhost\c$\Users)",
+         })
+    {
+        VERIFY_IS_TRUE(MayReportDirectory(directory, LR"(C:\)"), directory);
+        VERIFY_IS_TRUE(MayReportDirectory(directory, L""), directory);
+    }
+
+    for (const auto directory : {
+             LR"(\\server.example\share)",
+             LR"(//server.example/share/src)",
+             LR"(\\server.example)",
+             LR"(\\?\UNC\server.example\share)",
+             LR"(\\.\UNC\server.example\share)",
+             LR"(\??\UNC\server.example\share)",
+             LR"(//?/C:/../UNC/server.example/share)",
+             LR"(\\wsl.localhost\..\server.example\share)",
+         })
+    {
+        VERIFY_IS_FALSE(MayReportDirectory(directory, LR"(C:\)"), directory);
+        VERIFY_IS_FALSE(MayReportDirectory(directory, LR"(\\wsl.localhost\Ubuntu)"), directory);
+        VERIFY_IS_FALSE(MayReportDirectory(directory, LR"(\\nas.example\share)"), directory);
+        VERIFY_IS_FALSE(MayReportDirectory(directory, L""), directory);
+    }
+
+    // A pane that the user started on a share may move around in that share, and only there.
+    const auto start = LR"(\\nas.example\work\src)";
+    VERIFY_IS_TRUE(MayReportDirectory(LR"(\\nas.example\work)", start));
+    VERIFY_IS_TRUE(MayReportDirectory(LR"(\\NAS.example\Work\src\lib)", start));
+    VERIFY_IS_TRUE(MayReportDirectory(LR"(//nas.example/work/docs)", start));
+    VERIFY_IS_TRUE(MayReportDirectory(LR"(C:\Users)", start));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\nas.example\work2)", start));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\nas.example\other)", start));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\nas.example)", start));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\nas.example.org\work)", start));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\nas.example\work\..\..\server.example\share)", start));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\?\UNC\server.example\share)", LR"(\\?\UNC\nas.example\work)"));
+    VERIFY_IS_FALSE(MayReportDirectory(LR"(\\server.example\share)", LR"(\\)"));
 }
 
 void UtilsTests::TestRemoteFileUri()
