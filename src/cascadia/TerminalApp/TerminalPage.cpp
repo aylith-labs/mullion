@@ -15,6 +15,7 @@
 
 #include "../../types/inc/ColorFix.hpp"
 #include "../../types/inc/utils.hpp"
+#include "../inc/KnownAgents.h"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "ActivityPaneContent.h"
 #include "App.h"
@@ -4448,13 +4449,13 @@ namespace winrt::TerminalApp::implementation
 
         _taskbarIconSource = source;
         _taskbarIconPath = source;
-        if (::Microsoft::Console::Utils::IsLikelyToBeEmojiOrSymbolIcon(source))
+        if (::Mullion::Agents::IsIcon(source) || ::Microsoft::Console::Utils::IsLikelyToBeEmojiOrSymbolIcon(source))
         {
             if (!_taskbarIconCache)
             {
                 _taskbarIconCache.emplace(L"TaskbarIcons");
             }
-            const auto rasterized{ _taskbarIconCache->Ensure(source) };
+            const auto rasterized{ _taskbarIconCache->Ensure(source, _settings.GlobalSettings().AgentIcons() == AgentIconStyle::Monochrome) };
             _taskbarIconPath = rasterized ? hstring{ *rasterized } : hstring{};
         }
         return _taskbarIconPath;
