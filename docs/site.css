@@ -1,5 +1,6 @@
 /* ============================================================================
- * Mullion site -- shared styles for index.html, features.html, feature.html.
+ * Mullion site -- shared styles for every page. The home, About and
+ * Compare pages add home.css.
  *
  * Windows 11 / Fluent 2 tokens. Light is the base; dark applies under
  * prefers-color-scheme unless [data-theme="light"] is set, and always under
@@ -33,7 +34,6 @@
   --shadow-card: 0 0 2px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.08);
   --shadow-raised: 0 0 2px rgba(0, 0, 0, 0.08), 0 6px 18px rgba(0, 0, 0, 0.09);
   --shadow-pop: 0 0 2px rgba(0, 0, 0, 0.14), 0 16px 40px rgba(0, 0, 0, 0.18);
-  --hero-glow: rgba(0, 95, 184, 0.10);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -49,7 +49,6 @@
     --shadow-card: 0 0 2px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow-raised: 0 0 2px rgba(0, 0, 0, 0.35), 0 8px 22px rgba(0, 0, 0, 0.4);
     --shadow-pop: 0 0 2px rgba(0, 0, 0, 0.5), 0 18px 44px rgba(0, 0, 0, 0.55);
-    --hero-glow: rgba(96, 205, 255, 0.10);
     color-scheme: dark;
   }
 }
@@ -65,7 +64,6 @@
   --shadow-card: 0 0 2px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-raised: 0 0 2px rgba(0, 0, 0, 0.35), 0 8px 22px rgba(0, 0, 0, 0.4);
   --shadow-pop: 0 0 2px rgba(0, 0, 0, 0.5), 0 18px 44px rgba(0, 0, 0, 0.55);
-  --hero-glow: rgba(96, 205, 255, 0.10);
   color-scheme: dark;
 }
 
@@ -375,98 +373,7 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--card);
 }
 
-/* ======================================================================
- * Home (index.html)
- * ==================================================================== */
-.hero {
-  position: relative; overflow: hidden;
-  padding: 56px 0 64px;
-  border-bottom: 1px solid var(--border);
-  background:
-    radial-gradient(60rem 28rem at 85% -10%, var(--hero-glow), transparent 70%),
-    radial-gradient(40rem 24rem at -10% 110%, var(--hero-glow), transparent 70%);
-}
-.hero-grid { display: grid; gap: 40px; align-items: center; }
-@media (min-width: 960px) {
-  .hero { padding: 88px 0 96px; }
-  .hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; }
-}
-.hero h1 {
-  font-size: clamp(2.2rem, 6vw, 3.6rem);
-  font-weight: 700; letter-spacing: -0.025em; line-height: 1.06;
-  margin: 18px 0 18px;
-}
-.hero h1 .accent { color: var(--accent-text); }
-.hero .lede { font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--muted); margin: 0 0 28px; max-width: 36rem; }
-.hero .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.hero-facts {
-  display: flex; flex-wrap: wrap; gap: 6px 22px;
-  margin: 28px 0 0; padding: 0; list-style: none;
-  font-size: 0.88rem; color: var(--text-tertiary);
-}
-.hero-facts li { display: inline-flex; align-items: center; gap: 7px; }
-.hero-facts svg { width: 15px; height: 15px; fill: none; stroke: var(--success); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.hero-figure { margin: 0; }
-.hero-figure figcaption { margin-top: 12px; font-size: 0.86rem; color: var(--text-tertiary); }
-@media (max-width: 480px) {
-  .hero .actions .btn { flex: 1 1 100%; }
-}
-
-.section { padding: 64px 0 0; }
-.section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-bottom: 24px; }
-.section-head h2 { margin: 6px 0 0; font-size: clamp(1.5rem, 3.4vw, 2rem); font-weight: 700; }
-.section-head p { margin: 8px 0 0; color: var(--muted); max-width: 40rem; }
-.more-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.95rem; }
-.more-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-/* Spotlights: text + screenshot, alternating on wide screens. */
-.spotlights { display: flex; flex-direction: column; gap: 20px; }
-.spotlight {
-  display: grid; gap: 24px; align-items: center;
-  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-  box-shadow: var(--shadow-card);
-  padding: 22px;
-}
-@media (min-width: 860px) {
-  .spotlight { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 40px; padding: 36px; }
-  .spotlight.flip .spotlight-text { order: 2; }
-}
-.spotlight h3 { margin: 8px 0 10px; font-size: 1.45rem; font-weight: 700; }
-.spotlight p { margin: 0 0 16px; color: var(--muted); }
-.spotlight .shot { box-shadow: var(--shadow-card); }
-.code-figure { margin: 0; min-width: 0; }
-.code-figure figcaption { margin-top: 10px; font-size: 0.86rem; color: var(--text-tertiary); }
-.code-block {
-  margin: 0; padding: 18px 20px; overflow-x: auto;
-  background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px;
-  font-family: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
-  font-size: 0.84rem; line-height: 1.7; color: var(--text);
-}
-.code-block .c { color: var(--text-tertiary); }
-.code-block .p { color: var(--success); font-weight: 700; }
-.code-block .p.r { color: var(--accent-text); }
-
-/* Feature groups. */
-.groups { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
-.group {
-  display: flex; flex-direction: column;
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  box-shadow: var(--shadow-card); padding: 22px;
-}
-.group-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 38px; height: 38px; border-radius: 9px;
-  background: var(--accent-soft); color: var(--accent-text); margin-bottom: 14px;
-}
-.group-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.group h3 { margin: 0 0 10px; font-size: 1.1rem; font-weight: 650; }
-.group ul { margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }
-.group li { position: relative; padding-left: 16px; color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
-.group li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: 0.7; }
-.group li strong { color: var(--text); font-weight: 600; }
-.group .more-link { font-size: 0.9rem; margin-top: auto; }
-
-/* Recently added. */
+/* A list of features: what a hub page groups. */
 .recent { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-card); overflow: hidden; }
 .recent li + li { border-top: 1px solid var(--stroke-subtle); }
 .recent a {
@@ -477,8 +384,6 @@ button, input, select { font: inherit; color: inherit; }
 .recent a:hover .recent-title { color: var(--accent-text); }
 .recent-title { font-weight: 600; }
 .recent-meta { font-size: 0.84rem; color: var(--text-tertiary); white-space: nowrap; }
-.recent-desc { grid-column: 1 / -1; font-size: 0.9rem; color: var(--muted);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 560px) {
   .recent a { grid-template-columns: 1fr; padding: 14px 16px; }
 }
@@ -489,19 +394,6 @@ button, input, select { font: inherit; color: inherit; }
 @media (hover: none) {
   .hub-list .desc { display: block; padding: 0 20px 14px; margin-top: -8px; font-size: 0.9rem; color: var(--muted); }
 }
-
-/* Principles / build. */
-.pair { display: grid; gap: 16px; }
-@media (min-width: 860px) { .pair { grid-template-columns: 1fr 1fr; } }
-.panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-card); padding: 24px; }
-.panel h3 { margin: 0 0 10px; font-size: 1.15rem; font-weight: 650; }
-.panel p { margin: 0 0 12px; color: var(--muted); }
-.panel p:last-child { margin-bottom: 0; }
-.slot-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 4px 0 12px; }
-.slot-table th, .slot-table td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--stroke-subtle); vertical-align: top; }
-.slot-table th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-tertiary); font-weight: 650; }
-.slot-table td { color: var(--muted); }
-.slot-table td:first-child { color: var(--text); font-weight: 600; white-space: nowrap; }
 
 /* ======================================================================
  * Feature list (features.html)
@@ -562,6 +454,9 @@ button, input, select { font: inherit; color: inherit; }
 .view-switch button:focus-visible { outline-offset: -2px; }
 
 .result-count { color: var(--text-tertiary); font-size: 0.86rem; margin: 16px 0 14px; }
+/* The count with a link beside it, which stays put while the count changes. */
+.result-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 16px 0 14px; font-size: 0.86rem; }
+.result-line .result-count { margin: 0; min-width: 8rem; min-height: 1.6em; }
 .empty { padding: 48px 16px; text-align: center; color: var(--muted); background: var(--card); border: 1px dashed var(--border); border-radius: 12px; }
 
 .feature-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
@@ -982,19 +877,6 @@ figure.no-media, .section-empty { display: none !important; }
   .mdoc h1 { font-size: 1.6rem; }
   .mdoc-crumbs { font-size: 1.1rem; flex-wrap: wrap; }
 }
-
-/* ---- Home page: every feature, by area (index.html) ------------------ */
-.feature-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 12px 28px; }
-.index-group h3 { font-size: 0.98rem; margin: 0 0 8px; font-weight: 650; display: flex; align-items: baseline; gap: 8px; }
-.index-group h3 a { color: var(--text); }
-.index-group h3 a:hover { color: var(--accent-text); }
-.index-count { font-size: 0.75rem; font-weight: 600; color: var(--text-tertiary); background: var(--bg-alt); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; }
-.index-group ul { list-style: none; margin: 0 0 12px; padding: 0; }
-.index-group li { padding: 4px 0; border-bottom: 1px solid var(--stroke-subtle); font-size: 0.92rem; }
-.index-group li:last-child { border-bottom: 0; }
-.index-group li a { color: var(--muted); }
-.index-group li a:hover { color: var(--accent-text); }
-.index-standout { color: var(--accent); font-size: 0.8rem; }
 
 /* ---- Before / after (compare.js) -------------------------------------
  * The stage is one grid cell holding both layers, so they overlay exactly;
