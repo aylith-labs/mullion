@@ -68,7 +68,8 @@ width of the column: two different layouts side by side are too small to read.
 - different layouts of the same thing (two settings pages, two outputs in different
   fonts, tabs moved to a sidebar): leave `aligned` out;
 - captures not taken yet: `pending: true`, or `pending: "before"` when only that
-  side is missing, so the page does not ask for files that are not there;
+  side is missing, so the page does not ask for files that are not there (a single
+  picture takes `pending: true` too);
 - `frame: "square"` drops the figure's rounded frame, for a shot whose own corners
   are the point (dock-fit's quake corners);
 - no upstream counterpart at all: a single `{ base, caption }` image, not a compare.

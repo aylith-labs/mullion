@@ -625,7 +625,7 @@ window.FEATURE_DETAILS = {
       "Press <code>Show Stith page</code>. The session's page opens in the card, which now stays until you press <code>Close</code> or <code>Escape</code>.",
     ],
     media: [
-      { kind: "compare", before: "tab-session-card-upstream", after: "tab-session-card", caption: "The pointer on a tab with a Claude Code session: upstream shows the profile, the title and a shortcut; Mullion shows what Stith knows about the session." },
+      { kind: "compare", pending: true, before: "tab-session-card-upstream", after: "tab-session-card", caption: "The pointer on a tab with a Claude Code session: upstream shows the profile, the title and a shortcut; Mullion shows what Stith knows about the session." },
     ],
     notes: [
       "A tab without an agent session keeps its plain tooltip, and so does one that runs shefrd or tmux.",
@@ -648,7 +648,7 @@ window.FEATURE_DETAILS = {
       "Tick the tabs to move and press <code>Move</code>.",
     ],
     media: [
-      { base: "move-to-shefrd", caption: "Every tab in the window, with what happens to each. Agents continue where they were; shells reopen in the same folder." },
+      { pending: true, base: "move-to-shefrd", caption: "Every tab in the window, with what happens to each. Agents continue where they were; shells reopen in the same folder." },
     ],
     notes: [
       "Scrollback is not moved. An agent shows its own history again when it resumes.",

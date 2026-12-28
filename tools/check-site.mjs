@@ -134,8 +134,12 @@ for (const f of FEATURES) {
       }
     } else {
       const ext = m.kind === "video" ? "mp4" : "png";
-      for (const theme of ["light", "dark"])
-        if (!media(`${m.base}-${theme}.${ext}`)) err(id, `media/${m.base}-${theme}.${ext} is missing`);
+      const gone = ["light", "dark"].filter((theme) => !media(`${m.base}-${theme}.${ext}`));
+      for (const theme of gone) {
+        if (m.pending === true) backfill.push(`${id}: media/${m.base}-${theme}.${ext} not taken yet`);
+        else err(id, `media/${m.base}-${theme}.${ext} is missing`);
+      }
+      if (m.pending && !gone.length) warnings.push(`${id}: ${m.base} should no longer have pending`);
     }
     if (!m.caption) err(id, `a media item (${m.base ?? m.after}) has no caption`);
   }
