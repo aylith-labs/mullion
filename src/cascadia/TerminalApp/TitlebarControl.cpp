@@ -45,6 +45,18 @@ namespace winrt::TerminalApp::implementation
         });
     }
 
+    // Method Description:
+    // - The tab row, or only the workspace button, moves in and out of here with
+    //   the tab position. XAML never resets the automation parent of something
+    //   that gets here from the page if nothing above it here has a peer, and
+    //   then a screen reader looks for what comes next in the old place, finds
+    //   nothing, and misses the whole rest of the window.
+    // - TitlebarControl.xaml makes it Raw, so nobody gets to hear about it.
+    Automation::Peers::AutomationPeer TitlebarControl::OnCreateAutomationPeer()
+    {
+        return Automation::Peers::FrameworkElementAutomationPeer(*this);
+    }
+
     float TitlebarControl::CaptionButtonWidth()
     {
         // Divide by three, since we know there are only three buttons. When
