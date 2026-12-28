@@ -135,6 +135,8 @@
       note: "Images through the kitty graphics protocol, beside the Sixel support upstream already has. iTerm2's image protocol is not supported." },
     { n: 6276, rel: [4579, 14326, 17746], k: "feature", d: "2020-05-30", t: "Avoid closing window when close last tab", f: "small-knobs",
       note: "<code>\"closeWindowOnLastTab\": false</code> replaces the last tab with a fresh default-profile tab, so the window stays. There is no empty window or start page." },
+    { n: 6372, k: "feature", d: "2020-06-05", t: "Notification after a long running command finishes", f: "command-finished", full: true,
+      note: "Off by default. Needs a shell that marks its commands (shell integration)." },
     { n: 7093, rel: [17518], k: "feature", d: "2020-07-27", t: "Show tab previews when the user hovers over the tab bar", f: "tab-session-card",
       note: "A tab that runs an agent session shows a card with its status, project, branch, model and last activity. There is no thumbnail of the tab, and other tabs keep the plain tooltip." },
     { n: 8389, rel: [17309, 20179], k: "feature", d: "2020-11-24", t: "Add support in Windows Terminal for Kitty's Graphics Protocol", f: "kitty-graphics",
@@ -204,7 +206,9 @@
     { n: 9863, k: "question", d: "2021-04-16", c: "2021-04-20", t: "Terminal settings UI should open in a new window", f: "settings-window", full: true,
       note: "Upstream pointed to tab tear-off. <code>settingsUIHost</code> also opens Settings as a dialog or in a window of its own." },
     { n: 15489, k: "bug", d: "2023-05-31", c: "2023-07-12", t: "Black powerline / nerd font glyphs", f: "scheme-contrast", full: true,
-      note: "Closed upstream with \"turn the adjustment off\". Powerline separators and block elements now keep their exact color under any adjustment mode, while text around them is still adjusted." }
+      note: "Closed upstream with \"turn the adjustment off\". Powerline separators and block elements now keep their exact color under any adjustment mode, while text around them is still adjusted." },
+    { n: 19241, k: "feature", d: "2025-08-13", c: "2026-11-09", t: "Finite (but large) scrollback (not infinite)", f: "long-scrollback", full: true,
+      note: "Closed when #18290 raised the limit, which Mullion took early. <code>historySize</code> takes any number up to about a billion." },
   ];
 
   // Upstream issues filed for the same ask as a row (rel): duplicates, and

@@ -733,6 +733,60 @@ window.FEATURE_DETAILS = {
       "Infinite scrollback was asked for in #1410 in 2019. Pull request #18290, merged in November 2026, raised the limit to about a billion lines, and #20889 made <code>cls</code> give memory back.",
   },
 
+  "program-status": {
+    problem:
+      "With several agents or long jobs in tabs, the only way to know which one had stopped to ask you something was to click through them.",
+    how:
+      "Programs report their state with a short terminal sequence, the Program Status Protocol (OSC 7501). Mullion says it understands it, reads the reports and draws the state on the tab. It never guesses from silence: a program that reports nothing gets no mark. When a tab has several panes, it shows the one that needs you most.",
+    steps: [
+      "Run a program that reports its state, such as Claude Code, and switch to another tab.",
+      "Watch its tab: a ring while it works, a question mark when it needs you.",
+      "Hover the tab to read what it is waiting for.",
+    ],
+    settings: [
+      { key: "showProgramStatus", def: "true", note: "Set per profile. When it is off, programs are told that Mullion doesn't support status reports." },
+    ],
+    media: [
+      { base: "program-status", caption: "Four programs in the background: one working, one waiting for an answer, one done, one that failed." },
+      { base: "program-status-setting", caption: "The switch is on a profile's Terminal Emulation page." },
+    ],
+    notes: [
+      "The mark of a finished program goes away once you have looked at its pane.",
+      "The number on the notification area icon needs that icon to be shown. Clicking the icon goes to a pane that is waiting.",
+      "While the taskbar button shows a number, the number takes the place of the tab icon that <code>showTabIconOnTaskbar</code> puts there.",
+    ],
+    upstream:
+      "Windows Terminal shows progress that a program reports, but not whether it is waiting for you. No request for this was found.",
+  },
+
+  "command-finished": {
+    problem:
+      "A build or a test run takes minutes, so you look at something else, and then find out much later that it had failed long ago.",
+    how:
+      "Shells can mark where a command starts and ends (shell integration, OSC 133). Mullion times the commands between those marks and tells you when one that ran long enough is over. The PowerShell prompt from Microsoft's shell integration guide marks only the prompt and the end, so there the time counts from when you press Enter.",
+    steps: [
+      "Set up shell integration for your shell, if it isn't already.",
+      "Open Settings, choose a profile, and go to Advanced.",
+      "Set <code>When a command finishes</code> to <em>Tell me unless I am looking at the pane</em>.",
+      "Run something that takes longer than ten seconds and switch to another tab.",
+    ],
+    settings: [
+      { key: "notifyOnCommandFinish", def: "never", note: "Set per profile: <code>never</code>, <code>unfocused</code> or <code>always</code>." },
+      { key: "notifyOnCommandFinishAfter", def: "10", note: "Shorter commands, in seconds, stay quiet." },
+      { key: "notifyOnCommandFinishAction", def: "all", note: "How to tell you: the bell on the tab, the taskbar, a desktop notification, or any mix." },
+    ],
+    media: [
+      { base: "command-finished", caption: "The bell on the Build tab: its command ended while another tab was in front." },
+      { base: "command-finished-setting", caption: "The setting on a profile's Advanced page. Open it to choose the seconds and how you are told." },
+    ],
+    notes: [
+      "Without shell integration nothing happens, because Mullion can't tell where a command ends.",
+      "Clicking the desktop notification goes to the pane.",
+    ],
+    upstream:
+      "Asked for in #6372 in 2020, still open. No pull request for it was found.",
+  },
+
   "link-labels": {
     problem:
       "Opening a link meant reaching for the mouse. Mark mode can step from one link to the next, but on a screen full of links that is a lot of steps to reach the one you want.",

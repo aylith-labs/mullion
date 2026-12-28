@@ -19,6 +19,20 @@ window.FEATURES = [
     desc: "A pane can keep as many lines as your memory holds, where the limit used to be 32,767. It takes Windows Terminal's own change early and adds to it: old links keep leading where they always did, images stay with their lines, and output full of links doesn't slow down as the history grows.",
   },
   {
+    id: "program-status", title: "See on the tab whether a program is working, done or waiting for you",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-27",
+    commits: ["bdd017530","ed8288068"], files: 53, ins: 1358, del: 5,
+    desc: "Programs such as Claude Code can say what they are doing, and Mullion shows it on their tab: a ring while they work, a question mark when they wait for you, a check mark when they are done, an exclamation mark after an error. The taskbar button and the notification area icon count the ones that are waiting.",
+  },
+  {
+    id: "command-finished", title: "Be told when a long command finishes",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-27",
+    commits: ["16beae0d2","ce8988d7d"], files: 35, ins: 647, del: 12,
+    desc: "Start a long build and do something else. When it ends, Mullion can put a bell on its tab, flash the taskbar button and show a desktop notification with the command, how long it took and whether it failed. Short commands stay quiet. Off until you turn it on (#6372).",
+  },
+  {
     id: "tab-session-card", title: "Hover a tab to see the agent session in it",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-27",
