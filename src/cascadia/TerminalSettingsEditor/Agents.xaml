@@ -127,7 +127,7 @@
             <local:SettingsExpander x:Name="SupportedAgents"
                                     x:Uid="Agents_Supported">
                 <local:SettingsExpander.ItemsHeader>
-                    <ItemsControl Padding="16,8,16,8"
+                    <ItemsControl Margin="16,8,16,8"
                                   IsTabStop="False"
                                   ItemsSource="{x:Bind ViewModel.Agents}">
                         <ItemsControl.ItemTemplate>

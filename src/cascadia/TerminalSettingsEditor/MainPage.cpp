@@ -1448,7 +1448,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         const auto enabled = SettingsCard::ImprintEnabled();
 
-        for (const auto& item : { SessionRestoreNavItem(), LinkTooltipNavItem(), IntegrationsNavItem() })
+        for (const auto& item : { SessionRestoreNavItem(), LinkTooltipNavItem(), IntegrationsNavItem(), AgentsNavItem() })
         {
             if (!item)
             {
