@@ -720,6 +720,87 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
         }
     }
 
+    case ControlPipe::Op::HoverCell:
+    {
+        const auto host = GetWindowById(request.pane->window);
+        const auto window = host ? host->GetWindow() : nullptr;
+        if (!window)
+        {
+            exchange.error = ControlPipe::Error::NoSuchPane;
+            return;
+        }
+
+        // Behind other windows is fine. In a window that is not on screen at all
+        // nothing is drawn and nothing has a place, so say that instead. A hover
+        // can still be ended there.
+        const auto handle = window->GetHandle();
+        if (!request.leave && (!IsWindowVisible(handle) || IsIconic(handle)))
+        {
+            exchange.error = ControlPipe::Error::NotVisible;
+            return;
+        }
+
+        const auto fail = [&](const winrt::TerminalApp::ControlPipeStatus status) {
+            switch (status)
+            {
+            case winrt::TerminalApp::ControlPipeStatus::Ok:
+                return false;
+            case winrt::TerminalApp::ControlPipeStatus::NeedleGone:
+                exchange.error = ControlPipe::Error::NeedleGone;
+                return true;
+            case winrt::TerminalApp::ControlPipeStatus::NoSuchCell:
+                exchange.error = ControlPipe::Error::NoSuchCell;
+                return true;
+            case winrt::TerminalApp::ControlPipeStatus::NotVisible:
+                exchange.error = ControlPipe::Error::NotVisible;
+                return true;
+            case winrt::TerminalApp::ControlPipeStatus::NoSuchPane:
+            default:
+                exchange.error = ControlPipe::Error::NoSuchPane;
+                return true;
+            }
+        };
+
+        const auto logic = host->Logic();
+        if (!exchange.readHover)
+        {
+            fail(request.leave ? logic.ControlPipeEndHover(request.pane->tab, request.pane->pane, winrt::hstring{ request.requireContains }) :
+                                 logic.ControlPipeHoverCell(request.pane->tab,
+                                                            request.pane->pane,
+                                                            request.row,
+                                                            request.column,
+                                                            winrt::hstring{ request.requireContains },
+                                                            winrt::hstring{ request.caller },
+                                                            winrt::hstring{ request.reason }));
+            return;
+        }
+
+        const auto result = logic.ControlPipeReadHover(request.pane->tab, request.pane->pane);
+        if (fail(result.Status))
+        {
+            return;
+        }
+        exchange.hover.kind = std::wstring{ result.Kind };
+        exchange.hover.link = std::wstring{ result.Link };
+        if (result.Bounds.Width > 0 && result.Bounds.Height > 0)
+        {
+            // From the island's own coordinates to the desktop's. The island and
+            // not the window: with a custom title bar it does not start at the
+            // top of the client area.
+            const auto scale = window->GetCurrentDpiScale();
+            POINT corners[]{
+                { std::lround(result.Bounds.X * scale), std::lround(result.Bounds.Y * scale) },
+                { std::lround((result.Bounds.X + result.Bounds.Width) * scale), std::lround((result.Bounds.Y + result.Bounds.Height) * scale) },
+            };
+            for (auto& corner : corners)
+            {
+                ClientToScreen(window->GetInteropHandle(), &corner);
+            }
+            exchange.hover.bounds = RECT{ corners[0].x, corners[0].y, corners[1].x, corners[1].y };
+        }
+        return;
+    }
+
     default:
         exchange.error = ControlPipe::Error::BadRequest;
         return;

@@ -505,20 +505,10 @@ try
 }
 CATCH_LOG()
 
-// Hand the request to the UI thread and turn what comes back into a response
-// line. Everything expensive - JSON, UTF-8, process names - stays out here.
-std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Outcome& outcome) const
+// Runs one exchange on the UI thread. False when it ended in an error, which is
+// then in `outcome`.
+bool ControlPipeServer::_askWindow(ControlPipeExchange& exchange, Outcome& outcome) const noexcept
 {
-    // Files, not panes: served right here, so a slow WSL share never holds up
-    // the UI thread.
-    if (request.op == ControlPipe::Op::Skill || request.op == ControlPipe::Op::InstallSkill)
-    {
-        return _agentSkill(request, outcome);
-    }
-
-    ControlPipeExchange exchange;
-    exchange.request = &request;
-
     // Deliberately SendMessage and not SendMessageTimeout. A timeout here would
     // be a lie in the one case that matters: the message stays queued after the
     // timeout expires, so we'd tell the client nothing was written while the UI
@@ -533,13 +523,29 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
         // An invalid window: we're shutting down. Nothing was done.
         LOG_WIN32(error);
         outcome.error = ControlPipe::Error::NoSuchPane;
-        return ControlPipe::ErrorResponse(*outcome.error);
+        return false;
+    }
+    outcome.error = exchange.error;
+    return !exchange.error;
+}
+
+// Hand the request to the UI thread and turn what comes back into a response
+// line. Everything expensive - JSON, UTF-8, process names - stays out here.
+std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Outcome& outcome) const
+{
+    // Files, not panes: served right here, so a slow WSL share never holds up
+    // the UI thread.
+    if (request.op == ControlPipe::Op::Skill || request.op == ControlPipe::Op::InstallSkill)
+    {
+        return _agentSkill(request, outcome);
     }
 
-    if (exchange.error)
+    ControlPipeExchange exchange;
+    exchange.request = &request;
+
+    if (!_askWindow(exchange, outcome))
     {
-        outcome.error = exchange.error;
-        return ControlPipe::ErrorResponse(*exchange.error);
+        return ControlPipe::ErrorResponse(*outcome.error);
     }
 
     switch (request.op)
@@ -600,6 +606,22 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
             outcome.note.append(opened.begin(), opened.end());
         }
         return ControlPipe::RunActionResponse(exchange.focused, exchange.handled, exchange.opened, exchange.openedSession);
+    }
+
+    case ControlPipe::Op::HoverCell:
+    {
+        // The wait is out here, so the card's own delay, its request and its
+        // drawing go on in the window meanwhile. Cut short when the pipe is
+        // being taken down; what is shown by then is still a true answer.
+        _stop.wait(request.dwellMs);
+
+        exchange.readHover = true;
+        if (!_askWindow(exchange, outcome))
+        {
+            return ControlPipe::ErrorResponse(*outcome.error);
+        }
+        outcome.note = exchange.hover.kind;
+        return ControlPipe::HoverCellResponse(*request.pane, exchange.hover);
     }
 
     case ControlPipe::Op::SendInput:
