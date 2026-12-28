@@ -492,6 +492,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetRetroTerminalEffect(_settings.RetroTerminalEffect());
             _renderEngine->SetPixelShaderPath(_settings.PixelShaderPath());
             _renderEngine->SetPixelShaderImagePath(_settings.PixelShaderImagePath());
+            _applyShadersUnderLock(_loadShaders(_settings), _settings);
             _renderEngine->SetGraphicsAPI(parseGraphicsAPI(_settings.GraphicsAPI()));
             _renderEngine->SetDisablePartialInvalidation(_settings.DisablePartialInvalidation());
             _renderEngine->SetSoftwareRendering(_settings.SoftwareRendering());
@@ -870,19 +871,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::ToggleShaderEffects()
     {
         const auto path = _settings.PixelShaderPath();
+        auto shaders = _loadShaders(_settings);
         const auto lock = _terminal->LockForWriting();
         // Originally, this action could be used to enable the retro effects
         // even when they're set to `false` in the settings. If the user didn't
         // specify a custom pixel shader, manually enable the legacy retro
         // effect first. This will ensure that a toggle off->on will still work,
         // even if they currently have retro effect off.
-        if (path.empty())
+        if (path.empty() && shaders.empty())
         {
             _renderEngine->SetRetroTerminalEffect(!_renderEngine->GetRetroTerminalEffect());
         }
         else
         {
-            _renderEngine->SetPixelShaderPath(_renderEngine->GetPixelShaderPath().empty() ? std::wstring_view{ path } : std::wstring_view{});
+            const auto on = !_renderEngine->GetPixelShaderPath().empty() || _renderEngine->HasCustomShaders();
+            _renderEngine->SetPixelShaderPath(on ? std::wstring_view{} : std::wstring_view{ path });
+            _renderEngine->SetCustomShaders(on ? decltype(shaders){} : std::move(shaders));
         }
         // Always redraw after toggling effects. This way even if the control
         // does not have focus it will update immediately.
@@ -1233,8 +1237,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - INVARIANT: This method can only be called if the caller DOES NOT HAVE writing lock on the terminal.
     void ControlCore::ApplyAppearance(const bool focused)
     {
-        const auto lock = _terminal->LockForWriting();
         const IControlAppearance newAppearance{ focused ? _settings : _unfocusedAppearance };
+        auto shaders = _loadShaders(newAppearance);
+        const auto lock = _terminal->LockForWriting();
         // Update the terminal core with its new Core settings
         _terminal->UpdateAppearance(newAppearance);
         if ((focused || !_hasUnfocusedAppearance) && _focusedColorSchemeOverride)
@@ -1249,6 +1254,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetRetroTerminalEffect(newAppearance.RetroTerminalEffect());
             _renderEngine->SetPixelShaderPath(newAppearance.PixelShaderPath());
             _renderEngine->SetPixelShaderImagePath(newAppearance.PixelShaderImagePath());
+            _applyShadersUnderLock(std::move(shaders), newAppearance);
 
             // Incase EnableUnfocusedAcrylic is disabled and Focused Acrylic is set to true,
             // the terminal should ignore the unfocused opacity from settings.
@@ -3074,6 +3080,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto lock = _terminal->LockForWriting();
             _renderer->AllowCursorVisibility(Render::InhibitionSource::Host, focused || _forceCursorVisible);
             out = _terminal->FocusChanged(focused);
+            if (_renderEngine)
+            {
+                _renderEngine->SetFocused(focused);
+                _renderer->NotifyPaintFrame();
+            }
         }
         if (out && !out->empty())
         {

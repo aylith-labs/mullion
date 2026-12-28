@@ -3,6 +3,14 @@
 
 namespace Microsoft.Terminal.Control
 {
+    // When a shader that looks at the time is drawn anew for every frame.
+    enum ShaderAnimation
+    {
+        Always,
+        Focused,
+        Never,
+    };
+
     enum GradientMotion
     {
         None,
@@ -29,6 +37,9 @@ namespace Microsoft.Terminal.Control
         Boolean RetroTerminalEffect { get; };
         String PixelShaderPath { get; };
         String PixelShaderImagePath { get; };
+        // Paths of files. They come after PixelShaderPath.
+        Windows.Foundation.Collections.IVector<String> Shaders { get; };
+        Microsoft.Terminal.Control.ShaderAnimation ShaderAnimation { get; };
 
         // NOTE! When adding something here, make sure to update ControlProperties.h too!
     };

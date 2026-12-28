@@ -358,6 +358,18 @@ namespace winrt::Microsoft::Terminal::Settings
             _PixelShaderImagePath = pixelShaderImage.Resolved();
         }
 
+        std::vector<winrt::hstring> shaders;
+        if (const auto resources = appearance.Shaders())
+        {
+            for (const auto& shader : resources)
+            {
+                // One that isn't there is kept, so that somebody says so.
+                shaders.emplace_back(shader.Ok() ? shader.Resolved() : shader.Path());
+            }
+        }
+        _Shaders = winrt::single_threaded_vector(std::move(shaders));
+        _ShaderAnimation = appearance.ShaderAnimation();
+
         _BackgroundImageOpacity = appearance.BackgroundImageOpacity();
         _BackgroundImageStretchMode = appearance.BackgroundImageStretchMode();
         _BackgroundGradient = appearance.BackgroundGradient();

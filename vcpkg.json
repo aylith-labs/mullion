@@ -12,7 +12,9 @@
         "jsoncpp",
         "cli11",
         "cmark",
-        "yaml-cpp"
+        "yaml-cpp",
+        "glslang",
+        "spirv-cross"
       ]
     }
   },

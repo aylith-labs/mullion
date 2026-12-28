@@ -139,6 +139,7 @@ try
     };
     _p.invalidatedRows = _api.invalidatedRows;
     _p.cursorRect = {};
+    _p.focused = _api.focused;
     _p.scrollOffsetX = _api.viewportOffset.x;
     _p.scrollDeltaY = _api.scrollOffset;
 
@@ -299,6 +300,11 @@ CATCH_RETURN()
 
 [[nodiscard]] HRESULT AtlasEngine::PrepareRenderInfo(RenderFrameInfo info) noexcept
 {
+    if (HasCustomShaders())
+    {
+        std::copy_n(info.colorTable.begin(), std::min(info.colorTable.size(), _p.shaderPalette.size()), _p.shaderPalette.begin());
+    }
+
     // remove the highlighted regions that falls outside of the dirty region
     {
         // get the buffer origin relative to the viewport, and use it to calculate

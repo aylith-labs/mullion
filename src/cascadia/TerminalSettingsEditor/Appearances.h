@@ -19,6 +19,7 @@ Author(s):
 #include "Font.g.h"
 #include "FontKeyValuePair.g.h"
 #include "GradientColor.g.h"
+#include "ShaderEntry.g.h"
 #include "Appearances.g.h"
 #include "AppearanceViewModel.g.h"
 #include "Utils.h"
@@ -35,6 +36,17 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         WINRT_PROPERTY(hstring, Name);
         WINRT_PROPERTY(hstring, LocalizedName);
+    };
+
+    struct ShaderEntry : ShaderEntryT<ShaderEntry>
+    {
+        ShaderEntry(const Model::IMediaResource& resource);
+
+        winrt::Windows::UI::Text::TextDecorations Decorations() const noexcept;
+
+        WINRT_PROPERTY(winrt::hstring, Name);
+        WINRT_PROPERTY(winrt::hstring, Details);
+        WINRT_PROPERTY(bool, Found, false);
     };
 
     struct GradientColor : GradientColorT<GradientColor>
@@ -135,6 +147,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void FontRangesText(const winrt::hstring& text);
         winrt::hstring FontRangesError() const;
 
+        // shaders
+        Windows::Foundation::Collections::IObservableVector<Editor::ShaderEntry> ShaderList();
+        bool HasShaderList() const;
+        void AddShader(const winrt::hstring& path);
+        void DeleteShader(const Editor::ShaderEntry& entry);
+        void MoveShaderUp(const Editor::ShaderEntry& entry);
+
         // background gradient
         Windows::Foundation::Collections::IObservableVector<Editor::GradientColor> GradientColors();
         bool HasGradientColors() const;
@@ -231,6 +250,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     PROJECTED(_appearance, BackgroundImageOpacity)                         \
     PROJECTED(_appearance, BackgroundImageStretchMode)                     \
     PROJECTED(_appearance, BackgroundImageAlignment)                       \
+    PROJECTED(_appearance, Shaders)                                        \
+    PROJECTED(_appearance, ShaderAnimation)                                \
     PROJECTED(_appearance, BackgroundGradient)                             \
     PROJECTED(_appearance, BackgroundGradientMotion)                       \
     PROJECTED(_appearance, IntenseTextStyle)                               \
@@ -264,6 +285,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         double _parseCellSizeValue(const hstring& val) const;
         Editor::ColorSchemeViewModel _schemeWithName(const winrt::hstring& schemeName) const;
 
+        void _loadShaderList();
+        std::vector<Model::IMediaResource> _shaders() const;
+
+        Windows::Foundation::Collections::IObservableVector<Editor::ShaderEntry> _shaderList{ nullptr };
         void _loadGradientColors();
         std::vector<winrt::hstring> _gradientLines() const;
 
@@ -298,6 +323,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void FontFaceBox_TextChanged(const winrt::Windows::UI::Xaml::Controls::AutoSuggestBox&, const winrt::Windows::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs&);
         void DeleteFontKeyValuePair_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         safe_void_coroutine BackgroundImage_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        safe_void_coroutine AddShader_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void DeleteShader_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void MoveShaderUp_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void AddGradientColor_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void DeleteGradientColor_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void GradientPreset_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
@@ -359,6 +387,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         DEPENDENCY_PROPERTY(Editor::AppearanceViewModel, Appearance);
         WINRT_PROPERTY(Editor::ProfileViewModel, SourceProfile, nullptr);
         GETSET_BINDABLE_ENUM_SETTING(BackgroundImageStretchMode, Windows::UI::Xaml::Media::Stretch, Appearance().BackgroundImageStretchMode);
+        GETSET_BINDABLE_ENUM_SETTING(ShaderAnimation, Microsoft::Terminal::Control::ShaderAnimation, Appearance().ShaderAnimation);
         GETSET_BINDABLE_ENUM_SETTING(GradientMotion, Microsoft::Terminal::Control::GradientMotion, Appearance().BackgroundGradientMotion);
 
         GETSET_BINDABLE_ENUM_SETTING(IntenseTextStyle, Microsoft::Terminal::Settings::Model::IntenseStyle, Appearance().IntenseTextStyle);

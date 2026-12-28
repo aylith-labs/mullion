@@ -2134,6 +2134,62 @@
     <value>Orbit</value>
     <comment>An option: a gradient turns as a whole.</comment>
   </data>
+  <data name="Profile_Shaders.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Shaders</value>
+    <comment>Name for a group of settings about shaders, which are small programs that change how the terminal is drawn.</comment>
+  </data>
+  <data name="Profile_Shaders.Header" xml:space="preserve">
+    <value>Shaders</value>
+    <comment>Header for a group of settings about shaders, which are small programs that change how the terminal is drawn.</comment>
+  </data>
+  <data name="Profile_Shaders.Description" xml:space="preserve">
+    <value>Effects from files in GLSL or HLSL, one after the other.</value>
+    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages. {Locked="GLSL","HLSL"}</comment>
+  </data>
+  <data name="Profile_ShaderAdd.Content" xml:space="preserve">
+    <value>Add a shader</value>
+    <comment>A button that opens a file picker.</comment>
+  </data>
+  <data name="Profile_ShaderUp.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Move up</value>
+    <comment>Name of a button that moves an entry of a list up by one.</comment>
+  </data>
+  <data name="Profile_ShaderUp.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Move up</value>
+    <comment>Tooltip of a button that moves an entry of a list up by one.</comment>
+  </data>
+  <data name="Profile_ShaderDelete.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove this shader</value>
+    <comment>Name of a button that removes a shader from a list.</comment>
+  </data>
+  <data name="Profile_ShaderDelete.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove this shader</value>
+    <comment>Tooltip of a button that removes a shader from a list.</comment>
+  </data>
+  <data name="Profile_ShaderNotFound" xml:space="preserve">
+    <value>Not found: {0}</value>
+    <comment>Shown for a file that is not there. {0} is replaced by its path.</comment>
+  </data>
+  <data name="Profile_ShaderAnimation.Header" xml:space="preserve">
+    <value>Motion</value>
+    <comment>Header for a list: when shaders move.</comment>
+  </data>
+  <data name="Profile_ShaderAnimation.Description" xml:space="preserve">
+    <value>A shader that moves keeps the graphics card busy.</value>
+    <comment>A description for a list: when shaders move.</comment>
+  </data>
+  <data name="Profile_ShaderAnimationAlways.Content" xml:space="preserve">
+    <value>Always</value>
+    <comment>An option: shaders always move.</comment>
+  </data>
+  <data name="Profile_ShaderAnimationFocused.Content" xml:space="preserve">
+    <value>In the focused pane</value>
+    <comment>An option: shaders only move in the pane that has the focus.</comment>
+  </data>
+  <data name="Profile_ShaderAnimationNever.Content" xml:space="preserve">
+    <value>Never</value>
+    <comment>An option: shaders never move.</comment>
+  </data>
   <data name="Profile_BackgroundImageOpacity.Header" xml:space="preserve">
     <value>Background image opacity</value>
     <comment>Header for a control to choose the opacity of the image presented on the background of the app.</comment>
@@ -5207,6 +5263,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicRegularExpressions.Description" xml:space="preserve">
     <value>The syntax the profile matcher and link tooltip rules accept, which parts of a value have to match, and named captures.</value>
     <comment>Additional text presented near "Documentation_TopicRegularExpressions.Header".</comment>
+  </data>
+  <data name="Documentation_TopicShaders.Header" xml:space="preserve">
+    <value>Shaders</value>
+    <comment>Header for a documentation topic about shaders.</comment>
+  </data>
+  <data name="Documentation_TopicShaders.Description" xml:space="preserve">
+    <value>Effects such as a cursor trail, from files made for Ghostty, Shadertoy or Windows Terminal, and how to write one.</value>
+    <comment>Additional text presented near "Documentation_TopicShaders.Header". {Locked="Ghostty","Shadertoy","Windows Terminal"}</comment>
   </data>
   <data name="Documentation_TopicGradients.Header" xml:space="preserve">
     <value>Gradient backgrounds</value>

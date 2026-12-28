@@ -263,6 +263,23 @@
           "maxItems": 12,
           "type": "array"
         },
+        "shaders": {
+          "description": "Files with shaders when unfocused, in HLSL, or in GLSL as Ghostty and Shadertoy have them. Each gets what the one before it has drawn.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shaderAnimation": {
+          "default": "focused",
+          "description": "When shaders that look at the time are drawn anew for every frame when unfocused.",
+          "enum": [
+            "always",
+            "focused",
+            "never"
+          ],
+          "type": "string"
+        },
         "backgroundGradientMotion": {
           "default": "none",
           "description": "How the background gradient moves when unfocused.",
@@ -3844,6 +3861,23 @@
           },
           "maxItems": 12,
           "type": "array"
+        },
+        "shaders": {
+          "description": "Files with shaders, in HLSL, or in GLSL as Ghostty and Shadertoy have them. Each gets what the one before it has drawn.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shaderAnimation": {
+          "default": "focused",
+          "description": "When shaders that look at the time are drawn anew for every frame.",
+          "enum": [
+            "always",
+            "focused",
+            "never"
+          ],
+          "type": "string"
         },
         "backgroundGradientMotion": {
           "default": "none",

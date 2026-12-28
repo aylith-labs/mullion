@@ -9,6 +9,8 @@ Windows Terminal allows user to provide a pixel shader which will be applied to 
 ```
 > **Note**: if you specify a shader with `experimental.pixelShaderPath`, the Terminal will use that instead of the `experimental.retroTerminalEffect`.
 
+Mullion can also use several shaders one after the other, and shaders in GLSL. `CursorTrail.glsl` in this directory is one of them. See [the documentation](https://mullion.aylith.com/docs/?t=shaders).
+
 To get started using pixel shaders in the Terminal, start with the following sample shader. This is `Invert.hlsl` in this directory:
 
 ```hlsl

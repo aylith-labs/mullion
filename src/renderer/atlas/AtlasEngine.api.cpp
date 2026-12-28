@@ -337,6 +337,11 @@ CATCH_RETURN()
     return _api.s->misc->customPixelShaderPath;
 }
 
+[[nodiscard]] bool AtlasEngine::HasCustomShaders() const noexcept
+{
+    return !_api.s->misc->customShaders.empty();
+}
+
 [[nodiscard]] bool AtlasEngine::GetRetroTerminalEffect() const noexcept
 {
     return _api.s->misc->useRetroTerminalEffect;
@@ -414,6 +419,38 @@ try
     }
 }
 CATCH_LOG()
+
+void AtlasEngine::SetCustomShaders(std::vector<CustomShader> value) noexcept
+try
+{
+    if (_api.s->misc->customShaders != value)
+    {
+        _api.s.write()->misc.write()->customShaders = std::move(value);
+        _resolveTransparencySettings();
+    }
+}
+CATCH_LOG()
+
+void AtlasEngine::SetShaderAnimation(const ShaderAnimation value) noexcept
+{
+    if (_api.s->misc->shaderAnimation != value)
+    {
+        _api.s.write()->misc.write()->shaderAnimation = value;
+    }
+}
+
+void AtlasEngine::SetFocused(const bool focused) noexcept
+{
+    if (_api.focused != focused)
+    {
+        _api.focused = focused;
+        // Shaders can tell, and some only move now.
+        if (HasCustomShaders() || !_api.s->misc->customPixelShaderPath.empty())
+        {
+            _api.invalidatedRows = invalidatedRowsAll;
+        }
+    }
+}
 
 void AtlasEngine::SetRetroTerminalEffect(bool enable) noexcept
 {
@@ -511,7 +548,7 @@ void AtlasEngine::_resolveTransparencySettings() noexcept
 {
     // An opaque background allows us to use true "independent" flips. See AtlasEngine::_createSwapChain().
     // We can't enable them if custom shaders are specified, because it's unknown, whether they support opaque inputs.
-    const bool useAlpha = _api.enableTransparentBackground || !_api.s->misc->customPixelShaderPath.empty();
+    const bool useAlpha = _api.enableTransparentBackground || !_api.s->misc->customPixelShaderPath.empty() || HasCustomShaders();
     // If the user asks for ClearType, but also for a transparent background
     // (which our ClearType shader doesn't simultaneously support)
     // then we need to sneakily force the renderer to grayscale AA.

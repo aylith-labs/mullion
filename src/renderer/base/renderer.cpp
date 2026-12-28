@@ -1979,6 +1979,7 @@ void Renderer::_PaintCursor(_In_ IRenderEngine* const pEngine)
     info.searchHighlightFocused = _pData->GetSearchHighlightFocused();
     info.selectionSpans = _pData->GetSelectionSpans();
     info.selectionBackground = _renderSettings.GetColorTableEntry(TextColor::SELECTION_BACKGROUND);
+    info.colorTable = _renderSettings.GetColorTable();
     return pEngine->PrepareRenderInfo(std::move(info));
 }
 

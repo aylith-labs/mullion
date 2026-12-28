@@ -80,6 +80,17 @@
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="TopicShaders"
+                                x:Uid="Documentation_TopicShaders"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="shaders">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7F4;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="TopicGradients"
                                 x:Uid="Documentation_TopicGradients"
                                 Click="TopicCard_Click"

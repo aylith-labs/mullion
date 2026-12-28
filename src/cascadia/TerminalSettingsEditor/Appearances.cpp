@@ -237,6 +237,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 _NotifyChanges(L"FontRangesText", L"FontRangesError");
             }
+            else if (viewModelProperty == L"Shaders")
+            {
+                _loadShaderList();
+                _NotifyChanges(L"HasShaderList");
+            }
             else if (viewModelProperty == L"BackgroundGradient")
             {
                 _loadGradientColors();
@@ -795,6 +800,96 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return {};
     }
 
+    ShaderEntry::ShaderEntry(const Model::IMediaResource& resource) :
+        _Found{ resource.Ok() }
+    {
+        const auto location = _Found ? resource.Resolved() : resource.Path();
+        const std::filesystem::path path{ std::wstring_view{ location } };
+        _Name = winrt::hstring{ path.filename().native() };
+        _Details = _Found ? winrt::hstring{ path.parent_path().native() } : winrt::hstring{ RS_fmt(L"Profile_ShaderNotFound", path.native()) };
+    }
+
+    winrt::Windows::UI::Text::TextDecorations ShaderEntry::Decorations() const noexcept
+    {
+        return _Found ? winrt::Windows::UI::Text::TextDecorations::None : winrt::Windows::UI::Text::TextDecorations::Strikethrough;
+    }
+
+    std::vector<Model::IMediaResource> AppearanceViewModel::_shaders() const
+    {
+        std::vector<Model::IMediaResource> shaders;
+        if (const auto setting = Shaders())
+        {
+            for (const auto& shader : setting)
+            {
+                shaders.push_back(shader);
+            }
+        }
+        return shaders;
+    }
+
+    void AppearanceViewModel::_loadShaderList()
+    {
+        if (!_shaderList)
+        {
+            _shaderList = winrt::single_threaded_observable_vector<Editor::ShaderEntry>();
+        }
+
+        std::vector<Editor::ShaderEntry> entries;
+        for (const auto& shader : _shaders())
+        {
+            entries.emplace_back(winrt::make<ShaderEntry>(shader));
+        }
+        _shaderList.ReplaceAll(entries);
+    }
+
+    IObservableVector<Editor::ShaderEntry> AppearanceViewModel::ShaderList()
+    {
+        if (!_shaderList)
+        {
+            _loadShaderList();
+        }
+        return _shaderList;
+    }
+
+    bool AppearanceViewModel::HasShaderList() const
+    {
+        const auto shaders = Shaders();
+        return shaders && shaders.Size() != 0;
+    }
+
+    // The three below always set a list of their own, because the one they start
+    // from may be what this profile inherits.
+    void AppearanceViewModel::AddShader(const winrt::hstring& path)
+    {
+        auto shaders = _shaders();
+        const auto resource = MediaResourceHelper::FromString(path);
+        resource.Resolve(path); // It comes from the file picker, and so it is there.
+        shaders.push_back(resource);
+        Shaders(winrt::single_threaded_vector(std::move(shaders)));
+    }
+
+    void AppearanceViewModel::DeleteShader(const Editor::ShaderEntry& entry)
+    {
+        uint32_t index;
+        auto shaders = _shaders();
+        if (ShaderList().IndexOf(entry, index) && index < shaders.size())
+        {
+            shaders.erase(shaders.begin() + index);
+            Shaders(winrt::single_threaded_vector(std::move(shaders)));
+        }
+    }
+
+    void AppearanceViewModel::MoveShaderUp(const Editor::ShaderEntry& entry)
+    {
+        uint32_t index;
+        auto shaders = _shaders();
+        if (ShaderList().IndexOf(entry, index) && index > 0 && index < shaders.size())
+        {
+            std::swap(shaders[index - 1], shaders[index]);
+            Shaders(winrt::single_threaded_vector(std::move(shaders)));
+        }
+    }
+
     GradientColor::GradientColor(winrt::weak_ref<AppearanceViewModel> vm, const ::Gradient::Point& point) :
         _vm{ std::move(vm) },
         _point{ point }
@@ -1328,7 +1423,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // forces you to revisit those places before bumping it.
 #define APPEARANCE_COUNT(target, name) +1
 #define APPEARANCE_COUNT_CUSTOM(name) +1
-    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 33,
+    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 35,
                   "The set of inheritable appearance settings changed. Update this count, then make "
                   "sure the new/removed setting is also reflected in Appearances.idl and in the XAML "
                   "reset buttons.");
@@ -1489,6 +1584,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         INITIALIZE_BINDABLE_ENUM_SETTING_REVERSE_ORDER(BackgroundImageStretchMode, BackgroundImageStretchMode, winrt::Windows::UI::Xaml::Media::Stretch, L"Profile_BackgroundImageStretchMode", L"Content");
 
         // manually add Custom FontWeight option. Don't add it to the Map
+        INITIALIZE_BINDABLE_ENUM_SETTING(ShaderAnimation, ShaderAnimation, winrt::Microsoft::Terminal::Control::ShaderAnimation, L"Profile_ShaderAnimation", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(GradientMotion, GradientMotion, winrt::Microsoft::Terminal::Control::GradientMotion, L"Profile_BackgroundGradientMotion", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(FontWeight, FontWeight, uint16_t, L"Profile_FontWeight", L"Content");
         _CustomFontWeight = winrt::make<EnumEntry>(RS_(L"Profile_FontWeightCustom/Content"), winrt::box_value<uint16_t>(0u));
@@ -1846,6 +1942,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 {
                     PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentBackgroundImageStretchMode" });
                 }
+                else if (settingName == L"ShaderAnimation")
+                {
+                    PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentShaderAnimation" });
+                }
                 else if (settingName == L"BackgroundGradientMotion")
                 {
                     PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentGradientMotion" });
@@ -1934,6 +2034,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"UseSeparateLightColorScheme" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentBackgroundImageStretchMode" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentGradientMotion" });
+            PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentShaderAnimation" });
             _UpdateBIAlignmentControl(static_cast<int32_t>(appearance.BackgroundImageAlignment()));
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentFontWeight" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"IsCustomFontWeight" });
@@ -1996,6 +2097,42 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto tag = element.Tag();
         const auto kv = tag.as<Editor::FontKeyValuePair>();
         winrt::get_self<AppearanceViewModel>(Appearance())->DeleteFontKeyValuePair(kv);
+    }
+
+    safe_void_coroutine Appearances::AddShader_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)
+    {
+        static constexpr COMDLG_FILTERSPEC fileTypes[] = {
+            { L"Shaders (*.glsl;*.hlsl)", L"*.glsl;*.hlsl" },
+            { L"All Files (*.*)", L"*.*" }
+        };
+
+        const auto lifetime = get_strong();
+        const auto windowRoot = WindowRoot();
+        if (!windowRoot)
+        {
+            co_return;
+        }
+        const auto parentHwnd{ reinterpret_cast<HWND>(windowRoot.GetHostingWindow()) };
+        const auto file = co_await OpenFilePicker(parentHwnd, [](auto&& dialog) {
+            THROW_IF_FAILED(dialog->SetFileTypes(ARRAYSIZE(fileTypes), fileTypes));
+            THROW_IF_FAILED(dialog->SetFileTypeIndex(1)); // the array is 1-indexed
+        });
+        if (!file.empty())
+        {
+            winrt::get_self<AppearanceViewModel>(Appearance())->AddShader(file);
+        }
+    }
+
+    void Appearances::DeleteShader_Click(const IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        const auto entry = sender.as<FrameworkElement>().Tag().as<Editor::ShaderEntry>();
+        winrt::get_self<AppearanceViewModel>(Appearance())->DeleteShader(entry);
+    }
+
+    void Appearances::MoveShaderUp_Click(const IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        const auto entry = sender.as<FrameworkElement>().Tag().as<Editor::ShaderEntry>();
+        winrt::get_self<AppearanceViewModel>(Appearance())->MoveShaderUp(entry);
     }
 
     void Appearances::AddGradientColor_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)

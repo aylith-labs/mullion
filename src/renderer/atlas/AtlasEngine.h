@@ -61,6 +61,7 @@ namespace Microsoft::Console::Render::Atlas
 
         // getter
         [[nodiscard]] std::wstring_view GetPixelShaderPath() noexcept;
+        [[nodiscard]] bool HasCustomShaders() const noexcept;
         [[nodiscard]] bool GetRetroTerminalEffect() const noexcept;
         [[nodiscard]] Types::Viewport GetViewportInCharacters(const Types::Viewport& viewInPixels) const noexcept;
         [[nodiscard]] Types::Viewport GetViewportInPixels(const Types::Viewport& viewInCharacters) const noexcept;
@@ -71,6 +72,9 @@ namespace Microsoft::Console::Render::Atlas
         [[nodiscard]] HRESULT SetHwnd(HWND hwnd) noexcept;
         void SetPixelShaderPath(std::wstring_view value) noexcept;
         void SetPixelShaderImagePath(std::wstring_view value) noexcept;
+        void SetCustomShaders(std::vector<CustomShader> value) noexcept;
+        void SetShaderAnimation(ShaderAnimation value) noexcept;
+        void SetFocused(bool focused) noexcept;
         void SetRetroTerminalEffect(bool enable) noexcept;
         void SetSoftwareRendering(bool enable) noexcept;
         void SetDisablePartialInvalidation(bool enable) noexcept;
@@ -171,6 +175,8 @@ namespace Microsoft::Console::Render::Atlas
             u16x2 lastPaintBufferLineCoord{};
             // UpdateHyperlinkHoveredId()
             u16 hyperlinkHoveredId = 0;
+            // SetFocused()
+            bool focused = false;
 
             // These tracks the highlighted regions on the screen that are yet to be painted.
             std::span<const til::point_span> searchHighlights;

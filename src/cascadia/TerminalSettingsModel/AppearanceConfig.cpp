@@ -168,6 +168,14 @@ void AppearanceConfig::ResolveMediaResources(const Model::MediaResourceResolver&
         const auto [sourceBasePath, sourceOrigin]{ source->_getSourceProfileBasePathAndOrigin() };
         ResolveMediaResource(sourceOrigin, sourceBasePath, *resource, resolver);
     }
+    if (const auto [source, shaders]{ _getShadersOverrideSourceAndValueImpl() }; source && shaders && *shaders)
+    {
+        const auto [sourceBasePath, sourceOrigin]{ source->_getSourceProfileBasePathAndOrigin() };
+        for (const auto& shader : *shaders)
+        {
+            ResolveMediaResource(sourceOrigin, sourceBasePath, shader, resolver);
+        }
+    }
 }
 
 void AppearanceConfig::_logSettingSet(const std::string_view& setting)

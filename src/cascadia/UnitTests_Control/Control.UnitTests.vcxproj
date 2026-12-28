@@ -34,6 +34,7 @@
     <ClCompile Include="ReadAloudTests.cpp" />
     <ClCompile Include="SecretsTests.cpp" />
     <ClCompile Include="GradientTests.cpp" />
+    <ClCompile Include="GlslShaderTests.cpp" />
     <!-- Shared with the standalone preflight; its conditional includes cannot use /Yu. -->
     <ClCompile Include="FilePreviewTests.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

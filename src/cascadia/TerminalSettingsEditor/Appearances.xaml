@@ -66,6 +66,46 @@
                 </Grid>
             </DataTemplate>
 
+            <DataTemplate x:Key="ShaderTemplate"
+                          x:DataType="local:ShaderEntry">
+                <Grid Padding="0,2"
+                      AutomationProperties.Name="{x:Bind Name}"
+                      ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Name}"
+                                   TextDecorations="{x:Bind Decorations}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Foreground="{ThemeResource SubgroupHeaderBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Text="{x:Bind Details}"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <Button x:Uid="Profile_ShaderUp"
+                            Grid.Column="1"
+                            Click="MoveShaderUp_Click"
+                            Style="{StaticResource BrowseButtonStyle}"
+                            Tag="{x:Bind (local:ShaderEntry)}">
+                        <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                  Glyph="&#xE74A;" />
+                    </Button>
+                    <Button x:Uid="Profile_ShaderDelete"
+                            Grid.Column="2"
+                            Click="DeleteShader_Click"
+                            Style="{StaticResource DeleteButtonStyle}"
+                            Tag="{x:Bind (local:ShaderEntry)}">
+                        <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                  Glyph="&#xE74D;" />
+                    </Button>
+                </Grid>
+            </DataTemplate>
+
             <DataTemplate x:Key="GradientColorTemplate"
                           x:DataType="local:GradientColor">
                 <Grid ColumnSpacing="12">
@@ -1209,6 +1249,45 @@
                                       SelectedItem="{x:Bind CurrentGradientMotion, Mode=TwoWay}"
                                       Style="{StaticResource ComboBoxSettingStyle}" />
                             <local:SettingResetButton SettingName="BackgroundGradientMotion"
+                                                      Target="{x:Bind Appearance}" />
+                        </StackPanel>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+        </StackPanel>
+
+        <!--  Shaders  -->
+        <StackPanel Style="{StaticResource SettingsStackStyle}">
+            <local:SettingsExpander x:Name="Shaders"
+                                    x:Uid="Profile_Shaders"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True">
+                <local:SettingsExpander.Content>
+                    <local:SettingResetButton SettingName="Shaders"
+                                              Target="{x:Bind Appearance}" />
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.ItemsHeader>
+                    <ContentPresenter Padding="16,12,16,16">
+                        <StackPanel Spacing="8">
+                            <ItemsControl IsTabStop="False"
+                                          ItemTemplate="{StaticResource ShaderTemplate}"
+                                          ItemsSource="{x:Bind Appearance.ShaderList, Mode=OneWay}" />
+                            <Button x:Uid="Profile_ShaderAdd"
+                                    Click="AddShader_Click" />
+                        </StackPanel>
+                    </ContentPresenter>
+                </local:SettingsExpander.ItemsHeader>
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="ShaderAnimation"
+                                        x:Uid="Profile_ShaderAnimation"
+                                        IsEnabled="{x:Bind Appearance.HasShaderList, Mode=OneWay}">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <ComboBox AutomationProperties.AccessibilityView="Content"
+                                      ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                      ItemsSource="{x:Bind ShaderAnimationList, Mode=OneWay}"
+                                      SelectedItem="{x:Bind CurrentShaderAnimation, Mode=TwoWay}"
+                                      Style="{StaticResource ComboBoxSettingStyle}" />
+                            <local:SettingResetButton SettingName="ShaderAnimation"
                                                       Target="{x:Bind Appearance}" />
                         </StackPanel>
                     </local:SettingsCard>

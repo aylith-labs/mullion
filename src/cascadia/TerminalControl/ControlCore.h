@@ -28,6 +28,7 @@
 namespace Microsoft::Console::Render::Atlas
 {
     class AtlasEngine;
+    struct CustomShader;
 }
 
 namespace Microsoft::Console::Render
@@ -421,6 +422,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
 #pragma region RendererCallbacks
         void _rendererWarning(const HRESULT hr, wil::zwstring_view parameter);
+        // What has been said about shaders already.
+        std::set<std::wstring> _shaderErrors;
+        std::vector<::Microsoft::Console::Render::Atlas::CustomShader> _loadShaders(const IControlAppearance& appearance);
+        void _applyShadersUnderLock(std::vector<::Microsoft::Console::Render::Atlas::CustomShader> shaders, const IControlAppearance& appearance);
         safe_void_coroutine _renderEngineSwapChainChanged(const HANDLE handle);
         void _rendererBackgroundColorChanged();
         void _rendererTabColorChanged();

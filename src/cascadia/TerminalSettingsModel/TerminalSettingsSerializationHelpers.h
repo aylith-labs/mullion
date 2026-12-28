@@ -71,6 +71,15 @@ JSON_ENUM_MAPPER(::winrt::Windows::UI::Xaml::Media::Stretch)
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::ShaderAnimation)
+{
+    static constexpr std::array<pair_type, 3> mappings = {
+        pair_type{ "always", ValueType::Always },
+        pair_type{ "focused", ValueType::Focused },
+        pair_type{ "never", ValueType::Never }
+    };
+};
+
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::GradientMotion)
 {
     static constexpr std::array<pair_type, 4> mappings = {

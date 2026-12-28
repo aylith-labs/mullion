@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <til/generational.h>
 
 #include "../../renderer/inc/IRenderEngine.hpp"
@@ -414,6 +416,69 @@ namespace Microsoft::Console::Render::Atlas
         u16 heightPercentage = 20;
     };
 
+    // A shader that comes after customPixelShaderPath.
+    struct CustomShader
+    {
+        std::wstring path;
+        // What to compile. If it is empty, it is the file at the path.
+        std::string hlsl;
+
+        bool operator==(const CustomShader&) const = default;
+    };
+
+    enum class ShaderAnimation : u8
+    {
+        Always,
+        Focused,
+        Never,
+    };
+
+    // What shaders can find in register b1. This has the layout of the block in
+    // TerminalControl/GlslShader.cpp, where these are named, under the rules of std140.
+    // It is only ever copied, and so it doesn't have to be aligned.
+    struct ShaderGlobals
+    {
+        f32 resolution[3]{ 0, 0, 1 };
+        f32 time = 0;
+        f32 timeDelta = 0;
+        f32 frameRate = 0;
+        i32 frame = 0;
+        f32 padding0 = 0;
+        f32x4 channelTime[4]{};
+        f32x4 channelResolution[4]{};
+        f32x4 mouse{};
+        f32x4 date{};
+        f32 sampleRate = 0;
+        f32 padding1[3]{};
+        // The left and the lower edge, and the size.
+        f32x4 currentCursor{};
+        f32x4 previousCursor{};
+        f32x4 currentCursorColor{};
+        f32x4 previousCursorColor{};
+        i32 currentCursorStyle = 0;
+        i32 previousCursorStyle = 0;
+        i32 cursorVisible = 0;
+        f32 timeCursorChange = 0;
+        f32 timeFocus = 0;
+        i32 focus = 0;
+        f32 padding2[2]{};
+        f32x4 palette[256]{};
+        f32x4 backgroundColor{};
+        f32x4 foregroundColor{};
+        f32x4 cursorColor{};
+        f32x4 cursorText{};
+        f32x4 selectionForegroundColor{};
+        f32x4 selectionBackgroundColor{};
+    };
+    static_assert(offsetof(ShaderGlobals, timeDelta) == 16);
+    static_assert(offsetof(ShaderGlobals, channelTime) == 2 * 16);
+    static_assert(offsetof(ShaderGlobals, sampleRate) == 12 * 16);
+    static_assert(offsetof(ShaderGlobals, currentCursor) == 13 * 16);
+    static_assert(offsetof(ShaderGlobals, currentCursorStyle) == 17 * 16);
+    static_assert(offsetof(ShaderGlobals, timeFocus) == 18 * 16);
+    static_assert(offsetof(ShaderGlobals, palette) == 19 * 16);
+    static_assert(sizeof(ShaderGlobals) == 281 * 16);
+
     struct MiscellaneousSettings
     {
         u32 backgroundColor = 0;
@@ -422,6 +487,8 @@ namespace Microsoft::Console::Render::Atlas
         u32 selectionForeground = 0xff000000;
         std::wstring customPixelShaderPath;
         std::wstring customPixelShaderImagePath;
+        std::vector<CustomShader> customShaders;
+        ShaderAnimation shaderAnimation = ShaderAnimation::Focused;
         bool useRetroTerminalEffect = false;
     };
 
@@ -612,6 +679,9 @@ namespace Microsoft::Console::Render::Atlas
         std::array<til::generation_t, 3> colorBitmapGenerations{ 1, 1, 1 };
         // In columns/rows.
         til::rect cursorRect;
+        // These two are only for shaders.
+        std::array<u32, 256> shaderPalette{};
+        bool focused = false;
         // The viewport/SwapChain area to be presented. In pixel.
         // NOTE:
         //   This cannot use til::rect, because til::rect generally expects positive coordinates only

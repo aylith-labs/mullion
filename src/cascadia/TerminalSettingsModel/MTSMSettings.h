@@ -246,6 +246,8 @@ Author(s):
     X(winrt::Microsoft::Terminal::Control::GradientMotion, BackgroundGradientMotion, "backgroundGradientMotion", winrt::Microsoft::Terminal::Control::GradientMotion::None)\
     X(bool, RetroTerminalEffect, "experimental.retroTerminalEffect", false)                                                                                        \
     X(IMediaResource, PixelShaderPath, "experimental.pixelShaderPath", implementation::MediaResource::Empty())                                                     \
+    X(winrt::Windows::Foundation::Collections::IVector<IMediaResource>, Shaders, "shaders", nullptr)                                                               \
+    X(winrt::Microsoft::Terminal::Control::ShaderAnimation, ShaderAnimation, "shaderAnimation", winrt::Microsoft::Terminal::Control::ShaderAnimation::Focused)     \
     X(IMediaResource, PixelShaderImagePath, "experimental.pixelShaderImagePath", implementation::MediaResource::Empty())                                           \
     X(ConvergedAlignment, BackgroundImageAlignment, "backgroundImageAlignment", ConvergedAlignment::Horizontal_Center | ConvergedAlignment::Vertical_Center)       \
     X(IMediaResource, BackgroundImagePath, "backgroundImage", implementation::MediaResource::Empty())                                                              \
