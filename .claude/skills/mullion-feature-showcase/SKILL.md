@@ -183,11 +183,18 @@ open/closed, `d` opened), read once from GitHub, read-only
 events and "Duplicate of #" comments). The page shows the oldest number of the
 group with a +N badge listing the rest, and `#issue-<n>` resolves for every one.
 
-## 5. Home page
+## 5. Home and Compare pages
 
-Nothing to do by hand: `index.html` builds "Every feature, by area" and "Recently
-added" from `features.js`. If the feature belongs in one of the hand-written
-groups or spotlights, add a line there too.
+The home page's "Find a feature" is built from `features.js`, so a new entry shows
+there by itself. `find.js` may give it a shorter title and text and a capture for
+its slide. An entry that needs something people can't get yet has `notPublic: true`
+and is left out of both pages.
+
+`docs/compare/windows-terminal.html` has one `<article>` per difference from
+Windows Terminal. Add one when upstream does the same job differently or not at
+all, and check what Windows Terminal does before you write it.
+
+After editing `index.html`, run `node tools/Build-DocsHome.mjs`.
 
 ## 6. The triage note
 
