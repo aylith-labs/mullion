@@ -1103,6 +1103,11 @@ namespace
     WWH::HttpClient MakeClient(bool allowUntrustedCertificate)
     {
         WWH::Filters::HttpBaseProtocolFilter filter{};
+        // Windows keeps answers too, and hands them out again when a service does not say how
+        // long they are good for. After a change of status the card then went on showing the old
+        // one, and found no way back. What may be shown again is decided here, by _cache.
+        filter.CacheControl().ReadBehavior(WWH::Filters::HttpCacheReadBehavior::NoCache);
+        filter.CacheControl().WriteBehavior(WWH::Filters::HttpCacheWriteBehavior::NoCache);
         if (allowUntrustedCertificate)
         {
             // Only what the manifest asked for. A self-signed development cert
