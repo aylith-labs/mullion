@@ -83,6 +83,7 @@ static constexpr std::string_view WatchTextKey{ "watchText" };
 static constexpr std::string_view StopWatchingTextKey{ "stopWatchingText" };
 static constexpr std::string_view PopOutPaneKey{ "popOutPane" };
 static constexpr std::string_view ReadAloudKey{ "readAloud" };
+static constexpr std::string_view ToggleStreamerModeKey{ "toggleStreamerMode" };
 static constexpr std::string_view GlobalSummonKey{ "globalSummon" };
 static constexpr std::string_view QuakeModeKey{ "quakeMode" };
 static constexpr std::string_view FocusPaneKey{ "focusPane" };

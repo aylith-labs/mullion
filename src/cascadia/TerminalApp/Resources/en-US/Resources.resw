@@ -1130,6 +1130,18 @@
     <value>Click to copy</value>
     <comment>Last line of the tooltip on the DEV/TEST badge, telling the reader the badge is clickable. The lines above it show the commit, branch and build time.</comment>
   </data>
+  <data name="StreamerModeButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Turn off streamer mode</value>
+    <comment>Name of a button that is there while passwords and keys are hidden.</comment>
+  </data>
+  <data name="StreamerModeButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Passwords and keys are shown as dots. Click to turn this off.</value>
+    <comment>Tooltip of the button "Streamer mode".</comment>
+  </data>
+  <data name="StreamerModeButtonText.Text" xml:space="preserve">
+    <value>Streamer mode</value>
+    <comment>A label that is there while passwords and keys are hidden, for sharing the screen.</comment>
+  </data>
   <data name="PipeActivityButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Control pipe activity</value>
     <comment>Screen reader name for the tab row badge that appears once another program has used the control pipe to list, read, type into or focus this Terminal's panes</comment>

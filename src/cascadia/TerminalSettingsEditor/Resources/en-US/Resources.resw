@@ -1549,6 +1549,50 @@
     <value>Read aloud</value>
     <comment>Name for a group of settings about a voice that reads text.</comment>
   </data>
+  <data name="Globals_StreamerMode.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Streamer mode</value>
+    <comment>Name for a group of settings about hiding passwords while the screen is shared.</comment>
+  </data>
+  <data name="Globals_StreamerMode.Header" xml:space="preserve">
+    <value>Streamer mode</value>
+    <comment>Header for a group of settings about hiding passwords while the screen is shared.</comment>
+  </data>
+  <data name="Globals_StreamerMode.Description" xml:space="preserve">
+    <value>Shows passwords, tokens and keys as dots in every window. It can't catch everything.</value>
+    <comment>A description for what "streamer mode" does.</comment>
+  </data>
+  <data name="Globals_StreamerModeSwitch.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Streamer mode</value>
+    <comment>Name for a switch that hides passwords in all windows.</comment>
+  </data>
+  <data name="Globals_StreamerModeShowKeys.Header" xml:space="preserve">
+    <value>Show pressed keys</value>
+    <comment>Header for a switch. The keys that the user presses are shown at the bottom of the pane while streamer mode is on.</comment>
+  </data>
+  <data name="Globals_StreamerModeShowKeys.Description" xml:space="preserve">
+    <value>At the bottom of the pane while streamer mode is on, but never what you type into a password prompt.</value>
+    <comment>A description for what "Show pressed keys" does.</comment>
+  </data>
+  <data name="Globals_StreamerModeHide.Header" xml:space="preserve">
+    <value>Also hide</value>
+    <comment>Header for a list of patterns of text that is hidden as well.</comment>
+  </data>
+  <data name="Globals_StreamerModeHide.Description" xml:space="preserve">
+    <value>Regular expressions, one per line. If one has a group, only the group is hidden.</value>
+    <comment>A description for "Also hide".</comment>
+  </data>
+  <data name="Globals_StreamerModeHideBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Patterns to hide</value>
+    <comment>Name for a text box with regular expressions.</comment>
+  </data>
+  <data name="Globals_StreamerModeHideBox.PlaceholderText" xml:space="preserve">
+    <value>customer: (.+)</value>
+    <comment>Example of a regular expression. The word "customer" may be translated.</comment>
+  </data>
+  <data name="Globals_StreamerModeHideInvalid" xml:space="preserve">
+    <value>"{0}" is not a regular expression.</value>
+    <comment>{Locked="{0}"} An error. {0} is what the user wrote.</comment>
+  </data>
   <data name="Globals_ReadAloud.Header" xml:space="preserve">
     <value>Read aloud</value>
     <comment>Header for a group of settings about a voice that reads text.</comment>
@@ -5067,6 +5111,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicRegularExpressions.Description" xml:space="preserve">
     <value>The syntax the profile matcher and link tooltip rules accept, which parts of a value have to match, and named captures.</value>
     <comment>Additional text presented near "Documentation_TopicRegularExpressions.Header".</comment>
+  </data>
+  <data name="Documentation_TopicStreamerMode.Header" xml:space="preserve">
+    <value>Streamer mode</value>
+    <comment>Header for a documentation topic about hiding passwords while the screen is shared.</comment>
+  </data>
+  <data name="Documentation_TopicStreamerMode.Description" xml:space="preserve">
+    <value>Hiding passwords, tokens and keys while you share your screen, and showing the keys you press.</value>
+    <comment>Additional text presented near "Documentation_TopicStreamerMode.Header".</comment>
   </data>
   <data name="Documentation_TopicReadAloud.Header" xml:space="preserve">
     <value>Read aloud</value>

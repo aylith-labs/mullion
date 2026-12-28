@@ -91,6 +91,10 @@ namespace Microsoft.Terminal.Settings.Model
         Int32 SettingsDialogWidth;
         Int32 SettingsDialogHeight;
 
+        // Whether secrets are hidden (Control.StreamerMode). It isn't a setting,
+        // so that turning it on writes nothing to settings.json.
+        Boolean StreamerMode;
+
         String SettingsHash;
         Windows.Foundation.Collections.IVector<WindowLayout> PersistedWindowLayouts;
         Windows.Foundation.Collections.IVector<String> RecentCommands;

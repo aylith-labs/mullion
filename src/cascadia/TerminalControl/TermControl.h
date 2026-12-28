@@ -618,6 +618,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _updateViMode();
 
+        // Streamer mode
+        struct PressedKey
+        {
+            std::wstring text;
+            uint32_t times = 1;
+            bool typed = false;
+        };
+        struct PressedKeysState
+        {
+            std::vector<PressedKey> items;
+            // Typed, but not seen on the screen yet.
+            std::wstring pending;
+            til::point from;
+            std::chrono::steady_clock::time_point since;
+            std::chrono::steady_clock::time_point shown;
+            std::optional<SafeDispatcherTimer> timer;
+        };
+        PressedKeysState _pressedKeys;
+        Control::StreamerMode::Changed_revoker _streamerModeChanged;
+        void _followStreamerMode();
+        bool _showsPressedKeys() const;
+        void _showKey(WORD vkey, WORD scanCode, ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
+        void _showCharacter(wchar_t ch, ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
+        void _takeEcho();
+        void _drawPressedKeys();
+        void _startPressedKeysTimer();
+        void _hidePressedKeys();
+
         struct Reading;
         std::shared_ptr<Reading> _reading;
         safe_void_coroutine _readNextPart();

@@ -173,6 +173,8 @@ namespace Microsoft.Terminal.Control
         // The name of a voice, or nothing for the one Windows prefers.
         String ReadAloudVoice { get; };
         Double ReadAloudSpeed { get; };
+        Windows.Foundation.Collections.IVector<String> StreamerModeHide { get; };
+        Boolean ShowPressedKeys { get; };
         // Whether mark mode has vi keys, and what the user changed about them.
         Boolean ViMode { get; };
         Windows.Foundation.Collections.IVector<String> ViModeKeys { get; };

@@ -239,6 +239,8 @@ public:
     std::wstring GetHyperlinkUri(uint16_t id) const override;
     std::wstring GetHyperlinkCustomId(uint16_t id) const override;
     std::vector<size_t> GetPatternId(const til::point viewportPos) const override;
+    uint64_t GetHiddenGeneration() const noexcept override;
+    std::vector<til::point_span> GetHiddenSpans(til::CoordType top, til::CoordType bottom) const override;
 
     std::pair<COLORREF, COLORREF> GetAttributeColors(const TextAttribute& attr) const noexcept override;
     std::span<const til::point_span> GetSelectionSpans() const noexcept override;
@@ -378,6 +380,9 @@ public:
         std::wstring Pending;
     };
 
+    void HideSecrets(const bool hide) noexcept;
+    void SetHiddenPatterns(std::vector<std::wstring> patterns);
+
     void SetViMode(const bool enabled, const ViMode::Keys& keys);
     bool InViMode() const noexcept;
     ViMode::Command ViPress(const std::wstring_view key);
@@ -463,6 +468,11 @@ private:
     // pattern id 4 + i is _textPatterns[i].
     size_t _firstTextPatternId = 4;
     std::vector<std::wstring> _textPatterns;
+
+    // Streamer mode. The patterns are the user's own, on top of Secrets::Patterns.
+    bool _hideSecrets = false;
+    uint64_t _hiddenGeneration = 1;
+    std::vector<std::wstring> _hiddenPatterns;
 
     std::wstring _answerbackMessage;
     std::wstring _workingDirectory;

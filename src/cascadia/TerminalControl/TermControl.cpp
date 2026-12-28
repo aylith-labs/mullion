@@ -350,6 +350,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         InitializeComponent();
 
         _core = _interactivity->Core();
+        _followStreamerMode();
 
         // If high contrast mode was changed, update the appearance appropriately.
         _core->SetHighContrastMode(_GetAccessibilitySettings().HighContrast());
@@ -1662,6 +1663,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             CharSent.raise(*this, charSentArgs);
         }
 
+        // Before the program gets to show it, to know where that will be.
+        if (_showsPressedKeys())
+        {
+            _showCharacter(ch, modifiers);
+        }
+
         const auto handled = RawWriteChar(ch, scanCode, modifiers);
 
         e.Handled(handled);
@@ -1766,6 +1773,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_IsClosing() || vkey == VK_LWIN || vkey == VK_RWIN)
         {
             return true;
+        }
+
+        if (keyDown && _showsPressedKeys())
+        {
+            _showKey(vkey, scanCode, modifiers);
         }
 
         // Short-circuit isReadOnly check to avoid warning dialog
@@ -2854,6 +2866,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _closeImageViewer();
             _endStarting(false);
             _stopReading();
+            _streamerModeChanged.revoke();
+            _hidePressedKeys();
 
             // The page's browser process outlives nothing it does not have to.
             if (_hyperlinkEmbedHost)

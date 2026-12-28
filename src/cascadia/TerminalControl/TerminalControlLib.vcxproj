@@ -47,6 +47,9 @@
       <DependentUpon>IControlSettings.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="HyperlinkFileTypeGroups.h" />
+    <ClInclude Include="StreamerMode.h">
+      <DependentUpon>StreamerMode.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="HyperlinkPreview.h">
       <DependentUpon>HyperlinkPreview.idl</DependentUpon>
     </ClInclude>
@@ -83,6 +86,9 @@
       <DependentUpon>EventArgs.idl</DependentUpon>
     </ClCompile>
     <ClCompile Include="FilePreviewView.cpp" />
+    <ClCompile Include="StreamerMode.cpp">
+      <DependentUpon>StreamerMode.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="HyperlinkPreview.cpp">
       <DependentUpon>HyperlinkPreview.idl</DependentUpon>
     </ClCompile>
@@ -111,6 +117,7 @@
     <ClCompile Include="TermControl.ViMode.cpp" />
     <ClCompile Include="TermControl.Starting.cpp" />
     <ClCompile Include="TermControl.ReadAloud.cpp" />
+    <ClCompile Include="TermControl.Streamer.cpp" />
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />
@@ -125,6 +132,7 @@
     <Midl Include="KeyChord.idl" />
     <Midl Include="EventArgs.idl" />
     <Midl Include="HyperlinkPreview.idl" />
+    <Midl Include="StreamerMode.idl" />
     <Midl Include="WebEmbedHost.idl" />
     <Midl Include="IKeyBindings.idl" />
     <Midl Include="IControlSettings.idl" />

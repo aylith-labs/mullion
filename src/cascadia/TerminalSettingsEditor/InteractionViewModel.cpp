@@ -12,6 +12,9 @@
 #include <winrt/Windows.Media.SpeechSynthesis.h>
 #include <winrt/Windows.Storage.Streams.h>
 
+// Last: it brings in icu.h, whose macros the headers above don't expect.
+#include <til/regex.h>
+
 using namespace winrt::Windows::UI::Xaml::Navigation;
 using namespace winrt::Windows::Foundation;
 using namespace winrt::Windows::Foundation::Collections;
@@ -48,12 +51,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _NotifyChanges(L"ConfirmOnCloseThresholdEnabled");
     }
 
-    winrt::hstring InteractionViewModel::ViModeKeysText() const
+    // A setting that is a list is shown as a text with one line for each.
+    static winrt::hstring _joinLines(const IVector<winrt::hstring>& lines)
     {
         std::wstring text;
-        if (const auto keys = _WindowSettings.ViModeKeys())
+        if (lines)
         {
-            for (const auto& line : keys)
+            for (const auto& line : lines)
             {
                 if (!text.empty())
                 {
@@ -65,6 +69,75 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return winrt::hstring{ text };
     }
 
+    static std::vector<winrt::hstring> _splitLines(const winrt::hstring& text)
+    {
+        std::vector<winrt::hstring> lines;
+        for (const auto line : til::split_iterator{ std::wstring_view{ text }, L'\r' })
+        {
+            if (const auto trimmed = til::trim(til::trim(line, L'\n'), L' '); !trimmed.empty())
+            {
+                lines.emplace_back(trimmed);
+            }
+        }
+        return lines;
+    }
+
+    bool InteractionViewModel::StreamerMode() const
+    {
+        return winrt::Microsoft::Terminal::Control::StreamerMode::On();
+    }
+
+    void InteractionViewModel::StreamerMode(const bool on)
+    {
+        winrt::Microsoft::Terminal::Control::StreamerMode::On(on);
+    }
+
+    winrt::hstring InteractionViewModel::StreamerModeHideText() const
+    {
+        return _joinLines(_WindowSettings.StreamerModeHide());
+    }
+
+    void InteractionViewModel::StreamerModeHideText(const winrt::hstring& text)
+    {
+        if (text == StreamerModeHideText())
+        {
+            return;
+        }
+
+        auto patterns = _splitLines(text);
+        if (patterns.empty())
+        {
+            _WindowSettings.ClearStreamerModeHide();
+        }
+        else
+        {
+            _WindowSettings.StreamerModeHide(winrt::single_threaded_vector(std::move(patterns)));
+        }
+        _NotifyChanges(L"StreamerModeHideText", L"StreamerModeHideError");
+    }
+
+    winrt::hstring InteractionViewModel::StreamerModeHideError() const
+    {
+        if (const auto patterns = _WindowSettings.StreamerModeHide())
+        {
+            for (const auto& pattern : patterns)
+            {
+                UErrorCode status = U_ZERO_ERROR;
+                const auto re = til::ICU::CreateRegex(pattern, 0, &status);
+                if (!re || status > U_ZERO_ERROR)
+                {
+                    return winrt::hstring{ RS_fmt(L"Globals_StreamerModeHideInvalid", pattern) };
+                }
+            }
+        }
+        return {};
+    }
+
+    winrt::hstring InteractionViewModel::ViModeKeysText() const
+    {
+        return _joinLines(_WindowSettings.ViModeKeys());
+    }
+
     void InteractionViewModel::ViModeKeysText(const winrt::hstring& text)
     {
         if (text == ViModeKeysText())
@@ -72,14 +145,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             return;
         }
 
-        std::vector<winrt::hstring> keys;
-        for (const auto line : til::split_iterator{ std::wstring_view{ text }, L'\r' })
-        {
-            if (const auto shortcut = til::trim(til::trim(line, L'\n'), L' '); !shortcut.empty())
-            {
-                keys.emplace_back(shortcut);
-            }
-        }
+        auto keys = _splitLines(text);
         if (keys.empty())
         {
             _WindowSettings.ClearViModeKeys();

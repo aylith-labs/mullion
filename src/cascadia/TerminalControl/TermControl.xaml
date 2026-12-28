@@ -1973,6 +1973,27 @@
                                         Search="_Search"
                                         SearchChanged="_SearchChanged" />
 
+                <!--  Streamer mode: the keys that were pressed last  -->
+                <Border x:Name="PressedKeys"
+                        MaxWidth="640"
+                        Margin="12,0,12,40"
+                        Padding="16,8,16,9"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.AccessibilityView="Raw"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="PressedKeysText"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="20"
+                               Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
+
                 <!--  Shown while this pane is read aloud. On the left, because the right corner has more to show  -->
                 <Button x:Name="ReadAloudStop"
                         Margin="12,0,0,6"

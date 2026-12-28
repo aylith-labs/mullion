@@ -585,6 +585,9 @@ namespace winrt::TerminalApp::implementation
 
         void _KeyDownHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
         void _ShowKeySequence(const winrt::hstring& keys, bool waiting);
+
+        winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
+        void _FollowStreamerMode();
         static ::Microsoft::Terminal::Core::ControlKeyStates _GetPressedModifierKeys() noexcept;
         static void _ClearKeyboardState(const WORD vkey, const WORD scanCode) noexcept;
         void _HookupKeyBindings(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap) noexcept;

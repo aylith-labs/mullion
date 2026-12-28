@@ -49,6 +49,12 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         winrt::hstring ViModeKeysText() const;
         void ViModeKeysText(const winrt::hstring& text);
         winrt::hstring ViModeKeysError() const;
+        bool StreamerMode() const;
+        void StreamerMode(bool on);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, StreamerModeShowKeys);
+        winrt::hstring StreamerModeHideText() const;
+        void StreamerModeHideText(const winrt::hstring& text);
+        winrt::hstring StreamerModeHideError() const;
         Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> ReadAloudVoiceList();
         int32_t CurrentReadAloudVoice();
         void CurrentReadAloudVoice(int32_t index);

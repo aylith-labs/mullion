@@ -148,6 +148,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         };
         StartProgress GetStartProgress() const;
 
+        // What has become of characters that were typed at a position.
+        struct Echo
+        {
+            size_t count = 0; // this many are on the screen
+            til::point end; // and the next one belongs here
+            bool secret = false;
+        };
+        void HideSecrets(bool hide);
+        til::point CursorInBuffer() const;
+        Echo FindEcho(til::point from, std::wstring_view typed) const;
+
         std::wstring TextToReadAloud() const;
         bool HasOutputToReadAloud() const;
 
@@ -371,6 +382,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         };
         ViSearchText _viSearch;
         void _updateViModeUnderLock();
+        void _updateHiddenPatternsUnderLock();
         bool _viFindNext(const bool otherWay, const int32_t count);
 
         void _setupDispatcherAndCallbacks();

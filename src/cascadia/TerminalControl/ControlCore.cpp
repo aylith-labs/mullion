@@ -1052,6 +1052,69 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return variants;
     }
 
+    void ControlCore::HideSecrets(const bool hide)
+    {
+        const auto lock = _terminal->LockForWriting();
+        _terminal->HideSecrets(hide);
+        if (_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            _renderer->TriggerRedrawAll();
+        }
+    }
+
+    void ControlCore::_updateHiddenPatternsUnderLock()
+    {
+        std::vector<std::wstring> patterns;
+        if (const auto fromSettings = _settings.StreamerModeHide())
+        {
+            for (const auto& pattern : fromSettings)
+            {
+                if (!pattern.empty())
+                {
+                    patterns.emplace_back(pattern);
+                }
+            }
+        }
+        _terminal->SetHiddenPatterns(std::move(patterns));
+    }
+
+    til::point ControlCore::CursorInBuffer() const
+    {
+        const auto lock = _terminal->LockForReading();
+        return _terminal->GetTextBuffer().GetCursor().GetPosition();
+    }
+
+    // Method Description:
+    // - Tells how much of what was typed the program has shown so far. For a
+    //   password that is nothing: the cursor stays where it was.
+    ControlCore::Echo ControlCore::FindEcho(const til::point from, const std::wstring_view typed) const
+    {
+        const auto lock = _terminal->LockForReading();
+        const auto& buffer = _terminal->GetTextBuffer();
+        const auto cursor = buffer.GetCursor().GetPosition();
+        Echo echo{ .end = from };
+        if (cursor.y != from.y)
+        {
+            return echo;
+        }
+
+        const auto& row = buffer.GetRowByOffset(from.y);
+        while (echo.count < typed.size() && echo.end.x < cursor.x && row.GlyphAt(echo.end.x) == typed.substr(echo.count, 1))
+        {
+            echo.end.x = row.NavigateToNext(echo.end.x);
+            echo.count++;
+        }
+
+        if (echo.count != 0)
+        {
+            for (const auto& span : _terminal->GetHiddenSpans(from.y, from.y + 1))
+            {
+                echo.secret = echo.secret || (span.start < echo.end && span.end > from);
+            }
+        }
+        return echo;
+    }
+
     // Method Description:
     // - What there is to read aloud: the selection, or what the last command
     //   printed. That is known only with shell integration.
@@ -1139,6 +1202,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _terminal->UpdateSettings(_settings);
             _updateWatchedTextUnderLock();
             _updateViModeUnderLock();
+            _updateHiddenPatternsUnderLock();
 
             if (_initializedTerminal.load(std::memory_order_relaxed))
             {

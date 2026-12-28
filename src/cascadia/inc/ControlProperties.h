@@ -111,6 +111,8 @@
     X(winrt::Microsoft::Terminal::Control::GraphicsAPI, GraphicsAPI)                                                                                     \
     X(bool, DisablePartialInvalidation, false)                                                                                                           \
     X(bool, SoftwareRendering, false)                                                                                                                    \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, StreamerModeHide, nullptr)                                                       \
+    X(bool, ShowPressedKeys, false)                                                                                                                      \
     X(winrt::hstring, ReadAloudVoice)                                                                                                                    \
     X(double, ReadAloudSpeed, 1.0)                                                                                                                       \
     X(bool, ShowPaneStarting, false)                                                                                                                     \

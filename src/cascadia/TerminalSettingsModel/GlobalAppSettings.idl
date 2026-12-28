@@ -243,6 +243,8 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(IVector<String>, ViModeKeys);
         INHERITABLE_SETTING(String, ReadAloudVoice);
         INHERITABLE_SETTING(Double, ReadAloudSpeed);
+        INHERITABLE_SETTING(IVector<String>, StreamerModeHide);
+        INHERITABLE_SETTING(Boolean, StreamerModeShowKeys);
         INHERITABLE_SETTING(Boolean, CopyOnSelect);
         INHERITABLE_SETTING(Microsoft.Terminal.Control.CopyFormat, CopyFormatting);
         INHERITABLE_SETTING(Boolean, WarnAboutLargePaste);

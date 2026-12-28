@@ -191,6 +191,45 @@
             </local:SettingsExpander.Items>
         </local:SettingsExpander>
 
+        <!--  Streamer mode. The switch is not a setting: it works at once, like the action  -->
+        <local:SettingsExpander x:Name="StreamerMode"
+                                x:Uid="Globals_StreamerMode"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xED1A;" />
+            </local:SettingsExpander.HeaderIcon>
+            <ToggleSwitch x:Uid="Globals_StreamerModeSwitch"
+                          IsOn="{x:Bind ViewModel.StreamerMode, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="StreamerModeShowKeys"
+                                    x:Uid="Globals_StreamerModeShowKeys">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.StreamerModeShowKeys, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="StreamerModeHide"
+                                    x:Uid="Globals_StreamerModeHide">
+                    <StackPanel>
+                        <TextBox x:Uid="Globals_StreamerModeHideBox"
+                                 Width="300"
+                                 MinHeight="64"
+                                 MaxHeight="200"
+                                 AcceptsReturn="True"
+                                 FontFamily="Cascadia Mono, Consolas"
+                                 IsSpellCheckEnabled="False"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 Text="{x:Bind ViewModel.StreamerModeHideText, Mode=TwoWay}" />
+                        <TextBlock MaxWidth="300"
+                                   Margin="0,4,0,0"
+                                   Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                   Text="{x:Bind ViewModel.StreamerModeHideError, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(ViewModel.StreamerModeHideError), Mode=OneWay}" />
+                    </StackPanel>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
         <!--  Enable Color Selection  -->
         <local:SettingsCard x:Name="EnableColorSelection"
                             x:Uid="Globals_EnableColorSelection"

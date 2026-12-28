@@ -117,6 +117,31 @@
                             Spacing="6">
 
                     <!--
+                        Streamer mode is on. In the accent color, because whoever
+                        shares the screen looks for it.
+                    -->
+                    <Button x:Name="StreamerModeButton"
+                            x:Uid="StreamerModeButton"
+                            MinWidth="0"
+                            MinHeight="0"
+                            Padding="6,1,7,2"
+                            VerticalAlignment="Center"
+                            Click="OnStreamerModeClick"
+                            CornerRadius="3"
+                            Style="{ThemeResource AccentButtonStyle}"
+                            Visibility="{x:Bind ShowStreamerMode, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="5">
+                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                      FontSize="11"
+                                      Glyph="&#xED1A;" />
+                            <TextBlock x:Uid="StreamerModeButtonText"
+                                       VerticalAlignment="Center"
+                                       FontSize="11" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--
                         The control pipe badge (doc/control-pipe.md). Collapsed until
                         this window sees a pipe request, so a Terminal nothing drives
                         looks exactly as it did; from then on it stays, with a count of

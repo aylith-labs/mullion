@@ -611,6 +611,7 @@
         { "command": "stopWatchingText", "id": "Terminal.StopWatchingText" },
         { "command": "popOutPane", "id": "Terminal.PopOutPane" },
         { "command": "readAloud", "id": "Terminal.ReadAloud" },
+        { "command": "toggleStreamerMode", "id": "Terminal.ToggleStreamerMode" },
         { "command": "toggleTabPinned", "id": "Terminal.ToggleTabPinned" },
         { "command": "toggleReadOnlyMode", "id": "Terminal.ToggleReadOnlyMode" },
         { "command": "enableReadOnlyMode", "id": "Terminal.EnableReadOnlyMode" },

@@ -11,6 +11,7 @@
 #include "../../types/inc/colorTable.hpp"
 #include "../../buffer/out/search.h"
 #include "../../buffer/out/UTextAdapter.h"
+#include "../inc/Secrets.h"
 
 #include <til/hash.h>
 #include <til/regex.h>
@@ -1733,6 +1734,115 @@ PointTree Terminal::_getPatterns(til::CoordType beg, til::CoordType end) const
     }
 
     return PointTree{ std::move(intervals) };
+}
+
+void Terminal::HideSecrets(const bool hide) noexcept
+{
+    _assertLocked();
+    _hideSecrets = hide;
+}
+
+void Terminal::SetHiddenPatterns(std::vector<std::wstring> patterns)
+{
+    _assertLocked();
+    if (_hiddenPatterns != patterns)
+    {
+        _hiddenPatterns = std::move(patterns);
+        _hiddenGeneration++;
+    }
+}
+
+uint64_t Terminal::GetHiddenGeneration() const noexcept
+{
+    return _hideSecrets ? _hiddenGeneration : 0;
+}
+
+// Method Description:
+// - Finds everything in the given rows that streamer mode hides.
+// Return Value:
+// - ranges of the buffer, with an end that is exclusive.
+std::vector<til::point_span> Terminal::GetHiddenSpans(const til::CoordType top, const til::CoordType bottom) const
+{
+    _assertLocked();
+
+    std::vector<til::point_span> spans;
+    if (!_hideSecrets)
+    {
+        return spans;
+    }
+
+    // A private key goes on for many lines, and so may start above what is visible.
+    static constexpr til::CoordType above = 64;
+    static constexpr til::CoordType below = 32;
+    const auto& buffer = _activeBuffer();
+    const auto size = buffer.GetSize();
+    const auto beg = std::max(0, top - above);
+    auto end = std::clamp(bottom, 0, size.Height());
+    while (end > 0 && end < size.Height() && end < bottom + below && buffer.GetRowByOffset(end - 1).WasWrapForced())
+    {
+        ++end;
+    }
+    if (beg >= end)
+    {
+        return spans;
+    }
+
+    auto text = ICU::UTextFromTextBuffer(buffer, beg, end);
+    const auto scan = [&](const std::wstring_view pattern) {
+        const auto re = uregexInterner.Intern(pattern);
+        if (!re)
+        {
+            return;
+        }
+
+        UErrorCode status = U_ZERO_ERROR;
+        // The screen waits for this. See til::ICU::CreateRegex for the unit.
+        uregex_setTimeLimit(re.get(), 128, &status);
+        uregex_setUText(re.get(), &text, &status);
+        const auto groups = uregex_groupCount(re.get(), &status);
+        if (!U_SUCCESS(status) || !uregex_find(re.get(), -1, &status))
+        {
+            return;
+        }
+
+        do
+        {
+            int32_t group = 0;
+            for (int32_t i = 1; i <= groups; ++i)
+            {
+                if (uregex_start64(re.get(), i, &status) >= 0)
+                {
+                    group = i;
+                    break;
+                }
+            }
+            if (uregex_start64(re.get(), group, &status) >= uregex_end64(re.get(), group, &status))
+            {
+                continue;
+            }
+
+            auto span = ICU::BufferRangeFromMatch(&text, re.get(), group);
+            if (span.end <= span.start)
+            {
+                // It reaches the end of the last row, which has no position.
+                span.end = { 0, end };
+            }
+            if (span.end.y >= top && span.start.y < bottom)
+            {
+                spans.push_back(span);
+            }
+        } while (uregex_findNext(re.get(), &status));
+    };
+
+    for (const auto pattern : Secrets::Patterns)
+    {
+        scan(pattern);
+    }
+    for (const auto& pattern : _hiddenPatterns)
+    {
+        scan(pattern);
+    }
+    return spans;
 }
 
 // NOTE: This is the version of AddMark that comes from the UI. The VT api call into this too.

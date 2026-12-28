@@ -41,6 +41,12 @@ namespace Microsoft.Terminal.Settings.Editor
         // The same as the setting, with one shortcut per line.
         String ViModeKeysText;
         String ViModeKeysError { get; };
+        // Not a setting, and so not part of what is saved.
+        Boolean StreamerMode;
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, StreamerModeShowKeys);
+        // The same as the setting, with one pattern per line.
+        String StreamerModeHideText;
+        String StreamerModeHideError { get; };
         // The first one is the voice that Windows prefers.
         Windows.Foundation.Collections.IObservableVector<IInspectable> ReadAloudVoiceList { get; };
         Int32 CurrentReadAloudVoice;

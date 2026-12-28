@@ -493,6 +493,8 @@ namespace winrt::Microsoft::Terminal::Settings
         _ShowPaneStarting = windowSettings.ShowPaneStarting();
         _ReadAloudVoice = windowSettings.ReadAloudVoice();
         _ReadAloudSpeed = windowSettings.ReadAloudSpeed();
+        _StreamerModeHide = windowSettings.StreamerModeHide();
+        _ShowPressedKeys = windowSettings.StreamerModeShowKeys();
         _ViMode = windowSettings.ViMode();
         _ViModeKeys = windowSettings.ViModeKeys();
         _ScrollToZoom = windowSettings.ScrollToZoom();

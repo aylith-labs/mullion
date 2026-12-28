@@ -581,6 +581,7 @@
         "stopWatchingText",
         "popOutPane",
         "readAloud",
+        "toggleStreamerMode",
         "wt",
         "unbound"
       ],
@@ -3487,6 +3488,18 @@
         "viMode": {
           "default": false,
           "description": "When set to true, mark mode has the keys of vi: h, j, k and l move a cursor through the text of the pane, v selects, y copies and / searches.",
+          "type": "boolean"
+        },
+        "streamerModeHide": {
+          "description": "Regular expressions for text that streamer mode hides, besides passwords, tokens and keys. If one has a group, only what the group matches is hidden.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "streamerModeShowKeys": {
+          "default": false,
+          "description": "When set to true, streamer mode shows the keys you press at the bottom of the pane. What you type into a password prompt is never shown.",
           "type": "boolean"
         },
         "readAloudVoice": {

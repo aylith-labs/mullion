@@ -119,6 +119,8 @@ Author(s):
     X(bool, PinnedTabsShowIconOnly, "pinnedTabsShowIconOnly", true)                                                                                                                                   \
     X(uint32_t, InactivePaneDim, "inactivePaneDim", 0)                                                                                                                                                \
     X(hstring, InactivePaneDimColor, "inactivePaneDimColor", L"")                                                                                                                                     \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, StreamerModeHide, "streamerModeHide", nullptr)                                                                                \
+    X(bool, StreamerModeShowKeys, "streamerModeShowKeys", false)                                                                                                                                      \
     X(hstring, ReadAloudVoice, "readAloudVoice", L"")                                                                                                                                                 \
     X(double, ReadAloudSpeed, "readAloudSpeed", 1.0)                                                                                                                                                  \
     X(bool, ShowPaneStarting, "showPaneStarting", false)                                                                                                                                              \
