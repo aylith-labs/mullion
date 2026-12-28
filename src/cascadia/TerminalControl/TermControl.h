@@ -88,6 +88,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool ExpandSelectionToWord();
         void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
         void RestoreFromPath(winrt::hstring path, bool showRestoredLine);
+        void ContinueFromPath(winrt::hstring path);
+        bool KeepRunning(const winrt::hstring& path, const winrt::hstring& description);
         void PersistToPath(const winrt::hstring& path, bool elevated);
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
         static int64_t TakePersistMicroseconds() noexcept;
@@ -350,6 +352,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         winrt::Windows::UI::Xaml::Controls::SwapChainPanel::LayoutUpdated_revoker _layoutUpdatedRevoker;
         winrt::hstring _restorePath;
         bool _showRestoredLine{ true };
+        bool _continues{ false };
         // Guards against a second periodic capture starting while the last one
         // is still writing this pane's file. Both would be writing the same
         // path, and the loser would leave a half-serialized buffer behind.

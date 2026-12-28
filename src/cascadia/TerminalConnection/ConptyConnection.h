@@ -33,6 +33,13 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         void SetCellSize(uint32_t width, uint32_t height);
         uint64_t RootProcessHandle() noexcept;
 
+        static void SetKeeperDirectory(const winrt::hstring& directory);
+        bool StopReading();
+        bool Keep(const winrt::hstring& description, const winrt::hstring& screen);
+        static TerminalConnection::ConptyConnection FindKept(const winrt::guid& sessionId);
+        static winrt::com_array<KeptSession> KeptSessions();
+        static void EndKept(const winrt::guid& sessionId);
+
         winrt::hstring Commandline() const;
         winrt::hstring StartingTitle() const;
         WORD ShowWindow() const noexcept;
@@ -99,6 +106,18 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         guid _profileGuid{};
         bool _shellIntegration{ false };
 
+        // For "Keep running"
+        bool _keepRunning{ false };
+        std::atomic<bool> _stopReading{ false };
+        std::atomic<bool> _stoppedReading{ false }; // ...and the program still runs
+        std::string _unread; // The first bytes of a character that didn't arrive whole yet.
+        bool _withKeeper{ false };
+        bool _leaveWithKeeper{ false };
+        bool _taken{ false };
+        bool _endedWhileKept{ false };
+        std::string _keptOutput;
+        std::atomic<DWORD> _replayThread{ 0 };
+
         struct StartupInfoFromDefTerm
         {
             winrt::hstring title{};
@@ -109,6 +128,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         } _startupInfo{};
 
         DWORD _OutputThread();
+        void _replayKeptOutput(til::u8state& u8State);
+        bool _takeFromKeeper();
     };
 }
 

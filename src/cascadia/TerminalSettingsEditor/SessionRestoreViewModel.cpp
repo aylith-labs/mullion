@@ -3,8 +3,13 @@
 
 #include "pch.h"
 #include "SessionRestoreViewModel.h"
+#include "KeptProgram.g.cpp"
 #include "SessionRestoreViewModel.g.cpp"
 #include "EnumEntry.h"
+
+#include <WtExeUtils.h>
+#include <winrt/Microsoft.Terminal.TerminalConnection.h>
+#include <winrt/Windows.Globalization.DateTimeFormatting.h>
 
 #include <til/io.h>
 #include <til/string.h>
@@ -22,6 +27,22 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     {
         INITIALIZE_BINDABLE_ENUM_SETTING(FirstWindowPreference, FirstWindowPreference, FirstWindowPreference, L"Globals_FirstWindowPreference", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(ResumeSessionNotification, ResumeSessionNotification, ResumeSessionNotification, L"Globals_ResumeSessionNotification", L"Content");
+
+        for (const auto& session : TerminalConnection::ConptyConnection::KeptSessions())
+        {
+            // See WindowEmperor::_keepProgramsRunning.
+            const std::wstring_view description{ session.Description };
+            const auto lineBreak = description.find(L'\n');
+            const auto time = winrt::clock::from_time_t(session.Since);
+            static const Windows::Globalization::DateTimeFormatting::DateTimeFormatter formatter{ L"shortdate shorttime" };
+
+            const auto program = winrt::make_self<KeptProgram>();
+            program->Id = session.Id;
+            program->Profile = winrt::hstring{ description.substr(0, lineBreak) };
+            program->Title = lineBreak == std::wstring_view::npos ? winrt::hstring{} : winrt::hstring{ description.substr(lineBreak + 1) };
+            program->Detail = winrt::hstring{ session.IsRunning ? RS_fmt(L"SessionRestore_KeptProgramSince", formatter.Format(time)) : RS_fmt(L"SessionRestore_KeptProgramEnded", formatter.Format(time)) };
+            _KeptPrograms.Append(*program);
+        }
 
         PropertyChanged([this](auto&&, const PropertyChangedEventArgs& args) {
             const auto viewModelProperty{ args.PropertyName() };
@@ -222,6 +243,43 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             line.push_back(blocks[std::min<size_t>(level, 7)]);
         }
         return winrt::hstring{ line };
+    }
+
+    winrt::hstring SessionRestoreViewModel::KeptProgramsSummary() const
+    {
+        const auto count = _KeptPrograms.Size();
+        return count ? winrt::to_hstring(count) : RS_(L"SessionRestore_KeptProgramsNone");
+    }
+
+    void SessionRestoreViewModel::OpenKeptProgram(const Editor::KeptProgram& program)
+    {
+        // This gets to the window that was used last, which is this one.
+        const auto path = GetWtExePath();
+        const auto arguments = fmt::format(FMT_COMPILE(L"-w 0 new-tab -p {} --sessionId {}"), program.Profile(), program.Id());
+        SHELLEXECUTEINFOW info{ .cbSize = sizeof(info) };
+        info.fMask = SEE_MASK_NOASYNC;
+        info.lpFile = path.c_str();
+        info.lpParameters = arguments.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        if (LOG_IF_WIN32_BOOL_FALSE(ShellExecuteExW(&info)))
+        {
+            _removeKeptProgram(program);
+        }
+    }
+
+    void SessionRestoreViewModel::EndKeptProgram(const Editor::KeptProgram& program)
+    {
+        TerminalConnection::ConptyConnection::EndKept(program.Id());
+        _removeKeptProgram(program);
+    }
+
+    void SessionRestoreViewModel::_removeKeptProgram(const Editor::KeptProgram& program)
+    {
+        if (uint32_t index; _KeptPrograms.IndexOf(program, index))
+        {
+            _KeptPrograms.RemoveAt(index);
+            _NotifyChanges(L"KeptProgramsSummary");
+        }
     }
 
     winrt::hstring SessionRestoreViewModel::PersistCostSummary()

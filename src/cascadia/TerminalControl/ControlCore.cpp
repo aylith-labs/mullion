@@ -2316,7 +2316,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closeConnection();
     }
 
-    void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine) const
+    // The program goes on where it was if "continues" is set: then what comes next is the text of
+    // SerializeScreen, and that starts at the last row of the text.
+    void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine, const bool continues) const
     {
         wil::unique_handle file{ CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
 
@@ -2364,8 +2366,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
 
-        const auto isHistory = ::Microsoft::Terminal::HistoryFile::Read(file.get(), [&](const std::wstring_view text) {
+        // The line break that may be the last one.
+        std::wstring lineBreak;
+        const auto isHistory = ::Microsoft::Terminal::HistoryFile::Read(file.get(), [&](std::wstring_view text) {
             const auto lock = _terminal->LockForWriting();
+            if (continues && !text.empty())
+            {
+                _terminal->Write(lineBreak);
+                const auto end = text.find_last_not_of(L"\r\n") + 1;
+                const auto keep = std::max(end, text.size() - std::min<size_t>(text.size(), 2));
+                lineBreak = text.substr(keep);
+                text = text.substr(0, keep);
+            }
             _terminal->Write(text);
         });
         if (!isHistory)
@@ -2374,6 +2386,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto lock = _terminal->LockForWriting();
+        if (continues)
+        {
+            _terminal->SetWatchedText(_watchedPatterns);
+            return;
+        }
         // Normally the cursor should already be at the start of the line, but let's be absolutely sure it is.
         if (_terminal->GetTextBuffer().GetCursor().GetPosition().x != 0)
         {

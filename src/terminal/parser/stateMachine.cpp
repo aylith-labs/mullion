@@ -2268,6 +2268,35 @@ void StateMachine::ResetState() noexcept
 }
 
 // Routine Description:
+// - The start of a sequence that hasn't arrived whole yet. Another state machine that gets it, and
+//   then the rest, does the same as this one would have done. This one goes back to ground.
+// - The strings that are dealt with as they arrive, images above all, are gone. For those it's the
+//   start of a string that is ignored, or else the rest would be printed as text.
+// Return Value:
+// - The start of the sequence. Empty if there is none.
+std::wstring StateMachine::TakeUnfinishedSequence()
+{
+    std::wstring sequence;
+    switch (_state)
+    {
+    case VTStates::Ground:
+        break;
+    case VTStates::SosPmApcString:
+    case VTStates::ApcString:
+    case VTStates::ApcPassThrough:
+    case VTStates::DcsPassThrough:
+    case VTStates::DcsIgnore:
+        sequence = L"\x1bP:";
+        break;
+    default:
+        sequence = _cachedSequence.value_or(std::wstring{});
+        break;
+    }
+    _EnterGround();
+    return sequence;
+}
+
+// Routine Description:
 // - Takes the given printable character and accumulates it as the new ones digit
 //   into the given size_t. All existing value is moved up by 10.
 // - For example, if your value had 437 and you put in the printable number 2,

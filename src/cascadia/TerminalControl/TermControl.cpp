@@ -1621,7 +1621,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
 
             const auto done = wil::scope_exit([&]() noexcept { self->_restoring = false; });
-            _core->RestoreFromPath(path.c_str(), self->_showRestoredLine);
+            _core->RestoreFromPath(path.c_str(), self->_showRestoredLine, self->_continues);
         }
         CATCH_LOG();
 
@@ -2770,6 +2770,39 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         _restorePath = std::move(path);
         _showRestoredLine = showRestoredLine;
+    }
+
+    // For a connection from ConptyConnection::FindKept. The program is still running, and prints
+    // its screen itself, so there must not be anything between it and the text from the file.
+    void TermControl::ContinueFromPath(winrt::hstring path)
+    {
+        _restorePath = std::move(path);
+        _continues = true;
+    }
+
+    // Method Description:
+    // - Lets the program go on when this control closes, if its profile says so.
+    // Arguments:
+    // - path: Where the text of the pane goes, for RestoreFromPath.
+    // - description: For the list of programs that run without a window.
+    // Return Value:
+    // - Whether it does. Then all that's left to do with this control is to close it.
+    bool TermControl::KeepRunning(const winrt::hstring& path, const winrt::hstring& description)
+    {
+        const auto connection = _core->Connection().try_as<TerminalConnection::ConptyConnection>();
+        if (!connection || !connection.StopReading())
+        {
+            return false;
+        }
+
+        std::wstring screen;
+        // Otherwise it's a pane that was never opened. Everything of it is still where it was.
+        if (_restorePath.empty() && !_restoring)
+        {
+            _core->PersistToPath(std::wstring{ path }, false);
+            screen = _core->SerializeScreen();
+        }
+        return connection.Keep(description, winrt::hstring{ screen });
     }
 
     // Don't persist us if we weren't ever initialized. In that case, we

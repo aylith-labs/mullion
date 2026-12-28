@@ -190,7 +190,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void Close();
         void PersistToPath(const std::wstring& path, bool elevated);
-        void RestoreFromPath(const wchar_t* path, bool showRestoredLine) const;
+        void RestoreFromPath(const wchar_t* path, bool showRestoredLine, bool continues = false) const;
+        std::wstring SerializeScreen() const;
 
         void ClearQuickFix();
 

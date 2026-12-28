@@ -147,6 +147,8 @@ namespace Microsoft.Terminal.Control
         void LabelLinks(LinkLabelAction action, String letters);
         void ClearBuffer(ClearBufferType clearType);
         void RestoreFromPath(String path, Boolean showRestoredLine);
+        void ContinueFromPath(String path);
+        Boolean KeepRunning(String path, String description);
         void PersistToPath(String path, Boolean elevated);
         void PersistToPathInBackground(String path, Boolean elevated);
         static Int64 TakePersistMicroseconds();

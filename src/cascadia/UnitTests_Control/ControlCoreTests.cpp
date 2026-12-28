@@ -71,6 +71,7 @@ namespace ControlUnitTests
         TEST_METHOD(TestLongHistory);
         TEST_METHOD(TestFullHistoryKeepsPlaceWhenResized);
         TEST_METHOD(TestHistorySurvivesRestart);
+        TEST_METHOD(TestProgramGoesOnInNewTerminal);
 
         TEST_METHOD(TestVisibleLinks);
         TEST_METHOD(TestLinkLabels);
@@ -1517,6 +1518,78 @@ namespace ControlUnitTests
 
         core->RestoreFromPath(path.c_str(), false);
         VERIFY_ARE_EQUAL(L"old output\r\n", core->ReadEntireBuffer());
+    }
+
+    void ControlCoreTests::TestProgramGoesOnInNewTerminal()
+    {
+        const auto path = std::filesystem::temp_directory_path() / L"mullion-keep-running-test.txt";
+        const auto cleanup = wil::scope_exit([&]() noexcept {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        });
+
+        std::wstring lines;
+        for (auto i = 0; i < 100; ++i)
+        {
+            fmt::format_to(std::back_inserter(lines), FMT_COMPILE(L"\x1b[3{}mline {}\x1b[m\r\n"), i % 8, i);
+        }
+
+        struct Case
+        {
+            const wchar_t* name;
+            std::wstring before; // what the program printed while there was a window
+            std::wstring after; // ...and what comes next
+        };
+        const Case cases[]{
+            { L"A few lines", L"one\r\ntwo\r\n> ", L"echo hello" },
+            { L"Nothing at all", L"", L"hello" },
+            { L"A long history", lines + L"> ", L"echo hello\r\nhello\r\n> " },
+            { L"Text in the last column of the last row", lines + std::wstring(30, L'x'), L"next row" },
+            { L"The screen was cleared", lines + L"\x1b[2J\x1b[H> ", L"after\r\n> " },
+            { L"In the middle of the screen", lines + L"\x1b[5;7H\x1b[1;44mhere", L"and on\x1b[m" },
+            { L"Margins, colors and modes", lines + L"\x1b[3;9r\x1b[?1h\x1b[?1003h\x1b[?1006h\x1b[?2004h\x1b[?25l\x1b[?7l\x1b[5 q\x1b]4;1;#123456\x1b\\\x1b]11;#101010\x1b\\\x1b[9;1H\x1b(0", L"\r\nqqq\x1b(B" },
+            { L"A full-screen program", lines + L"> vim\x1b[?1049h\x1b[2J\x1b[H\x1b[7mtitle\x1b[m\x1b[10;3Htext", L"more\x1b[?1049l\r\n> " },
+            { L"In the middle of a sequence", lines + L"\x1b[38;2;1", L"0;20;30mcolored\x1b[m" },
+            { L"In the middle of a title", lines + L"\x1b]2;half a", L" title\x07text" },
+        };
+
+        for (const auto& test : cases)
+        {
+            Log::Comment(test.name);
+            auto [settings, conn] = _createSettingsAndConnection();
+            settings->HistorySize(1000);
+            auto core = createCore(*settings, *conn);
+            _standardInit(core);
+            conn->WriteInput(winrt_wstring_to_array_view(test.before));
+            core->PersistToPath(path.native(), false);
+            const auto screen = core->SerializeScreen();
+
+            auto [newSettings, newConn] = _createSettingsAndConnection();
+            newSettings->HistorySize(1000);
+            auto newCore = createCore(*newSettings, *newConn);
+            _standardInit(newCore);
+            newCore->RestoreFromPath(path.c_str(), false, true);
+            newConn->WriteInput(winrt_wstring_to_array_view(screen));
+
+            const auto compare = [&]() {
+                VERIFY_ARE_EQUAL(std::wstring{ core->ReadEntireBuffer() }, std::wstring{ newCore->ReadEntireBuffer() });
+                VERIFY_ARE_EQUAL(core->_terminal->GetViewport().Top(), newCore->_terminal->GetViewport().Top());
+                VERIFY_ARE_EQUAL(core->_terminal->GetTextBuffer().GetCursor().GetPosition(), newCore->_terminal->GetTextBuffer().GetCursor().GetPosition());
+                // This has everything else.
+                VERIFY_ARE_EQUAL(core->SerializeScreen(), newCore->SerializeScreen());
+            };
+
+            // The first one gave away the sequence that wasn't complete.
+            const auto unfinished = newCore->_terminal->GetStateMachine().TakeUnfinishedSequence();
+            compare();
+
+            Log::Comment(L"...and after more output");
+            for (const auto& c : { conn, newConn })
+            {
+                c->WriteInput(winrt_wstring_to_array_view(unfinished + test.after));
+            }
+            compare();
+        }
     }
 
     void ControlCoreTests::TestHistorySurvivesRestart()

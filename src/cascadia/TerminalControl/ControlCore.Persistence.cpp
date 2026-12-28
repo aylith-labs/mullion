@@ -114,4 +114,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // From before the first piece: if there was new text since, the next save has it.
         _persistedMutationId = mutationId;
     }
+
+    // Method Description:
+    // - For a program that keeps running without a window. See Terminal::SerializeScreen.
+    std::wstring ControlCore::SerializeScreen() const
+    {
+        const auto lock = _terminal->LockForWriting();
+        return _terminal->SerializeScreen();
+    }
 }
