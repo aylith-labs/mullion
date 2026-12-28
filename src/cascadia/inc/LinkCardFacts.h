@@ -581,6 +581,48 @@ namespace Microsoft::Terminal::LinkCards
         return facts;
     }
 
+    // Why a service said no. The same names and numbers as HyperlinkErrorKind.
+    enum class Refusal
+    {
+        SignedOut = 2,
+        NotFound = 3,
+        TimedOut = 4,
+        Other = 5,
+        NoAccess = 6,
+        RateLimited = 7,
+        ServerError = 8
+    };
+
+    // From the HTTP status. GitHub also answers 403 when too much was asked of it, and
+    // then `nothingLeft` is what tells: X-RateLimit-Remaining is 0, or it says when to
+    // come back.
+    inline Refusal RefusalOf(const uint32_t status, const bool nothingLeft)
+    {
+        switch (status)
+        {
+        case 401:
+            return Refusal::SignedOut;
+        case 403:
+            return nothingLeft ? Refusal::RateLimited : Refusal::NoAccess;
+        case 404:
+        case 410:
+            return Refusal::NotFound;
+        case 408:
+        case 504:
+            return Refusal::TimedOut;
+        case 429:
+            return Refusal::RateLimited;
+        default:
+            return status >= 500 && status < 600 ? Refusal::ServerError : Refusal::Other;
+        }
+    }
+
+    // Asking again soon would bring the same answer, so it is one, and kept like one.
+    inline bool IsFinal(const Refusal refusal)
+    {
+        return refusal == Refusal::SignedOut || refusal == Refusal::NotFound || refusal == Refusal::NoAccess;
+    }
+
     // A tab nothing could be built for. True when that is because a request failed, or
     // answered with something else than a list: the tab must then not say that there is
     // nothing. "path" is the tab's own, "step:/pointer"; "stepId" is the request that runs

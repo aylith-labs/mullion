@@ -78,7 +78,10 @@ namespace Microsoft.Terminal.Control
         SignedOut, // the service refused the saved credential
         NotFound,
         TimedOut,
-        Other
+        Other,
+        NoAccess, // signed in, but not allowed to see this
+        RateLimited, // too much was asked of the service; it answers again later
+        ServerError // the service itself has a problem
     };
 
     // How far the details of a web page got.
@@ -94,6 +97,17 @@ namespace Microsoft.Terminal.Control
         HoldsKey, // looks like it holds a key: not fetched, whatever the setting says
         OnYourNetwork, // nothing was sent; always asks
         TurnedOff // hyperlink.webDetails is "never"
+    };
+
+    // Why a web page did not answer.
+    enum HyperlinkWebFailure
+    {
+        None = 0,
+        TimedOut,
+        NoSuchSite, // the name leads nowhere
+        Refused, // nothing listens there, or it cannot be reached
+        Certificate, // no secure connection could be made
+        Other
     };
 
     // Who said yes to reading a web page.
@@ -266,6 +280,8 @@ namespace Microsoft.Terminal.Control
         HyperlinkPreviewWebPage();
 
         HyperlinkWebState State;
+        // Set when State is NoAnswer.
+        HyperlinkWebFailure Failure;
         // As typed in the address; for NotAsked, the site it led to. SiteName is what the
         // page calls itself ("" when it does not).
         String Host;
@@ -306,6 +322,11 @@ namespace Microsoft.Terminal.Control
         String EmbedUrl;
         // Non-empty when the fetch failed; shown in place of the fields.
         String Error;
+        // The HTTP status behind Error, 0 when there is none.
+        UInt32 ErrorStatus;
+        // More is on its way: GetPreviewAsync for the same text has the rest. Tabs that
+        // are not here yet are Pending. Only GetFirstPreviewAsync sets this.
+        Boolean IsPartial;
         // For text matches: the URL the match resolves to.
         String ResolvedUri;
         // Secondary content the user turned on, and the things they can do.
@@ -400,6 +421,9 @@ namespace Microsoft.Terminal.Control
         // says no.
         HyperlinkPreview GetPreviewShell(String text, String integrationHint);
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetPreviewAsync(String text, String integrationHint);
+        // As soon as there is a title, or the whole preview when that is all there is or it
+        // is cached. The requests go on, and GetPreviewAsync waits for the same ones.
+        Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetFirstPreviewAsync(String text, String integrationHint);
         // Same, but ignores (and replaces) anything cached -- what to call
         // after an action has changed the thing being previewed.
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> RefreshAsync(String text, String integrationHint);
@@ -424,8 +448,10 @@ namespace Microsoft.Terminal.Control
         // happen next. Cached details come back complete. Null for anything but http(s).
         HyperlinkPreview GetWebPreview(String uri);
         // Reads the page when "allow" and the settings permit it. Waits a moment before
-        // it sends anything, so Cancel() the operation when the pointer leaves.
-        Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetWebPreviewAsync(String uri, HyperlinkWebAllow allow);
+        // it sends anything, so Cancel() the operation when the pointer leaves. `shown` is
+        // the page the card showed when somebody clicked: that is what they said yes to,
+        // whatever another card has found out since. Null when nobody clicked.
+        Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetWebPreviewAsync(String uri, HyperlinkWebAllow allow, HyperlinkPreviewWebPage shown);
         // The same preview with Icon and Picture filled in. Call it when ImagesPending.
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetWebImagesAsync(String uri);
         Boolean IsWebSiteAllowed(String host);

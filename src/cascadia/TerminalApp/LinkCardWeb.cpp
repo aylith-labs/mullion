@@ -42,6 +42,7 @@ namespace winrt::TerminalApp::implementation
         struct WebPage
         {
             HyperlinkWebState State{ HyperlinkWebState::NoAnswer };
+            Web::Failure Failure{ Web::Failure::Other }; // for NoAnswer
             Web::Address Asked;
             Web::Address Final;
             Web::PageHead Head;
@@ -194,6 +195,10 @@ namespace winrt::TerminalApp::implementation
 
             Control::HyperlinkPreviewWebPage web;
             web.State(state);
+            if (state == HyperlinkWebState::NoAnswer)
+            {
+                web.Failure(page ? static_cast<Control::HyperlinkWebFailure>(page->Failure) : Control::HyperlinkWebFailure::Other);
+            }
             const auto& at = page && state == HyperlinkWebState::NotAsked ? std::optional{ page->Final } : address;
             web.Host(at ? hstring{ at->host } : hstring{});
             web.IsLocal(state == HyperlinkWebState::OnYourNetwork || (page && page->Local));
@@ -273,6 +278,7 @@ namespace winrt::TerminalApp::implementation
                 page->State = HyperlinkWebState::NoDetails;
                 return page;
             case Web::Outcome::NoAnswer:
+                page->Failure = reply.failure;
                 return page;
             case Web::Outcome::Answered:
             default:
@@ -414,7 +420,7 @@ namespace winrt::TerminalApp::implementation
         return Show(uri, address, may ? HyperlinkWebState::Loading : HyperlinkWebState::NotAsked, nullptr);
     }
 
-    IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetWebPreviewAsync(hstring uri, Control::HyperlinkWebAllow allow)
+    IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetWebPreviewAsync(hstring uri, Control::HyperlinkWebAllow allow, Control::HyperlinkPreviewWebPage shown)
     {
         const auto strongThis = get_strong();
         const auto cancellation = co_await winrt::get_cancellation_token();
@@ -434,23 +440,27 @@ namespace winrt::TerminalApp::implementation
         {
             co_return now;
         }
-        // The card asked about the place the address led to, not about the address.
-        const auto ledAway = state == HyperlinkWebState::NotAsked ? Pages().Find(address->Text()) : nullptr;
-        // Saying yes to the user's own network takes a card that said it is that.
-        const auto allowNetwork = clicked && (state == HyperlinkWebState::OnYourNetwork || (ledAway && ledAway->AgreedNetwork));
-        if (allow == Control::HyperlinkWebAllow::Site && state != HyperlinkWebState::OnYourNetwork)
+        // A yes is to the site the card named, which is where the address led and may not be
+        // the address itself. What is kept about the page can be newer than that card.
+        const auto host = clicked && shown ? shown.Host() : hstring{};
+        const std::wstring named{ host.empty() ? std::wstring_view{ address->host } : std::wstring_view{ host } };
+        auto ledAway = state == HyperlinkWebState::NotAsked ? Pages().Find(address->Text()) : nullptr;
+        if (ledAway && ledAway->Final.host != named)
         {
-            SetWebSiteAllowed(ledAway ? hstring{ ledAway->Final.host } : hstring{ address->host }, true);
+            ledAway = nullptr;
+        }
+        // Saying yes to the user's own network takes a card that said it is that.
+        const auto allowNetwork = clicked && ((state == HyperlinkWebState::OnYourNetwork && shown && shown.IsLocal()) || (ledAway && ledAway->AgreedNetwork));
+        if (allow == Control::HyperlinkWebAllow::Site && state != HyperlinkWebState::OnYourNetwork && shown && !shown.IsLocal())
+        {
+            SetWebSiteAllowed(hstring{ named }, true);
         }
         std::optional<std::vector<std::wstring>> agreed;
         if (_webDetails != Model::HyperlinkWebDetails::Always)
         {
             agreed.emplace(ledAway ? ledAway->Agreed : std::vector<std::wstring>{});
             agreed->push_back(address->host);
-            if (ledAway)
-            {
-                agreed->push_back(ledAway->Final.host);
-            }
+            agreed->push_back(named);
             if (const auto sites = _globals ? _globals.HyperlinkWebDetailsSites() : nullptr)
             {
                 for (const auto& site : sites)

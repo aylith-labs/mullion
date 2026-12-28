@@ -76,6 +76,7 @@ namespace winrt::TerminalApp::implementation
         bool CanPreview(const winrt::hstring& text, const winrt::hstring& integrationHint);
         winrt::Microsoft::Terminal::Control::HyperlinkPreview GetPreviewShell(const winrt::hstring& text, const winrt::hstring& integrationHint);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetPreviewAsync(winrt::hstring text, winrt::hstring integrationHint);
+        winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetFirstPreviewAsync(winrt::hstring text, winrt::hstring integrationHint);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> RefreshAsync(winrt::hstring text, winrt::hstring integrationHint);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreviewTab> GetTabAsync(winrt::hstring text, winrt::hstring integrationHint, winrt::hstring tabKey);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkActionResult> InvokeActionAsync(winrt::hstring text,
@@ -84,7 +85,7 @@ namespace winrt::TerminalApp::implementation
                                                                                                                                  winrt::hstring choiceId,
                                                                                                                                  winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::hstring> fieldValues);
         winrt::Microsoft::Terminal::Control::HyperlinkPreview GetWebPreview(const winrt::hstring& uri);
-        winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetWebPreviewAsync(winrt::hstring uri, winrt::Microsoft::Terminal::Control::HyperlinkWebAllow allow);
+        winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetWebPreviewAsync(winrt::hstring uri, winrt::Microsoft::Terminal::Control::HyperlinkWebAllow allow, winrt::Microsoft::Terminal::Control::HyperlinkPreviewWebPage shown);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetWebImagesAsync(winrt::hstring uri);
         bool IsWebSiteAllowed(const winrt::hstring& host);
         void SetWebSiteAllowed(const winrt::hstring& host, bool allowed);

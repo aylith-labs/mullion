@@ -68,6 +68,16 @@ namespace Microsoft::Terminal::WebLinks
         NoAnswer
     };
 
+    enum class Failure
+    {
+        None,
+        TimedOut,
+        NoSuchSite,
+        Refused,
+        Certificate,
+        Other
+    };
+
     enum class Want
     {
         Page,
@@ -77,6 +87,7 @@ namespace Microsoft::Terminal::WebLinks
     struct Reply
     {
         Outcome outcome{ Outcome::NoAnswer };
+        Failure failure{ Failure::None }; // for NoAnswer
         Address address; // after redirects
         DWORD status{ 0 };
         std::string contentType; // lower case, without parameters
@@ -131,9 +142,38 @@ namespace Microsoft::Terminal::WebLinks
             bool v6{ false };
         };
 
-        // Every address the name has now. Empty when it has none, or in no time.
-        inline std::vector<Endpoint> LookUp(const std::wstring& host, const Clock::time_point deadline)
+        // Why WinHTTP gave up.
+        inline Failure FailureOf(const DWORD error)
         {
+            switch (error)
+            {
+            case ERROR_WINHTTP_TIMEOUT:
+                return Failure::TimedOut;
+            case ERROR_WINHTTP_NAME_NOT_RESOLVED:
+                return Failure::NoSuchSite;
+            case ERROR_WINHTTP_CANNOT_CONNECT:
+                return Failure::Refused;
+            case ERROR_WINHTTP_SECURE_FAILURE:
+            case ERROR_WINHTTP_SECURE_CHANNEL_ERROR:
+            case ERROR_WINHTTP_SECURE_CERT_DATE_INVALID:
+            case ERROR_WINHTTP_SECURE_CERT_CN_INVALID:
+            case ERROR_WINHTTP_SECURE_CERT_REVOKED:
+            case ERROR_WINHTTP_SECURE_CERT_REV_FAILED:
+            case ERROR_WINHTTP_SECURE_CERT_WRONG_USAGE:
+            case ERROR_WINHTTP_SECURE_INVALID_CA:
+            case ERROR_WINHTTP_SECURE_INVALID_CERT:
+            case ERROR_WINHTTP_CLIENT_AUTH_CERT_NEEDED:
+                return Failure::Certificate;
+            default:
+                return Failure::Other;
+            }
+        }
+
+        // Every address the name has now. Empty when it has none, or in no time, and
+        // `failure` says which.
+        inline std::vector<Endpoint> LookUp(const std::wstring& host, const Clock::time_point deadline, Failure& failure)
+        {
+            failure = Failure::Other;
             static const auto started = [] {
                 WSADATA data{};
                 return WSAStartup(MAKEWORD(2, 2), &data) == 0;
@@ -160,12 +200,17 @@ namespace Microsoft::Terminal::WebLinks
             {
                 if (WaitForSingleObject(overlapped.hEvent, Left(deadline)) != WAIT_OBJECT_0)
                 {
+                    failure = Failure::TimedOut;
                     GetAddrInfoExCancel(&cancel);
                     WaitForSingleObject(overlapped.hEvent, INFINITE); // it still owns `overlapped`
                 }
                 result = GetAddrInfoExOverlappedResult(&overlapped);
             }
             CloseHandle(overlapped.hEvent);
+            if (result == WSAHOST_NOT_FOUND || result == WSANO_DATA || result == WSANO_RECOVERY)
+            {
+                failure = Failure::NoSuchSite;
+            }
 
             if (result == NO_ERROR)
             {
@@ -293,6 +338,7 @@ namespace Microsoft::Terminal::WebLinks
         {
             bool answered{ false };
             bool connected{ false };
+            Failure failure{ Failure::Other }; // unless answered
             Reply reply;
             std::wstring location;
         };
@@ -367,12 +413,23 @@ namespace Microsoft::Terminal::WebLinks
             }
             std::ignore = holder.release(); // the callback deletes it when the handle has closed
 
-            if (!WinHttpSendRequest(request.value, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, context) || !exchange->Wait(deadline))
+            // False, with the reason, when a step could not be started or did not end well.
+            const auto done = [&](const BOOL started) {
+                const auto error = started ? ERROR_SUCCESS : GetLastError();
+                if (started && exchange->Wait(deadline))
+                {
+                    return true;
+                }
+                const auto reported = started ? exchange->error.load() : error;
+                hop.failure = reported ? FailureOf(reported) : Failure::TimedOut;
+                return false;
+            };
+            if (!done(WinHttpSendRequest(request.value, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, context)))
             {
                 return hop;
             }
             hop.connected = true;
-            if (!WinHttpReceiveResponse(request.value, nullptr) || !exchange->Wait(deadline))
+            if (!done(WinHttpReceiveResponse(request.value, nullptr)))
             {
                 return hop;
             }
@@ -410,7 +467,7 @@ namespace Microsoft::Terminal::WebLinks
             auto& body = hop.reply.body;
             while (true)
             {
-                if (!WinHttpReadData(request.value, exchange->buffer, sizeof(exchange->buffer), nullptr) || !exchange->Wait(deadline))
+                if (!done(WinHttpReadData(request.value, exchange->buffer, sizeof(exchange->buffer), nullptr)))
                 {
                     // A page that stalls after its head is still a page.
                     hop.answered = want == Want::Page && !body.empty();
@@ -509,12 +566,13 @@ namespace Microsoft::Terminal::WebLinks
                 return reply;
             }
 
-            const auto endpoints = LookUp(address.host, deadline);
+            const auto endpoints = LookUp(address.host, deadline, reply.failure);
             if (endpoints.empty())
             {
                 reply.outcome = Outcome::NoAnswer;
                 return reply;
             }
+            reply.failure = Failure::None;
             // One private address among several is enough.
             if (!allowed && !std::all_of(endpoints.begin(), endpoints.end(), [](const auto& e) { return e.isPublic; }))
             {
@@ -535,6 +593,7 @@ namespace Microsoft::Terminal::WebLinks
             if (!hop.answered)
             {
                 reply.outcome = Outcome::NoAnswer;
+                reply.failure = hop.failure;
                 return reply;
             }
 

@@ -254,6 +254,7 @@ namespace winrt::TerminalApp::implementation
         Windows::Data::Json::IJsonValue Last{ nullptr };
         std::wstring Error;
         Control::HyperlinkErrorKind ErrorKind{ Control::HyperlinkErrorKind::None };
+        uint32_t ErrorStatus{ 0 }; // HTTP, 0 when there is none
         // Optional steps that failed. Deliberately NOT the card's error: an
         // absent `gh` or a Jira site without dev-status is an ordinary outcome,
         // and putting it on a hover card would train the user to ignore the
@@ -271,6 +272,7 @@ namespace
     using Snapshot = winrt::TerminalApp::implementation::HyperlinkPreviewSnapshot;
     using PipelineOutcome = winrt::TerminalApp::implementation::HyperlinkPreviewPipeline;
     using TemplateValueMap = std::map<std::wstring, std::wstring>;
+    namespace Facts = ::Microsoft::Terminal::LinkCards;
 
     // ---- small string helpers -------------------------------------------
 
@@ -1083,7 +1085,18 @@ namespace
         std::wstring Body;
         std::wstring Error;
         Control::HyperlinkErrorKind ErrorKind{ Control::HyperlinkErrorKind::Other }; // when Error is not empty
+        uint32_t ErrorStatus{ 0 };
     };
+
+    static_assert(static_cast<int>(Facts::Refusal::SignedOut) == static_cast<int>(Control::HyperlinkErrorKind::SignedOut));
+    static_assert(static_cast<int>(Facts::Refusal::Other) == static_cast<int>(Control::HyperlinkErrorKind::Other));
+    static_assert(static_cast<int>(Facts::Refusal::ServerError) == static_cast<int>(Control::HyperlinkErrorKind::ServerError));
+
+    // Not there and not allowed are answers, and stay that way.
+    bool IsFinal(const Control::HyperlinkErrorKind kind)
+    {
+        return Facts::IsFinal(static_cast<Facts::Refusal>(kind));
+    }
 
     WWH::HttpClient MakeClient(bool allowUntrustedCertificate)
     {
@@ -1233,13 +1246,9 @@ namespace
                                         static_cast<uint32_t>(response.StatusCode()),
                                         std::wstring{ response.ReasonPhrase() });
             const auto status = static_cast<uint32_t>(response.StatusCode());
-            // GitHub answers 403 when too much was asked of it, too. That is not
-            // a reason to send anybody to the settings.
-            const auto spent = status == 403 && response.Headers().HasKey(L"X-RateLimit-Remaining") && response.Headers().Lookup(L"X-RateLimit-Remaining") == L"0";
-            outcome.ErrorKind = status == 401 || (status == 403 && !spent) ? Control::HyperlinkErrorKind::SignedOut :
-                                status == 404 || status == 410             ? Control::HyperlinkErrorKind::NotFound :
-                                status == 408 || status == 504             ? Control::HyperlinkErrorKind::TimedOut :
-                                                                             Control::HyperlinkErrorKind::Other;
+            const auto nothingLeft = response.Headers().HasKey(L"Retry-After") || (response.Headers().HasKey(L"X-RateLimit-Remaining") && response.Headers().Lookup(L"X-RateLimit-Remaining") == L"0");
+            outcome.ErrorKind = static_cast<Control::HyperlinkErrorKind>(Facts::RefusalOf(status, nothingLeft));
+            outcome.ErrorStatus = status;
         }
         return outcome;
     }
@@ -1482,14 +1491,14 @@ namespace
             {
                 if (step.Optional)
                 {
-                    // Not there and not allowed are answers, and stay that way.
-                    outcome.Incomplete |= !step.IsCommand && stepOutcome.ErrorKind != Control::HyperlinkErrorKind::NotFound && stepOutcome.ErrorKind != Control::HyperlinkErrorKind::SignedOut;
+                    outcome.Incomplete |= !step.IsCommand && !IsFinal(stepOutcome.ErrorKind);
                     outcome.OptionalErrors.push_back(std::move(stepOutcome.Error));
                     outcome.FailedSteps.insert(step.Id);
                     continue;
                 }
                 outcome.Error = std::move(stepOutcome.Error);
                 outcome.ErrorKind = stepOutcome.ErrorKind;
+                outcome.ErrorStatus = stepOutcome.ErrorStatus;
                 return;
             }
         }
@@ -1940,6 +1949,7 @@ namespace
         // Why the last question that failed did, so that "no answer" is not read as
         // "there is none". A 404 is an answer and is not kept here.
         mutable Control::HyperlinkErrorKind Failure{ Control::HyperlinkErrorKind::None };
+        mutable uint32_t FailureStatus{ 0 };
 
         IJsonValue Get(const std::wstring& url) const
         {
@@ -1947,6 +1957,7 @@ namespace
             if (now >= Deadline)
             {
                 Failure = Control::HyperlinkErrorKind::TimedOut;
+                FailureStatus = 0;
                 return nullptr;
             }
             HttpCall call;
@@ -1972,6 +1983,7 @@ namespace
                 if (outcome.ErrorKind != Control::HyperlinkErrorKind::NotFound)
                 {
                     Failure = outcome.ErrorKind == Control::HyperlinkErrorKind::None ? Control::HyperlinkErrorKind::Other : outcome.ErrorKind;
+                    FailureStatus = outcome.ErrorStatus;
                 }
                 return nullptr;
             }
@@ -2005,6 +2017,7 @@ namespace
         // A token that may not list organizations is told so every time: that is an
         // answer, and says nothing about the reference being looked for.
         const auto before = std::exchange(client.Failure, Control::HyperlinkErrorKind::None);
+        const auto statusBefore = client.FailureStatus;
 
         const auto pages = [&](std::wstring_view resource, const auto& each) {
             for (int page = 1; page <= 3; ++page)
@@ -2039,10 +2052,11 @@ namespace
             AddOwnerOnce(byRepo[LowerName(std::wstring{ repo.GetNamedString(L"name", L"") })], owner);
         });
 
-        const auto complete = client.Failure == Control::HyperlinkErrorKind::None || client.Failure == Control::HyperlinkErrorKind::SignedOut;
+        const auto complete = client.Failure == Control::HyperlinkErrorKind::None || IsFinal(client.Failure);
         if (complete)
         {
             client.Failure = before;
+            client.FailureStatus = statusBefore;
         }
 
         std::scoped_lock lock{ state.Mutex };
@@ -2135,7 +2149,6 @@ namespace
 
     // The enums of LinkCardFacts.h are written out there because its tests know no
     // projection. These keep the two lists the same.
-    namespace Facts = ::Microsoft::Terminal::LinkCards;
     static_assert(static_cast<int>(Facts::StateColor::Red) == static_cast<int>(Control::HyperlinkStateColor::Red));
     static_assert(static_cast<int>(Facts::StateIcon::Session) == static_cast<int>(Control::HyperlinkStateIcon::Session));
     static_assert(static_cast<int>(Facts::TimeKind::LastActivity) == static_cast<int>(Control::HyperlinkTimeKind::LastActivity));
@@ -2225,11 +2238,16 @@ namespace
         else if (code == L"ratelimited")
         {
             preview.Error(L"Slack asked to wait a moment.");
-            preview.ErrorKind(Control::HyperlinkErrorKind::Other);
+            preview.ErrorKind(Control::HyperlinkErrorKind::RateLimited);
+        }
+        else if (code == L"missing_scope")
+        {
+            preview.Error(L"The Slack token may not read messages.");
+            preview.ErrorKind(Control::HyperlinkErrorKind::NoAccess);
         }
         else
         {
-            preview.Error(winrt::hstring{ code == L"missing_scope" ? std::wstring{ L"The Slack token may not read messages." } : fmt::format(L"Slack did not accept the saved token ({}).", code) });
+            preview.Error(winrt::hstring{ fmt::format(L"Slack did not accept the saved token ({}).", code) });
             preview.ErrorKind(Control::HyperlinkErrorKind::SignedOut);
         }
     }
@@ -2462,16 +2480,20 @@ namespace
                     if (GetTickCount64() >= client.Deadline)
                     {
                         client.Failure = Control::HyperlinkErrorKind::TimedOut;
+                        client.FailureStatus = 0;
                     }
                     if (candidates.empty() || pickUnknown)
                     {
                         const auto failure = client.Failure;
                         preview.ErrorKind(failure == Control::HyperlinkErrorKind::None ? Control::HyperlinkErrorKind::NotFound : failure);
+                        preview.ErrorStatus(failure == Control::HyperlinkErrorKind::None ? 0 : client.FailureStatus);
                         preview.Error(winrt::hstring{
-                            failure == Control::HyperlinkErrorKind::None      ? fmt::format(L"No GitHub repository named {} has #{}.", repo, number) :
-                            failure == Control::HyperlinkErrorKind::TimedOut  ? fmt::format(L"GitHub took too long to find which {} {}#{} refers to.", repo, repo, number) :
-                            failure == Control::HyperlinkErrorKind::SignedOut ? fmt::format(L"GitHub refused the saved token while looking for {}#{}.", repo, number) :
-                                                                                fmt::format(L"GitHub could not say which {} {}#{} refers to.", repo, repo, number) });
+                            failure == Control::HyperlinkErrorKind::None        ? fmt::format(L"No GitHub repository named {} has #{}.", repo, number) :
+                            failure == Control::HyperlinkErrorKind::TimedOut    ? fmt::format(L"GitHub took too long to find which {} {}#{} refers to.", repo, repo, number) :
+                            failure == Control::HyperlinkErrorKind::SignedOut   ? fmt::format(L"GitHub refused the saved token while looking for {}#{}.", repo, number) :
+                            failure == Control::HyperlinkErrorKind::NoAccess    ? fmt::format(L"The saved GitHub token may not look for {}#{}.", repo, number) :
+                            failure == Control::HyperlinkErrorKind::RateLimited ? fmt::format(L"GitHub was asked too much to look for {}#{} now.", repo, number) :
+                                                                                  fmt::format(L"GitHub could not say which {} {}#{} refers to.", repo, repo, number) });
                         return preview;
                     }
                     preview.ErrorKind(Control::HyperlinkErrorKind::NotFound);
@@ -2758,6 +2780,7 @@ namespace
         {
             preview.Error(winrt::hstring{ error });
             preview.ErrorKind(pipeline.ErrorKind == Control::HyperlinkErrorKind::None ? Control::HyperlinkErrorKind::Other : pipeline.ErrorKind);
+            preview.ErrorStatus(pipeline.ErrorStatus);
         }
         else if (plugin.Id == L"slack")
         {
@@ -3692,6 +3715,11 @@ namespace winrt::TerminalApp::implementation
     }
 
     IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetPreviewAsync(hstring text, hstring integrationHint)
+    {
+        return _previewAsync(std::move(text), std::move(integrationHint), false);
+    }
+
+    IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetFirstPreviewAsync(hstring text, hstring integrationHint)
     {
         return _previewAsync(std::move(text), std::move(integrationHint), false);
     }

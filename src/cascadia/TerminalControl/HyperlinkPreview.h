@@ -187,6 +187,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, SiteName);
         WINRT_PROPERTY(hstring, Title);
         WINRT_PROPERTY(hstring, Description);
+        WINRT_PROPERTY(HyperlinkWebFailure, Failure, HyperlinkWebFailure::None);
         WINRT_PROPERTY(bool, IsLocal, false);
         WINRT_PROPERTY(bool, CanAllowSite, false);
         WINRT_PROPERTY(Windows::Storage::Streams::IBuffer, Icon, nullptr);
@@ -244,6 +245,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, CopyText);
         WINRT_PROPERTY(Control::HyperlinkPreviewChecks, Checks, nullptr);
         WINRT_PROPERTY(HyperlinkErrorKind, ErrorKind, HyperlinkErrorKind::None);
+        WINRT_PROPERTY(uint32_t, ErrorStatus, 0);
+        WINRT_PROPERTY(bool, IsPartial, false);
         WINRT_PROPERTY(Control::HyperlinkPreviewFile, File, nullptr);
         WINRT_PROPERTY(Control::HyperlinkPreviewWebPage, WebPage, nullptr);
     };

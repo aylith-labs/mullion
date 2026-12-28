@@ -554,7 +554,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Previews::HyperlinkPreview preview{ nullptr };
         try
         {
-            const auto operation = provider.GetWebPreviewAsync(address, allow);
+            const auto operation = provider.GetWebPreviewAsync(address, allow, _link.preview ? _link.preview.WebPage() : nullptr);
             _operation = operation;
             preview = co_await operation;
         }

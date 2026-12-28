@@ -36,6 +36,7 @@ namespace ControlUnitTests
         TEST_METHOD(StopsReadingAfterTheHead);
         TEST_METHOD(StopsAtTheLimit);
         TEST_METHOD(StopsAtTheDeadline);
+        TEST_METHOD(SaysWhyThereIsNoAnswer);
         TEST_METHOD(OnlyReadsWhatWasAskedFor);
         TEST_METHOD(PicturesMayHoldAKey);
         TEST_METHOD(PicturesStayOffTheNetwork);
@@ -393,6 +394,35 @@ namespace ControlUnitTests
         const auto start = std::chrono::steady_clock::now();
         VerifyOutcome(Outcome::NoAnswer, Fetch(server.At(L"/"), true, 500ms));
         VERIFY_IS_TRUE(std::chrono::steady_clock::now() - start < 2s);
+    }
+
+    void WebPageFetcherTests::SaysWhyThereIsNoAnswer()
+    {
+        const auto why = [](const Failure expected, const Reply& reply) {
+            VerifyOutcome(Outcome::NoAnswer, reply);
+            VERIFY_ARE_EQUAL(static_cast<int>(expected), static_cast<int>(reply.failure));
+        };
+
+        Server silent{ [](const SOCKET, const std::string&) { std::this_thread::sleep_for(700ms); } };
+        why(Failure::TimedOut, Fetch(silent.At(L"/"), true, 300ms));
+
+        Server rude{ [](const SOCKET, const std::string&) {} };
+        why(Failure::Other, Fetch(rude.At(L"/")));
+
+        // A part of a name has at most 63 letters, so nobody has to be asked about it.
+        why(Failure::NoSuchSite, Fetch(*Parse(L"https://this-name-is-longer-than-the-sixty-three-letters-a-part-may-have.example/")));
+
+        uint16_t closed = 0;
+        {
+            Server gone{ [](const SOCKET, const std::string&) {} };
+            closed = gone.port;
+        }
+        why(Failure::Refused, Fetch(*Parse(L"http://127.0.0.1:" + std::to_wstring(closed) + L"/")));
+
+        VERIFY_ARE_EQUAL(static_cast<int>(Failure::Certificate), static_cast<int>(details::FailureOf(ERROR_WINHTTP_SECURE_FAILURE)));
+
+        Server open{ [](const SOCKET client, const std::string&) { Page(client, "<title>x</title>"); } };
+        VERIFY_ARE_EQUAL(static_cast<int>(Failure::None), static_cast<int>(Fetch(open.At(L"/")).failure));
     }
 
     void WebPageFetcherTests::OnlyReadsWhatWasAskedFor()

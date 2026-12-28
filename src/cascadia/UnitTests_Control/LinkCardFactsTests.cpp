@@ -30,6 +30,7 @@ namespace ControlUnitTests
         TEST_METHOD(NothingFetchedSaysNothing);
         TEST_METHOD(ReadsTheLinkItself);
         TEST_METHOD(AFailedTabIsNotAnEmptyOne);
+        TEST_METHOD(KnowsWhyAServiceSaidNo);
     };
 
     using Values = std::map<std::wstring, std::wstring, std::less<>>;
@@ -239,6 +240,36 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"4f2a91c7" }, read(L"stith", { { L"id", L"4f2a91c7-0000" } }).number);
         VERIFY_ARE_EQUAL(std::wstring{ L"w1N:p39" }, read(L"shefrd", { { L"pane", L"w1N:p39" } }).number);
         VERIFY_ARE_EQUAL(std::wstring{}, read(L"slack", { { L"channel", L"C0EXAMPLE" } }).number);
+    }
+
+    void LinkCardFactsTests::KnowsWhyAServiceSaidNo()
+    {
+        using LinkCards::Refusal;
+        const auto is = [](const Refusal expected, const uint32_t status, const bool nothingLeft = false) {
+            VERIFY_ARE_EQUAL(static_cast<int>(expected), static_cast<int>(LinkCards::RefusalOf(status, nothingLeft)));
+        };
+        is(Refusal::SignedOut, 401);
+        is(Refusal::NoAccess, 403);
+        is(Refusal::RateLimited, 403, true);
+        is(Refusal::RateLimited, 429);
+        is(Refusal::NotFound, 404);
+        is(Refusal::NotFound, 410);
+        is(Refusal::TimedOut, 408);
+        is(Refusal::TimedOut, 504);
+        is(Refusal::ServerError, 500);
+        is(Refusal::ServerError, 503);
+        is(Refusal::Other, 400);
+        is(Refusal::Other, 422);
+
+        // These would be the same a moment later. The others are asked again soon.
+        for (const auto refusal : { Refusal::SignedOut, Refusal::NotFound, Refusal::NoAccess })
+        {
+            VERIFY_IS_TRUE(LinkCards::IsFinal(refusal));
+        }
+        for (const auto refusal : { Refusal::TimedOut, Refusal::RateLimited, Refusal::ServerError, Refusal::Other })
+        {
+            VERIFY_IS_FALSE(LinkCards::IsFinal(refusal));
+        }
     }
 
     void LinkCardFactsTests::AFailedTabIsNotAnEmptyOne()
