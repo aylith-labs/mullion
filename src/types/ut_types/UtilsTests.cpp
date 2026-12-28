@@ -876,7 +876,8 @@ void UtilsTests::TestLinksToRemotePaths()
     std::filesystem::create_directories(root / L"folder" / L"below");
     const auto cleanup = wil::scope_exit([&] {
         std::error_code error;
-        std::filesystem::remove_all(root, error);
+        // Literally, or the names with a dot at the end stay.
+        std::filesystem::remove_all(LR"(\\?\)" + root.wstring(), error);
     });
     { std::ofstream{ root / L"folder" / L"x.md" } << "x"; }
 
@@ -905,6 +906,20 @@ void UtilsTests::TestLinksToRemotePaths()
     VERIFY_IS_TRUE(link(L"top", at(L"folder").substr(2), true));
     VERIFY_IS_TRUE(link(L"round", L"trip", true));
     VERIFY_IS_TRUE(link(L"trip", L"round", true));
+    // Names that only a literal path can give.
+    const auto literally = [&](const std::wstring_view name, const std::wstring_view target) {
+        return CreateSymbolicLinkW((LR"(\\?\)" + at(name)).c_str(), std::wstring{ target }.c_str(), SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE | SYMBOLIC_LINK_FLAG_DIRECTORY) != 0;
+    };
+    VERIFY_IS_TRUE(literally(L"dot.", LR"(\\server.example\share)"));
+    VERIFY_IS_TRUE(literally(L"space ", LR"(\\server.example\share)"));
+    VERIFY_IS_TRUE(literally(L"to dot", L"dot."));
+    VERIFY_IS_TRUE(literally(L"to dot too", LR"(folder\..\dot.)"));
+    VERIFY_IS_TRUE(literally(L"to a dot", LR"(\\?\)" + at(L"dot.")));
+    VERIFY_IS_TRUE(link(L"to stream", L"shared:$I30", true));
+    VERIFY_IS_TRUE(link(L"near stream", L"folder:$I30", true));
+    VERIFY_IS_TRUE(link(L"near slash", at(L"folder") + LR"(\)", true));
+    VERIFY_IS_TRUE(link(L"a long name for a shared folder", LR"(\\server.example\share)", true));
+    VERIFY_IS_TRUE(link(L".wt.json", LR"(\\server.example\share\.wt.json)", false));
 
     for (const auto name : {
              LR"(remote.md)",
@@ -924,6 +939,68 @@ void UtilsTests::TestLinksToRemotePaths()
         VERIFY_IS_TRUE(LeadsToRemotePath(at(name)), name);
         VERIFY_IS_TRUE(LeadsToRemotePath(LR"(\\?\)" + root.wstring() + LR"(\)" + name), name);
     }
+
+    // Other names for the same link: its streams, and what Windows drops from the end.
+    for (const auto name : {
+             LR"(shared:$I30)",
+             LR"(shared:$I30\x.md)",
+             LR"(shared:$i30\a\x.md)",
+             LR"(shared::$INDEX_ALLOCATION\x.md)",
+             LR"(shared:$I30:$INDEX_ALLOCATION\x.md)",
+             LR"(shared:$I30:$BITMAP\x.md)",
+             LR"(shared:\x.md)",
+             LR"(shared\a:$I30\x.md)",
+             LR"(SHARED:$I30\x.md)",
+             LR"(folder\up:$I30\shared:$I30\x.md)",
+             LR"(near:$I30\up\shared::$INDEX_ALLOCATION\x.md)",
+             LR"(remote.md:s)",
+             LR"(remote.md::$DATA)",
+             LR"(remote.md:s:$DATA)",
+             LR"(remote.md:12:5)",
+             LR"(folder\below\up.md::$DATA)",
+             LR"(remote.md.)",
+             LR"(remote.md )",
+             LR"(remote.md. .)",
+             LR"(shared.\x.md)",
+             LR"(shared.\a:$I30\x.md::$DATA )",
+             LR"(space \x.md)",
+             LR"(space :$I30\x.md)",
+             LR"(to dot\x.md)",
+             LR"(to dot too\x.md)",
+             LR"(to a dot\x.md)",
+             LR"(to dot:$I30\x.md)",
+             LR"(to stream\x.md)",
+             LR"(near slash\up\shared\x.md)",
+         })
+    {
+        VERIFY_IS_TRUE(LeadsToRemotePath(at(name)), name);
+        auto slashes = at(name);
+        std::replace(slashes.begin(), slashes.end(), L'\\', L'/');
+        VERIFY_IS_TRUE(LeadsToRemotePath(slashes), name);
+        VERIFY_IS_FALSE(MayOpenReportedDirectory(at(name), root.wstring()), name);
+    }
+    // A literal path keeps such an end, so it is not the file that others may open.
+    for (const auto name : { LR"(dot.\x.md)", LR"(dot.)", LR"(space \x.md)", LR"(space )", LR"(folder\x.md.)", LR"(shared.\x.md)" })
+    {
+        VERIFY_IS_TRUE(LeadsToRemotePath(LR"(\\?\)" + at(name)), name);
+    }
+    // The short name, on a disk that has them.
+    WIN32_FIND_DATAW found{};
+    if (const wil::unique_hfind search{ FindFirstFileW(at(L"a long name for a shared folder").c_str(), &found) }; search && found.cAlternateFileName[0])
+    {
+        const auto shortName = found.cAlternateFileName;
+        VERIFY_IS_TRUE(LeadsToRemotePath(at(shortName)), shortName);
+        VERIFY_IS_TRUE(LeadsToRemotePath(at(shortName) + LR"(\x.md)"), shortName);
+        VERIFY_IS_TRUE(LeadsToRemotePath(at(shortName) + LR"(:$I30\x.md)"), shortName);
+        VERIFY_IS_TRUE(LeadsToRemotePath(at(shortName) + LR"(.\x.md)"), shortName);
+    }
+
+    // How ActionMap asks about the snippets of the pane's directory.
+    VERIFY_IS_FALSE(MayOpenReportedDirectory(at(L".wt.json"), root.wstring()));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(at(LR"(folder\.wt.json)"), at(L"folder")));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(at(LR"(shared\.wt.json)"), at(L"shared")));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(LR"(\\server.example\share\.wt.json)", LR"(\\server.example\share\)"));
+
     // A printed directory. Only the user can choose to start behind such a link.
     VERIFY_IS_TRUE(MayOpenReportedDirectory(at(L"folder"), {}));
     VERIFY_IS_TRUE(MayOpenReportedDirectory(at(LR"(near\below)"), at(L"folder")));
@@ -944,6 +1021,15 @@ void UtilsTests::TestLinksToRemotePaths()
              LR"(top\x.md)",
              LR"(gone.md)",
              LR"(folder\up)",
+             LR"(folder:$I30\x.md)",
+             LR"(folder\x.md::$DATA)",
+             LR"(folder\x.md:12:5)",
+             LR"(folder\x?.md)",
+             LR"(folder.\x.md.)",
+             LR"(near:$I30\x.md)",
+             LR"(near stream\x.md)",
+             LR"(near slash\x.md)",
+             LR"(near slash)",
          })
     {
         VERIFY_IS_FALSE(LeadsToRemotePath(at(name)), name);

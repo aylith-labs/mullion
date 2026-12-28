@@ -1596,13 +1596,15 @@ namespace
         if (!file)
         {
             const auto error = GetLastError();
-            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+            // No file can have a name that is not valid, such as "a?b".
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_INVALID_NAME)
             {
                 return PathPart::Missing;
             }
-            // This one asks the folder above when the file itself does not answer.
-            const auto attributes = GetFileAttributesW(opened.c_str());
-            return attributes != INVALID_FILE_ATTRIBUTES && WI_IsFlagClear(attributes, FILE_ATTRIBUTE_REPARSE_POINT) ? PathPart::Plain : PathPart::Unreadable;
+            // The folder above still answers for a file that is locked, such as pagefile.sys.
+            WIN32_FIND_DATAW found{};
+            const wil::unique_hfind search{ FindFirstFileW(opened.c_str(), &found) };
+            return search && WI_IsFlagClear(found.dwFileAttributes, FILE_ATTRIBUTE_REPARSE_POINT) ? PathPart::Plain : PathPart::Unreadable;
         }
 
         FILE_ATTRIBUTE_TAG_INFO info{};
@@ -1666,6 +1668,30 @@ namespace
             }
         }
     }
+
+    // Where a relative link leads: from `folder`, which ends in a separator, and never
+    // above `root`. The names stay as they are. GetFullPathNameW would drop a dot at the end
+    // of one, while Windows looks for the name with the dot.
+    std::wstring _followRelative(std::wstring folder, const size_t root, std::wstring_view target)
+    {
+        while (!target.empty())
+        {
+            const auto part = target.substr(0, target.find(L'\\'));
+            if (part == L"..")
+            {
+                if (folder.size() > root + 1)
+                {
+                    folder.resize(folder.rfind(L'\\', folder.size() - 2) + 1);
+                }
+            }
+            else if (!part.empty() && part != L".")
+            {
+                folder.append(part).push_back(L'\\');
+            }
+            target.remove_prefix(std::min(part.size() + 1, target.size()));
+        }
+        return folder;
+    }
 }
 
 bool Utils::LeadsToRemotePath(std::wstring_view path) noexcept
@@ -1674,17 +1700,24 @@ try
     // A folder that a disk is mounted in leads to its volume, which is on this machine.
     static constexpr std::wstring_view volume{ LR"(\\?\Volume{)" };
     static constexpr std::wstring_view kernelPrefix{ LR"(\??\)" };
+    static constexpr std::wstring_view literal{ LR"(\\?\)" };
 
     if (path.empty() || IsRemoteUncPath(path))
     {
         return !path.empty();
     }
 
-    std::wstring text{ path };
+    // From here on every name is read as it is written, which is what Windows does behind a
+    // link. A literal path that means something else once it is resolved, such as one with
+    // a dot at the end of a name, would be read as one file and may be opened as another.
+    auto text = _fullPath(std::wstring{ path });
+    if (path.starts_with(literal) && text != path)
+    {
+        return true;
+    }
     // Windows gives up after 63 links.
     for (auto followed = 0; followed < 64; ++followed)
     {
-        text = _fullPath(text);
         size_t root; // the end of "C:\", "\\server\share\" or the volume's name
         if (til::starts_with_insensitive_ascii(text, volume))
         {
@@ -1696,7 +1729,7 @@ try
             {
                 return true;
             }
-            if (text.starts_with(LR"(\\?\)"))
+            if (text.starts_with(literal))
             {
                 text = til::starts_with_insensitive_ascii(text, LR"(\\?\UNC\)") ? LR"(\\)" + text.substr(8) : text.substr(4);
             }
@@ -1730,7 +1763,9 @@ try
         {
             const auto end = std::min(text.find(L'\\', at), text.size());
             LinkText link;
-            const auto part = _readPart(text.substr(0, end), link);
+            // "docs:$I30" and "docs::$INDEX_ALLOCATION" are other names for the folder "docs",
+            // and lead where it leads. Asked about as they are, they do not exist.
+            const auto part = _readPart(text.substr(0, std::min(text.find(L':', at), end)), link);
             if (part == PathPart::Missing)
             {
                 return false;
@@ -1745,6 +1780,8 @@ try
                 continue;
             }
 
+            // Windows follows no link with a "/" in it. Reading it as "\" can only refuse more.
+            std::replace(link.target.begin(), link.target.end(), L'/', L'\\');
             if (link.relative)
             {
                 if (link.target.starts_with(LR"(\\)"))
@@ -1752,7 +1789,7 @@ try
                     return true;
                 }
                 // Either from where the link is, or from the top of its disk.
-                next = text.substr(0, link.target.starts_with(L'\\') ? root : at) + link.target;
+                next = _followRelative(text.substr(0, link.target.starts_with(L'\\') ? root + 1 : at), root, link.target);
             }
             else
             {
@@ -1760,9 +1797,14 @@ try
                 {
                     return true;
                 }
-                next = LR"(\\?\)" + link.target.substr(kernelPrefix.size());
+                next = std::wstring{ literal } + link.target.substr(kernelPrefix.size());
             }
-            next.append(text, end);
+            // The rest of the path starts with a separator of its own.
+            if (next.ends_with(L'\\'))
+            {
+                next.pop_back();
+            }
+            next.append(end < text.size() ? std::wstring_view{ text }.substr(end) : std::wstring_view{ LR"(\)" });
             break;
         }
         if (next.empty())
