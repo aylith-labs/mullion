@@ -106,6 +106,8 @@ namespace Lintel
         // \??\ is the kernel's spelling of \\?\, and is opened as it is.
         if (path.size() >= 4 && separator(path[0]) && path[1] == L'?' && path[2] == L'?' && separator(path[3])) return true;
         if (path.size() < 2 || !separator(path[0]) || !separator(path[1])) return false;
+        // After exactly \\?\ a "/" is a letter like any other, so "localhost/x" is one name there.
+        if (path.starts_with(L"\\\\?\\") && path.find(L'/') != std::wstring_view::npos) return true;
         auto rest = path.substr(2);
         const auto device = !rest.empty() && (rest[0] == L'?' || rest[0] == L'.');
         auto named = 0;
@@ -127,7 +129,12 @@ namespace Lintel
         }
         const auto end = std::find_if(rest.begin(), rest.end(), separator);
         const std::wstring_view server{ rest.data(), static_cast<size_t>(end - rest.begin()) };
-        return server.empty() || server == L"." || ClassifyFileHost(server, localNames) == FileHostKind::Remote;
+        if (server.empty() || server == L"." || ClassifyFileHost(server, localNames) == FileHostKind::Remote) return true;
+        // \\localhost\pipe\x is \\.\pipe\x: a program that listens, not a file.
+        const auto from = std::min(rest.find_first_not_of(L"\\/", server.size()), rest.size());
+        auto share = rest.substr(from, std::min(rest.find_first_of(L"\\/", from), rest.size()) - from);
+        share = share.substr(0, share.find_last_not_of(L". ") + 1);
+        return EqualsAsciiInsensitive(share, L"pipe") || EqualsAsciiInsensitive(share, L"mailslot");
     }
     inline std::optional<PathCandidate> SelectPathCandidate(const std::vector<PathCandidate>& candidates, const std::vector<bool>& exists)
     {
