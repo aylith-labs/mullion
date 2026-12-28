@@ -1262,6 +1262,10 @@ namespace winrt::TerminalApp::implementation
         // measure pass, and GetTemplateChild finds nothing until it has run.
         _tabView.ApplyTemplate();
 
+        using winrt::Windows::UI::Xaml::Controls::ScrollBarVisibility;
+        using winrt::Windows::UI::Xaml::Controls::ScrollMode;
+        using winrt::Windows::UI::Xaml::Controls::ScrollViewer;
+
         if (!_tabStripList)
         {
             const auto& templatedTabView{ _tabView.try_as<Windows::UI::Xaml::Controls::IControlProtected>() };
@@ -1285,6 +1289,20 @@ namespace winrt::TerminalApp::implementation
                 {
                     page->_ClampVerticalTabList();
                     page->_QueueTabWidths();
+                }
+            });
+
+            // MUX turns horizontal scrolling back on at every size change
+            // (TabView::UpdateTabWidths). In a column that measures the tabs at
+            // their full width and gives the space to the scroll arrows, so long
+            // titles are cut off. Turn it off again at once: later would mean a
+            // layout pass at the full width, which makes MUX turn it on again.
+            // Setting it calls this once more, and there it stops.
+            _tabStripList.RegisterPropertyChangedCallback(ScrollViewer::HorizontalScrollBarVisibilityProperty(), [weakThis = get_weak()](const DependencyObject& list, auto&&) {
+                const auto page{ weakThis.get() };
+                if (page && page->_tabViewIsVertical && ScrollViewer::GetHorizontalScrollBarVisibility(list) != ScrollBarVisibility::Disabled)
+                {
+                    ScrollViewer::SetHorizontalScrollBarVisibility(list, ScrollBarVisibility::Disabled);
                 }
             });
         }
@@ -1339,15 +1357,14 @@ namespace winrt::TerminalApp::implementation
         // A column-shaped strip needs exactly the opposite, and going back needs
         // the original restored - which the old code never did, because it could
         // only ever travel one way.
-        using winrt::Windows::UI::Xaml::Controls::ScrollBarVisibility;
-        using winrt::Windows::UI::Xaml::Controls::ScrollMode;
-        using winrt::Windows::UI::Xaml::Controls::ScrollViewer;
+        //
+        // The flag comes first: while it says vertical, the callback above undoes
+        // the Auto that a horizontal strip needs.
+        _tabViewIsVertical = vertical;
         ScrollViewer::SetHorizontalScrollBarVisibility(tabList, vertical ? ScrollBarVisibility::Disabled : ScrollBarVisibility::Auto);
         ScrollViewer::SetHorizontalScrollMode(tabList, vertical ? ScrollMode::Disabled : ScrollMode::Enabled);
         ScrollViewer::SetVerticalScrollBarVisibility(tabList, vertical ? ScrollBarVisibility::Auto : ScrollBarVisibility::Disabled);
         ScrollViewer::SetVerticalScrollMode(tabList, vertical ? ScrollMode::Enabled : ScrollMode::Disabled);
-
-        _tabViewIsVertical = vertical;
     }
 
     // Method Description:
