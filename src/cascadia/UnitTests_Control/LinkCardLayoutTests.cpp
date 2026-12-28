@@ -20,6 +20,9 @@ namespace ControlUnitTests
         END_TEST_CLASS()
 
         TEST_METHOD(EveryKindHasASize);
+        TEST_METHOD(NoLengthIsNegative);
+        TEST_METHOD(FindsTheLinkInItsRow);
+        TEST_METHOD(TwoLinksWithOneAddress);
         TEST_METHOD(OnlyAChosenLimitShrinksIt);
         TEST_METHOD(OpensOnTheSideWithRoom);
         TEST_METHOD(StaysInsideThePane);
@@ -300,6 +303,69 @@ namespace ControlUnitTests
         editor.RemoveRow(0);
         editor.Step(1, 0);
         VERIFY_IS_FALSE(editor.HasSelection());
+    }
+
+    void LinkCardLayoutTests::NoLengthIsNegative()
+    {
+        VERIFY_ARE_EQUAL(12.5, Length(12.5));
+        VERIFY_ARE_EQUAL(0.0, Length(0));
+        // The picture of a web page in a pane one letter wide.
+        VERIFY_ARE_EQUAL(0.0, Length(std::round((15.0 - 28) * 17 / 40)));
+        VERIFY_ARE_EQUAL(0.0, Length(std::numeric_limits<double>::quiet_NaN()));
+
+        // Whatever the pane, a card in it has a size that can be set.
+        for (auto pane = 2 * PanePadding + 1; pane < 60; ++pane)
+        {
+            for (const auto line : { false, true })
+            {
+                const auto width = WidthFor(480, line, pane);
+                VERIFY_IS_TRUE(width > 0 && width <= pane);
+                for (const auto part : FitLine({ { 90, 0 }, { 200, 1 }, { 300, 2 } }, 8, width - 120))
+                {
+                    VERIFY_IS_TRUE(part >= 0);
+                }
+            }
+            VERIFY_IS_TRUE(HeightFor(300, 200, pane - 2 * PanePadding, false) > 0);
+        }
+    }
+
+    void LinkCardLayoutTests::FindsTheLinkInItsRow()
+    {
+        const std::string row{ "ab.LLLL.LL" };
+        const auto at = [&](const int32_t column) {
+            return LinkColumns(column, static_cast<int32_t>(row.size()), [&](const int32_t c) { return row.at(c) == 'L'; });
+        };
+        VERIFY_IS_TRUE(std::pair(3, 6) == at(3));
+        VERIFY_IS_TRUE(std::pair(3, 6) == at(5));
+        // Up to the last column, and not a column further.
+        VERIFY_IS_TRUE(std::pair(8, 9) == at(8));
+        VERIFY_IS_TRUE(std::pair(0, 0) == LinkColumns(0, 1, [](int32_t) { return true; }));
+        // The text moved on since: the cell itself is all there is.
+        VERIFY_IS_TRUE(std::pair(1, 1) == at(1));
+    }
+
+    void LinkCardLayoutTests::TwoLinksWithOneAddress()
+    {
+        const std::vector<std::string> rows{ "..LL.LLL", "LLL...LL", "LLLLLLLL" };
+        auto asked = 0;
+        const auto same = [&](const Cell from, const Cell to) {
+            return IsSameLink(from, to, 8, [&](const Cell& cell) {
+                ++asked;
+                return rows.at(cell.row).at(cell.column) == 'L';
+            });
+        };
+        VERIFY_IS_TRUE(same({ 2, 0 }, { 3, 0 }));
+        VERIFY_IS_FALSE(same({ 2, 0 }, { 5, 0 }));
+        // Over the end of a row, in either direction.
+        VERIFY_IS_TRUE(same({ 5, 0 }, { 2, 1 }));
+        VERIFY_IS_TRUE(same({ 2, 1 }, { 5, 0 }));
+        VERIFY_IS_TRUE(same({ 6, 1 }, { 7, 2 }));
+        VERIFY_IS_FALSE(same({ 5, 0 }, { 6, 1 }));
+        // Too far apart to be one link, and no pane at all: nothing is looked at.
+        asked = 0;
+        VERIFY_IS_FALSE(same({ 0, 0 }, { 0, 9 }));
+        VERIFY_IS_FALSE(IsSameLink({ 0, 0 }, { 1, 0 }, 0, [&](const Cell&) { ++asked; return true; }));
+        VERIFY_ARE_EQUAL(0, asked);
     }
 
     void LinkCardLayoutTests::SaysHowLongAgo()

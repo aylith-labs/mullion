@@ -4832,11 +4832,18 @@ namespace winrt::TerminalApp::implementation
             {
                 try
                 {
-                    LinkFieldCatalog::SetRows(self->_settings.GlobalSettings(), service, kind, rows);
-                    self->_settings.WriteSettingsToDisk();
+                    const auto globals = self->_settings.GlobalSettings();
+                    const auto before = LinkFieldCatalog::Rows(globals, service, kind);
+                    LinkFieldCatalog::SetRows(globals, service, kind, rows);
+                    if (self->_settings.WriteSettingsToDisk())
+                    {
+                        return true;
+                    }
+                    LinkFieldCatalog::SetRows(globals, service, kind, before);
                 }
                 CATCH_LOG();
             }
+            return false;
         };
         _hyperlinkPreviewService->PersistWebSite = [weak = get_weak()](hstring host, bool allowed) {
             if (const auto self = weak.get())

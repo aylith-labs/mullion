@@ -207,9 +207,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         Controls::Grid row;
         Controls::ColumnDefinition filled;
-        filled.Width({ percent, GridUnitType::Star });
+        filled.Width({ std::clamp(percent, 0.0, 100.0), GridUnitType::Star });
         Controls::ColumnDefinition empty;
-        empty.Width({ 100 - percent, GridUnitType::Star });
+        empty.Width({ 100 - std::clamp(percent, 0.0, 100.0), GridUnitType::Star });
         row.ColumnDefinitions().Append(filled);
         row.ColumnDefinitions().Append(empty);
         Controls::Border bar;
@@ -241,7 +241,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                           full + L"\n" + always);
         };
         update(text);
-        text.IsTextTrimmedChanged([update](const Controls::TextBlock& sender, auto&&) { update(sender); });
+        text.IsTextTrimmedChanged(Guarded([update](const Controls::TextBlock& sender, auto&&) { update(sender); }));
     }
 
     // The control can be found again by its key, which is how the keyboard stays where it
@@ -255,12 +255,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void LinkCard::_onClick(const Controls::Primitives::ButtonBase& button, const std::wstring_view key, ClickHandler click)
     {
         _remember(button, key);
-        button.Click([weakThis = get_weak(), click = std::move(click)](auto&&, auto&&) {
+        button.Click(Guarded([weakThis = get_weak(), click = std::move(click)](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 click(*self);
             }
-        });
+        }));
     }
 
     LinkCard::Labelled LinkCard::_button(const std::wstring_view style, const std::wstring_view key, const std::optional<Glyph> glyph, const winrt::hstring& label, const winrt::hstring& tip, ClickHandler click)
@@ -376,9 +376,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 text.TextDecorations(on ? Windows::UI::Text::TextDecorations::Underline : Windows::UI::Text::TextDecorations::None);
             });
         };
-        link.PointerEntered([underline](const WF::IInspectable& sender, auto&&) { underline(sender, true); });
-        link.PointerExited([underline](const WF::IInspectable& sender, auto&&) { underline(sender, false); });
-        link.PointerCaptureLost([underline](const WF::IInspectable& sender, auto&&) { underline(sender, false); });
+        link.PointerEntered(Guarded([underline](const WF::IInspectable& sender, auto&&) { underline(sender, true); }));
+        link.PointerExited(Guarded([underline](const WF::IInspectable& sender, auto&&) { underline(sender, false); }));
+        link.PointerCaptureLost(Guarded([underline](const WF::IInspectable& sender, auto&&) { underline(sender, false); }));
         _onClick(link, key, std::move(click));
         return link;
     }
@@ -1315,7 +1315,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 const auto down = text ? std::round(baseline - text.BaselineOffset()) : 0.0;
                 shown[i].VerticalAlignment(VerticalAlignment::Top);
                 shown[i].Margin(ThicknessHelper::FromLengths(i == 0 ? 0 : 8, 6 + down, 0, 0));
-                shown[i].MaxWidth(widths[i]);
+                shown[i].MaxWidth(Length(widths[i]));
                 used += widths[i] + (i == 0 ? 0 : 8);
             }
             // A few letters of a folder say nothing.

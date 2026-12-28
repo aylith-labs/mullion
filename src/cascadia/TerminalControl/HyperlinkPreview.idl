@@ -439,8 +439,9 @@ namespace Microsoft.Terminal.Control
         String GetFieldKindLabel(String service, String kind);
         // Never null. Each row is a list of field keys.
         Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > GetFieldRows(String service, String kind);
-        // Saves to settings.json and answers from GetFieldRows at once.
-        void SaveFieldRows(String service, String kind, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > rows);
+        // Saves to settings.json and answers from GetFieldRows at once. False when it could
+        // not be written: the rows are then what they were.
+        Boolean SaveFieldRows(String service, String kind, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > rows);
 
         // --- Remembered sizes, in DIPs. "line" is true for a one-line card, which
         //     only has a width. Null when never resized: use the default. ---

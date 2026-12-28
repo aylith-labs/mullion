@@ -16,6 +16,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace Microsoft::Terminal::LinkCard
@@ -93,6 +95,69 @@ namespace Microsoft::Terminal::LinkCard
     {
         return std::max(low, std::min(value, high));
     }
+
+    // What XAML takes as a width or a height. It throws at a negative one, and a pane may be
+    // narrower than the margins that were taken from it.
+    constexpr double Length(const double value) noexcept
+    {
+        return value > 0 ? value : 0;
+    }
+
+#pragma region The link in the text
+
+    // The first and last column of the link at `column` of a row. `same` says whether a
+    // column is of that link.
+    template<typename Same>
+    std::pair<int32_t, int32_t> LinkColumns(const int32_t column, const int32_t columns, Same&& same)
+    {
+        auto first = column;
+        auto last = column;
+        while (first > 0 && same(first - 1))
+        {
+            --first;
+        }
+        while (last + 1 < columns && same(last + 1))
+        {
+            ++last;
+        }
+        return { first, last };
+    }
+
+    struct Cell
+    {
+        int32_t column{ 0 };
+        int32_t row{ 0 };
+    };
+
+    // Whether two cells belong to one and the same link on screen, which may go on over the
+    // end of a row, and not to two links with the same address.
+    template<typename Same>
+    bool IsSameLink(Cell from, Cell to, const int32_t columns, Same&& same)
+    {
+        if (std::tie(from.row, from.column) > std::tie(to.row, to.column))
+        {
+            std::swap(from, to);
+        }
+        if (columns <= 0 || to.row - from.row > 8)
+        {
+            return false;
+        }
+        for (; from.row < to.row || (from.row == to.row && from.column < to.column); ++from.column)
+        {
+            if (from.column >= columns)
+            {
+                from = { -1, from.row + 1 };
+                continue;
+            }
+            if (!same(from))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+#pragma endregion
 
 #pragma region Where the card goes
 

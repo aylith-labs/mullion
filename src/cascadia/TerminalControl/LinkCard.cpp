@@ -62,6 +62,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    static bool _isPlainText(const WF::IInspectable& element)
+    {
+        return element.try_as<Controls::RichTextBlock>() || element.try_as<Controls::TextBlock>();
+    }
+
     LinkCard::LinkCard()
     {
         InitializeComponent();
@@ -173,19 +178,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         const auto weakThis = get_weak();
         // The page is filled before it is on screen, and there is no theme until then.
-        Loaded([weakThis](auto&&, auto&&) {
+        Loaded(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get())
             {
                 self->_draw();
             }
-        });
-        RegisterPropertyChangedCallback(FrameworkElement::WidthProperty(), [weakThis](auto&&, auto&&) {
+        }));
+        RegisterPropertyChangedCallback(FrameworkElement::WidthProperty(), Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get())
             {
                 // Fields go to the next line where the card ends.
                 self->_editor ? self->_draw() : self->_layout();
             }
-        });
+        }));
         _opened = true;
     }
 
@@ -222,6 +227,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
         const auto focus = ContainsFocus();
+        if (_pointerOver || _drag)
+        {
+            // Nothing says the pointer left what is no longer there.
+            _setCursor(Windows::UI::Core::CoreCursorType::Arrow);
+        }
         _closed = true;
         ++_generation;
         _cancel();
@@ -458,6 +468,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                                                                                              Mode::Failed;
         _tabViews.clear();
         _tabsAsked.clear();
+        _tabsFailed.clear();
         if (_mode == Mode::Ready && _link.preview.FileKind() == L"image" && !_picture)
         {
             _fetchPicture(_link.preview.FilePath());
@@ -508,7 +519,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             self->_operation = nullptr;
             if (again && (!preview || !preview.Error().empty()))
             {
-                // A second look that did not work out takes nothing away.
+                // A second look that did not work out takes nothing away. Answers that came
+                // for a tab in the meantime were dropped, so those are asked for again.
+                self->_tabsAsked.clear();
+                self->_tabsFailed.clear();
+                self->_tabViews.clear();
                 self->_draw();
                 co_return;
             }
@@ -720,7 +735,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         std::wstring focused;
         auto state = FocusState::Unfocused;
-        if (const auto control = WUXI::FocusManager::GetFocusedElement(XamlRoot()).try_as<Controls::Control>(); control && _isWithin(control, *this))
+        if (const auto control = _focusedPart().try_as<Controls::Control>())
         {
             focused = winrt::unbox_value_or<winrt::hstring>(control.Tag(), L"line");
             state = control.FocusState();
@@ -734,6 +749,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         SecondRow().Height({ 1, below ? GridUnitType::Star : GridUnitType::Auto });
 
         _parts.clear();
+        _emptyArea();
         _full = {};
         _rows.clear();
         _rowsHost = nullptr;
@@ -867,14 +883,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // How tall it is with all of its text.
         if (_full.picture)
         {
-            _full.picture.Height(std::round(width * 0.625));
+            _full.picture.Height(Length(std::round(width * 0.625)));
         }
         if (_full.body)
         {
             _full.body.Padding(ThicknessHelper::FromLengths(14, 12, 14, 14));
         }
-        Width(width);
-        Plate().Measure({ gsl::narrow_cast<float>(width), std::numeric_limits<float>::infinity() });
+        Width(Length(width));
+        Plate().Measure({ gsl::narrow_cast<float>(Length(width)), std::numeric_limits<float>::infinity() });
         auto tall = std::ceil(static_cast<double>(Plate().DesiredSize().Height));
         if (_full.body && tall < LowHeight)
         {
@@ -929,10 +945,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         _left = left;
         _top = top;
-        _width = width;
-        _height = height;
-        Width(width);
-        Height(height);
+        _width = Length(width);
+        _height = Length(height);
+        Width(_width);
+        Height(_height);
         Controls::Canvas::SetLeft(*this, left);
         Controls::Canvas::SetTop(*this, top);
     }
@@ -1089,12 +1105,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RestHost().Child(both);
         }
 
-        board.Completed([weakThis = get_weak()](const WF::IInspectable& sender, auto&&) {
+        board.Completed(Guarded([weakThis = get_weak()](const WF::IInspectable& sender, auto&&) {
             if (const auto self = weakThis.get(); self && self->_storyboard == sender.try_as<Media::Animation::Storyboard>())
             {
                 self->_endAnimation();
             }
-        });
+        }));
         _storyboard = board;
         board.Begin();
     }
@@ -1245,7 +1261,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                 grip.x * grip.y > 0 ? Windows::UI::Core::CoreCursorType::SizeNorthwestSoutheast :
                                                       Windows::UI::Core::CoreCursorType::SizeNortheastSouthwest;
             const auto weakThis = get_weak();
-            element.PointerEntered([weakThis, light, mark, cursor](auto&&, auto&&) {
+            element.PointerEntered(Guarded([weakThis, light, mark, cursor](auto&&, auto&&) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
                     _setCursor(cursor);
@@ -1254,8 +1270,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         light(mark, true);
                     }
                 }
-            });
-            element.PointerExited([weakThis, light, mark](auto&&, auto&&) {
+            }));
+            element.PointerExited(Guarded([weakThis, light, mark](auto&&, auto&&) {
                 if (const auto self = weakThis.get(); self && !self->_closed && !self->_drag)
                 {
                     _setCursor(Windows::UI::Core::CoreCursorType::Arrow);
@@ -1264,19 +1280,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         light(mark, false);
                     }
                 }
-            });
-            element.PointerPressed([weakThis, grip](const WF::IInspectable& sender, const PointerArgs& e) {
+            }));
+            element.PointerPressed(Guarded([weakThis, grip](const WF::IInspectable& sender, const PointerArgs& e) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
                     self->_gripPressed(grip, sender.as<FrameworkElement>(), e);
                 }
-            });
-            element.PointerMoved([weakThis](auto&&, const PointerArgs& e) {
-                if (const auto self = weakThis.get(); self && self->_drag && !self->_drag->move)
+            }));
+            element.PointerMoved(Guarded([weakThis](auto&&, const PointerArgs& e) {
+                if (const auto self = weakThis.get(); self && !self->_closed && self->_drag && !self->_drag->move)
                 {
-                    self->_dragMoved(e);
+                    if (e.Pointer().IsInContact())
+                    {
+                        self->_dragMoved(e);
+                    }
+                    else
+                    {
+                        // Let go where nobody was told.
+                        self->_dragEnded(e, true);
+                    }
                 }
-            });
+            }));
             const auto release = [weakThis, light, mark](const PointerArgs& e, const bool lost) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
@@ -1287,8 +1311,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     }
                 }
             };
-            element.PointerReleased([release](auto&&, const PointerArgs& e) { release(e, false); });
-            element.PointerCaptureLost([release](auto&&, const PointerArgs& e) { release(e, true); });
+            element.PointerReleased(Guarded([release](auto&&, const PointerArgs& e) { release(e, false); }));
+            element.PointerCaptureLost(Guarded([release](auto&&, const PointerArgs& e) { release(e, true); }));
 
             host.Append(element);
             _gripViews.push_back({ grip, element });
@@ -1317,12 +1341,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 left = grip.x < 0 ? -4 : grip.main ? _width - 9 :
                                                      _width - 4;
                 top = grip.main ? 4 : 10;
-                height = grip.main ? 32 : std::max(0.0, _height - 20);
+                height = grip.main ? 32 : Length(_height - 20);
             }
             else
             {
                 left = 10;
-                width = std::max(0.0, _width - 20);
+                width = Length(_width - 20);
                 top = grip.y < 0 ? -4 : _height - 4;
             }
             if (grip.main && grip.y == 0 && _side == Side::Above)
@@ -1478,7 +1502,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _waitForPointer();
     }
 
-    // Esc in the middle of a drag.
+    // Esc in the middle of a drag. False when nothing has moved yet: a press is no drag, and
+    // the key belongs to whoever has the keyboard.
     bool LinkCard::CancelDrag()
     {
         if (_fieldDrag && _fieldDrag->on)
@@ -1490,10 +1515,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return false;
         }
-        if (_drag->moved)
+        if (!_drag->moved)
         {
-            _putBack();
+            const auto element = _drag->element;
+            _drag.reset();
+            if (element)
+            {
+                element.ReleasePointerCaptures();
+            }
+            return false;
         }
+        _putBack();
         return true;
     }
 
@@ -1710,20 +1742,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void LinkCard::_hookEvents()
     {
         const auto weakThis = get_weak();
-        _badgeTimer.Tick([weakThis](auto&&, auto&&) {
+        _badgeTimer.Tick(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 self->_showBadge(false);
             }
-        });
-        _copiedTimer.Tick([weakThis](auto&&, auto&&) {
+        }));
+        _copiedTimer.Tick(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 self->_copiedTimer.Stop();
                 self->_showCopied(false, true);
             }
-        });
-        PointerEntered([weakThis](auto&&, const PointerArgs& e) {
+        }));
+        PointerEntered(Guarded([weakThis](auto&&, const PointerArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 self->_trackPointer(e);
@@ -1734,8 +1766,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
                 self->_host.hover(true);
             }
-        });
-        PointerExited([weakThis](auto&&, const PointerArgs& e) {
+        }));
+        PointerExited(Guarded([weakThis](auto&&, const PointerArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 self->_trackPointer(e);
@@ -1746,15 +1778,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
                 self->_host.hover(false);
             }
-        });
-        PointerMoved([weakThis](auto&&, const PointerArgs& e) {
+        }));
+        PointerMoved(Guarded([weakThis](auto&&, const PointerArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed && !self->_sample)
             {
                 self->_trackPointer(e);
                 // The cells under the card are not being pointed at.
                 e.Handled(true);
             }
-        });
+        }));
         // Nothing done here is a selection, a paste or a scroll in the text behind it.
         // A settings page does scroll, with the pointer over a card or not.
         const auto keep = [weakThis](auto&&, const PointerArgs& e) {
@@ -1763,24 +1795,36 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 e.Handled(true);
             }
         };
-        PointerPressed(keep);
-        PointerReleased(keep);
-        PointerWheelChanged(keep);
+        PointerPressed(Guarded(keep));
+        PointerReleased(Guarded(keep));
+        PointerWheelChanged(Guarded(keep));
 
-        PreviewKeyDown([weakThis](auto&&, const KeyArgs& e) {
+        PreviewKeyDown(Guarded([weakThis](auto&&, const KeyArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
+                if (self->_isForShell(e))
+                {
+                    self->_host.focusTerminal();
+                    return;
+                }
                 self->_host.keyTaken(e.OriginalKey());
                 self->_keyDown(e);
             }
-        });
-        LostFocus([weakThis](auto&&, auto&&) {
+        }));
+        GettingFocus(Guarded([weakThis](auto&&, const WUXI::GettingFocusEventArgs& e) {
+            // Programmatic is a window that comes back to the front: as it was.
+            if (const auto self = weakThis.get(); self && e.FocusState() != FocusState::Programmatic)
+            {
+                self->_clickedText = e.FocusState() == FocusState::Pointer && _isPlainText(e.NewFocusedElement());
+            }
+        }));
+        LostFocus(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed && !self->_pointerOver && !self->ContainsFocus())
             {
                 self->_host.hover(false);
             }
-        });
-        ContextRequested([weakThis](auto&&, const WUXI::ContextRequestedEventArgs& e) {
+        }));
+        ContextRequested(Guarded([weakThis](auto&&, const WUXI::ContextRequestedEventArgs& e) {
             const auto self = weakThis.get();
             if (!self || self->_closed || self->_editor || self->_sample)
             {
@@ -1796,25 +1840,25 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 self->_showMore(self->LineHost());
             }
-        });
-        ActualThemeChanged([weakThis](auto&&, auto&&) {
+        }));
+        ActualThemeChanged(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 // Every colour here was looked up once, and file icons come in two sets.
                 self->_tabViews.clear();
                 self->_draw();
             }
-        });
+        }));
 
         const auto line = LineHost();
         const auto on = [&](const RoutedEvent& event, void (LinkCard::*handler)(const PointerArgs&)) {
             // Handled ones too: the title is a button, and it is most of the line.
-            line.AddHandler(event, winrt::box_value(WUXI::PointerEventHandler{ [weakThis, handler](auto&&, const PointerArgs& e) {
+            line.AddHandler(event, winrt::box_value(WUXI::PointerEventHandler{ Guarded([weakThis, handler](auto&&, const PointerArgs& e) {
                                 if (const auto self = weakThis.get(); self && !self->_closed)
                                 {
                                     ((*self).*handler)(e);
                                 }
-                            } }),
+                            }) }),
                             true);
         };
         on(UIElement::PointerPressedEvent(), &LinkCard::_linePressed);
@@ -1823,36 +1867,36 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A field of the editor on its way to another row.
         const auto rest = RestHost();
         const auto onRest = [&](const RoutedEvent& event, void (*handler)(LinkCard&, const PointerArgs&)) {
-            rest.AddHandler(event, winrt::box_value(WUXI::PointerEventHandler{ [weakThis, handler](auto&&, const PointerArgs& e) {
+            rest.AddHandler(event, winrt::box_value(WUXI::PointerEventHandler{ Guarded([weakThis, handler](auto&&, const PointerArgs& e) {
                                 if (const auto self = weakThis.get(); self && !self->_closed && self->_fieldDrag)
                                 {
                                     handler(*self, e);
                                 }
-                            } }),
+                            }) }),
                             true);
         };
         onRest(UIElement::PointerMovedEvent(), [](LinkCard& self, const PointerArgs& e) { self._fieldMoved(e); });
         onRest(UIElement::PointerReleasedEvent(), [](LinkCard& self, const PointerArgs&) { self._fieldDropped(false); });
-        rest.PointerCaptureLost([weakThis](const WF::IInspectable& sender, const PointerArgs& e) {
+        rest.PointerCaptureLost(Guarded([weakThis](const WF::IInspectable& sender, const PointerArgs& e) {
             // Also raised by the button the field was taken from, on its way up here.
             if (const auto self = weakThis.get(); self && !self->_closed && self->_fieldDrag && e.OriginalSource() == sender)
             {
                 self->_fieldDropped(true);
             }
-        });
-        line.PointerCaptureLost([weakThis](auto&&, const PointerArgs& e) {
+        }));
+        line.PointerCaptureLost(Guarded([weakThis](auto&&, const PointerArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed && self->_drag && self->_drag->move && self->_drag->moved)
             {
                 self->_dragEnded(e, true);
             }
-        });
-        line.LostFocus([](const WF::IInspectable& sender, const RoutedEventArgs& e) {
+        }));
+        line.LostFocus(Guarded([](const WF::IInspectable& sender, const RoutedEventArgs& e) {
             if (e.OriginalSource() == sender)
             {
                 sender.as<Controls::Control>().IsTabStop(false);
             }
-        });
-        line.PointerExited([weakThis](auto&&, auto&&) {
+        }));
+        line.PointerExited(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 if (self->_line.fold)
@@ -1863,8 +1907,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     self->_line.handle.Opacity(0.55);
                 }
+                if (!self->_drag)
+                {
+                    _setCursor(Windows::UI::Core::CoreCursorType::Arrow);
+                }
             }
-        });
+        }));
     }
 
     enum class LinePart
@@ -1918,6 +1966,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void LinkCard::_lineMoved(const PointerArgs& e)
     {
+        if (!e.Pointer().IsInContact())
+        {
+            // Let go somewhere this line was not told of.
+            _linePress.reset();
+            if (_drag && _drag->move)
+            {
+                _dragEnded(e, true);
+            }
+        }
         if (_drag && _drag->move)
         {
             _dragMoved(e);
@@ -1993,19 +2050,65 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
-    bool LinkCard::ContainsFocus() const
+    // What has the keyboard, when that is something in this card.
+    DependencyObject LinkCard::_focusedPart() const
     {
         const auto root = XamlRoot();
         const auto focused = root ? WUXI::FocusManager::GetFocusedElement(root).try_as<DependencyObject>() : nullptr;
-        return focused && _isWithin(focused, *this);
+        return focused && _isWithin(focused, *this) ? focused : nullptr;
+    }
+
+    bool LinkCard::ContainsFocus() const
+    {
+        return _focusedPart() != nullptr;
     }
 
     // Selecting text with the mouse puts the focus here too, and does not count.
     bool LinkCard::_hasKeyboard() const
     {
-        const auto root = XamlRoot();
-        const auto control = root ? WUXI::FocusManager::GetFocusedElement(root).try_as<Controls::Control>() : nullptr;
-        return control && control.FocusState() != FocusState::Pointer && _isWithin(control, *this);
+        const auto focused = _focusedPart();
+        if (const auto control = focused.try_as<Controls::Control>())
+        {
+            return control.FocusState() != FocusState::Pointer;
+        }
+        return focused && !_clickedText;
+    }
+
+    // Somebody who selected a few words here and goes on typing means the shell: there is
+    // nothing to type in. Shortcuts are left alone, or Ctrl+C would not copy the words.
+    bool LinkCard::_isForShell(const KeyArgs& e) const
+    {
+        if (_sample || !_clickedText || !_isPlainText(e.OriginalSource()) || _isDown(VK_CONTROL) || _isDown(VK_MENU))
+        {
+            return false;
+        }
+        switch (e.Key())
+        {
+        case VirtualKey::Escape:
+        case VirtualKey::Shift:
+        case VirtualKey::LeftShift:
+        case VirtualKey::RightShift:
+        case VirtualKey::Control:
+        case VirtualKey::LeftControl:
+        case VirtualKey::RightControl:
+        case VirtualKey::Menu:
+        case VirtualKey::LeftMenu:
+        case VirtualKey::RightMenu:
+        case VirtualKey::LeftWindows:
+        case VirtualKey::RightWindows:
+        case VirtualKey::CapitalLock:
+            return false;
+        case VirtualKey::Left:
+        case VirtualKey::Right:
+        case VirtualKey::Up:
+        case VirtualKey::Down:
+        case VirtualKey::Home:
+        case VirtualKey::End:
+            // With Shift they change what is selected.
+            return !_isDown(VK_SHIFT);
+        default:
+            return true;
+        }
     }
 
     bool LinkCard::ShowsPage() const
@@ -2026,10 +2129,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return !_pinned && !_editor && !_drag;
     }
 
+    // Not one that is being used: what was typed in it, or the answer it waits for, would go.
+    bool LinkCard::CanReplace() const
+    {
+        return CanDismiss() && _menus == 0 && !_acting && !_form && !_moving && !_hasKeyboard() &&
+               !ShowsPage() && !Previews::HyperlinkPreviewHelpers::HasNestedPreview();
+    }
+
+    // _stay is only about the pointer leaving. Pointing at another link is another matter.
     bool LinkCard::CanHide() const
     {
-        return CanDismiss() && _stay == Stay::No && _menus == 0 && !_acting && !_form && !_moving && !_hasKeyboard() &&
-               !ShowsPage() && !Previews::HyperlinkPreviewHelpers::HasNestedPreview();
+        return CanReplace() && _stay == Stay::No;
     }
 
     void LinkCard::_focusLine(const Windows::UI::Xaml::FocusState state)
@@ -2043,12 +2153,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void LinkCard::_later(ClickHandler what)
     {
-        Dispatcher().RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, [weakThis = get_weak(), what = std::move(what)]() {
+        Dispatcher().RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, Guarded([weakThis = get_weak(), what = std::move(what)]() {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 what(*self);
             }
-        });
+        }));
     }
 
     bool LinkCard::FocusFirst()

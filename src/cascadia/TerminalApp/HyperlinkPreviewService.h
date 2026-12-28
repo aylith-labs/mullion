@@ -57,7 +57,7 @@ namespace winrt::TerminalApp::implementation
         // bare repo#number means -- outlives the session.
         std::function<void(winrt::hstring, winrt::hstring, winrt::hstring)> PersistIntegrationSetting;
         // The rest of what a card may change outside itself. All set by TerminalPage.
-        std::function<void(winrt::hstring, winrt::hstring, winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>)> PersistFieldRows;
+        std::function<bool(winrt::hstring, winrt::hstring, winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>)> PersistFieldRows;
         std::function<void(winrt::hstring, bool)> PersistWebSite;
         std::function<void(winrt::hstring)> OpenSettings;
 
@@ -91,7 +91,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::Collections::IVector<winrt::Microsoft::Terminal::Control::HyperlinkPreviewField> GetFieldCatalog(const winrt::hstring& service, const winrt::hstring& kind);
         winrt::hstring GetFieldKindLabel(const winrt::hstring& service, const winrt::hstring& kind);
         winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>> GetFieldRows(const winrt::hstring& service, const winrt::hstring& kind);
-        void SaveFieldRows(const winrt::hstring& service, const winrt::hstring& kind, const winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>& rows);
+        bool SaveFieldRows(const winrt::hstring& service, const winrt::hstring& kind, const winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>& rows);
         winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::Size> GetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);
         void SaveCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line, const winrt::Windows::Foundation::Size& size);
         void ResetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);

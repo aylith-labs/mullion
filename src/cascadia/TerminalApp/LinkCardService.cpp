@@ -60,14 +60,11 @@ namespace winrt::TerminalApp::implementation
         return Model::LinkFieldCatalog::Rows(_globals, service, kind);
     }
 
-    void HyperlinkPreviewService::SaveFieldRows(const hstring& service, const hstring& kind, const IVector<IVector<hstring>>& rows)
+    bool HyperlinkPreviewService::SaveFieldRows(const hstring& service, const hstring& kind, const IVector<IVector<hstring>>& rows)
     {
         // The page's settings are the ones _globals came from, so the next
         // GetFieldRows already sees this.
-        if (PersistFieldRows)
-        {
-            PersistFieldRows(service, kind, rows);
-        }
+        return PersistFieldRows && PersistFieldRows(service, kind, rows);
     }
 
     static hstring CardSizeKey(const Control::HyperlinkCardKind kind, const bool line)

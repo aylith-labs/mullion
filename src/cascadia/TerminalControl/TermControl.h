@@ -397,10 +397,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         safe_void_coroutine _invokeHyperlinkOpenAction(winrt::hstring text, winrt::hstring integration, winrt::hstring openAction, winrt::hstring fallbackUri);
         void _raiseShowHyperlinkPreviewRequested(const LinkContext& link, bool hover = false, bool createPane = true);
 
-        bool _sameLinkRun(Core::Point from, Core::Point to, const winrt::hstring& uri) const;
         std::optional<LinkPlace> _linkPlace(Core::Point cell, const winrt::hstring& uri, bool byPointer);
         void _showLinkCard();
         void _hideLinkCard();
+        void _hideUnusedLinkCard();
+        void _forgetLinkCardKey();
         void _scheduleLinkCardHide();
         winrt::com_ptr<LinkCard> _temporaryLinkCard() const;
         winrt::com_ptr<LinkCard> _shownLinkCard() const;

@@ -49,7 +49,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // An element that is kept from one drawing to the next still hangs in the last one,
-    // and XAML refuses it a second parent.
+    // and XAML refuses it a second parent. See _emptyArea for when Parent() is no help.
     static void _detach(const FrameworkElement& element)
     {
         if (const auto parent = element ? element.Parent() : nullptr)
@@ -464,6 +464,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (key != _tabKey)
         {
+            if (const std::wstring asked{ key }; _tabsFailed.erase(asked))
+            {
+                // Coming back to it is asking again.
+                _tabsAsked.erase(asked);
+                _tabViews.erase(asked);
+            }
             _tabKey = key;
             if (key != L"page")
             {
@@ -483,6 +489,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    // Takes out the text or the page, which are kept for the next drawing. What is in a
+    // ScrollViewer has no Parent() until that was measured, and in a pane too small for a
+    // card nothing is.
+    void LinkCard::_emptyArea()
+    {
+        if (_full.body)
+        {
+            _full.body.Child(nullptr);
+        }
+        if (_full.area)
+        {
+            _full.area.Child(nullptr);
+        }
+    }
+
     // The text, the picture or the page of the current tab.
     void LinkCard::_fillArea()
     {
@@ -499,6 +520,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
 
+        _emptyArea();
         _full.body = nullptr;
         _full.picture = nullptr;
         const auto problem = _mode == Mode::Failed || _mode == Mode::SignedOut;
@@ -754,6 +776,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (const auto tab = _tab(key))
         {
+            if (_tabsFailed.contains(std::wstring{ key }))
+            {
+                // Not that it is empty: there was no answer.
+                return _sayText(RS_(L"LinkCard_TabFailed"));
+            }
             if (tab.Pending())
             {
                 _fetchTab(key);
@@ -790,15 +817,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (!tab)
         {
-            // Not an answer that it is empty: say that there was none.
-            tab = winrt::Microsoft::Terminal::Control::HyperlinkPreviewTab{};
-            tab.Key(key);
-            tab.Kind(Previews::HyperlinkPreviewTabKind::Body);
-            tab.Body(RS_(L"LinkCard_TabFailed"));
+            self->_tabsFailed.emplace(key);
         }
-        tab.Pending(false);
-        if (const auto tabs = self->_link.preview.Tabs())
+        else if (const auto tabs = self->_link.preview.Tabs())
         {
+            tab.Pending(false);
             for (uint32_t i = 0; i < tabs.Size(); ++i)
             {
                 if (tabs.GetAt(i) && tabs.GetAt(i).Key() == key)
@@ -850,7 +873,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     continue;
                 }
-                if (tab.Pending())
+                if (_tabsFailed.contains(std::wstring{ tab.Key() }))
+                {
+                    const auto failed = _sayText(RS_(L"LinkCard_RepliesFailed"));
+                    failed.Margin(ThicknessHelper::FromLengths(0, 16, 0, 0));
+                    panel.Children().Append(failed);
+                }
+                else if (tab.Pending())
                 {
                     if (_commentCount() == 0)
                     {
@@ -1193,7 +1222,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (_webPicture)
         {
-            _webPicture.Height(std::round((width - 28) * 17 / 40));
+            _webPicture.Height(Length(std::round((width - 28) * 17 / 40)));
         }
 
         // The actions of a rule that do not fit wait under More.
@@ -1234,7 +1263,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (!_pageHost)
         {
             _pageHost = Previews::WebEmbedHost{ _pageElement, _host.window };
-            _pageHost.OpenLinkRequested([weakThis = get_weak()](auto&&, const winrt::hstring& target) {
+            _pageHost.OpenLinkRequested(Guarded([weakThis = get_weak()](auto&&, const winrt::hstring& target) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
                     self->_host.open(target);
@@ -1243,13 +1272,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         self->_requestClose(false);
                     }
                 }
-            });
-            _pageHost.EscapePressed([weakThis = get_weak()](auto&&, auto&&) {
+            }));
+            _pageHost.EscapePressed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
                     self->_requestClose(true);
                 }
-            });
+            }));
         }
         _pageHost.Show(winrt::hstring{ address }, _isDark());
     }
@@ -1373,7 +1402,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _flyout = winrt::make_weak(flyout);
         // Its popup is not part of the card, so a pointer on it has left the card.
         ++_menus;
-        flyout.Closed([weakThis = get_weak()](auto&&, auto&&) {
+        flyout.Closed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 self->_menus = std::max(0, self->_menus - 1);
@@ -1382,7 +1411,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     self->_host.hover(false);
                 }
             }
-        });
+        }));
     }
 
     void LinkCard::_openMenu(const FrameworkElement& at, const Controls::MenuFlyout& menu, const std::optional<WF::Point> point)
@@ -1419,12 +1448,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             item.KeyboardAcceleratorTextOverride(right);
         }
-        item.Click([weakThis = get_weak(), click = std::move(click)](auto&&, auto&&) {
+        item.Click(Guarded([weakThis = get_weak(), click = std::move(click)](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
                 self->_later(click);
             }
-        });
+        }));
         menu.Items().Append(item);
     }
 
@@ -1814,21 +1843,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
                 uint32_t index = 0;
                 list.SelectedIndex(value != _form->values.end() && options.IndexOf(value->second, index) ? gsl::narrow_cast<int32_t>(index) : -1);
-                list.SelectionChanged([update, key](const WF::IInspectable& sender, auto&&) {
+                list.SelectionChanged(Guarded([update, key](const WF::IInspectable& sender, auto&&) {
                     update(key, winrt::unbox_value_or<winrt::hstring>(sender.as<Controls::ComboBox>().SelectedItem(), L""));
-                });
-                list.DropDownOpened([weakThis = get_weak()](auto&&, auto&&) {
+                }));
+                list.DropDownOpened(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                     if (const auto self = weakThis.get())
                     {
                         ++self->_menus;
                     }
-                });
-                list.DropDownClosed([weakThis = get_weak()](auto&&, auto&&) {
+                }));
+                list.DropDownClosed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                     if (const auto self = weakThis.get())
                     {
                         self->_menus = std::max(0, self->_menus - 1);
                     }
-                });
+                }));
                 _name(list, field.Label());
                 _remember(list, name);
                 _put(grid, list, row, 1);
@@ -1841,7 +1870,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     box.Text(value->second);
                 }
-                box.TextChanged([update, key](const WF::IInspectable& sender, auto&&) { update(key, sender.as<Controls::TextBox>().Text()); });
+                box.TextChanged(Guarded([update, key](const WF::IInspectable& sender, auto&&) { update(key, sender.as<Controls::TextBox>().Text()); }));
                 _name(box, field.Label());
                 _remember(box, name);
                 _put(grid, box, row, 1);

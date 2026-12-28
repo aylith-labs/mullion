@@ -816,6 +816,13 @@
   <data name="LinkCard_Save" xml:space="preserve">
     <value>Save</value>
   </data>
+  <data name="LinkCard_NotSaved" xml:space="preserve">
+    <value>Not saved: settings.json could not be written. Your rows are still here.</value>
+    <comment>{Locked="settings.json"}</comment>
+  </data>
+  <data name="LinkCard_RepliesFailed" xml:space="preserve">
+    <value>The replies could not be loaded.</value>
+  </data>
   <data name="LinkCard_SavedNoRows" xml:space="preserve">
     <value>Saved for all {}. Nothing is shown under the title now.</value>
     <comment>{Locked="{}"} {} is a kind of link, like "pull requests".</comment>

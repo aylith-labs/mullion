@@ -20,6 +20,20 @@
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
+    // An exception that leaves a XAML event handler or a timer ends the process. A card that
+    // could not do something is no reason to take every pane with it.
+    template<typename Handler>
+    auto Guarded(Handler handler)
+    {
+        return [handler = std::move(handler)](auto&&... args) mutable {
+            try
+            {
+                handler(std::forward<decltype(args)>(args)...);
+            }
+            CATCH_LOG();
+        };
+    }
+
     // A link and everything known about it. A pinned card keeps its own, however far the
     // pointer has gone since.
     struct LinkContext
@@ -128,6 +142,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool IsUnfolded() const noexcept { return _open; }
         // Whether the pointer leaving, or a click elsewhere in the pane, may close it.
         bool CanHide() const;
+        // Whether the card of another link may take its place.
+        bool CanReplace() const;
         bool CanDismiss() const;
         bool ContainsFocus() const;
         // The service's own page is up: something being read, with a browser behind it.
@@ -232,7 +248,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _linePressed(const PointerArgs& e);
         void _lineMoved(const PointerArgs& e);
         void _lineReleased(const PointerArgs& e);
+        Windows::UI::Xaml::DependencyObject _focusedPart() const;
         bool _hasKeyboard() const;
+        bool _isForShell(const KeyArgs& e) const;
         void _focusLine(Windows::UI::Xaml::FocusState state = Windows::UI::Xaml::FocusState::Keyboard);
         // After the menu that asked for it has closed and given the keyboard back.
         void _later(ClickHandler what);
@@ -324,6 +342,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement _webPage();
         FrameworkElement _value(const Control::HyperlinkPreviewField& field);
         void _fillArea();
+        void _emptyArea();
         void _layoutFull(double width);
         void _arrangeWebPage();
         void _showPage();
@@ -404,6 +423,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         winrt::hstring _tabKey;
         std::map<std::wstring, FrameworkElement> _tabViews;
         std::set<std::wstring> _tabsAsked;
+        // Kept here and not in the preview: other cards share that one, and may ask again.
+        std::set<std::wstring> _tabsFailed;
         Control::WebEmbedHost _pageHost{ nullptr };
 
         // Actions.
@@ -454,6 +475,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Staying open.
         Stay _stay{ Stay::No };
+        // Text in the card was clicked, and that is why the keyboard is here.
+        bool _clickedText{ false };
         int32_t _menus{ 0 };
         bool _pointerOver{ false };
         // In the pane's coordinates.
@@ -579,6 +602,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Editing.
         std::optional<RowEditor> _editor;
         bool _askDiscard{ false };
+        bool _saveFailed{ false };
         struct EditorView
         {
             std::vector<FrameworkElement> rows;

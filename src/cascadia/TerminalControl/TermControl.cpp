@@ -1547,6 +1547,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         // A character typed in a link card, or the one a key that just closed a card comes
         // with, is not for the shell.
+        _forgetLinkCardKey();
         if (_IsClosing() || _linkCardKey || _linkCardContainsFocus())
         {
             return;
@@ -2367,6 +2368,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         _focused = true;
+        _forgetLinkCardKey();
         _core->MarkProgramStatusSeen();
 
         // GH#5421: Enable the UiaEngine before checking for the SearchBox

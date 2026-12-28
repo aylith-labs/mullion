@@ -541,7 +541,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         // Back on the link whose card this is.
-        if (card && card->Link().uri == uri && _sameLinkRun(_linkCardCell, cell.Value(), uri))
+        if (card && card->Link().uri == uri && _core->IsSameHyperlink(_linkCardCell, cell.Value(), uri))
         {
             _linkCardShowTimer.Stop();
             _linkCardHideTimer.Stop();
@@ -557,7 +557,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // link, and re-asking would refetch the same thing dozens of times.
         if (!restored && (link.settings.preferPane || _hyperlinkTooltipsSuppressed))
         {
-            _hideLinkCard();
+            _hideUnusedLinkCard();
             if (_lastPanePreviewUri != uri)
             {
                 _lastPanePreviewUri = uri;
@@ -578,7 +578,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // One card for a link. The one that is pinned is right there.
         const auto pinned = std::any_of(_linkCards.begin(), _linkCards.end(), [&](const auto& c) { return c->IsPinned() && c->Link().uri == uri; });
-        if (pinned || (card && !card->CanDismiss()))
+        if (pinned || (card && !card->CanReplace()))
         {
             return;
         }
@@ -594,44 +594,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (!_linkCardShowTimer)
         {
-            _linkCardShowTimer.Tick([weakThis = get_weak()](auto&&, auto&&) {
+            _linkCardShowTimer.Tick(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                 if (const auto self = weakThis.get(); self && !self->_IsClosing())
                 {
                     self->_showLinkCard();
                 }
-            });
+            }));
         }
         _linkCardShowTimer.Stop();
         _linkCardShowTimer.Interval(std::chrono::milliseconds{ delay });
         _linkCardShowTimer.Start();
-    }
-
-    // Whether two cells belong to one and the same link on screen, which may go on over
-    // the end of a row, and not to two links with the same address.
-    bool TermControl::_sameLinkRun(Core::Point from, Core::Point to, const winrt::hstring& uri) const
-    {
-        if (std::tie(from.Y, from.X) > std::tie(to.Y, to.X))
-        {
-            std::swap(from, to);
-        }
-        const auto columns = _core->ViewportSize().Width;
-        if (columns <= 0 || to.Y - from.Y > 8)
-        {
-            return false;
-        }
-        for (; from.X != to.X || from.Y != to.Y; ++from.X)
-        {
-            if (from.X >= columns)
-            {
-                from = { -1, from.Y + 1 };
-                continue;
-            }
-            if (_core->GetHyperlink(from) != uri)
-            {
-                return false;
-            }
-        }
-        return true;
     }
 
     // Where the link at this cell is, in the coordinates of the canvas the cards are in.
@@ -645,19 +617,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return std::nullopt;
         }
 
-        const auto columns = _core->ViewportSize().Width;
-        const auto same = [&](const int32_t column) { return _core->GetHyperlink({ column, cell.Y }) == uri; };
-        auto first = cell.X;
-        auto last = cell.X;
-        while (first > 0 && same(first - 1))
-        {
-            --first;
-        }
-        while (last + 1 < columns && same(last + 1))
-        {
-            ++last;
-        }
-
+        const auto [first, last] = _core->GetHyperlinkColumns(cell, uri);
         const auto offset = panel.ActualOffset();
         const auto start = _toPosInDips({ first, cell.Y });
         const auto left = static_cast<double>(start.X) - offset.x;
@@ -685,13 +645,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (const auto times = ::Microsoft::Terminal::RestoredLine::Parse(_hoveredLink.uri))
         {
-            _hideLinkCard();
+            _hideUnusedLinkCard();
             _showRestoredTip(*times, cell.Value());
             return;
         }
 
         const auto place = _linkPlace(_hoveredLinkCell, _hoveredLink.uri, !_hoveredByKeyboard);
-        if (const auto card = _temporaryLinkCard(); !place || (card && !card->CanDismiss()))
+        if (const auto card = _temporaryLinkCard(); !place || (card && !card->CanReplace()))
         {
             return;
         }
@@ -792,8 +752,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _linkCards.push_back(card);
         _linkCardCell = _hoveredLinkCell;
         // In the pane first: it takes its theme from there and is measured with it.
-        OverlayCanvas().Children().Append(*card);
-        card->Open(_hoveredLink, std::move(host), *place);
+        try
+        {
+            OverlayCanvas().Children().Append(*card);
+            card->Open(_hoveredLink, std::move(host), *place);
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+            // No card is better than half of one that nothing puts away.
+            _removeLinkCard(card.get());
+        }
     }
 
     // The one card that comes and goes with the pointer. The others are pinned.
@@ -818,7 +787,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _linkCardUnderPointer = nullptr;
         }
         // Gives the keyboard back if it had it, so this has to come before it is taken out.
-        card->Close();
+        try
+        {
+            card->Close();
+        }
+        CATCH_LOG();
         const auto children = OverlayCanvas().Children();
         if (uint32_t index = 0; children.IndexOf(*card, index))
         {
@@ -836,6 +809,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             _removeLinkCard(card.get());
         }
+    }
+
+    // The same, but a card that is being used stays until it is not.
+    void TermControl::_hideUnusedLinkCard()
+    {
+        if (const auto card = _temporaryLinkCard(); card && !card->CanReplace())
+        {
+            _scheduleLinkCardHide();
+            return;
+        }
+        _hideLinkCard();
     }
 
     void TermControl::_scheduleLinkCardHide()
@@ -858,7 +842,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (!_linkCardHideTimer)
         {
-            _linkCardHideTimer.Tick([weakThis = get_weak()](auto&&, auto&&) {
+            _linkCardHideTimer.Tick(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                 const auto self = weakThis.get();
                 if (!self || self->_IsClosing())
                 {
@@ -879,7 +863,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     self->_removeLinkCard(card.get());
                     self->_linkCardHideTimer.Stop();
                 }
-            });
+            }));
         }
         _linkCardHideTimer.Stop();
         _linkCardHideTimer.Interval(std::chrono::milliseconds{ std::max(150, delay) });
@@ -915,6 +899,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     bool TermControl::_linkCardContainsFocus() const
     {
         return std::any_of(_linkCards.begin(), _linkCards.end(), [](const auto& card) { return card->ContainsFocus(); });
+    }
+
+    // A card took a key and saw it pressed, but it was let go elsewhere: in a menu, or in
+    // another window. Nothing more will come of it, and what is typed next is the shell's.
+    void TermControl::_forgetLinkCardKey()
+    {
+        if (_linkCardKey && GetKeyState(_linkCardKey) >= 0)
+        {
+            _linkCardKey = 0;
+        }
     }
 
     // Esc with the keyboard still in the terminal. It belongs to the shell, except while a
@@ -978,7 +972,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         for (const auto& card : std::vector{ _linkCards })
         {
-            card->PaneChanged(pane);
+            try
+            {
+                card->PaneChanged(pane);
+            }
+            CATCH_LOG();
         }
     }
 
@@ -989,7 +987,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _linkCardUnderPointer = nullptr;
         for (const auto& card : std::exchange(_linkCards, {}))
         {
-            card->Close();
+            try
+            {
+                card->Close();
+            }
+            CATCH_LOG();
         }
     }
 

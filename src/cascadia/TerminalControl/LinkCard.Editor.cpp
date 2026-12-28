@@ -106,6 +106,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto rows = _savedRows();
         _editor = RowEditor{ rows };
         _askDiscard = false;
+        _saveFailed = false;
         _redrawEditor();
         _say(RS_(L"LinkCard_EditHelp"));
     }
@@ -120,7 +121,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (save)
         {
             const auto rows = RowEditor::Filled(_editor->rows);
-            _host.provider.SaveFieldRows(_link.preview.LinkService(), _link.preview.LinkKind(), _rowList(rows));
+            auto saved = false;
+            try
+            {
+                saved = _host.provider.SaveFieldRows(_link.preview.LinkService(), _link.preview.LinkKind(), _rowList(rows));
+            }
+            CATCH_LOG();
+            _saveFailed = !saved;
+            if (_saveFailed)
+            {
+                // The rows stay on screen, for another try.
+                _redrawEditor();
+                _say(RS_(L"LinkCard_NotSaved"));
+                return;
+            }
             said = winrt::hstring{ rows.empty() ? RS_fmt(L"LinkCard_SavedNoRows", std::wstring_view{ _kinds() }) : RS_fmt(L"LinkCard_SavedRows", std::wstring_view{ _kinds() }) };
         }
         const auto byPointer = _pointerOver;
@@ -244,6 +258,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _editorView.newRow = last;
         list.Children().Append(last);
 
+        if (_saveFailed)
+        {
+            const auto failed = _text(RS_(L"LinkCard_NotSaved"), Tone::Need, 13);
+            failed.TextWrapping(TextWrapping::Wrap);
+            failed.Margin(ThicknessHelper::FromLengths(14, 0, 14, 8));
+            list.Children().Append(failed);
+        }
+
         Controls::Grid foot;
         foot.Padding(ThicknessHelper::FromLengths(_askDiscard ? 14 : 6, 8, 14, 8));
         foot.ColumnSpacing(8);
@@ -322,10 +344,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         grid.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
         _addColumn(grid, 1, GridUnitType::Star);
         _addColumn(grid, 0, GridUnitType::Auto);
-        grid.PointerEntered([brush = _brush(Tone::Hover)](const WF::IInspectable& sender, auto&&) { sender.as<Controls::Grid>().Background(brush); });
-        grid.PointerExited([](const WF::IInspectable& sender, auto&&) {
+        grid.PointerEntered(Guarded([brush = _brush(Tone::Hover)](const WF::IInspectable& sender, auto&&) { sender.as<Controls::Grid>().Background(brush); }));
+        grid.PointerExited(Guarded([](const WF::IInspectable& sender, auto&&) {
             sender.as<Controls::Grid>().Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
-        });
+        }));
 
         Controls::StackPanel lines;
         lines.VerticalAlignment(VerticalAlignment::Center);
@@ -397,12 +419,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             });
             // The button keeps the press to itself, and a drag starts with one.
             field.AddHandler(UIElement::PointerPressedEvent(),
-                             winrt::box_value(WUXI::PointerEventHandler{ [weakThis = get_weak(), row, column](const WF::IInspectable& sender, const PointerArgs& e) {
+                             winrt::box_value(WUXI::PointerEventHandler{ Guarded([weakThis = get_weak(), row, column](const WF::IInspectable& sender, const PointerArgs& e) {
                                  if (const auto self = weakThis.get(); self && !self->_closed)
                                  {
                                      self->_fieldPressed(sender.as<FrameworkElement>(), row, column, e);
                                  }
-                             } }),
+                             }) }),
                              true);
             add(field);
             views.push_back(field);
@@ -663,7 +685,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             button.Content(words);
             button.IsEnabled(!item.used);
             _name(button, item.right.empty() ? item.label : item.label + L", " + item.right);
-            button.Click([pick, id = item.id](auto&&, auto&&) { pick(id); });
+            button.Click(Guarded([pick, id = item.id](auto&&, auto&&) { pick(id); }));
             list.Children().Append(button);
             state->entries.push_back({ std::move(item), button });
         }
@@ -714,7 +736,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                 text.empty() ? RS_(L"LinkCard_AllFieldsUsed") :
                                                RS_(L"LinkCard_NamedFieldUsed"));
         };
-        box.TextChanged([filter](auto&&, auto&&) { filter(); });
+        box.TextChanged(Guarded([filter](auto&&, auto&&) { filter(); }));
 
         // The nearest item that can be picked. From the box, that is the first or last.
         const auto step = [state](const Controls::Button& from, const int by) {
@@ -735,7 +757,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto next = at == able.end() ? (by > 0 ? 0 : count - 1) : (std::distance(able.begin(), at) + by + count) % count;
             able[static_cast<size_t>(next)].Focus(FocusState::Keyboard);
         };
-        root.PreviewKeyDown([state, step, pick](auto&&, const KeyArgs& e) {
+        root.PreviewKeyDown(Guarded([state, step, pick](auto&&, const KeyArgs& e) {
             const auto button = e.OriginalSource().try_as<Controls::Button>();
             switch (e.Key())
             {
@@ -763,7 +785,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             default:
                 break;
             }
-        });
+        }));
 
         if (fields)
         {
@@ -772,7 +794,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             hide.Content(_text(RS_(L"LinkCard_HideUsed"), Tone::Text, 13));
             hide.IsChecked(_hideUsed);
             _name(hide, RS_(L"LinkCard_HideUsed"));
-            hide.Click([state, filter, scroll = winrt::make_weak(scroll)](const WF::IInspectable& sender, auto&&) {
+            hide.Click(Guarded([state, filter, scroll = winrt::make_weak(scroll)](const WF::IInspectable& sender, auto&&) {
                 // Kept until Mullion closes, for the next field.
                 _hideUsed = winrt::unbox_value_or<bool>(sender.as<Controls::Primitives::ToggleButton>().IsChecked(), false);
                 state->hideUsed = _hideUsed;
@@ -781,18 +803,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     view.ChangeView(nullptr, 0.0, nullptr, true);
                 }
-            });
+            }));
             Controls::Grid::SetColumn(hide, 1);
             head.Children().Append(hide);
         }
         filter();
         flyout.Content(root);
-        flyout.Opened([weakBox](auto&&, auto&&) {
+        flyout.Opened(Guarded([weakBox](auto&&, auto&&) {
             if (const auto input = weakBox.get())
             {
                 input.Focus(FocusState::Programmatic);
             }
-        });
+        }));
         _watchFlyout(flyout);
         flyout.ShowAt(at);
     }
