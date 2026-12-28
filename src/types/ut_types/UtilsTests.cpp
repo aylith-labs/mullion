@@ -37,6 +37,7 @@ class UtilsTests
     TEST_METHOD(TestResolveFileUriTarget);
     TEST_METHOD(TestStripUriFragment);
     TEST_METHOD(TestFileHosts);
+    TEST_METHOD(TestRemotePathsInDisguise);
     TEST_METHOD(TestRemoteFileUri);
     TEST_METHOD(TestIsValidDirectory);
     TEST_METHOD(TestWslDistroIgnoresWindowsShells);
@@ -742,6 +743,94 @@ void UtilsTests::TestFileHosts()
     VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"file:///home/user") });
     VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"https://nitromarchy/x") });
     VERIFY_ARE_EQUAL(std::wstring{ L"" }, std::wstring{ FileUriHost(L"/home/user") });
+}
+
+// Hovering a printed path must not open a connection to the machine it names, however
+// the path is spelled. Nothing here is opened.
+void UtilsTests::TestRemotePathsInDisguise()
+{
+    for (const auto path : {
+             // A drive or a local name first, and then out of it.
+             LR"(//?/C:/../UNC/server.example/share/x.md)",
+             LR"(\\?/C:/../UNC/server.example/share/x.md)",
+             LR"(\\?\C:\..\UNC\server.example\share\x.md)",
+             LR"(//?\C:/..\UNC/server.example\share/x.md)",
+             LR"(//?/C:/a/../../UNC/server.example/share/x.md)",
+             LR"(//?/C:/../unc/server.example/share/x.md)",
+             LR"(//?/UNC/localhost/../server.example/share/x.md)",
+             LR"(//?/UNC/wsl.localhost/../server.example/share/x.md)",
+             LR"(//?/UNC/wsl.localhost/Ubuntu/../../server.example/share/x.md)",
+             LR"(\\localhost\..\server.example\share\x.md)",
+             LR"(//wsl.localhost/../server.example/share/x.md)",
+             // The parent folder with the dots and spaces Windows may drop.
+             LR"(//?/C:/.. /UNC/server.example/share/x.md)",
+             LR"(//?/C:/.../UNC/server.example/share/x.md)",
+             LR"(//?/C:/.. ./UNC/server.example/share/x.md)",
+             LR"(//?/C:/..)",
+             // By way of the device that serves network paths.
+             LR"(//?/C:/../GLOBALROOT/Device/Mup/server.example/share/x.md)",
+             LR"(\\?\GLOBALROOT\Device\Mup\server.example\share\x.md)",
+             LR"(\\?\globalroot\Device\Mup\server.example\share\x.md)",
+             LR"(\\.\GLOBALROOT\Device\Mup\server.example\share\x.md)",
+             // The other two device prefixes.
+             LR"(\\.\UNC\server.example\share\x.md)",
+             LR"(//./UNC/server.example/share/x.md)",
+             LR"(//./C:/../UNC/server.example/share/x.md)",
+             LR"(\??\UNC\server.example\share\x.md)",
+             LR"(\??\C:\..\UNC\server.example\share\x.md)",
+             LR"(/??/UNC/server.example/share/x.md)",
+             // Plain, with mixed slashes, and names that only look local.
+             LR"(\/server.example/share/x.md)",
+             LR"(/\server.example\share\x.md)",
+             LR"(\\localhost.\share\x.md)",
+             LR"(\\localhost \share\x.md)",
+             LR"(\\wsl.localhost.\share\x.md)",
+             LR"(\\localhost@80\share\x.md)",
+             LR"(\\localhost.example\share\x.md)",
+             // Devices are not files.
+             LR"(NUL)",
+             LR"(COM1)",
+             LR"(//?)",
+         })
+    {
+        VERIFY_IS_TRUE(IsRemoteUncPath(path), path);
+    }
+    VERIFY_IS_TRUE(IsRemoteUncPath(std::wstring_view{ L"C:\\x.md\0.txt", 12 }));
+    VERIFY_IS_TRUE(IsRemoteUncPath(LR"(//?/C:/)" + std::wstring(400, L'a') + LR"(/../../UNC/server.example/share/x.md)"));
+
+    for (const auto path : {
+             LR"(C:\Users\..\x.md)",
+             LR"(C:/../../UNC/server.example/share/x.md)",
+             LR"(//?/C:/Users/x.md)",
+             LR"(\\?\UNC\wsl.localhost\Ubuntu\etc\hosts)",
+             LR"(\\wsl.localhost\Ubuntu\home\..\etc\hosts)",
+             LR"(//wsl.localhost/Ubuntu/etc/hosts)",
+             LR"(\\localhost\c$\a..b\x.md)",
+             LR"(C:\x\..md)",
+         })
+    {
+        VERIFY_IS_FALSE(IsRemoteUncPath(path), path);
+    }
+    VERIFY_IS_FALSE(IsRemoteUncPath(LR"(C:\)" + std::wstring(400, L'a') + LR"(\x.md)"));
+
+    // A relative path is where the working directory is. This one is this machine's own
+    // share, by a spelling of ::1 that does not count as a local name.
+    wchar_t before[MAX_PATH];
+    VERIFY_IS_TRUE(GetCurrentDirectoryW(ARRAYSIZE(before), before) > 0);
+    VERIFY_IS_FALSE(IsRemoteUncPath(L"x.md"));
+    const auto restore = wil::scope_exit([&] { SetCurrentDirectoryW(before); });
+    if (SetCurrentDirectoryW(LR"(\\0--1.ipv6-literal.net\c$\Windows)"))
+    {
+        VERIFY_IS_TRUE(IsRemoteUncPath(L"x.md"));
+        VERIFY_IS_TRUE(IsRemoteUncPath(LR"(..\x.md)"));
+        VERIFY_IS_FALSE(IsRemoteUncPath(LR"(C:\Windows\x.md)"));
+    }
+    else
+    {
+        Log::Comment(L"This machine does not share its drive, so the working directory was not tested.");
+    }
+
+    VERIFY_ARE_EQUAL(std::wstring{}, ResolveFileUriTarget(LR"(file://%3F/C:/../UNC/server.example/share/x.md)", L""));
 }
 
 void UtilsTests::TestRemoteFileUri()

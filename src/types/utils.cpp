@@ -1495,10 +1495,74 @@ catch (...)
     return FileHostKind::Remote;
 }
 
+// Whether a part of the path is "..", also with the dots and spaces after it that
+// some layers of Windows drop.
+static bool _hasParentPart(std::wstring_view path) noexcept
+{
+    while (!path.empty())
+    {
+        const auto part = path.substr(0, path.find_first_of(LR"(\/)"));
+        if (part.starts_with(L"..") && part.find_first_not_of(L". ") == std::wstring_view::npos)
+        {
+            return true;
+        }
+        path.remove_prefix(std::min(part.size() + 1, path.size()));
+    }
+    return false;
+}
+
+// Whether opening the path could connect to another machine. The text alone does not
+// say: Windows reads "//?/C:/../UNC/server/share" as a file on "server", and a relative
+// path as one in the working directory, wherever that is. So what Windows makes of the
+// path is what gets judged, and whatever cannot be judged counts as remote.
 bool Utils::IsRemoteUncPath(std::wstring_view path) noexcept
 try
 {
-    return Lintel::IsRemoteUncPath(path, _localHostNames());
+    if (path.empty())
+    {
+        return false;
+    }
+    // Everything that opens a path stops at a null, so the rest would go unseen.
+    if (path.find(L'\0') != std::wstring_view::npos)
+    {
+        return true;
+    }
+
+    const auto separator = [](const wchar_t ch) { return ch == L'\\' || ch == L'/'; };
+    const auto unc = [&](const std::wstring_view text) { return text.size() >= 2 && separator(text[0]) && separator(text[1]); };
+
+    // \??\ is the kernel's own spelling of \\?\, and is opened without being resolved first.
+    if (path.size() >= 4 && separator(path[0]) && path[1] == L'?' && path[2] == L'?' && separator(path[3]))
+    {
+        return true;
+    }
+    // \\?\ and \\.\ have no business with "..".
+    if (unc(path) && path.size() >= 3 && (path[2] == L'?' || path[2] == L'.') && _hasParentPart(path))
+    {
+        return true;
+    }
+
+    const auto names = _localHostNames();
+    if (Lintel::IsRemoteUncPath(path, names))
+    {
+        return true;
+    }
+
+    const std::wstring input{ path };
+    std::wstring full(MAX_PATH, L'\0');
+    auto length = GetFullPathNameW(input.c_str(), gsl::narrow<DWORD>(full.size()), full.data(), nullptr);
+    if (length >= full.size())
+    {
+        full.resize(length);
+        length = GetFullPathNameW(input.c_str(), gsl::narrow<DWORD>(full.size()), full.data(), nullptr);
+    }
+    if (length == 0 || length >= full.size())
+    {
+        return true;
+    }
+    full.resize(length);
+    // Windows leaves "\\server\.." as it is, since a share cannot be left.
+    return (unc(full) && _hasParentPart(full)) || Lintel::IsRemoteUncPath(full, names);
 }
 catch (...)
 {
