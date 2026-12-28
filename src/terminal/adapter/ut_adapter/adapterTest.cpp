@@ -2083,6 +2083,12 @@ public:
             return buffer.AnyGraphics([](auto&) { return true; });
         };
         const auto show = [&](const std::wstring_view arguments, const std::wstring_view data, const til::point at = { 5, 25 }) {
+            // A row that was wrapped stays so when it's erased, and counts as text. The page would
+            // move below it, and the images above it would be kept in the history.
+            for (til::CoordType y = 20; y < 49; y++)
+            {
+                buffer.GetMutableRowByOffset(y).SetWrapForced(false);
+            }
             _stateMachine->ProcessString(L"\x1b[2J");
             cursor.SetPosition(at);
             _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b]1337;File={}:{}\x07"), arguments, data));
