@@ -77,7 +77,7 @@ window.FIND = {
   "wsl-links": { t: "Open links to files inside WSL", d: "A file:// link printed inside WSL opens the right file, in the right distribution.", k: "linux ubuntu path" },
   "icons": { t: "Web and emoji profile icons", d: "Emoji icons are drawn in the taskbar’s jump list, and icons from the web are kept on this PC, so Settings never waits for them." },
   "reopen-windows": { t: "Reopen a closed window", d: "The last ten windows you closed are in a menu, with their tabs, panes and place on the screen. Windows closed one after another all come back at the next start.", k: "undo close recently closed restore session accident mistake lost" },
-  "restored-tab-command": { t: "Restored tabs keep their command", d: "A tab opened with its own command, folder and title comes back with them, also when the settings changed in between.", k: "restart session layout title command line" },
+  "restored-tab-command": { t: "Tabs come back with their command", d: "A tab you opened with its own command, folder and title has them again after a restart, also when the settings changed in between.", k: "restart session layout title command line" },
   "restored-line": { t: "See when a restored pane was saved", d: "The line after a restored pane’s old text says when that text was saved. Point at it to see how long ago, or turn the line off.", k: "session restart date time age scrollback" },
   "window-persist": { t: "Windows reopen where you left them", d: "A new window opens where the last one closed, at the same size.", k: "remember window position size" },
   "defaults": { t: "Quieter defaults", k: "zoom font size wheel search selected text" },
