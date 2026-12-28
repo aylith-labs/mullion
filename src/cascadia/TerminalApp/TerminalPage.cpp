@@ -2047,6 +2047,10 @@ namespace winrt::TerminalApp::implementation
                 if (auto self{ weak.get() })
                 {
                     self->Initialized.raise(*self, nullptr);
+                    if (!self->_pendingLink.empty())
+                    {
+                        self->OpenLink(std::exchange(self->_pendingLink, {}));
+                    }
                 }
             });
         }

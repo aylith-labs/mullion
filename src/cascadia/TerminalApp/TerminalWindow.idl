@@ -167,6 +167,9 @@ namespace TerminalApp
         void AttachContent(String content, UInt32 tabIndex);
         void SendContentToOther(RequestReceiveContentArgs args);
 
+        // Does what a mullion:// link asks for, once this window has started.
+        void OpenLink(String link);
+
         // The control pipe (see doc/control-pipe.md). Call these on the UI
         // thread only. None of them focus, activate or otherwise disturb the
         // window: a control client must be able to drive a minimised window in

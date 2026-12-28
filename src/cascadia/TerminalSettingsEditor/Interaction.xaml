@@ -189,6 +189,17 @@
                       Style="{StaticResource ComboBoxSettingStyle}" />
         </local:SettingsCard>
 
+        <!--  mullion:// links  -->
+        <local:SettingsCard x:Name="MullionLinks"
+                            x:Uid="Globals_MullionLinks"
+                            IsForkFeature="True">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE71B;" />
+            </local:SettingsCard.HeaderIcon>
+            <ToggleSwitch IsOn="{x:Bind ViewModel.MullionLinks, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+        </local:SettingsCard>
+
         <!--  How long a shortcut made of several keys waits for the next one  -->
         <local:SettingsCard x:Name="KeySequenceTimeout"
                             x:Uid="Globals_KeySequenceTimeout"

@@ -3513,6 +3513,11 @@
           ],
           "type": "string"
         },
+        "mullionLinks": {
+          "default": false,
+          "description": "When set to true, a mullion:// link in a browser or any other program opens a folder, a workspace or a running pane here. A link that wants to run a command asks you first. Turning it on registers the links with Windows for your user account; turning it off takes that back.",
+          "type": "boolean"
+        },
         "newTabGroup": {
           "default": "none",
           "description": "Which group of tabs a new tab joins by itself. \"currentTab\" is the group of the tab you were in. \"folder\" puts tabs that start in the same folder in one group, named after it.",

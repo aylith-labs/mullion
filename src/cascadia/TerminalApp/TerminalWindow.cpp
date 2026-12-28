@@ -1501,6 +1501,15 @@ namespace winrt::TerminalApp::implementation
         return _root->ControlPipeSendInput(tabIndex, paneId, std::move(text), std::move(requireContains));
     }
 
+    // See TerminalPage.Links.cpp
+    void TerminalWindow::OpenLink(const winrt::hstring& link)
+    {
+        if (_root)
+        {
+            _root->OpenLink(link);
+        }
+    }
+
     winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId)
     {
         if (!_root)

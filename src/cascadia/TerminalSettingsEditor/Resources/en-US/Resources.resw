@@ -1581,6 +1581,14 @@
     <value>Where this settings page appears when you open it. A dialog keeps your terminal in view behind it and closes with Esc.</value>
     <comment>A description for what the "open settings in" setting does. Presented near "Globals_SettingsUIHost.Header". 'Esc' is the name of the Escape key and should not be translated if the key is labelled that way locally.</comment>
   </data>
+  <data name="Globals_MullionLinks.Header" xml:space="preserve">
+    <value>Open mullion:// links</value>
+    <comment>Header for a switch. {Locked="mullion://"}</comment>
+  </data>
+  <data name="Globals_MullionLinks.Description" xml:space="preserve">
+    <value>A link on a web page can open a folder, a workspace or a running pane here. You are asked before one runs a command.</value>
+    <comment>A description for what the "Open mullion:// links" setting does. Presented near "Globals_MullionLinks.Header".</comment>
+  </data>
   <data name="Globals_SettingsUIHostTab.Content" xml:space="preserve">
     <value>A tab</value>
     <comment>An option to choose from for the "open settings in" setting. When selected, settings open as another tab in the window, alongside the terminals.</comment>
@@ -4887,6 +4895,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicWindowBehaviour.Description" xml:space="preserve">
     <value>Whether the app animates, and whether settings open as a tab, a dialog, or a window of their own.</value>
     <comment>Additional text presented near "Documentation_TopicWindowBehaviour.Header".</comment>
+  </data>
+  <data name="Documentation_TopicLinks.Header" xml:space="preserve">
+    <value>Links that open Mullion</value>
+    <comment>Header for a documentation topic about mullion:// links. {Locked="Mullion"}</comment>
+  </data>
+  <data name="Documentation_TopicLinks.Description" xml:space="preserve">
+    <value>What a mullion:// link on a web page can open, and what it can't do without you.</value>
+    <comment>Additional text presented near "Documentation_TopicLinks.Header". {Locked="mullion://"}</comment>
   </data>
   <data name="Documentation_TopicLinkTooltips.Header" xml:space="preserve">
     <value>Link tooltips</value>

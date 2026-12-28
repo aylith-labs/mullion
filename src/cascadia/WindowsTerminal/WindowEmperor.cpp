@@ -6,11 +6,13 @@
 
 #include <CoreWindow.h>
 #include <ActivityLog.h>
+#include <MullionLink.h>
 #include <ScopedResourceLoader.h>
 #include <WtExeUtils.h>
 #include <til/hash.h>
 #include <til/io.h>
 #include <til/u8u16convert.h>
+#include <wil/registry.h>
 #include <wil/token_helpers.h>
 #include <winrt/TerminalApp.h>
 #include <winrt/Windows.Data.Json.h>
@@ -959,6 +961,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     _checkWindowsForNotificationIcon();
     _setupSessionPersistence(_shouldPersistPeriodically(_app.Logic().Settings()));
     _setupControlPipe(_app.Logic().Settings().GlobalSettings().ControlPipeEnabled());
+    _registerLinks(_app.Logic().Settings().GlobalSettings().MullionLinks());
 
     // When the settings change, we'll want to update our global hotkeys
     // and our notification icon based on the new settings.
@@ -970,6 +973,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
             _checkWindowsForNotificationIcon();
             _setupSessionPersistence(_shouldPersistPeriodically(args.NewSettings()));
             _setupControlPipe(args.NewSettings().GlobalSettings().ControlPipeEnabled());
+            _registerLinks(args.NewSettings().GlobalSettings().MullionLinks());
         }
     });
 
@@ -1306,6 +1310,14 @@ void WindowEmperor::_dispatchCommandline(winrt::TerminalApp::CommandlineArgs arg
 
 void WindowEmperor::_dispatchCommandlineCommon(winrt::array_view<const winrt::hstring> args, wil::zwstring_view currentDirectory, wil::zwstring_view envString, uint32_t showWindowCommand)
 {
+    // Windows puts a link between quotes, but a quote inside the link ends them.
+    // What follows is then an argument like any other, and must never be read.
+    if (args.size() > 1 && MullionLink::IsLink(args[1]))
+    {
+        _openLink(args.size() == 2 ? args[1] : winrt::hstring{ MullionLink::Scheme });
+        return;
+    }
+
     winrt::TerminalApp::CommandlineArgs c;
     c.Commandline(args);
     c.CurrentDirectory(currentDirectory);
@@ -1313,6 +1325,98 @@ void WindowEmperor::_dispatchCommandlineCommon(winrt::array_view<const winrt::hs
     c.ShowWindowCommand(showWindowCommand);
     _dispatchCommandline(std::move(c));
 }
+
+// Method Description:
+// - Follows a mullion:// link. A workspace or a pane may be in any window, so
+//   those are found here. The rest, and every refusal, is for the window the user
+//   had last: see TerminalPage.Links.cpp.
+void WindowEmperor::_openLink(const winrt::hstring& text)
+{
+    _assertIsMainThread();
+
+    const auto summon = [](AppHost* window) {
+        winrt::TerminalApp::SummonWindowBehavior behavior{};
+        behavior.MoveToCurrentDesktop(false);
+        behavior.DropdownDuration(0);
+        behavior.ToMonitor(winrt::TerminalApp::MonitorBehavior::InPlace);
+        behavior.ToggleVisibility(false);
+        window->HandleSummon(std::move(behavior));
+    };
+
+    const auto link = _app.Logic().Settings().GlobalSettings().MullionLinks() ? MullionLink::Parse(text) : std::nullopt;
+
+    if (link && link->Kind == MullionLink::Kind::Workspace)
+    {
+        const winrt::hstring name{ link->Name };
+        const auto saved = ApplicationState::SharedInstance().AllPersistedWorkspaces();
+        if (GetWindowByName(name) || (saved && saved.HasKey(name)))
+        {
+            OpenWindow(name);
+            return;
+        }
+    }
+    else if (link && link->Kind == MullionLink::Kind::Session)
+    {
+        const winrt::guid session{ Utils::GuidFromString((L"{" + link->Name + L"}").c_str()) };
+        for (const auto& host : _windows)
+        {
+            const auto logic = host->Logic();
+            for (const auto& pane : logic.ControlPipeListPanes({}))
+            {
+                if (pane.SessionId == session && logic.ControlPipeFocusPane(pane.TabIndex, pane.PaneId) == winrt::TerminalApp::ControlPipeStatus::Ok)
+                {
+                    summon(host.get());
+                    return;
+                }
+            }
+        }
+    }
+
+    auto window = _mostRecentWindow();
+    if (!window)
+    {
+        CreateNewWindow(winrt::TerminalApp::WindowRequestedArgs{ 0, winrt::TerminalApp::CommandlineArgs{} });
+        window = _mostRecentWindow();
+    }
+    if (window)
+    {
+        window->Logic().OpenLink(text);
+        summon(window);
+    }
+}
+
+// Method Description:
+// - Tells Windows that this program opens mullion:// links, or takes that back.
+//   For this user only. Another build may have them; then they stay its own.
+void WindowEmperor::_registerLinks(const bool enabled)
+try
+{
+    // The package's manifest declares them, and Windows would keep what is
+    // written here to the package.
+    if (IsPackaged())
+    {
+        return;
+    }
+
+    const auto& scheme = IsTestBuild() ? MullionLink::TestScheme : MullionLink::Scheme;
+    const auto key = L"Software\\Classes\\" + std::wstring{ scheme.substr(0, scheme.size() - 1) };
+    const auto commandKey = key + L"\\shell\\open\\command";
+    const auto command = L"\"" + GetWtExePath() + L"\" \"%1\"";
+    const auto registered = wil::reg::try_get_value_string(HKEY_CURRENT_USER, commandKey.c_str(), nullptr);
+    const auto ours = registered && *registered == command;
+
+    if (enabled && !ours)
+    {
+        wil::reg::set_value_string(HKEY_CURRENT_USER, key.c_str(), nullptr, L"URL:Mullion");
+        wil::reg::set_value_string(HKEY_CURRENT_USER, key.c_str(), L"URL Protocol", L"");
+        wil::reg::set_value_string(HKEY_CURRENT_USER, commandKey.c_str(), nullptr, command.c_str());
+    }
+    else if (!enabled && ours)
+    {
+        THROW_IF_WIN32_ERROR(RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str()));
+    }
+}
+CATCH_LOG()
 
 // This is an implementation-detail of _dispatchCommandline().
 safe_void_coroutine WindowEmperor::_dispatchCommandlineCurrentDesktop(winrt::TerminalApp::CommandlineArgs args)

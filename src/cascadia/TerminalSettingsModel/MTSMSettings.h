@@ -36,6 +36,7 @@ Author(s):
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, DisabledProfileSources, "disabledProfileSources", nullptr) \
     X(bool, AllowHeadless, "compatibility.allowHeadless", false)                                                                   \
     X(bool, ControlPipeEnabled, "controlPipe", true)                                                                               \
+    X(bool, MullionLinks, "mullionLinks", false)                                                                                   \
     X(bool, EnableColorSelection, "experimental.enableColorSelection", false)                                                      \
     X(int32_t, CiPollIntervalMinutes, "ciPollIntervalMinutes", 15)                                                                 \
     X(bool, ResumeAgents, "resumeAgents", true)                                                                                    \

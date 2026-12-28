@@ -140,6 +140,27 @@
             </StackPanel>
         </ContentDialog>
 
+        <!--  A mullion:// link wants to run a command  -->
+        <ContentDialog x:Name="LinkCommandDialog"
+                       x:Uid="LinkCommandDialog"
+                       Grid.Row="2"
+                       Grid.ColumnSpan="3"
+                       x:Load="False"
+                       DefaultButton="Close">
+            <StackPanel>
+                <TextBlock x:Uid="LinkCommandWarning"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="LinkCommandText"
+                           Margin="0,16,0,0"
+                           FontFamily="Cascadia Mono"
+                           IsTextSelectionEnabled="True"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="LinkCommandWhere"
+                           Margin="0,16,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </ContentDialog>
+
         <ContentDialog x:Name="LargePasteDialog"
                        x:Uid="LargePasteDialog"
                        Grid.Row="2"

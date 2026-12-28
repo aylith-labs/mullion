@@ -227,6 +227,9 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);
 
+        // A mullion:// link. See TerminalPage.Links.cpp
+        safe_void_coroutine OpenLink(winrt::hstring text);
+
         // The page of a small window made for one pane. See TerminalPage.PopOut.cpp
         void PoppedOut(const bool poppedOut) noexcept { _poppedOut = poppedOut; }
         bool PoppedOut() const noexcept { return _poppedOut; }
@@ -886,6 +889,9 @@ namespace winrt::TerminalApp::implementation
                           const bool poppedOut = false);
 
         // Popping a pane out, in TerminalPage.PopOut.cpp
+        winrt::hstring _pendingLink;
+        bool _askingAboutLink{ false };
+
         bool _poppedOut{ false };
         uint64_t _poppedOutContentId{ 0 };
         winrt::Windows::UI::Xaml::DispatcherTimer _poppedOutBarTimer{ nullptr };

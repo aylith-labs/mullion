@@ -49,6 +49,8 @@ namespace winrt::TerminalApp::implementation
                             const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void MarkAsDefterm();
+        // Not to close by itself when its program ends, whatever the profile says.
+        void StayOpen() noexcept { _stayOpen = true; }
 
         winrt::Microsoft::Terminal::Settings::Model::Profile GetProfile() const
         {
@@ -87,6 +89,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::Profile _profile{ nullptr };
         std::shared_ptr<TerminalSettingsCache> _cache{};
         bool _isDefTermSession{ false };
+        bool _stayOpen{ false };
         winrt::hstring _resumeCommand{};
         winrt::hstring _resumeDirectory{};
 

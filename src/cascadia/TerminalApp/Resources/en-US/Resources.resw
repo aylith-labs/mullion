@@ -829,6 +829,49 @@
   <data name="ControlNoticeDialog.PrimaryButtonText" xml:space="preserve">
     <value>OK</value>
   </data>
+  <data name="LinkRefusedTitle" xml:space="preserve">
+    <value>Mullion didn't open the link</value>
+    <comment>Title of a message. {Locked="Mullion"}</comment>
+  </data>
+  <data name="LinkRefusedOff" xml:space="preserve">
+    <value>Links that open Mullion are turned off. You can turn them on in Settings, under Interaction.</value>
+    <comment>Text of the message "LinkRefusedTitle". "Interaction" is the settings page of that name. {Locked="Mullion"}</comment>
+  </data>
+  <data name="LinkRefusedUnknown" xml:space="preserve">
+    <value>It isn't a link that Mullion knows, or it asks for something that a link may not do.</value>
+    <comment>Text of the message "LinkRefusedTitle". {Locked="Mullion"}</comment>
+  </data>
+  <data name="LinkNoWorkspace" xml:space="preserve">
+    <value>There is no workspace named "{0}".</value>
+    <comment>Text of the message "LinkRefusedTitle". {0} is the name of a workspace.</comment>
+  </data>
+  <data name="LinkNoSession" xml:space="preserve">
+    <value>The pane it points to isn't open any more.</value>
+    <comment>Text of the message "LinkRefusedTitle".</comment>
+  </data>
+  <data name="LinkNoProfile" xml:space="preserve">
+    <value>There is no profile named "{0}".</value>
+    <comment>Text of the message "LinkRefusedTitle". {0} is the name of a profile.</comment>
+  </data>
+  <data name="LinkCommandDialog.Title" xml:space="preserve">
+    <value>Run this command?</value>
+    <comment>Title of a question asked when a link wants to run a command.</comment>
+  </data>
+  <data name="LinkCommandDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Run</value>
+    <comment>Button that runs the command in a new tab.</comment>
+  </data>
+  <data name="LinkCommandDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LinkCommandWarning.Text" xml:space="preserve">
+    <value>A link wants to run it in a new tab. Run it only if you know what it does and trust where the link came from.</value>
+    <comment>Shown above the command in the question "LinkCommandDialog.Title".</comment>
+  </data>
+  <data name="LinkCommandFolder" xml:space="preserve">
+    <value>In {0}</value>
+    <comment>Shown below the command in the question "LinkCommandDialog.Title". {0} is the path of a folder.</comment>
+  </data>
   <data name="NoticeDebug" xml:space="preserve">
     <value>Debug</value>
   </data>
