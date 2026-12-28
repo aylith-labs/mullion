@@ -94,6 +94,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 
         til::env _initialEnv{};
         guid _profileGuid{};
+        bool _shellIntegration{ false };
 
         struct StartupInfoFromDefTerm
         {

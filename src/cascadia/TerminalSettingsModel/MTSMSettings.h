@@ -181,6 +181,7 @@ Author(s):
     X(bool, RightClickContextMenu, "rightClickContextMenu", false)                                                                                             \
     X(Windows::Foundation::Collections::IVector<IMediaResource>, BellSound, "bellSound", nullptr)                                                              \
     X(bool, Elevate, "elevate", false)                                                                                                                         \
+    X(bool, ShellIntegration, "shellIntegration", true)                                                                                                        \
     X(bool, AutoMarkPrompts, "autoMarkPrompts", true)                                                                                                          \
     X(bool, ShowMarks, "showMarksOnScrollbar", false)                                                                                                          \
     X(bool, RepositionCursorWithMouse, "experimental.repositionCursorWithMouse", false)                                                                        \

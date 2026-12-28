@@ -3592,6 +3592,11 @@
             "null"
           ]
         },
+        "shellIntegration": {
+          "default": true,
+          "description": "When set to true, a shell that this profile starts tells the terminal where each prompt, command and output begins, how the command ended, and which folder it is in. Works with PowerShell, cmd, Git Bash, and bash, zsh and fish in WSL, when the command line starts the shell and nothing else. None of your files are changed, and a shell that already does this is left alone.",
+          "type": "boolean"
+        },
         "compatibility.reloadEnvironmentVariables": {
           "default": true,
           "description": "When set to true, when opening a new tab or pane it will get reloaded environment variables.",

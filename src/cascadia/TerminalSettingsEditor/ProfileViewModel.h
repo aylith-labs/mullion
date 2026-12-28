@@ -189,6 +189,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, ReloadEnvironmentVariables)     \
     X(_profile, RightClickContextMenu)          \
     X(_profile, ShowMarks)                      \
+    X(_profile, ShellIntegration)               \
     X(_profile, AutoMarkPrompts)                \
     X(_profile, RepositionCursorWithMouse)      \
     X(_profile, ForceVTInput)                   \

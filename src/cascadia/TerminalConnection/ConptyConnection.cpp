@@ -6,10 +6,13 @@
 
 #include <conpty-static.h>
 #include <winmeta.h>
+#include <wil/stl.h>
+#include <wil/win32_helpers.h>
 
 #include "CTerminalHandoff.h"
 #include "../../types/inc/utils.hpp"
 #include <ActivityLog.h>
+#include <ShellIntegration.h>
 
 #include "ConptyConnection.g.cpp"
 
@@ -30,6 +33,26 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 {
     // Every connection's output thread adds to it; see OutputBytes().
     static std::atomic<uint64_t> s_outputBytes{ 0 };
+
+    // Where the shell integration scripts are, beside the binaries. Empty if they
+    // aren't there.
+    static const std::wstring& _shellIntegrationFolder()
+    {
+        static const auto folder = []() -> std::wstring {
+            try
+            {
+                std::filesystem::path path{ wil::GetModuleFileNameW<std::wstring>(wil::GetModuleInstanceHandle()) };
+                path.replace_filename(L"ShellIntegration");
+                if (std::filesystem::exists(path / L"mullion.ps1"))
+                {
+                    return path.native();
+                }
+            }
+            CATCH_LOG();
+            return {};
+        }();
+        return folder;
+    }
 
     // Function Description:
     // - launches the client application attached to the new pseudoconsole
@@ -104,6 +127,30 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 }
             }
 
+            std::optional<::ShellIntegration::Launch> launch;
+            if (const auto& folder = _shellIntegrationFolder(); _shellIntegration && !folder.empty())
+            {
+                // The profile's own variables are the last to be set, below.
+                const auto lookup = [&](const wchar_t* name) -> std::wstring {
+                    if (_environment)
+                    {
+                        if (const auto value = _environment.TryLookup(name))
+                        {
+                            return std::wstring{ winrt::unbox_value_or<hstring>(value, L"") };
+                        }
+                    }
+                    const auto& map = environment.as_map();
+                    const auto it = map.find(name);
+                    return it == map.end() ? std::wstring{} : it->second;
+                };
+                launch = ::ShellIntegration::Prepare(cmdline, folder, lookup(L"PROMPT"), lookup(L"ENV"));
+                if (launch && launch->Wsl && wslEnvVars.emplace(::ShellIntegration::FolderVariable).second)
+                {
+                    additionalWslEnv.append(::ShellIntegration::FolderVariable);
+                    additionalWslEnv.append(L"/p:");
+                }
+            }
+
             // add additional env vars
             if (_environment)
             {
@@ -126,6 +173,15 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                         }
                     }
                     CATCH_LOG();
+                }
+            }
+
+            if (launch)
+            {
+                cmdline = std::move(launch->Commandline);
+                for (auto& [name, value] : launch->Environment)
+                {
+                    environment.as_map().insert_or_assign(name, std::move(value));
                 }
             }
 
@@ -281,6 +337,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             _sessionId = unbox_prop_or<winrt::guid>(settings, L"sessionId", _sessionId);
             _environment = settings.TryLookup(L"environment").try_as<Windows::Foundation::Collections::ValueSet>();
             _profileGuid = unbox_prop_or<winrt::guid>(settings, L"profileGuid", _profileGuid);
+            _shellIntegration = unbox_prop_or<bool>(settings, L"shellIntegration", false);
 
             _flags = 0;
 

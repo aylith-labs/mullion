@@ -2800,6 +2800,11 @@ namespace winrt::TerminalApp::implementation
                                                                             winrt::guid(),
                                                                             profile.Guid());
 
+            if (profile.ShellIntegration())
+            {
+                valueSet.Insert(L"shellIntegration", Windows::Foundation::PropertyValue::CreateBoolean(true));
+            }
+
             if (inheritCursor)
             {
                 valueSet.Insert(L"inheritCursor", Windows::Foundation::PropertyValue::CreateBoolean(true));

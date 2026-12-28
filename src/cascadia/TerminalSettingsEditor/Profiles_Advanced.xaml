@@ -353,6 +353,20 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  ShellIntegration  -->
+            <local:SettingsCard x:Name="ShellIntegration"
+                                x:Uid="Profile_ShellIntegration"
+                                IsForkFeature="True"
+                                Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.ShellIntegration, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="ShellIntegration"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  AutoMarkPrompts  -->
             <local:SettingsCard x:Name="AutoMarkPrompts"
                                 x:Uid="Profile_AutoMarkPrompts"

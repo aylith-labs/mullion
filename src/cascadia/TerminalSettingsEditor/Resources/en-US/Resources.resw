@@ -2553,6 +2553,14 @@
     <value>Controls what happens when the application emits a BEL character.</value>
     <comment>A description for what the "bell style" setting does. Presented near "Profile_BellStyle".{Locked="BEL"}</comment>
   </data>
+  <data name="Profile_ShellIntegration.Header" xml:space="preserve">
+    <value>Set up shell integration</value>
+    <comment>Header for a switch. "Shell integration" lets the terminal know where each command starts and ends.</comment>
+  </data>
+  <data name="Profile_ShellIntegration.Description" xml:space="preserve">
+    <value>Tells the terminal where each command starts and ends, how it ended, and which folder you are in. Works with PowerShell, cmd, Git Bash, and bash, zsh and fish in WSL. None of your files are changed. Applies to new tabs.</value>
+    <comment>A description for what the "Set up shell integration" setting does. Presented near "Profile_ShellIntegration.Header". {Locked="PowerShell","cmd","Git Bash","bash","zsh","fish","WSL"}</comment>
+  </data>
   <data name="Profile_ReloadEnvVars.Header" xml:space="preserve">
     <value>Launch this application with a new environment block</value>
     <comment>"environment variables" are user-definable values that can affect the way running processes will behave on a computer</comment>
@@ -4891,6 +4899,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicRegularExpressions.Description" xml:space="preserve">
     <value>The syntax the profile matcher and link tooltip rules accept, which parts of a value have to match, and named captures.</value>
     <comment>Additional text presented near "Documentation_TopicRegularExpressions.Header".</comment>
+  </data>
+  <data name="Documentation_TopicShellIntegration.Header" xml:space="preserve">
+    <value>Shell integration</value>
+    <comment>Header for a documentation topic about what the shell tells the terminal.</comment>
+  </data>
+  <data name="Documentation_TopicShellIntegration.Description" xml:space="preserve">
+    <value>What the terminal knows about your commands, which shells it sets up by itself, and how to turn that off.</value>
+    <comment>Additional text presented near "Documentation_TopicShellIntegration.Header".</comment>
   </data>
   <data name="Documentation_TopicExtensions.Header" xml:space="preserve">
     <value>Extensions</value>
