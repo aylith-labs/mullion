@@ -29,6 +29,54 @@
                    Opacity="0.6"
                    Text="{x:Bind IndexLabel, Mode=OneWay}"
                    Visibility="{x:Bind ShowIndex, Mode=OneWay}" />
+        <!--
+            The name of the group this tab is the first of. A Button, because it
+            keeps the press to itself: the tab is neither selected nor dragged.
+        -->
+        <Button x:Name="GroupChip"
+                Margin="0,0,8,0"
+                Padding="0"
+                VerticalAlignment="Center"
+                Background="Transparent"
+                BorderThickness="0"
+                Click="GroupChipClickHandler"
+                CornerRadius="4"
+                IsTabStop="False"
+                Visibility="Collapsed">
+            <Border x:Name="GroupChipSurface"
+                    MinWidth="12"
+                    MinHeight="16"
+                    Padding="6,0,6,1"
+                    CornerRadius="4">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4">
+                    <FontIcon x:Name="GroupChipAttention"
+                              FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                              FontSize="10"
+                              Glyph="&#xE897;"
+                              Visibility="Collapsed" />
+                    <TextBlock x:Name="GroupChipText"
+                               MaxWidth="140"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+        </Button>
+        <!--  Marks the other tabs of the group  -->
+        <Border x:Name="GroupBar"
+                Width="3"
+                Height="16"
+                Margin="0,0,8,0"
+                VerticalAlignment="Center"
+                CornerRadius="1.5"
+                Visibility="Collapsed" />
+        <!--  The icon of a tab in a group, so that the group comes first  -->
+        <Viewbox x:Name="GroupedIcon"
+                 Width="16"
+                 Height="16"
+                 Margin="0,0,8,0"
+                 Visibility="Collapsed" />
         <FontIcon x:Name="HeaderPinIcon"
                   Margin="0,0,8,0"
                   AutomationProperties.AccessibilityView="Raw"

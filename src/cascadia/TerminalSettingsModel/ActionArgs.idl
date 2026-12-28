@@ -357,6 +357,26 @@ namespace Microsoft.Terminal.Settings.Model
         String Window { get; };
     };
 
+    [default_interface] runtimeclass GroupTabArgs : IActionArgs, IActionArgsDescriptorAccess
+    {
+        GroupTabArgs(String name, Windows.Foundation.IReference<Windows.UI.Color> color, Windows.Foundation.IReference<Boolean> collapsed);
+        String Name { get; };
+        Windows.Foundation.IReference<Windows.UI.Color> Color { get; };
+        Windows.Foundation.IReference<Boolean> Collapsed { get; };
+    };
+
+    [default_interface] runtimeclass FocusTabGroupArgs : IActionArgs, IActionArgsDescriptorAccess
+    {
+        String Name { get; };
+        Windows.Foundation.IReference<UInt32> Index { get; };
+    };
+
+    [default_interface] runtimeclass MoveTabGroupArgs : IActionArgs, IActionArgsDescriptorAccess
+    {
+        MoveTabDirection Direction { get; };
+        String Window { get; };
+    };
+
     [default_interface] runtimeclass ScrollUpArgs : IActionArgs, IActionArgsDescriptorAccess
     {
         Windows.Foundation.IReference<UInt32> RowsToScroll { get; };

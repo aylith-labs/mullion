@@ -15,6 +15,9 @@
 #include "MoveFocusArgs.g.cpp"
 #include "MovePaneArgs.g.cpp"
 #include "MoveTabArgs.g.cpp"
+#include "GroupTabArgs.g.cpp"
+#include "FocusTabGroupArgs.g.cpp"
+#include "MoveTabGroupArgs.g.cpp"
 #include "SwapPaneArgs.g.cpp"
 #include "AdjustFontSizeArgs.g.cpp"
 #include "SendInputArgs.g.cpp"
@@ -688,6 +691,55 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             break;
         }
         return winrt::hstring{ RS_switchable_fmt(L"MoveTabCommandKey", directionString) };
+    }
+
+    winrt::hstring GroupTabArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
+    {
+        // "Add tab to group \"{Name}\""
+        // "Add tab to a new group"
+        if (!Name().empty())
+        {
+            return winrt::hstring{ RS_switchable_fmt(L"GroupTabCommandKey", Name()) };
+        }
+        return RS_switchable_(L"GroupTabNewCommandKey");
+    }
+
+    winrt::hstring FocusTabGroupArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
+    {
+        // "Go to tab group \"{Name}\""
+        // "Go to tab group {Index}"
+        // "Go to the next tab group"
+        if (!Name().empty())
+        {
+            return winrt::hstring{ RS_switchable_fmt(L"FocusTabGroupCommandKey", Name()) };
+        }
+        if (Index())
+        {
+            return winrt::hstring{ RS_switchable_fmt(L"FocusTabGroupIndexCommandKey", Index().Value() + 1) };
+        }
+        return RS_switchable_(L"FocusNextTabGroupCommandKey");
+    }
+
+    winrt::hstring MoveTabGroupArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
+    {
+        if (!Window().empty())
+        {
+            if (Window() == L"new")
+            {
+                return RS_switchable_(L"MoveTabGroupToNewWindowCommandKey");
+            }
+            return winrt::hstring{ RS_switchable_fmt(L"MoveTabGroupToWindowCommandKey", Window()) };
+        }
+
+        switch (Direction())
+        {
+        case MoveTabDirection::Forward:
+            return winrt::hstring{ RS_switchable_fmt(L"MoveTabGroupCommandKey", RS_switchable_(L"MoveTabDirectionForward")) };
+        case MoveTabDirection::Backward:
+            return winrt::hstring{ RS_switchable_fmt(L"MoveTabGroupCommandKey", RS_switchable_(L"MoveTabDirectionBackward")) };
+        default:
+            return winrt::hstring{ RS_switchable_fmt(L"MoveTabGroupCommandKey", L"") };
+        }
     }
 
     winrt::hstring ToggleCommandPaletteArgs::GenerateName(const winrt::WARC::ResourceContext& context) const

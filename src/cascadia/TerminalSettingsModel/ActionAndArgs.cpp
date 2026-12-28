@@ -111,6 +111,12 @@ static constexpr std::string_view WorkspacesKey{ "workspaces" };
 static constexpr std::string_view FocusBellTabKey{ "focusBellTab" };
 static constexpr std::string_view EqualizePanesKey{ "equalizePanes" };
 static constexpr std::string_view ToggleTabPinnedKey{ "toggleTabPinned" };
+static constexpr std::string_view GroupTabKey{ "groupTab" };
+static constexpr std::string_view UngroupTabKey{ "ungroupTab" };
+static constexpr std::string_view ToggleTabGroupKey{ "toggleTabGroup" };
+static constexpr std::string_view FocusTabGroupKey{ "focusTabGroup" };
+static constexpr std::string_view MoveTabGroupKey{ "moveTabGroup" };
+static constexpr std::string_view CloseTabGroupKey{ "closeTabGroup" };
 
 static constexpr std::string_view ActionKey{ "action" };
 

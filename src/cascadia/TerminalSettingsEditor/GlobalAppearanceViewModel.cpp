@@ -28,6 +28,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _ThemeList{ single_threaded_observable_vector<Model::Theme>() }
     {
         INITIALIZE_BINDABLE_ENUM_SETTING(NewTabPosition, NewTabPosition, NewTabPosition, L"Globals_NewTabPosition", L"Content");
+        INITIALIZE_BINDABLE_ENUM_SETTING(NewTabGroup, NewTabGroup, Model::NewTabGroup, L"Globals_NewTabGroup", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(TabWidthMode, TabViewWidthMode, winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode, L"Globals_TabWidthMode", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(TabPosition, TabPosition, Model::TabPosition, L"Globals_TabPosition", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(NewTabButtonPosition, NewTabButtonPosition, Model::NewTabButtonPosition, L"Globals_NewTabButtonPosition", L"Content");

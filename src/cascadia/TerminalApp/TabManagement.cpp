@@ -102,6 +102,8 @@ namespace winrt::TerminalApp::implementation
     // - insertPosition: Optional parameter to indicate the position of tab.
     void TerminalPage::_InitializeTab(winrt::com_ptr<Tab> newTabImpl, uint32_t insertPosition)
     {
+        const auto currentTab = _GetFocusedTabImpl();
+
         newTabImpl->Initialize();
 
         // Push the current settings into the tab on when it's initialized.
@@ -232,9 +234,32 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
+        newTabImpl->GroupNameClicked([weakTab, weakThis{ get_weak() }]() {
+            const auto page = weakThis.get();
+            const auto tab = weakTab.get();
+            if (page && tab)
+            {
+                page->_ToggleTabGroup(tab->Group());
+            }
+        });
+        if (const auto menu = tabViewItem.ContextFlyout())
+        {
+            menu.Opening([weakTab, weakThis{ get_weak() }](auto&&, auto&&) {
+                const auto page = weakThis.get();
+                const auto tab = weakTab.get();
+                if (page && tab)
+                {
+                    page->_FillTabGroupMenu(tab);
+                }
+            });
+        }
+
         // This kicks off TabView::SelectionChanged, in response to which
         // we'll attach the terminal's Xaml control to the Xaml root.
         _tabView.SelectedItem(tabViewItem);
+
+        _SettleTabGroup(insertPosition);
+        _ApplyNewTabGroup(newTabImpl, currentTab);
     }
 
     // Method Description:
@@ -318,6 +343,7 @@ namespace winrt::TerminalApp::implementation
         {
             // collapse/show the tabs themselves
             _tabView.Visibility(isVisible ? Visibility::Visible : Visibility::Collapsed);
+            _QueueTabWidths();
         }
         if (_tabRow)
         {
@@ -383,7 +409,14 @@ namespace winrt::TerminalApp::implementation
             // made through VT).
             // Duplicate tabs intentionally ignore NewTabPosition() and always open next to the source tab.
             const auto insertPosition = tab.TabViewIndex() + 1;
-            _CreateNewTabFromPane(_MakePane(nullptr, tab, nullptr), insertPosition);
+            const auto group = tab.Group();
+            const auto duplicate = _GetTabImpl(_CreateNewTabFromPane(_MakePane(nullptr, tab, nullptr), insertPosition));
+            if (duplicate && group)
+            {
+                // It is right behind the source tab already.
+                duplicate->Group(group);
+                _UpdateTabGroups();
+            }
 
             const auto runtimeTabText{ tab.GetTabText() };
             if (!runtimeTabText.empty())
@@ -817,7 +850,17 @@ namespace winrt::TerminalApp::implementation
             // modulo tabCount, we clamp the values to the range [0,
             // tabCount) while still supporting moving leftward from 0 to
             // tabCount - 1.
-            const auto newTabIndex = ((tabCount + index + (bMoveRight ? 1 : -1)) % tabCount);
+            auto newTabIndex = index;
+            do
+            {
+                newTabIndex = ((tabCount + newTabIndex + (bMoveRight ? 1 : -1)) % tabCount);
+                // The tabs of a collapsed group are out of the way.
+                const auto group = _GetTabImpl(_tabs.GetAt(newTabIndex))->Group();
+                if (!group || !group->Collapsed)
+                {
+                    break;
+                }
+            } while (newTabIndex != index);
             _SelectTab(newTabIndex);
         }
         else
@@ -1434,6 +1477,9 @@ namespace winrt::TerminalApp::implementation
     // - eventArgs: the event's constituent arguments
     void TerminalPage::_OnTabSelectionChanged(const IInspectable& sender, const WUX::Controls::SelectionChangedEventArgs& /*eventArgs*/)
     {
+        // The selected tab is shown even in a collapsed group.
+        _UpdateTabGroups();
+
         if (!_rearranging && !_removing)
         {
             auto tabView = sender.as<MUX::Controls::TabView>();
@@ -1462,6 +1508,7 @@ namespace winrt::TerminalApp::implementation
             auto tabImpl{ winrt::get_self<Tab>(tab) };
             tabImpl->UpdateTabViewIndex(i, size, pinned);
         }
+        _UpdateTabGroups();
     }
 
     uint32_t TerminalPage::_PinnedTabCount() const
@@ -1527,6 +1574,7 @@ namespace winrt::TerminalApp::implementation
             _tabView.TabItems().RemoveAt(currentTabIndex);
             _tabView.TabItems().InsertAt(newTabIndex, tabViewItem);
             _tabView.SelectedItem(tabViewItem);
+            _SettleTabGroup(newTabIndex);
 
             if (auto autoPeer = Automation::Peers::FrameworkElementAutomationPeer::FromElement(*this))
             {
@@ -1577,6 +1625,10 @@ namespace winrt::TerminalApp::implementation
                     items.InsertAt(allowed, item);
                     to = allowed;
                 }
+                _rearranging = false;
+                _SettleTabGroup(to.value());
+                // A collapsed group came along, so it may be elsewhere by now.
+                to = gsl::narrow_cast<int>(_GetTabIndex(tab).value_or(to.value()));
                 _UpdateTabIndices();
             }
             CATCH_LOG();

@@ -784,6 +784,29 @@ namespace winrt::TerminalApp::implementation
 
         void _TryMoveTab(const uint32_t currentTabIndex, const int32_t suggestedNewTabIndex);
         uint32_t _PinnedTabCount() const;
+
+        // Tab groups, in TerminalPage.TabGroups.cpp
+        bool _attachingContent{ false };
+        bool _tabWidthsQueued{ false };
+        std::vector<winrt::com_ptr<Tab>> _TabsOfGroup(const std::shared_ptr<TabGroup>& group) const;
+        std::vector<std::shared_ptr<TabGroup>> _AllTabGroups() const;
+        std::shared_ptr<TabGroup> _FindTabGroup(std::wstring_view name) const;
+        std::shared_ptr<TabGroup> _MakeTabGroup(winrt::hstring name);
+        void _PlaceTab(uint32_t from, uint32_t to);
+        void _JoinTabGroup(const winrt::com_ptr<Tab>& tab, const std::shared_ptr<TabGroup>& group);
+        void _LeaveTabGroup(const winrt::com_ptr<Tab>& tab);
+        void _SettleTabGroup(uint32_t index);
+        void _GatherTabGroup(const winrt::com_ptr<Tab>& tab);
+        void _UpdateTabGroups();
+        void _ToggleTabGroup(const std::shared_ptr<TabGroup>& group);
+        void _ApplyNewTabGroup(const winrt::com_ptr<Tab>& tab, const winrt::com_ptr<Tab>& current);
+        void _FillTabGroupMenu(const winrt::com_ptr<Tab>& tab);
+        void _EditTabGroup(const std::shared_ptr<TabGroup>& group);
+        bool _MoveTabGroup(const std::shared_ptr<TabGroup>& group, bool forward);
+        void _CloseTabGroup(const std::shared_ptr<TabGroup>& group);
+        void _QueueTabWidths();
+        void _ShareTabWidths();
+
         uint32_t _ClampTabIndex(const winrt::TerminalApp::Tab& tab, const int32_t index) const;
 
         void _PreviewAction(const Microsoft::Terminal::Settings::Model::ActionAndArgs& args);

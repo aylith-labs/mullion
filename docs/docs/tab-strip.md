@@ -71,6 +71,37 @@ Right-click a tab and pick **Pin tab** to keep it at the front of the row. A pin
 You can drag a pinned tab among the other pinned ones, and the rest among themselves. The
 action is `toggleTabPinned`, so you can give it a shortcut.
 
+## Tab groups
+
+Put tabs that belong together in a group with a name and a color. Right-click a tab and open
+**Tab group**: *New group...* asks for a name, and the groups you already have are listed below.
+
+The first tab of a group carries its name, the others a bar in its color.
+
+- **Click the name** to collapse the group to just that, and again to expand it. The tab you are
+  in stays visible. When a hidden tab rings the bell or its program is waiting for you, the name
+  shows a question mark.
+- **Name and color...** in the menu opens a panel where you can also move, ungroup or close the
+  whole group, or open a new tab in it.
+- **Drag a tab** between two tabs of a group to add it, or away from the group to take it out.
+
+A new tab can join a group by itself, with `newTabGroup`:
+
+| Value | A new tab joins |
+|---|---|
+| `none` | No group. This is the default. |
+| `currentTab` | The group of the tab you were in. |
+| `folder` | A group for its folder. It is made when a second tab starts in that folder, and named after it. Your home folder doesn't count. |
+
+Groups come back when the window is restored. A pinned tab is never in a group.
+
+For [shortcuts](keyboard-shortcuts.md) there are `groupTab`, `ungroupTab`, `toggleTabGroup`,
+`focusTabGroup`, `moveTabGroup` and `closeTabGroup`. This one jumps to a group by name:
+
+```jsonc
+{ "keys": "ctrl+k s", "command": { "action": "focusTabGroup", "name": "Servers" } }
+```
+
 ## Live picture on hover
 
 Rest the pointer on a tab and a picture of its panes appears, still running: a build scrolls,

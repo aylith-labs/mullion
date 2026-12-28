@@ -239,6 +239,70 @@
   <data name="TabColorClearButton.Content" xml:space="preserve">
     <value>Reset</value>
   </data>
+  <data name="TabGroupMenuText" xml:space="preserve">
+    <value>Tab group</value>
+    <comment>Menu item of a tab. Opens a list of the groups of tabs.</comment>
+  </data>
+  <data name="TabGroupMenuNew" xml:space="preserve">
+    <value>New group...</value>
+    <comment>Menu item. It puts the tab in a new group and asks for its name.</comment>
+  </data>
+  <data name="TabGroupMenuEdit" xml:space="preserve">
+    <value>Name and color...</value>
+    <comment>Menu item. It opens a small panel with the name and the color of the tab group.</comment>
+  </data>
+  <data name="TabGroupMenuLeave" xml:space="preserve">
+    <value>Remove from group</value>
+    <comment>Menu item. It takes the tab out of its group.</comment>
+  </data>
+  <data name="TabGroupCollapse" xml:space="preserve">
+    <value>Collapse group</value>
+    <comment>Button and menu item. A collapsed group shows only its name.</comment>
+  </data>
+  <data name="TabGroupExpand" xml:space="preserve">
+    <value>Expand group</value>
+    <comment>Button and menu item. The opposite of "TabGroupCollapse".</comment>
+  </data>
+  <data name="TabGroupMoveBack" xml:space="preserve">
+    <value>Move group back</value>
+    <comment>Button. It moves the group of tabs toward the start of the row.</comment>
+  </data>
+  <data name="TabGroupMoveForward" xml:space="preserve">
+    <value>Move group forward</value>
+    <comment>Button. It moves the group of tabs toward the end of the row.</comment>
+  </data>
+  <data name="TabGroupNewTab" xml:space="preserve">
+    <value>New tab in group</value>
+    <comment>Button. It opens a tab in the group.</comment>
+  </data>
+  <data name="TabGroupUngroup" xml:space="preserve">
+    <value>Ungroup</value>
+    <comment>Button. The tabs stay open, but are no longer a group.</comment>
+  </data>
+  <data name="TabGroupClose" xml:space="preserve">
+    <value>Close group</value>
+    <comment>Button. It closes every tab in the group.</comment>
+  </data>
+  <data name="TabGroupName" xml:space="preserve">
+    <value>Name</value>
+    <comment>Label of the box with the name of a tab group.</comment>
+  </data>
+  <data name="TabGroupDefaultName" xml:space="preserve">
+    <value>Group {0}</value>
+    <comment>Name of a tab group until the user picks one. {0} is a number.</comment>
+  </data>
+  <data name="TabGroupColor" xml:space="preserve">
+    <value>Color {0}</value>
+    <comment>What a screen reader says for one of the colors a tab group can have. {0} is a number.</comment>
+  </data>
+  <data name="TabGroupStatus" xml:space="preserve">
+    <value>In group {0}</value>
+    <comment>What a screen reader says about a tab after its name. {0} is the name of its group.</comment>
+  </data>
+  <data name="TabGroupChipHelp" xml:space="preserve">
+    <value>{0}, {1} tabs. Click to collapse or expand.</value>
+    <comment>Tooltip of the name of a tab group in the tab row. {0} is the name of the group, {1} is how many tabs it has.</comment>
+  </data>
   <data name="PinTabText" xml:space="preserve">
     <value>Pin tab</value>
     <comment>Menu item of a tab. Moves the tab to the front of the row and keeps it there.</comment>

@@ -15,6 +15,17 @@ namespace TerminalAppLocalTests
 
 namespace winrt::TerminalApp::implementation
 {
+    // A named, colored set of tabs that sit next to each other. The tabs in it
+    // own it, so a group is gone when its last tab leaves.
+    struct TabGroup
+    {
+        winrt::hstring Name;
+        winrt::Windows::UI::Color Color{};
+        bool Collapsed{ false };
+        // A tab in the group has something new to tell the user.
+        std::function<void()> StatusChanged;
+    };
+
     struct Tab : TabT<Tab>
     {
     public:
@@ -76,6 +87,30 @@ namespace winrt::TerminalApp::implementation
         void ActivateTabRenamer();
         bool IsPinned() const noexcept;
         void SetPinned(bool pinned);
+
+        // How a tab shows that it is in a group. The page knows, because it
+        // depends on the tabs around it.
+        struct GroupLook
+        {
+            // The first tab of the group carries its name.
+            bool First{ false };
+            // The first tab of a collapsed group is nothing but that name.
+            bool NameOnly{ false };
+            bool Attention{ false };
+            uint32_t Count{ 0 };
+        };
+        const std::shared_ptr<TabGroup>& Group() const noexcept { return _group; }
+        void Group(std::shared_ptr<TabGroup> group);
+        void UpdateGroupLook(const GroupLook& look);
+        bool WantsAttention() const;
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem GroupMenu() const { return _groupMenuItem; }
+        til::event<winrt::delegate<>> GroupNameClicked;
+
+        // The width of a tab that needs little of it. Nothing for all others.
+        std::optional<double> OwnWidth() const noexcept { return _ownWidth; }
+        double GroupNameWidth() { return _headerControl.GroupChipWidth(); }
+        // The width the page gives this tab, instead of the one the strip does.
+        void SharedWidth(std::optional<double> width);
 
         std::optional<winrt::Windows::UI::Color> GetTabColor();
         void SetRuntimeTabColor(const winrt::Windows::UI::Color& color);
@@ -203,7 +238,7 @@ namespace winrt::TerminalApp::implementation
         std::shared_ptr<Pane> _activePane{ nullptr };
         std::shared_ptr<Pane> _zoomedPane{ nullptr };
 
-        winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle;
+        winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle{};
         winrt::hstring _lastIconPath{};
         std::optional<winrt::Windows::UI::Color> _runtimeTabColor{};
         winrt::TerminalApp::TabHeaderControl _headerControl{};
@@ -247,6 +282,13 @@ namespace winrt::TerminalApp::implementation
         bool _pinnedToIcon{ false };
         uint32_t _numPinned{ 0 };
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _pinTabMenuItem{};
+        std::shared_ptr<TabGroup> _group;
+        GroupLook _groupLook;
+        bool _iconInHeader{ false };
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem _groupMenuItem{};
+        bool _stripIsVertical{ false };
+        std::optional<double> _ownWidth;
+        std::optional<double> _sharedWidth;
         bool _changingActivePane{ false };
 
         winrt::hstring _runtimeTabText{};
@@ -261,7 +303,10 @@ namespace winrt::TerminalApp::implementation
         void _UpdateHeaderControlMaxWidth(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void _CreateContextMenu();
-        void _UpdatePinnedLook();
+        void _UpdateCompactLook();
+        void _ApplyWidth();
+        void _UpdateItemIcon();
+        void _UpdateItemStatus();
         winrt::hstring _CreateToolTipTitle();
 
         void _DetachEventHandlersFromContent(const uint32_t paneId);

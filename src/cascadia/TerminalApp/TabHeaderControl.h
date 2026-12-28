@@ -14,6 +14,11 @@ namespace winrt::TerminalApp::implementation
         TabHeaderControl();
         void BeginRename();
         void ShowTitle(bool show);
+        void ShowGroup(const winrt::hstring& name, const winrt::hstring& toolTip, winrt::Windows::UI::Color color, bool attention);
+        void HideGroup();
+        void ShowIcon(const Windows::UI::Xaml::Controls::IconElement& icon);
+        double GroupChipWidth();
+        void GroupChipClickHandler(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
 
         void RenameBoxLostFocusHandler(const winrt::Windows::Foundation::IInspectable& sender,
                                        const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
@@ -22,6 +27,7 @@ namespace winrt::TerminalApp::implementation
 
         til::event<TerminalApp::TitleChangeRequestedArgs> TitleChangeRequested;
         til::typed_event<> RenameEnded;
+        til::typed_event<> GroupChipClicked;
 
         til::property_changed_event PropertyChanged;
         WINRT_OBSERVABLE_PROPERTY(winrt::hstring, Title, PropertyChanged.raise);

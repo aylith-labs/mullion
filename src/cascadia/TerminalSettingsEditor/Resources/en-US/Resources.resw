@@ -260,6 +260,26 @@
     <value>Always show tabs</value>
     <comment>Header for a control to toggle if the app should always show the tabs (similar to a website browser).</comment>
   </data>
+  <data name="Globals_NewTabGroup.Header" xml:space="preserve">
+    <value>Group of a new tab</value>
+    <comment>Header of a setting. Tabs can be put into named groups. This says which one a new tab joins by itself.</comment>
+  </data>
+  <data name="Globals_NewTabGroup.Description" xml:space="preserve">
+    <value>Which tab group a new tab joins by itself.</value>
+    <comment>Description of the setting "Globals_NewTabGroup.Header".</comment>
+  </data>
+  <data name="Globals_NewTabGroupNone.Content" xml:space="preserve">
+    <value>None</value>
+    <comment>An option of "Globals_NewTabGroup.Header". A new tab is in no group.</comment>
+  </data>
+  <data name="Globals_NewTabGroupCurrentTab.Content" xml:space="preserve">
+    <value>The current tab's</value>
+    <comment>An option of "Globals_NewTabGroup.Header". A new tab joins the group of the tab you were in.</comment>
+  </data>
+  <data name="Globals_NewTabGroupFolder.Content" xml:space="preserve">
+    <value>Its folder's</value>
+    <comment>An option of "Globals_NewTabGroup.Header". Tabs that start in the same folder are put in one group, named after the folder.</comment>
+  </data>
   <data name="Globals_NewTabPosition.Header" xml:space="preserve">
     <value>Position of newly created tabs</value>
     <comment>Header for a control to select position of newly created tabs.</comment>

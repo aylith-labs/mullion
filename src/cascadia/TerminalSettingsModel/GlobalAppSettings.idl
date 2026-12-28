@@ -52,6 +52,14 @@ namespace Microsoft.Terminal.Settings.Model
         AfterCurrentTab,
     };
 
+    // Which group of tabs a new tab joins by itself.
+    enum NewTabGroup
+    {
+        None,
+        CurrentTab,
+        Folder,
+    };
+
     // Which screen edge the window is pinned to, filling that edge and taking
     // dockSize percent of the screen in the perpendicular direction. Quake mode
     // is this same mechanism fixed at Top and 50%, and still overrides it.
@@ -199,6 +207,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, AlwaysShowTabs);
         INHERITABLE_SETTING(Boolean, ShowTabsFullscreen);
         INHERITABLE_SETTING(NewTabPosition, NewTabPosition);
+        INHERITABLE_SETTING(NewTabGroup, NewTabGroup);
         INHERITABLE_SETTING(Boolean, ShowTitleInTitlebar);
         INHERITABLE_SETTING(Microsoft.UI.Xaml.Controls.TabViewWidthMode, TabWidthMode);
         INHERITABLE_SETTING(TabPosition, TabPosition);

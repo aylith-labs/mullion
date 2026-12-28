@@ -356,6 +356,8 @@ namespace winrt::TerminalApp::implementation
         }
 
         const auto selected = _tabView.SelectedItem();
+        // A group is somewhere after the pinned tabs.
+        tab->Group(nullptr);
         tab->SetPinned(!tab->IsPinned());
         // The last of the pinned ones, or the first of the others.
         const auto pinned = _PinnedTabCount();

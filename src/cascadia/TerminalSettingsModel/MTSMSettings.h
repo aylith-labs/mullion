@@ -100,6 +100,7 @@ Author(s):
     X(bool, DetectURLs, "experimental.detectURLs", true)                                                                                                                                              \
     X(bool, AlwaysShowTabs, "alwaysShowTabs", true)                                                                                                                                                   \
     X(Model::NewTabPosition, NewTabPosition, "newTabPosition", Model::NewTabPosition::AfterLastTab)                                                                                                   \
+    X(Model::NewTabGroup, NewTabGroup, "newTabGroup", Model::NewTabGroup::None)                                                                                                                       \
     X(bool, ShowTitleInTitlebar, "showTerminalTitleInTitlebar", true)                                                                                                                                 \
     X(Model::ConfirmOnClose, ConfirmOnClose, "warning.confirmOnClose", Model::ConfirmOnClose::Automatic)                                                                                              \
     X(int32_t, ConfirmOnCloseTabThreshold, "warning.confirmOnCloseTabThreshold", 3)                                                                                                                   \

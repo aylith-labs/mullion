@@ -1279,6 +1279,7 @@ namespace winrt::TerminalApp::implementation
                 if (const auto page{ weakThis.get() })
                 {
                     page->_ClampVerticalTabList();
+                    page->_QueueTabWidths();
                 }
             });
         }
@@ -4081,7 +4082,19 @@ namespace winrt::TerminalApp::implementation
             {
                 const auto currentTabIndex = tabIndex.value();
                 const auto delta = direction == MoveTabDirection::Forward ? 1 : -1;
-                _TryMoveTab(currentTabIndex, currentTabIndex + delta);
+                auto target = gsl::narrow_cast<int32_t>(currentTabIndex) + delta;
+                const auto groupAt = [&](const int32_t index) {
+                    return index >= 0 && index < gsl::narrow_cast<int32_t>(_tabs.Size()) ? _GetTabImpl(_tabs.GetAt(index))->Group() : nullptr;
+                };
+                if (const auto group = groupAt(target); group && group->Collapsed && group != tab->Group())
+                {
+                    // There is only one thing to be seen there, so step over all of it.
+                    while (groupAt(target + delta) == group)
+                    {
+                        target += delta;
+                    }
+                }
+                _TryMoveTab(currentTabIndex, target);
             }
         }
 
@@ -4151,9 +4164,13 @@ namespace winrt::TerminalApp::implementation
             _SelectTab(tabIndex);
         }
 
-        for (const auto& action : args)
         {
-            _actionDispatch->DoAction(action);
+            const auto wasAttaching = std::exchange(_attachingContent, true);
+            const auto restore = wil::scope_exit([&]() noexcept { _attachingContent = wasAttaching; });
+            for (const auto& action : args)
+            {
+                _actionDispatch->DoAction(action);
+            }
         }
 
         // After handling all the actions, then re-check the tabIndex. We might

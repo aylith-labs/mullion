@@ -34,6 +34,9 @@
 #include "ScrollToMarkArgs.g.h"
 #include "AddMarkArgs.g.h"
 #include "MoveTabArgs.g.h"
+#include "GroupTabArgs.g.h"
+#include "FocusTabGroupArgs.g.h"
+#include "MoveTabGroupArgs.g.h"
 #include "SaveSnippetArgs.g.h"
 #include "ToggleCommandPaletteArgs.g.h"
 #include "SuggestionsArgs.g.h"
@@ -196,6 +199,22 @@ protected:                                                                  \
 // because otherwise we won't have parsed the Window yet when we validate the
 // Direction.
 #define MOVE_TAB_ARGS(X)                                               \
+    X(winrt::hstring, Window, "window", false, ArgTypeHint::None, L"") \
+    X(MoveTabDirection, Direction, "direction", (args->Direction() == MoveTabDirection::None) && (args->Window().empty()), ArgTypeHint::None, MoveTabDirection::None)
+
+////////////////////////////////////////////////////////////////////////////////
+#define GROUP_TAB_ARGS(X)                                                                                        \
+    X(winrt::hstring, Name, "name", false, ArgTypeHint::None, L"")                                               \
+    X(Windows::Foundation::IReference<Windows::UI::Color>, Color, "color", false, ArgTypeHint::None, nullptr) \
+    X(Windows::Foundation::IReference<bool>, Collapsed, "collapsed", false, ArgTypeHint::None, nullptr)
+
+////////////////////////////////////////////////////////////////////////////////
+#define FOCUS_TAB_GROUP_ARGS(X)                                    \
+    X(winrt::hstring, Name, "name", false, ArgTypeHint::None, L"") \
+    X(Windows::Foundation::IReference<uint32_t>, Index, "index", false, ArgTypeHint::None, nullptr)
+
+////////////////////////////////////////////////////////////////////////////////
+#define MOVE_TAB_GROUP_ARGS(X)                                         \
     X(winrt::hstring, Window, "window", false, ArgTypeHint::None, L"") \
     X(MoveTabDirection, Direction, "direction", (args->Direction() == MoveTabDirection::None) && (args->Window().empty()), ArgTypeHint::None, MoveTabDirection::None)
 
@@ -940,6 +959,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
     ACTION_ARGS_STRUCT(MoveTabArgs, MOVE_TAB_ARGS);
 
+    ACTION_ARGS_STRUCT(GroupTabArgs, GROUP_TAB_ARGS);
+
+    ACTION_ARGS_STRUCT(FocusTabGroupArgs, FOCUS_TAB_GROUP_ARGS);
+
+    ACTION_ARGS_STRUCT(MoveTabGroupArgs, MOVE_TAB_GROUP_ARGS);
+
     ACTION_ARGS_STRUCT(ScrollUpArgs, SCROLL_UP_ARGS);
 
     ACTION_ARGS_STRUCT(ScrollDownArgs, SCROLL_DOWN_ARGS);
@@ -1091,6 +1116,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::factory_implementation
     BASIC_FACTORY(CloseTabsAfterArgs);
     BASIC_FACTORY(CloseTabArgs);
     BASIC_FACTORY(MoveTabArgs);
+    BASIC_FACTORY(GroupTabArgs);
     BASIC_FACTORY(OpenSettingsArgs);
     BASIC_FACTORY(SaveSnippetArgs);
     BASIC_FACTORY(FindMatchArgs);

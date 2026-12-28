@@ -39,6 +39,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(TestScrollArgs);
         TEST_METHOD(TestToggleCommandPaletteArgs);
         TEST_METHOD(TestMoveTabArgs);
+        TEST_METHOD(TestTabGroupArgs);
         TEST_METHOD(TestGetKeyBindingForAction);
         TEST_METHOD(KeybindingsWithoutVkey);
         TEST_METHOD(KeySequenceText);
@@ -804,6 +805,57 @@ namespace SettingsModelUnitTests
             VERIFY_ARE_EQUAL(0u, invalidActionMap->_KeyMap.size());
             VERIFY_THROWS(invalidActionMap->LayerJson(bindingsInvalidJson, OriginTag::None);, std::exception);
         }
+    }
+
+    void KeyBindingsTests::TestTabGroupArgs()
+    {
+        const std::string bindingsString{ R"([
+            { "keys": ["a"], "id": "Test.GroupTabNew", "command": "groupTab" },
+            { "keys": ["b"], "id": "Test.GroupTab", "command": { "action": "groupTab", "name": "Servers", "color": "#112233", "collapsed": true } },
+            { "keys": ["c"], "id": "Test.FocusByName", "command": { "action": "focusTabGroup", "name": "Servers" } },
+            { "keys": ["d"], "id": "Test.FocusByIndex", "command": { "action": "focusTabGroup", "index": 2 } },
+            { "keys": ["e"], "id": "Test.MoveBack", "command": { "action": "moveTabGroup", "direction": "backward" } },
+            { "keys": ["f"], "id": "Test.MoveToWindow", "command": { "action": "moveTabGroup", "window": "new" } },
+            { "keys": ["g"], "id": "Test.MoveNowhere", "command": "moveTabGroup" }
+        ])" };
+
+        const auto bindingsJson = VerifyParseSucceeded(bindingsString);
+        auto actionMap = winrt::make_self<implementation::ActionMap>();
+        actionMap->LayerJson(bindingsJson, OriginTag::None);
+        // The last one doesn't say where to, so it isn't there.
+        VERIFY_ARE_EQUAL(6u, actionMap->_KeyMap.size());
+
+        const auto get = [&](const char key) {
+            return ::TestUtils::GetActionAndArgs(*actionMap, KeyChord{ false, false, false, false, static_cast<int32_t>(key), 0 });
+        };
+        {
+            const auto actionAndArgs = get('A');
+            VERIFY_ARE_EQUAL(ShortcutAction::GroupTab, actionAndArgs.Action());
+            const auto args = actionAndArgs.Args().as<GroupTabArgs>();
+            VERIFY_IS_TRUE(args.Name().empty());
+            VERIFY_IS_NULL(args.Color());
+            VERIFY_IS_NULL(args.Collapsed());
+        }
+        {
+            const auto args = get('B').Args().as<GroupTabArgs>();
+            VERIFY_ARE_EQUAL(L"Servers", args.Name());
+            VERIFY_IS_NOT_NULL(args.Color());
+            VERIFY_ARE_EQUAL(til::color(0x11, 0x22, 0x33), til::color(args.Color().Value()));
+            VERIFY_IS_NOT_NULL(args.Collapsed());
+            VERIFY_IS_TRUE(args.Collapsed().Value());
+        }
+        {
+            const auto args = get('C').Args().as<FocusTabGroupArgs>();
+            VERIFY_ARE_EQUAL(L"Servers", args.Name());
+            VERIFY_IS_NULL(args.Index());
+        }
+        {
+            const auto args = get('D').Args().as<FocusTabGroupArgs>();
+            VERIFY_IS_NOT_NULL(args.Index());
+            VERIFY_ARE_EQUAL(2u, args.Index().Value());
+        }
+        VERIFY_ARE_EQUAL(MoveTabDirection::Backward, get('E').Args().as<MoveTabGroupArgs>().Direction());
+        VERIFY_ARE_EQUAL(L"new", get('F').Args().as<MoveTabGroupArgs>().Window());
     }
 
     void KeyBindingsTests::TestToggleCommandPaletteArgs()

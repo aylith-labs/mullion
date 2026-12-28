@@ -171,6 +171,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::FocusBellTab, USES_RESOURCE(L"FocusBellTabCommandKey") },
                 { ShortcutAction::EqualizePanes, USES_RESOURCE(L"EqualizePanesCommandKey") },
                 { ShortcutAction::ToggleTabPinned, USES_RESOURCE(L"ToggleTabPinnedCommandKey") },
+                { ShortcutAction::GroupTab, USES_RESOURCE(L"GroupTabNewCommandKey") },
+                { ShortcutAction::UngroupTab, USES_RESOURCE(L"UngroupTabCommandKey") },
+                { ShortcutAction::ToggleTabGroup, USES_RESOURCE(L"ToggleTabGroupCommandKey") },
+                { ShortcutAction::FocusTabGroup, USES_RESOURCE(L"FocusNextTabGroupCommandKey") },
+                { ShortcutAction::MoveTabGroup, USES_RESOURCE(L"MoveTabGroup") },
+                { ShortcutAction::CloseTabGroup, USES_RESOURCE(L"CloseTabGroupCommandKey") },
             };
         }();
 
@@ -226,6 +232,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::make<SwapPaneArgs>();
         case Model::ShortcutAction::MoveTab:
             return winrt::make<MoveTabArgs>();
+        case Model::ShortcutAction::GroupTab:
+            return winrt::make<GroupTabArgs>();
+        case Model::ShortcutAction::FocusTabGroup:
+            return winrt::make<FocusTabGroupArgs>();
+        case Model::ShortcutAction::MoveTabGroup:
+            return winrt::make<MoveTabGroupArgs>();
         case Model::ShortcutAction::NewTab:
             return winrt::make<NewTabArgs>(Model::NewTerminalArgs{});
         case Model::ShortcutAction::NewWindow:

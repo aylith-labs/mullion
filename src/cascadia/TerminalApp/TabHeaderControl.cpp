@@ -4,10 +4,17 @@
 #include "pch.h"
 #include "TabHeaderControl.h"
 
+#include "../../types/inc/ColorFix.hpp"
+
 #include "TabHeaderControl.g.cpp"
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
+
+namespace winrt
+{
+    namespace WUX = Windows::UI::Xaml;
+}
 
 namespace winrt::TerminalApp::implementation
 {
@@ -77,6 +84,66 @@ namespace winrt::TerminalApp::implementation
         {
             HeaderTextBlock().Visibility(show ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed);
         }
+    }
+
+    // Method Description:
+    // - Shows which group the tab is in: the group's name on its first tab, and
+    //   a bar in its color on the others.
+    // Arguments:
+    // - name: the text to show, or nothing for a bar
+    // - toolTip: what the name says when the pointer rests on it
+    // - color: the color of the group
+    // - attention: a tab of the group that isn't shown is waiting for the user
+    void TabHeaderControl::ShowGroup(const winrt::hstring& name, const winrt::hstring& toolTip, const Windows::UI::Color color, const bool attention)
+    {
+        const auto chip = !name.empty();
+        const WUX::Media::SolidColorBrush brush{ color };
+        GroupChip().Visibility(chip ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
+        GroupBar().Visibility(chip ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
+        GroupBar().Background(brush);
+        if (chip)
+        {
+            const WUX::Media::SolidColorBrush text{ ColorFix::GetLightness(til::color{ color }) >= 0.6f ? Windows::UI::Colors::Black() : Windows::UI::Colors::White() };
+            GroupChipSurface().Background(brush);
+            GroupChipText().Text(name);
+            GroupChipText().Foreground(text);
+            GroupChipAttention().Foreground(text);
+            GroupChipAttention().Visibility(attention ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
+            WUX::Controls::ToolTipService::SetToolTip(GroupChip(), winrt::box_value(toolTip));
+            WUX::Automation::AutomationProperties::SetName(GroupChip(), toolTip);
+        }
+    }
+
+    // Method Description:
+    // - Shows the tab's icon here instead of on the tab, or nothing for null.
+    void TabHeaderControl::ShowIcon(const WUX::Controls::IconElement& icon)
+    {
+        GroupedIcon().Child(icon);
+        GroupedIcon().Visibility(icon ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
+    }
+
+    void TabHeaderControl::HideGroup()
+    {
+        GroupChip().Visibility(WUX::Visibility::Collapsed);
+        GroupBar().Visibility(WUX::Visibility::Collapsed);
+    }
+
+    // Method Description:
+    // - How much room the name of the group takes, with the gap after it.
+    double TabHeaderControl::GroupChipWidth()
+    {
+        if (GroupChip().Visibility() == WUX::Visibility::Collapsed)
+        {
+            return 0;
+        }
+        constexpr auto infinity = std::numeric_limits<float>::infinity();
+        GroupChip().Measure({ infinity, infinity });
+        return GroupChip().DesiredSize().Width;
+    }
+
+    void TabHeaderControl::GroupChipClickHandler(const Windows::Foundation::IInspectable& /*sender*/, const WUX::RoutedEventArgs& /*e*/)
+    {
+        GroupChipClicked.raise(*this, nullptr);
     }
 
     // Method Description:

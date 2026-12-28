@@ -300,6 +300,17 @@
                               Style="{StaticResource ComboBoxSettingStyle}" />
                 </local:SettingsCard>
 
+                <!--  Group of a new tab  -->
+                <local:SettingsCard x:Name="NewTabGroup"
+                                    x:Uid="Globals_NewTabGroup"
+                                    IsForkFeature="True">
+                    <ComboBox AutomationProperties.AccessibilityView="Content"
+                              ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                              ItemsSource="{x:Bind ViewModel.NewTabGroupList, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.CurrentNewTabGroup, Mode=TwoWay}"
+                              Style="{StaticResource ComboBoxSettingStyle}" />
+                </local:SettingsCard>
+
                 <!--
                     The title bar, and what it is allowed to say. "Hide the title bar"
                     is the master here - Always show tabs cannot be turned off while

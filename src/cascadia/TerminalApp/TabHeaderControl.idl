@@ -18,6 +18,10 @@ namespace TerminalApp
         TabHeaderControl();
         void BeginRename();
         void ShowTitle(Boolean show);
+        void ShowGroup(String name, String toolTip, Windows.UI.Color color, Boolean attention);
+        void HideGroup();
+        void ShowIcon(Windows.UI.Xaml.Controls.IconElement icon);
+        Double GroupChipWidth();
 
         Boolean InRename { get; };
 
@@ -25,5 +29,7 @@ namespace TerminalApp
 
         event TitleChangeRequestedArgs TitleChangeRequested;
         event Windows.Foundation.TypedEventHandler<Object, Object> RenameEnded;
+        // The user clicked the name of the group.
+        event Windows.Foundation.TypedEventHandler<Object, Object> GroupChipClicked;
     }
 }
