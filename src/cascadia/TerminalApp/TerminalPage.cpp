@@ -7587,6 +7587,18 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void TerminalPage::_updatePaneResources(const winrt::Windows::UI::Xaml::ElementTheme& requestedTheme)
     {
+        const auto windowSettings = _currentWindowSettings();
+        _paneResources.dimStrength = std::min(windowSettings.InactivePaneDim(), 80u) / 100.0;
+        _paneResources.dimColor.reset();
+        if (const auto text = windowSettings.InactivePaneDimColor(); !text.empty())
+        {
+            try
+            {
+                _paneResources.dimColor = static_cast<winrt::Windows::UI::Color>(::Microsoft::Console::Utils::ColorFromHexString(winrt::to_string(text)));
+            }
+            CATCH_LOG();
+        }
+
         const auto res = Application::Current().Resources();
         const auto accentColorKey = winrt::box_value(L"SystemAccentColor");
         if (res.HasKey(accentColorKey))

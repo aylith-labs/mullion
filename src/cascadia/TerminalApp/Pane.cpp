@@ -1287,6 +1287,7 @@ TermControl Pane::GetTerminalControl() const
 void Pane::ClearActive()
 {
     _lastActive = false;
+    _insideActive = false;
     if (!_IsLeaf())
     {
         _firstChild->ClearActive();
@@ -1306,7 +1307,72 @@ void Pane::ClearActive()
 void Pane::SetActive()
 {
     _lastActive = true;
+    if (!_IsLeaf())
+    {
+        _firstChild->_SetInsideActive();
+        _secondChild->_SetInsideActive();
+    }
     UpdateVisuals();
+}
+
+void Pane::_SetInsideActive()
+{
+    _insideActive = true;
+    if (_IsLeaf())
+    {
+        _UpdateDim();
+    }
+    else
+    {
+        _firstChild->_SetInsideActive();
+        _secondChild->_SetInsideActive();
+    }
+}
+
+// Method Description:
+// - Dims this pane, or stops that. A layer over the content rather than the
+//   content's own opacity: that would show what is behind the window, and it
+//   dims images like everything else.
+// - The only pane of a tab is never dimmed, nor is one that gets what is typed
+//   in another.
+void Pane::_UpdateDim()
+{
+    if (!_IsLeaf())
+    {
+        return;
+    }
+
+    const auto typedInto = _lastActive || _insideActive || (_broadcastEnabled && !_content.ReadOnly());
+    if (_themeResources.dimStrength <= 0.0 || typedInto || !_tabHasMultiplePanes || _highContrast)
+    {
+        _dimOverlay.Background(nullptr);
+        return;
+    }
+
+    auto color = Colors::Black();
+    if (_themeResources.dimColor)
+    {
+        color = *_themeResources.dimColor;
+    }
+    else if (const auto& background{ _content.BackgroundBrush() })
+    {
+        auto own = Colors::Transparent();
+        if (const auto& solid{ background.try_as<Media::SolidColorBrush>() })
+        {
+            own = solid.Color();
+        }
+        else if (const auto& acrylic{ background.try_as<Media::AcrylicBrush>() })
+        {
+            own = acrylic.TintColor();
+        }
+        // Without any of its own, a picture for the whole window shows through.
+        if (own.A != 0)
+        {
+            color = own;
+        }
+    }
+    color.A = static_cast<uint8_t>(std::lround(std::clamp(_themeResources.dimStrength, 0.0, 1.0) * 255.0));
+    _dimOverlay.Background(Media::SolidColorBrush{ color });
 }
 
 // Method Description:
@@ -1390,6 +1456,7 @@ void Pane::UpdateVisuals()
 
     _UpdatePaneHeaderBrush();
     _UpdateDividerBrush();
+    _UpdateDim();
 }
 
 // Method Description:
@@ -2106,6 +2173,11 @@ void Pane::_SetupLeafLayout(const winrt::Windows::UI::Xaml::UIElement& control)
     _root.Children().Append(_paneHeaderBorder);
     _root.Children().Append(_borderFirst);
 
+    // The pointer goes through it, to the content.
+    _dimOverlay.IsHitTestVisible(false);
+    Controls::Grid::SetRow(_dimOverlay, 1);
+    _root.Children().Append(_dimOverlay);
+
     if (control)
     {
         _borderFirst.Child(control);
@@ -2126,6 +2198,7 @@ void Pane::SetPaneTitlebarVisibility(const PaneTitlebarVisibility visibility, co
     if (_IsLeaf())
     {
         _ApplyPaneTitlebarVisibility();
+        _UpdateDim();
     }
     else
     {
@@ -2744,6 +2817,7 @@ void Pane::_UpdateBorders()
     if (_IsLeaf())
     {
         _borderFirst.BorderThickness(ThicknessHelper::FromLengths(left, top, right, bottom));
+        _dimOverlay.Margin(_borderFirst.BorderThickness());
     }
     else
     {

@@ -115,6 +115,8 @@ Author(s):
     X(bool, CloseWindowOnLastTab, "closeWindowOnLastTab", true)                                                                                                                                       \
     X(bool, ShowTabIndex, "showTabIndex", false)                                                                                                                                                      \
     X(bool, PinnedTabsShowIconOnly, "pinnedTabsShowIconOnly", true)                                                                                                                                   \
+    X(uint32_t, InactivePaneDim, "inactivePaneDim", 0)                                                                                                                                                \
+    X(hstring, InactivePaneDimColor, "inactivePaneDimColor", L"")                                                                                                                                     \
     X(bool, TabPicture, "tabPicture", true)                                                                                                                                                           \
     X(int32_t, TabPictureDelay, "tabPictureDelay", 400)                                                                                                                                               \
     X(int32_t, TabPictureWidth, "tabPictureWidth", 500)                                                                                                                                               \

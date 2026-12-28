@@ -46,6 +46,17 @@ The action is `popOutPane`. It does both, so one key pops a pane out and puts it
 { "keys": "ctrl+shift+u", "id": "Terminal.PopOutPane" }
 ```
 
+## Dim the panes you aren't in
+
+With several panes in a tab, **Appearance → Dim inactive panes** makes the one you type in stand
+out. The number is how strong the dimming is, in percent; 0 turns it off, and that is the default.
+
+Text and images fade into the background of their own pane. Choose a colour, such as black, to dim
+every pane with that instead. A pane that gets what you type in another one, because input goes to
+all panes, isn't dimmed. Nor is any pane while Windows uses a contrast theme.
+
+In `settings.json` these are `inactivePaneDim` and `inactivePaneDimColor`.
+
 ## Where settings open
 
 **Appearance → Open settings in** decides what happens when you open this page.

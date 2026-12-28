@@ -59,6 +59,10 @@ struct PaneResources
     winrt::Windows::UI::Xaml::Media::SolidColorBrush broadcastBorderBrush{ nullptr };
     winrt::Windows::UI::Xaml::Media::Brush headerBackgroundBrush{ nullptr };
     winrt::Windows::UI::Xaml::Media::Brush headerForegroundBrush{ nullptr };
+    // How much a pane that isn't active is dimmed, from 0 (not at all) to 1, and
+    // with what. Without a colour, it is the pane's own background.
+    double dimStrength{ 0.0 };
+    std::optional<winrt::Windows::UI::Color> dimColor;
 };
 
 class Pane : public std::enable_shared_from_this<Pane>
@@ -259,6 +263,11 @@ private:
     winrt::Windows::UI::Xaml::Controls::RowDefinition _paneHeaderRow{ nullptr };
     bool _paneHeaderInitialized{ false };
 
+    // Lies over a leaf's content while another pane is active.
+    winrt::Windows::UI::Xaml::Controls::Border _dimOverlay{};
+    // A parent of this pane is the active one, which makes everything in it active.
+    bool _insideActive{ false };
+
     // The mouse-draggable divider. Only parent panes have one; the elements are
     // created on the first split and re-attached to _root every time our children
     // are re-parented.
@@ -345,6 +354,8 @@ private:
     void _ApplyPaneTitlebarVisibility();
     void _UpdatePaneHeaderText();
     void _UpdatePaneHeaderBrush();
+    void _UpdateDim();
+    void _SetInsideActive();
     void _PaneHeaderClicked();
     bool _PaneHeaderVisible() const noexcept;
     float _PaneHeaderHeight() const noexcept;

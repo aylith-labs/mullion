@@ -61,6 +61,12 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPictureWidth);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, CloseWindowOnLastTab);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, DockSize);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, InactivePaneDim);
+
+        // Nothing means the background of each pane.
+        winrt::Windows::Foundation::IReference<Microsoft::Terminal::Core::Color> CurrentInactivePaneDimColor();
+        void CurrentInactivePaneDimColor(const winrt::Windows::Foundation::IReference<Microsoft::Terminal::Core::Color>& value);
+
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabsInTitlebar);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, UseAcrylicInTabRow);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTitleInTitlebar);

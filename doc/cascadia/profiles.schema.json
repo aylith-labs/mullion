@@ -3513,6 +3513,19 @@
           ],
           "type": "string"
         },
+        "inactivePaneDim": {
+          "default": 0,
+          "description": "How much the panes that aren't active are dimmed, as a percentage. 0 doesn't dim them. Panes that receive what is typed in another are never dimmed.",
+          "maximum": 80,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inactivePaneDimColor": {
+          "default": "",
+          "description": "The colour that inactivePaneDim dims with, such as \"#000000\". Leave it empty for each pane's own background, which makes its text and images fade.",
+          "pattern": "^(#[A-Fa-f0-9]{3}(?:[A-Fa-f0-9]{3})?)?$",
+          "type": "string"
+        },
         "mullionLinks": {
           "default": false,
           "description": "When set to true, a mullion:// link in a browser or any other program opens a folder, a workspace or a running pane here. A link that wants to run a command asks you first. Turning it on registers the links with Windows for your user account; turning it off takes that back.",

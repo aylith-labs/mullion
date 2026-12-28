@@ -308,6 +308,26 @@
     <value>Choose when a pane shows its own title bar above its contents.</value>
     <comment>A description for what the "Pane title bars" setting does.</comment>
   </data>
+  <data name="Globals_InactivePaneDim.Header" xml:space="preserve">
+    <value>Dim inactive panes (%)</value>
+    <comment>Header for a slider from 0 to 80. A tab can show several panes, of which one is active.</comment>
+  </data>
+  <data name="Globals_InactivePaneDim.Description" xml:space="preserve">
+    <value>Makes the pane you type in stand out. 0 turns it off.</value>
+    <comment>A description for what the "Dim inactive panes" setting does. Presented near "Globals_InactivePaneDim.Header".</comment>
+  </data>
+  <data name="Globals_InactivePaneDimSlider.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Dim inactive panes, in percent</value>
+    <comment>Read by a screen reader for the slider next to "Globals_InactivePaneDim.Header".</comment>
+  </data>
+  <data name="Globals_InactivePaneDimColor.Header" xml:space="preserve">
+    <value>Colour to dim with</value>
+    <comment>Header for a control to choose a colour. Shown inside "Globals_InactivePaneDim.Header".</comment>
+  </data>
+  <data name="Globals_InactivePaneDimColor_NullableColorPicker.NullColorButtonLabel" xml:space="preserve">
+    <value>Use the pane's background</value>
+    <comment>Label for a button. Text and images then fade into the background of their pane.</comment>
+  </data>
   <data name="Globals_PaneTitlebarVisibilityNever.Content" xml:space="preserve">
     <value>Never</value>
     <comment>An option to choose from for the "Pane title bars" setting. When selected, panes never show a title bar.</comment>
