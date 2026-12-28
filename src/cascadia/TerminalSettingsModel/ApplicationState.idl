@@ -23,6 +23,10 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.IReference<LaunchPosition> InitialPosition;
         Windows.Foundation.IReference<Windows.Foundation.Size> InitialSize;
         Windows.Foundation.IReference<LaunchMode> LaunchMode;
+
+        // What the window's title bar said when it closed. Only set on the entries
+        // of RecentlyClosedWindows, where it is what tells them apart in a menu.
+        String Title;
     };
 
     // The remembered geometry of a single window, saved when the window closes
@@ -57,6 +61,11 @@ namespace Microsoft.Terminal.Settings.Model
         Boolean RenameWorkspace(String oldName, String newName);
         WindowLayout TakeWorkspace(String name);
         Windows.Foundation.Collections.IMapView<String, WindowLayout> AllPersistedWorkspaces();
+
+        // Windows closed while others stayed open, newest first, so that closing the
+        // wrong one is not the end of what was in it.
+        void AddRecentlyClosedWindow(WindowLayout layout);
+        Boolean RemoveRecentlyClosedWindow(WindowLayout layout);
 
         void SaveWindowGeometry(String name, WindowGeometry geometry);
         WindowGeometry LookupWindowGeometry(String name);
@@ -93,6 +102,7 @@ namespace Microsoft.Terminal.Settings.Model
 
         String SettingsHash;
         Windows.Foundation.Collections.IVector<WindowLayout> PersistedWindowLayouts;
+        Windows.Foundation.Collections.IVector<WindowLayout> RecentlyClosedWindows;
         Windows.Foundation.Collections.IVector<String> RecentCommands;
         Windows.Foundation.Collections.IVector<InfoBarMessage> DismissedMessages;
         Windows.Foundation.Collections.IVector<String> AllowedCommandlines;

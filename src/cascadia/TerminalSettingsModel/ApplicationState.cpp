@@ -21,6 +21,7 @@ static constexpr std::string_view TabLayoutKey{ "tabLayout" };
 static constexpr std::string_view InitialPositionKey{ "initialPosition" };
 static constexpr std::string_view InitialSizeKey{ "initialSize" };
 static constexpr std::string_view LaunchModeKey{ "launchMode" };
+static constexpr std::string_view TitleKey{ "title" };
 
 static constexpr std::string_view LeftKey{ "left" };
 static constexpr std::string_view TopKey{ "top" };
@@ -43,6 +44,7 @@ namespace Microsoft::Terminal::Settings::Model::JsonUtils
             GetValueForKey(json, InitialPositionKey, layout->_InitialPosition);
             GetValueForKey(json, LaunchModeKey, layout->_LaunchMode);
             GetValueForKey(json, InitialSizeKey, layout->_InitialSize);
+            GetValueForKey(json, TitleKey, layout->_Title);
 
             return *layout;
         }
@@ -60,6 +62,10 @@ namespace Microsoft::Terminal::Settings::Model::JsonUtils
             SetValueForKey(json, InitialPositionKey, val.InitialPosition());
             SetValueForKey(json, LaunchModeKey, val.LaunchMode());
             SetValueForKey(json, InitialSizeKey, val.InitialSize());
+            if (const auto title = val.Title(); !title.empty())
+            {
+                SetValueForKey(json, TitleKey, title);
+            }
 
             return json;
         }
@@ -529,6 +535,64 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             _throttler();
         }
         return result;
+    }
+
+    // Method Description:
+    // - Remember a window that is closing while others stay open, so it can be
+    //   opened again. Newest first. The list is short because every entry also
+    //   keeps the saved scrollback of its panes on disk.
+    void ApplicationState::AddRecentlyClosedWindow(const Model::WindowLayout& layout)
+    {
+        static constexpr uint32_t maxRecentlyClosedWindows = 10;
+
+        if (!layout)
+        {
+            return;
+        }
+
+        {
+            const auto state = _state.lock();
+            if (!state->RecentlyClosedWindows || !*state->RecentlyClosedWindows)
+            {
+                state->RecentlyClosedWindows = winrt::single_threaded_vector<Model::WindowLayout>();
+            }
+            const auto windows = *state->RecentlyClosedWindows;
+            windows.InsertAt(0, layout);
+            while (windows.Size() > maxRecentlyClosedWindows)
+            {
+                windows.RemoveAtEnd();
+            }
+        }
+        _throttler();
+    }
+
+    // Method Description:
+    // - Drop one entry of RecentlyClosedWindows. Whoever is about to open that
+    //   window calls this first, and only the caller that gets `true` may open
+    //   it, so one closed window never comes back twice.
+    // Return Value:
+    // - true if `layout` was in the list.
+    bool ApplicationState::RemoveRecentlyClosedWindow(const Model::WindowLayout& layout)
+    {
+        auto removed = false;
+        {
+            const auto state = _state.lock();
+            if (state->RecentlyClosedWindows && *state->RecentlyClosedWindows)
+            {
+                const auto windows = *state->RecentlyClosedWindows;
+                uint32_t index{};
+                if (windows.IndexOf(layout, index))
+                {
+                    windows.RemoveAt(index);
+                    removed = true;
+                }
+            }
+        }
+        if (removed)
+        {
+            _throttler();
+        }
+        return removed;
     }
 
     // Method Description:

@@ -22,6 +22,61 @@
 //   upstream  what Microsoft did about it, where that is known
 window.FEATURE_DETAILS = {
 
+  "reopen-windows": {
+    problem:
+      "Windows Terminal saves the tabs of the last window to close, and only that one. With a full window and a forgotten empty one open, closing the full one first loses every tab in it: the next launch restores the empty one. A tab or a pane closed by mistake can be brought back, but a window cannot.",
+    how:
+      "When a window closes while others stay open, Mullion saves it before it goes: its tabs and panes, where it was, what was on screen, and the commands that resume the programs in it. The last ten are kept, newest first, also after a restart. The window button at the start of the tab row lists them under <strong>Recently closed windows</strong>, and <code>restoreLastClosed</code> opens the newest one once there is no closed tab or pane left to bring back in the window you are in. Windows closed less than half a minute apart, ending with the last one, count as one session, and the next launch opens them all.",
+    steps: [
+      "Open two windows and put a few tabs in one of them.",
+      "Close the one with the tabs.",
+      "In the other, choose the window button at the start of the tab row, then <strong>Recently closed windows</strong>, then the window. It opens where it was, with its tabs.",
+      "Set <code>When Terminal starts</code> to <strong>Restore window layout and content</strong>, close both windows one after the other, and start Mullion again: both come back.",
+    ],
+    settings: [
+      { key: "firstWindowPreference", def: "defaultProfile", note: "Set it to persistedLayout or persistedLayoutAndContent to restore windows at launch. Recently closed windows is there either way." },
+    ],
+    media: [
+      {
+        kind: "evidence",
+        caption: "A window with three tabs is closed, then a window with one, and the Terminal starts again. Upstream opens only the second; Mullion opens both.",
+        source: "persistedWindowLayouts in state.json after the last window closed",
+        columns: ["Window", "Tabs"],
+        before: { label: "Windows Terminal Canary 1.27.3571.0 (upstream)", rows: [["Closed first: Build, Server, Tests", "not saved"], ["Closed last: Spare", "1"]], mark: [0] },
+        after: { label: "Mullion (Test slot)", rows: [["Closed first: Build, Server, Tests", "3"], ["Closed last: Spare", "1"]], mark: [0] },
+        note: "The same tabs were opened in both, with <code>firstWindowPreference</code> set to restore the layout.",
+      },
+    ],
+    notes: [
+      "A window whose last tab closed on its own is not in the list. Neither is one you gave a name: it is in the same menu, under its name.",
+      "What was on screen comes back only with <code>persistedLayoutAndContent</code>.",
+      "A program on the control pipe cannot use <code>restoreLastClosed</code> to open a window.",
+    ],
+  },
+
+  "restored-tab-command": {
+    problem:
+      "Open a tab with <code>wt --title Build cmd /k build.cmd</code>, let the settings reload once, and close the window. The next launch opens a bare Command Prompt: the command and the title are gone. Editing settings.json reloads the settings, and so does Windows switching between light and dark, so most sessions that last a day are affected.",
+    how:
+      "A settings reload gives every pane the plain settings of its profile, and the layout was saved by reading them back. Each pane now remembers what it was opened with wherever that differs from its profile: command, folder, title and tab color. What the profile does say is left out, so a pane still follows an edit of its profile.",
+    steps: [
+      "Set <code>When Terminal starts</code> to restore the window layout.",
+      "Run <code>mullion --title Build --suppressApplicationTitle cmd /k echo building</code>.",
+      "Change any setting and save, then close the window and start Mullion again. The tab is called Build and runs its command.",
+    ],
+    media: [
+      {
+        kind: "evidence",
+        caption: "The same two tabs, saved after a settings reload. Upstream saves the profile's title and command; Mullion saves the ones the tabs were opened with.",
+        source: "persistedWindowLayouts in state.json after a settings reload and closing the window",
+        columns: ["Tab title", "Command"],
+        before: { label: "Windows Terminal Canary 1.27.3571.0 (upstream)", rows: [["Command Prompt", "%SystemRoot%\\System32\\cmd.exe"], ["Command Prompt", "%SystemRoot%\\System32\\cmd.exe"]], mark: [0, 1] },
+        after: { label: "Mullion (Test slot)", rows: [["Build", "cmd /k echo building"], ["Server", "cmd /k echo serving"]], mark: [0, 1] },
+      },
+    ],
+    upstream: "Not reported upstream as far as we could find.",
+  },
+
   "dock-fit": {
     problem:
       "Windows 11 rounds the corners of every top-level window. A quake window, or one docked to a screen edge, sits flush against that edge, so the rounding leaves a wedge of desktop showing at each corner. And a docked window was sized against the work area once, when it docked: when the taskbar changed size or another app bar (Copilot, in the upstream report) took a strip of the screen, the window kept covering it, or left a gap.",
@@ -1389,20 +1444,20 @@ window.FEATURE_DETAILS = {
     problem:
       "Upstream's Settings sidebar is one ungrouped list, and its search box lives in a slot that turns into an icon you have to click whenever the pane is collapsed. Most pages also print a description under nearly every row, and on some pages those run to four lines, burying the settings they describe.",
     how:
-      "Pages sit under headings — STARTUP, BEHAVIOR, APPEARANCE, COMMANDS, PROFILES, ADVANCED and HELP — still as one list; with the pane collapsed the headings disappear but the gap between runs of icons stays, so the grouping still shows. The search box is a plain box: above the first heading while the pane is open, beside the breadcrumb while it is closed. Focusing or clicking it while it is empty offers the last ten settings you reached through it, newest first, and choosing one goes there exactly as a live result does. Descriptions are off by default and come back with the <code>Show descriptions</code> switch at the foot of the navigation pane. With them off, every row that has one gets a small circled help badge beside its name that shows the description on hover; the badge disappears while descriptions are drawn, so the same text never appears twice. With the pane collapsed, clicking that footer icon flips the switch, since the switch itself is not drawn there.",
+      "Pages sit under headings — STARTUP, BEHAVIOR, APPEARANCE, COMMANDS, PROFILES, ADVANCED and HELP — still as one list; with the pane collapsed the headings disappear but the gap between runs of icons stays, so the grouping still shows. The search box is a plain box: above the first heading while the pane is open, beside the breadcrumb while it is closed. Focusing or clicking it while it is empty offers the last ten settings you reached through it, newest first, and choosing one goes there exactly as a live result does. Descriptions are off by default and come back with <code>Show descriptions</code> in the ⋮ menu beside the filter button. With them off, every row that has one gets a small circled help badge beside its name that shows the description on hover; the badge disappears while descriptions are drawn, so the same text never appears twice. The same menu opens settings.json and chooses between following Windows' animation setting and reduced motion. The button that collapses the pane shows a sidebar rather than a hamburger.",
     steps: [
       "Open Settings. The navigation is grouped under STARTUP, BEHAVIOR and the rest, with Documentation alone under HELP.",
       "Hover the small circle beside a setting's name to read its description.",
-      "Turn on <code>Show descriptions</code> at the bottom of the navigation pane: the descriptions print under each row and the circles go away.",
+      "Open the ⋮ menu beside the filter button and tick <code>Show descriptions</code>: the descriptions print under each row and the circles go away.",
       "Search for a setting, choose a result, then click into the empty search box again — that setting is first in the list it offers.",
-      "Collapse the pane with the menu button. The search box moves beside the breadcrumb and stays typeable.",
+      "Collapse the pane with the sidebar button at its top. The search box moves beside the breadcrumb and stays typeable.",
     ],
     media: [
-      { kind: "compare", before: "settings-nav-pane-upstream", after: "settings-nav-pane", caption: "The grouped navigation pane, with the search box above the first heading and Show descriptions at the foot." },
+      { kind: "compare", before: "settings-nav-pane-upstream", after: "settings-nav-pane", caption: "The grouped navigation pane, with the search box above the first heading." },
       { base: "settings-nav-help", caption: "Descriptions off: the help badge beside a setting shows its description on hover." },
     ],
     notes: [
-      "Both the descriptions switch and the search history are kept in state.json (<code>settingsShowDescriptions</code>, <code>settingsSearchHistory</code>), so neither counts as an unsaved change.",
+      "Both the descriptions choice and the search history are kept in state.json (<code>settingsShowDescriptions</code>, <code>settingsSearchHistory</code>), so neither counts as an unsaved change.",
       "Results that lead to a particular profile, colour scheme or Dropdown Menu folder are not kept in the history, because no stored string can rebuild them.",
     ],
   },

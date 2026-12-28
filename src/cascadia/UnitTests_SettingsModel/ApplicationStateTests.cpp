@@ -30,6 +30,11 @@ namespace SettingsModelUnitTests
         TEST_METHOD(TakeWorkspaceRemovesAndReturns);
         TEST_METHOD(TakeWorkspaceReturnsNullWhenMissing);
 
+        TEST_METHOD(RecentlyClosedWindowsAreNewestFirst);
+        TEST_METHOD(RecentlyClosedWindowsAreCapped);
+        TEST_METHOD(RecentlyClosedWindowIsRemovedOnce);
+        TEST_METHOD(RecentlyClosedWindowsPersistAcrossInstances);
+
         TEST_METHOD(SaveAndLookupWindowGeometry);
         TEST_METHOD(LookupWindowGeometryReturnsNullWhenMissing);
         TEST_METHOD(WindowGeometryIsKeyedByWindowName);
@@ -154,6 +159,65 @@ namespace SettingsModelUnitTests
     }
 
     // GH#12633: remembered window geometry.
+
+    void ApplicationStateTests::RecentlyClosedWindowsAreNewestFirst()
+    {
+        auto state = _make();
+        const auto older = _makeLayout();
+        const auto newer = _makeLayout();
+        state->AddRecentlyClosedWindow(older);
+        state->AddRecentlyClosedWindow(newer);
+        state->AddRecentlyClosedWindow(nullptr);
+
+        const auto windows = state->RecentlyClosedWindows();
+        VERIFY_ARE_EQUAL(2u, windows.Size());
+        VERIFY_IS_TRUE(windows.GetAt(0) == newer);
+        VERIFY_IS_TRUE(windows.GetAt(1) == older);
+    }
+
+    void ApplicationStateTests::RecentlyClosedWindowsAreCapped()
+    {
+        auto state = _make();
+        const auto oldest = _makeLayout();
+        state->AddRecentlyClosedWindow(oldest);
+        for (auto i = 0; i < 10; ++i)
+        {
+            state->AddRecentlyClosedWindow(_makeLayout());
+        }
+
+        VERIFY_ARE_EQUAL(10u, state->RecentlyClosedWindows().Size());
+        VERIFY_IS_FALSE(state->RemoveRecentlyClosedWindow(oldest));
+    }
+
+    void ApplicationStateTests::RecentlyClosedWindowIsRemovedOnce()
+    {
+        auto state = _make();
+        const auto layout = _makeLayout();
+        VERIFY_IS_FALSE(state->RemoveRecentlyClosedWindow(layout));
+
+        state->AddRecentlyClosedWindow(layout);
+        VERIFY_IS_TRUE(state->RemoveRecentlyClosedWindow(layout));
+        VERIFY_IS_FALSE(state->RemoveRecentlyClosedWindow(layout));
+        VERIFY_ARE_EQUAL(0u, state->RecentlyClosedWindows().Size());
+    }
+
+    void ApplicationStateTests::RecentlyClosedWindowsPersistAcrossInstances()
+    {
+        const auto root = _tempRoot();
+        {
+            auto state = winrt::make_self<implementation::ApplicationState>(root);
+            const auto layout = _makeLayout();
+            layout.Title(L"build");
+            state->AddRecentlyClosedWindow(layout);
+            state->Flush();
+        }
+
+        auto reopened = winrt::make_self<implementation::ApplicationState>(root);
+        const auto windows = reopened->RecentlyClosedWindows();
+        VERIFY_IS_NOT_NULL(windows);
+        VERIFY_ARE_EQUAL(1u, windows.Size());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"build" }, windows.GetAt(0).Title());
+    }
 
     void ApplicationStateTests::SaveAndLookupWindowGeometry()
     {

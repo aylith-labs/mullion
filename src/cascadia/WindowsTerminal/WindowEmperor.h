@@ -99,6 +99,9 @@ private:
     void _setupSessionPersistence(bool enabled);
     void _persistState(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
     void _finalizeSessionPersistence() const;
+    void _rememberClosedWindow(AppHost& host);
+    void _restoreWindowsClosedOnTheWayOut(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
+    std::vector<std::wstring> _writePaneBuffers(AppHost& host) const;
     void _flushActivityLog() const;
     void _recordAppExit() const;
     void _persistBuffers() const;
@@ -125,6 +128,18 @@ private:
     bool _skipPersistence = false;
     // Why the message loop is ending, when something knew; the appExit row.
     std::wstring _exitReason;
+    // Windows closed in this run, oldest first, and when the last one closed.
+    // See _restoreWindowsClosedOnTheWayOut.
+    struct ClosedWindow
+    {
+        std::chrono::steady_clock::time_point at;
+        // What the next launch would restore: the layout itself, or for a named
+        // window the action that opens its saved workspace.
+        winrt::Microsoft::Terminal::Settings::Model::WindowLayout layout{ nullptr };
+        winrt::hstring name;
+    };
+    std::vector<ClosedWindow> _closedWindows;
+    std::optional<std::chrono::steady_clock::time_point> _lastWindowClosedAt;
     bool _needsPersistenceCleanup = false;
     SafeDispatcherTimer _persistStateTimer;
     SafeDispatcherTimer _handoffTimeoutTimer;
