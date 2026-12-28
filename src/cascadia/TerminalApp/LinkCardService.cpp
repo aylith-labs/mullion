@@ -2,14 +2,20 @@
 // Licensed under the MIT license.
 //
 // The part of the preview provider the link card asks for things that are not an
-// integration's: web pages, the rows of fields the user chose, the sizes the user
-// dragged cards to, and opening files.
+// integration's: the rows of fields the user chose, the sizes the user dragged
+// cards to, and files. Web pages are in LinkCardWeb.cpp.
 
 #include "pch.h"
 #include "HyperlinkPreviewService.h"
+#include "LinkCardData.h"
 #include "../inc/FileIcons.h"
+#include "../inc/LinkFieldTables.h"
+#include "../inc/PictureSize.h"
 #include "../inc/RunnableFiles.h"
 #include "../../types/inc/utils.hpp"
+
+#include <fstream>
+#include <shlwapi.h>
 
 using namespace winrt::Windows::Foundation;
 using namespace winrt::Windows::Foundation::Collections;
@@ -20,6 +26,34 @@ namespace winrt::TerminalApp::implementation
     namespace Model = winrt::Microsoft::Terminal::Settings::Model;
 
 #pragma region Rows and sizes
+
+    IVector<Control::HyperlinkPreviewField> HyperlinkPreviewService::GetFieldCatalog(const hstring& service, const hstring& kind)
+    {
+        auto fields = winrt::single_threaded_vector<Control::HyperlinkPreviewField>();
+        if (const auto known = Model::LinkFieldCatalog::Find(service, kind))
+        {
+            for (const auto& group : known.Groups())
+            {
+                for (const auto& field : group.Fields())
+                {
+                    Control::HyperlinkPreviewField info;
+                    info.Key(field.Key());
+                    info.Label(field.Label());
+                    info.Group(group.Key());
+                    info.GroupLabel(group.Label());
+                    info.OnFirstLine(field.OnFirstLine());
+                    fields.Append(info);
+                }
+            }
+        }
+        return fields;
+    }
+
+    hstring HyperlinkPreviewService::GetFieldKindLabel(const hstring& service, const hstring& kind)
+    {
+        const auto known = Model::LinkFieldCatalog::Find(service, kind);
+        return known ? known.Label() : hstring{};
+    }
 
     IVector<IVector<hstring>> HyperlinkPreviewService::GetFieldRows(const hstring& service, const hstring& kind)
     {
@@ -121,69 +155,202 @@ namespace winrt::TerminalApp::implementation
 
 #pragma endregion
 
-#pragma region Web pages
+#pragma region Facts about files
 
-    Control::HyperlinkPreview HyperlinkPreviewService::GetWebPreview(const hstring& uri)
+    namespace LinkCard
     {
-        const std::wstring_view text{ uri };
-        if (!text.starts_with(L"http://") && !text.starts_with(L"https://"))
+        std::wstring FileTypeName(const std::wstring_view nameOrPath)
         {
-            return nullptr;
-        }
-
-        Control::HyperlinkPreview preview;
-        preview.SourceText(uri);
-        preview.ResolvedUri(uri);
-        preview.CardKind(Control::HyperlinkCardKind::Link);
-        preview.LinkKind(L"webPage");
-        preview.Fields(winrt::single_threaded_vector<Control::HyperlinkPreviewField>());
-        preview.AllFields(winrt::single_threaded_vector<Control::HyperlinkPreviewField>());
-
-        Control::HyperlinkPreviewWebPage page;
-        try
-        {
-            page.Host(Uri{ uri }.Host());
-        }
-        catch (...)
-        {
-            return nullptr;
-        }
-        page.State(Control::HyperlinkWebState::NotAsked);
-        page.CanAllowSite(true);
-        preview.WebPage(page);
-        return preview;
-    }
-
-    IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetWebPreviewAsync(hstring uri, Control::HyperlinkWebAllow /*allow*/)
-    {
-        co_return GetWebPreview(uri);
-    }
-
-    IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetWebImagesAsync(hstring uri)
-    {
-        co_return GetWebPreview(uri);
-    }
-
-    bool HyperlinkPreviewService::IsWebSiteAllowed(const hstring& host)
-    {
-        if (const auto sites = _globals ? _globals.HyperlinkWebDetailsSites() : nullptr)
-        {
-            for (const auto& site : sites)
+            const auto& type = Lintel::FindFileType(nameOrPath);
+            auto extension = ::Microsoft::Terminal::RunnableFiles::ExtensionOf(nameOrPath);
+            if (!extension.empty() && extension.front() == L'.')
             {
-                if (til::equals_insensitive_ascii(site, host))
+                extension.erase(0, 1);
+            }
+            std::transform(extension.begin(), extension.end(), extension.begin(), ::towupper);
+            const auto word = type.id == L"image" ? L" picture" : type.id == L"video" ? L" video" :
+                                                              type.id == L"audio"     ? L" audio" :
+                                                              type.id == L"file"      ? L" file" :
+                                                                                        nullptr;
+            return !word ? std::wstring{ type.name } : extension.empty() ? std::wstring{ type.name } :
+                                                                           extension + word;
+        }
+
+        std::wstring SizeText(const uint64_t bytes)
+        {
+            wchar_t text[64]{};
+            return StrFormatByteSizeW(static_cast<LONGLONG>(bytes), text, ARRAYSIZE(text)) ? std::wstring{ text } : std::wstring{};
+        }
+
+        std::wstring TimeText(const DateTime& time)
+        {
+            const auto ticks = static_cast<uint64_t>(time.time_since_epoch().count());
+            const FILETIME stamp{ static_cast<DWORD>(ticks), static_cast<DWORD>(ticks >> 32) };
+            SYSTEMTIME utc{};
+            SYSTEMTIME local{};
+            wchar_t date[80]{};
+            wchar_t hour[80]{};
+            if (!FileTimeToSystemTime(&stamp, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local) ||
+                !GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &local, nullptr, date, ARRAYSIZE(date), nullptr) ||
+                !GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, hour, ARRAYSIZE(hour)))
+            {
+                return {};
+            }
+            return std::wstring{ date } + L" " + hour;
+        }
+
+        void FillFields(const Control::HyperlinkPreview& preview, const std::wstring_view kind, const Values& values, const Control::HyperlinkPreviewFile& file)
+        {
+            auto fields = winrt::single_threaded_vector<Control::HyperlinkPreviewField>();
+            preview.LinkService({});
+            if (const auto known = ::Microsoft::Terminal::LinkFields::FindKind(kind))
+            {
+                preview.LinkKind(hstring{ kind });
+                for (const auto& field : known->fields)
                 {
-                    return true;
+                    const auto value = values.find(field.key);
+                    if (value == values.end() || value->second.empty())
+                    {
+                        continue;
+                    }
+                    Control::HyperlinkPreviewField row;
+                    row.Key(hstring{ field.key });
+                    row.Label(hstring{ field.label });
+                    row.Value(hstring{ value->second });
+                    row.Group(hstring{ kind });
+                    row.GroupLabel(hstring{ known->groupLabel });
+                    row.OnFirstLine(field.firstLine);
+                    if (file && field.key == L"changed")
+                    {
+                        row.When(file.ChangedAt());
+                    }
+                    else if (file && field.key == L"created")
+                    {
+                        row.When(file.CreatedAt());
+                    }
+                    fields.Append(row);
                 }
             }
+            preview.AllFields(fields);
         }
-        return false;
-    }
 
-    void HyperlinkPreviewService::SetWebSiteAllowed(const hstring& host, const bool allowed)
-    {
-        if (!host.empty() && IsWebSiteAllowed(host) != allowed && PersistWebSite)
+        // Both count from 1601 in steps of 100 ns.
+        static DateTime ToDateTime(const FILETIME& time)
         {
-            PersistWebSite(host, allowed);
+            return DateTime{ TimeSpan{ static_cast<int64_t>(static_cast<uint64_t>(time.dwHighDateTime) << 32 | time.dwLowDateTime) } };
+        }
+
+        static void ShowFile(const Control::HyperlinkPreview& preview, const Control::HyperlinkPreviewFile& file)
+        {
+            const auto media = file.TypeId() == L"image" || file.TypeId() == L"video";
+            preview.File(file);
+            preview.CardKind(media ? Control::HyperlinkCardKind::Image : Control::HyperlinkCardKind::File);
+            preview.Title(file.Name());
+            if (const auto changed = file.ChangedAt())
+            {
+                preview.ChangedAt(changed);
+                preview.ChangedKind(Control::HyperlinkTimeKind::Changed);
+            }
+
+            Values values{
+                { L"name", std::wstring{ file.Name() } },
+                { L"type", std::wstring{ file.TypeName() } },
+                { L"folder", std::wstring{ file.Folder() } },
+            };
+            if (file.Size())
+            {
+                values[L"size"] = SizeText(file.Size().Value());
+            }
+            if (file.ChangedAt())
+            {
+                values[L"changed"] = TimeText(file.ChangedAt().Value());
+            }
+            if (file.CreatedAt())
+            {
+                values[L"created"] = TimeText(file.CreatedAt().Value());
+            }
+            if (file.PixelWidth() > 0 && file.PixelHeight() > 0)
+            {
+                values[L"dimensions"] = std::to_wstring(file.PixelWidth()) + L" \u00d7 " + std::to_wstring(file.PixelHeight());
+            }
+            FillFields(preview, file.TypeId() == L"folder" ? L"" : media ? L"media" :
+                                                                           L"file",
+                       values,
+                       file);
+        }
+
+        void FillFile(const Control::HyperlinkPreview& preview, const std::filesystem::path& path)
+        {
+            const auto text = path.wstring();
+            Control::HyperlinkPreviewFile file;
+            auto name = path.filename().wstring();
+            file.Name(hstring{ name.empty() ? text : name });
+            file.Folder(hstring{ name.empty() ? std::wstring{} : path.parent_path().wstring() });
+            file.Path(hstring{ text });
+
+            WIN32_FILE_ATTRIBUTE_DATA entry{};
+            const auto known = GetFileAttributesExW(text.c_str(), GetFileExInfoStandard, &entry) != 0;
+            if (known)
+            {
+                file.ChangedAt(ToDateTime(entry.ftLastWriteTime));
+                file.CreatedAt(ToDateTime(entry.ftCreationTime));
+            }
+            if (known && WI_IsFlagSet(entry.dwFileAttributes, FILE_ATTRIBUTE_DIRECTORY))
+            {
+                file.TypeId(L"folder");
+                file.TypeName(L"Folder");
+                ShowFile(preview, file);
+                return;
+            }
+
+            const auto size = static_cast<uint64_t>(entry.nFileSizeHigh) << 32 | entry.nFileSizeLow;
+            if (known)
+            {
+                file.Size(size);
+            }
+            const auto& type = Lintel::FindFileType(text);
+            file.TypeId(hstring{ type.id });
+            file.TypeName(hstring{ FileTypeName(text) });
+            file.Runs(HyperlinkPreviewService::PathRuns(text));
+
+            // Files that are only in the cloud stay there: reading one byte of them
+            // would download them.
+            if (known && size > 0 && (type.id == L"image" || type.id == L"video") &&
+                WI_AreAllFlagsClear(entry.dwFileAttributes, FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS))
+            {
+                std::ifstream stream{ path, std::ios::binary };
+                if (stream)
+                {
+                    const auto picture = ::Microsoft::Terminal::PictureSize::Read([&](const uint64_t offset, const std::span<uint8_t> buffer) -> size_t {
+                        stream.clear();
+                        stream.seekg(static_cast<std::streamoff>(offset));
+                        stream.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
+                        return static_cast<size_t>(std::max<std::streamsize>(stream.gcount(), 0));
+                    },
+                                                                                  size);
+                    if (picture.width <= INT32_MAX && picture.height <= INT32_MAX)
+                    {
+                        file.PixelWidth(static_cast<int32_t>(picture.width));
+                        file.PixelHeight(static_cast<int32_t>(picture.height));
+                    }
+                }
+            }
+            ShowFile(preview, file);
+        }
+
+        void FillRemoteFile(const Control::HyperlinkPreview& preview, const std::wstring& host, const std::wstring& path, const std::optional<uint64_t> size)
+        {
+            Control::HyperlinkPreviewFile file;
+            const auto slash = path.find_last_of(L'/');
+            file.Name(hstring{ slash == path.npos ? path : path.substr(slash + 1) });
+            file.Folder(hstring{ host + L":" + (slash == path.npos ? std::wstring{} : path.substr(0, slash)) });
+            file.TypeId(hstring{ Lintel::FindFileType(path).id });
+            file.TypeName(hstring{ FileTypeName(path) });
+            if (size)
+            {
+                file.Size(*size);
+            }
+            ShowFile(preview, file);
         }
     }
 

@@ -417,6 +417,7 @@ Top-level keys:
 | `fieldGroups` | array of [field group](#field-groups) | Groups the display fields into named sets for the card and the settings checkboxes. |
 | `tabs` | array of [tab](#tabs) | Secondary content — a description, a comment list — shown behind a tab strip. |
 | `actions` | array of [action](#actions) | Things the card can do to the thing behind the link. |
+| `linkKinds` | array of [link kind](#link-kinds) | The kinds of link this plugin has, and which fields a card of each can show. Without it, the card has no **Edit fields**. |
 | `detectPatterns` | array of ICU regex | Patterns the terminal scans plain output for while this plugin is enabled, so text it owns becomes hoverable without OSC 8. See [detectPatterns](#detectpatterns). |
 | `html` | string | A full HTML document string, rendered in place of `fields`. See [HTML representation](#html-representation). |
 | `embed` | string | URL template of the service's own page for the matched thing, offered on the card and in the pane as **Show *name* page**. See [Embed pages](#embed-pages-show-name-page). |
@@ -482,6 +483,7 @@ never consults the shell.
 | `unless` | template string | Skip this step if the template expands to something present. |
 | `optional` | boolean | A failing step is recorded and stepped over instead of ending the fetch. See [Optional steps](#optional-steps). |
 | `deferred` | boolean | Not run by the fetch that paints the card. Run when a tab naming this step (`"step": "<id>"`) is first opened. See [Lazily fetched tabs](#lazily-fetched-tabs). |
+| `shared` | boolean | `http` only. The answer is the same for many links, such as who is signed in or what a channel is called. Asked beside the other steps, kept for an hour, and left out when it is late. No other step may read it. |
 
 Slack's manifest uses `when`/`unless` on a shared step `id` (`"message"`) to pick between a
 top-level `conversations.history` call and a `conversations.replies` call, depending on whether
@@ -621,6 +623,30 @@ words:
 | Red | `red`, `error`, `failed`, `blocked`, `dead`, `stale` |
 | Blue | `blue`, `info`, `new`, `open` |
 | Gray | anything else, including Jira's `blue-gray` |
+
+#### Link kinds
+
+A card can carry rows of fields that the user picks (**Edit fields** on the card, or the
+plugin's page in Settings). `linkKinds` says what there is to pick from:
+
+```jsonc
+"linkKinds": [
+    { "key": "commit", "label": "Commits", "card": "item", "when": "{{sha}}",
+      "firstLine": [ "message" ],
+      "groups": [ { "label": "Commit", "fields": [ "message", "commitAuthor", "committed" ] } ] }
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `key` | Names the kind in `integrations.<id>.rows` in `settings.json`. |
+| `label` | The heading in Settings. |
+| `card` | `item` or `message`: which size of card it shares. |
+| `when` | Template. The first kind whose `when` is present is used; one without `when` always fits, so it goes last. |
+| `firstLine` | Fields the card always shows, which cannot be added again. |
+| `groups` | Headings and the `key`s of the display fields under them. |
+
+A display field's `sample` is what Settings shows for it, since there is no link there to read.
 
 #### Field groups
 
@@ -1012,6 +1038,25 @@ one fetch step, and a small `fields` list is the whole surface area — `fieldGr
 same `id` as `github`, `jira`, `slack`, or `stith` replaces that built-in outright — useful for
 forking a shipped plugin or handing ownership of it to another project's own repo.
 
+## Details of web pages
+
+A link to a web page that no plugin claims shows the page's title, description and picture. They
+come from the page itself: the tags it has for link previews, then its title and description.
+**Details of web pages** (`hyperlink.webDetails`) is `always`, `ask` or `never`. With `ask`, the
+card has a button, and a site that was allowed for good is in `hyperlink.webDetailsSites`.
+
+A program can print any address, and pointing at it is enough to fetch it, so:
+
+- An address that holds a key is never fetched, whatever the setting: a name and password, a
+  token, a code, a signature, an invitation, a link to confirm or unsubscribe, or a long random part.
+- An address on your own network always asks. That is checked again after the name is looked up
+  and after every redirect, and the request goes to the address that was checked.
+- Nothing that says who you are is sent: no cookies, no sign-in, no referrer. Proxies are not used.
+- At most 5 redirects, 5 seconds, 384 KB of the page, 3 MB for the picture and 128 KB for the icon.
+- The page is read as text. Nothing on it runs.
+
+Answers are kept in memory for a day. Before Windows 10 21H1 there are no details.
+
 ## Built-in local file previews
 
 Local Windows, UNC and WSL file links preview without an integration or tooltip rule.
@@ -1030,6 +1075,9 @@ Legacy Office formats and other binary formats show metadata and an explanation.
 Limits: 1 MiB of extracted text, 50 MiB input, 32 MiB of Office XML, 16 megapixels per image,
 200 rows × 50 columns per sheet. PDF navigation is capped at 10,000 pages. Truncation is labeled.
 New hovers and pane Refresh reread files; preview content is not cached on disk.
+
+A file that Windows would run (`.exe`, `.ps1`, `.lnk` and the rest of `inc/RunnableFiles.h`, plus
+`%PATHEXT%`) is shown in Explorer when its link is clicked, and never opened.
 
 ### Shared preset catalog
 

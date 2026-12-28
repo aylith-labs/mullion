@@ -74,6 +74,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetFilePreviewAsync(winrt::hstring resolvedFilePath);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetRemoteFilePreviewAsync(winrt::hstring remoteFileUri, winrt::hstring distro);
         bool CanPreview(const winrt::hstring& text, const winrt::hstring& integrationHint);
+        winrt::Microsoft::Terminal::Control::HyperlinkPreview GetPreviewShell(const winrt::hstring& text, const winrt::hstring& integrationHint);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetPreviewAsync(winrt::hstring text, winrt::hstring integrationHint);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> RefreshAsync(winrt::hstring text, winrt::hstring integrationHint);
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreviewTab> GetTabAsync(winrt::hstring text, winrt::hstring integrationHint, winrt::hstring tabKey);
@@ -87,6 +88,8 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::IAsyncOperation<winrt::Microsoft::Terminal::Control::HyperlinkPreview> GetWebImagesAsync(winrt::hstring uri);
         bool IsWebSiteAllowed(const winrt::hstring& host);
         void SetWebSiteAllowed(const winrt::hstring& host, bool allowed);
+        winrt::Windows::Foundation::Collections::IVector<winrt::Microsoft::Terminal::Control::HyperlinkPreviewField> GetFieldCatalog(const winrt::hstring& service, const winrt::hstring& kind);
+        winrt::hstring GetFieldKindLabel(const winrt::hstring& service, const winrt::hstring& kind);
         winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>> GetFieldRows(const winrt::hstring& service, const winrt::hstring& kind);
         void SaveFieldRows(const winrt::hstring& service, const winrt::hstring& kind, const winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>& rows);
         winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::Size> GetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);
@@ -128,5 +131,6 @@ namespace winrt::TerminalApp::implementation
         // UI thread only. What the user can change from a card is read from here
         // rather than from the snapshot, so a change shows at once.
         winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings _globals{ nullptr };
+        winrt::Microsoft::Terminal::Settings::Model::HyperlinkWebDetails _webDetails{ winrt::Microsoft::Terminal::Settings::Model::HyperlinkWebDetails::Never };
     };
 }

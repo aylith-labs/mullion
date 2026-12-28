@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 #include "pch.h"
 #include "HyperlinkPreviewService.h"
+#include "LinkCardData.h"
 #include "LinkPreviewPaneContent.h"
 #include "../TerminalControl/HyperlinkRules.h"
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
@@ -304,7 +305,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     preview.FilePath(L"");
                     const auto count = std::count(exists.begin(), exists.end(), true);
-                    throw hresult_error(E_FAIL, count > 1 ? L"Path exists in multiple WSL distributions. Use a path naming the distribution." : L"Path was not found in any registered WSL distribution.");
+                    throw hresult_error(count > 1 ? E_FAIL : HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), count > 1 ? L"Path exists in multiple WSL distributions. Use a path naming the distribution." : L"Path was not found in any registered WSL distribution.");
                 }
                 resolvedFilePath = selected->path;
                 preview.FilePath(resolvedFilePath);
@@ -336,13 +337,16 @@ namespace winrt::TerminalApp::implementation
                     kind = std::filesystem::status(path, kindError).type();
                 }
             }
+            if (kind == std::filesystem::file_type::not_found) throw hresult_error(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), L"This file is not there any more.");
             if (kind == std::filesystem::file_type::directory)
             {
+                LinkCard::FillFile(preview, path);
                 FillFolderPreview(preview, path, [&] { return cancellation(); });
                 if (cancellation()) throw hresult_canceled();
                 co_return preview;
             }
             if (kind != std::filesystem::file_type::regular) throw hresult_error(E_FAIL, L"This path is not a file or a folder that can be read.");
+            LinkCard::FillFile(preview, path);
             const auto size = std::filesystem::file_size(path);
             auto fields = single_threaded_vector<Control::HyperlinkPreviewField>();
             Control::HyperlinkPreviewField title;
@@ -363,6 +367,8 @@ namespace winrt::TerminalApp::implementation
             preview.Fields(fields);
             std::wstring ext = path.extension().wstring();
             std::transform(ext.begin(), ext.end(), ext.begin(), ::towlower);
+            // Nothing here plays them. The card has their size and dimensions.
+            if (preview.File().TypeId() == L"video" || preview.File().TypeId() == L"audio") co_return preview;
             if (size > 50 * 1024 * 1024) throw hresult_error(E_FAIL, L"File exceeds the 50 MiB preview limit.");
             if (ext == L".pdf") preview.FileKind(L"pdf");
             else if (ext == L".png" || ext == L".jpg" || ext == L".jpeg" || ext == L".gif" || ext == L".bmp" || ext == L".tif" || ext == L".tiff") preview.FileKind(L"image");
@@ -397,8 +403,29 @@ namespace winrt::TerminalApp::implementation
                 preview.FileKind(fileType.language == L"markdown" ? L"markdown" : L"text");
             }
         }
-        catch (const hresult_error& error) { preview.Error(error.message()); }
-        catch (...) { preview.Error(L"File could not be read. It may be missing, inaccessible, or damaged."); }
+        catch (const hresult_error& error)
+        {
+            preview.Error(error.message());
+            preview.ErrorKind(error.code() == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) ? Control::HyperlinkErrorKind::NotFound : Control::HyperlinkErrorKind::Other);
+        }
+        catch (...)
+        {
+            preview.Error(L"File could not be read. It may be missing, inaccessible, or damaged.");
+            preview.ErrorKind(Control::HyperlinkErrorKind::Other);
+        }
+        if (!preview.File())
+        {
+            // The name is all there is to say about a file that is not there.
+            Control::HyperlinkPreviewFile file;
+            const std::filesystem::path wanted{ resolvedFilePath.c_str() };
+            file.Name(wanted.filename().wstring());
+            file.Folder(wanted.parent_path().wstring());
+            file.TypeId(Lintel::FindFileType(wanted.wstring()).id);
+            file.TypeName(LinkCard::FileTypeName(wanted.wstring()));
+            preview.File(file);
+            preview.Title(file.Name());
+            preview.CardKind(Control::HyperlinkCardKind::File);
+        }
         if (cancellation()) throw hresult_canceled();
         co_return preview;
     }
@@ -434,6 +461,7 @@ namespace winrt::TerminalApp::implementation
         fields.Append(title);
         Control::HyperlinkPreviewField metadata;
         metadata.IconUri(fileType.icon);
+        LinkCard::FillRemoteFile(preview, host, posixPath, std::nullopt);
         const auto describe = [&](std::wstring_view detail) {
             metadata.Value(std::wstring{ fileType.name } + L" \u00B7 on " + host + L" \u00B7 " + std::wstring{ detail });
         };
@@ -475,6 +503,7 @@ namespace winrt::TerminalApp::implementation
                 else if (reply.size < 1024 * 1024) sizeLabel << std::fixed << std::setprecision(1) << static_cast<double>(reply.size) / 1024 << L" KiB";
                 else sizeLabel << std::fixed << std::setprecision(1) << static_cast<double>(reply.size) / (1024 * 1024) << L" MiB";
                 describe(sizeLabel.str());
+                LinkCard::FillRemoteFile(preview, host, posixPath, reply.size);
                 Control::HyperlinkPreviewTab section;
                 section.Label(L"Text");
                 section.Body(*decoded);

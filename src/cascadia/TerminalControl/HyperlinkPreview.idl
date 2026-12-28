@@ -392,6 +392,11 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetFilePreviewAsync(String resolvedFilePath);
         // A file on another machine (file://<host>/<path>), read through shefrd in this WSL distribution.
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetRemoteFilePreviewAsync(String remoteFileUri, String distro);
+        // At once, and without asking anybody: the service, its icon, the number and
+        // addresses that are in the link itself, for a card that is still loading.
+        // LinkKind and AllFields are empty. The whole preview when it is cached, null
+        // when CanPreview says no.
+        HyperlinkPreview GetPreviewShell(String text, String integrationHint);
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetPreviewAsync(String text, String integrationHint);
         // Same, but ignores (and replaces) anything cached -- what to call
         // after an action has changed the thing being previewed.
@@ -426,6 +431,11 @@ namespace Microsoft.Terminal.Control
         // --- Rows of fields under the title. "service" and "kind" are
         //     HyperlinkPreview.LinkService and LinkKind. ---
 
+        // Every field a link of this kind can have, whether or not one link has it.
+        // Value is empty. Never null.
+        Windows.Foundation.Collections.IVector<HyperlinkPreviewField> GetFieldCatalog(String service, String kind);
+        // "Pull requests". Empty for an unknown kind.
+        String GetFieldKindLabel(String service, String kind);
         // Never null. Each row is a list of field keys.
         Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > GetFieldRows(String service, String kind);
         // Saves to settings.json and answers from GetFieldRows at once.

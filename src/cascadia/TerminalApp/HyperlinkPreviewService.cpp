@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "../../inc/GitHubAuthentication.h"
+#include "../inc/LinkCardFacts.h"
 #include "HyperlinkPreviewService.h"
 #include "ProcessCapture.h"
 #include "../UIMarkdown/AdfMarkdown.h"
@@ -22,6 +23,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cwchar>
+#include <future>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -87,6 +89,8 @@ namespace winrt::TerminalApp::implementation
             // Skipped by the fetch that paints the card; run by GetTabAsync
             // when a tab naming this step is first opened.
             bool Deferred{ false };
+            // See SharedAnswer.
+            bool Shared{ false };
         };
 
         struct Field
@@ -107,6 +111,25 @@ namespace winrt::TerminalApp::implementation
             std::wstring Color;
             std::wstring Format;
             int32_t Kind{ 0 };
+            // Chosen for Details. A row on the card can hold any field.
+            bool Visible{ true };
+        };
+
+        // A kind of link the manifest names, and the fields it can show. See
+        // Model::LinkFieldCatalog, which offers the same list to the editors.
+        struct LinkKind
+        {
+            std::wstring Key;
+            std::wstring Card;
+            std::wstring When;
+            struct Entry
+            {
+                std::wstring Field;
+                std::wstring Group;
+                std::wstring GroupLabel;
+                bool OnFirstLine{ false };
+            };
+            std::vector<Entry> Fields;
         };
 
         // A display grouping: which field keys belong together, and what to
@@ -184,8 +207,9 @@ namespace winrt::TerminalApp::implementation
             std::map<std::wstring, std::wstring> Credentials;
             std::vector<Matcher> Matchers;
             std::vector<Step> Steps;
-            // Only the fields the user chose to see, in manifest order.
+            // In manifest order.
             std::vector<Field> Fields;
+            std::vector<LinkKind> LinkKinds;
             // Every group the manifest declared, whether or not any of its
             // fields survived the user's selection -- the stamping below looks
             // a field's group up by key, so an empty group simply never hits.
@@ -228,6 +252,7 @@ namespace winrt::TerminalApp::implementation
         // reads against.
         Windows::Data::Json::IJsonValue Last{ nullptr };
         std::wstring Error;
+        Control::HyperlinkErrorKind ErrorKind{ Control::HyperlinkErrorKind::None };
         // Optional steps that failed. Deliberately NOT the card's error: an
         // absent `gh` or a Jira site without dev-status is an ordinary outcome,
         // and putting it on a hover card would train the user to ignore the
@@ -841,6 +866,12 @@ namespace
         return fmt::format(L"{} y ago", diff / (365 * 86400));
     }
 
+    winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::DateTime> RealTime(const std::wstring& text)
+    {
+        const auto epoch = ParseEpochSeconds(text);
+        return epoch && *epoch > 0 ? winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::DateTime>{ winrt::clock::from_time_t(static_cast<time_t>(*epoch)) } : nullptr;
+    }
+
     std::wstring LocalDate(const std::wstring& text)
     {
         const auto epoch = ParseEpochSeconds(text);
@@ -1046,6 +1077,7 @@ namespace
     {
         std::wstring Body;
         std::wstring Error;
+        Control::HyperlinkErrorKind ErrorKind{ Control::HyperlinkErrorKind::Other }; // when Error is not empty
     };
 
     WWH::HttpClient MakeClient(bool allowUntrustedCertificate)
@@ -1170,6 +1202,7 @@ namespace
         {
             send.Cancel();
             outcome.Error = fmt::format(L"{}: timed out", integrationName);
+            outcome.ErrorKind = Control::HyperlinkErrorKind::TimedOut;
             return outcome;
         }
         // Rethrows whatever the request failed with; the caller turns it into
@@ -1181,6 +1214,7 @@ namespace
         {
             read.Cancel();
             outcome.Error = fmt::format(L"{}: timed out", integrationName);
+            outcome.ErrorKind = Control::HyperlinkErrorKind::TimedOut;
             return outcome;
         }
         outcome.Body = std::wstring{ read.GetResults() };
@@ -1193,6 +1227,14 @@ namespace
                                         integrationName,
                                         static_cast<uint32_t>(response.StatusCode()),
                                         std::wstring{ response.ReasonPhrase() });
+            const auto status = static_cast<uint32_t>(response.StatusCode());
+            // GitHub answers 403 when too much was asked of it, too. That is not
+            // a reason to send anybody to the settings.
+            const auto spent = status == 403 && response.Headers().HasKey(L"X-RateLimit-Remaining") && response.Headers().Lookup(L"X-RateLimit-Remaining") == L"0";
+            outcome.ErrorKind = status == 401 || (status == 403 && !spent) ? Control::HyperlinkErrorKind::SignedOut :
+                                status == 404 || status == 410             ? Control::HyperlinkErrorKind::NotFound :
+                                status == 408 || status == 504             ? Control::HyperlinkErrorKind::TimedOut :
+                                                                             Control::HyperlinkErrorKind::Other;
         }
         return outcome;
     }
@@ -1243,6 +1285,89 @@ namespace
         return outcome;
     }
 
+    IJsonValue ParseJson(const std::wstring& text)
+    {
+        JsonObject asObject{ nullptr };
+        JsonArray asArray{ nullptr };
+        if (text.empty())
+        {
+            return nullptr;
+        }
+        if (JsonObject::TryParse(winrt::hstring{ text }, asObject))
+        {
+            return asObject;
+        }
+        if (JsonArray::TryParse(winrt::hstring{ text }, asArray))
+        {
+            return asArray;
+        }
+        return nullptr;
+    }
+
+    // Answers that do not belong to one link: who is signed in, what a channel or
+    // a person is called. Asked once, on a thread of its own, and kept for an hour
+    // for every window. The caller waits for as long as it likes and goes on
+    // without; a late answer is there for the next card.
+    using SharedAnswer = std::shared_future<IJsonValue>;
+
+    SharedAnswer AskShared(const Snapshot::Plugin& plugin, const Snapshot::Step& step, const ExpandContext& context)
+    {
+        struct Kept
+        {
+            SharedAnswer Answer;
+            ULONGLONG At{};
+        };
+        static std::mutex mutex;
+        static std::map<std::wstring, Kept> answers;
+
+        // The credential is part of the key: another account is another answer.
+        const auto secret = std::hash<std::wstring>{}(Expand(step.AuthUser, context, Escape::None) + L"|" + Expand(step.AuthPassword, context, Escape::None));
+        const auto key = fmt::format(L"{}|{}|{}", plugin.Id, secret, Expand(step.Url, context, Escape::Url));
+        const auto now = GetTickCount64();
+
+        std::scoped_lock lock{ mutex };
+        if (const auto found = answers.find(key); found != answers.end())
+        {
+            const auto ready = found->second.Answer.wait_for(std::chrono::seconds{ 0 }) == std::future_status::ready;
+            // One that failed is asked again soon.
+            if (now - found->second.At < (ready && !found->second.Answer.get() ? 60'000ull : 3'600'000ull))
+            {
+                return found->second.Answer;
+            }
+        }
+        if (answers.size() >= 512)
+        {
+            answers.clear();
+        }
+
+        const auto promise = std::make_shared<std::promise<IJsonValue>>();
+        const auto answer = promise->get_future().share();
+        answers[key] = Kept{ answer, now };
+
+        [](std::shared_ptr<std::promise<IJsonValue>> out, Snapshot::Step asked, std::wstring name, TemplateValueMap groups, TemplateValueMap settings, TemplateValueMap credentials, std::map<std::wstring, IJsonValue> results) -> safe_void_coroutine {
+            co_await winrt::resume_background();
+            IJsonValue value{ nullptr };
+            try
+            {
+                ExpandContext sharedContext;
+                sharedContext.Groups = &groups;
+                sharedContext.Settings = &settings;
+                sharedContext.Credentials = &credentials;
+                sharedContext.Results = &results;
+                WWH::HttpClient plainClient{ nullptr };
+                WWH::HttpClient lenientClient{ nullptr };
+                const auto outcome = RunHttpStep(asked, sharedContext, name, plainClient, lenientClient);
+                if (outcome.Error.empty())
+                {
+                    value = ParseJson(outcome.Body);
+                }
+            }
+            CATCH_LOG();
+            out->set_value(value);
+        }(promise, step, plugin.Name, context.Groups ? *context.Groups : TemplateValueMap{}, context.Settings ? *context.Settings : TemplateValueMap{}, context.Credentials ? *context.Credentials : TemplateValueMap{}, context.Results ? *context.Results : std::map<std::wstring, IJsonValue>{});
+        return answer;
+    }
+
     // What a whole pipeline produced.
     // Runs every step of one integration's pipeline. The caller must already
     // have pointed `context.Results` at `outcome.Results`: steps write results
@@ -1262,6 +1387,7 @@ namespace
                      const std::wstring& deferredStep = {},
                      bool onlyDeferred = false)
     {
+        std::vector<std::pair<std::wstring, SharedAnswer>> shared;
         for (const auto& step : plugin.Steps)
         {
             const auto wanted = step.Deferred ? (!deferredStep.empty() && step.Id == deferredStep) :
@@ -1276,6 +1402,12 @@ namespace
             }
             if (!step.Unless.empty() && IsPresent(step.Unless, context))
             {
+                continue;
+            }
+
+            if (step.Shared && !step.IsCommand)
+            {
+                shared.emplace_back(step.Id, AskShared(plugin, step, context));
                 continue;
             }
 
@@ -1307,28 +1439,13 @@ namespace
             // Parsed even when the step reported an error: Slack answers 200
             // with {"ok":false,"error":...}, and a 4xx body often carries the
             // only useful detail there is.
-            if (!stepOutcome.Body.empty())
+            if (const auto parsed = ParseJson(stepOutcome.Body))
             {
-                JsonObject asObject{ nullptr };
-                JsonArray asArray{ nullptr };
-                IJsonValue parsed{ nullptr };
-                if (JsonObject::TryParse(winrt::hstring{ stepOutcome.Body }, asObject))
+                if (!step.Id.empty())
                 {
-                    parsed = asObject;
+                    outcome.Results[step.Id] = parsed;
                 }
-                else if (JsonArray::TryParse(winrt::hstring{ stepOutcome.Body }, asArray))
-                {
-                    parsed = asArray;
-                }
-
-                if (parsed)
-                {
-                    if (!step.Id.empty())
-                    {
-                        outcome.Results[step.Id] = parsed;
-                    }
-                    outcome.Last = parsed;
-                }
+                outcome.Last = parsed;
             }
 
             if (!stepOutcome.Error.empty())
@@ -1339,7 +1456,22 @@ namespace
                     continue;
                 }
                 outcome.Error = std::move(stepOutcome.Error);
-                break;
+                outcome.ErrorKind = stepOutcome.ErrorKind;
+                return;
+            }
+        }
+
+        // They were asked beside everything above, so there is hardly ever
+        // anything left to wait for, and never long.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{ 250 };
+        for (const auto& [id, answer] : shared)
+        {
+            if (answer.wait_until(deadline) == std::future_status::ready)
+            {
+                if (const auto value = answer.get())
+                {
+                    outcome.Results[id] = value;
+                }
             }
         }
     }
@@ -1419,7 +1551,12 @@ namespace
     // The kinds are mapped by hand rather than cast: the manifest's Body/List
     // pair has no counterpart for HyperlinkPreviewTabKind::Fields, which names
     // the built-in field list the control always shows first.
-    Control::HyperlinkPreviewTab BuildTab(const Snapshot::Tab& tab, const ResultReader& reader, bool withContent)
+    //
+    // `finish` sets what only the integration knows about one comment, such as its
+    // own address. False leaves the comment out.
+    using FinishComment = std::function<bool(const IJsonValue&, const Control::HyperlinkPreviewComment&)>;
+
+    Control::HyperlinkPreviewTab BuildTab(const Snapshot::Tab& tab, const ResultReader& reader, bool withContent, const FinishComment& finish = {})
     {
         Control::HyperlinkPreviewTab row{};
         row.Key(winrt::hstring{ tab.Key });
@@ -1533,6 +1670,11 @@ namespace
             if (const auto when = ValueToString(At(item, tab.ItemTimePath)); !when.empty())
             {
                 comment.Time(winrt::hstring{ RelativeTime(when) });
+                comment.When(RealTime(when));
+            }
+            if (finish && !finish(item, comment))
+            {
+                continue;
             }
             comments.Append(comment);
         }
@@ -1939,6 +2081,189 @@ namespace
         return action;
     }
 
+    // ---- the card -------------------------------------------------------
+
+    // The enums of LinkCardFacts.h are written out there because its tests know no
+    // projection. These keep the two lists the same.
+    namespace Facts = ::Microsoft::Terminal::LinkCards;
+    static_assert(static_cast<int>(Facts::StateColor::Red) == static_cast<int>(Control::HyperlinkStateColor::Red));
+    static_assert(static_cast<int>(Facts::StateIcon::Session) == static_cast<int>(Control::HyperlinkStateIcon::Session));
+    static_assert(static_cast<int>(Facts::TimeKind::LastActivity) == static_cast<int>(Control::HyperlinkTimeKind::LastActivity));
+    static_assert(static_cast<int>(Facts::ChecksState::Failed) == static_cast<int>(Control::HyperlinkChecksState::Failed));
+
+    std::wstring ValueOf(const TemplateValueMap& map, const std::wstring_view key)
+    {
+        const auto found = map.find(std::wstring{ key });
+        return found == map.end() ? std::wstring{} : found->second;
+    }
+
+    const Snapshot::LinkKind* KindOf(const Snapshot::Plugin& plugin, const ExpandContext& context)
+    {
+        for (const auto& kind : plugin.LinkKinds)
+        {
+            if (kind.When.empty() || IsPresent(kind.When, context))
+            {
+                return &kind;
+            }
+        }
+        return nullptr;
+    }
+
+    Facts::Facts ReadFacts(const Snapshot::Plugin& plugin, const std::wstring& kind, const ExpandContext& context, const ResultReader& reader)
+    {
+        Facts::Source source;
+        source.text = [&](const std::wstring_view path) { return reader.Text(path); };
+        source.count = [&](const std::wstring_view path) {
+            const auto value = reader.Json(path);
+            return value && value.ValueType() == JsonValueType::Array ? value.GetArray().Size() : 0u;
+        };
+        source.group = [&](const std::wstring_view key) { return ValueOf(*context.Groups, key); };
+        source.setting = [&](const std::wstring_view key) { return ValueOf(plugin.Settings, key); };
+        source.credential = [&](const std::wstring_view key) { return ValueOf(plugin.Credentials, key); };
+        return Facts::For(plugin.Id, kind, source);
+    }
+
+    void ShowFacts(const Facts::Facts& facts, const Control::HyperlinkPreview& preview)
+    {
+        preview.Title(winrt::hstring{ facts.title });
+        preview.TitleUri(winrt::hstring{ facts.titleUri });
+        preview.State(winrt::hstring{ facts.state });
+        preview.StateColor(static_cast<Control::HyperlinkStateColor>(facts.color));
+        preview.StateIcon(static_cast<Control::HyperlinkStateIcon>(facts.icon));
+        preview.StateActionKey(winrt::hstring{ facts.stateAction });
+        preview.Ask(winrt::hstring{ facts.ask });
+        preview.AskShort(winrt::hstring{ facts.askShort });
+        preview.Author(winrt::hstring{ facts.author });
+        preview.AuthorAvatarUri(winrt::hstring{ facts.avatar });
+        preview.AuthorRole(winrt::hstring{ facts.authorRole });
+        if (const auto when = RealTime(facts.changed))
+        {
+            preview.ChangedAt(when);
+            preview.ChangedKind(static_cast<Control::HyperlinkTimeKind>(facts.changedKind));
+        }
+        preview.Number(winrt::hstring{ facts.number });
+        preview.NumberUri(winrt::hstring{ facts.numberUri });
+        preview.NumberLong(winrt::hstring{ facts.numberLong });
+        preview.ParentNumber(winrt::hstring{ facts.parentNumber });
+        preview.ParentUri(winrt::hstring{ facts.parentUri });
+        preview.Project(winrt::hstring{ facts.project });
+        preview.ProjectUri(winrt::hstring{ facts.projectUri });
+        preview.CopyLabel(winrt::hstring{ facts.copyLabel });
+        preview.CopyText(winrt::hstring{ facts.copyText });
+        if (facts.checks.state != Facts::ChecksState::None)
+        {
+            Control::HyperlinkPreviewChecks checks;
+            checks.State(static_cast<Control::HyperlinkChecksState>(facts.checks.state));
+            checks.Total(facts.checks.total);
+            checks.Passed(facts.checks.passed);
+            checks.Failed(facts.checks.failed);
+            checks.Running(facts.checks.running);
+            checks.Label(winrt::hstring{ facts.checks.label });
+            checks.LinkUri(winrt::hstring{ facts.checks.uri });
+            preview.Checks(checks);
+        }
+    }
+
+    // Slack answers 200 to everything and puts what went wrong in the body.
+    void ShowSlackError(const std::wstring& code, const Control::HyperlinkPreview& preview)
+    {
+        if (code == L"channel_not_found" || code == L"message_not_found" || code == L"thread_not_found" || code == L"not_in_channel")
+        {
+            preview.Error(L"The Slack app cannot see this message. Add it to the channel.");
+            preview.ErrorKind(Control::HyperlinkErrorKind::NotFound);
+        }
+        else if (code == L"ratelimited")
+        {
+            preview.Error(L"Slack asked to wait a moment.");
+            preview.ErrorKind(Control::HyperlinkErrorKind::Other);
+        }
+        else
+        {
+            preview.Error(winrt::hstring{ code == L"missing_scope" ? std::wstring{ L"The Slack token may not read messages." } : fmt::format(L"Slack did not accept the saved token ({}).", code) });
+            preview.ErrorKind(Control::HyperlinkErrorKind::SignedOut);
+        }
+    }
+
+    // The address of one comment, and in Slack the name behind an id.
+    FinishComment CommentFinisher(const Snapshot::Plugin& plugin, const TemplateValueMap& groups, const ResultReader& reader)
+    {
+        if (plugin.Id == L"github")
+        {
+            return [](const IJsonValue& item, const Control::HyperlinkPreviewComment& comment) {
+                comment.LinkUri(winrt::hstring{ ValueToString(At(item, L"/html_url")) });
+                return true;
+            };
+        }
+        if (plugin.Id == L"jira")
+        {
+            const auto page = L"https://" + ValueOf(plugin.Settings, L"host") + L"/browse/" + ValueOf(groups, L"key") + L"?focusedCommentId=";
+            return [page](const IJsonValue& item, const Control::HyperlinkPreviewComment& comment) {
+                if (const auto id = ValueToString(At(item, L"/id")); !id.empty())
+                {
+                    comment.LinkUri(winrt::hstring{ page + id });
+                }
+                return true;
+            };
+        }
+        if (plugin.Id != L"slack")
+        {
+            return {};
+        }
+
+        // Everybody in the thread is looked up at the same time, and remembered.
+        const auto people = std::make_shared<std::map<std::wstring, SharedAnswer>>();
+        const auto userStep = std::find_if(plugin.Steps.begin(), plugin.Steps.end(), [](const auto& step) { return step.Id == L"user"; });
+        if (const auto messages = reader.Json(L"thread:/messages"); messages && messages.ValueType() == JsonValueType::Array && userStep != plugin.Steps.end())
+        {
+            ExpandContext context;
+            context.Groups = &groups;
+            context.Settings = &plugin.Settings;
+            context.Credentials = &plugin.Credentials;
+            const auto array = messages.GetArray();
+            for (uint32_t i = 0; i < std::min(array.Size(), 50u) && people->size() < 20; ++i)
+            {
+                const auto id = ValueToString(At(array.GetAt(i), L"/user"));
+                if (!id.empty() && !people->contains(id) && std::all_of(id.begin(), id.end(), [](const wchar_t c) { return (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9'); }))
+                {
+                    auto step = *userStep;
+                    step.Url = L"https://slack.com/api/users.info?user=" + id;
+                    people->emplace(id, AskShared(plugin, step, context));
+                }
+            }
+        }
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{ 4 };
+        const auto person = [people, deadline](const std::wstring& id) -> IJsonValue {
+            const auto found = people->find(id);
+            return found != people->end() && found->second.wait_until(deadline) == std::future_status::ready ? found->second.get() : nullptr;
+        };
+        const auto name = [person](const std::wstring& id) {
+            const auto who = person(id);
+            auto text = who ? ValueToString(At(who, L"/user/profile/display_name")) : std::wstring{};
+            return text.empty() && who ? ValueToString(At(who, L"/user/real_name")) : text;
+        };
+        return [name, person, own = reader.Text(L"message:/messages/-1/ts"), workspace = ValueOf(groups, L"workspace"), channel = ValueOf(groups, L"channel")](const IJsonValue& item, const Control::HyperlinkPreviewComment& comment) {
+            const auto ts = ValueToString(At(item, L"/ts"));
+            if (ts == own)
+            {
+                return false; // the card is about this one
+            }
+            const auto id = ValueToString(At(item, L"/user"));
+            auto author = name(id);
+            if (author.empty())
+            {
+                author = ValueToString(At(item, L"/username"));
+            }
+            comment.Author(winrt::hstring{ author.empty() ? std::wstring{ L"Someone" } : author });
+            if (const auto who = person(id))
+            {
+                comment.AvatarUri(winrt::hstring{ ValueToString(At(who, L"/user/profile/image_48")) });
+            }
+            comment.Body(winrt::hstring{ Facts::SlackText(ValueToString(At(item, L"/text")), name) });
+            comment.LinkUri(winrt::hstring{ Facts::SlackMessageUri(workspace, channel, ts, ValueToString(At(item, L"/thread_ts"))) });
+            return true;
+        };
+    }
+
     // Runs the whole pipeline for one integration and renders the result.
     // Blocking; always called from a background thread.
     // `pipeline` is an out-parameter rather than a local because the service
@@ -1956,6 +2281,8 @@ namespace
 
         auto fields = winrt::single_threaded_vector<Control::HyperlinkPreviewField>();
         preview.Fields(fields);
+        preview.AllFields(winrt::single_threaded_vector<Control::HyperlinkPreviewField>());
+        preview.LinkService(winrt::hstring{ plugin.Id });
 
         TemplateValueMap effectiveGroups = groups;
         WWH::HttpClient plainClient{ nullptr };
@@ -2083,11 +2410,13 @@ namespace
                 {
                     if (candidates.empty())
                     {
+                        preview.ErrorKind(GetTickCount64() >= client.Deadline ? Control::HyperlinkErrorKind::TimedOut : Control::HyperlinkErrorKind::NotFound);
                         preview.Error(winrt::hstring{ GetTickCount64() >= client.Deadline ?
                                                           fmt::format(L"GitHub took too long to find which {} {}#{} refers to.", repo, repo, number) :
                                                           fmt::format(L"No GitHub repository named {} has #{}.", repo, number) });
                         return preview;
                     }
+                    preview.ErrorKind(Control::HyperlinkErrorKind::NotFound);
                     preview.Error(winrt::hstring{ pickFailed ?
                                                       fmt::format(L"{}/{} has no #{}. Choose another owner for {}.", picked, repo, number, repo) :
                                                       fmt::format(L"Several repositories are named {}. Choose which one {}#{} means; the choice is remembered.", repo, repo, number) });
@@ -2127,6 +2456,26 @@ namespace
 
         const ResultReader reader{ &pipeline };
 
+        const auto kind = KindOf(plugin, context);
+        const auto facts = ReadFacts(plugin, kind ? kind->Key : std::wstring{}, context, reader);
+        if (kind)
+        {
+            preview.LinkKind(winrt::hstring{ kind->Key });
+            preview.CardKind(kind->Card == L"message" ? Control::HyperlinkCardKind::Message : Control::HyperlinkCardKind::Item);
+        }
+        ShowFacts(facts, preview);
+        if (preview.Title().empty())
+        {
+            // A manifest of the user's own: its title field is the title.
+            for (const auto& field : plugin.Fields)
+            {
+                if (field.Kind == static_cast<int32_t>(Control::HyperlinkPreviewFieldKind::Title) && preview.Title().empty())
+                {
+                    preview.Title(winrt::hstring{ reader.Text(field.Path) });
+                }
+            }
+        }
+
         // Which group each field belongs to. A manifest declares the
         // relationship the other way round -- a group lists the field keys it
         // owns -- so it is inverted once here rather than searched per field.
@@ -2141,9 +2490,15 @@ namespace
             }
         }
 
-        const auto emitRow = [&](const Snapshot::Field& field) {
+        // `entry` is set for a row of the card, and null for Details.
+        const auto emitRow = [&](const Snapshot::Field& field, const Snapshot::LinkKind::Entry* entry) {
             auto value = reader.Text(field.Path);
-            if (field.Format == L"relativeTime")
+            const auto when = field.Format == L"relativeTime" || field.Format == L"date" ? RealTime(value) : nullptr;
+            if (const auto better = facts.values.find(field.Key); better != facts.values.end())
+            {
+                value = better->second;
+            }
+            else if (field.Format == L"relativeTime")
             {
                 value = RelativeTime(value);
             }
@@ -2157,6 +2512,8 @@ namespace
             }
 
             Control::HyperlinkPreviewField row{};
+            row.Key(winrt::hstring{ field.Key });
+            row.When(when);
             row.Label(winrt::hstring{ field.Label });
             row.Value(winrt::hstring{ value });
             row.Placement(winrt::hstring{ field.Placement });
@@ -2178,6 +2535,14 @@ namespace
             row.Color(winrt::hstring{ color });
             // A field no group claimed keeps both empty, which is what a
             // surface with room reads as "no heading".
+            if (entry)
+            {
+                row.Group(winrt::hstring{ entry->Group });
+                row.GroupLabel(winrt::hstring{ entry->GroupLabel });
+                row.OnFirstLine(entry->OnFirstLine);
+                preview.AllFields().Append(row);
+                return;
+            }
             if (const auto group = groupOfField.find(field.Key); group != groupOfField.end())
             {
                 row.Group(winrt::hstring{ group->second.first });
@@ -2197,18 +2562,17 @@ namespace
         // "item:/body" -- so the name is shadowed for the length of the loop and
         // put back afterwards. Inside an `each` field, "item:" is the element;
         // everywhere else it is whatever the manifest made it.
-        for (const auto& field : plugin.Fields)
-        {
+        const auto emit = [&](const Snapshot::Field& field, const Snapshot::LinkKind::Entry* entry) {
             if (field.EachPath.empty())
             {
-                emitRow(field);
-                continue;
+                emitRow(field, entry);
+                return;
             }
 
             const auto each = reader.Json(field.EachPath);
             if (!each || each.ValueType() != JsonValueType::Array)
             {
-                continue;
+                return;
             }
 
             IJsonValue shadowed{ nullptr };
@@ -2223,7 +2587,7 @@ namespace
             for (uint32_t i = 0; i < count; ++i)
             {
                 pipeline.Results[L"item"] = elements.GetAt(i);
-                emitRow(field);
+                emitRow(field, entry);
             }
 
             if (shadowed)
@@ -2234,9 +2598,39 @@ namespace
             {
                 pipeline.Results.erase(L"item");
             }
+        };
+        for (const auto& field : plugin.Fields)
+        {
+            if (field.Visible)
+            {
+                emit(field, nullptr);
+            }
+        }
+        if (kind)
+        {
+            for (const auto& entry : kind->Fields)
+            {
+                const auto field = std::find_if(plugin.Fields.begin(), plugin.Fields.end(), [&](const auto& f) { return f.Key == entry.Field; });
+                if (field != plugin.Fields.end())
+                {
+                    emit(*field, &entry);
+                }
+            }
         }
 
         BuildTabs(plugin, reader, preview);
+        if (plugin.Id == L"slack" && reader.Text(L"message:/messages/-1/thread_ts").empty())
+        {
+            // A message nobody replied to has no thread to open.
+            const auto tabs = preview.Tabs();
+            for (auto i = tabs.Size(); i-- > 0;)
+            {
+                if (tabs.GetAt(i).Key() == L"thread")
+                {
+                    tabs.RemoveAt(i);
+                }
+            }
+        }
         BuildActions(plugin, reader, context, preview);
 
         // An assumed owner says so, and the card's one action row becomes the
@@ -2305,6 +2699,23 @@ namespace
         if (!error.empty())
         {
             preview.Error(winrt::hstring{ error });
+            preview.ErrorKind(pipeline.ErrorKind == Control::HyperlinkErrorKind::None ? Control::HyperlinkErrorKind::Other : pipeline.ErrorKind);
+        }
+        else if (plugin.Id == L"slack")
+        {
+            if (const auto code = reader.Text(L"message:/error"); !code.empty())
+            {
+                ShowSlackError(code, preview);
+            }
+            else if (reader.Text(L"message:/messages/-1/ts").empty())
+            {
+                ShowSlackError(L"message_not_found", preview);
+            }
+        }
+        else if (plugin.Id == L"shefrd" && reader.Text(L"pane:/found") == L"false")
+        {
+            preview.Error(L"This pane is gone.");
+            preview.ErrorKind(Control::HyperlinkErrorKind::NotFound);
         }
         return preview;
     }
@@ -2605,6 +3016,7 @@ namespace winrt::TerminalApp::implementation
     try
     {
         auto snapshot = std::make_shared<HyperlinkPreviewSnapshot>();
+        _webDetails = windowSettings ? windowSettings.HyperlinkWebDetails() : Model::HyperlinkWebDetails::Never;
 
         // GlobalAppSettings::Integrations() never hands back null: it is an
         // inheritable setting whose default is MakeIntegrationSettingsMap(), so
@@ -2792,6 +3204,7 @@ namespace winrt::TerminalApp::implementation
                         entryStep.Unless = std::wstring{ step.Unless() };
                         entryStep.Optional = step.Optional();
                         entryStep.Deferred = step.Deferred();
+                        entryStep.Shared = step.Shared();
                         entryStep.TimeoutMs = step.TimeoutMs() > 0 ? static_cast<unsigned long>(step.TimeoutMs()) : 8000ul;
 
                         if (const auto headers = step.Headers())
@@ -2822,12 +3235,9 @@ namespace winrt::TerminalApp::implementation
                         const std::wstring key{ field.Key() };
                         const auto visible = chosen && chosen.HasKey(field.Key()) ? chosen.Lookup(field.Key()) :
                                                                                    field.DefaultVisible();
-                        if (!visible)
-                        {
-                            continue;
-                        }
 
                         HyperlinkPreviewSnapshot::Field entryField;
+                        entryField.Visible = visible;
                         entryField.Key = key;
                         entryField.Label = std::wstring{ field.Label() };
                         entryField.Path = std::wstring{ field.Path() };
@@ -2841,6 +3251,25 @@ namespace winrt::TerminalApp::implementation
                         entryField.Format = std::wstring{ field.Format() };
                         entryField.Kind = static_cast<int32_t>(field.Kind());
                         plugin->Fields.push_back(std::move(entryField));
+                    }
+                }
+
+                if (const auto kinds = manifest.LinkKinds())
+                {
+                    for (const auto& kind : kinds)
+                    {
+                        HyperlinkPreviewSnapshot::LinkKind entryKind;
+                        entryKind.Key = std::wstring{ kind.Key() };
+                        entryKind.Card = std::wstring{ kind.CardKind() };
+                        entryKind.When = std::wstring{ kind.When() };
+                        for (const auto& group : kind.Groups())
+                        {
+                            for (const auto& field : group.Fields())
+                            {
+                                entryKind.Fields.push_back({ std::wstring{ field.Key() }, std::wstring{ group.Key() }, std::wstring{ group.Label() }, field.OnFirstLine() });
+                            }
+                        }
+                        plugin->LinkKinds.push_back(std::move(entryKind));
                     }
                 }
 
@@ -3142,6 +3571,59 @@ namespace winrt::TerminalApp::implementation
         return false;
     }
 
+    Control::HyperlinkPreview HyperlinkPreviewService::GetPreviewShell(const hstring& text, const hstring& integrationHint)
+    try
+    {
+        const std::wstring source{ text };
+        const auto found = FindMatch(_currentSnapshot(), source, std::wstring{ integrationHint }, false);
+        if (!found || !found->Owner->Configured || found->Owner->Steps.empty())
+        {
+            return nullptr;
+        }
+        const auto& plugin = *found->Owner;
+        if (const auto cached = _cacheLookup(plugin.Id + L"|" + source))
+        {
+            return cached;
+        }
+
+        const PipelineOutcome nothing{};
+        ExpandContext context;
+        context.Groups = &found->Groups;
+        context.Settings = &plugin.Settings;
+        context.Credentials = &plugin.Credentials;
+        context.Results = &nothing.Results;
+
+        Control::HyperlinkPreview preview;
+        preview.IntegrationId(hstring{ plugin.Id });
+        preview.IntegrationName(hstring{ plugin.Name });
+        preview.IntegrationIcon(hstring{ plugin.Icon });
+        preview.SourceText(text);
+        preview.LinkService(hstring{ plugin.Id });
+        preview.Fields(winrt::single_threaded_vector<Control::HyperlinkPreviewField>());
+        preview.AllFields(winrt::single_threaded_vector<Control::HyperlinkPreviewField>());
+        preview.Tabs(winrt::single_threaded_vector<Control::HyperlinkPreviewTab>());
+        preview.Actions(winrt::single_threaded_vector<Control::HyperlinkPreviewAction>());
+        if (found->Matcher && !found->Matcher->LinkTemplate.empty())
+        {
+            preview.ResolvedUri(hstring{ Expand(found->Matcher->LinkTemplate, context, Escape::None) });
+        }
+        // What kind it is can depend on the answer (an issue number may be a pull
+        // request), so this is only good for the size of the card and the number.
+        auto kind = KindOf(plugin, context);
+        if (!kind && !plugin.LinkKinds.empty())
+        {
+            kind = &plugin.LinkKinds.front();
+        }
+        preview.CardKind(kind && kind->Card == L"message" ? Control::HyperlinkCardKind::Message : Control::HyperlinkCardKind::Item);
+        ShowFacts(ReadFacts(plugin, kind ? kind->Key : std::wstring{}, context, ResultReader{ &nothing }), preview);
+        return preview;
+    }
+    catch (...)
+    {
+        LOG_CAUGHT_EXCEPTION();
+        return nullptr;
+    }
+
     IAsyncOperation<Control::HyperlinkPreview> HyperlinkPreviewService::GetPreviewAsync(hstring text, hstring integrationHint)
     {
         return _previewAsync(std::move(text), std::move(integrationHint), false);
@@ -3215,6 +3697,9 @@ namespace winrt::TerminalApp::implementation
             broken.Tabs(winrt::single_threaded_vector<Control::HyperlinkPreviewTab>());
             broken.Actions(winrt::single_threaded_vector<Control::HyperlinkPreviewAction>());
             broken.Error(hstring{ message });
+            broken.ErrorKind(Control::HyperlinkErrorKind::Other);
+            broken.LinkService(hstring{ plugin->Id });
+            broken.AllFields(winrt::single_threaded_vector<Control::HyperlinkPreviewField>());
             return broken;
         };
 
@@ -3334,7 +3819,7 @@ namespace winrt::TerminalApp::implementation
             }
 
             const ResultReader reader{ &pipeline };
-            row = BuildTab(*tab, reader, true);
+            row = BuildTab(*tab, reader, true, CommentFinisher(*plugin, groups, reader));
         }
         CATCH_LOG();
 

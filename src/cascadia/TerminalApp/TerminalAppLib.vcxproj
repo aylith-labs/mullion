@@ -262,6 +262,7 @@
     <ClCompile Include="HyperlinkPreviewService.cpp" />
     <ClCompile Include="FilePreviewService.cpp" />
     <ClCompile Include="LinkCardService.cpp" />
+    <ClCompile Include="LinkCardWeb.cpp" />
     <ClCompile Include="TabManagement.cpp">
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
