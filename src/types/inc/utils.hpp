@@ -158,6 +158,11 @@ namespace Microsoft::Console::Utils
     // True for a \\server\... or //server/... path whose server is not Local or Wsl,
     // including the \\.\ device namespace. \\?\C:\... is a local long path and is not.
     bool IsRemoteUncPath(std::wstring_view path) noexcept;
+    // The same for the path and every symbolic link and junction on it, read one by one and
+    // never followed. A repository can bring such a link along, so a path that looks local
+    // may open a share. True as well when a link cannot be read. This reads the disk.
+    bool LeadsToRemotePath(std::wstring_view path) noexcept;
+
     // Whether a path is there. One on another machine is never asked about: asking already
     // connects to it, so a refusal afterwards would come too late.
     enum class LocalPathState

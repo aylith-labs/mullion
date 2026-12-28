@@ -1019,6 +1019,8 @@ The card shows up to 30 text lines or a first image/PDF page; **Show in pane** p
 selectable text, line numbers, image/PDF zoom, PDF pages, and Office sheet/slide selectors.
 **Fit** scales the entire image or PDF page into the preview area and follows width changes;
 50%, 100%, and 200% return to a fixed zoom level.
+A path on another machine is never opened for a preview, however it is written, and neither is
+one that gets there through a symbolic link or a junction on this machine.
 Existing preview switches and explicit integration selections still apply. File previews
 do not change the “No rule matched” attribution: built-in capability is independent of rules.
 

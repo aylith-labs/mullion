@@ -9,6 +9,9 @@
 #include "../inc/colorTable.hpp"
 #include <conattrs.hpp>
 
+#include <filesystem>
+#include <fstream>
+
 using namespace WEX::Common;
 using namespace WEX::Logging;
 using namespace WEX::TestExecution;
@@ -39,6 +42,7 @@ class UtilsTests
     TEST_METHOD(TestFileHosts);
     TEST_METHOD(TestRemotePathsInDisguise);
     TEST_METHOD(TestFindLocalPath);
+    TEST_METHOD(TestLinksToRemotePaths);
     TEST_METHOD(TestReportedDirectories);
     TEST_METHOD(TestRemoteFileUri);
     TEST_METHOD(TestIsValidDirectory);
@@ -857,6 +861,81 @@ void UtilsTests::TestFindLocalPath()
     // This machine's own share, by a spelling of ::1 that does not count as a local name.
     // The answer would be Present if it had been opened.
     VERIFY_IS_TRUE(FindLocalPath(LR"(\\0--1.ipv6-literal.net\c$\Windows)") == LocalPathState::Remote);
+}
+
+// A cloned repository can hold a link to a share. Looking at a file through it would
+// connect to that share, so the links are read and not followed.
+void UtilsTests::TestLinksToRemotePaths()
+{
+    VERIFY_IS_TRUE(LeadsToRemotePath(LR"(\\server.example\share\x.md)"));
+    VERIFY_IS_TRUE(LeadsToRemotePath(LR"(//?/C:/../UNC/server.example/share/x.md)"));
+    VERIFY_IS_FALSE(LeadsToRemotePath(L""));
+    VERIFY_IS_FALSE(LeadsToRemotePath(LR"(\\wsl.localhost\No such distribution\x.md)"));
+
+    const auto root = std::filesystem::temp_directory_path() / (L"mullion links " + std::to_wstring(GetCurrentProcessId()));
+    std::filesystem::create_directories(root / L"folder" / L"below");
+    const auto cleanup = wil::scope_exit([&] {
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    });
+    { std::ofstream{ root / L"folder" / L"x.md" } << "x"; }
+
+    const auto at = [&](const std::wstring_view name) { return (root / name).wstring(); };
+    const auto link = [&](const std::wstring_view name, const std::wstring_view target, const bool folder) {
+        return CreateSymbolicLinkW(at(name).c_str(), std::wstring{ target }.c_str(), SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE | (folder ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0)) != 0;
+    };
+
+    VERIFY_IS_FALSE(LeadsToRemotePath(at(LR"(folder\x.md)")));
+    VERIFY_IS_FALSE(LeadsToRemotePath(at(LR"(folder\not there.md)")));
+    VERIFY_IS_FALSE(LeadsToRemotePath(at(LR"(folder)") + LR"(\)"));
+
+    if (!link(L"remote.md", LR"(\\server.example\share\x.md)", false))
+    {
+        Log::Comment(L"This account may not make symbolic links, so they were not tested.");
+        return;
+    }
+    VERIFY_IS_TRUE(link(L"slashes.md", L"//server.example/share/x.md", false));
+    VERIFY_IS_TRUE(link(L"device.md", LR"(\\?\UNC\server.example\share\x.md)", false));
+    VERIFY_IS_TRUE(link(L"shared", LR"(\\server.example\share)", true));
+    VERIFY_IS_TRUE(link(L"near.md", LR"(folder\x.md)", false));
+    VERIFY_IS_TRUE(link(L"near", at(L"folder"), true));
+    VERIFY_IS_TRUE(link(L"gone.md", LR"(folder\not there.md)", false));
+    VERIFY_IS_TRUE(link(LR"(folder\below\up.md)", LR"(..\..\remote.md)", false));
+    VERIFY_IS_TRUE(link(LR"(folder\up)", L"..", true));
+    VERIFY_IS_TRUE(link(L"top", at(L"folder").substr(2), true));
+    VERIFY_IS_TRUE(link(L"round", L"trip", true));
+    VERIFY_IS_TRUE(link(L"trip", L"round", true));
+
+    for (const auto name : {
+             LR"(remote.md)",
+             LR"(slashes.md)",
+             LR"(device.md)",
+             LR"(shared)",
+             LR"(shared\x.md)",
+             LR"(shared\..\remote.md)",
+             LR"(folder\up\shared\a\b.md)",
+             LR"(folder\below\up.md)",
+             LR"(near\below\up.md)",
+             LR"(near\up\remote.md)",
+             LR"(top\up\remote.md)",
+             LR"(round\x.md)",
+         })
+    {
+        VERIFY_IS_TRUE(LeadsToRemotePath(at(name)), name);
+        VERIFY_IS_TRUE(LeadsToRemotePath(LR"(\\?\)" + root.wstring() + LR"(\)" + name), name);
+    }
+    for (const auto name : {
+             LR"(near.md)",
+             LR"(near)",
+             LR"(near\x.md)",
+             LR"(near\up\near.md)",
+             LR"(top\x.md)",
+             LR"(gone.md)",
+             LR"(folder\up)",
+         })
+    {
+        VERIFY_IS_FALSE(LeadsToRemotePath(at(name)), name);
+    }
 }
 
 // A directory a program printed is opened later by a timer, a split or a new tab.
