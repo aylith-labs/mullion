@@ -3,6 +3,9 @@
 //
 // Numbers are real. commits are the actual SHAs, and ins/del/files come from
 // git's own diffstat for those commits rather than an estimate.
+//
+// notPublic marks a feature that rests on a service people can't get yet. The
+// home page's Find a feature leaves it out; the catalogue still lists it.
 window.FEATURES = [
   {
     id: "image-actions", title: "Enlarge, copy, save and drag images out of the terminal",
@@ -35,6 +38,7 @@ window.FEATURES = [
   {
     id: "tab-session-card", title: "Hover a tab to see the agent session in it",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
+    notPublic: true,
     dateAdded: "2026-12-27",
     commits: ["c196a6f8a","8a605b3ca","2f9e1deea","9893645a7"], files: 12, ins: 797, del: 32,
     desc: "Resting on a tab that runs an agent session opens the card its Stith link would show: status, project, branch, model and last activity, with the session's whole page one click away. The program's own status is at the top, and a tab with several agents gets a button for each.",
@@ -42,6 +46,7 @@ window.FEATURES = [
   {
     id: "move-to-shefrd", title: "Move tabs into shefrd, one or all",
     cat: "automation", catLabel: "Automation", kind: "feature",
+    notPublic: true,
     dateAdded: "2026-12-27",
     commits: ["eedd44502","a8be3015f"], files: 20, ins: 1629, del: 18,
     desc: "Send one tab, or every tab in the window, to the shefrd session manager. Pick a space or make a new one, and take the tabs as panes of one shefrd tab or as a tab each. An agent carries on in the same conversation; a busy tab is left unticked.",
@@ -135,6 +140,7 @@ window.FEATURES = [
   {
     id: "remote-file-previews", title: "Preview files on the machine a pane is connected to",
     cat: "links", catLabel: "Links", kind: "feature",
+    notPublic: true,
     dateAdded: "2026-10-20",
     commits: ["767244fd4","33aac1986","29dfb3878"], files: 36, ins: 813, del: 63,
     desc: "A path printed in a pane that is working on another machine is previewed from that machine, not looked up on this one, and the card says so. Opt in with hyperlink.remoteFilePreviews. Separately, hovering a link no longer reaches out to another machine at all: a file:// link to a server, a bare \\\\server\\share path or a device path is refused before anything touches the filesystem.",
@@ -285,6 +291,7 @@ window.FEATURES = [
   {
     id: "integration-pages", title: "A service's own page, inside the card",
     cat: "links", catLabel: "Links", kind: "feature",
+    notPublic: true,
     dateAdded: "2026-10-11",
     commits: ["4f5a6ea55","1856be798"], files: 26, ins: 1602, del: 354,
     desc: "An integration can name its service's own page for the thing a link points at. The card and the link preview pane then offer a “Show Stith page” button that loads it in place — Stith's full session view instead of a dozen flat fields — and links that lead off that page open in your browser.",

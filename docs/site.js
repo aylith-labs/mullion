@@ -195,6 +195,8 @@
     applyAll();
   }
 
+  // Pages hide what only a script can drive behind html:not(.js).
+  root.classList.add("js");
   applyTheme();
   applySections();
 
@@ -683,7 +685,9 @@
     document.body.appendChild(tip);
     document.addEventListener("mouseover", function (e) {
       var a = e.target.closest && e.target.closest("[data-tip]");
-      if (a && a !== tipFor) { showTip(a); } else if (!a && tipFor) { hideTip(); }
+      // A button whose menu is open needs no tooltip: it would cover the menu.
+      if (a && a.getAttribute("aria-expanded") === "true") { hideTip(); }
+      else if (a && a !== tipFor) { showTip(a); } else if (!a && tipFor) { hideTip(); }
     });
     document.addEventListener("focusin", function (e) {
       var a = e.target.closest && e.target.closest("[data-tip]");
@@ -707,9 +711,11 @@
 
   window.Mullion = {
     settings: function () { return settings; },
+    setTheme: function (v) { update(function (s) { s.theme = v; }); },
     sections: SECTIONS,
     onChange: function (fn) { listeners.push(fn); },
     formatDates: formatDates,
+    hideTip: hideTip,
     syncPictures: syncPictures,
     timeTag: timeTag,
     dropdown: dropdown,
