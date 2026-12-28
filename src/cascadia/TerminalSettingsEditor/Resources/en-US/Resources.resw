@@ -4644,21 +4644,33 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Globals_HyperlinkTooltipMaxHeightBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Maximum popover height</value></data>
   <data name="Globals_HyperlinkTooltipNested.Header" xml:space="preserve"><value>Link tooltips inside popovers</value></data>
   <data name="Globals_HyperlinkTooltipNested.Description" xml:space="preserve"><value>Preview links and recognized IDs inside a link popover using the same Link Tooltip rules. Off by default.</value></data>
-  <data name="Nav_ShowDescriptions.OnContent" xml:space="preserve">
-    <value>Show descriptions</value>
-    <comment>Label beside a switch in the navigation footer. On means every setting prints its explanatory text under its name; off means the text is only shown when you hover the help glyph beside the name.</comment>
+  <data name="Nav_MoreButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>More options</value>
+    <comment>Accessible name for the button with three dots beside the settings filter button. It opens a menu.</comment>
   </data>
-  <data name="Nav_ShowDescriptions.OffContent" xml:space="preserve">
-    <value>Show descriptions</value>
-    <comment>The same label as Nav_ShowDescriptions.OnContent. It is deliberately the same in both states: the label names what the switch controls, and the knob shows which way it is set.</comment>
+  <data name="Nav_MoreButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>More options</value>
+    <comment>Tooltip for the button with three dots beside the settings filter button. It opens a menu.</comment>
   </data>
-  <data name="Nav_ShowDescriptions.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+  <data name="Nav_MotionSystem.Text" xml:space="preserve">
+    <value>Animations: follow Windows</value>
+    <comment>Menu item, one of a group where one is selected: animate only if Windows has animation effects turned on.</comment>
+  </data>
+  <data name="Nav_MotionReduced.Text" xml:space="preserve">
+    <value>Animations: prefer reduced</value>
+    <comment>Menu item, one of a group where one is selected: do not animate, even if Windows has animation effects turned on.</comment>
+  </data>
+  <data name="Nav_MotionFull.Text" xml:space="preserve">
+    <value>Animations: always</value>
+    <comment>Menu item, one of a group where one is selected: animate even if Windows has animation effects turned off.</comment>
+  </data>
+  <data name="Nav_ShowDescriptions.Text" xml:space="preserve">
     <value>Show descriptions</value>
-    <comment>Accessible name for the "Show descriptions" switch in the navigation footer.</comment>
+    <comment>Menu item with a check mark. Checked means every setting prints its explanatory text under its name; unchecked means the text is only shown when you hover the help glyph beside the name.</comment>
   </data>
   <data name="Nav_ShowDescriptions.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Print each setting's explanation under its name. With this off, hover the help glyph beside a setting to read it.</value>
-    <comment>A description of what the "Show descriptions" switch does. Presented near "Nav_ShowDescriptions".</comment>
+    <comment>A description of what the "Show descriptions" menu item does. Presented near "Nav_ShowDescriptions".</comment>
   </data>
   <data name="Nav_ViewFilterButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Filter settings</value>

@@ -29,6 +29,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         GETSET_BINDABLE_ENUM_SETTING(Motion, Model::MotionPreference, _GlobalSettings.Motion);
 
     public:
+        // The Settings window's own menu changed the setting while this page is up.
+        void MotionChangedElsewhere() { _NotifyChanges(L"CurrentMotion"); }
+
         winrt::Windows::Foundation::IInspectable CurrentTheme();
         void CurrentTheme(const winrt::Windows::Foundation::IInspectable& tag);
         static winrt::hstring ThemeNameConverter(const Model::Theme& theme);
