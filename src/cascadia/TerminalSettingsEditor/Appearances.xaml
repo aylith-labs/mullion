@@ -66,6 +66,61 @@
                 </Grid>
             </DataTemplate>
 
+            <DataTemplate x:Key="GradientColorTemplate"
+                          x:DataType="local:GradientColor">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="40" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Uid="Profile_BackgroundGradientColor"
+                            Grid.Column="0"
+                            Width="32"
+                            Height="32"
+                            Padding="4">
+                        <Border Width="22"
+                                Height="22"
+                                Background="{x:Bind mtu:Converters.ColorToBrush(Color), Mode=OneWay}"
+                                CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <Button.Flyout>
+                            <Flyout>
+                                <muxc:ColorPicker IsAlphaEnabled="True"
+                                                  Color="{x:Bind Color, Mode=TwoWay}" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Slider x:Uid="Profile_BackgroundGradientX"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Maximum="100"
+                            Minimum="0"
+                            Value="{x:Bind X, Mode=TwoWay}" />
+                    <Slider x:Uid="Profile_BackgroundGradientY"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Maximum="100"
+                            Minimum="0"
+                            Value="{x:Bind Y, Mode=TwoWay}" />
+                    <Slider x:Uid="Profile_BackgroundGradientSize"
+                            Grid.Column="3"
+                            VerticalAlignment="Center"
+                            Maximum="150"
+                            Minimum="5"
+                            Value="{x:Bind Size, Mode=TwoWay}" />
+                    <Button x:Uid="Profile_BackgroundGradientDelete"
+                            Grid.Column="4"
+                            Click="DeleteGradientColor_Click"
+                            Style="{StaticResource DeleteButtonStyle}"
+                            Tag="{x:Bind (local:GradientColor)}">
+                        <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                  Glyph="&#xE74D;" />
+                    </Button>
+                </Grid>
+            </DataTemplate>
+
             <DataTemplate x:Key="ColorSchemeComboBoxItemTemplate"
                           x:DataType="local:ColorSchemeViewModel">
                 <Grid Grid.Column="0"
@@ -1076,6 +1131,86 @@
                                                       SettingName="BackgroundImageOpacity"
                                                       Target="{x:Bind Appearance}" />
                         </Grid>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+        </StackPanel>
+
+        <!--  Background gradient. In the group above, and apart only for its own margin  -->
+        <StackPanel Style="{StaticResource SettingsStackStyle}">
+            <local:SettingsExpander x:Name="BackgroundGradient"
+                                    x:Uid="Profile_BackgroundGradient"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True">
+                <local:SettingsExpander.Content>
+                    <local:SettingResetButton SettingName="BackgroundGradient"
+                                              Target="{x:Bind Appearance}" />
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.ItemsHeader>
+                    <ContentPresenter Padding="16,12,16,16">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnSpacing="12"
+                                  Visibility="{x:Bind Appearance.HasGradientColors, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="40" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="Profile_BackgroundGradientHeadX"
+                                           Grid.Column="1"
+                                           Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                                <TextBlock x:Uid="Profile_BackgroundGradientHeadY"
+                                           Grid.Column="2"
+                                           Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                                <TextBlock x:Uid="Profile_BackgroundGradientHeadSize"
+                                           Grid.Column="3"
+                                           Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                            </Grid>
+                            <ItemsControl IsTabStop="False"
+                                          ItemTemplate="{StaticResource GradientColorTemplate}"
+                                          ItemsSource="{x:Bind Appearance.GradientColors, Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8">
+                                <Button x:Uid="Profile_BackgroundGradientAdd"
+                                        Click="AddGradientColor_Click"
+                                        IsEnabled="{x:Bind Appearance.CanAddGradientColor, Mode=OneWay}" />
+                                <muxc:DropDownButton x:Uid="Profile_BackgroundGradientPresets">
+                                    <muxc:DropDownButton.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientAurora"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="aurora" />
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientSunset"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="sunset" />
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientOcean"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="ocean" />
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientCandy"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="candy" />
+                                        </MenuFlyout>
+                                    </muxc:DropDownButton.Flyout>
+                                </muxc:DropDownButton>
+                            </StackPanel>
+                        </StackPanel>
+                    </ContentPresenter>
+                </local:SettingsExpander.ItemsHeader>
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="BackgroundGradientMotion"
+                                        x:Uid="Profile_BackgroundGradientMotion"
+                                        IsEnabled="{x:Bind Appearance.HasGradientColors, Mode=OneWay}">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <ComboBox AutomationProperties.AccessibilityView="Content"
+                                      ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                      ItemsSource="{x:Bind GradientMotionList, Mode=OneWay}"
+                                      SelectedItem="{x:Bind CurrentGradientMotion, Mode=TwoWay}"
+                                      Style="{StaticResource ComboBoxSettingStyle}" />
+                            <local:SettingResetButton SettingName="BackgroundGradientMotion"
+                                                      Target="{x:Bind Appearance}" />
+                        </StackPanel>
                     </local:SettingsCard>
                 </local:SettingsExpander.Items>
             </local:SettingsExpander>

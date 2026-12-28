@@ -49,6 +49,9 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_APPEARANCE_SETTING(Windows.UI.Xaml.Media.Stretch, BackgroundImageStretchMode);
         INHERITABLE_APPEARANCE_SETTING(ConvergedAlignment, BackgroundImageAlignment);
 
+        INHERITABLE_APPEARANCE_SETTING(Windows.Foundation.Collections.IVector<String>, BackgroundGradient);
+        INHERITABLE_APPEARANCE_SETTING(Microsoft.Terminal.Control.GradientMotion, BackgroundGradientMotion);
+
         INHERITABLE_APPEARANCE_SETTING(Boolean, RetroTerminalEffect);
         INHERITABLE_APPEARANCE_SETTING(IMediaResource, PixelShaderPath);
         INHERITABLE_APPEARANCE_SETTING(IMediaResource, PixelShaderImagePath);

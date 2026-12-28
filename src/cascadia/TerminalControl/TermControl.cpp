@@ -359,6 +359,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 termControl->_core->SetHighContrastMode(a11ySettings.HighContrast());
                 termControl->_core->ApplyAppearance(termControl->_focused);
+                termControl->_setBackgroundGradient(termControl->_focused ? termControl->_core->FocusedAppearance() : termControl->_core->UnfocusedAppearance());
             }
         });
 
@@ -981,6 +982,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         _SetBackgroundImage(newAppearance);
+        _setBackgroundGradient(newAppearance);
 
         // Update our control settings
         const auto bg = newAppearance.DefaultBackground();
@@ -1312,6 +1314,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto opacity{ _core->Opacity() };
         const auto useAcrylic{ _core->UseAcrylic() };
         auto changed = false;
+        _gradientOpacityChanged();
         // GH#11743, #11619: If we're changing whether or not acrylic is used,
         // then just entirely reinitialize the brush. The primary way that this
         // happens is on Windows 10, where we need to enable acrylic when the
@@ -2866,6 +2869,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _closeImageViewer();
             _endStarting(false);
             _stopReading();
+            _gradient.reset();
             _streamerModeChanged.revoke();
             _hidePressedKeys();
 
@@ -3173,6 +3177,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::WindowVisibilityChanged(const bool showOrHide)
     {
         _core->WindowVisibilityChanged(showOrHide);
+        _windowVisible = showOrHide;
+        _updateGradientMotion();
     }
 
     // Method Description:

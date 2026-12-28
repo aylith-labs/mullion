@@ -31,6 +31,15 @@ namespace Microsoft.Terminal.Settings.Editor
         String AutomationName { get; };
     }
 
+    runtimeclass GradientColor : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        Windows.UI.Color Color;
+        // In percent. See Gradient.h
+        Double X;
+        Double Y;
+        Double Size;
+    }
+
     runtimeclass AppearanceViewModel : Windows.UI.Xaml.Data.INotifyPropertyChanged, IInheritableViewModel
     {
         Boolean IsDefault;
@@ -104,6 +113,11 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Single, BackgroundImageOpacity);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.UI.Xaml.Media.Stretch, BackgroundImageStretchMode);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Settings.Model.ConvergedAlignment, BackgroundImageAlignment);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Windows.Foundation.Collections.IVector<String>, BackgroundGradient);
+        OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Control.GradientMotion, BackgroundGradientMotion);
+        IObservableVector<GradientColor> GradientColors { get; };
+        Boolean HasGradientColors { get; };
+        Boolean CanAddGradientColor { get; };
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Settings.Model.IntenseStyle, IntenseTextStyle);
         OBSERVABLE_PROJECTED_APPEARANCE_SETTING(Microsoft.Terminal.Core.AdjustTextMode, AdjustIndistinguishableColors);
 
@@ -133,6 +147,9 @@ namespace Microsoft.Terminal.Settings.Editor
 
         IInspectable CurrentBackgroundImageStretchMode;
         IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> BackgroundImageStretchModeList { get; };
+
+        IInspectable CurrentGradientMotion;
+        IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> GradientMotionList { get; };
 
         IInspectable CurrentFontWeight;
         Boolean IsCustomFontWeight { get; };

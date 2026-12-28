@@ -255,6 +255,25 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "backgroundGradient": {
+          "description": "Soft spots of color when unfocused. Each is a color, how far it is from the left and from the top, and its size, such as \"#7a3cff66 15% 20% 60%\".",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "backgroundGradientMotion": {
+          "default": "none",
+          "description": "How the background gradient moves when unfocused.",
+          "enum": [
+            "none",
+            "drift",
+            "breathe",
+            "orbit"
+          ],
+          "type": "string"
+        },
         "backgroundImageStretchMode": {
           "default": "uniformToFill",
           "description": "Sets how the background image is resized to fill the window when unfocused.",
@@ -3817,6 +3836,25 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "backgroundGradient": {
+          "description": "Soft spots of color. Each is a color, how far it is from the left and from the top, and its size, such as \"#7a3cff66 15% 20% 60%\".",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "backgroundGradientMotion": {
+          "default": "none",
+          "description": "How the background gradient moves.",
+          "enum": [
+            "none",
+            "drift",
+            "breathe",
+            "orbit"
+          ],
+          "type": "string"
         },
         "backgroundImageStretchMode": {
           "default": "uniformToFill",

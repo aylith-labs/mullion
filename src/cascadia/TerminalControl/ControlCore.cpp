@@ -3085,12 +3085,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         // If we're:
         // * Not fully opaque
-        // * rendering on top of an image
+        // * rendering on top of an image or a gradient
         //
         // then the renderer should not render "default background" text with a
         // fully opaque background. Doing that would cover up our nice
         // transparency, or our acrylic, or our image.
-        return Opacity() < 1.0f || !_settings.BackgroundImage().empty() || _settings.UseBackgroundImageForWindow();
+        const auto gradient = _settings.BackgroundGradient();
+        return Opacity() < 1.0f || !_settings.BackgroundImage().empty() || _settings.UseBackgroundImageForWindow() || (gradient && gradient.Size() != 0);
     }
 
     uint64_t ControlCore::OwningHwnd()

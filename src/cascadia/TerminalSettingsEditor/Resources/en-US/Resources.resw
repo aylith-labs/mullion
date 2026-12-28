@@ -2038,6 +2038,102 @@
     <value>Background image opacity</value>
     <comment>Name for a control to choose the opacity of the image presented on the background of the app.</comment>
   </data>
+  <data name="Profile_BackgroundGradient.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Background gradient</value>
+    <comment>Name for a group of settings about a background made of soft spots of color.</comment>
+  </data>
+  <data name="Profile_BackgroundGradient.Header" xml:space="preserve">
+    <value>Background gradient</value>
+    <comment>Header for a group of settings about a background made of soft spots of color.</comment>
+  </data>
+  <data name="Profile_BackgroundGradient.Description" xml:space="preserve">
+    <value>Soft spots of color behind the text.</value>
+    <comment>A description for what a background gradient is.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientAdd.Content" xml:space="preserve">
+    <value>Add a color</value>
+    <comment>A button that adds a spot of color to a gradient.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientPresets.Content" xml:space="preserve">
+    <value>Start from</value>
+    <comment>A button with a menu of gradients that are ready to use.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientAurora.Text" xml:space="preserve">
+    <value>Aurora</value>
+    <comment>Name of a gradient in green, blue and violet.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientSunset.Text" xml:space="preserve">
+    <value>Sunset</value>
+    <comment>Name of a gradient in orange, pink and violet.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientOcean.Text" xml:space="preserve">
+    <value>Ocean</value>
+    <comment>Name of a gradient in blue and turquoise.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientCandy.Text" xml:space="preserve">
+    <value>Candy</value>
+    <comment>Name of a gradient in pink, light blue and yellow.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientHeadX.Text" xml:space="preserve">
+    <value>From the left</value>
+    <comment>Heading above sliders: where a color is, across.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientHeadY.Text" xml:space="preserve">
+    <value>From the top</value>
+    <comment>Heading above sliders: where a color is, down.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientHeadSize.Text" xml:space="preserve">
+    <value>Size</value>
+    <comment>Heading above sliders: how far a color reaches.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientColor.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Color</value>
+    <comment>Name of a button that opens a color picker.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientX.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>From the left</value>
+    <comment>Name of a slider: where a color is, across.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientY.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>From the top</value>
+    <comment>Name of a slider: where a color is, down.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientSize.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Size</value>
+    <comment>Name of a slider: how far a color reaches.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientDelete.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove this color</value>
+    <comment>Name of a button that removes a color from a gradient.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientDelete.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove this color</value>
+    <comment>Tooltip of a button that removes a color from a gradient.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientMotion.Header" xml:space="preserve">
+    <value>Motion</value>
+    <comment>Header for a list: how a gradient moves.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientMotion.Description" xml:space="preserve">
+    <value>Stops while the window can't be seen, while Windows saves battery, and if animation effects are off.</value>
+    <comment>A description for the motion of a gradient.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientMotionNone.Content" xml:space="preserve">
+    <value>None</value>
+    <comment>An option: a gradient doesn't move.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientMotionDrift.Content" xml:space="preserve">
+    <value>Drift</value>
+    <comment>An option: each color of a gradient wanders around its place.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientMotionBreathe.Content" xml:space="preserve">
+    <value>Breathe</value>
+    <comment>An option: the colors of a gradient grow and shrink.</comment>
+  </data>
+  <data name="Profile_BackgroundGradientMotionOrbit.Content" xml:space="preserve">
+    <value>Orbit</value>
+    <comment>An option: a gradient turns as a whole.</comment>
+  </data>
   <data name="Profile_BackgroundImageOpacity.Header" xml:space="preserve">
     <value>Background image opacity</value>
     <comment>Header for a control to choose the opacity of the image presented on the background of the app.</comment>
@@ -5111,6 +5207,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicRegularExpressions.Description" xml:space="preserve">
     <value>The syntax the profile matcher and link tooltip rules accept, which parts of a value have to match, and named captures.</value>
     <comment>Additional text presented near "Documentation_TopicRegularExpressions.Header".</comment>
+  </data>
+  <data name="Documentation_TopicGradients.Header" xml:space="preserve">
+    <value>Gradient backgrounds</value>
+    <comment>Header for a documentation topic about a background made of soft spots of color.</comment>
+  </data>
+  <data name="Documentation_TopicGradients.Description" xml:space="preserve">
+    <value>A background of soft spots of color, choosing them, and letting them move.</value>
+    <comment>Additional text presented near "Documentation_TopicGradients.Header".</comment>
   </data>
   <data name="Documentation_TopicStreamerMode.Header" xml:space="preserve">
     <value>Streamer mode</value>

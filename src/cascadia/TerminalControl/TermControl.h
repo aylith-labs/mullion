@@ -618,6 +618,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _updateViMode();
 
+        struct GradientBackground;
+        std::shared_ptr<GradientBackground> _gradient;
+        bool _windowVisible = true;
+        void _setBackgroundGradient(const IControlAppearance& appearance);
+        void _layoutGradient();
+        void _updateGradientMotion();
+        void _gradientOpacityChanged();
+
         // Streamer mode
         struct PressedKey
         {

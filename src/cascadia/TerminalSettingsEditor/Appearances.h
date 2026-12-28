@@ -18,10 +18,12 @@ Author(s):
 
 #include "Font.g.h"
 #include "FontKeyValuePair.g.h"
+#include "GradientColor.g.h"
 #include "Appearances.g.h"
 #include "AppearanceViewModel.g.h"
 #include "Utils.h"
 #include "ViewModelHelpers.h"
+#include "../inc/Gradient.h"
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
@@ -33,6 +35,31 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         WINRT_PROPERTY(hstring, Name);
         WINRT_PROPERTY(hstring, LocalizedName);
+    };
+
+    struct GradientColor : GradientColorT<GradientColor>
+    {
+        GradientColor(winrt::weak_ref<AppearanceViewModel> vm, const ::Gradient::Point& point);
+
+        const ::Gradient::Point& Point() const noexcept { return _point; }
+
+        winrt::Windows::UI::Color Color() const noexcept;
+        void Color(const winrt::Windows::UI::Color& value);
+        double X() const noexcept { return _point.x; }
+        void X(double value) { _set(_point.x, value, L"X"); }
+        double Y() const noexcept { return _point.y; }
+        void Y(double value) { _set(_point.y, value, L"Y"); }
+        double Size() const noexcept { return _point.size; }
+        void Size(double value) { _set(_point.size, value, L"Size"); }
+
+        til::property_changed_event PropertyChanged;
+
+    private:
+        void _set(double& member, double value, const wchar_t* name);
+        void _changed(const wchar_t* name);
+
+        winrt::weak_ref<AppearanceViewModel> _vm;
+        ::Gradient::Point _point;
     };
 
     struct FontKeyValuePair : FontKeyValuePairT<FontKeyValuePair>
@@ -107,6 +134,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         winrt::hstring FontRangesText() const;
         void FontRangesText(const winrt::hstring& text);
         winrt::hstring FontRangesError() const;
+
+        // background gradient
+        Windows::Foundation::Collections::IObservableVector<Editor::GradientColor> GradientColors();
+        bool HasGradientColors() const;
+        bool CanAddGradientColor() const;
+        void AddGradientColor();
+        void DeleteGradientColor(const Editor::GradientColor& color);
+        void UseGradient(std::wstring_view name);
+        void SaveGradientColors();
 
         const FontFaceDependentsData& FontFaceDependents();
         winrt::hstring MissingFontFaces();
@@ -195,6 +231,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     PROJECTED(_appearance, BackgroundImageOpacity)                         \
     PROJECTED(_appearance, BackgroundImageStretchMode)                     \
     PROJECTED(_appearance, BackgroundImageAlignment)                       \
+    PROJECTED(_appearance, BackgroundGradient)                             \
+    PROJECTED(_appearance, BackgroundGradientMotion)                       \
     PROJECTED(_appearance, IntenseTextStyle)                               \
     PROJECTED(_appearance, AdjustIndistinguishableColors)                  \
     PROJECTED(_appearance, Foreground)                                     \
@@ -226,6 +264,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         double _parseCellSizeValue(const hstring& val) const;
         Editor::ColorSchemeViewModel _schemeWithName(const winrt::hstring& schemeName) const;
 
+        void _loadGradientColors();
+        std::vector<winrt::hstring> _gradientLines() const;
+
+        Windows::Foundation::Collections::IObservableVector<Editor::GradientColor> _gradientColors{ nullptr };
         Model::AppearanceConfig _appearance;
         winrt::hstring _lastBgImagePath;
         winrt::hstring _lastLightSchemeName;
@@ -256,6 +298,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void FontFaceBox_TextChanged(const winrt::Windows::UI::Xaml::Controls::AutoSuggestBox&, const winrt::Windows::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs&);
         void DeleteFontKeyValuePair_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         safe_void_coroutine BackgroundImage_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void AddGradientColor_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void DeleteGradientColor_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void GradientPreset_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void BIAlignment_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
 
         // manually bind FontWeight
@@ -314,6 +359,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         DEPENDENCY_PROPERTY(Editor::AppearanceViewModel, Appearance);
         WINRT_PROPERTY(Editor::ProfileViewModel, SourceProfile, nullptr);
         GETSET_BINDABLE_ENUM_SETTING(BackgroundImageStretchMode, Windows::UI::Xaml::Media::Stretch, Appearance().BackgroundImageStretchMode);
+        GETSET_BINDABLE_ENUM_SETTING(GradientMotion, Microsoft::Terminal::Control::GradientMotion, Appearance().BackgroundGradientMotion);
 
         GETSET_BINDABLE_ENUM_SETTING(IntenseTextStyle, Microsoft::Terminal::Settings::Model::IntenseStyle, Appearance().IntenseTextStyle);
 

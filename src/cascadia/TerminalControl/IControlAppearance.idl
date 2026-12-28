@@ -3,6 +3,14 @@
 
 namespace Microsoft.Terminal.Control
 {
+    enum GradientMotion
+    {
+        None,
+        Drift,
+        Breathe,
+        Orbit,
+    };
+
     interface IControlAppearance requires Microsoft.Terminal.Core.ICoreAppearance
     {
         String BackgroundImage { get; };
@@ -10,6 +18,9 @@ namespace Microsoft.Terminal.Control
         Windows.UI.Xaml.Media.Stretch BackgroundImageStretchMode { get; };
         Windows.UI.Xaml.HorizontalAlignment BackgroundImageHorizontalAlignment { get; };
         Windows.UI.Xaml.VerticalAlignment BackgroundImageVerticalAlignment { get; };
+        // See Gradient.h for what each of these says.
+        Windows.Foundation.Collections.IVector<String> BackgroundGradient { get; };
+        GradientMotion BackgroundGradientMotion { get; };
         // IntenseIsBold and IntenseIsBright are in Core Appearance
         Single Opacity { get; };
         Boolean UseAcrylic { get; };

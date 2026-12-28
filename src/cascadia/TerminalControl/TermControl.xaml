@@ -1295,6 +1295,10 @@
             <local:VisualBellLight x:Name="BellLight" />
         </Grid.Lights>
 
+        <!--  Its colors are visuals of the compositor. See TermControl.Gradient.cpp  -->
+        <Grid x:Name="BackgroundGradient"
+              AutomationProperties.AccessibilityView="Raw"
+              IsHitTestVisible="False" />
         <Image x:Name="BackgroundImage"
                AutomationProperties.AccessibilityView="Raw" />
         <Grid>

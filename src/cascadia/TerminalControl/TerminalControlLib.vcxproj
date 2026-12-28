@@ -118,6 +118,7 @@
     <ClCompile Include="TermControl.Starting.cpp" />
     <ClCompile Include="TermControl.ReadAloud.cpp" />
     <ClCompile Include="TermControl.Streamer.cpp" />
+    <ClCompile Include="TermControl.Gradient.cpp" />
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />

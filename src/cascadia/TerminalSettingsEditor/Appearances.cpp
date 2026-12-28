@@ -237,6 +237,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 _NotifyChanges(L"FontRangesText", L"FontRangesError");
             }
+            else if (viewModelProperty == L"BackgroundGradient")
+            {
+                _loadGradientColors();
+                _NotifyChanges(L"HasGradientColors", L"CanAddGradientColor");
+            }
             else if (viewModelProperty == L"Foreground")
             {
                 _NotifyChanges(L"ForegroundPreview", L"ForegroundAccessibleName");
@@ -790,6 +795,160 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return {};
     }
 
+    GradientColor::GradientColor(winrt::weak_ref<AppearanceViewModel> vm, const ::Gradient::Point& point) :
+        _vm{ std::move(vm) },
+        _point{ point }
+    {
+    }
+
+    winrt::Windows::UI::Color GradientColor::Color() const noexcept
+    {
+        return { _point.a, _point.r, _point.g, _point.b };
+    }
+
+    void GradientColor::Color(const winrt::Windows::UI::Color& value)
+    {
+        if (value != Color())
+        {
+            _point.a = value.A;
+            _point.r = value.R;
+            _point.g = value.G;
+            _point.b = value.B;
+            _changed(L"Color");
+        }
+    }
+
+    void GradientColor::_set(double& member, const double value, const wchar_t* const name)
+    {
+        // A slider that is being torn down reports NaN.
+        if (member != value && !std::isnan(value))
+        {
+            member = value;
+            _changed(name);
+        }
+    }
+
+    void GradientColor::_changed(const wchar_t* const name)
+    {
+        PropertyChanged.raise(*this, PropertyChangedEventArgs{ name });
+        if (const auto vm = _vm.get())
+        {
+            vm->SaveGradientColors();
+        }
+    }
+
+    std::vector<winrt::hstring> AppearanceViewModel::_gradientLines() const
+    {
+        std::vector<winrt::hstring> lines;
+        for (const auto& color : _gradientColors)
+        {
+            lines.emplace_back(::Gradient::Format(winrt::get_self<GradientColor>(color)->Point()));
+        }
+        return lines;
+    }
+
+    // Method Description:
+    // - Makes the list say what the setting says. A change that came from the
+    //   list itself is there already, and must not take the slider away from
+    //   whoever is dragging it.
+    void AppearanceViewModel::_loadGradientColors()
+    {
+        if (!_gradientColors)
+        {
+            _gradientColors = winrt::single_threaded_observable_vector<Editor::GradientColor>();
+        }
+
+        std::vector<Editor::GradientColor> colors;
+        std::vector<winrt::hstring> lines;
+        if (const auto setting = BackgroundGradient())
+        {
+            for (const auto& line : setting)
+            {
+                if (const auto point = ::Gradient::Parse(line); point && colors.size() < ::Gradient::MaxPoints)
+                {
+                    lines.emplace_back(::Gradient::Format(*point));
+                    colors.emplace_back(winrt::make<GradientColor>(get_weak(), *point));
+                }
+            }
+        }
+        if (lines != _gradientLines())
+        {
+            _gradientColors.ReplaceAll(colors);
+        }
+    }
+
+    void AppearanceViewModel::SaveGradientColors()
+    {
+        BackgroundGradient(winrt::single_threaded_vector(_gradientLines()));
+    }
+
+    IObservableVector<Editor::GradientColor> AppearanceViewModel::GradientColors()
+    {
+        if (!_gradientColors)
+        {
+            _loadGradientColors();
+        }
+        return _gradientColors;
+    }
+
+    bool AppearanceViewModel::HasGradientColors() const
+    {
+        const auto colors = BackgroundGradient();
+        return colors && colors.Size() != 0;
+    }
+
+    bool AppearanceViewModel::CanAddGradientColor() const
+    {
+        const auto colors = BackgroundGradient();
+        return !colors || colors.Size() < ::Gradient::MaxPoints;
+    }
+
+    void AppearanceViewModel::AddGradientColor()
+    {
+        // Somewhere else each time, or the new one would hide behind the last.
+        static constexpr std::array<::Gradient::Point, 4> next{
+            ::Gradient::Point{ 0x7a, 0x3c, 0xff, 0x66, 20, 25, 60 },
+            ::Gradient::Point{ 0x00, 0xc2, 0xa8, 0x66, 80, 70, 60 },
+            ::Gradient::Point{ 0xff, 0x5c, 0x8a, 0x66, 75, 20, 50 },
+            ::Gradient::Point{ 0xff, 0xb0, 0x3b, 0x66, 25, 80, 50 },
+        };
+        const auto colors = GradientColors();
+        colors.Append(winrt::make<GradientColor>(get_weak(), til::at(next, colors.Size() % next.size())));
+        SaveGradientColors();
+    }
+
+    void AppearanceViewModel::DeleteGradientColor(const Editor::GradientColor& color)
+    {
+        uint32_t index;
+        if (GradientColors().IndexOf(color, index))
+        {
+            GradientColors().RemoveAt(index);
+            SaveGradientColors();
+        }
+    }
+
+    void AppearanceViewModel::UseGradient(const std::wstring_view name)
+    {
+        std::vector<winrt::hstring> lines;
+        if (name == L"aurora")
+        {
+            lines = { L"#00d9a366 15% 0% 60%", L"#3c7bff66 65% 5% 55%", L"#9b4dff55 100% 45% 50%" };
+        }
+        else if (name == L"sunset")
+        {
+            lines = { L"#ff7a3c66 10% 100% 65%", L"#ff3c7a66 55% 95% 60%", L"#7a3cff55 100% 60% 60%" };
+        }
+        else if (name == L"ocean")
+        {
+            lines = { L"#0091ff55 0% 30% 65%", L"#00c2c755 90% 90% 65%", L"#0047b355 70% 0% 55%" };
+        }
+        else if (name == L"candy")
+        {
+            lines = { L"#ff5cc855 0% 0% 60%", L"#5cc8ff55 100% 0% 60%", L"#ffd45c44 50% 110% 55%" };
+        }
+        BackgroundGradient(winrt::single_threaded_vector(std::move(lines)));
+    }
+
     const AppearanceViewModel::FontFaceDependentsData& AppearanceViewModel::FontFaceDependents()
     {
         if (!_fontFaceDependents)
@@ -1169,7 +1328,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // forces you to revisit those places before bumping it.
 #define APPEARANCE_COUNT(target, name) +1
 #define APPEARANCE_COUNT_CUSTOM(name) +1
-    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 31,
+    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 33,
                   "The set of inheritable appearance settings changed. Update this count, then make "
                   "sure the new/removed setting is also reflected in Appearances.idl and in the XAML "
                   "reset buttons.");
@@ -1330,6 +1489,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         INITIALIZE_BINDABLE_ENUM_SETTING_REVERSE_ORDER(BackgroundImageStretchMode, BackgroundImageStretchMode, winrt::Windows::UI::Xaml::Media::Stretch, L"Profile_BackgroundImageStretchMode", L"Content");
 
         // manually add Custom FontWeight option. Don't add it to the Map
+        INITIALIZE_BINDABLE_ENUM_SETTING(GradientMotion, GradientMotion, winrt::Microsoft::Terminal::Control::GradientMotion, L"Profile_BackgroundGradientMotion", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(FontWeight, FontWeight, uint16_t, L"Profile_FontWeight", L"Content");
         _CustomFontWeight = winrt::make<EnumEntry>(RS_(L"Profile_FontWeightCustom/Content"), winrt::box_value<uint16_t>(0u));
         _FontWeightList.Append(_CustomFontWeight);
@@ -1686,6 +1846,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 {
                     PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentBackgroundImageStretchMode" });
                 }
+                else if (settingName == L"BackgroundGradientMotion")
+                {
+                    PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentGradientMotion" });
+                }
                 else if (settingName == L"BackgroundImageAlignment")
                 {
                     _UpdateBIAlignmentControl(static_cast<int32_t>(appearanceImpl->BackgroundImageAlignment()));
@@ -1769,6 +1933,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentLightColorScheme" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"UseSeparateLightColorScheme" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentBackgroundImageStretchMode" });
+            PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentGradientMotion" });
             _UpdateBIAlignmentControl(static_cast<int32_t>(appearance.BackgroundImageAlignment()));
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"CurrentFontWeight" });
             PropertyChanged.raise(*this, PropertyChangedEventArgs{ L"IsCustomFontWeight" });
@@ -1831,6 +1996,23 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto tag = element.Tag();
         const auto kv = tag.as<Editor::FontKeyValuePair>();
         winrt::get_self<AppearanceViewModel>(Appearance())->DeleteFontKeyValuePair(kv);
+    }
+
+    void Appearances::AddGradientColor_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)
+    {
+        winrt::get_self<AppearanceViewModel>(Appearance())->AddGradientColor();
+    }
+
+    void Appearances::DeleteGradientColor_Click(const IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        const auto color = sender.as<FrameworkElement>().Tag().as<Editor::GradientColor>();
+        winrt::get_self<AppearanceViewModel>(Appearance())->DeleteGradientColor(color);
+    }
+
+    void Appearances::GradientPreset_Click(const IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        const auto name = winrt::unbox_value<winrt::hstring>(sender.as<FrameworkElement>().Tag());
+        winrt::get_self<AppearanceViewModel>(Appearance())->UseGradient(name);
     }
 
     bool Appearances::IsVintageCursor() const

@@ -360,6 +360,8 @@ namespace winrt::Microsoft::Terminal::Settings
 
         _BackgroundImageOpacity = appearance.BackgroundImageOpacity();
         _BackgroundImageStretchMode = appearance.BackgroundImageStretchMode();
+        _BackgroundGradient = appearance.BackgroundGradient();
+        _BackgroundGradientMotion = appearance.BackgroundGradientMotion();
         std::tie(_BackgroundImageHorizontalAlignment, _BackgroundImageVerticalAlignment) = ConvertConvergedAlignment(appearance.BackgroundImageAlignment());
 
         _RetroTerminalEffect = appearance.RetroTerminalEffect();
