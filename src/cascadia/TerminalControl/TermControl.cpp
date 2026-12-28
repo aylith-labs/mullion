@@ -383,6 +383,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.HoveredHyperlinkChanged = _core->HoveredHyperlinkChanged(winrt::auto_revoke, { get_weak(), &TermControl::_hoveredHyperlinkChanged });
         _revokers.OutputIdle = _core->OutputIdle(winrt::auto_revoke, { get_weak(), &TermControl::_coreOutputIdle });
         _revokers.UpdateSelectionMarkers = _core->UpdateSelectionMarkers(winrt::auto_revoke, { get_weak(), &TermControl::_updateSelectionMarkers });
+        _revokers.ViSearchRequested = _core->ViSearchRequested(winrt::auto_revoke, { get_weak(), &TermControl::_viSearchRequested });
         _revokers.coreOpenHyperlink = _core->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityOpenHyperlink = _interactivity->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityScrollPositionChanged = _interactivity->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
@@ -846,7 +847,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_searchBox && _searchBox->IsOpen())
         {
-            _handleSearchResults(_core->Search(SearchRequest{
+            const SearchRequest request{
                 .Text = text,
                 .GoForward = goForward,
                 .CaseSensitive = caseSensitive,
@@ -854,7 +855,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 .ExecuteSearch = true,
                 .ScrollIntoView = true,
                 .ScrollOffset = _searchScrollOffset,
-            }));
+            };
+            if (_core->InViMode() && _finishViSearch(request))
+            {
+                return;
+            }
+            _handleSearchResults(_core->Search(request));
         }
     }
 
@@ -1942,6 +1948,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // nor by triggering an action bound to it. GH#20244
         GetTSFHandle().FlushPendingComposition();
 
+        // Many layouts have characters such as [ and { on AltGr.
+        if (modifiers.IsAltGrPressed() && keyDown && _core->TryViModeKey(vkey, scanCode, modifiers))
+        {
+            _ClearKeyboardState(vkey, scanCode);
+            return true;
+        }
+
         // GH#2235: Terminal::Settings hasn't been modified to differentiate
         // between AltGr and Ctrl+Alt yet.
         // -> Don't check for key bindings if this is an AltGr key combination.
@@ -1990,6 +2003,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Mark mode has a specific set of pre-defined key bindings.
         // If we're in mark mode, we should be prioritizing those over
         // the custom defined key bindings.
+        if (_core->TryViModeKey(vkey, scanCode, modifiers))
+        {
+            // A dead key such as ^ would otherwise end up in the next thing that is typed.
+            _ClearKeyboardState(vkey, scanCode);
+            return true;
+        }
         if (_core->TryMarkModeKeybinding(vkey, modifiers))
         {
             return true;
@@ -2636,7 +2655,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // If we have a selection with markers (exposed via selection mode),
         //   update the position of the markers
-        if (_core->HasSelection() && _core->SelectionMode() >= SelectionInteractionMode::Keyboard)
+        // The cursor of vi mode goes with it, or away if the output took the selection.
+        if ((_core->HasSelection() && _core->SelectionMode() >= SelectionInteractionMode::Keyboard) || ViModeBadge().Visibility() == Visibility::Visible)
         {
             _updateSelectionMarkers(nullptr, winrt::make<UpdateSelectionMarkersEventArgs>(false));
         }
@@ -6959,7 +6979,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         co_await resume_foreground(Dispatcher());
         if (const auto strong = weakThis.get())
         {
-            if (_core->HasSelection() && !args.ClearMarkers())
+            if (_updateViMode())
+            {
+                SelectionStartMarker().Visibility(Visibility::Collapsed);
+                SelectionEndMarker().Visibility(Visibility::Collapsed);
+            }
+            else if (_core->HasSelection() && !args.ClearMarkers())
             {
                 // retrieve all of the necessary selection marker data
                 // from the TerminalCore layer under one lock to improve performance
@@ -7072,6 +7097,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         };
         scaleMarker(SelectionStartMarker());
         scaleMarker(SelectionEndMarker());
+        _updateViMode();
 
         if (Feature_QuickFix::IsEnabled())
         {

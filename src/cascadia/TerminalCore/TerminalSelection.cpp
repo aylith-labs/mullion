@@ -398,6 +398,10 @@ void Terminal::ToggleMarkMode()
         }
         _ScrollToPoint(_selection->start);
         _selectionMode = SelectionInteractionMode::Mark;
+        if (_viModeEnabled)
+        {
+            _StartViMode();
+        }
     }
 }
 
@@ -915,6 +919,12 @@ void Terminal::ClearSelection()
 {
     _assertLocked();
     _selection.write()->active = false;
+    if (_vi)
+    {
+        // The next selection made with the keyboard shouldn't start as a block.
+        _selection.write()->blockSelection = false;
+        _vi.reset();
+    }
     _selectionMode = SelectionInteractionMode::None;
     _selectionEndpoint = static_cast<SelectionEndpoint>(0);
     _anchorInactiveSelectionEndpoint = false;

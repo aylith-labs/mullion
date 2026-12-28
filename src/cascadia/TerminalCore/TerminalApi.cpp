@@ -397,6 +397,11 @@ void Terminal::ShowNotification(const std::wstring_view title, const std::wstrin
 void Terminal::NotifyBufferRotation(const int delta)
 {
     // Update our selection, so it doesn't move as the buffer is cycled
+    if (_vi)
+    {
+        _vi->Cursor.Y = std::max(_vi->Cursor.Y - delta, 0);
+        _vi->Anchor.Y = std::max(_vi->Anchor.Y - delta, 0);
+    }
     if (_selection->active)
     {
         auto selection{ _selection.write() };

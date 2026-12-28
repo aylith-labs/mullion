@@ -3439,6 +3439,19 @@
           ],
           "type": "string"
         },
+        "viMode": {
+          "default": false,
+          "description": "When set to true, mark mode has the keys of vi: h, j, k and l move a cursor through the text of the pane, v selects, y copies and / searches.",
+          "type": "boolean"
+        },
+        "viModeKeys": {
+          "description": "Your own keys for mark mode when \"viMode\" is on. Each one is the keys, a space and the action, such as \"H lineStart\", \"gh lineStart\" or \"<ctrl+e> down\". The action \"none\" takes a key away.",
+          "items": {
+            "pattern": "^\\S+ (left|down|up|right|nextWord|previousWord|wordEnd|nextBigWord|previousBigWord|bigWordEnd|lineStart|textStart|lineEnd|top|bottom|screenTop|screenMiddle|screenBottom|halfPageUp|halfPageDown|pageUp|pageDown|previousParagraph|nextParagraph|findForward|findBackward|tillForward|tillBackward|repeatFind|repeatFindBackward|previousPrompt|nextPrompt|previousLink|nextLink|scrollToTop|scrollToMiddle|scrollToBottom|select|selectLines|selectBlock|otherEnd|selectAll|copy|copyLine|openLink|search|searchBackward|nextMatch|previousMatch|exit|none)$",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "wordDelimiters": {
           "default": " ./\\()\"'-:,.;<>~!@#$%^&*|+=[]{}~?│",
           "description": "Determines the delimiters used in a double click selection.",

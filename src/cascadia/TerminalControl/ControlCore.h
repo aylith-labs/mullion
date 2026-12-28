@@ -140,6 +140,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool TryMarkModeKeybinding(const WORD vkey,
                                    const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
 
+        bool InViMode() const;
+        std::optional<::Microsoft::Terminal::Core::Terminal::ViInfo> ViInfo() const;
+        bool TryViModeKey(const WORD vkey, const WORD scanCode, const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
+        bool ViSearch(const SearchRequest& request);
+
         void GotFocus();
         void LostFocus();
 
@@ -315,6 +320,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<IInspectable, Control::ShowWindowArgs> ShowWindowChanged;
         til::typed_event<IInspectable, Control::UpdateSelectionMarkersEventArgs> UpdateSelectionMarkers;
         til::typed_event<IInspectable, Control::OpenHyperlinkEventArgs> OpenHyperlink;
+        // Raised by the vi keys that search, with true for the one that goes forward.
+        til::event<winrt::delegate<bool>> ViSearchRequested;
         til::typed_event<IInspectable, Control::CompletionsChangedEventArgs> CompletionsChanged;
         til::typed_event<IInspectable, Control::SearchMissingCommandEventArgs> SearchMissingCommand;
         til::typed_event<IInspectable, Control::ShowNotificationEventArgs> ShowNotification;
@@ -343,6 +350,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Read on the thread of the connection.
         std::atomic<bool> _watchesText{ false };
         void _updateWatchedTextUnderLock();
+
+        struct ViSearchText
+        {
+            std::wstring Text;
+            bool GoForward{ true };
+            bool CaseSensitive{ false };
+            bool RegularExpression{ false };
+        };
+        ViSearchText _viSearch;
+        void _updateViModeUnderLock();
+        bool _viFindNext(const bool otherWay, const int32_t count);
 
         void _setupDispatcherAndCallbacks();
         void _closeConnection();

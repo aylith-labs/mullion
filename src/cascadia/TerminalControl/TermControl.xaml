@@ -1939,6 +1939,11 @@
                         <Path Name="SelectionEndMarker"
                               Data="M 0 0 L 0 4.1992188 L 0 7 L 0 14 L 1 14 L 1 5.5996094 L 5 0 L 0 0 z "
                               Visibility="Collapsed" />
+                        <!--  The cursor of mark mode with vi keys  -->
+                        <Rectangle x:Name="ViModeCursor"
+                                   IsHitTestVisible="False"
+                                   StrokeThickness="1"
+                                   Visibility="Collapsed" />
                     </Canvas>
                 </SwapChainPanel>
 
@@ -1953,6 +1958,32 @@
                                         Closed="_CloseSearchBoxControl"
                                         Search="_Search"
                                         SearchChanged="_SearchChanged" />
+
+                <!--  Mark mode with vi keys: what is being selected, and the keys of a shortcut so far  -->
+                <Border x:Name="ViModeBadge"
+                        Margin="0,0,12,6"
+                        Padding="8,2,8,3"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8">
+                        <TextBlock x:Name="ViModeBadgeText"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" />
+                        <TextBlock x:Name="ViModeBadgeKeys"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                   Opacity="0.75"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
             </Grid>
 
             <ScrollBar x:Name="ScrollBar"

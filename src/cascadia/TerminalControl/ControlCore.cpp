@@ -1050,6 +1050,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // Update the terminal core with its new Core settings
             _terminal->UpdateSettings(_settings);
             _updateWatchedTextUnderLock();
+            _updateViModeUnderLock();
 
             if (_initializedTerminal.load(std::memory_order_relaxed))
             {
@@ -2081,7 +2082,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto lock = _terminal->LockForWriting();
 
         // GH #19358: select the focused search result before clearing search
-        if (const auto focusedSearchResult = _terminal->GetSearchHighlightFocused())
+        if (_terminal->InViMode())
+        {
+            // Typing in the search box may have scrolled away from the cursor.
+            _terminal->ViGoTo(_terminal->ViCursor());
+            _updateSelectionUI();
+        }
+        else if (const auto focusedSearchResult = _terminal->GetSearchHighlightFocused())
         {
             // search results are buffer-relative, whereas the selection functions expect viewport-relative coordinates
             const auto scrollOffset{ _terminal->GetScrollOffset() };

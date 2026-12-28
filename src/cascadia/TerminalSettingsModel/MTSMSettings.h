@@ -60,6 +60,8 @@ Author(s):
     X(hstring, WordDelimiters, "wordDelimiters", DEFAULT_WORD_DELIMITERS)                                                                                                                             \
     X(bool, CopyOnSelect, "copyOnSelect", false)                                                                                                                                                      \
     X(bool, FocusFollowMouse, "focusFollowMouse", false)                                                                                                                                              \
+    X(bool, ViMode, "viMode", false)                                                                                                                                                                  \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ViModeKeys, "viModeKeys", nullptr)                                                                                            \
     X(bool, ScrollToZoom, "experimental.scrollToZoom", false)                                                                                                                                         \
     X(bool, ImageClickToEnlarge, "image.clickToEnlarge", true)                                                                                                                                        \
     X(bool, ImageContextMenu, "image.contextMenu", true)                                                                                                                                              \

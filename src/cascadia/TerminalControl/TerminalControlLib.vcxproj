@@ -74,6 +74,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ControlCore.cpp" />
+    <ClCompile Include="ControlCore.ViMode.cpp" />
     <ClCompile Include="ControlInteractivity.cpp" />
     <ClCompile Include="ScrollBarVisualStateManager.cpp">
       <DependentUpon>ScrollBarVisualStateManager.idl</DependentUpon>
@@ -107,6 +108,7 @@
     </ClCompile>
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="TermControl.Images.cpp" />
+    <ClCompile Include="TermControl.ViMode.cpp" />
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />

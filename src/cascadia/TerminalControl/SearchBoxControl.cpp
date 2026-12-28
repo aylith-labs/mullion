@@ -223,6 +223,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return GoForwardButton().IsChecked().GetBoolean();
     }
 
+    // Unlike a click on one of the buttons, this doesn't search yet.
+    void SearchBoxControl::SetDirection(const bool goForward)
+    {
+        GoForwardButton().IsChecked(goForward);
+        GoBackwardButton().IsChecked(!goForward);
+    }
+
     // Method Description:
     // - Check if the current search is case-sensitive
     // Arguments:

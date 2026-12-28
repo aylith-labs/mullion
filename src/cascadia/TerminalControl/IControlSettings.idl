@@ -159,6 +159,9 @@ namespace Microsoft.Terminal.Control
         Boolean CopyOnSelect { get; };
         Microsoft.Terminal.Control.CopyFormat CopyFormatting { get; };
         Boolean FocusFollowMouse { get; };
+        // Whether mark mode has vi keys, and what the user changed about them.
+        Boolean ViMode { get; };
+        Windows.Foundation.Collections.IVector<String> ViModeKeys { get; };
         // Regular expressions for text to raise TextMatched for.
         Windows.Foundation.Collections.IVector<String> WatchFor { get; };
         Boolean ScrollToZoom { get; };

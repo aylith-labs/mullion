@@ -8,6 +8,7 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:local="using:Microsoft.Terminal.Settings.Editor"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:mtu="using:Microsoft.Terminal.UI"
       xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
       mc:Ignorable="d">
 
@@ -112,6 +113,40 @@
                      Style="{StaticResource TextBoxSettingStyle}"
                      Text="{x:Bind ViewModel.WordDelimiters, Mode=TwoWay}" />
         </local:SettingsCard>
+
+        <!--  Mark mode with vi keys  -->
+        <local:SettingsExpander x:Name="ViMode"
+                                x:Uid="Globals_ViMode"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE92E;" />
+            </local:SettingsExpander.HeaderIcon>
+            <ToggleSwitch x:Uid="Globals_ViModeSwitch"
+                          IsOn="{x:Bind ViewModel.ViMode, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="ViModeKeys"
+                                    x:Uid="Globals_ViModeKeys">
+                    <StackPanel>
+                        <TextBox x:Uid="Globals_ViModeKeysBox"
+                                 Width="300"
+                                 MinHeight="88"
+                                 MaxHeight="200"
+                                 AcceptsReturn="True"
+                                 FontFamily="Cascadia Mono, Consolas"
+                                 IsSpellCheckEnabled="False"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 Text="{x:Bind ViewModel.ViModeKeysText, Mode=TwoWay}" />
+                        <TextBlock MaxWidth="300"
+                                   Margin="0,4,0,0"
+                                   Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                   Text="{x:Bind ViewModel.ViModeKeysError, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(ViewModel.ViModeKeysError), Mode=OneWay}" />
+                    </StackPanel>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
 
         <!--  Enable Color Selection  -->
         <local:SettingsCard x:Name="EnableColorSelection"

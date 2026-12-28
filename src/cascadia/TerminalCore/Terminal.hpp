@@ -15,6 +15,7 @@
 #include "../../types/inc/GlyphWidth.hpp"
 #include "../../cascadia/terminalcore/ITerminalInput.hpp"
 #include "TextWatch.hpp"
+#include "../inc/ViMode.h"
 
 #include <til/generational.h>
 #include <til/ticket_lock.h>
@@ -358,6 +359,35 @@ public:
     TextCopyData RetrieveSelectedTextFromBuffer(const bool singleLine, const bool withControlSequences = false, const bool html = false, const bool rtf = false) const;
 #pragma endregion
 
+#pragma region ViMode
+    // These methods are defined in TerminalViMode.cpp
+    enum class ViSelecting
+    {
+        Nothing,
+        Characters,
+        Lines,
+        Block
+    };
+
+    struct ViInfo
+    {
+        til::point Position; // in the viewport
+        til::CoordType Cells = 1;
+        bool Visible = false;
+        ViSelecting Selecting = ViSelecting::Nothing;
+        std::wstring Pending;
+    };
+
+    void SetViMode(const bool enabled, const ViMode::Keys& keys);
+    bool InViMode() const noexcept;
+    ViMode::Command ViPress(const std::wstring_view key);
+    bool ViUsesKey(const std::wstring_view key) const;
+    bool ViWaitsForCharacter() const noexcept;
+    til::point ViCursor() const noexcept;
+    void ViGoTo(const til::point position);
+    std::optional<ViInfo> GetViInfo() const;
+#pragma endregion
+
 #ifndef NDEBUG
     bool _suppressLockChecks = false;
 #endif
@@ -462,6 +492,23 @@ private:
     SelectionEndpoint _selectionEndpoint = SelectionEndpoint::None;
     bool _anchorInactiveSelectionEndpoint = false;
 #pragma endregion
+
+    // Mark mode with vi keys. The selection follows from this, not the other way round.
+    struct ViState
+    {
+        ViMode::Point Cursor;
+        ViMode::Point Anchor; // where selecting began
+        ViSelecting Selecting = ViSelecting::Nothing;
+        int Column = 0; // the one that going up and down keeps to
+    };
+    std::optional<ViState> _vi;
+    ViMode::Keys _viKeys;
+    ViMode::Command _viLastFind;
+    bool _viModeEnabled = false;
+    void _StartViMode();
+    void _UpdateViSelection();
+    void _ScrollViTo(const til::CoordType row);
+    ViMode::Point _ViLast(const til::point end) const;
 
     std::unique_ptr<TextBuffer> _mainBuffer;
     std::unique_ptr<TextBuffer> _altBuffer;

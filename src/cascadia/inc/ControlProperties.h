@@ -42,6 +42,8 @@
     X(winrt::hstring, WordDelimiters, DEFAULT_WORD_DELIMITERS)                                                    \
     X(bool, CopyOnSelect, false)                                                                                  \
     X(bool, FocusFollowMouse, false)                                                                              \
+    X(bool, ViMode, false)                                                                                        \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ViModeKeys, nullptr)                      \
     X(bool, ScrollToZoom, true)                                                                                   \
     X(bool, ImageClickToEnlarge, true)                                                                            \
     X(bool, ImageContextMenu, true)                                                                               \

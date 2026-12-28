@@ -5,6 +5,9 @@
 #include "InteractionViewModel.h"
 #include "InteractionViewModel.g.cpp"
 #include "EnumEntry.h"
+#include "../inc/ViMode.h"
+
+#include <LibraryResources.h>
 
 using namespace winrt::Windows::UI::Xaml::Navigation;
 using namespace winrt::Windows::Foundation;
@@ -39,6 +42,64 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     void InteractionViewModel::ConfirmOnCloseChanged(const winrt::Windows::Foundation::IInspectable& /* sender */, const winrt::Windows::UI::Xaml::Controls::SelectionChangedEventArgs& /* args */)
     {
         _NotifyChanges(L"ConfirmOnCloseThresholdEnabled");
+    }
+
+    winrt::hstring InteractionViewModel::ViModeKeysText() const
+    {
+        std::wstring text;
+        if (const auto keys = _WindowSettings.ViModeKeys())
+        {
+            for (const auto& line : keys)
+            {
+                if (!text.empty())
+                {
+                    text.push_back(L'\r');
+                }
+                text.append(line);
+            }
+        }
+        return winrt::hstring{ text };
+    }
+
+    void InteractionViewModel::ViModeKeysText(const winrt::hstring& text)
+    {
+        if (text == ViModeKeysText())
+        {
+            return;
+        }
+
+        std::vector<winrt::hstring> keys;
+        for (const auto line : til::split_iterator{ std::wstring_view{ text }, L'\r' })
+        {
+            if (const auto shortcut = til::trim(til::trim(line, L'\n'), L' '); !shortcut.empty())
+            {
+                keys.emplace_back(shortcut);
+            }
+        }
+        if (keys.empty())
+        {
+            _WindowSettings.ClearViModeKeys();
+        }
+        else
+        {
+            _WindowSettings.ViModeKeys(winrt::single_threaded_vector(std::move(keys)));
+        }
+        _NotifyChanges(L"ViModeKeysText", L"ViModeKeysError");
+    }
+
+    winrt::hstring InteractionViewModel::ViModeKeysError() const
+    {
+        if (const auto keys = _WindowSettings.ViModeKeys())
+        {
+            for (const auto& line : keys)
+            {
+                if (!::ViMode::ParseBinding(line))
+                {
+                    return winrt::hstring{ RS_fmt(L"Globals_ViModeKeysInvalid", line) };
+                }
+            }
+        }
+        return {};
     }
 
 }

@@ -1533,6 +1533,42 @@
     <value>When off, the window stays open and a new tab takes the place of the last one.</value>
     <comment>A description for what the "close the window after closing the last tab" setting does. Presented near "Globals_CloseWindowOnLastTab.Header".</comment>
   </data>
+  <data name="Globals_ViMode.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Vi keys in mark mode</value>
+    <comment>{Locked="Vi"} Name for a group of settings about moving through the text of a pane with the keys of the vi editor.</comment>
+  </data>
+  <data name="Globals_ViMode.Header" xml:space="preserve">
+    <value>Vi keys in mark mode</value>
+    <comment>{Locked="Vi"} Header for a group of settings about moving through the text of a pane with the keys of the vi editor.</comment>
+  </data>
+  <data name="Globals_ViMode.Description" xml:space="preserve">
+    <value>Move through a pane's text, search it and copy from it the way vi does.</value>
+    <comment>{Locked="vi"} A description for what the "vi keys in mark mode" setting does.</comment>
+  </data>
+  <data name="Globals_ViModeSwitch.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Vi keys in mark mode</value>
+    <comment>{Locked="Vi"} Name for the switch that turns the keys of the vi editor on.</comment>
+  </data>
+  <data name="Globals_ViModeKeys.Header" xml:space="preserve">
+    <value>Your own keys</value>
+    <comment>Header for a text box with one keyboard shortcut per line.</comment>
+  </data>
+  <data name="Globals_ViModeKeys.Description" xml:space="preserve">
+    <value>One per line: the keys, a space, and the action. The documentation lists the actions.</value>
+    <comment>A description for a text box with one keyboard shortcut per line.</comment>
+  </data>
+  <data name="Globals_ViModeKeysBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Your own keys</value>
+    <comment>Name for a text box with one keyboard shortcut per line.</comment>
+  </data>
+  <data name="Globals_ViModeKeysBox.PlaceholderText" xml:space="preserve">
+    <value>H lineStart</value>
+    <comment>{Locked} An example of a keyboard shortcut, shown in an empty text box.</comment>
+  </data>
+  <data name="Globals_ViModeKeysInvalid" xml:space="preserve">
+    <value>Not a key and an action: {0}</value>
+    <comment>{0} is what the user typed.</comment>
+  </data>
   <data name="Globals_KeySequenceTimeout.Header" xml:space="preserve">
     <value>Time to finish a shortcut of several keys</value>
     <comment>Header for a control to choose how long the Terminal waits for the next key of a shortcut that is made of several keys pressed one after another.</comment>
@@ -4931,6 +4967,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicWindowBehaviour.Description" xml:space="preserve">
     <value>Whether the app animates, and whether settings open as a tab, a dialog, or a window of their own.</value>
     <comment>Additional text presented near "Documentation_TopicWindowBehaviour.Header".</comment>
+  </data>
+  <data name="Documentation_TopicViKeys.Header" xml:space="preserve">
+    <value>Vi keys</value>
+    <comment>{Locked="Vi"} Header for a documentation topic about using a pane with the keys of the vi editor.</comment>
+  </data>
+  <data name="Documentation_TopicViKeys.Description" xml:space="preserve">
+    <value>Moving through a pane's text, selecting, copying and searching with the keys of vi, and choosing your own.</value>
+    <comment>Additional text presented near "Documentation_TopicViKeys.Header". {Locked="vi"}</comment>
   </data>
   <data name="Documentation_TopicLinks.Header" xml:space="preserve">
     <value>Links that open Mullion</value>

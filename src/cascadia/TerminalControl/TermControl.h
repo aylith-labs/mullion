@@ -615,6 +615,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _hoveredHyperlinkChanged(const IInspectable& sender, const IInspectable& args);
         safe_void_coroutine _updateSelectionMarkers(IInspectable sender, Control::UpdateSelectionMarkersEventArgs args);
 
+        bool _updateViMode();
+        void _viSearchRequested(const bool goForward);
+        bool _finishViSearch(const SearchRequest& request);
+
         void _coreFontSizeChanged(const IInspectable& s, const Control::FontSizeChangedArgs& args);
         void _coreTransparencyChanged(IInspectable sender, Control::TransparencyChangedEventArgs args);
         void _coreRaisedNotice(const IInspectable& s, const Control::NoticeEventArgs& args);
@@ -681,6 +685,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker HoveredHyperlinkChanged;
             til::event_revoker OutputIdle;
             til::event_revoker UpdateSelectionMarkers;
+            til::event_revoker ViSearchRequested;
             til::event_revoker coreOpenHyperlink;
             til::event_revoker TitleChanged;
             til::event_revoker WriteToClipboard;
