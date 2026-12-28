@@ -180,5 +180,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             integrations.Insert(service, entry);
         }
         entry.Rows(apply(CopyLinkFieldRows(entry.Rows())));
+
+        // Rows tried and taken out again should not leave an entry that says nothing.
+        const auto isEmpty = [](const auto& map) { return !map || map.Size() == 0; };
+        if (!entry.Enabled() && isEmpty(entry.Values()) && isEmpty(entry.Fields()) && isEmpty(entry.Tabs()) && isEmpty(entry.Rows()))
+        {
+            integrations.Remove(service);
+        }
     }
 }
