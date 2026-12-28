@@ -33,6 +33,11 @@
     <ClInclude Include="ControlCore.h" />
     <ClInclude Include="ControlInteractivity.h" />
     <ClInclude Include="LinkLabels.h" />
+    <ClInclude Include="LinkCard.h">
+      <DependentUpon>LinkCard.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="LinkCardIcons.h" />
+    <ClInclude Include="LinkCardLayout.h" />
     <ClInclude Include="RestoredLine.h" />
     <ClInclude Include="ImageEncoding.h" />
     <ClInclude Include="ScrollBarVisualStateManager.h">
@@ -87,6 +92,12 @@
       <DependentUpon>HyperlinkPreview.idl</DependentUpon>
     </ClCompile>
     <ClCompile Include="HyperlinkHtmlHost.cpp" />
+    <ClCompile Include="LinkCard.cpp">
+      <DependentUpon>LinkCard.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="LinkCard.Body.cpp" />
+    <ClCompile Include="LinkCard.Editor.cpp" />
+    <ClCompile Include="LinkCard.View.cpp" />
     <ClCompile Include="WebEmbedHost.cpp">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
     </ClCompile>
@@ -108,6 +119,8 @@
     </ClCompile>
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="TermControl.Images.cpp" />
+    <ClCompile Include="TermControl.LinkCard.cpp" />
+    <ClCompile Include="TermControl.HoverCell.cpp" />
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />
@@ -126,6 +139,9 @@
     <Midl Include="IKeyBindings.idl" />
     <Midl Include="IControlSettings.idl" />
     <Midl Include="IControlAppearance.idl" />
+    <Midl Include="LinkCard.idl">
+      <DependentUpon>LinkCard.xaml</DependentUpon>
+    </Midl>
     <Midl Include="SearchBoxControl.idl">
       <DependentUpon>SearchBoxControl.xaml</DependentUpon>
     </Midl>
@@ -137,6 +153,9 @@
   </ItemGroup>
   <!-- ========================= XAML Files ======================== -->
   <ItemGroup>
+    <Page Include="LinkCard.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="SearchBoxControl.xaml">
       <SubType>Designer</SubType>
     </Page>

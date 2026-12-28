@@ -178,66 +178,6 @@
   <data name="HowToOpenRun.Text" xml:space="preserve">
     <value>Ctrl+Click to follow link</value>
   </data>
-  <data name="HowToOpenRunSingleClick" xml:space="preserve">
-    <value>Click to follow link</value>
-    <comment>Replaces HowToOpenRun.Text when links are set to open on a single click.</comment>
-  </data>
-  <data name="HowToOpenRunFormat" xml:space="preserve">
-    <value>{0}{1} to follow link</value>
-    <comment>Replaces HowToOpenRun.Text when links open on a chord other than a plain click or Ctrl+click, which have their own strings. {0} is a modifier prefix such as "Alt+" and is not translated; {1} is one of HowToOpenGestureClick, HowToOpenGestureMiddleClick or HowToOpenGestureDoubleClick. {Locked="{0}","{1}"}</comment>
-  </data>
-  <data name="HowToOpenGestureClick" xml:space="preserve">
-    <value>Click</value>
-    <comment>The name of the left mouse click gesture, substituted into HowToOpenRunFormat.</comment>
-  </data>
-  <data name="HowToOpenGestureMiddleClick" xml:space="preserve">
-    <value>Middle click</value>
-    <comment>The name of the middle mouse button click gesture, substituted into HowToOpenRunFormat.</comment>
-  </data>
-  <data name="HowToOpenGestureDoubleClick" xml:space="preserve">
-    <value>Double click</value>
-    <comment>The name of the double click gesture, substituted into HowToOpenRunFormat.</comment>
-  </data>
-  <data name="HyperlinkOpenButton.Content" xml:space="preserve">
-    <value>Open</value>
-    <comment>Label of a button on the link tooltip that opens the hovered link.</comment>
-  </data>
-  <data name="HyperlinkCopyLinkButton.Content" xml:space="preserve">
-    <value>Copy link</value>
-    <comment>Label of a button on the link tooltip that copies the hovered link: a URL as its address, a file path as it is written in the terminal.</comment>
-  </data>
-  <data name="HyperlinkCopyPathButton.Content" xml:space="preserve">
-    <value>Copy path</value>
-    <comment>Label of a button on the link tooltip that copies the Windows path a file link resolves to.</comment>
-  </data>
-  <data name="HyperlinkMoreButton.ToolTipService.ToolTip" xml:space="preserve">
-    <value>More actions</value>
-    <comment>Tooltip for the button at the end of the link tooltip's button row that opens a menu of the actions whose buttons are turned off.</comment>
-  </data>
-  <data name="HyperlinkMoreButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>More actions</value>
-    <comment>Screen reader name for the button at the end of the link tooltip's button row that opens a menu of the actions whose buttons are turned off.</comment>
-  </data>
-  <data name="HyperlinkRevealButton.Content" xml:space="preserve">
-    <value>Show in Explorer</value>
-    <comment>Label of a button on the link tooltip that opens File Explorer with the linked file selected.</comment>
-  </data>
-  <data name="HyperlinkShowInPaneButton.Content" xml:space="preserve">
-    <value>Show in pane</value>
-    <comment>Label of a button on the link tooltip that opens the same preview in a larger pane beside the terminal.</comment>
-  </data>
-  <data name="HyperlinkEmbedButtonShow" xml:space="preserve">
-    <value>Show {0} page</value>
-    <comment>{Locked="{0}"} Label of a button on the link tooltip and the link preview pane that shows the integration's own web page for the link in place of the summary. {0} is the integration's name, e.g. "Stith".</comment>
-  </data>
-  <data name="HyperlinkEmbedButtonHide" xml:space="preserve">
-    <value>Hide {0} page</value>
-    <comment>{Locked="{0}"} Label of the same button while that page is showing; pressing it returns to the summary. {0} is the integration's name.</comment>
-  </data>
-  <data name="HyperlinkRuleMatchedPrefix" xml:space="preserve">
-    <value>Matched by</value>
-    <comment>Prefix on the link tooltip naming the rule that decided how the tooltip looks. Followed by the rule's name, e.g. "Matched by Jira: Issue links (URL)". Clicking it opens that rule's settings.</comment>
-  </data>
   <data name="HyperlinkRuleUnnamed" xml:space="preserve">
     <value>an unnamed rule</value>
     <comment>Stands in for a rule's name on the link tooltip when the rule has not been given one. Follows "Matched by".</comment>
@@ -245,26 +185,6 @@
   <data name="HyperlinkRuleNoMatch" xml:space="preserve">
     <value>No rule matched</value>
     <comment>Shown on the link tooltip when no link tooltip rule applied to the hovered link, so it is using the defaults. Clicking it opens the list of rules.</comment>
-  </data>
-  <data name="HyperlinkActionOptions.PlaceholderText" xml:space="preserve">
-    <value>Change status</value>
-    <comment>Placeholder of the dropdown on the link tooltip that lists what the user can do to the linked item, such as moving an issue to another status.</comment>
-  </data>
-  <data name="HyperlinkActionFilter.PlaceholderText" xml:space="preserve">
-    <value>Filter</value>
-    <comment>Placeholder of the box on the link tooltip that narrows a long list of choices, such as every GitHub repository with the same name, to those containing the typed text.</comment>
-  </data>
-  <data name="HyperlinkActionApplyButton.Content" xml:space="preserve">
-    <value>Apply</value>
-    <comment>Label of the button on the link tooltip that carries out the action chosen in the dropdown beside it.</comment>
-  </data>
-  <data name="HyperlinkActionUndoButton.Content" xml:space="preserve">
-    <value>Undo</value>
-    <comment>Label of the button on the link tooltip that reverses the action that was just applied.</comment>
-  </data>
-  <data name="HyperlinkFieldsTabLabel" xml:space="preserve">
-    <value>Details</value>
-    <comment>Name of the first tab on the link tooltip, the one showing the list of labelled values.</comment>
   </data>
   <data name="HyperlinkActionFailed" xml:space="preserve">
     <value>Could not complete that action.</value>
@@ -509,5 +429,464 @@
   <data name="TermControl_TooManySearchResults" xml:space="preserve">
     <value>over 999</value>
     <comment>Will be read out by a screen reader when a search returns over 999 search results.</comment>
+  </data>
+  <data name="LinkCard_AddField" xml:space="preserve">
+    <value>Add a field</value>
+  </data>
+  <data name="LinkCard_AddFieldToRow" xml:space="preserve">
+    <value>Add a field to row {}</value>
+    <comment>{Locked="{}"} {} is the number of a row, counted from 1.</comment>
+  </data>
+  <data name="LinkCard_AddRow" xml:space="preserve">
+    <value>Add a row</value>
+  </data>
+  <data name="LinkCard_Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="LinkCard_AllFieldsUsed" xml:space="preserve">
+    <value>All fields are used.</value>
+  </data>
+  <data name="LinkCard_AlwaysFor" xml:space="preserve">
+    <value>Always for {}</value>
+    <comment>{Locked="{}"} Menu item: show details of web pages on this site without asking. {} is a host name.</comment>
+  </data>
+  <data name="LinkCard_AlwaysShowFor" xml:space="preserve">
+    <value>Always show details for {}</value>
+    <comment>{Locked="{}"} Menu item with a check mark. {} is a host name.</comment>
+  </data>
+  <data name="LinkCard_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="LinkCard_AskAgain" xml:space="preserve">
+    <value>Ask {} again</value>
+    <comment>{Locked="{}"} Tooltip of "Try again". {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_AskPageAgain" xml:space="preserve">
+    <value>Ask the page again</value>
+  </data>
+  <data name="LinkCard_Author" xml:space="preserve">
+    <value>Author</value>
+    <comment>Followed by a colon and a name.</comment>
+  </data>
+  <data name="LinkCard_BackTo" xml:space="preserve">
+    <value>Back to {}</value>
+    <comment>{Locked="{}"} Tooltip of Undo. {} is a status, like "In progress".</comment>
+  </data>
+  <data name="LinkCard_BackToDefault" xml:space="preserve">
+    <value>Back to the default: no rows. Save keeps it.</value>
+  </data>
+  <data name="LinkCard_BackToOneLine" xml:space="preserve">
+    <value>Back to one line</value>
+  </data>
+  <data name="LinkCard_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LinkCard_CannotRead" xml:space="preserve">
+    <value>This file can’t be read</value>
+  </data>
+  <data name="LinkCard_ChangeStatus" xml:space="preserve">
+    <value>Change status</value>
+  </data>
+  <data name="LinkCard_Changed" xml:space="preserve">
+    <value>Changed</value>
+    <comment>Says that a choice was applied and cannot be undone from here.</comment>
+  </data>
+  <data name="LinkCard_ChangedAt" xml:space="preserve">
+    <value>Changed {}</value>
+    <comment>{Locked="{}"} {} is a date and a time.</comment>
+  </data>
+  <data name="LinkCard_CloseTheCard" xml:space="preserve">
+    <value>Close this card</value>
+  </data>
+  <data name="LinkCard_ClosedAgo" xml:space="preserve">
+    <value>Closed {}</value>
+    <comment>{Locked="{}"} {} is a time, like "2 h ago".</comment>
+  </data>
+  <data name="LinkCard_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="LinkCard_CopyAsLink" xml:space="preserve">
+    <value>Copy as link</value>
+  </data>
+  <data name="LinkCard_CopyAsShown" xml:space="preserve">
+    <value>Copy as shown</value>
+    <comment>Copies the path of a file in the way the terminal shows it.</comment>
+  </data>
+  <data name="LinkCard_CopyLink" xml:space="preserve">
+    <value>Copy link</value>
+  </data>
+  <data name="LinkCard_CopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="LinkCard_CtrlClick" xml:space="preserve">
+    <value>Ctrl+click the link does the same</value>
+  </data>
+  <data name="LinkCard_DefaultNoRows" xml:space="preserve">
+    <value>Default: no rows</value>
+  </data>
+  <data name="LinkCard_DefaultSize" xml:space="preserve">
+    <value>Back to the default size.</value>
+  </data>
+  <data name="LinkCard_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="LinkCard_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="LinkCard_DiscardQuestion" xml:space="preserve">
+    <value>Discard the changes?</value>
+  </data>
+  <data name="LinkCard_EditFields" xml:space="preserve">
+    <value>Edit fields…</value>
+  </data>
+  <data name="LinkCard_EditHelp" xml:space="preserve">
+    <value>Drag a field to move it, click it for its menu. Nothing changes until you save.</value>
+  </data>
+  <data name="LinkCard_EditRule" xml:space="preserve">
+    <value>Edit the rule for this link</value>
+  </data>
+  <data name="LinkCard_FailedText" xml:space="preserve">
+    <value>The link itself still works. You can open it in the browser.</value>
+  </data>
+  <data name="LinkCard_FieldPlace" xml:space="preserve">
+    <value>{}, row {}, place {}</value>
+    <comment>{Locked="{}"} Read out for a field in the editor: its name and where it is.</comment>
+  </data>
+  <data name="LinkCard_Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="LinkCard_FilterFields" xml:space="preserve">
+    <value>Filter fields</value>
+  </data>
+  <data name="LinkCard_ForYou" xml:space="preserve">
+    <value>For you</value>
+    <comment>Somebody waits for the user to do something, like a review.</comment>
+  </data>
+  <data name="LinkCard_Formatted" xml:space="preserve">
+    <value>Formatted</value>
+  </data>
+  <data name="LinkCard_From" xml:space="preserve">
+    <value>{} from {}</value>
+    <comment>{Locked="{}"} What a web address leads to: a kind of file, and a host name.</comment>
+  </data>
+  <data name="LinkCard_GettingDetails" xml:space="preserve">
+    <value>Getting the details</value>
+  </data>
+  <data name="LinkCard_GettingDetailsFrom" xml:space="preserve">
+    <value>Getting the details from {}</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_GettingPageDetails" xml:space="preserve">
+    <value>Getting the page details</value>
+  </data>
+  <data name="LinkCard_GettingReplies" xml:space="preserve">
+    <value>Getting the replies</value>
+  </data>
+  <data name="LinkCard_HideUsed" xml:space="preserve">
+    <value>Hide used</value>
+    <comment>A switch: leave out the fields that are already in a row.</comment>
+  </data>
+  <data name="LinkCard_HoldsKey" xml:space="preserve">
+    <value>The address holds a key, so Mullion never asks the page for details</value>
+  </data>
+  <data name="LinkCard_InRow" xml:space="preserve">
+    <value>in row {}</value>
+    <comment>{Locked="{}"} Where a field is already used. {} is a number.</comment>
+  </data>
+  <data name="LinkCard_KeepEditing" xml:space="preserve">
+    <value>Keep editing</value>
+  </data>
+  <data name="LinkCard_KeepOpen" xml:space="preserve">
+    <value>Keep open</value>
+  </data>
+  <data name="LinkCard_KeepOpenAndMove" xml:space="preserve">
+    <value>Keep open, and move it</value>
+  </data>
+  <data name="LinkCard_KeptOpen" xml:space="preserve">
+    <value>Kept open. Drag its top line to move it; other links open their own card. Pin again closes it.</value>
+  </data>
+  <data name="LinkCard_KeyDel" xml:space="preserve">
+    <value>Del</value>
+    <comment>The Delete key.</comment>
+  </data>
+  <data name="LinkCard_KeySpace" xml:space="preserve">
+    <value>{}. Key: Space</value>
+    <comment>{Locked="{}"} A tooltip. {} is what the button does.</comment>
+  </data>
+  <data name="LinkCard_Keys" xml:space="preserve">
+    <value>Keys</value>
+  </data>
+  <data name="LinkCard_KeysTip" xml:space="preserve">
+    <value>Arrow keys choose a field. With Shift they move it. Enter opens its menu, + adds one, Delete removes it. On the card itself, Enter on the title opens the link and Space unfolds the card.</value>
+  </data>
+  <data name="LinkCard_LinksLikeThis" xml:space="preserve">
+    <value>links like this one</value>
+    <comment>Used in "Under the title of {}" and "Saved for all {}".</comment>
+  </data>
+  <data name="LinkCard_LoadingPicture" xml:space="preserve">
+    <value>Loading the picture</value>
+  </data>
+  <data name="LinkCard_LookAlike" xml:space="preserve">
+    <value>Some letters in this address are from another alphabet and look like Latin ones</value>
+  </data>
+  <data name="LinkCard_MergedAgo" xml:space="preserve">
+    <value>Merged {}</value>
+    <comment>{Locked="{}"} {} is a time, like "2 h ago".</comment>
+  </data>
+  <data name="LinkCard_More" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="LinkCard_MoveHelp" xml:space="preserve">
+    <value>Arrow keys move it, Shift makes bigger steps. Enter keeps it there, Esc puts it back.</value>
+  </data>
+  <data name="LinkCard_MoveNewRowAbove" xml:space="preserve">
+    <value>Move to a new row above</value>
+  </data>
+  <data name="LinkCard_MoveNewRowBelow" xml:space="preserve">
+    <value>Move to a new row below</value>
+  </data>
+  <data name="LinkCard_MoveRowAbove" xml:space="preserve">
+    <value>Move to the row above</value>
+  </data>
+  <data name="LinkCard_MoveRowBelow" xml:space="preserve">
+    <value>Move to the row below</value>
+  </data>
+  <data name="LinkCard_MoveWithArrows" xml:space="preserve">
+    <value>Move with the arrow keys</value>
+  </data>
+  <data name="LinkCard_Moved" xml:space="preserve">
+    <value>Moved. It stays there until you close it.</value>
+  </data>
+  <data name="LinkCard_Name" xml:space="preserve">
+    <value>Link preview</value>
+  </data>
+  <data name="LinkCard_NamedFieldUsed" xml:space="preserve">
+    <value>A field with this name is already used.</value>
+  </data>
+  <data name="LinkCard_NeedsNewToken" xml:space="preserve">
+    <value>{} needs a new token</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_NeverRuns" xml:space="preserve">
+    <value>Show in Explorer. A click never runs this file</value>
+  </data>
+  <data name="LinkCard_NoAnswer" xml:space="preserve">
+    <value>No answer in 5 s</value>
+  </data>
+  <data name="LinkCard_NoAnswerFrom" xml:space="preserve">
+    <value>No answer from {}</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_NoAnswerLong" xml:space="preserve">
+    <value>No answer in 5 seconds</value>
+  </data>
+  <data name="LinkCard_NoComments" xml:space="preserve">
+    <value>No comments yet</value>
+  </data>
+  <data name="LinkCard_NoDetails" xml:space="preserve">
+    <value>No details</value>
+  </data>
+  <data name="LinkCard_NoDetailsLong" xml:space="preserve">
+    <value>The page has no title, description or picture</value>
+  </data>
+  <data name="LinkCard_NoFieldNamed" xml:space="preserve">
+    <value>No field has this name.</value>
+  </data>
+  <data name="LinkCard_NoRoomFor" xml:space="preserve">
+    <value>No room for: {}</value>
+    <comment>{Locked="{}"} {} is a list of fields.</comment>
+  </data>
+  <data name="LinkCard_NoValue" xml:space="preserve">
+    <value>no value</value>
+  </data>
+  <data name="LinkCard_NoValueHere" xml:space="preserve">
+    <value>no value on this link</value>
+  </data>
+  <data name="LinkCard_NoValueShort" xml:space="preserve">
+    <value>no value here</value>
+  </data>
+  <data name="LinkCard_NoValueTip" xml:space="preserve">
+    <value>No value on this link, so it takes no room here</value>
+  </data>
+  <data name="LinkCard_NotChanged" xml:space="preserve">
+    <value>Not changed</value>
+    <comment>A change was refused. The tooltip has the reason.</comment>
+  </data>
+  <data name="LinkCard_NotConfiguredText" xml:space="preserve">
+    <value>It is not set up yet. With a token this card shows the title, the state and the discussion.</value>
+  </data>
+  <data name="LinkCard_NotCopied" xml:space="preserve">
+    <value>Not copied</value>
+  </data>
+  <data name="LinkCard_NotFoundText" xml:space="preserve">
+    <value>It may have been removed, or your account has no access to it. You can still open the link in the browser.</value>
+  </data>
+  <data name="LinkCard_NothingChanged" xml:space="preserve">
+    <value>Nothing was changed.</value>
+  </data>
+  <data name="LinkCard_NothingNamed" xml:space="preserve">
+    <value>Nothing has this name.</value>
+  </data>
+  <data name="LinkCard_OnTheFirstLine" xml:space="preserve">
+    <value>on the first line</value>
+  </data>
+  <data name="LinkCard_OnYourNetwork" xml:space="preserve">
+    <value>On your network</value>
+  </data>
+  <data name="LinkCard_OnYourNetworkTip" xml:space="preserve">
+    <value>This address is on your network, so Mullion always asks first</value>
+  </data>
+  <data name="LinkCard_OneReply" xml:space="preserve">
+    <value>1 reply</value>
+  </data>
+  <data name="LinkCard_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="LinkCard_OpenIn" xml:space="preserve">
+    <value>Open in {}</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_OpenInBrowser" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="LinkCard_OpenInDefaultApp" xml:space="preserve">
+    <value>Open in the default app</value>
+  </data>
+  <data name="LinkCard_OpenServiceSettings" xml:space="preserve">
+    <value>Open {} settings</value>
+    <comment>{Locked="{}"} {} is the name of a service.</comment>
+  </data>
+  <data name="LinkCard_OpenTheFullCard" xml:space="preserve">
+    <value>Open the full card</value>
+  </data>
+  <data name="LinkCard_Page" xml:space="preserve">
+    <value>Page</value>
+  </data>
+  <data name="LinkCard_Parts" xml:space="preserve">
+    <value>Parts of this preview</value>
+  </data>
+  <data name="LinkCard_Path" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="LinkCard_PictureDamaged" xml:space="preserve">
+    <value>The file is damaged or not complete.</value>
+  </data>
+  <data name="LinkCard_PictureUnreadable" xml:space="preserve">
+    <value>This picture can’t be read</value>
+  </data>
+  <data name="LinkCard_Pixels" xml:space="preserve">
+    <value>{} pixels</value>
+    <comment>{Locked="{}"} {} is a width and a height, like "640 × 400".</comment>
+  </data>
+  <data name="LinkCard_PreviewText" xml:space="preserve">
+    <value>Preview text</value>
+  </data>
+  <data name="LinkCard_PrivateAddress" xml:space="preserve">
+    <value>Private address</value>
+  </data>
+  <data name="LinkCard_PutBack" xml:space="preserve">
+    <value>Put back where it was.</value>
+  </data>
+  <data name="LinkCard_RawText" xml:space="preserve">
+    <value>Raw text</value>
+  </data>
+  <data name="LinkCard_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="LinkCard_RemoveRow" xml:space="preserve">
+    <value>Remove row {}</value>
+    <comment>{Locked="{}"} {} is the number of a row, counted from 1.</comment>
+  </data>
+  <data name="LinkCard_RemoveThisRow" xml:space="preserve">
+    <value>Remove this row</value>
+  </data>
+  <data name="LinkCard_ReplaceWith" xml:space="preserve">
+    <value>Replace with…</value>
+  </data>
+  <data name="LinkCard_Replies" xml:space="preserve">
+    <value>{} replies</value>
+    <comment>{Locked="{}"} {} is a number above 1.</comment>
+  </data>
+  <data name="LinkCard_ResetSize" xml:space="preserve">
+    <value>Reset size</value>
+  </data>
+  <data name="LinkCard_ResetToDefault" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
+  <data name="LinkCard_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="LinkCard_SavedNoRows" xml:space="preserve">
+    <value>Saved for all {}. Nothing is shown under the title now.</value>
+    <comment>{Locked="{}"} {} is a kind of link, like "pull requests".</comment>
+  </data>
+  <data name="LinkCard_SavedRows" xml:space="preserve">
+    <value>Saved for all {}.</value>
+    <comment>{Locked="{}"} {} is a kind of link, like "pull requests".</comment>
+  </data>
+  <data name="LinkCard_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="LinkCard_Shortened" xml:space="preserve">
+    <value>This is the first part of a long file. Show it in a pane to read the rest.</value>
+  </data>
+  <data name="LinkCard_ShowInExplorer" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="LinkCard_ShowInPane" xml:space="preserve">
+    <value>Show in pane</value>
+  </data>
+  <data name="LinkCard_ShowPageDetails" xml:space="preserve">
+    <value>Show page details</value>
+  </data>
+  <data name="LinkCard_ShowPageDetailsTip" xml:space="preserve">
+    <value>Gets title, description and picture from {}, without cookies</value>
+    <comment>{Locked="{}"} {} is a host name.</comment>
+  </data>
+  <data name="LinkCard_SignedOutText" xml:space="preserve">
+    <value>It refused the saved one, which may have expired. With a new token this card shows the title, the state and the discussion.</value>
+  </data>
+  <data name="LinkCard_Size" xml:space="preserve">
+    <value>Card size</value>
+  </data>
+  <data name="LinkCard_SizeControl" xml:space="preserve">
+    <value>size handle</value>
+    <comment>What a screen reader calls the corner that resizes the card.</comment>
+  </data>
+  <data name="LinkCard_SizePutBack" xml:space="preserve">
+    <value>Size put back.</value>
+  </data>
+  <data name="LinkCard_SizeTip" xml:space="preserve">
+    <value>Drag to resize. Double-click for the default size.</value>
+  </data>
+  <data name="LinkCard_StatusChange" xml:space="preserve">
+    <value>Status: {}. Change status</value>
+    <comment>{Locked="{}"} {} is a status, like "In progress".</comment>
+  </data>
+  <data name="LinkCard_TabFailed" xml:space="preserve">
+    <value>This part could not be loaded.</value>
+  </data>
+  <data name="LinkCard_ThisTimeOnly" xml:space="preserve">
+    <value>This time only</value>
+  </data>
+  <data name="LinkCard_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="LinkCard_UnderTheTitle" xml:space="preserve">
+    <value>Under the title of {}</value>
+    <comment>{Locked="{}"} Heading of the editor for rows of fields. {} is a kind of link, like "pull requests".</comment>
+  </data>
+  <data name="LinkCard_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="LinkCard_Was" xml:space="preserve">
+    <value>Was {}</value>
+    <comment>{Locked="{}"} The status before a change. {} is a status, like "In progress".</comment>
+  </data>
+  <data name="LinkCard_WebSettings" xml:space="preserve">
+    <value>Settings for web pages</value>
+  </data>
+  <data name="LinkCard_WhenToShow" xml:space="preserve">
+    <value>When to show page details</value>
   </data>
 </root>
