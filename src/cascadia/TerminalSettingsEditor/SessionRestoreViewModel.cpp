@@ -10,6 +10,7 @@
 #include <WtExeUtils.h>
 #include <winrt/Microsoft.Terminal.TerminalConnection.h>
 #include <winrt/Windows.Globalization.DateTimeFormatting.h>
+#include <shellapi.h>
 
 #include <til/io.h>
 #include <til/string.h>
@@ -28,19 +29,19 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         INITIALIZE_BINDABLE_ENUM_SETTING(FirstWindowPreference, FirstWindowPreference, FirstWindowPreference, L"Globals_FirstWindowPreference", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(ResumeSessionNotification, ResumeSessionNotification, ResumeSessionNotification, L"Globals_ResumeSessionNotification", L"Content");
 
+        const Windows::Globalization::DateTimeFormatting::DateTimeFormatter formatter{ L"shortdate shorttime" };
         for (const auto& session : TerminalConnection::ConptyConnection::KeptSessions())
         {
             // See WindowEmperor::_keepProgramsRunning.
             const std::wstring_view description{ session.Description };
             const auto lineBreak = description.find(L'\n');
-            const auto time = winrt::clock::from_time_t(session.Since);
-            static const Windows::Globalization::DateTimeFormatting::DateTimeFormatter formatter{ L"shortdate shorttime" };
+            const auto time = formatter.Format(winrt::clock::from_time_t(session.Since));
 
             const auto program = winrt::make_self<KeptProgram>();
-            program->Id = session.Id;
-            program->Profile = winrt::hstring{ description.substr(0, lineBreak) };
-            program->Title = lineBreak == std::wstring_view::npos ? winrt::hstring{} : winrt::hstring{ description.substr(lineBreak + 1) };
-            program->Detail = winrt::hstring{ session.IsRunning ? RS_fmt(L"SessionRestore_KeptProgramSince", formatter.Format(time)) : RS_fmt(L"SessionRestore_KeptProgramEnded", formatter.Format(time)) };
+            program->Id(session.Id);
+            program->Profile(winrt::hstring{ description.substr(0, lineBreak) });
+            program->Title(lineBreak == std::wstring_view::npos ? winrt::hstring{} : winrt::hstring{ description.substr(lineBreak + 1) });
+            program->Detail(winrt::hstring{ session.IsRunning ? RS_fmt(L"SessionRestore_KeptProgramSince", time) : RS_fmt(L"SessionRestore_KeptProgramEnded", time) });
             _KeptPrograms.Append(*program);
         }
 
