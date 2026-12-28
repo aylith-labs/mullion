@@ -145,6 +145,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ScrollToMark(const Control::ScrollToMarkDirection& direction);
         void SelectCommand(const bool goUp);
         void SelectOutput(const bool goUp);
+        bool ReadAloud();
 #pragma endregion
 
         void ScrollViewport(int viewTop);
@@ -617,6 +618,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _updateViMode();
 
+        struct Reading;
+        std::shared_ptr<Reading> _reading;
+        safe_void_coroutine _readNextPart();
+        void _stopReading();
+
         struct Starting
         {
             SafeDispatcherTimer timer;
@@ -687,6 +693,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _SelectCommandHandler(const IInspectable& sender, const IInspectable& args);
         void _SelectOutputHandler(const IInspectable& sender, const IInspectable& args);
+        void _ReadAloudClick(const IInspectable& sender, const IInspectable& args);
 
         struct Revokers
         {

@@ -110,6 +110,7 @@
     <ClCompile Include="TermControl.Images.cpp" />
     <ClCompile Include="TermControl.ViMode.cpp" />
     <ClCompile Include="TermControl.Starting.cpp" />
+    <ClCompile Include="TermControl.ReadAloud.cpp" />
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />

@@ -140,6 +140,8 @@ namespace Microsoft.Terminal.Control
         void SelectAll();
         Boolean ToggleBlockSelection();
         void ToggleMarkMode();
+        // Starts, or stops if it has started. False if there is nothing to read.
+        Boolean ReadAloud();
         Boolean SwitchSelectionEndpoint();
         Boolean ExpandSelectionToWord();
         void LabelLinks(LinkLabelAction action, String letters);

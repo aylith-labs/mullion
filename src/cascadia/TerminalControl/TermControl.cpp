@@ -2853,6 +2853,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             _closeImageViewer();
             _endStarting(false);
+            _stopReading();
 
             // The page's browser process outlives nothing it does not have to.
             if (_hyperlinkEmbedHost)
@@ -7405,6 +7406,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         SelectOutputButton().Visibility(shouldShowSelectOutput ? Visibility::Visible : Visibility::Collapsed);
         SelectCommandWithSelectionButton().Visibility(shouldShowSelectCommand ? Visibility::Visible : Visibility::Collapsed);
         SelectOutputWithSelectionButton().Visibility(shouldShowSelectOutput ? Visibility::Visible : Visibility::Collapsed);
+
+        const auto readAloud = _reading ? RS_(L"ReadAloudStopText/Text") : RS_(L"ReadAloudButton");
+        ReadAloudButton().Label(readAloud);
+        ReadAloudButton().Visibility(_reading || _core->HasOutputToReadAloud() ? Visibility::Visible : Visibility::Collapsed);
+        ReadAloudWithSelectionButton().Label(readAloud);
 
         (_core->HasSelection() ? SelectionContextMenu() :
                                  ContextMenu())

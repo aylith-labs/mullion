@@ -241,6 +241,8 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(String, WordDelimiters);
         INHERITABLE_SETTING(Boolean, ViMode);
         INHERITABLE_SETTING(IVector<String>, ViModeKeys);
+        INHERITABLE_SETTING(String, ReadAloudVoice);
+        INHERITABLE_SETTING(Double, ReadAloudSpeed);
         INHERITABLE_SETTING(Boolean, CopyOnSelect);
         INHERITABLE_SETTING(Microsoft.Terminal.Control.CopyFormat, CopyFormatting);
         INHERITABLE_SETTING(Boolean, WarnAboutLargePaste);

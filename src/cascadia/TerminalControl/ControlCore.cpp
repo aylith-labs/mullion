@@ -1052,6 +1052,54 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return variants;
     }
 
+    // Method Description:
+    // - What there is to read aloud: the selection, or what the last command
+    //   printed. That is known only with shell integration.
+    std::wstring ControlCore::TextToReadAloud() const
+    {
+        const auto lock = _terminal->LockForReading();
+        if (_terminal->IsSelectionActive())
+        {
+            return _terminal->RetrieveSelectedTextFromBuffer(false).plainText;
+        }
+
+        const auto marks = _terminal->GetMarkExtents();
+        const auto last = std::find_if(marks.rbegin(), marks.rend(), [](const auto& mark) { return mark.HasOutput(); });
+        if (last == marks.rend())
+        {
+            return {};
+        }
+
+        // One row at a time: GetPlainText leaves out where the lines end.
+        const auto& buffer = _terminal->GetTextBuffer();
+        const auto width = buffer.GetSize().Width();
+        const auto begin = *last->commandEnd;
+        const auto end = *last->outputEnd;
+        std::wstring text;
+        for (auto y = begin.y; y <= end.y; ++y)
+        {
+            const auto& row = buffer.GetRowByOffset(y);
+            const auto from = y == begin.y ? begin.x : 0;
+            const auto to = y == end.y ? end.x : width;
+            if (from < to)
+            {
+                text.append(row.GetText(from, to));
+            }
+            if (!row.WasWrapForced())
+            {
+                text.push_back(L'\n');
+            }
+        }
+        return text;
+    }
+
+    bool ControlCore::HasOutputToReadAloud() const
+    {
+        const auto lock = _terminal->LockForReading();
+        const auto marks = _terminal->GetMarkExtents();
+        return std::any_of(marks.begin(), marks.end(), [](const auto& mark) { return mark.HasOutput(); });
+    }
+
     ControlCore::StartProgress ControlCore::GetStartProgress() const
     {
         const auto lock = _terminal->LockForReading();

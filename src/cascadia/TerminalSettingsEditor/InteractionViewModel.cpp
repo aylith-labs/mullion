@@ -8,9 +8,13 @@
 #include "../inc/ViMode.h"
 
 #include <LibraryResources.h>
+#include <winrt/Windows.Globalization.h>
+#include <winrt/Windows.Media.SpeechSynthesis.h>
+#include <winrt/Windows.Storage.Streams.h>
 
 using namespace winrt::Windows::UI::Xaml::Navigation;
 using namespace winrt::Windows::Foundation;
+using namespace winrt::Windows::Foundation::Collections;
 using namespace winrt::Microsoft::Terminal::Settings::Model;
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
@@ -102,4 +106,78 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return {};
     }
 
+    IObservableVector<winrt::Windows::Foundation::IInspectable> InteractionViewModel::ReadAloudVoiceList()
+    {
+        if (!_voiceList)
+        {
+            _voices.assign(1, winrt::hstring{});
+            std::vector<winrt::Windows::Foundation::IInspectable> list{ box_value(RS_(L"Globals_ReadAloudVoiceDefault")) };
+            try
+            {
+                for (const auto& voice : winrt::Windows::Media::SpeechSynthesis::SpeechSynthesizer::AllVoices())
+                {
+                    const auto name = voice.DisplayName();
+                    const winrt::Windows::Globalization::Language language{ voice.Language() };
+                    _voices.emplace_back(name);
+                    list.emplace_back(box_value(winrt::hstring{ fmt::format(FMT_COMPILE(L"{} \x2013 {}"), name, language.DisplayName()) }));
+                }
+            }
+            CATCH_LOG();
+
+            // A voice that isn't on this PC is still what settings.json says.
+            if (const auto name = _WindowSettings.ReadAloudVoice(); std::find(_voices.begin(), _voices.end(), name) == _voices.end())
+            {
+                _voices.emplace_back(name);
+                list.emplace_back(box_value(name));
+            }
+            _voiceList = single_threaded_observable_vector(std::move(list));
+        }
+        return _voiceList;
+    }
+
+    int32_t InteractionViewModel::CurrentReadAloudVoice()
+    {
+        ReadAloudVoiceList();
+        const auto it = std::find(_voices.begin(), _voices.end(), _WindowSettings.ReadAloudVoice());
+        return it == _voices.end() ? 0 : gsl::narrow_cast<int32_t>(it - _voices.begin());
+    }
+
+    void InteractionViewModel::CurrentReadAloudVoice(const int32_t index)
+    {
+        if (index >= 0 && index < gsl::narrow_cast<int32_t>(_voices.size()) && _voices[index] != _WindowSettings.ReadAloudVoice())
+        {
+            _WindowSettings.ReadAloudVoice(_voices[index]);
+            _NotifyChanges(L"CurrentReadAloudVoice");
+        }
+    }
+
+    // Has the voice say its own name, which it can in any language.
+    safe_void_coroutine InteractionViewModel::ListenToVoice(const winrt::Windows::Foundation::IInspectable& /*sender*/, const winrt::Windows::UI::Xaml::RoutedEventArgs& /*args*/)
+    {
+        namespace SpeechSynthesis = winrt::Windows::Media::SpeechSynthesis;
+        namespace Playback = winrt::Windows::Media::Playback;
+
+        const auto strong = get_strong();
+        const auto chosen = _WindowSettings.ReadAloudVoice();
+        SpeechSynthesis::SpeechSynthesizer synthesizer;
+        for (const auto& voice : SpeechSynthesis::SpeechSynthesizer::AllVoices())
+        {
+            if (voice.DisplayName() == chosen)
+            {
+                synthesizer.Voice(voice);
+                break;
+            }
+        }
+        synthesizer.Options().SpeakingRate(std::clamp(_WindowSettings.ReadAloudSpeed(), 0.5, 6.0));
+
+        // This comes back to the thread it started on.
+        const auto stream = co_await synthesizer.SynthesizeTextToStreamAsync(synthesizer.Voice().DisplayName());
+        if (!_voicePlayer)
+        {
+            _voicePlayer = Playback::MediaPlayer{};
+            _voicePlayer.CommandManager().IsEnabled(false);
+        }
+        _voicePlayer.Source(winrt::Windows::Media::Core::MediaSource::CreateFromStream(stream, stream.ContentType()));
+        _voicePlayer.Play();
+    }
 }

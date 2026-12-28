@@ -170,6 +170,9 @@ namespace Microsoft.Terminal.Control
         Microsoft.Terminal.Control.CopyFormat CopyFormatting { get; };
         Boolean FocusFollowMouse { get; };
         Boolean ShowPaneStarting { get; };
+        // The name of a voice, or nothing for the one Windows prefers.
+        String ReadAloudVoice { get; };
+        Double ReadAloudSpeed { get; };
         // Whether mark mode has vi keys, and what the user changed about them.
         Boolean ViMode { get; };
         Windows.Foundation.Collections.IVector<String> ViModeKeys { get; };

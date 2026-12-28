@@ -148,6 +148,49 @@
             </local:SettingsExpander.Items>
         </local:SettingsExpander>
 
+        <!--  Read aloud  -->
+        <local:SettingsExpander x:Name="ReadAloud"
+                                x:Uid="Globals_ReadAloud"
+                                IsForkFeature="True">
+            <local:SettingsExpander.HeaderIcon>
+                <FontIcon Glyph="&#xE767;" />
+            </local:SettingsExpander.HeaderIcon>
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="ReadAloudVoice"
+                                    x:Uid="Globals_ReadAloudVoice">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8">
+                        <ComboBox x:Uid="Globals_ReadAloudVoiceBox"
+                                  ItemsSource="{x:Bind ViewModel.ReadAloudVoiceList, Mode=OneWay}"
+                                  SelectedIndex="{x:Bind ViewModel.CurrentReadAloudVoice, Mode=TwoWay}"
+                                  Style="{StaticResource ComboBoxSettingStyle}" />
+                        <Button x:Uid="Globals_ReadAloudListen"
+                                Click="{x:Bind ViewModel.ListenToVoice}" />
+                    </StackPanel>
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="ReadAloudSpeed"
+                                    x:Uid="Globals_ReadAloudSpeed">
+                    <Grid MinWidth="200">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="ReadAloudSpeedSlider"
+                                x:Uid="Globals_ReadAloudSpeedSlider"
+                                Grid.Column="0"
+                                Maximum="6"
+                                Minimum="0.5"
+                                SmallChange="0.25"
+                                StepFrequency="0.25"
+                                Value="{x:Bind ViewModel.ReadAloudSpeed, Mode=TwoWay}" />
+                        <TextBlock Grid.Column="1"
+                                   Style="{StaticResource SliderValueLabelStyle}"
+                                   Text="{Binding ElementName=ReadAloudSpeedSlider, Path=Value, Mode=OneWay}" />
+                    </Grid>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
         <!--  Enable Color Selection  -->
         <local:SettingsCard x:Name="EnableColorSelection"
                             x:Uid="Globals_EnableColorSelection"

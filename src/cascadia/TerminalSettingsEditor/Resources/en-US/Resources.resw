@@ -1545,6 +1545,42 @@
     <value>Vi keys in mark mode</value>
     <comment>{Locked="Vi"} Name for a group of settings about moving through the text of a pane with the keys of the vi editor.</comment>
   </data>
+  <data name="Globals_ReadAloud.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Read aloud</value>
+    <comment>Name for a group of settings about a voice that reads text.</comment>
+  </data>
+  <data name="Globals_ReadAloud.Header" xml:space="preserve">
+    <value>Read aloud</value>
+    <comment>Header for a group of settings about a voice that reads text.</comment>
+  </data>
+  <data name="Globals_ReadAloud.Description" xml:space="preserve">
+    <value>A voice reads the selection, or what the last command printed. Right-click in a pane to start.</value>
+    <comment>A description for what "read aloud" does.</comment>
+  </data>
+  <data name="Globals_ReadAloudVoice.Header" xml:space="preserve">
+    <value>Voice</value>
+    <comment>Header for a list of voices to choose from.</comment>
+  </data>
+  <data name="Globals_ReadAloudVoiceBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Voice</value>
+    <comment>Name for a list of voices to choose from.</comment>
+  </data>
+  <data name="Globals_ReadAloudVoiceDefault" xml:space="preserve">
+    <value>Same as Windows</value>
+    <comment>An entry in a list of voices: the voice that is chosen in the settings of Windows.</comment>
+  </data>
+  <data name="Globals_ReadAloudListen.Content" xml:space="preserve">
+    <value>Listen</value>
+    <comment>A button that has the chosen voice say something.</comment>
+  </data>
+  <data name="Globals_ReadAloudSpeed.Header" xml:space="preserve">
+    <value>Speed</value>
+    <comment>Header for a slider. How fast the voice reads; 1 is its usual speed.</comment>
+  </data>
+  <data name="Globals_ReadAloudSpeedSlider.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Speed of the voice</value>
+    <comment>Name for a slider. How fast the voice reads; 1 is its usual speed.</comment>
+  </data>
   <data name="Globals_ViMode.Header" xml:space="preserve">
     <value>Vi keys in mark mode</value>
     <comment>{Locked="Vi"} Header for a group of settings about moving through the text of a pane with the keys of the vi editor.</comment>
@@ -5031,6 +5067,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicRegularExpressions.Description" xml:space="preserve">
     <value>The syntax the profile matcher and link tooltip rules accept, which parts of a value have to match, and named captures.</value>
     <comment>Additional text presented near "Documentation_TopicRegularExpressions.Header".</comment>
+  </data>
+  <data name="Documentation_TopicReadAloud.Header" xml:space="preserve">
+    <value>Read aloud</value>
+    <comment>Header for a documentation topic about a voice that reads what a command printed.</comment>
+  </data>
+  <data name="Documentation_TopicReadAloud.Description" xml:space="preserve">
+    <value>Having a voice read the selection or what a command printed, and choosing the voice.</value>
+    <comment>Additional text presented near "Documentation_TopicReadAloud.Header".</comment>
   </data>
   <data name="Documentation_TopicShellIntegration.Header" xml:space="preserve">
     <value>Shell integration</value>

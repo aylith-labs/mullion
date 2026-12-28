@@ -41,6 +41,11 @@ namespace Microsoft.Terminal.Settings.Editor
         // The same as the setting, with one shortcut per line.
         String ViModeKeysText;
         String ViModeKeysError { get; };
+        // The first one is the voice that Windows prefers.
+        Windows.Foundation.Collections.IObservableVector<IInspectable> ReadAloudVoiceList { get; };
+        Int32 CurrentReadAloudVoice;
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Double, ReadAloudSpeed);
+        void ListenToVoice(IInspectable sender, Windows.UI.Xaml.RoutedEventArgs args);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, WarnAboutLargePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Microsoft.Terminal.Control.WarnAboutMultiLinePaste, WarnAboutMultiLinePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, EnableColorSelection);

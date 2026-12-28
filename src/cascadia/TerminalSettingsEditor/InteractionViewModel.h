@@ -49,6 +49,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         winrt::hstring ViModeKeysText() const;
         void ViModeKeysText(const winrt::hstring& text);
         winrt::hstring ViModeKeysError() const;
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> ReadAloudVoiceList();
+        int32_t CurrentReadAloudVoice();
+        void CurrentReadAloudVoice(int32_t index);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ReadAloudSpeed);
+        safe_void_coroutine ListenToVoice(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, WarnAboutLargePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, WarnAboutMultiLinePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, EnableColorSelection);
@@ -58,6 +63,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     private:
         Model::GlobalAppSettings _GlobalSettings;
         Model::WindowSettings _WindowSettings;
+        // The names that the entries of the list stand for.
+        std::vector<winrt::hstring> _voices;
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> _voiceList{ nullptr };
+        Windows::Media::Playback::MediaPlayer _voicePlayer{ nullptr };
     };
 };
 

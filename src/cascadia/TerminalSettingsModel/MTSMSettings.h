@@ -119,6 +119,8 @@ Author(s):
     X(bool, PinnedTabsShowIconOnly, "pinnedTabsShowIconOnly", true)                                                                                                                                   \
     X(uint32_t, InactivePaneDim, "inactivePaneDim", 0)                                                                                                                                                \
     X(hstring, InactivePaneDimColor, "inactivePaneDimColor", L"")                                                                                                                                     \
+    X(hstring, ReadAloudVoice, "readAloudVoice", L"")                                                                                                                                                 \
+    X(double, ReadAloudSpeed, "readAloudSpeed", 1.0)                                                                                                                                                  \
     X(bool, ShowPaneStarting, "showPaneStarting", false)                                                                                                                                              \
     X(bool, TabPicture, "tabPicture", true)                                                                                                                                                           \
     X(int32_t, TabPictureDelay, "tabPictureDelay", 400)                                                                                                                                               \

@@ -88,6 +88,13 @@
                               x:Uid="SearchCommandButton"
                               Click="_SearchCommandHandler"
                               Icon="Find" />
+                <AppBarButton x:Name="ReadAloudButton"
+                              Click="_ReadAloudClick">
+                    <AppBarButton.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  Glyph="&#xE767;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
             </mux:CommandBarFlyout.SecondaryCommands>
         </mux:CommandBarFlyout>
 
@@ -118,6 +125,13 @@
                               x:Uid="SearchCommandSelectionButton"
                               Click="_SearchCommandHandler"
                               Icon="Find" />
+                <AppBarButton x:Name="ReadAloudWithSelectionButton"
+                              Click="_ReadAloudClick">
+                    <AppBarButton.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  Glyph="&#xE767;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
             </mux:CommandBarFlyout.SecondaryCommands>
         </mux:CommandBarFlyout>
 
@@ -1958,6 +1972,28 @@
                                         Closed="_CloseSearchBoxControl"
                                         Search="_Search"
                                         SearchChanged="_SearchChanged" />
+
+                <!--  Shown while this pane is read aloud. On the left, because the right corner has more to show  -->
+                <Button x:Name="ReadAloudStop"
+                        Margin="12,0,0,6"
+                        Padding="8,4,10,5"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        AllowFocusOnInteraction="False"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        Click="_ReadAloudClick"
+                        IsTabStop="False"
+                        Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  FontSize="11"
+                                  Glyph="&#xE71A;" />
+                        <TextBlock x:Uid="ReadAloudStopText"
+                                   FontSize="12" />
+                    </StackPanel>
+                </Button>
 
                 <!--  Mark mode with vi keys: what is being selected, and the keys of a shortcut so far  -->
                 <Border x:Name="ViModeBadge"

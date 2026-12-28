@@ -580,6 +580,7 @@
         "watchText",
         "stopWatchingText",
         "popOutPane",
+        "readAloud",
         "wt",
         "unbound"
       ],
@@ -3487,6 +3488,18 @@
           "default": false,
           "description": "When set to true, mark mode has the keys of vi: h, j, k and l move a cursor through the text of the pane, v selects, y copies and / searches.",
           "type": "boolean"
+        },
+        "readAloudVoice": {
+          "default": "",
+          "description": "The voice for the readAloud action, such as \"Microsoft Zira\". Leave it empty for the voice chosen in Windows.",
+          "type": "string"
+        },
+        "readAloudSpeed": {
+          "default": 1,
+          "description": "How fast the readAloud action reads. 1 is the usual speed of the voice.",
+          "maximum": 6,
+          "minimum": 0.5,
+          "type": "number"
         },
         "viModeKeys": {
           "description": "Your own keys for mark mode when \"viMode\" is on. Each one is the keys, a space and the action, such as \"H lineStart\", \"gh lineStart\" or \"<ctrl+e> down\". The action \"none\" takes a key away.",

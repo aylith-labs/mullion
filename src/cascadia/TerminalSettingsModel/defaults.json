@@ -610,6 +610,7 @@
         { "command": "watchText", "id": "Terminal.WatchSelectedText" },
         { "command": "stopWatchingText", "id": "Terminal.StopWatchingText" },
         { "command": "popOutPane", "id": "Terminal.PopOutPane" },
+        { "command": "readAloud", "id": "Terminal.ReadAloud" },
         { "command": "toggleTabPinned", "id": "Terminal.ToggleTabPinned" },
         { "command": "toggleReadOnlyMode", "id": "Terminal.ToggleReadOnlyMode" },
         { "command": "enableReadOnlyMode", "id": "Terminal.EnableReadOnlyMode" },

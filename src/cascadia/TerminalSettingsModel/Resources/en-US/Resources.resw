@@ -802,6 +802,10 @@
     <value>Watch for "{0}"</value>
     <comment>{0} is text the user is told about when it appears in the pane.</comment>
   </data>
+  <data name="ReadAloudCommandKey" xml:space="preserve">
+    <value>Read aloud, or stop reading</value>
+    <comment>Name of an action. A voice reads the selected text, or what the last command printed.</comment>
+  </data>
   <data name="PopOutPaneCommandKey" xml:space="preserve">
     <value>Pop out the pane, or put it back</value>
     <comment>Name of an action. It moves a pane to a small window that stays on top of all others, or from there back to where it was.</comment>

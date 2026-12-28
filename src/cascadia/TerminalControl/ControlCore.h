@@ -148,6 +148,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         };
         StartProgress GetStartProgress() const;
 
+        std::wstring TextToReadAloud() const;
+        bool HasOutputToReadAloud() const;
+
         bool InViMode() const;
         std::optional<::Microsoft::Terminal::Core::Terminal::ViInfo> ViInfo() const;
         bool TryViModeKey(const WORD vkey, const WORD scanCode, const ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
