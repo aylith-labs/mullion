@@ -17,6 +17,7 @@ namespace ControlUnitTests
         END_TEST_CLASS()
 
         TEST_METHOD(DropsOtherMachinesOnce);
+        TEST_METHOD(DropsWhatLeadsToOtherMachines);
         TEST_METHOD(KeepsEverythingElse);
         TEST_METHOD(SurvivesOddFiles);
 
@@ -84,6 +85,24 @@ namespace ControlUnitTests
             const auto before = checked;
             DropUnchecked(checked);
             VERIFY_IS_TRUE(before == checked);
+        }
+    }
+
+    void SavedDirectoriesTests::DropsWhatLeadsToOtherMachines()
+    {
+        const auto link = std::filesystem::temp_directory_path() / (L"mullion saved " + std::to_wstring(GetCurrentProcessId()));
+        if (!CreateSymbolicLinkW(link.c_str(), LR"(\\server.example\share)", SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE | SYMBOLIC_LINK_FLAG_DIRECTORY))
+        {
+            Log::Comment(L"This account may not make symbolic links, so they were not tested.");
+            return;
+        }
+        const auto cleanup = wil::scope_exit([&] { RemoveDirectoryW(link.c_str()); });
+
+        auto root = _state(til::u16u8(link.wstring()));
+        ::Microsoft::Terminal::SavedDirectories::DropUnchecked(root);
+        for (const auto& tab : _tabs(root))
+        {
+            VERIFY_IS_FALSE(tab.isMember("startingDirectory"));
         }
     }
 

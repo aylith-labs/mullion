@@ -26,7 +26,7 @@ namespace Microsoft::Terminal::SavedDirectories
             {
                 constexpr const char* directoryKey{ "startingDirectory" };
                 if (const auto& directory = std::as_const(value)[directoryKey];
-                    directory.isString() && ::Microsoft::Console::Utils::IsRemoteUncPath(til::u8u16(directory.asString())))
+                    directory.isString() && ::Microsoft::Console::Utils::LeadsToRemotePath(til::u8u16(directory.asString())))
                 {
                     // The profile's own directory takes its place, which may be the same one.
                     value.removeMember(directoryKey);
@@ -48,8 +48,8 @@ namespace Microsoft::Terminal::SavedDirectories
         state[CheckedKey] = true;
     }
 
-    // Takes the directories on other machines out of a state file without the mark. Judges
-    // the text and opens nothing.
+    // Takes the directories on other machines out of a state file without the mark, also
+    // those behind a link on this one. Links are read and not followed.
     inline void DropUnchecked(Json::Value& state)
     {
         if (!state.isObject())

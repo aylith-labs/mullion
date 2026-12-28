@@ -123,6 +123,7 @@ public:
     // Where the pane starts, as the user's settings say. SetWorkingDirectory below is what
     // a program printed, and is checked.
     void SetStartingDirectory(std::wstring_view path);
+    std::wstring_view GetStartingDirectory() const noexcept;
     std::wstring_view GetWorkingDirectoryHost() noexcept;
 
     til::point GetViewportRelativeCursorPosition() const noexcept;
