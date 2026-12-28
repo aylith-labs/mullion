@@ -242,7 +242,7 @@ html:not(.js) .up-else { display: inline !important; }
 @media (max-width: 480px) { .jv pre { font-size: .74rem; padding: 10px; } }
 @media (max-width: 420px) {
   .jv { padding: 14px 12px; }
-  .jv .edge .seg-option { padding: 5px 7px; font-size: .8rem; }
+  .jv .edge .seg-option { padding: 5px 4px; font-size: .78rem; }
 }
 
 /* From 600px both drawings take the pictures' shape, 16 by 9, and scale with
@@ -340,7 +340,7 @@ html:not(.js) .up-else { display: inline !important; }
 .news a:hover { color: var(--accent-text); }
 .ab-i .go { justify-self: start; }
 /* Numbers that arrive a moment after the text: zeros keep their room. */
-[data-up] { font-variant-numeric: tabular-nums; }
+[data-up] { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wait { visibility: hidden; }
 
 /* ---------------------------------------------------------------- Compare */
