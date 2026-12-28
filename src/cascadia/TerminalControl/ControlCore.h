@@ -175,6 +175,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Control::ProgramStatusInfo GetProgramStatus() const;
         void MarkProgramStatusSeen();
 
+        void WatchText(const winrt::hstring& text);
+        void StopWatchingText();
+        bool IsWatchingText() const noexcept;
+        void GoToMatch(const Control::TextMatchedEventArgs& match);
+
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
         hstring WorkingDirectory() const;
@@ -314,6 +319,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<IInspectable, Control::SearchMissingCommandEventArgs> SearchMissingCommand;
         til::typed_event<IInspectable, Control::ShowNotificationEventArgs> ShowNotification;
         til::typed_event<IInspectable, Control::CommandFinishedEventArgs> CommandFinished;
+        til::typed_event<IInspectable, Control::TextMatchedEventArgs> TextMatched;
         til::typed_event<> ProgramStatusChanged;
         til::typed_event<> RefreshQuickFixUI;
         til::typed_event<IInspectable, Control::WindowSizeChangedEventArgs> WindowSizeChanged;
@@ -327,8 +333,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             std::unique_ptr<til::throttled_func<>> outputIdle;
             std::unique_ptr<til::throttled_func<bool>> focusChanged;
+            std::unique_ptr<til::throttled_func<>> findWatchedText;
             std::shared_ptr<ThrottledFunc<Control::ScrollPositionChangedArgs>> updateScrollBar;
         };
+
+        // What the user asked for in this pane, and what they asked for in settings.
+        std::vector<winrt::hstring> _watchedTexts;
+        std::vector<std::wstring> _watchedPatterns;
+        // Read on the thread of the connection.
+        std::atomic<bool> _watchesText{ false };
+        void _updateWatchedTextUnderLock();
 
         void _setupDispatcherAndCallbacks();
         void _closeConnection();

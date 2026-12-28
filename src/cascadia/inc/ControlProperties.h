@@ -46,6 +46,7 @@
     X(bool, ImageClickToEnlarge, true)                                                                            \
     X(bool, ImageContextMenu, true)                                                                               \
     X(bool, ImageDragOut, true)                                                                                   \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, WatchFor, nullptr)                        \
     X(bool, HyperlinkClickable, true)                                                                             \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkClickableKinds, nullptr)         \
     X(winrt::hstring, HyperlinkPrimaryAction)                                                                     \

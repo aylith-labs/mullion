@@ -607,6 +607,8 @@
         { "command": { "action": "moveTabGroup", "direction": "backward" }, "id": "Terminal.MoveTabGroupBackward" },
         { "command": { "action": "moveTabGroup", "window": "new" }, "id": "Terminal.MoveTabGroupToNewWindow" },
         { "command": "closeTabGroup", "id": "Terminal.CloseTabGroup" },
+        { "command": "watchText", "id": "Terminal.WatchSelectedText" },
+        { "command": "stopWatchingText", "id": "Terminal.StopWatchingText" },
         { "command": "toggleTabPinned", "id": "Terminal.ToggleTabPinned" },
         { "command": "toggleReadOnlyMode", "id": "Terminal.ToggleReadOnlyMode" },
         { "command": "enableReadOnlyMode", "id": "Terminal.EnableReadOnlyMode" },

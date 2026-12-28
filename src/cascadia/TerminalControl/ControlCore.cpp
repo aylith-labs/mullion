@@ -246,6 +246,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _focusChanged(focused);
             });
 
+        // Looks for watched text. Only called when there is any to watch for. It
+        // doesn't wait for the output to pause, because a program may never do that.
+        shared->findWatchedText = std::make_unique<til::throttled_func<>>(
+            til::throttled_func_options{
+                .delay = std::chrono::milliseconds{ 250 },
+                .trailing = true,
+            },
+            [this]() {
+                // The same as above goes for the use of `this` here.
+                std::vector<::Microsoft::Terminal::Core::TextWatch::Match> matches;
+                {
+                    const auto lock = _terminal->LockForWriting();
+                    matches = _terminal->FindWatchedText();
+                }
+                if (!matches.empty())
+                {
+                    auto& last = matches.back();
+                    const auto args = winrt::make_self<implementation::TextMatchedEventArgs>();
+                    args->Count(gsl::narrow_cast<uint32_t>(matches.size()));
+                    args->Text(winrt::hstring{ last.Text });
+                    args->Line(winrt::hstring{ last.Line });
+                    args->Row = last.Row;
+                    args->Start = last.Start;
+                    args->End = last.End;
+                    TextMatched.raise(*this, *args);
+                }
+            });
+
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
         shared->updateScrollBar = std::make_shared<ThrottledFunc<Control::ScrollPositionChangedArgs>>(
             _dispatcher,
@@ -298,6 +326,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // we're re-attached to a new control (on a possibly new UI thread).
         const auto shared = _shared.lock();
         shared->outputIdle.reset();
+        shared->findWatchedText.reset();
         shared->updateScrollBar.reset();
     }
 
@@ -473,6 +502,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->EnableTransparentBackground(_isBackgroundTransparent());
 
             _initializedTerminal.store(true, std::memory_order_relaxed);
+            _terminal->SetWatchedText(_watchedPatterns);
         } // scope for TerminalLock
 
         _raiseFontSizeChanged();
@@ -1019,6 +1049,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             // Update the terminal core with its new Core settings
             _terminal->UpdateSettings(_settings);
+            _updateWatchedTextUnderLock();
 
             if (_initializedTerminal.load(std::memory_order_relaxed))
             {
@@ -1851,6 +1882,73 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         CommandFinished.raise(*this, make<implementation::CommandFinishedEventArgs>(hstring{ command }, std::chrono::duration_cast<Windows::Foundation::TimeSpan>(duration), reference));
     }
 
+    // Method Description:
+    // - Tells the terminal what to look for: what the profile says, and what the
+    //   user picked in this pane. Changing nothing is not a reason to start over.
+    void ControlCore::_updateWatchedTextUnderLock()
+    {
+        std::vector<std::wstring> patterns;
+        if (const auto fromSettings = _settings.WatchFor())
+        {
+            for (const auto& pattern : fromSettings)
+            {
+                patterns.emplace_back(pattern);
+            }
+        }
+        for (const auto& text : _watchedTexts)
+        {
+            patterns.emplace_back(::Microsoft::Terminal::Core::TextWatch::Escape(text));
+        }
+
+        if (patterns != _watchedPatterns)
+        {
+            _watchedPatterns = patterns;
+            _watchesText.store(!patterns.empty(), std::memory_order_relaxed);
+            // There is nothing to look at before the terminal has a size.
+            if (_initializedTerminal.load(std::memory_order_relaxed))
+            {
+                _terminal->SetWatchedText(std::move(patterns));
+            }
+        }
+    }
+
+    // Method Description:
+    // - Starts to raise TextMatched when this text is printed, until the pane is
+    //   closed or StopWatchingText is called.
+    void ControlCore::WatchText(const winrt::hstring& text)
+    {
+        if (!text.empty() && std::find(_watchedTexts.begin(), _watchedTexts.end(), text) == _watchedTexts.end())
+        {
+            const auto lock = _terminal->LockForWriting();
+            _watchedTexts.push_back(text);
+            _updateWatchedTextUnderLock();
+        }
+    }
+
+    void ControlCore::StopWatchingText()
+    {
+        const auto lock = _terminal->LockForWriting();
+        _watchedTexts.clear();
+        _updateWatchedTextUnderLock();
+    }
+
+    bool ControlCore::IsWatchingText() const noexcept
+    {
+        return !_watchedTexts.empty();
+    }
+
+    // Method Description:
+    // - Scrolls to the text and selects it, if it is still there.
+    void ControlCore::GoToMatch(const Control::TextMatchedEventArgs& match)
+    {
+        const auto matchImpl = winrt::get_self<implementation::TextMatchedEventArgs>(match);
+        const auto lock = _terminal->LockForWriting();
+        if (_terminal->SelectRow(matchImpl->Row, matchImpl->Start, matchImpl->End))
+        {
+            _updateSelectionUI();
+        }
+    }
+
     void ControlCore::OpenCWD()
     {
         const auto workingDirectory = WorkingDirectory();
@@ -2124,6 +2222,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _terminal->Write(L"\r\n");
                 }
                 _terminal->Write(message);
+                // What was here before the restart is no news.
+                _terminal->SetWatchedText(_watchedPatterns);
                 break;
             }
         }
@@ -2443,6 +2543,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (shared->outputIdle)
             {
                 (*shared->outputIdle)();
+            }
+            if (_watchesText.load(std::memory_order_relaxed) && shared->findWatchedText)
+            {
+                (*shared->findWatchedText)();
             }
         }
         catch (...)

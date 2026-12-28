@@ -55,6 +55,7 @@ namespace ControlUnitTests
         TEST_METHOD(TestShapeGlyphsKeepTheirColor);
 
         TEST_METHOD(TestCommandFinished);
+        TEST_METHOD(TestWatchText);
         TEST_METHOD(TestCommandFinishedWithoutStartMark);
         TEST_METHOD(TestCommandFinishWording);
 
@@ -1111,6 +1112,81 @@ namespace ControlUnitTests
         core->UpdateSettings(*settings, *settings);
         conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]7501;state=working\x7"));
         VERIFY_IS_NULL(core->GetProgramStatus());
+    }
+
+    void ControlCoreTests::TestWatchText()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        const auto write = [&](const std::wstring_view text) { conn->WriteInput(winrt_wstring_to_array_view(text)); };
+        const auto find = [&]() {
+            const auto lock = core->_terminal->LockForWriting();
+            return core->_terminal->FindWatchedText();
+        };
+
+        write(L"an error before\r\n");
+        VERIFY_IS_FALSE(core->IsWatchingText());
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"What is there already is not new");
+        {
+            const auto lock = core->_terminal->LockForWriting();
+            core->_terminal->SetWatchedText({ L"err(or|no)" });
+        }
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"What comes after it is, once");
+        write(L"all is well\r\nan \x1b[31mERR\x1b[mOR after\r\n");
+        auto matches = find();
+        VERIFY_ARE_EQUAL(1u, matches.size());
+        VERIFY_ARE_EQUAL(L"ERROR", matches[0].Text);
+        VERIFY_ARE_EQUAL(L"an ERROR after", matches[0].Line);
+        VERIFY_ARE_EQUAL(2u, matches[0].Row);
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"Painting the same line again is not new, another one in an old place is");
+        write(L"\x1b[3;1Han ERROR after");
+        VERIFY_ARE_EQUAL(0u, find().size());
+        write(L"\x1b[2;1Hnow errno 5");
+        VERIFY_ARE_EQUAL(1u, find().size());
+
+        Log::Comment(L"Nothing is missed or counted twice when the lines scroll");
+        write(L"\x1b[4;1H");
+        for (auto i = 0; i < 50; ++i)
+        {
+            write(L"line\r\nerror\r\n");
+        }
+        VERIFY_ARE_EQUAL(50u, find().size());
+        VERIFY_ARE_EQUAL(0u, find().size());
+
+        Log::Comment(L"Not even when the first ones leave the buffer");
+        const auto height = core->_terminal->GetTextBuffer().GetSize().Height();
+        for (auto i = 0; i < height; ++i)
+        {
+            write(L"line\r\n");
+        }
+        write(L"error\r\n");
+        matches = find();
+        VERIFY_ARE_EQUAL(1u, matches.size());
+        VERIFY_IS_GREATER_THAN(core->_terminal->GetTextBuffer().RowsDropped(), 0u);
+        {
+            const auto lock = core->_terminal->LockForWriting();
+            VERIFY_IS_TRUE(core->_terminal->SelectRow(matches[0].Row, matches[0].Start, matches[0].End));
+            VERIFY_IS_FALSE(core->_terminal->SelectRow(0, { 0, 0 }, { 5, 0 }));
+        }
+
+        Log::Comment(L"Selected text is taken for what it is");
+        core->WatchText(L"a+b (c)");
+        VERIFY_IS_TRUE(core->IsWatchingText());
+        write(L"aab c\r\nA+B (C)\r\n");
+        VERIFY_ARE_EQUAL(1u, find().size());
+        core->StopWatchingText();
+        VERIFY_IS_FALSE(core->IsWatchingText());
+        write(L"a+b (c)\r\n");
+        VERIFY_ARE_EQUAL(0u, find().size());
     }
 
     void ControlCoreTests::TestCommandFinished()

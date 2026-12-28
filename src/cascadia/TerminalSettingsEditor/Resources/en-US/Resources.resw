@@ -2469,6 +2469,54 @@
     <value>Desktop notification</value>
     <comment>A check box: show a desktop notification when a command has ended.</comment>
   </data>
+  <data name="Profile_WatchFor.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Watch for text</value>
+    <comment>Name for a group of settings about text the user is told about when it appears.</comment>
+  </data>
+  <data name="Profile_WatchFor.Header" xml:space="preserve">
+    <value>Watch for text</value>
+    <comment>Header for a group of settings about text the user is told about when it appears.</comment>
+  </data>
+  <data name="Profile_WatchFor.Description" xml:space="preserve">
+    <value>Tells you when text you care about appears in a pane you are not looking at.</value>
+    <comment>A description for what the "watch for text" settings do.</comment>
+  </data>
+  <data name="Profile_WatchForText.Header" xml:space="preserve">
+    <value>Text to watch for</value>
+    <comment>Header for a text box with one regular expression per line.</comment>
+  </data>
+  <data name="Profile_WatchForText.Description" xml:space="preserve">
+    <value>One regular expression per line. Upper and lower case are the same.</value>
+    <comment>A description for a text box.</comment>
+  </data>
+  <data name="Profile_WatchForBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Text to watch for</value>
+    <comment>Name for a text box with one regular expression per line.</comment>
+  </data>
+  <data name="Profile_WatchForBox.PlaceholderText" xml:space="preserve">
+    <value>build (succeeded|failed)</value>
+    <comment>An example of a regular expression, shown in an empty text box. Do not translate the punctuation.</comment>
+  </data>
+  <data name="Profile_WatchForInvalid" xml:space="preserve">
+    <value>Not a valid regular expression: {0}</value>
+    <comment>{0} is what the user typed.</comment>
+  </data>
+  <data name="Profile_WatchForAction.Header" xml:space="preserve">
+    <value>How to tell me</value>
+    <comment>Header for a group of check boxes: the ways to announce that the text has appeared.</comment>
+  </data>
+  <data name="Profile_WatchForActionTab.Content" xml:space="preserve">
+    <value>Count on the tab</value>
+    <comment>A check box: show on the tab how often the text has appeared.</comment>
+  </data>
+  <data name="Profile_WatchForActionTaskbar.Content" xml:space="preserve">
+    <value>Flash taskbar</value>
+    <comment>A check box: flash the taskbar button when the text has appeared.</comment>
+  </data>
+  <data name="Profile_WatchForActionNotification.Content" xml:space="preserve">
+    <value>Desktop notification</value>
+    <comment>A check box: show a desktop notification when the text has appeared.</comment>
+  </data>
   <data name="Profile_BellStyle.Header" xml:space="preserve">
     <value>Bell notification style</value>
     <comment>Header for a control to select the how the app notifies the user. "Bell" is the common term in terminals for the BEL character (like the metal device used to chime).</comment>

@@ -140,6 +140,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::ScrollUp, USES_RESOURCE(L"ScrollUpCommandKey") },
                 { ShortcutAction::ScrollUpPage, USES_RESOURCE(L"ScrollUpPageCommandKey") },
                 { ShortcutAction::SearchForText, USES_RESOURCE(L"SearchForText") },
+                { ShortcutAction::WatchText, USES_RESOURCE(L"WatchSelectedTextCommandKey") },
+                { ShortcutAction::StopWatchingText, USES_RESOURCE(L"StopWatchingTextCommandKey") },
                 { ShortcutAction::SelectAll, USES_RESOURCE(L"SelectAllCommandKey") },
                 { ShortcutAction::SelectCommand, USES_RESOURCE(L"SelectCommand") },
                 { ShortcutAction::SelectOutput, USES_RESOURCE(L"SelectOutput") },
@@ -220,6 +222,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::make<ExecuteCommandlineArgs>();
         case Model::ShortcutAction::FindMatch:
             return winrt::make<FindMatchArgs>();
+        case Model::ShortcutAction::WatchText:
+            return winrt::make<WatchTextArgs>();
         case Model::ShortcutAction::SearchForText:
             return winrt::make<SearchForTextArgs>();
         case Model::ShortcutAction::GlobalSummon:

@@ -1158,6 +1158,50 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void TerminalPage::_HandleWatchText(const IInspectable& /*sender*/, const ActionEventArgs& args)
+    {
+        const auto control{ _GetActiveControl() };
+        if (!control)
+        {
+            return;
+        }
+
+        const auto realArgs = args.ActionArgs().try_as<WatchTextArgs>();
+        auto text = realArgs ? realArgs.Text() : winrt::hstring{};
+        if (text.empty() && control.HasSelection())
+        {
+            // A line at most: what a program prints next time may not break in the
+            // same places.
+            const auto selected = control.SelectedText(true);
+            std::wstring_view line{ selected };
+            line = til::trim(line.substr(0, line.find_first_of(L"\r\n")), L' ');
+            text = winrt::hstring{ line };
+        }
+        if (!text.empty())
+        {
+            control.WatchText(text);
+            if (const auto tab{ _GetFocusedTabImpl() })
+            {
+                tab->UpdateWatching();
+            }
+            args.Handled(true);
+        }
+    }
+
+    void TerminalPage::_HandleStopWatchingText(const IInspectable& /*sender*/, const ActionEventArgs& args)
+    {
+        const auto control{ _GetActiveControl() };
+        if (control && control.IsWatchingText())
+        {
+            control.StopWatchingText();
+            if (const auto tab{ _GetFocusedTabImpl() })
+            {
+                tab->UpdateWatching();
+            }
+            args.Handled(true);
+        }
+    }
+
     void TerminalPage::_HandleSearchForText(const IInspectable& /*sender*/,
                                             const ActionEventArgs& args)
     {

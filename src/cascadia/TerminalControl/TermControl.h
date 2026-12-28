@@ -111,6 +111,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const uint64_t TaskbarProgress() const noexcept;
         Control::ProgramStatusInfo GetProgramStatus() const;
         void MarkProgramStatusSeen();
+        void WatchText(const winrt::hstring& text);
+        void StopWatchingText();
+        bool IsWatchingText() const noexcept;
+        void GoToMatch(const Control::TextMatchedEventArgs& match);
 
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
@@ -264,6 +268,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, Control::PasteFromClipboardEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(ShowNotification,         IInspectable, Control::ShowNotificationEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(CommandFinished,          IInspectable, Control::CommandFinishedEventArgs);
+        BUBBLED_FORWARDED_TYPED_EVENT(TextMatched,              IInspectable, Control::TextMatchedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(ProgramStatusChanged,     IInspectable, IInspectable);
 
         // clang-format on
@@ -689,6 +694,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker SearchMissingCommand;
             til::event_revoker ShowNotification;
             til::event_revoker CommandFinished;
+            til::event_revoker TextMatched;
             til::event_revoker ProgramStatusChanged;
             til::event_revoker RefreshQuickFixUI;
             til::event_revoker WindowSizeChanged;

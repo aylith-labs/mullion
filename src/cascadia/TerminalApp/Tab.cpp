@@ -545,6 +545,7 @@ namespace winrt::TerminalApp::implementation
             {
                 ShowBellIndicator(false);
             }
+            _TextMatchesSeen();
         }
     }
 
@@ -697,6 +698,46 @@ namespace winrt::TerminalApp::implementation
         ASSERT_UI_THREAD();
 
         _tabStatus.BellIndicator(show);
+    }
+
+    // Method Description:
+    // - Text the user wants to know about appeared in this tab. Counts it until
+    //   they have a look.
+    void Tab::AddTextMatches(const uint32_t count)
+    {
+        ASSERT_UI_THREAD();
+
+        _textMatches += count;
+        _tabStatus.WatchCount(_textMatches > 99 ? winrt::hstring{ L"99+" } : winrt::to_hstring(_textMatches));
+        _tabStatus.ShowsWatch(true);
+    }
+
+    void Tab::_TextMatchesSeen()
+    {
+        if (_textMatches)
+        {
+            _textMatches = 0;
+            _tabStatus.WatchCount({});
+            UpdateWatching();
+        }
+    }
+
+    // Method Description:
+    // - Shows whether the user asked for text in one of the panes. Not for what
+    //   the settings watch for: that is always so, and says nothing.
+    void Tab::UpdateWatching()
+    {
+        ASSERT_UI_THREAD();
+
+        auto watching = false;
+        if (_rootPane)
+        {
+            _rootPane->WalkTree([&](const auto& pane) {
+                const auto control = pane->GetTerminalControl();
+                watching |= control && control.IsWatchingText();
+            });
+        }
+        _tabStatus.ShowsWatch(watching || _textMatches > 0);
     }
 
     // Method Description:
@@ -1382,7 +1423,7 @@ namespace winrt::TerminalApp::implementation
     // - Whether the user would want to know about this tab if it wasn't shown.
     bool Tab::WantsAttention() const
     {
-        return _tabStatus.IsProgramBlocked() || _tabStatus.BellIndicator();
+        return _tabStatus.IsProgramBlocked() || _tabStatus.BellIndicator() || _textMatches > 0;
     }
 
     void Tab::SharedWidth(const std::optional<double> width)
@@ -1429,7 +1470,8 @@ namespace winrt::TerminalApp::implementation
         static constexpr double glyphWidth = 20;
         const auto glyphs = _tabStatus.IsProgramBlocked() + _tabStatus.IsProgramDone() + _tabStatus.IsProgramFailed() +
                             _tabStatus.BellIndicator() + _tabStatus.IsPaneZoomed() + _tabStatus.IsReadOnlyActive() +
-                            _tabStatus.IsConnectionClosed() + _tabStatus.IsInputBroadcastActive() + _showTabIndex;
+                            _tabStatus.IsConnectionClosed() + _tabStatus.IsInputBroadcastActive() + _showTabIndex +
+                            _tabStatus.ShowsWatch() + (_textMatches > 0);
         _ownWidth = std::nullopt;
         if (iconOnly)
         {
@@ -1635,6 +1677,21 @@ namespace winrt::TerminalApp::implementation
                     if (tab && content)
                     {
                         tab->TabCommandFinished.raise(content, args);
+                    }
+                });
+
+            // Raised on a background thread.
+            events.TextMatched = terminal.GetTermControl().TextMatched(
+                winrt::auto_revoke,
+                [dispatcher, weakThis, weakTerminal = winrt::make_weak(terminal)](auto&&, auto args) -> safe_void_coroutine {
+                    const auto weakThisCopy = weakThis;
+                    const auto weakTerminalCopy = weakTerminal;
+                    co_await wil::resume_foreground(dispatcher);
+                    const auto tab{ weakThisCopy.get() };
+                    const auto content{ weakTerminalCopy.get() };
+                    if (tab && content)
+                    {
+                        tab->TabTextMatched.raise(content, args);
                     }
                 });
 
@@ -2044,6 +2101,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     tab->ShowBellIndicator(false);
                 }
+                tab->_TextMatchesSeen();
             }
         });
 

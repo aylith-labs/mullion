@@ -25,6 +25,7 @@
 #include "SearchMissingCommandEventArgs.g.h"
 #include "ShowNotificationEventArgs.g.h"
 #include "CommandFinishedEventArgs.g.h"
+#include "TextMatchedEventArgs.g.h"
 #include "ProgramStatusInfo.g.h"
 #include "WindowSizeChangedEventArgs.g.h"
 
@@ -357,6 +358,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::property<winrt::hstring> Command;
         til::property<Windows::Foundation::TimeSpan> Duration;
         til::property<Windows::Foundation::IReference<uint32_t>> ExitCode;
+    };
+
+    struct TextMatchedEventArgs : public TextMatchedEventArgsT<TextMatchedEventArgs>
+    {
+    public:
+        til::property<uint32_t> Count;
+        til::property<winrt::hstring> Text;
+        til::property<winrt::hstring> Line;
+
+        // Where the text is, for ControlCore::GoToMatch.
+        uint64_t Row{ 0 };
+        til::point Start;
+        til::point End;
     };
 
     struct WindowSizeChangedEventArgs : public WindowSizeChangedEventArgsT<WindowSizeChangedEventArgs>

@@ -177,6 +177,15 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
+        newTabImpl->TabTextMatched([weakThis{ get_weak() }, weakTab{ newTabImpl->get_weak() }](const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::TextMatchedEventArgs& args) {
+            const auto page{ weakThis.get() };
+            const auto tab{ weakTab.get() };
+            if (page && tab)
+            {
+                page->_OnTextMatched(tab, content, args);
+            }
+        });
+
         newTabImpl->TabCommandFinished([weakThis{ get_weak() }, weakTab{ newTabImpl->get_weak() }](const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args) {
             const auto page{ weakThis.get() };
             const auto tab{ weakTab.get() };
@@ -1775,6 +1784,40 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - Text the user wants to know about appeared in one of our panes. Tells them
+    //   in the ways the pane's profile asks for, unless they are looking at it.
+    void TerminalPage::_OnTextMatched(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::TextMatchedEventArgs& args)
+    {
+        const auto profile{ content.GetProfile() };
+        if (!profile || _IsLookingAtPane(tab, content))
+        {
+            return;
+        }
+
+        const auto action{ profile.WatchForAction() };
+        if (WI_IsFlagSet(action, CommandFinishAction::Tab))
+        {
+            tab->AddTextMatches(args.Count());
+        }
+        if (WI_IsFlagSet(action, CommandFinishAction::Taskbar))
+        {
+            RaiseVisualBell.raise(nullptr, nullptr);
+        }
+        if (WI_IsFlagSet(action, CommandFinishAction::Notification))
+        {
+            const winrt::hstring title{ RS_fmt(L"TextMatched_Title", ::TerminalApp::CommandFinish::Shorten(args.Text(), 60)) };
+            const auto line{ ::TerminalApp::CommandFinish::Shorten(args.Line()) };
+            const winrt::hstring body{ args.Count() > 1 ? RS_fmt(L"TextMatched_BodyMore", line, args.Count() - 1) : line };
+            _SendDesktopNotification(title, body, tab, content, true, [weakControl{ winrt::make_weak(content.GetTermControl()) }, args]() {
+                if (const auto control{ weakControl.get() })
+                {
+                    control.GoToMatch(args);
+                }
+            });
+        }
+    }
+
+    // Method Description:
     // - Sends a desktop toast notification with the given title and body.
     //   When the toast is activated (clicked), the window is summoned and
     //   the originating tab is focused.
@@ -1783,7 +1826,7 @@ namespace winrt::TerminalApp::implementation
     // - body: The body text. If empty, a standard tab-activity message is built.
     // - tab: The tab to switch to when the toast is activated.
     // - evenWhenFocused: send it although the user is looking at the pane.
-    void TerminalPage::_SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused)
+    void TerminalPage::_SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused, std::function<void()> onActivated)
     {
         // Don't send a notification if the window is focused and the requesting
         // pane is the active pane. The user is already looking at it - unless
@@ -1840,12 +1883,12 @@ namespace winrt::TerminalApp::implementation
             .Tag = tabTag
         };
 
-        implementation::DesktopNotification::SendNotification(args, [weakThis{ get_weak() }, weakTab{ tab->get_weak() }, weakContent{ winrt::make_weak(content) }]() {
+        implementation::DesktopNotification::SendNotification(args, [weakThis{ get_weak() }, weakTab{ tab->get_weak() }, weakContent{ winrt::make_weak(content) }, onActivated = std::move(onActivated)]() {
             if (const auto page{ weakThis.get() })
             {
                 // The toast Activated callback runs on a background thread.
                 // Marshal to the UI thread for tab focus and window summon.
-                page->Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakPage{ page->get_weak() }, weakTab, weakContent]() {
+                page->Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakPage{ page->get_weak() }, weakTab, weakContent, onActivated]() {
                     if (const auto p{ weakPage.get() })
                     {
                         if (const auto t{ weakTab.get() })
@@ -1866,6 +1909,10 @@ namespace winrt::TerminalApp::implementation
                                             rootPane->FocusPane(pane);
                                         }
                                     });
+                                }
+                                if (onActivated)
+                                {
+                                    onActivated();
                                 }
                             }
                             else

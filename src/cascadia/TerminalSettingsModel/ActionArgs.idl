@@ -463,6 +463,12 @@ namespace Microsoft.Terminal.Settings.Model
         String QueryUrl { get; };
     };
 
+    [default_interface] runtimeclass WatchTextArgs : IActionArgs, IActionArgsDescriptorAccess
+    {
+        // Empty for the selected text
+        String Text { get; };
+    };
+
     [default_interface] runtimeclass GlobalSummonArgs : IActionArgs, IActionArgsDescriptorAccess
     {
         String Name { get; };

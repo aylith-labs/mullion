@@ -106,6 +106,14 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<Object, ShowNotificationEventArgs> ShowNotification;
         event Windows.Foundation.TypedEventHandler<Object, CommandFinishedEventArgs> CommandFinished;
 
+        // Raises TextMatched when this text is printed. The WatchFor setting does so too.
+        void WatchText(String text);
+        void StopWatchingText();
+        // Whether WatchText was called, whatever the setting says.
+        Boolean IsWatchingText { get; };
+        void GoToMatch(TextMatchedEventArgs match);
+        event Windows.Foundation.TypedEventHandler<Object, TextMatchedEventArgs> TextMatched;
+
         // Null when the program in this terminal has not said what it is doing.
         ProgramStatusInfo GetProgramStatus();
         // The user is looking, so what finished needs no more pointing out.

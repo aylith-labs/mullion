@@ -193,6 +193,8 @@ Author(s):
     X(CommandFinishNotification, NotifyOnCommandFinish, "notifyOnCommandFinish", CommandFinishNotification::Never)                                             \
     X(int32_t, NotifyOnCommandFinishAfter, "notifyOnCommandFinishAfter", 10)                                                                                   \
     X(CommandFinishAction, NotifyOnCommandFinishAction, "notifyOnCommandFinishAction", CommandFinishAction::All)                                               \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, WatchFor, "watchFor", nullptr)                                                         \
+    X(CommandFinishAction, WatchForAction, "watchForAction", CommandFinishAction::All)                                                                         \
     X(bool, AllowKeypadMode, "compatibility.allowDECNKM", false)                                                                                               \
     X(hstring, DragDropDelimiter, "dragDropDelimiter", L" ")                                                                                                   \
     X(Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle, "pathTranslationStyle", Microsoft::Terminal::Control::PathTranslationStyle::None)

@@ -279,6 +279,53 @@
                 </local:SettingsExpander.Items>
             </local:SettingsExpander>
 
+            <!--  Watch for text  -->
+            <local:SettingsExpander x:Name="WatchFor"
+                                    x:Uid="Profile_WatchFor"
+                                    IsForkFeature="True">
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="WatchForText"
+                                        x:Uid="Profile_WatchForText">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <StackPanel>
+                                <TextBox x:Uid="Profile_WatchForBox"
+                                         Width="300"
+                                         MinHeight="88"
+                                         MaxHeight="200"
+                                         AcceptsReturn="True"
+                                         FontFamily="Cascadia Mono, Consolas"
+                                         IsSpellCheckEnabled="False"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Text="{x:Bind Profile.WatchForText, Mode=TwoWay}" />
+                                <TextBlock MaxWidth="300"
+                                           Margin="0,4,0,0"
+                                           Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                           Text="{x:Bind Profile.WatchForError, Mode=OneWay}"
+                                           TextWrapping="Wrap"
+                                           Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(Profile.WatchForError), Mode=OneWay}" />
+                            </StackPanel>
+                            <local:SettingResetButton SettingName="WatchFor"
+                                                      Target="{x:Bind Profile}" />
+                        </StackPanel>
+                    </local:SettingsCard>
+                    <local:SettingsCard x:Name="WatchForAction"
+                                        x:Uid="Profile_WatchForAction">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <StackPanel>
+                                <CheckBox x:Uid="Profile_WatchForActionTab"
+                                          IsChecked="{x:Bind Profile.IsWatchForActionSet(1), BindBack=Profile.SetWatchForActionTab, Mode=TwoWay}" />
+                                <CheckBox x:Uid="Profile_WatchForActionTaskbar"
+                                          IsChecked="{x:Bind Profile.IsWatchForActionSet(2), BindBack=Profile.SetWatchForActionTaskbar, Mode=TwoWay}" />
+                                <CheckBox x:Uid="Profile_WatchForActionNotification"
+                                          IsChecked="{x:Bind Profile.IsWatchForActionSet(4), BindBack=Profile.SetWatchForActionNotification, Mode=TwoWay}" />
+                            </StackPanel>
+                            <local:SettingResetButton SettingName="WatchForAction"
+                                                      Target="{x:Bind Profile}" />
+                        </StackPanel>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+
             <!--  RightClickContextMenu  -->
             <local:SettingsCard x:Name="RightClickContextMenu"
                                 x:Uid="Profile_RightClickContextMenu"

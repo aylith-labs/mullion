@@ -8027,6 +8027,12 @@ namespace winrt::TerminalApp::implementation
         if (withSelection)
         {
             makeItem(RS_(L"SearchWebText"), L"\xF6FA", ActionAndArgs{ ShortcutAction::SearchForText, nullptr }, menu);
+            makeItem(RS_(L"WatchTextMenuText"), L"\xE7B3", ActionAndArgs{ ShortcutAction::WatchText, nullptr }, menu);
+        }
+
+        if (control.IsWatchingText())
+        {
+            makeItem(RS_(L"StopWatchingTextMenuText"), L"\xED1A", ActionAndArgs{ ShortcutAction::StopWatchingText, nullptr }, menu);
         }
 
         makeItem(RS_(L"TabClose"), L"\xE711", ActionAndArgs{ ShortcutAction::CloseTab, CloseTabArgs{ _GetFocusedTabIndex().value() } }, menu);

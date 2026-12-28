@@ -1880,6 +1880,54 @@ void Terminal::ColorSelection(const TextAttribute& attr, winrt::Microsoft::Termi
 }
 
 // Method Description:
+// - Sets the regular expressions FindWatchedText looks for. What is in the buffer
+//   already is not reported.
+void Terminal::SetWatchedText(std::vector<std::wstring> patterns)
+{
+    _assertLocked();
+    _textWatch.SetPatterns(std::move(patterns), _activeBuffer(), _GetMutableViewport().Top());
+}
+
+// Method Description:
+// - Finds the watched text that was printed since the last call.
+std::vector<TextWatch::Match> Terminal::FindWatchedText()
+{
+    _assertLocked();
+    return _textWatch.FindNew(_activeBuffer(), _GetMutableViewport().Top());
+}
+
+// Method Description:
+// - Selects text by a row number that counts the rows which left the buffer
+//   (TextBuffer::RowsDropped), and scrolls to it.
+// Arguments:
+// - row: that number, for the row start is in
+// - start, end: where the text was when the number was made, with end exclusive
+// Return Value:
+// - false if the text is not in the buffer anymore
+bool Terminal::SelectRow(const uint64_t row, til::point start, til::point end)
+{
+    _assertLocked();
+
+    const auto& buffer = _activeBuffer();
+    const auto dropped = buffer.RowsDropped();
+    const auto size = buffer.GetSize();
+    if (row < dropped || row - dropped >= gsl::narrow_cast<uint64_t>(size.Height()))
+    {
+        return false;
+    }
+
+    const auto delta = gsl::narrow_cast<til::CoordType>(row - dropped) - start.y;
+    start.y += delta;
+    end.y += delta;
+    if (!size.IsInBounds(start) || !size.IsInBounds(end, true))
+    {
+        return false;
+    }
+    SelectNewRegion(start, end);
+    return true;
+}
+
+// Method Description:
 // - Returns the position of the cursor relative to the visible viewport
 til::point Terminal::GetViewportRelativeCursorPosition() const noexcept
 {

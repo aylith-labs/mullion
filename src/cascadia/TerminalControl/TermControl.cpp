@@ -406,6 +406,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.SearchMissingCommand = _core->SearchMissingCommand(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleSearchMissingCommand });
         _revokers.ShowNotification = _core->ShowNotification(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleShowNotification });
         _revokers.CommandFinished = _core->CommandFinished(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleCommandFinished });
+        _revokers.TextMatched = _core->TextMatched(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleTextMatched });
         _revokers.ProgramStatusChanged = _core->ProgramStatusChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleProgramStatusChanged });
         _revokers.WindowSizeChanged = _core->WindowSizeChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWindowSizeChanged });
         _revokers.WriteToClipboard = _core->WriteToClipboard(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWriteToClipboard });
@@ -3693,6 +3694,26 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::MarkProgramStatusSeen()
     {
         _core->MarkProgramStatusSeen();
+    }
+
+    void TermControl::WatchText(const winrt::hstring& text)
+    {
+        _core->WatchText(text);
+    }
+
+    void TermControl::StopWatchingText()
+    {
+        _core->StopWatchingText();
+    }
+
+    bool TermControl::IsWatchingText() const noexcept
+    {
+        return _core->IsWatchingText();
+    }
+
+    void TermControl::GoToMatch(const Control::TextMatchedEventArgs& match)
+    {
+        _core->GoToMatch(match);
     }
 
     void TermControl::BellLightOn()

@@ -51,6 +51,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void SetBellStyleNotification(winrt::Windows::Foundation::IReference<bool> on);
 
         // when a command finishes
+        winrt::hstring WatchForText() const;
+        void WatchForText(const winrt::hstring& text);
+        winrt::hstring WatchForError() const;
+        bool IsWatchForActionSet(const uint32_t flag);
+        void SetWatchForActionTab(winrt::Windows::Foundation::IReference<bool> on);
+        void SetWatchForActionTaskbar(winrt::Windows::Foundation::IReference<bool> on);
+        void SetWatchForActionNotification(winrt::Windows::Foundation::IReference<bool> on);
         bool NotifiesOnCommandFinish() const;
         bool IsCommandFinishActionSet(const uint32_t flag);
         void SetCommandFinishActionTab(winrt::Windows::Foundation::IReference<bool> on);
@@ -194,6 +201,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, NotifyOnCommandFinish)          \
     X(_profile, NotifyOnCommandFinishAfter)     \
     X(_profile, NotifyOnCommandFinishAction)    \
+    X(_profile, WatchFor)                       \
+    X(_profile, WatchForAction)                 \
     X(_profile, AnswerbackMessage)              \
     X(_profile, RainbowSuggestions)             \
     X(_profile, PathTranslationStyle)           \

@@ -47,6 +47,7 @@
 #include "RenameWindowArgs.g.h"
 #include "OpenWorkspaceArgs.g.h"
 #include "SearchForTextArgs.g.h"
+#include "WatchTextArgs.g.h"
 #include "GlobalSummonArgs.g.h"
 #include "FocusPaneArgs.g.h"
 #include "ExportBufferArgs.g.h"
@@ -271,6 +272,10 @@ protected:                                                                  \
 ////////////////////////////////////////////////////////////////////////////////
 #define OPEN_WORKSPACE_ARGS(X) \
     X(winrt::hstring, Name, "name", false, ArgTypeHint::None, L"")
+
+////////////////////////////////////////////////////////////////////////////////
+#define WATCH_TEXT_ARGS(X) \
+    X(winrt::hstring, Text, "text", false, ArgTypeHint::None, L"")
 
 ////////////////////////////////////////////////////////////////////////////////
 #define SEARCH_FOR_TEXT_ARGS(X) \
@@ -990,6 +995,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     ACTION_ARGS_STRUCT(OpenWorkspaceArgs, OPEN_WORKSPACE_ARGS);
 
     ACTION_ARGS_STRUCT(SearchForTextArgs, SEARCH_FOR_TEXT_ARGS);
+
+    ACTION_ARGS_STRUCT(WatchTextArgs, WATCH_TEXT_ARGS);
 
     struct GlobalSummonArgs : public GlobalSummonArgsT<GlobalSummonArgs>
     {

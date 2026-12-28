@@ -88,6 +88,8 @@
     ON_ALL_ACTIONS(OpenWindowRenamer)       \
     ON_ALL_ACTIONS(DisplayWorkingDirectory) \
     ON_ALL_ACTIONS(SearchForText)           \
+    ON_ALL_ACTIONS(WatchText)               \
+    ON_ALL_ACTIONS(StopWatchingText)        \
     ON_ALL_ACTIONS(GlobalSummon)            \
     ON_ALL_ACTIONS(QuakeMode)               \
     ON_ALL_ACTIONS(FocusPane)               \
@@ -139,6 +141,7 @@
     ON_ALL_ACTIONS_WITH_ARGS(ExecuteCommandline)   \
     ON_ALL_ACTIONS_WITH_ARGS(FindMatch)            \
     ON_ALL_ACTIONS_WITH_ARGS(SearchForText)        \
+    ON_ALL_ACTIONS_WITH_ARGS(WatchText)            \
     ON_ALL_ACTIONS_WITH_ARGS(GlobalSummon)         \
     ON_ALL_ACTIONS_WITH_ARGS(MoveFocus)            \
     ON_ALL_ACTIONS_WITH_ARGS(MovePane)             \

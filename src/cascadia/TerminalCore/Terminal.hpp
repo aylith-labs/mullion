@@ -14,6 +14,7 @@
 #include "../../types/inc/Viewport.hpp"
 #include "../../types/inc/GlyphWidth.hpp"
 #include "../../cascadia/terminalcore/ITerminalInput.hpp"
+#include "TextWatch.hpp"
 
 #include <til/generational.h>
 #include <til/ticket_lock.h>
@@ -273,6 +274,10 @@ public:
 
     void UpdatePatternsUnderLock();
 
+    void SetWatchedText(std::vector<std::wstring> patterns);
+    std::vector<::Microsoft::Terminal::Core::TextWatch::Match> FindWatchedText();
+    bool SelectRow(uint64_t row, til::point start, til::point end);
+
     const std::optional<til::color> GetTabColor() const;
 
     const size_t GetTaskbarState() const noexcept;
@@ -382,6 +387,8 @@ private:
     std::function<void()> _pfnProgramStatusChanged;
     std::function<void()> _pfnClearQuickFix;
     std::function<void(int32_t, int32_t)> _pfnWindowSizeChanged;
+
+    ::Microsoft::Terminal::Core::TextWatch _textWatch;
 
     RenderSettings _renderSettings;
     std::unique_ptr<::Microsoft::Console::VirtualTerminal::StateMachine> _stateMachine;

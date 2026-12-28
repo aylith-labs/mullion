@@ -977,6 +977,22 @@
     <value>Command failed with exit code {0}</value>
     <comment>{0} is a number. Title of a desktop notification shown when a command that ran for a while has ended with an error.</comment>
   </data>
+  <data name="TextMatched_Title" xml:space="preserve">
+    <value>"{0}" appeared</value>
+    <comment>{0} is text the user asked to be told about. Title of a desktop notification.</comment>
+  </data>
+  <data name="TextMatched_BodyMore" xml:space="preserve">
+    <value>{0}&#10;and {1} more</value>
+    <comment>{0} is a line of text from a terminal, {1} is a number of other matches. Body of a desktop notification.</comment>
+  </data>
+  <data name="WatchTextMenuText" xml:space="preserve">
+    <value>Tell me when this appears again</value>
+    <comment>An entry in the menu for selected text.</comment>
+  </data>
+  <data name="StopWatchingTextMenuText" xml:space="preserve">
+    <value>Stop watching for text</value>
+    <comment>An entry in the menu of a terminal. It ends what "Tell me when this appears again" started.</comment>
+  </data>
   <data name="CommandFinished_Body" xml:space="preserve">
     <value>{0}&#10;Took {1}</value>
     <comment>{0} is the command line, {1} is how long it ran, such as "2m 14s". Body of a desktop notification.</comment>

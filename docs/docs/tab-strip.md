@@ -102,6 +102,25 @@ For [shortcuts](keyboard-shortcuts.md) there are `groupTab`, `ungroupTab`, `togg
 { "keys": "ctrl+k s", "command": { "action": "focusTabGroup", "name": "Servers" } }
 ```
 
+## Be told when text appears
+
+Select text in a pane, right-click it and pick **Tell me when this appears again**. The tab shows
+an eye, and when the text is printed again while you are elsewhere, it counts how often. You also
+get a notification; click it to go to the text. *Stop watching for text* in the same menu ends it.
+
+To watch for the same things every time, list them under **Watch for text** on a profile's
+Advanced page, or in `settings.json`. Each entry is a
+[regular expression](regular-expressions.md), and upper and lower case are the same:
+
+```jsonc
+"watchFor": ["build (succeeded|failed)", "error TS\\d+"]
+```
+
+`watchForAction` says how you are told: `tab`, `taskbar`, `notification`, or several of them.
+The actions are `watchText`, with the `text` or for the selection, and `stopWatchingText`.
+
+Text that a program paints again in the same place counts once.
+
 ## Live picture on hover
 
 Rest the pointer on a tab and a picture of its panes appears, still running: a build scrolls,

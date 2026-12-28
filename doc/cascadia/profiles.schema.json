@@ -533,6 +533,8 @@
         "focusTabGroup",
         "moveTabGroup",
         "closeTabGroup",
+        "watchText",
+        "stopWatchingText",
         "wt",
         "unbound"
       ],
@@ -1629,6 +1631,27 @@
         }
       ]
     },
+    "WatchTextAction": {
+      "description": "Arguments for watching for text",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ShortcutAction"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "watchText"
+            },
+            "text": {
+              "type": "string",
+              "description": "The text to be told about when it appears in the pane. Without it, that is the selected text."
+            }
+          }
+        }
+      ]
+    },
     "FocusTabGroupAction": {
       "description": "Arguments for going to a tab group",
       "allOf": [
@@ -2400,6 +2423,9 @@
             },
             {
               "$ref": "#/$defs/FocusTabGroupAction"
+            },
+            {
+              "$ref": "#/$defs/WatchTextAction"
             },
             {
               "$ref": "#/$defs/MoveTabGroupAction"
@@ -3607,6 +3633,22 @@
         "notifyOnCommandFinishAction": {
           "default": "all",
           "description": "How \"notifyOnCommandFinish\" says it: `tab` shows the bell on the tab, `taskbar` flashes the taskbar button, `notification` shows a desktop notification. An array of these can be used.",
+          "$ref": "#/$defs/CommandFinishAction"
+        },
+        "watchFor": {
+          "description": "Text to be told about when it appears in a pane you are not looking at. Each entry is a regular expression, and upper and lower case are the same.",
+          "items": {
+            "type": "string",
+            "format": "regex"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "watchForAction": {
+          "default": "all",
+          "description": "How \"watchFor\" and the `watchText` action say it: `tab` counts the matches on the tab, `taskbar` flashes the taskbar button, `notification` shows a desktop notification. An array of these can be used.",
           "$ref": "#/$defs/CommandFinishAction"
         },
         "unfocusedAppearance": {

@@ -62,6 +62,9 @@ namespace winrt::TerminalApp::implementation
         void ShowBellIndicator(const bool show);
         void ActivateBellIndicatorTimer();
 
+        void AddTextMatches(uint32_t count);
+        void UpdateWatching();
+
         float CalcSnappedDimension(const bool widthOrHeight, const float dimension) const;
         std::optional<winrt::Microsoft::Terminal::Settings::Model::SplitDirection> PreCalculateCanSplit(winrt::Microsoft::Terminal::Settings::Model::SplitDirection splitType,
                                                                                                         const float splitSize,
@@ -178,6 +181,7 @@ namespace winrt::TerminalApp::implementation
         til::event<winrt::delegate<>> TabRaiseVisualBell;
         til::event<winrt::delegate<winrt::hstring /*title*/, winrt::hstring /*body*/, winrt::TerminalApp::IPaneContent /*content*/>> TabToastNotificationRequested;
         til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/, winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs>> TabCommandFinished;
+        til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/, winrt::Microsoft::Terminal::Control::TextMatchedEventArgs>> TabTextMatched;
         til::event<winrt::delegate<winrt::TerminalApp::TerminalPaneContent /*content*/>> TabProgramStatusChanged;
         til::typed_event<IInspectable, IInspectable> TaskbarProgressChanged;
 
@@ -265,6 +269,7 @@ namespace winrt::TerminalApp::implementation
             winrt::Microsoft::Terminal::Control::TermControl::CharSent_revoker CharSent;
             winrt::Microsoft::Terminal::Control::TermControl::StringSent_revoker StringSent;
             winrt::Microsoft::Terminal::Control::TermControl::CommandFinished_revoker CommandFinished;
+            winrt::Microsoft::Terminal::Control::TermControl::TextMatched_revoker TextMatched;
             winrt::Microsoft::Terminal::Control::TermControl::ProgramStatusChanged_revoker ProgramStatusChanged;
 
             winrt::TerminalApp::TerminalPaneContent::RestartTerminalRequested_revoker RestartTerminalRequested;
@@ -290,6 +295,8 @@ namespace winrt::TerminalApp::implementation
         std::optional<double> _ownWidth;
         std::optional<double> _sharedWidth;
         bool _changingActivePane{ false };
+        uint32_t _textMatches{ 0 };
+        void _TextMatchesSeen();
 
         winrt::hstring _runtimeTabText{};
         bool _inRename{ false };

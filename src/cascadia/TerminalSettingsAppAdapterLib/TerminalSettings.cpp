@@ -463,6 +463,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _AllowVtClipboardWrite = profile.AllowVtClipboardWrite();
         _AllowOscNotifications = profile.AllowOscNotifications();
         _ShowProgramStatus = profile.ShowProgramStatus();
+        _WatchFor = profile.WatchFor();
         _PathTranslationStyle = profile.PathTranslationStyle();
         _DragDropDelimiter = profile.DragDropDelimiter();
     }

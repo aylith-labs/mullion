@@ -12,6 +12,9 @@
 #include "../../renderer/base/FontCache.h"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 
+// Last, because of the macros in it
+#include <til/regex.h>
+
 using namespace winrt::Windows::UI::Text;
 using namespace winrt::Windows::UI::Xaml;
 using namespace winrt::Windows::UI::Xaml::Controls;
@@ -76,6 +79,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             else if (viewModelProperty == L"NotifyOnCommandFinishAction")
             {
                 _NotifyChanges(L"IsCommandFinishActionSet");
+            }
+            else if (viewModelProperty == L"WatchFor")
+            {
+                _NotifyChanges(L"WatchForText", L"WatchForError");
+            }
+            else if (viewModelProperty == L"WatchForAction")
+            {
+                _NotifyChanges(L"IsWatchForActionSet");
             }
             else if (viewModelProperty == L"BellStyle")
             {
@@ -448,7 +459,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     }
 
 #define PROFILE_COUNT(target, name) +1
-    static_assert(0 PROFILE_INHERITABLE_SETTINGS(PROFILE_COUNT) == 39,
+    static_assert(0 PROFILE_INHERITABLE_SETTINGS(PROFILE_COUNT) == 41,
                   "The set of inheritable profile settings changed. Update this count, then make "
                   "sure the new/removed setting is also reflected in ProfileViewModel.idl and in the "
                   "XAML reset buttons.");
@@ -774,6 +785,85 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         auto currentStyle = BellStyle();
         WI_UpdateFlag(currentStyle, Model::BellStyle::Notification, winrt::unbox_value<bool>(on));
         BellStyle(currentStyle);
+    }
+
+    winrt::hstring ProfileViewModel::WatchForText() const
+    {
+        std::wstring text;
+        if (const auto patterns = WatchFor())
+        {
+            for (const auto& pattern : patterns)
+            {
+                if (!text.empty())
+                {
+                    text.push_back(L'\r');
+                }
+                text.append(pattern);
+            }
+        }
+        return winrt::hstring{ text };
+    }
+
+    void ProfileViewModel::WatchForText(const winrt::hstring& text)
+    {
+        if (text == WatchForText())
+        {
+            return;
+        }
+
+        std::vector<winrt::hstring> patterns;
+        for (const auto line : til::split_iterator{ std::wstring_view{ text }, L'\r' })
+        {
+            // Spaces at the end of a line can't be seen, so they are not meant.
+            if (const auto pattern = til::trim(til::trim(line, L'\n'), L' '); !pattern.empty())
+            {
+                patterns.emplace_back(pattern);
+            }
+        }
+        WatchFor(winrt::single_threaded_vector(std::move(patterns)));
+    }
+
+    winrt::hstring ProfileViewModel::WatchForError() const
+    {
+        if (const auto patterns = WatchFor())
+        {
+            for (const auto& pattern : patterns)
+            {
+                UErrorCode status = U_ZERO_ERROR;
+                til::ICU::CreateRegex(pattern, UREGEX_CASE_INSENSITIVE, &status);
+                if (U_FAILURE(status))
+                {
+                    return winrt::hstring{ RS_fmt(L"Profile_WatchForInvalid", pattern) };
+                }
+            }
+        }
+        return {};
+    }
+
+    bool ProfileViewModel::IsWatchForActionSet(const uint32_t flag)
+    {
+        return (WI_EnumValue(WatchForAction()) & flag) == flag;
+    }
+
+    void ProfileViewModel::SetWatchForActionTab(winrt::Windows::Foundation::IReference<bool> on)
+    {
+        auto action = WatchForAction();
+        WI_UpdateFlag(action, Model::CommandFinishAction::Tab, winrt::unbox_value<bool>(on));
+        WatchForAction(action);
+    }
+
+    void ProfileViewModel::SetWatchForActionTaskbar(winrt::Windows::Foundation::IReference<bool> on)
+    {
+        auto action = WatchForAction();
+        WI_UpdateFlag(action, Model::CommandFinishAction::Taskbar, winrt::unbox_value<bool>(on));
+        WatchForAction(action);
+    }
+
+    void ProfileViewModel::SetWatchForActionNotification(winrt::Windows::Foundation::IReference<bool> on)
+    {
+        auto action = WatchForAction();
+        WI_UpdateFlag(action, Model::CommandFinishAction::Notification, winrt::unbox_value<bool>(on));
+        WatchForAction(action);
     }
 
     bool ProfileViewModel::NotifiesOnCommandFinish() const

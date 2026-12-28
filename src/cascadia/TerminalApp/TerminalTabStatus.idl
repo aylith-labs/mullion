@@ -15,6 +15,10 @@ namespace TerminalApp
         Boolean IsProgramBlocked { get; set; };
         Boolean IsProgramDone { get; set; };
         Boolean IsProgramFailed { get; set; };
+        // Text is being watched for, or was found.
+        Boolean ShowsWatch { get; set; };
+        // How often it was found, or empty
+        String WatchCount { get; set; };
         UInt32 ProgressValue { get; set; };
         Boolean IsReadOnlyActive { get; set; };
         Boolean IsInputBroadcastActive { get; set; };

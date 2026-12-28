@@ -20,6 +20,8 @@ namespace winrt::TerminalApp::implementation
         WINRT_OBSERVABLE_PROPERTY(bool, IsProgramBlocked, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(bool, IsProgramDone, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(bool, IsProgramFailed, PropertyChanged.raise);
+        WINRT_OBSERVABLE_PROPERTY(bool, ShowsWatch, PropertyChanged.raise);
+        WINRT_OBSERVABLE_PROPERTY(winrt::hstring, WatchCount, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(bool, IsReadOnlyActive, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(uint32_t, ProgressValue, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(bool, IsInputBroadcastActive, PropertyChanged.raise);

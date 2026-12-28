@@ -794,6 +794,18 @@
     <value>Collapse or expand tab group</value>
     <comment>Name of an action. A collapsed group shows only its name.</comment>
   </data>
+  <data name="WatchSelectedTextCommandKey" xml:space="preserve">
+    <value>Watch for the selected text</value>
+    <comment>Name of an action. The user is told when the text appears in the pane again.</comment>
+  </data>
+  <data name="WatchTextCommandKey" xml:space="preserve">
+    <value>Watch for "{0}"</value>
+    <comment>{0} is text the user is told about when it appears in the pane.</comment>
+  </data>
+  <data name="StopWatchingTextCommandKey" xml:space="preserve">
+    <value>Stop watching for text</value>
+    <comment>Name of an action. It ends what "Watch for the selected text" started.</comment>
+  </data>
   <data name="FocusTabGroupCommandKey" xml:space="preserve">
     <value>Go to tab group "{0}"</value>
     <comment>{0} is the name of a group of tabs, chosen by the user.</comment>
@@ -982,6 +994,10 @@
   </data>
   <data name="RowsToScrollActionArgumentLocalized" xml:space="preserve">
     <value>Rows to scroll</value>
+  </data>
+  <data name="TextActionArgumentLocalized" xml:space="preserve">
+    <value>Text</value>
+    <comment>Argument of an action. The text to be told about when it appears.</comment>
   </data>
   <data name="CollapsedActionArgumentLocalized" xml:space="preserve">
     <value>Collapsed</value>

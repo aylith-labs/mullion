@@ -79,6 +79,8 @@ static constexpr std::string_view OpenWorkspaceKey{ "openWorkspace" };
 static constexpr std::string_view OpenWindowRenamerKey{ "openWindowRenamer" };
 static constexpr std::string_view DisplayWorkingDirectoryKey{ "debugTerminalCwd" };
 static constexpr std::string_view SearchForTextKey{ "searchWeb" };
+static constexpr std::string_view WatchTextKey{ "watchText" };
+static constexpr std::string_view StopWatchingTextKey{ "stopWatchingText" };
 static constexpr std::string_view GlobalSummonKey{ "globalSummon" };
 static constexpr std::string_view QuakeModeKey{ "quakeMode" };
 static constexpr std::string_view FocusPaneKey{ "focusPane" };

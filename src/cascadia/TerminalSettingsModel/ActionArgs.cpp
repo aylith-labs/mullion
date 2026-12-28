@@ -45,6 +45,7 @@
 #include "RenameWindowArgs.g.cpp"
 #include "OpenWorkspaceArgs.g.cpp"
 #include "SearchForTextArgs.g.cpp"
+#include "WatchTextArgs.g.cpp"
 #include "GlobalSummonArgs.g.cpp"
 #include "FocusPaneArgs.g.cpp"
 #include "ExportBufferArgs.g.cpp"
@@ -856,6 +857,15 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::hstring{ RS_switchable_fmt(L"OpenWorkspaceCommandKey", Name()) };
         }
         return RS_switchable_(L"OpenWorkspaceDefaultCommandKey");
+    }
+
+    winrt::hstring WatchTextArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
+    {
+        if (Text().empty())
+        {
+            return RS_switchable_(L"WatchSelectedTextCommandKey");
+        }
+        return winrt::hstring{ RS_switchable_fmt(L"WatchTextCommandKey", Text()) };
     }
 
     winrt::hstring SearchForTextArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
