@@ -57,9 +57,28 @@ namespace winrt::TerminalApp::implementation
                 // Off the UI thread, so a "~/..." path may read the distribution's home.
                 const auto candidates = Lintel::PathCandidates(plain, true, distro, ::Microsoft::Console::Utils::RegisteredWslDistros(), Mullion::PathHomesFor(distro, true));
                 std::vector<bool> exists;
-                for (const auto& candidate : candidates) { std::error_code error; exists.push_back(std::filesystem::exists(candidate.path, error)); }
+                auto remote = false;
+                for (const auto& candidate : candidates)
+                {
+                    const auto state = ::Microsoft::Console::Utils::FindLocalPath(candidate.path);
+                    remote = remote || state == ::Microsoft::Console::Utils::LocalPathState::Remote;
+                    exists.push_back(state == ::Microsoft::Console::Utils::LocalPathState::Present);
+                }
                 const auto selected = Lintel::SelectPathCandidate(candidates, exists);
                 co_await ui;
+                if (remote || plain.empty())
+                {
+                    // Another machine. Copying the text asks nobody; for the rest, the page
+                    // says that this kind of address is not opened.
+                    if (actionId == L"copyLink" || actionId == L"copyPath")
+                    {
+                        Windows::ApplicationModel::DataTransfer::DataPackage data;
+                        data.SetText(text);
+                        Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(data);
+                    }
+                    else if (LinkAction) LinkAction(text, actionId == L"reveal" ? hstring{ L"open" } : actionId, effective.integration, {});
+                    co_return;
+                }
                 if (!selected) co_return;
                 path = selected->path;
                 target = ::Microsoft::Console::Utils::FilePathToUri(selected->path);
@@ -203,7 +222,9 @@ namespace winrt::TerminalApp::implementation
             }
             std::error_code typeError;
             auto name = it->path().filename().wstring();
-            if (it->is_directory(typeError))
+            // is_directory follows a link, which may lead to another machine.
+            const auto attributes = it->is_symlink(typeError) ? GetFileAttributesW(it->path().c_str()) : INVALID_FILE_ATTRIBUTES;
+            if (attributes != INVALID_FILE_ATTRIBUTES ? WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY) : it->is_directory(typeError))
             {
                 folders.push_back(std::move(name) + L"\\");
             }
@@ -281,12 +302,18 @@ namespace winrt::TerminalApp::implementation
         preview.SourceText(resolvedFilePath);
         try
         {
-            // A preview runs on hover, so it never opens an SMB connection to another machine.
-            if (::Microsoft::Console::Utils::IsRemoteUncPath(std::wstring_view{ resolvedFilePath }))
-            {
-                preview.FilePath(L"");
-                throw hresult_error(E_ACCESSDENIED, L"Network paths are not previewed.");
-            }
+            // A preview runs on hover, so it never opens an SMB connection to another machine,
+            // also not by way of a link on this one.
+            const auto keepLocal = [&](const std::wstring_view path) {
+                if (::Microsoft::Console::Utils::LeadsToRemotePath(path))
+                {
+                    preview.FilePath(L"");
+                    throw hresult_error(E_ACCESSDENIED, ::Microsoft::Console::Utils::IsRemoteUncPath(path) ?
+                                                            L"Network paths are not previewed." :
+                                                            L"This path goes through a link to another machine, or through one that cannot be read, so it is not previewed.");
+                }
+            };
+            keepLocal(resolvedFilePath);
             if (Lintel::ClassifyPath(std::wstring_view{ resolvedFilePath }) == Lintel::PathKind::Posix)
             {
                 const auto candidates = Lintel::PathCandidates(std::wstring_view{ resolvedFilePath }, true, {}, ::Microsoft::Console::Utils::RegisteredWslDistros());
@@ -294,6 +321,7 @@ namespace winrt::TerminalApp::implementation
                 for (const auto& candidate : candidates)
                 {
                     if (cancellation()) throw hresult_canceled();
+                    keepLocal(candidate.path);
                     // GetFileAttributesW does not follow a link, so a WSL symlink, which
                     // Windows cannot follow, still counts as being there. It is resolved below.
                     std::error_code error;
@@ -332,6 +360,7 @@ namespace winrt::TerminalApp::implementation
                     // Open, Copy path and the card's arrow line all mean the target: the link
                     // itself is something Windows cannot open.
                     path = linked->target;
+                    keepLocal(path.native());
                     preview.FilePath(path.wstring());
                     kind = std::filesystem::status(path, kindError).type();
                 }

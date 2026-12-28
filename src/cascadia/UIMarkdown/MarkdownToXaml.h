@@ -8,12 +8,13 @@
 struct MarkdownToXaml
 {
 public:
-    static winrt::Windows::UI::Xaml::Controls::RichTextBlock Convert(std::string_view markdownText, const winrt::hstring& baseUrl, size_t depth = 0);
+    static winrt::Windows::UI::Xaml::Controls::RichTextBlock Convert(std::string_view markdownText, const winrt::hstring& baseUrl, const winrt::hstring& service = {}, size_t depth = 0);
 
 private:
-    MarkdownToXaml(const winrt::hstring& baseUrl);
+    MarkdownToXaml(const winrt::hstring& baseUrl, const winrt::hstring& service);
 
     winrt::hstring _baseUri{ L"" };
+    winrt::hstring _service; // the integration the text came from, if it did
 
     winrt::Windows::UI::Xaml::Controls::RichTextBlock _root{};
     winrt::Windows::UI::Xaml::Documents::Run _lastRun{ nullptr };
@@ -55,6 +56,7 @@ private:
     winrt::Windows::UI::Xaml::Controls::TextBlock _makeDefaultTextBlock();
 
     void _RenderNode(cmark_node* node, cmark_event_type ev_type);
+    void _AppendPicture(const winrt::hstring& url);
     void _AppendBlock(const winrt::Windows::UI::Xaml::FrameworkElement& element);
     void _AppendRule(double thickness, double topGap, double bottomGap);
     void _SetLastBlockBottom(double bottom);

@@ -27,6 +27,7 @@
 #include "../../inc/LintelPaths.h"
 #ifndef FILE_PREVIEW_STANDALONE
 #include "../UIMarkdown/Frontmatter.h"
+#include "../UIMarkdown/DocumentPictures.h"
 #endif
 
 #ifndef FILE_PREVIEW_STANDALONE
@@ -98,6 +99,8 @@ namespace ControlUnitTests
         TEST_METHOD(LinkTargets);
 #ifndef FILE_PREVIEW_STANDALONE
         TEST_METHOD(YamlFrontmatter);
+        TEST_METHOD(OnlyLocalPictures);
+        TEST_METHOD(PicturesAServiceKeeps);
 #endif
     };
 
@@ -199,6 +202,88 @@ namespace ControlUnitTests
     }
 
 #ifndef FILE_PREVIEW_STANDALONE
+    void FilePreviewTests::OnlyLocalPictures()
+    {
+        for (const auto& [uri, path] : {
+                 std::pair{ L"file:///C:/proj/a.png", LR"(C:\proj\a.png)" },
+                 std::pair{ L"file:///C:/proj/a%20b.png", LR"(C:\proj\a b.png)" },
+                 std::pair{ L"file:///mnt/c/proj/a.png", LR"(C:\proj\a.png)" },
+                 std::pair{ L"file:///C:/%2e%2e/%2e%2e//server.example/share/a.png", LR"(C:\server.example\share\a.png)" },
+                 std::pair{ L"file://wsl.localhost/Ubuntu/home/me/a.png", LR"(\\wsl.localhost\Ubuntu\home\me\a.png)" },
+                 std::pair{ L"file:////wsl.localhost/Ubuntu/home/me/a.png", LR"(\\wsl.localhost\Ubuntu\home\me\a.png)" },
+             })
+        {
+            VERIFY_ARE_EQUAL(std::wstring{ path }, DocumentPictures::LocalFile(uri));
+        }
+        for (const auto uri : {
+                 L"https://example.com/a.png",
+                 L"http://192.168.1.1/a.png",
+                 L"HTTP://localhost/a.png",
+                 L"data:image/png;base64,AAAA",
+                 L"ms-appx:///a.png",
+                 L"C:\\proj\\a.png",
+                 L"file://server.example/share/a.png",
+                 L"file:////server.example/share/a.png",
+                 L"file://///server.example/share/a.png",
+                 L"file:///%5C%5Cserver.example/share/a.png",
+                 L"file:///?/UNC/server.example/share/a.png",
+                 L"file:////?/UNC/server.example/share/a.png",
+                 L"file:////%3F/UNC/server.example/share/a.png",
+                 L"file://%3F/C:/../UNC/server.example/share/a.png",
+                 L"file://wsl.localhost/../server.example/share/a.png",
+                 L"file:///.//server.example/share/a.png",
+                 L"file:///%2F%2Fserver.example/share/a.png",
+                 L"file:///?/C:/proj/a.png",
+                 L"file://localhost//server.example/share/a.png",
+                 L"file:///home/me/a.png",
+                 L"file:///C:",
+                 L"file://",
+                 L"",
+             })
+        {
+            VERIFY_ARE_EQUAL(std::wstring{}, DocumentPictures::LocalFile(uri));
+        }
+    }
+
+    void FilePreviewTests::PicturesAServiceKeeps()
+    {
+        for (const auto uri : {
+                 L"https://github.com/user-attachments/assets/00000000-1111-2222-3333-444444444444",
+                 L"https://user-images.githubusercontent.com/1/2-3.png",
+                 L"https://private-user-images.githubusercontent.com/1/2-3.png?jwt=x",
+                 L"https://raw.githubusercontent.com/example/repo/main/a.png",
+                 L"HTTPS://RAW.GitHubUserContent.com:443/example/repo/main/a.png",
+             })
+        {
+            VERIFY_IS_TRUE(DocumentPictures::KeptByService(L"github", uri), uri);
+            // The same text from somewhere else, or in a file.
+            VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"slack", uri), uri);
+            VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"", uri), uri);
+            VERIFY_IS_TRUE(DocumentPictures::LocalFile(uri).empty(), uri);
+        }
+        for (const auto uri : {
+                 L"http://raw.githubusercontent.com/example/repo/main/a.png",
+                 L"https://raw.githubusercontent.com:8443/a.png",
+                 L"https://name@raw.githubusercontent.com/a.png",
+                 L"https://raw.githubusercontent.com@server.example/a.png",
+                 L"https://githubusercontent.com/a.png",
+                 L"https://evilgithubusercontent.com/a.png",
+                 L"https://raw.githubusercontent.com.server.example/a.png",
+                 L"https://server.example/raw.githubusercontent.com/a.png",
+                 L"https://github.com/example/repo/raw/main/a.png",
+                 L"https://github.com/user-attachments/files/1/a.zip",
+                 L"https://github.com/user-attachments/assets/../../login",
+                 L"https://github.com/user-attachments/assets/%2e%2e/%2e%2e/login",
+                 L"https://api.github.com/user-attachments/assets/1",
+                 L"https://192.168.1.1/a.png",
+                 L"file://server.example/share/a.png",
+                 L"",
+             })
+        {
+            VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"github", uri), uri);
+        }
+    }
+
     void FilePreviewTests::YamlFrontmatter()
     {
         const auto parsed = MarkdownPreview::ParseFrontmatter("---\r\ntitle: Example\r\ntags: [one, two]\r\nauthor:\r\n  name: Ada\r\nsummary: |\r\n  First line\r\n  Second line\r\n---\r\n# Body\r\n");

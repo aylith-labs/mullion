@@ -11,6 +11,7 @@
 #include "JsonUtils.h"
 #include "FileUtils.h"
 #include "../../types/inc/utils.hpp"
+#include "../inc/SavedDirectories.h"
 
 #include <til/io.h>
 
@@ -234,12 +235,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                     {
                         throw winrt::hresult_error(WEB_E_INVALID_JSON_STRING, winrt::to_hstring(errs));
                     }
+                    ::Microsoft::Terminal::SavedDirectories::DropUnchecked(root);
                     FromJson(root, FileSource::Local);
                 }
             }
             else
             {
                 // If we're unelevated, then load everything.
+                ::Microsoft::Terminal::SavedDirectories::DropUnchecked(root);
                 FromJson(root, FileSource::Shared | FileSource::Local);
             }
         }
@@ -356,6 +359,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
             MTSM_APPLICATION_STATE_FIELDS(MTSM_APPLICATION_STATE_GEN)
 #undef MTSM_APPLICATION_STATE_GEN
+        }
+        // The layouts are Local. Elevated, the ones in the blob are the other instance's,
+        // and stay unchecked until it reads them.
+        if (WI_IsFlagSet(parseSource, FileSource::Local))
+        {
+            ::Microsoft::Terminal::SavedDirectories::Mark(root);
         }
         return root;
     }

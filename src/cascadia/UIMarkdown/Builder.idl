@@ -6,6 +6,9 @@ namespace Microsoft.Terminal.UI.Markdown
     static runtimeclass Builder
     {
         static Windows.UI.Xaml.Controls.RichTextBlock Convert(String text, String baseUrl);
+        // For text a service sent, with the id of its integration. Loads the pictures that
+        // service keeps too.
+        static Windows.UI.Xaml.Controls.RichTextBlock ConvertFromService(String text, String baseUrl, String service);
         static Windows.UI.Xaml.FrameworkElement Preview(String text, String baseUrl, Boolean raw);
         static Windows.UI.Xaml.Controls.TextBlock Highlight(String text, String language);
     };

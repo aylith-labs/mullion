@@ -115,7 +115,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         });
 
         // GH#8969: pre-seed working directory to prevent potential races
-        _terminal->SetWorkingDirectory(_settings.StartingDirectory());
+        _terminal->SetStartingDirectory(_settings.StartingDirectory());
 
         _terminal->SetCopyToClipboardCallback([this](wil::zwstring_view wstr) {
             WriteToClipboard.raise(*this, winrt::make<WriteToClipboardEventArgs>(winrt::hstring{ std::wstring_view{ wstr } }, std::string{}, std::string{}));
@@ -1839,10 +1839,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return hstring{ _terminal->GetConsoleTitle() };
     }
 
+    // Everybody who asks opens it: a split, a new tab, the saved layout. So a directory that a
+    // program printed is not given out when it leads to another machine through a link.
     hstring ControlCore::WorkingDirectory() const
     {
-        const auto lock = _terminal->LockForReading();
-        return hstring{ _terminal->GetWorkingDirectory() };
+        hstring directory;
+        hstring start;
+        {
+            const auto lock = _terminal->LockForReading();
+            directory = hstring{ _terminal->GetWorkingDirectory() };
+            start = hstring{ _terminal->GetStartingDirectory() };
+        }
+        // Reads the disk, so not while the terminal waits.
+        return directory == start || Utils::MayOpenReportedDirectory(directory, start) ? directory : hstring{};
     }
 
     hstring ControlCore::WorkingDirectoryHost() const
