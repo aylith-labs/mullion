@@ -298,6 +298,20 @@ std::vector<RECT> WindowEmperor::PoppedOutWindows() const
     return rects;
 }
 
+// The name in a saved layout that is nothing but the action to open a named window.
+// TerminalPage::PersistState writes those. Empty for any other layout.
+static winrt::hstring savedWorkspaceName(const WindowLayout& layout)
+{
+    const auto actions = layout ? layout.TabLayout() : nullptr;
+    if (!actions || actions.Size() != 1)
+    {
+        return {};
+    }
+    const auto action = actions.GetAt(0);
+    const auto args = action && action.Action() == ShortcutAction::OpenWorkspace ? action.Args().try_as<OpenWorkspaceArgs>() : nullptr;
+    return args ? args.Name() : winrt::hstring{};
+}
+
 void WindowEmperor::CreateNewWindow(winrt::TerminalApp::WindowRequestedArgs args)
 {
     _assertIsMainThread();
@@ -1126,9 +1140,31 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         {
             _needsPersistenceCleanup = true;
 
+            // With another "when Terminal starts" chosen since, nothing is restored.
+            const auto restoring = _app.Logic().Settings().GlobalSettings().ShouldUsePersistedLayout();
             uint32_t startIdx = 0;
             for (const auto layout : layouts)
             {
+                // A named window is saved under its name, and here is only the action
+                // that opens it. Running that in a window made for it alone builds the
+                // named one in the middle of the other's first layout, where it has no
+                // size yet, and loses its splits. So it is opened right here. A name with
+                // nothing saved under it still goes the long way, for an empty window.
+                if (const auto name = restoring ? savedWorkspaceName(layout) : winrt::hstring{}; !name.empty())
+                {
+                    const auto saved = state.AllPersistedWorkspaces();
+                    const auto open = GetWindowByName(name) != nullptr;
+                    if (open || (saved && saved.HasKey(name)))
+                    {
+                        if (!open)
+                        {
+                            OpenWindow(name);
+                        }
+                        startIdx += 1;
+                        continue;
+                    }
+                }
+
                 hstring args[] = { L"wt", L"-w", L"new", L"-s", winrt::to_hstring(startIdx) };
                 _dispatchCommandlineCommon(args, cwd, env, showCmd);
                 startIdx += 1;

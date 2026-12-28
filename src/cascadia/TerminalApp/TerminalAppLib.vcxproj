@@ -98,6 +98,7 @@
     <ClInclude Include="LanguageProfileNotifier.h" />
     <ClInclude Include="PaneSessionCapture.h" />
     <ClInclude Include="ActivityCause.h" />
+    <ClInclude Include="SplitChoice.h" />
     <ClInclude Include="ActivityRecord.h" />
     <ClInclude Include="ProcessCapture.h" />
     <ClInclude Include="ProbeGate.h" />

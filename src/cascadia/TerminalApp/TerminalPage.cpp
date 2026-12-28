@@ -28,6 +28,7 @@
 #include "ScratchpadContent.h"
 #include "SettingsPaneContent.h"
 #include "SnippetsPaneContent.h"
+#include "SplitChoice.h"
 #include "TabRowControl.h"
 #include "TerminalSettingsCache.h"
 
@@ -4322,9 +4323,15 @@ namespace winrt::TerminalApp::implementation
         const auto contentHeight = static_cast<float>(_tabContent.ActualHeight());
         const winrt::Windows::Foundation::Size availableSpace{ contentWidth, contentHeight };
 
-        const auto realSplitType = activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
+        // A window that is being restored may split before it has a size.
+        const auto realSplitType = ::TerminalApp::SplitChoice::Choose(splitDirection, SplitDirection::Automatic, SplitDirection::Right, contentWidth, contentHeight, [&]() {
+            return activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
+        });
         if (!realSplitType)
         {
+            // The log has a paneOpen for it by now.
+            ::TerminalApp::ActivityCause::Scope scope{ { .detail = L"the split was refused: there is no room for two panes" } };
+            ::TerminalApp::ActivityRecord::PaneClosing(newPane->GetContent(), newPane->Id());
             return;
         }
 
