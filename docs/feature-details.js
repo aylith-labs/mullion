@@ -240,6 +240,23 @@ window.FEATURE_DETAILS = {
     upstream: "No upstream equivalent. Upstream's file:// handling (#8981, closed) never reached remote hosts, and its hover card does not read files at all.",
   },
 
+  "restored-line": {
+    problem:
+      "A restored pane ends its old text with a line such as \"Restored\" and a date. The date is when the contents were saved, which can be hours before the restore, and the line does not say so. It is plain text, so it cannot tell you more, and it cannot be turned off.",
+    how:
+      "The line now reads <code>[Restored · saved …]</code>, with the date and time in your own format. Mullion keeps the two times inside the line, the same way a program attaches an address to a link, so they are saved with the pane and an older line still knows them after the next restart. Pointing at it shows both as ages, with the exact times below. It is not a link: a click does nothing, and it gets no letter when you open links from the keyboard. Lines printed by earlier versions stay plain text.",
+    steps: [
+      "In Settings → Session Restore, set <em>When Terminal starts</em> to <em>Restore window layout and content</em>.",
+      "Close Mullion and open it again.",
+      "Point at the <em>Restored</em> line in a pane.",
+    ],
+    settings: [
+      { key: "showRestoredLine", def: "true", note: "Print the line after a restored pane's old text. Applies the next time a pane is restored." },
+    ],
+    media: [],
+    upstream: "Upstream prints the line since buffer restore arrived (#17113), as plain text with the save time and no setting. No issue asks for more.",
+  },
+
   "session-restore-page": {
     problem:
       "Session restore's settings were scattered across the bottom of the Startup page, and the save interval was in whole minutes: five minutes was the least you could lose to a crash.",

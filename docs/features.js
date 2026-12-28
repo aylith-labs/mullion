@@ -5,6 +5,13 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "restored-line", title: "The Restored line says when a pane was saved",
+    cat: "settings", catLabel: "Settings UI", kind: "improvement",
+    dateAdded: "2026-12-27",
+    commits: ["4a1b437d3"], files: 17, ins: 310, del: 52,
+    desc: "A restored pane marks where its old text ends with a line that says when the text was saved. Point at it to see how long ago the pane was saved and restored; older lines still answer after more restarts. Turn the line off with showRestoredLine.",
+  },
+  {
     id: "image-actions", title: "Enlarge, copy, save and drag images out of the terminal",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
