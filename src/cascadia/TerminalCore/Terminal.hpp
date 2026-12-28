@@ -118,6 +118,7 @@ public:
     void UpdateColorScheme(const winrt::Microsoft::Terminal::Core::ICoreScheme& scheme);
     void SetHighContrastMode(bool hc) noexcept;
     void SetFontInfo(const FontInfo& fontInfo);
+    void SetCellSize(const til::size cellSize) noexcept;
     void SetCursorStyle(const ::Microsoft::Console::VirtualTerminal::DispatchTypes::CursorStyle cursorStyle);
     void SetOptionalFeatures(winrt::Microsoft::Terminal::Core::ICoreSettings settings);
     bool IsXtermBracketedPasteModeEnabled() const noexcept;
@@ -159,6 +160,7 @@ public:
     void UnknownSequence() noexcept override;
     void ReturnResponse(const std::wstring_view response) override;
     bool IsConPTY() const noexcept override;
+    til::size GetCellSize() const noexcept override;
     Microsoft::Console::VirtualTerminal::StateMachine& GetStateMachine() noexcept override;
     BufferState GetBufferAndViewport() noexcept override;
     void SetViewportPosition(const til::point position) noexcept override;
@@ -482,6 +484,8 @@ private:
     // This default fake font value is only used to check if the font is a raster font.
     // Otherwise, the font is changed to a real value with the renderer via TriggerFontChange.
     FontInfo _fontInfo{ DEFAULT_FONT_FACE, TMPF_TRUETYPE, 10, { 0, DEFAULT_FONT_SIZE }, CP_UTF8, false };
+    // In pixels. Until the font has been measured this is the size of the VT340, the same as in ConPTY.
+    til::size _cellSize{ 10, 20 };
 #pragma region Text Selection
     // a selection is represented as a range between two COORDs (start and end)
     // the pivot is the til::point that remains selected when you extend a selection in any direction

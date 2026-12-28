@@ -30,6 +30,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         void ShowHide(const bool show);
 
         void ReparentWindow(const uint64_t newParent);
+        void SetCellSize(uint32_t width, uint32_t height);
         uint64_t RootProcessHandle() noexcept;
 
         winrt::hstring Commandline() const;
@@ -62,12 +63,14 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         static winrt::hstring _commandlineFromProcess(HANDLE process, uint32_t* parentPid = nullptr);
 
         void _LaunchAttachedClient();
+        void _sendCellSize() const;
         void _indicateExitWithStatus(unsigned int status) noexcept;
         static std::wstring _formatStatus(uint32_t status);
         void _LastConPtyClientDisconnected() noexcept;
 
         til::CoordType _rows = 120;
         til::CoordType _cols = 30;
+        til::size _cellSize;
         uint64_t _initialParentHwnd{ 0 };
         hstring _commandline{};
         hstring _startingDirectory{};

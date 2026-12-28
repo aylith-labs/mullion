@@ -33,6 +33,11 @@ bool Terminal::IsConPTY() const noexcept
     return false;
 }
 
+til::size Terminal::GetCellSize() const noexcept
+{
+    return _cellSize;
+}
+
 Microsoft::Console::VirtualTerminal::StateMachine& Terminal::GetStateMachine() noexcept
 {
     return *_stateMachine;

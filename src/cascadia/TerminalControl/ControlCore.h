@@ -393,6 +393,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _setFontSizeUnderLock(float fontSize);
         void _updateFont();
+        void _updateConnectionCellSize();
         void _raiseFontSizeChanged();
         void _refreshSizeUnderLock();
         void _updateSelectionUI();

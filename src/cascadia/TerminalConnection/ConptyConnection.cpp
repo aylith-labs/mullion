@@ -87,6 +87,16 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             // Convert connection Guid to string and ignore the enclosing '{}'.
             environment.as_map().insert_or_assign(L"WT_SESSION", Utils::GuidToPlainString(_sessionId));
 
+            // The same identifier under our own name, for programs that need to tell us apart from
+            // Windows Terminal. A Windows Terminal that is started from here inherits this one but
+            // sets its own WT_SESSION, so the two are only equal inside of Mullion.
+            // We don't set TERM_PROGRAM, because it takes precedence over WT_SESSION: Programs that
+            // don't know our name would stop using the features they use in Windows Terminal.
+            environment.as_map().insert_or_assign(L"MULLION_SESSION", Utils::GuidToPlainString(_sessionId));
+
+            // GH#11057: This is how terminals say that they support 24-bit color.
+            environment.as_map().try_emplace(L"COLORTERM", L"truecolor");
+
             // The profile Guid does include the enclosing '{}'
             environment.as_map().insert_or_assign(L"WT_PROFILE_ID", Utils::GuidToString(_profileGuid));
 
@@ -115,6 +125,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             static constexpr std::wstring_view builtinWslEnvVars[] = {
                 L"WT_SESSION",
                 L"WT_PROFILE_ID",
+                L"MULLION_SESSION",
+                L"COLORTERM",
             };
             // Misdiagnosis in MSVC 14.44.35207. No pointer arithmetic in sight.
 #pragma warning(suppress : 26481) // Don't use pointer arithmetic. Use span instead (bounds.1).
@@ -544,6 +556,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             THROW_IF_FAILED(ConptyCreatePseudoConsole(til::unwrap_coord_size(dimensions), pipe.client.get(), pipe.client.get(), _flags, &_hPC));
             _pipe = std::move(pipe.server);
 
+            _sendCellSize();
+
             if (_initialParentHwnd != 0)
             {
                 THROW_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(_initialParentHwnd)));
@@ -571,6 +585,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
                 TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
 
+            _sendCellSize();
             THROW_IF_FAILED(ConptyResizePseudoConsole(_hPC.get(), til::unwrap_coord_size(dimensions)));
             THROW_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(_initialParentHwnd)));
 
@@ -821,6 +836,31 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         else if (_isConnected())
         {
             THROW_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(newParent)));
+        }
+    }
+
+    void ConptyConnection::SetCellSize(uint32_t width, uint32_t height)
+    {
+        const til::size cellSize{ Utils::ClampToShortMax(width, 1), Utils::ClampToShortMax(height, 1) };
+        if (_cellSize == cellSize)
+        {
+            return;
+        }
+
+        // If we haven't connected yet, Start() will send it.
+        _cellSize = cellSize;
+        if (_isConnected())
+        {
+            _sendCellSize();
+        }
+    }
+
+    // Images are the only thing that suffers if this fails, so it doesn't throw.
+    void ConptyConnection::_sendCellSize() const
+    {
+        if (_cellSize)
+        {
+            LOG_IF_FAILED(ConptySetPseudoConsoleCellSize(_hPC.get(), til::unwrap_coord_size(_cellSize)));
         }
     }
 

@@ -383,6 +383,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 const auto width = vp.Width();
                 const auto height = vp.Height();
 
+                _updateConnectionCellSize();
                 newConnection.Resize(height, width);
             }
             // Window owner too.
@@ -1417,6 +1418,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             //      actually fail. We need a way to gracefully fallback.
             LOG_IF_FAILED(_renderEngine->UpdateDpi(newDpi));
             LOG_IF_FAILED(_renderEngine->UpdateFont(_desiredFont, _actualFont, featureMap, axesMap));
+
+            _terminal->SetCellSize(_actualFont.GetSize());
+            _updateConnectionCellSize();
+        }
+    }
+
+    // Applications ask for the size of a cell to scale their images. ConPTY answers
+    // them, so it needs to know. This must come before a call to Resize(), because
+    // that's when applications ask again.
+    void ControlCore::_updateConnectionCellSize()
+    {
+        if (const auto conpty{ _connection.try_as<TerminalConnection::ConptyConnection>() })
+        {
+            const auto cellSize = _terminal->GetCellSize();
+            conpty.SetCellSize(cellSize.width, cellSize.height);
         }
     }
 

@@ -3581,13 +3581,12 @@ void AdaptDispatch::WindowManipulation(const DispatchTypes::WindowManipulationTy
     case DispatchTypes::WindowManipulationType::ReportTextSizeInPixels:
         // Prior to the existence of the character cell size query, Sixel applications
         // that wanted to know the cell size would request the text area in pixels and
-        // divide that by the text area in characters. But for this to work, we need to
-        // return the virtual pixel size, as used in the Sixel graphics emulation, and
-        // not the physical pixel size (which should be of no concern to applications).
-        reportSize(_pages.VisiblePage().Size() * SixelParser::CellSizeForLevel());
+        // divide that by the text area in characters. For this to work, it has to be an
+        // exact multiple of the cell size, without the padding around the text.
+        reportSize(_pages.VisiblePage().Size() * _api.GetCellSize());
         break;
     case DispatchTypes::WindowManipulationType::ReportCharacterCellSize:
-        reportSize(SixelParser::CellSizeForLevel());
+        reportSize(_api.GetCellSize());
         break;
     default:
         break;

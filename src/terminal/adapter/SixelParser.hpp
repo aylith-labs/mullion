@@ -75,7 +75,7 @@ namespace Microsoft::Console::VirtualTerminal
         void _scrollTextBuffer(Page& page, const int scrollAmount);
         void _updateTextCursor(Cursor& cursor) noexcept;
 
-        const til::size _cellSize;
+        til::size _cellSize;
         bool _displayMode = true;
         til::rect _textMargins;
         til::point _textCursor;

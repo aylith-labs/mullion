@@ -85,6 +85,11 @@ public:
         return false;
     }
 
+    til::size GetCellSize() const noexcept override
+    {
+        return _cellSize;
+    }
+
     StateMachine& GetStateMachine() override
     {
         return *_stateMachine;
@@ -408,6 +413,7 @@ public:
     DummyRenderer _renderer;
     std::unique_ptr<TextBuffer> _textBuffer;
     til::inclusive_rect _viewport;
+    til::size _cellSize{ 10, 20 };
 
     til::point _expectedCursorPos;
 
@@ -1978,6 +1984,67 @@ public:
         VERIFY_IS_NOT_NULL(buffer.GetGraphicsStore().Find(9));
         _stateMachine->ProcessString(L"\x1b_Ga=d,d=I,i=9,q=2\x1b\\");
         VERIFY_IS_NULL(buffer.GetGraphicsStore().Find(9));
+    }
+
+    TEST_METHOD(ImageCellSizeTests)
+    {
+        Log::Comment(L"Starting test...");
+
+        _testGetSet->PrepData();
+        auto& buffer = *_testGetSet->_textBuffer;
+        auto& cursor = buffer.GetCursor();
+        _stateMachine->ProcessString(L"\x1b[?80l");
+
+        // 20 by 18 pixels, all of them red.
+        static constexpr std::wstring_view sixel{ L"\x1bP0;1q\"1;1;20;18#1;2;100;0;0#1!20~-#1!20~-#1!20~\x1b\\" };
+        const auto sliceAt = [&](const til::CoordType y) {
+            return buffer.GetRowByOffset(y).GetImageSlice();
+        };
+        const auto isRed = [&](const til::CoordType y, const til::CoordType column) {
+            return sliceAt(y)->Pixels(column)->rgbRed == 255;
+        };
+
+        Log::Comment(L"A Sixel image covers as many cells as its pixels need.");
+        cursor.SetPosition({ 0, 25 });
+        _stateMachine->ProcessString(sixel);
+        VERIFY_ARE_EQUAL(til::size(10, 20), sliceAt(25)->CellSize());
+        VERIFY_ARE_EQUAL(20, sliceAt(25)->PixelWidth());
+        VERIFY_IS_NULL(sliceAt(26));
+
+        Log::Comment(L"The font is twice as small. A new image in the same row covers twice the cells, and the old one the same as before.");
+        _testGetSet->_cellSize = { 5, 10 };
+        cursor.SetPosition({ 6, 25 });
+        _stateMachine->ProcessString(sixel);
+        VERIFY_ARE_EQUAL(til::size(5, 10), sliceAt(25)->CellSize());
+        VERIFY_ARE_EQUAL(50, sliceAt(25)->PixelWidth());
+        VERIFY_ARE_EQUAL(size_t{ 500 }, sliceAt(25)->Pixels().size());
+        for (const auto column : { 0, 1, 6, 7, 8, 9 })
+        {
+            VERIFY_IS_TRUE(isRed(25, column));
+        }
+        VERIFY_IS_FALSE(isRed(25, 2));
+        VERIFY_IS_FALSE(isRed(25, 5));
+        VERIFY_IS_NOT_NULL(sliceAt(26));
+
+        Log::Comment(L"Cells can be copied between rows whose images are of different cell sizes.");
+        _testGetSet->_cellSize = { 12, 26 };
+        cursor.SetPosition({ 0, 30 });
+        _stateMachine->ProcessString(sixel);
+        VERIFY_ARE_EQUAL(til::size(12, 26), sliceAt(30)->CellSize());
+        ImageSlice::CopyCells(buffer.GetRowByOffset(25), 6, buffer.GetMutableRowByOffset(30), 4, 8);
+        VERIFY_ARE_EQUAL(til::size(12, 26), sliceAt(30)->CellSize());
+        VERIFY_ARE_EQUAL(8 * 12, sliceAt(30)->PixelWidth());
+        VERIFY_IS_TRUE(isRed(30, 0));
+        VERIFY_IS_FALSE(isRed(30, 3));
+        VERIFY_IS_TRUE(isRed(30, 4));
+        VERIFY_IS_TRUE(isRed(30, 7));
+
+        Log::Comment(L"A kitty image of 1 by 13 pixels, one column wide, is 12 by 156 on the screen: 6 rows. It'd be 7 with cells of 10 by 20.");
+        cursor.SetPosition({ 0, 35 });
+        _stateMachine->ProcessString(fmt::format(FMT_COMPILE(L"\x1b_Ga=T,f=24,s=1,v=13,c=1,q=2;{}\x1b\\"), std::wstring(52, L'A')));
+        VERIFY_ARE_EQUAL(til::point(1, 40), cursor.GetPosition());
+        VERIFY_ARE_EQUAL(1u, buffer.GetRowByOffset(40).GetGraphics().size());
+        VERIFY_ARE_EQUAL(0u, buffer.GetRowByOffset(41).GetGraphics().size());
     }
 
     TEST_METHOD(ITermImagesTests)
@@ -4185,11 +4252,11 @@ public:
 
     TEST_METHOD(WindowManipulationTypeTests)
     {
-        // Our pixel size reports are based on a virtual cell size of 10x20 pixels
-        // for compatibility with the VT240 and VT340 graphic terminals.
-        const auto cellSize = til::size{ 10, 20 };
+        // Applications scale their images with this, so it has to be the real size.
+        const auto cellSize = til::size{ 12, 26 };
 
         _testGetSet->PrepData();
+        _testGetSet->_cellSize = cellSize;
         const auto [textBuffer, viewport, _] = _testGetSet->GetBufferAndViewport();
 
         _pDispatch->WindowManipulation(DispatchTypes::WindowManipulationType::ReportTextSizeInCharacters, NULL, NULL);

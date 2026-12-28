@@ -33,6 +33,36 @@ til::size ImageSlice::CellSize() const noexcept
     return _cellSize;
 }
 
+// Scales the existing content to a new cell size, so that it still covers the
+// same cells. Without this, images from before and after a change of font size
+// couldn't share a row.
+void ImageSlice::SetCellSize(const til::size cellSize)
+{
+    if (cellSize == _cellSize)
+    {
+        return;
+    }
+
+    const auto newPixelWidth = (_columnEnd - _columnBegin) * cellSize.width;
+    if (!_pixelBuffer.empty())
+    {
+        std::vector<RGBQUAD> newPixelBuffer(gsl::narrow_cast<size_t>(newPixelWidth) * cellSize.height);
+        auto dst = newPixelBuffer.begin();
+        for (til::CoordType y = 0; y < cellSize.height; y++)
+        {
+            const auto src = std::next(_pixelBuffer.begin(), gsl::narrow_cast<ptrdiff_t>(y * _cellSize.height / cellSize.height) * _pixelWidth);
+            for (til::CoordType x = 0; x < newPixelWidth; x++)
+            {
+                *dst++ = *std::next(src, x * _cellSize.width / cellSize.width);
+            }
+        }
+        _pixelBuffer = std::move(newPixelBuffer);
+        BumpRevision();
+    }
+    _pixelWidth = newPixelWidth;
+    _cellSize = cellSize;
+}
+
 til::CoordType ImageSlice::ColumnOffset() const noexcept
 {
     return _columnBegin;
@@ -158,6 +188,13 @@ void ImageSlice::CopyCells(const ROW& srcRow, const til::CoordType srcColumn, RO
 
 bool ImageSlice::_copyCells(const ImageSlice& srcSlice, const til::CoordType srcColumn, const til::CoordType dstColumnBegin, const til::CoordType dstColumnEnd)
 {
+    if (srcSlice._cellSize != _cellSize)
+    {
+        auto scaledSlice = srcSlice;
+        scaledSlice.SetCellSize(_cellSize);
+        return _copyCells(scaledSlice, srcColumn, dstColumnBegin, dstColumnEnd);
+    }
+
     const auto srcColumnEnd = srcColumn + dstColumnEnd - dstColumnBegin;
 
     // First we determine the portions of the copy range that are currently in use.

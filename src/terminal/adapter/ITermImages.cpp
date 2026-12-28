@@ -217,7 +217,7 @@ try
     }
     else if (string == ReportCellSize)
     {
-        const auto cell = SixelParser::CellSizeForLevel();
+        const auto cell = _dispatcher._api.GetCellSize();
         _dispatcher._api.ReturnResponse(fmt::format(FMT_COMPILE(L"\x1b]1337;ReportCellSize={}.0;{}.0;1.0\x1b\\"), cell.height, cell.width));
     }
     else if (string == Capabilities)
@@ -295,7 +295,7 @@ void ITermImages::_end()
     const auto placement = std::make_shared<GraphicsPlacement>();
     til::size cells;
     placement->image = image;
-    placement->geometry = Fit(options, image->size, SixelParser::CellSizeForLevel(), page.Size(), cursor.GetPosition().x, cells);
+    placement->geometry = Fit(options, image->size, _dispatcher._api.GetCellSize(), page.Size(), cursor.GetPosition().x, cells);
     placement->columns = cells.width;
     placement->rows = cells.height;
     placement->revision = GraphicsImage::NextRevision();

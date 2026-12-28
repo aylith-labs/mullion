@@ -1296,7 +1296,7 @@ GraphicsStore& KittyGraphics::_store() const
 
 til::size KittyGraphics::_cellSize() const noexcept
 {
-    return SixelParser::CellSizeForLevel();
+    return _dispatcher._api.GetCellSize();
 }
 
 void KittyGraphics::_respond(const Control& control, const uint32_t id, const Error* error, const std::wstring_view extraKeys) const

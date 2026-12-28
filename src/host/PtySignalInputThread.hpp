@@ -41,6 +41,7 @@ namespace Microsoft::Console
             ShowHideWindow = 1,
             ClearBuffer = 2,
             SetParent = 3,
+            SetCellSize = 4, // Not known to the conhost.exe that ships with Windows.
             ResizeWindow = 8
         };
 
@@ -48,6 +49,12 @@ namespace Microsoft::Console
         {
             unsigned short sx;
             unsigned short sy;
+        };
+
+        struct CellSizeData
+        {
+            unsigned short width;
+            unsigned short height;
         };
 
         struct ShowHideData
@@ -69,6 +76,7 @@ namespace Microsoft::Console
         [[nodiscard]] bool _GetData(_Out_writes_bytes_(cbBuffer) void* const pBuffer, const DWORD cbBuffer);
         void _DoResizeWindow(const ResizeWindowData& data);
         void _DoSetWindowParent(const SetParentData& data);
+        void _DoSetCellSize(const CellSizeData& data) const noexcept;
         void _DoClearBuffer(bool keepCursorRow) const;
         void _DoShowHide(const ShowHideData& data);
         void _Shutdown();
