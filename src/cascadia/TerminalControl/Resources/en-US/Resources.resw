@@ -463,6 +463,18 @@
     <value>Restored</value>
     <comment>"Restored" as in "This content was restored"</comment>
   </data>
+  <data name="RestoredLineText" xml:space="preserve">
+    <value>Restored · saved {}</value>
+    <comment>Printed in square brackets between a pane's restored contents and what follows. {} is the date and time the contents were saved, which is earlier than the restore.</comment>
+  </data>
+  <data name="RestoredLineTooltip" xml:space="preserve">
+    <value>Saved {}, restored {}</value>
+    <comment>Tooltip of the "Restored" line. Both {} are ages, such as "3 hours ago" or "just now".</comment>
+  </data>
+  <data name="RestoredLineDates" xml:space="preserve">
+    <value>Saved {} · Restored {}</value>
+    <comment>Second line of the "Restored" line's tooltip. Both {} are a date and a time.</comment>
+  </data>
   <data name="SearchBox_RegularExpression.ToolTipService.ToolTip" xml:space="preserve">
     <value>Regular Expression</value>
     <comment>The tooltip text for the button on the search box control governing the use of "regular expressions" ("regex").</comment>

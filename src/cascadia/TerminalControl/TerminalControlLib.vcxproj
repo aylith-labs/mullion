@@ -33,6 +33,7 @@
     <ClInclude Include="ControlCore.h" />
     <ClInclude Include="ControlInteractivity.h" />
     <ClInclude Include="LinkLabels.h" />
+    <ClInclude Include="RestoredLine.h" />
     <ClInclude Include="ImageEncoding.h" />
     <ClInclude Include="ScrollBarVisualStateManager.h">
       <DependentUpon>ScrollBarVisualStateManager.idl</DependentUpon>

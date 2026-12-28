@@ -12,6 +12,7 @@
 #include <unicode.hpp>
 
 #include "EventArgs.h"
+#include "RestoredLine.h"
 #include "../../renderer/atlas/AtlasEngine.h"
 #include "../../renderer/base/renderer.hpp"
 #include "../../renderer/uia/UiaRenderer.hpp"
@@ -27,6 +28,8 @@ using namespace ::Microsoft::Terminal::Core;
 using namespace winrt::Windows::Graphics::Display;
 using namespace winrt::Windows::System;
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
+
+namespace RestoredLine = ::Microsoft::Terminal::RestoredLine;
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
@@ -639,7 +642,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             else if (vkey == VK_RETURN && mods.IsCtrlPressed() && !mods.IsAltPressed() && !mods.IsShiftPressed())
             {
                 // Ctrl + Enter --> Open URL
-                if (const auto uri = _terminal->GetHyperlinkAtBufferPosition(_terminal->GetSelectionAnchor()); !uri.empty())
+                if (const auto uri = _terminal->GetHyperlinkAtBufferPosition(_terminal->GetSelectionAnchor()); RestoredLine::Parse(uri))
+                {
+                    // It only says when the pane was saved. There is nothing to open.
+                }
+                else if (!uri.empty())
                 {
                     lock.unlock();
                     OpenHyperlink.raise(*this, winrt::make<OpenHyperlinkEventArgs>(winrt::hstring{ uri }));
@@ -929,7 +936,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     winrt::hstring ControlCore::GetHyperlink(const Core::Point pos, ::Microsoft::Terminal::Core::HyperlinkSource* source) const
     {
         const auto lock = _terminal->LockForReading();
-        return winrt::hstring{ _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source) };
+        const auto uri = _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source);
+        // Clicks go through here, and the restored line has nowhere to go. Hovering
+        // asks HoveredUriText, which does report it.
+        return RestoredLine::Parse(uri) ? winrt::hstring{} : winrt::hstring{ uri };
     }
 
     std::shared_ptr<const GraphicsImage> ControlCore::GetImage(const Core::Point pos) const
@@ -942,7 +952,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     std::vector<::Microsoft::Terminal::Core::VisibleLink> ControlCore::GetVisibleLinks()
     {
         const auto lock = _terminal->LockForWriting();
-        return _terminal->GetVisibleLinksUnderLock();
+        auto links = _terminal->GetVisibleLinksUnderLock();
+        std::erase_if(links, [](const auto& link) { return RestoredLine::Parse(link.uri).has_value(); });
+        return links;
     }
 
     // Whether a click should activate a link of this kind at all: the master
@@ -2020,7 +2032,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _terminal->SerializeMainBuffer(handle);
     }
 
-    void ControlCore::RestoreFromPath(const wchar_t* path) const
+    void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine) const
     {
         wil::unique_handle file{ CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
 
@@ -2056,45 +2068,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        // The last save is what the user gets back, so its time is the one that matters.
         FILETIME lastWriteTime;
-        FILETIME localFileTime;
-        SYSTEMTIME lastWriteSystemTime;
-
-        // Get the last write time in UTC
-        if (!GetFileTime(file.get(), nullptr, nullptr, &lastWriteTime))
-        {
-            return;
-        }
-
-        // Convert UTC FILETIME to local FILETIME
-        if (!FileTimeToLocalFileTime(&lastWriteTime, &localFileTime))
-        {
-            return;
-        }
-
-        // Convert local FILETIME to SYSTEMTIME
-        if (!FileTimeToSystemTime(&localFileTime, &lastWriteSystemTime))
-        {
-            return;
-        }
-
-        wchar_t dateBuf[256];
-        const auto dateLen = GetDateFormatEx(nullptr, 0, &lastWriteSystemTime, nullptr, &dateBuf[0], ARRAYSIZE(dateBuf), nullptr);
-        wchar_t timeBuf[256];
-        const auto timeLen = GetTimeFormatEx(nullptr, 0, &lastWriteSystemTime, nullptr, &timeBuf[0], ARRAYSIZE(timeBuf));
-
         std::wstring message;
-        if (dateLen > 0 && timeLen > 0)
+        if (showRestoredLine && GetFileTime(file.get(), nullptr, nullptr, &lastWriteTime))
         {
-            const auto msg = RS_(L"SessionRestoreMessage");
-            const std::wstring_view date{ &dateBuf[0], gsl::narrow_cast<size_t>(dateLen) };
-            const std::wstring_view time{ &timeBuf[0], gsl::narrow_cast<size_t>(timeLen) };
-            // This escape sequence string
-            // * sets the color to white on a bright black background ("\x1b[100;37m")
-            // * prints "  [Restored <date> <time>]  <spaces until end of line>  "
-            // * resets the color ("\x1b[m")
-            // * newlines
-            message = fmt::format(FMT_COMPILE(L"\x1b[100;37m  [{} {} {}]\x1b[K\x1b[m\r\n"), msg, date, time);
+            const RestoredLine::Times times{ RestoredLine::FromFileTime(lastWriteTime), _time64(nullptr) };
+            if (const auto saved = RestoredLine::DateAndTime(times.saved); !saved.empty())
+            {
+                message = RestoredLine::Message(RS_fmt(L"RestoredLineText", saved), times);
+            }
         }
 
         wchar_t buffer[32 * 1024];
