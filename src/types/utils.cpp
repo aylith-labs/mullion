@@ -1569,6 +1569,210 @@ catch (...)
     return true;
 }
 
+namespace
+{
+    enum class PathPart
+    {
+        Plain,
+        Link,
+        Missing,
+        Unreadable
+    };
+
+    struct LinkText
+    {
+        std::wstring target;
+        bool relative = false;
+    };
+
+    // What is at this path itself. A link is opened as what it is, and not followed.
+    PathPart _readPart(const std::wstring& path, LinkText& link)
+    {
+        // Longer than MAX_PATH only works with the prefix.
+        const auto opened = path.starts_with(LR"(\\?\)") ? path :
+                            path.starts_with(LR"(\\)")   ? LR"(\\?\UNC\)" + path.substr(2) :
+                                                          LR"(\\?\)" + path;
+        const wil::unique_hfile file{ CreateFileW(opened.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr) };
+        if (!file)
+        {
+            const auto error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+            {
+                return PathPart::Missing;
+            }
+            // This one asks the folder above when the file itself does not answer.
+            const auto attributes = GetFileAttributesW(opened.c_str());
+            return attributes != INVALID_FILE_ATTRIBUTES && WI_IsFlagClear(attributes, FILE_ATTRIBUTE_REPARSE_POINT) ? PathPart::Plain : PathPart::Unreadable;
+        }
+
+        FILE_ATTRIBUTE_TAG_INFO info{};
+        if (!GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &info, sizeof(info)))
+        {
+            // A volume that knows no links.
+            return PathPart::Plain;
+        }
+        const auto symlink = info.ReparseTag == IO_REPARSE_TAG_SYMLINK;
+        if (WI_IsFlagClear(info.FileAttributes, FILE_ATTRIBUTE_REPARSE_POINT) || (!symlink && info.ReparseTag != IO_REPARSE_TAG_MOUNT_POINT))
+        {
+            // Other tags mark files that are kept elsewhere or packed, not links to follow.
+            return PathPart::Plain;
+        }
+
+        // REPARSE_DATA_BUFFER, which only the driver headers have: a tag and two lengths,
+        // the offset and length of the name to follow and of the one to show, for a
+        // symbolic link its flags, and then the names.
+        alignas(ULONG) BYTE buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE];
+        DWORD size = 0;
+        if (!DeviceIoControl(file.get(), FSCTL_GET_REPARSE_POINT, nullptr, 0, buffer, sizeof(buffer), &size, nullptr))
+        {
+            return PathPart::Unreadable;
+        }
+        const size_t names = symlink ? 20 : 16;
+        if (size < names)
+        {
+            return PathPart::Unreadable;
+        }
+        USHORT offset;
+        USHORT length;
+        memcpy(&offset, &buffer[8], sizeof(offset));
+        memcpy(&length, &buffer[10], sizeof(length));
+        if (names + offset + length > size || length == 0)
+        {
+            return PathPart::Unreadable;
+        }
+        if (symlink)
+        {
+            ULONG flags;
+            memcpy(&flags, &buffer[16], sizeof(flags));
+            link.relative = WI_IsFlagSet(flags, 1ul); // SYMLINK_FLAG_RELATIVE
+        }
+        link.target.resize(length / sizeof(wchar_t));
+        memcpy(link.target.data(), &buffer[names + offset], link.target.size() * sizeof(wchar_t));
+        return PathPart::Link;
+    }
+
+    std::wstring _fullPath(const std::wstring& path)
+    {
+        std::wstring full(MAX_PATH, L'\0');
+        for (;;)
+        {
+            const auto length = GetFullPathNameW(path.c_str(), gsl::narrow<DWORD>(full.size()), full.data(), nullptr);
+            THROW_LAST_ERROR_IF(length == 0);
+            const auto fits = length < full.size();
+            full.resize(length);
+            if (fits)
+            {
+                return full;
+            }
+        }
+    }
+}
+
+bool Utils::LeadsToRemotePath(std::wstring_view path) noexcept
+try
+{
+    // A folder that a disk is mounted in leads to its volume, which is on this machine.
+    static constexpr std::wstring_view volume{ LR"(\\?\Volume{)" };
+    static constexpr std::wstring_view kernelPrefix{ LR"(\??\)" };
+
+    if (path.empty() || IsRemoteUncPath(path))
+    {
+        return !path.empty();
+    }
+
+    std::wstring text{ path };
+    // Windows gives up after 63 links.
+    for (auto followed = 0; followed < 64; ++followed)
+    {
+        text = _fullPath(text);
+        size_t root; // the end of "C:\", "\\server\share\" or the volume's name
+        if (til::starts_with_insensitive_ascii(text, volume))
+        {
+            root = text.find(L'\\', volume.size());
+        }
+        else
+        {
+            if (IsRemoteUncPath(text))
+            {
+                return true;
+            }
+            if (text.starts_with(LR"(\\?\)"))
+            {
+                text = til::starts_with_insensitive_ascii(text, LR"(\\?\UNC\)") ? LR"(\\)" + text.substr(8) : text.substr(4);
+            }
+            if (text.starts_with(LR"(\\)"))
+            {
+                const auto server = text.find(L'\\', 2);
+                if (ClassifyFileHost(std::wstring_view{ text }.substr(2, server == std::wstring::npos ? server : server - 2)) == FileHostKind::Wsl)
+                {
+                    // The distribution follows its own links, and knows no shares.
+                    return false;
+                }
+                root = server == std::wstring::npos ? server : text.find(L'\\', server + 1);
+            }
+            else
+            {
+                root = text.find(L'\\');
+            }
+        }
+        if (root == std::wstring::npos)
+        {
+            return false;
+        }
+
+        auto next = std::wstring{};
+        for (auto at = root + 1; at < text.size();)
+        {
+            const auto end = std::min(text.find(L'\\', at), text.size());
+            LinkText link;
+            const auto part = _readPart(text.substr(0, end), link);
+            if (part == PathPart::Missing)
+            {
+                return false;
+            }
+            if (part == PathPart::Unreadable)
+            {
+                return true;
+            }
+            if (part == PathPart::Plain)
+            {
+                at = end + 1;
+                continue;
+            }
+
+            if (link.relative)
+            {
+                if (link.target.starts_with(LR"(\\)"))
+                {
+                    return true;
+                }
+                // Either from where the link is, or from the top of its disk.
+                next = text.substr(0, link.target.starts_with(L'\\') ? root : at) + link.target;
+            }
+            else
+            {
+                if (!link.target.starts_with(kernelPrefix))
+                {
+                    return true;
+                }
+                next = LR"(\\?\)" + link.target.substr(kernelPrefix.size());
+            }
+            next.append(text, end);
+            break;
+        }
+        if (next.empty())
+        {
+            return false;
+        }
+        text = std::move(next);
+    }
+    return true;
+}
+catch (...)
+{
+    return true;
+}
+
 Utils::LocalPathState Utils::FindLocalPath(std::wstring_view path) noexcept
 try
 {

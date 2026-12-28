@@ -223,7 +223,9 @@ namespace winrt::TerminalApp::implementation
             }
             std::error_code typeError;
             auto name = it->path().filename().wstring();
-            if (it->is_directory(typeError))
+            // is_directory follows a link, which may lead to another machine.
+            const auto attributes = it->is_symlink(typeError) ? GetFileAttributesW(it->path().c_str()) : INVALID_FILE_ATTRIBUTES;
+            if (attributes != INVALID_FILE_ATTRIBUTES ? WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY) : it->is_directory(typeError))
             {
                 folders.push_back(std::move(name) + L"\\");
             }
@@ -301,12 +303,16 @@ namespace winrt::TerminalApp::implementation
         preview.SourceText(resolvedFilePath);
         try
         {
-            // A preview runs on hover, so it never opens an SMB connection to another machine.
-            if (::Microsoft::Console::Utils::IsRemoteUncPath(std::wstring_view{ resolvedFilePath }))
-            {
-                preview.FilePath(L"");
-                throw hresult_error(E_ACCESSDENIED, L"Network paths are not previewed.");
-            }
+            // A preview runs on hover, so it never opens an SMB connection to another machine,
+            // also not by way of a link on this one.
+            const auto keepLocal = [&](const std::wstring_view path) {
+                if (::Microsoft::Console::Utils::LeadsToRemotePath(path))
+                {
+                    preview.FilePath(L"");
+                    throw hresult_error(E_ACCESSDENIED, L"Network paths are not previewed.");
+                }
+            };
+            keepLocal(resolvedFilePath);
             if (Lintel::ClassifyPath(std::wstring_view{ resolvedFilePath }) == Lintel::PathKind::Posix)
             {
                 const auto candidates = Lintel::PathCandidates(std::wstring_view{ resolvedFilePath }, true, {}, ::Microsoft::Console::Utils::RegisteredWslDistros());
@@ -314,6 +320,7 @@ namespace winrt::TerminalApp::implementation
                 for (const auto& candidate : candidates)
                 {
                     if (cancellation()) throw hresult_canceled();
+                    keepLocal(candidate.path);
                     // GetFileAttributesW does not follow a link, so a WSL symlink, which
                     // Windows cannot follow, still counts as being there. It is resolved below.
                     std::error_code error;
@@ -352,6 +359,7 @@ namespace winrt::TerminalApp::implementation
                     // Open, Copy path and the card's arrow line all mean the target: the link
                     // itself is something Windows cannot open.
                     path = linked->target;
+                    keepLocal(path.native());
                     preview.FilePath(path.wstring());
                     kind = std::filesystem::status(path, kindError).type();
                 }
