@@ -8,6 +8,7 @@
 #include "../../types/inc/utils.hpp"
 #include "../inc/WebAddress.h"
 #include <til/string.h>
+#include <filesystem>
 
 namespace DocumentPictures
 {
@@ -36,18 +37,35 @@ namespace DocumentPictures
         return false;
     }
 
-    // Only files on this machine and in WSL. Whoever wrote the document chose the
-    // address, and it is drawn when somebody points at a link: a web address would tell
-    // its owner so, and could be any machine on the reader's own network.
-    inline bool MayLoad(const std::wstring_view uri)
+    // The path of a picture that may be loaded, which is a file on this machine or in WSL,
+    // or nothing. Whoever wrote the document chose the address, and it is drawn when
+    // somebody points at a link: a web address would tell its owner so, and could be any
+    // machine on the reader's own network.
+    //
+    // Load this path and not the address. Others may read an odd address in another way
+    // than it was read here.
+    inline std::wstring LocalFile(const std::wstring_view uri)
     {
-        constexpr std::wstring_view file{ L"file://" };
-        if (!til::starts_with_insensitive_ascii(uri, file))
+        namespace Utils = ::Microsoft::Console::Utils;
+        if (!til::starts_with_insensitive_ascii(uri, L"file://"))
         {
-            return false;
+            return {};
         }
+        const auto here = [](const std::wstring_view path) {
+            const auto drive = path.size() > 3 && til::tolower_ascii(path[0]) >= L'a' && til::tolower_ascii(path[0]) <= L'z' && path[1] == L':' && path[2] == L'\\';
+            const auto server = path.starts_with(LR"(\\)") ? path.substr(2, path.find(L'\\', 2) - 2) : std::wstring_view{};
+            const auto wsl = !server.empty() && Utils::ClassifyFileHost(server) == Utils::FileHostKind::Wsl;
+            return (drive || wsl) && !Utils::IsRemoteUncPath(path);
+        };
         // Comes back unchanged when Windows makes no path of it.
-        const auto path = ::Microsoft::Console::Utils::ResolveFileUriTarget(uri, {});
-        return !path.empty() && !til::starts_with_insensitive_ascii(path, file) && !::Microsoft::Console::Utils::IsRemoteUncPath(path);
+        const auto target = Utils::ResolveFileUriTarget(uri, {});
+        if (!here(target))
+        {
+            return {};
+        }
+        // As Windows opens it, so that there is no ".." and no empty part left to read.
+        std::error_code error;
+        auto path = std::filesystem::absolute(target, error).wstring();
+        return !error && here(path) && !Utils::LeadsToRemotePath(path) ? std::move(path) : std::wstring{};
     }
 }

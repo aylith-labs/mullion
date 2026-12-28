@@ -204,14 +204,16 @@ namespace ControlUnitTests
 #ifndef FILE_PREVIEW_STANDALONE
     void FilePreviewTests::OnlyLocalPictures()
     {
-        for (const auto uri : {
-                 L"file:///C:/proj/a.png",
-                 L"file:///C:/proj/a%20b.png",
-                 L"file://wsl.localhost/Ubuntu/home/me/a.png",
-                 L"file:////wsl.localhost/Ubuntu/home/me/a.png",
+        for (const auto& [uri, path] : {
+                 std::pair{ L"file:///C:/proj/a.png", LR"(C:\proj\a.png)" },
+                 std::pair{ L"file:///C:/proj/a%20b.png", LR"(C:\proj\a b.png)" },
+                 std::pair{ L"file:///mnt/c/proj/a.png", LR"(C:\proj\a.png)" },
+                 std::pair{ L"file:///C:/%2e%2e/%2e%2e//server.example/share/a.png", LR"(C:\server.example\share\a.png)" },
+                 std::pair{ L"file://wsl.localhost/Ubuntu/home/me/a.png", LR"(\\wsl.localhost\Ubuntu\home\me\a.png)" },
+                 std::pair{ L"file:////wsl.localhost/Ubuntu/home/me/a.png", LR"(\\wsl.localhost\Ubuntu\home\me\a.png)" },
              })
         {
-            VERIFY_IS_TRUE(DocumentPictures::MayLoad(uri), uri);
+            VERIFY_ARE_EQUAL(std::wstring{ path }, DocumentPictures::LocalFile(uri));
         }
         for (const auto uri : {
                  L"https://example.com/a.png",
@@ -229,11 +231,17 @@ namespace ControlUnitTests
                  L"file:////%3F/UNC/server.example/share/a.png",
                  L"file://%3F/C:/../UNC/server.example/share/a.png",
                  L"file://wsl.localhost/../server.example/share/a.png",
+                 L"file:///.//server.example/share/a.png",
+                 L"file:///%2F%2Fserver.example/share/a.png",
+                 L"file:///?/C:/proj/a.png",
+                 L"file://localhost//server.example/share/a.png",
+                 L"file:///home/me/a.png",
+                 L"file:///C:",
                  L"file://",
                  L"",
              })
         {
-            VERIFY_IS_FALSE(DocumentPictures::MayLoad(uri), uri);
+            VERIFY_ARE_EQUAL(std::wstring{}, DocumentPictures::LocalFile(uri));
         }
     }
 
@@ -251,7 +259,7 @@ namespace ControlUnitTests
             // The same text from somewhere else, or in a file.
             VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"slack", uri), uri);
             VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"", uri), uri);
-            VERIFY_IS_FALSE(DocumentPictures::MayLoad(uri), uri);
+            VERIFY_IS_TRUE(DocumentPictures::LocalFile(uri).empty(), uri);
         }
         for (const auto uri : {
                  L"http://raw.githubusercontent.com/example/repo/main/a.png",

@@ -329,8 +329,8 @@ void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
 {
     const auto uri = _baseUri.empty() ? winrt::Windows::Foundation::Uri{ url } : winrt::Windows::Foundation::Uri{ _baseUri, url };
     const auto address = uri.AbsoluteUri();
-    const auto local = DocumentPictures::MayLoad(address);
-    if (!local && !DocumentPictures::KeptByService(_service, address))
+    const auto file = DocumentPictures::LocalFile(address);
+    if (file.empty() && !DocumentPictures::KeptByService(_service, address))
     {
         // The description comes after this as text of its own.
         _NewRun().Text(notLoaded(uri.Host()));
@@ -340,10 +340,10 @@ void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
     WUX::Controls::Image image{};
     WUX::Documents::InlineUIContainer place{};
     place.Child(image);
-    if (local)
+    if (!file.empty())
     {
         WUX::Media::Imaging::BitmapImage bitmap;
-        bitmap.UriSource(uri);
+        bitmap.UriSource(winrt::Windows::Foundation::Uri{ ::Microsoft::Console::Utils::FilePathToUri(file) });
         image.Source(bitmap);
     }
     else
