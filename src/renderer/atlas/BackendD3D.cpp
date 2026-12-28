@@ -210,6 +210,7 @@ void BackendD3D::ReleaseResources() noexcept
     _renderTargetView.reset();
     _customRenderTargetView.reset();
     _customShaderTargets = {};
+    _customFlatTarget = {};
     // Ensure _handleSettingsUpdate() is called so that _renderTarget gets recreated.
     _generation = {};
 }
@@ -406,6 +407,7 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     _customOffscreenTexture.reset();
     _customOffscreenTextureView.reset();
     _customShaderTargets = {};
+    _customFlatTarget = {};
     _customVertexShader.reset();
     _customShaderPasses.clear();
     _customShaderGlobalsBuffer.reset();
@@ -415,6 +417,8 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     _customShaderTexture.reset();
     _customShaderTextureView.reset();
     _customShaderMoves = false;
+    _customCopyShader.reset();
+    _customCopyBlendState.reset();
     _customOpaqueShader.reset();
     _customOpaqueBlendState.reset();
 
@@ -632,10 +636,27 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
 
         if (std::ranges::any_of(_customShaderPasses, [](const auto& pass) { return pass.preset != nullptr; }))
         {
-            static constexpr std::string_view opaqueSource{ "float4 main() : SV_Target { return 1; }" };
-            wil::com_ptr<ID3DBlob> blob;
-            THROW_IF_FAILED(D3DCompile(opaqueSource.data(), opaqueSource.size(), nullptr, nullptr, nullptr, "main", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, blob.addressof(), nullptr));
-            THROW_IF_FAILED(p.device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, _customOpaqueShader.put()));
+            const auto createShader = [&](const std::string_view source, ID3D11PixelShader** shader) {
+                wil::com_ptr<ID3DBlob> blob;
+                THROW_IF_FAILED(D3DCompile(source.data(), source.size(), nullptr, nullptr, nullptr, "main", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, blob.addressof(), nullptr));
+                THROW_IF_FAILED(p.device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, shader));
+            };
+            createShader("Texture2D<float4> image : register(t0); float4 main(float4 position : SV_Position) : SV_Target { return image[uint2(position.xy)]; }", _customCopyShader.put());
+            createShader("float4 main() : SV_Target { return 1; }", _customOpaqueShader.put());
+
+            // The colors of the terminal contents are already multiplied with their alpha.
+            D3D11_BLEND_DESC copyDesc{};
+            copyDesc.RenderTarget[0] = {
+                .BlendEnable = TRUE,
+                .SrcBlend = D3D11_BLEND_ONE,
+                .DestBlend = D3D11_BLEND_INV_SRC_ALPHA,
+                .BlendOp = D3D11_BLEND_OP_ADD,
+                .SrcBlendAlpha = D3D11_BLEND_ONE,
+                .DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA,
+                .BlendOpAlpha = D3D11_BLEND_OP_ADD,
+                .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
+            };
+            THROW_IF_FAILED(p.device->CreateBlendState(&copyDesc, _customCopyBlendState.put()));
 
             D3D11_BLEND_DESC desc{};
             desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALPHA;
@@ -660,6 +681,7 @@ void BackendD3D::_recreateCustomRenderTargetView(const RenderingPayload& p)
     _customOffscreenTexture.reset();
     _customOffscreenTextureView.reset();
     _customShaderTargets = {};
+    _customFlatTarget = {};
 
     const D3D11_TEXTURE2D_DESC desc{
         .Width = p.s->targetSize.x,
@@ -674,13 +696,21 @@ void BackendD3D::_recreateCustomRenderTargetView(const RenderingPayload& p)
     THROW_IF_FAILED(p.device->CreateShaderResourceView(_customOffscreenTexture.get(), nullptr, _customOffscreenTextureView.addressof()));
     THROW_IF_FAILED(p.device->CreateRenderTargetView(_customOffscreenTexture.get(), nullptr, _customRenderTargetView.addressof()));
 
-    // Two shaders need one more texture between them, and any more than that take turns with two.
-    for (size_t i = 0; i < _customShaderTargets.size() && i + 1 < _customShaderPasses.size(); ++i)
-    {
-        auto& target = _customShaderTargets[i];
+    const auto createTarget = [&](CustomShaderTarget& target) {
         THROW_IF_FAILED(p.device->CreateTexture2D(&desc, nullptr, target.texture.addressof()));
         THROW_IF_FAILED(p.device->CreateShaderResourceView(target.texture.get(), nullptr, target.resourceView.addressof()));
         THROW_IF_FAILED(p.device->CreateRenderTargetView(target.texture.get(), nullptr, target.targetView.addressof()));
+    };
+
+    // Two shaders need one more texture between them, and any more than that take turns with two.
+    for (size_t i = 0; i < _customShaderTargets.size() && i + 1 < _customShaderPasses.size(); ++i)
+    {
+        createTarget(_customShaderTargets[i]);
+    }
+
+    if (std::ranges::any_of(_customShaderPasses, [](const auto& pass) { return pass.preset != nullptr; }))
+    {
+        createTarget(_customFlatTarget);
     }
 }
 
@@ -2808,6 +2838,25 @@ void BackendD3D::_updatePresets(const RenderingPayload& p)
     }
 }
 
+// With shaders, the default background is transparent, see AtlasEngine::_resolveTransparencySettings().
+// Presets don't look at the alpha channel, so to them it would be black, and dark text on a light
+// background could not be read. This draws the input on the background color, for them to use.
+void BackendD3D::_addBackground(const RenderingPayload& p, ID3D11ShaderResourceView* const input) const
+{
+    const auto background = colorFromU32<f32x4>(p.s->misc->backgroundColor | 0xff000000);
+    p.deviceContext->ClearRenderTargetView(_customFlatTarget.targetView.get(), &background.x);
+
+    p.deviceContext->OMSetRenderTargets(1, _customFlatTarget.targetView.addressof(), nullptr);
+    p.deviceContext->OMSetBlendState(_customCopyBlendState.get(), nullptr, 0xffffffff);
+    p.deviceContext->PSSetShader(_customCopyShader.get(), nullptr, 0);
+    p.deviceContext->PSSetShaderResources(0, 1, &input);
+    p.deviceContext->Draw(4, 0);
+
+    ID3D11ShaderResourceView* const none[]{ nullptr };
+    p.deviceContext->PSSetShaderResources(0, 1, &none[0]);
+    p.deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+}
+
 // Presets are made for games, where nobody looks at the alpha channel, and so they leave anything
 // in it. Here, it would make the window transparent.
 void BackendD3D::_makeOpaque(const RenderingPayload& p) const
@@ -2912,8 +2961,8 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
         {
             // They count on 60 frames per second, whatever the monitor does.
             const auto frame = gsl::narrow_cast<size_t>((queryPerfCount() - _customShaderStart) * 60 / queryPerfFreq());
-            p.deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
-            const auto drawn = pass.preset->Draw(p.deviceContext.get(), input, output, p.s->targetSize, frame);
+            _addBackground(p, input);
+            const auto drawn = pass.preset->Draw(p.deviceContext.get(), _customFlatTarget.resourceView.get(), output, p.s->targetSize, frame);
 
             // It leaves its own state behind.
             p.deviceContext->ClearState();
