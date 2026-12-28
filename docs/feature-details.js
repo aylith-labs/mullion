@@ -613,6 +613,73 @@ window.FEATURE_DETAILS = {
     ],
   },
 
+  "tab-session-card": {
+    problem:
+      "With a dozen agents in a dozen tabs, a tab's tooltip gave you its title and nothing else. To learn which project a session belongs to, or how long ago it stopped, you had to switch to it.",
+    how:
+      "When the pointer rests on a tab, Mullion works out which agent session runs in it and asks Stith about that session, the same way it does for a hovered <code>stith://session/&lt;id&gt;</code> link. The card is drawn by the same view, so the fields you ticked for the integration are the fields you see. For Claude Code the session comes from the record it keeps for its own process, so a tab keeps the right card after you start a new conversation in it.",
+    steps: [
+      "Turn the Stith integration on in Settings → Integrations.",
+      "Start an agent in a tab, then rest the pointer on the tab.",
+      "Move onto the card to use its buttons: open the session in your browser, copy its link, or show it in a pane.",
+      "Press <code>Show Stith page</code>. The session's page opens in the card, which now stays until you press <code>Close</code> or <code>Escape</code>.",
+    ],
+    media: [
+      { base: "tab-session-card", caption: "A tab with a finished Claude Code session: its own status at the top, what Stith knows about it below." },
+    ],
+    notes: [
+      "A tab without an agent session keeps its plain tooltip, and so does one that runs shefrd or tmux.",
+      "Stith needs a moment to notice a new session. Until then the card names the program and its folder.",
+      "The first hover on a WSL tab can take a little longer, because Mullion has to ask WSL which session is running.",
+    ],
+    upstream:
+      "Windows Terminal shows a tooltip with the tab's title. A picture of the tab on hover has been asked for since 2020 (#7093); this card shows details, not a picture.",
+  },
+
+  "move-to-shefrd": {
+    problem:
+      "A tab lives as long as its window. Moving a running agent into a session manager, where it survives the window, meant closing it, copying its session id and starting it again by hand, once for every tab.",
+    how:
+      "Mullion looks at what each tab runs and says what will become of it before anything moves. Then it makes the panes in shefrd, closes the tab, waits for its program to exit and starts the session again in its pane, so two copies never write to one conversation. If shefrd cannot make the panes, nothing is closed.",
+    steps: [
+      "Turn the shefrd integration on in Settings → Integrations.",
+      "Right-click a tab, open <code>Move tab</code> and pick <code>To shefrd...</code> or <code>All tabs to shefrd...</code>",
+      "Pick a space, or <em>New space</em>. With several tabs, choose one shefrd tab with a pane for each, or a tab each.",
+      "Tick the tabs to move and press <code>Move</code>.",
+    ],
+    media: [
+      { base: "move-to-shefrd", caption: "Every tab in the window, with what happens to each. Agents continue where they were; shells reopen in the same folder." },
+    ],
+    notes: [
+      "Scrollback is not moved. An agent shows its own history again when it resumes.",
+      "A tab with an agent in the middle of a turn, or a program that would stop, starts unticked. A tab that already runs a session manager cannot be moved.",
+      "The actions are <code>moveTabToShefrd</code> and <code>moveAllTabsToShefrd</code>, so you can give them keys.",
+    ],
+    upstream:
+      "Windows Terminal has nothing like it. The nearest request is for tmux control mode (#3656), which would show tmux's own panes as tabs.",
+  },
+
+  "resource-use": {
+    problem:
+      "Task Manager says how much CPU a terminal uses right now, not whether that was for a tab that was printing or for nothing at all.",
+    how:
+      "Once a minute Mullion writes down the CPU time it used, split by thread, and how many bytes its tabs printed. A minute without output counts as quiet, so the page can show the cost of doing nothing beside the cost of doing something.",
+    steps: [
+      "Turn the activity log on in Settings → Activity.",
+      "Leave Mullion open for a while.",
+      "Open Settings → Activity → <code>Resource use</code> and compare <em>Tabs quiet</em> with <em>Tabs printing</em>.",
+    ],
+    media: [
+      { base: "resource-use", caption: "CPU as a share of one core, for quiet minutes and for minutes when a tab was printing." },
+    ],
+    notes: [
+      "It measures Mullion itself, not the programs in its tabs.",
+      "Samples go to <code>resources.jsonl</code> beside <code>activity.jsonl</code>, and stop when the activity log is off.",
+    ],
+    upstream:
+      "Windows Terminal has no view of its own resource use.",
+  },
+
   "link-labels": {
     problem:
       "Opening a link meant reaching for the mouse. Mark mode can step from one link to the next, but on a screen full of links that is a lot of steps to reach the one you want.",
