@@ -61,7 +61,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void SettingsNav_Loaded(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         void SettingsNav_Unloaded(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
-        void ShowDescriptionsSwitch_Toggled(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void MoreMenu_Opening(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& args);
+        void ShowDescriptionsItem_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void MotionItem_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void OpenJsonItem_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         void ViewFilterItem_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         void AutoSaveSwitch_Toggled(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         void SettingsNav_ItemInvoked(const Microsoft::UI::Xaml::Controls::NavigationView& sender, const Microsoft::UI::Xaml::Controls::NavigationViewItemInvokedEventArgs& args);
@@ -148,6 +151,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         // globals.motion, applied to this page's own animations.
         void _ApplyMotionPreference();
+        void _UseSidebarIconForPaneToggle();
         // What MainPage.xaml asked for, kept so reduced motion can be undone.
         winrt::Windows::UI::Xaml::Media::Animation::TransitionCollection _pageTransitions{ nullptr };
 

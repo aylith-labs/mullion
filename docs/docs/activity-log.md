@@ -28,7 +28,7 @@ the control pipe to.
 | `paneMove` | A pane moves to another window | Where it went |
 | `windowClose` | A window asks to close | The cause, and every session that goes with it |
 | `processExit` | The process a pane hosts ends | Its exit code, and whether the Terminal closed its console first |
-| `layoutRestore` | A window starts from the previous session's layout | Which saved layout, and how many tabs |
+| `layoutRestore` | A window starts from a saved layout: the previous session's, or a closed window opened again | Which saved layout, and how many tabs |
 | `appStart`, `appExit` | The Terminal process starts, and ends | The sessions still open when it ended |
 
 Each of these carries a `cause`, one word saying which path started it:

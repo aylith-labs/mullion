@@ -3552,6 +3552,33 @@ namespace winrt::TerminalApp::implementation
         QuitRequested.raise(nullptr, nullptr);
     }
 
+    // Method Description:
+    // - Open a window that was closed while others stayed open, with the tabs,
+    //   panes, position and saved scrollback it had.
+    // Return Value:
+    // - false if that window is no longer in the list, e.g. because another
+    //   window's menu got to it first.
+    bool TerminalPage::_ReopenClosedWindow(const WindowLayout& layout)
+    {
+        if (!ApplicationState::SharedInstance().RemoveRecentlyClosedWindow(layout))
+        {
+            return false;
+        }
+
+        // The command line is the fallback for a request without a layout, and
+        // is not looked at here.
+        winrt::TerminalApp::WindowRequestedArgs request{ 0, winrt::TerminalApp::CommandlineArgs{} };
+        request.PersistedLayout(layout);
+        RequestNewWindow.raise(*this, request);
+        return true;
+    }
+
+    bool TerminalPage::_ReopenLastClosedWindow()
+    {
+        const auto windows = ApplicationState::SharedInstance().RecentlyClosedWindows();
+        return windows && windows.Size() > 0 && _ReopenClosedWindow(windows.GetAt(0));
+    }
+
     WindowLayout TerminalPage::GetWindowLayout()
     {
         // This method may be called for a window even if it hasn't had a tab yet or lost all of them.
@@ -5499,6 +5526,9 @@ namespace winrt::TerminalApp::implementation
             const auto& profile = _settings.GetProfileForArgs(newTerminalArgs);
             const auto control = _AttachControlToContent(newTerminalArgs.ContentId());
             auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
+            // The control may have been through a settings reload since it was
+            // opened. The pane it comes from still knew, and put it in here.
+            winrt::get_self<TerminalPaneContent>(paneContent)->RememberLaunch(newTerminalArgs);
             auto movedPane = std::make_shared<Pane>(paneContent);
             _recordPaneOpened(movedPane);
             return movedPane;
@@ -8270,6 +8300,53 @@ namespace winrt::TerminalApp::implementation
 
                 _workspaceFlyout.Items().Append(item);
             }
+        }
+
+        // --- Recently closed windows ---
+        // A sub-menu, because there can be ten of them and they are rarely wanted.
+        if (const auto closedWindows = ApplicationState::SharedInstance().RecentlyClosedWindows(); closedWindows && closedWindows.Size() > 0)
+        {
+            WUX::Controls::MenuFlyoutSubItem closedMenu{};
+            closedMenu.Text(RS_(L"RecentlyClosedWindowsMenuItem"));
+
+            auto iconElement = UI::IconPathConverter::IconWUX(L"\uE81C"); // History glyph
+            Automation::AutomationProperties::SetAccessibilityView(iconElement, Automation::Peers::AccessibilityView::Raw);
+            closedMenu.Icon(iconElement);
+
+            for (const auto& layout : closedWindows)
+            {
+                uint32_t tabCount = 0;
+                if (const auto actions = layout.TabLayout())
+                {
+                    for (const auto& action : actions)
+                    {
+                        tabCount += action.Action() == ShortcutAction::NewTab ? 1 : 0;
+                    }
+                }
+
+                // A tab title can be a whole command line. The menu is as wide as
+                // its widest entry, so cut it, without splitting a surrogate pair.
+                static constexpr size_t maxTitleLength = 48;
+                std::wstring title{ layout.Title() };
+                if (title.size() > maxTitleLength)
+                {
+                    title.resize(IS_HIGH_SURROGATE(title[maxTitleLength - 1]) ? maxTitleLength - 1 : maxTitleLength);
+                    title.push_back(L'\u2026');
+                }
+
+                MenuFlyoutItem item{};
+                item.Text(tabCount == 1 ? winrt::hstring{ title } : winrt::hstring{ RS_fmt(L"RecentlyClosedWindowEntry", title, tabCount) });
+                item.Click([weakThis{ get_weak() }, layout](auto&&, auto&&) {
+                    if (auto page{ weakThis.get() })
+                    {
+                        page->_ReopenClosedWindow(layout);
+                    }
+                });
+                closedMenu.Items().Append(item);
+            }
+
+            _workspaceFlyout.Items().Append(MenuFlyoutSeparator{});
+            _workspaceFlyout.Items().Append(closedMenu);
         }
 
         // --- Open windows section ---

@@ -4,6 +4,9 @@
 #include "pch.h"
 
 #include "../TerminalSettingsModel/ApplicationState.h"
+#include "../../types/inc/utils.hpp"
+
+#include <fstream>
 
 using namespace Microsoft::Console;
 using namespace WEX::Logging;
@@ -29,6 +32,12 @@ namespace SettingsModelUnitTests
         TEST_METHOD(RenameWorkspaceNoOpForMissingEntry);
         TEST_METHOD(TakeWorkspaceRemovesAndReturns);
         TEST_METHOD(TakeWorkspaceReturnsNullWhenMissing);
+
+        TEST_METHOD(RecentlyClosedWindowsAreNewestFirst);
+        TEST_METHOD(RecentlyClosedWindowsAreCapped);
+        TEST_METHOD(RecentlyClosedWindowIsRemovedOnce);
+        TEST_METHOD(RecentlyClosedWindowsPersistAcrossInstances);
+        TEST_METHOD(UncheckedDirectoriesAreDroppedOnce);
 
         TEST_METHOD(SaveAndLookupWindowGeometry);
         TEST_METHOD(LookupWindowGeometryReturnsNullWhenMissing);
@@ -180,6 +189,100 @@ namespace SettingsModelUnitTests
     }
 
     // GH#12633: remembered window geometry.
+
+    void ApplicationStateTests::RecentlyClosedWindowsAreNewestFirst()
+    {
+        auto state = _make();
+        const auto older = _makeLayout();
+        const auto newer = _makeLayout();
+        state->AddRecentlyClosedWindow(older);
+        state->AddRecentlyClosedWindow(newer);
+        state->AddRecentlyClosedWindow(nullptr);
+
+        const auto windows = state->RecentlyClosedWindows();
+        VERIFY_ARE_EQUAL(2u, windows.Size());
+        VERIFY_IS_TRUE(windows.GetAt(0) == newer);
+        VERIFY_IS_TRUE(windows.GetAt(1) == older);
+    }
+
+    void ApplicationStateTests::RecentlyClosedWindowsAreCapped()
+    {
+        auto state = _make();
+        const auto oldest = _makeLayout();
+        state->AddRecentlyClosedWindow(oldest);
+        for (auto i = 0; i < 10; ++i)
+        {
+            state->AddRecentlyClosedWindow(_makeLayout());
+        }
+
+        VERIFY_ARE_EQUAL(10u, state->RecentlyClosedWindows().Size());
+        VERIFY_IS_FALSE(state->RemoveRecentlyClosedWindow(oldest));
+    }
+
+    void ApplicationStateTests::RecentlyClosedWindowIsRemovedOnce()
+    {
+        auto state = _make();
+        const auto layout = _makeLayout();
+        VERIFY_IS_FALSE(state->RemoveRecentlyClosedWindow(layout));
+
+        state->AddRecentlyClosedWindow(layout);
+        VERIFY_IS_TRUE(state->RemoveRecentlyClosedWindow(layout));
+        VERIFY_IS_FALSE(state->RemoveRecentlyClosedWindow(layout));
+        VERIFY_ARE_EQUAL(0u, state->RecentlyClosedWindows().Size());
+    }
+
+    void ApplicationStateTests::RecentlyClosedWindowsPersistAcrossInstances()
+    {
+        const auto root = _tempRoot();
+        {
+            auto state = winrt::make_self<implementation::ApplicationState>(root);
+            const auto layout = _makeLayout();
+            layout.Title(L"build");
+            state->AddRecentlyClosedWindow(layout);
+            state->Flush();
+        }
+
+        auto reopened = winrt::make_self<implementation::ApplicationState>(root);
+        const auto windows = reopened->RecentlyClosedWindows();
+        VERIFY_IS_NOT_NULL(windows);
+        VERIFY_ARE_EQUAL(1u, windows.Size());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"build" }, windows.GetAt(0).Title());
+    }
+
+    // A remote directory in a file from before printed ones were checked goes. One that is
+    // saved now stays.
+    void ApplicationStateTests::UncheckedDirectoriesAreDroppedOnce()
+    {
+        const auto root = _tempRoot();
+        const auto directory = [](const winrt::com_ptr<implementation::ApplicationState>& state) {
+            const auto action = state->RecentlyClosedWindows().GetAt(0).TabLayout().GetAt(0);
+            return action.Args().as<NewTabArgs>().ContentArgs().as<NewTerminalArgs>().StartingDirectory();
+        };
+        {
+            std::ofstream file{ root / (Utils::IsRunningElevated() ? L"elevated-state.json" : L"state.json"), std::ios::binary };
+            file << R"({ "recentlyClosedWindows": [ { "tabLayout": [ { "action": "newTab", "startingDirectory": "//server.example/share" } ] } ] })";
+        }
+        if (Utils::IsRunningElevated())
+        {
+            // Without this one nothing is read at all.
+            std::ofstream{ root / L"state.json", std::ios::binary } << "{}";
+        }
+
+        {
+            auto state = winrt::make_self<implementation::ApplicationState>(root);
+            VERIFY_ARE_EQUAL(winrt::hstring{}, directory(state));
+
+            NewTerminalArgs args;
+            args.StartingDirectory(L"//server.example/typed");
+            const auto layout = _makeLayout();
+            layout.TabLayout().Append(ActionAndArgs{ ShortcutAction::NewTab, NewTabArgs{ args } });
+            state->AddRecentlyClosedWindow(layout);
+            state->Flush();
+        }
+
+        const auto reopened = winrt::make_self<implementation::ApplicationState>(root);
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"//server.example/typed" }, directory(reopened));
+    }
 
     void ApplicationStateTests::SaveAndLookupWindowGeometry()
     {

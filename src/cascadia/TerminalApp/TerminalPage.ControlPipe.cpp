@@ -410,7 +410,11 @@ namespace winrt::TerminalApp::implementation
             return result;
         }
 
-        if (IsRefusedOverPipe(parsed, _settings, _currentWindowSettings().SettingsUIHost()))
+        // With no closed tab or pane left in this window, restoreLastClosed opens
+        // the last closed window instead, and the pipe never opens a window.
+        const auto reopensWindow = parsed.Action() == winrt::Microsoft::Terminal::Settings::Model::ShortcutAction::RestoreLastClosed &&
+                                   _previouslyClosedPanesAndTabs.empty();
+        if (reopensWindow || IsRefusedOverPipe(parsed, _settings, _currentWindowSettings().SettingsUIHost()))
         {
             result.Status = TerminalApp::ControlPipeStatus::ActionNotAllowed;
             return result;

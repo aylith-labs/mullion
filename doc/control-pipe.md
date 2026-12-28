@@ -283,6 +283,7 @@ These are answered `action-not-allowed` with nothing done. The list lives in one
 |---|---|
 | `openSystemMenu` | `TrackPopupMenu` runs a nested modal message loop inside the pipe's `SendMessage`, so the pipe would re-enter itself under the menu. |
 | `newWindow`, `openWorkspace` | Open a new window. |
+| `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
 | `moveTab`, `movePane` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
 | `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` is allowed unless `settingsUIHost` is `"window"`. |
 | `searchWeb`, `openCWD` | Hand a URL or folder to the shell, which opens a browser or Explorer in front of the user. |
