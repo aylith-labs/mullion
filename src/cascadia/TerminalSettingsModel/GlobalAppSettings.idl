@@ -208,6 +208,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Int32, KeySequenceTimeout);
         INHERITABLE_SETTING(Boolean, CloseWindowOnLastTab);
         INHERITABLE_SETTING(Boolean, ShowTabIndex);
+        INHERITABLE_SETTING(Boolean, PinnedTabsShowIconOnly);
         INHERITABLE_SETTING(Boolean, TabPicture);
         INHERITABLE_SETTING(Int32, TabPictureDelay);
         INHERITABLE_SETTING(Int32, TabPictureWidth);

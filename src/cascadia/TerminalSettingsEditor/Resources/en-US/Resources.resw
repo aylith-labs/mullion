@@ -1437,6 +1437,14 @@
     <value>Never</value>
     <comment>An option for the "close button on tabs" setting. No tab shows a close button.</comment>
   </data>
+  <data name="Globals_PinnedTabsShowIconOnly.Header" xml:space="preserve">
+    <value>Shrink pinned tabs to their icon</value>
+    <comment>Header for a control to choose whether a pinned tab shows only its icon, without its title.</comment>
+  </data>
+  <data name="Globals_PinnedTabsShowIconOnly.Description" xml:space="preserve">
+    <value>When the tabs are on the left or right, pinned tabs keep their title.</value>
+    <comment>Additional text presented near "Globals_PinnedTabsShowIconOnly.Header".</comment>
+  </data>
   <data name="Globals_ShowTabIndex.Header" xml:space="preserve">
     <value>Show tab numbers</value>
     <comment>Header for a control to toggle whether each tab shows its position in the row.</comment>

@@ -13,6 +13,7 @@ namespace winrt::TerminalApp::implementation
     {
         TabHeaderControl();
         void BeginRename();
+        void ShowTitle(bool show);
 
         void RenameBoxLostFocusHandler(const winrt::Windows::Foundation::IInspectable& sender,
                                        const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
@@ -29,12 +30,14 @@ namespace winrt::TerminalApp::implementation
         // no arithmetic and the empty case costs nothing to render.
         WINRT_OBSERVABLE_PROPERTY(winrt::hstring, IndexLabel, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(bool, ShowIndex, PropertyChanged.raise, false);
+        WINRT_OBSERVABLE_PROPERTY(bool, ShowPin, PropertyChanged.raise, false);
         WINRT_OBSERVABLE_PROPERTY(double, RenamerMaxWidth, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(winrt::TerminalApp::TerminalTabStatus, TabStatus, PropertyChanged.raise);
 
     private:
         bool _receivedKeyDown{ false };
         bool _renameCancelled{ false };
+        bool _showTitle{ true };
 
         void _CloseRenameBox();
     };

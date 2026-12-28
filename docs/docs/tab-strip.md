@@ -58,6 +58,19 @@ Middle-clicking a tab closes it whichever one you choose, so *Never* removes the
 keep hitting by accident without removing your ability to close a tab. This also overrides
 the active theme.
 
+## Pinned tabs
+
+Right-click a tab and pick **Pin tab** to keep it at the front of the row. A pinned tab
+
+- is as small as its icon, so many of them fit. Turn off
+  `pinnedTabsShowIconOnly` to keep the titles. In a strip on the left or right they always do.
+- has no close button, and stays when you close other tabs, close the tabs after it, or
+  middle-click it. *Close tab* in its menu and the close shortcut still work.
+- stays pinned when the window is restored, and when you move it to another window.
+
+You can drag a pinned tab among the other pinned ones, and the rest among themselves. The
+action is `toggleTabPinned`, so you can give it a shortcut.
+
 ## Live picture on hover
 
 Rest the pointer on a tab and a picture of its panes appears, still running: a build scrolls,

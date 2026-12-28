@@ -121,7 +121,8 @@
     ON_ALL_ACTIONS(OpenWorkspace)           \
     ON_ALL_ACTIONS(Workspaces)              \
     ON_ALL_ACTIONS(FocusBellTab)            \
-    ON_ALL_ACTIONS(EqualizePanes)
+    ON_ALL_ACTIONS(EqualizePanes)           \
+    ON_ALL_ACTIONS(ToggleTabPinned)
 
 #define ALL_SHORTCUT_ACTIONS_WITH_ARGS             \
     ON_ALL_ACTIONS_WITH_ARGS(AdjustFontSize)       \

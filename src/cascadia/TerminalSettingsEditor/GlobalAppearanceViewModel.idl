@@ -59,6 +59,7 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, AlwaysShowTabs);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTabsFullscreen);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowTabIndex);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, PinnedTabsShowIconOnly);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, TabPicture);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, TabPictureDelay);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, TabPictureWidth);

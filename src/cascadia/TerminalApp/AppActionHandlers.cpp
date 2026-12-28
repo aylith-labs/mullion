@@ -345,6 +345,30 @@ namespace winrt::TerminalApp::implementation
         args.Handled(true);
     }
 
+    void TerminalPage::_HandleToggleTabPinned(const IInspectable& sender,
+                                              const ActionEventArgs& args)
+    {
+        const auto tab = _senderOrFocusedTab(sender);
+        const auto index = tab ? _GetTabIndex(*tab) : std::nullopt;
+        if (!index)
+        {
+            return;
+        }
+
+        const auto selected = _tabView.SelectedItem();
+        tab->SetPinned(!tab->IsPinned());
+        // The last of the pinned ones, or the first of the others.
+        const auto pinned = _PinnedTabCount();
+        _TryMoveTab(*index, gsl::narrow_cast<int32_t>(tab->IsPinned() ? pinned - 1 : pinned));
+        _UpdateTabIndices();
+        // Moving a tab selects it, but this may be one in the background.
+        if (selected && _tabView.SelectedItem() != selected)
+        {
+            _tabView.SelectedItem(selected);
+        }
+        args.Handled(true);
+    }
+
     void TerminalPage::_HandleEqualizePanes(const IInspectable& sender,
                                             const ActionEventArgs& args)
     {
@@ -864,6 +888,7 @@ namespace winrt::TerminalApp::implementation
                 std::copy(begin(_tabs) + index + 1, end(_tabs), std::back_inserter(tabsToRemove));
             }
 
+            std::erase_if(tabsToRemove, [](const auto& tab) { return tab.IsPinned(); });
             _RemoveTabs(tabsToRemove);
 
             actionArgs.Handled(!tabsToRemove.empty());
@@ -894,6 +919,7 @@ namespace winrt::TerminalApp::implementation
             // Since _RemoveTabs is asynchronous, create a snapshot of the  tabs we want to remove
             std::vector<winrt::TerminalApp::Tab> tabsToRemove;
             std::copy(begin(_tabs) + index + 1, end(_tabs), std::back_inserter(tabsToRemove));
+            std::erase_if(tabsToRemove, [](const auto& tab) { return tab.IsPinned(); });
             _RemoveTabs(tabsToRemove);
 
             // TODO:GH#7182 For whatever reason, if you run this action

@@ -112,6 +112,7 @@ Author(s):
     X(int32_t, KeySequenceTimeout, "keySequenceTimeout", 3000)                                                                                                                                        \
     X(bool, CloseWindowOnLastTab, "closeWindowOnLastTab", true)                                                                                                                                       \
     X(bool, ShowTabIndex, "showTabIndex", false)                                                                                                                                                      \
+    X(bool, PinnedTabsShowIconOnly, "pinnedTabsShowIconOnly", true)                                                                                                                                   \
     X(bool, TabPicture, "tabPicture", true)                                                                                                                                                           \
     X(int32_t, TabPictureDelay, "tabPictureDelay", 400)                                                                                                                                               \
     X(int32_t, TabPictureWidth, "tabPictureWidth", 500)                                                                                                                                               \

@@ -11,10 +11,13 @@ namespace TerminalApp
         String Title { get; set; };
         String IndexLabel { get; set; };
         Boolean ShowIndex { get; set; };
+        // A pin ahead of the title.
+        Boolean ShowPin { get; set; };
         Double RenamerMaxWidth { get; set; };
 
         TabHeaderControl();
         void BeginRename();
+        void ShowTitle(Boolean show);
 
         Boolean InRename { get; };
 

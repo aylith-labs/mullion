@@ -110,6 +110,7 @@ static constexpr std::string_view OpenCWDKey{ "openCWD" };
 static constexpr std::string_view WorkspacesKey{ "workspaces" };
 static constexpr std::string_view FocusBellTabKey{ "focusBellTab" };
 static constexpr std::string_view EqualizePanesKey{ "equalizePanes" };
+static constexpr std::string_view ToggleTabPinnedKey{ "toggleTabPinned" };
 
 static constexpr std::string_view ActionKey{ "action" };
 

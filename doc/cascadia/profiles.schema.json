@@ -526,6 +526,7 @@
         "workspaces",
         "focusBellTab",
         "equalizePanes",
+        "toggleTabPinned",
         "wt",
         "unbound"
       ],
@@ -3226,6 +3227,11 @@
           "maximum": 1600,
           "minimum": 200,
           "type": "integer"
+        },
+        "pinnedTabsShowIconOnly": {
+          "default": true,
+          "description": "When set to true, a pinned tab shows only its icon and its status, without its title. Tabs on the left or right side of the window keep their title.",
+          "type": "boolean"
         },
         "showTabIndex": {
           "default": false,

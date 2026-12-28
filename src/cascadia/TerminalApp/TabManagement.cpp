@@ -124,6 +124,9 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        // Pinned tabs come first, and a new tab isn't one of them.
+        insertPosition = std::max(insertPosition, _PinnedTabCount());
+
         // Add the new tab to the list of our tabs.
         _tabs.InsertAt(insertPosition, *newTabImpl);
         _mruTabs.Append(*newTabImpl);
@@ -1357,7 +1360,8 @@ namespace winrt::TerminalApp::implementation
         }
 
         // `tab.Shutdown()` in `_RemoveTab()` sets the content to null = This checks if the tab is closed.
-        if (tab.Content())
+        // A pinned tab has no close button, and this is a shortcut for that.
+        if (tab.Content() && !tab.IsPinned())
         {
             ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"middleClick" } };
             _HandleCloseTabRequested(tab);
@@ -1451,12 +1455,34 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_UpdateTabIndices()
     {
         const auto size = _tabs.Size();
+        const auto pinned = _PinnedTabCount();
         for (uint32_t i = 0; i < size; ++i)
         {
             auto tab{ _tabs.GetAt(i) };
             auto tabImpl{ winrt::get_self<Tab>(tab) };
-            tabImpl->UpdateTabViewIndex(i, size);
+            tabImpl->UpdateTabViewIndex(i, size, pinned);
         }
+    }
+
+    uint32_t TerminalPage::_PinnedTabCount() const
+    {
+        uint32_t count = 0;
+        for (const auto& tab : _tabs)
+        {
+            count += tab.IsPinned() ? 1 : 0;
+        }
+        return count;
+    }
+
+    // Method Description:
+    // - The nearest place to `index` where the given tab may be. Pinned tabs come
+    //   first, and stay among themselves.
+    uint32_t TerminalPage::_ClampTabIndex(const winrt::TerminalApp::Tab& tab, const int32_t index) const
+    {
+        const auto pinned = gsl::narrow_cast<int32_t>(_PinnedTabCount());
+        const auto first = tab.IsPinned() ? 0 : pinned;
+        const auto last = (tab.IsPinned() ? pinned : gsl::narrow_cast<int32_t>(_tabs.Size())) - 1;
+        return gsl::narrow_cast<uint32_t>(std::clamp(index, first, std::max(first, last)));
     }
 
     // Method Description:
@@ -1482,16 +1508,17 @@ namespace winrt::TerminalApp::implementation
     // - Moves the tab to another index in the tabs row (if required).
     // Arguments:
     // - currentTabIndex: the current index of the tab to move
-    // - suggestedNewTabIndex: the new index of the tab, might get clamped to fit int the tabs row boundaries
+    // - suggestedNewTabIndex: the new index of the tab, might get clamped to fit into the tabs row boundaries,
+    //   and to keep pinned tabs together
     // Return Value:
     // - <none>
     void TerminalPage::_TryMoveTab(const uint32_t currentTabIndex,
                                    const int32_t suggestedNewTabIndex)
     {
-        auto newTabIndex = gsl::narrow_cast<uint32_t>(std::clamp<int32_t>(suggestedNewTabIndex, 0, _tabs.Size() - 1));
+        auto tab = _tabs.GetAt(currentTabIndex);
+        const auto newTabIndex = _ClampTabIndex(tab, suggestedNewTabIndex);
         if (currentTabIndex != newTabIndex)
         {
-            auto tab = _tabs.GetAt(currentTabIndex);
             auto tabViewItem = tab.TabViewItem();
             _tabs.RemoveAt(currentTabIndex);
             _tabs.InsertAt(newTabIndex, tab);
@@ -1533,7 +1560,23 @@ namespace winrt::TerminalApp::implementation
                 auto& tabs{ _tabs };
                 auto tab = tabs.GetAt(from.value());
                 tabs.RemoveAt(from.value());
+                // Dropped among the pinned tabs without being one, or the other
+                // way around: go to the nearest place that is right.
                 tabs.InsertAt(to.value(), tab);
+                if (const auto allowed = gsl::narrow_cast<int>(_ClampTabIndex(tab, to.value())); allowed != to.value())
+                {
+                    tabs.RemoveAt(to.value());
+                    tabs.InsertAt(allowed, tab);
+
+                    // This is not the user's doing anymore.
+                    const auto items = _tabView.TabItems();
+                    const auto item = tab.TabViewItem();
+                    const auto dropped = to.value();
+                    _rearranging = false;
+                    items.RemoveAt(dropped);
+                    items.InsertAt(allowed, item);
+                    to = allowed;
+                }
                 _UpdateTabIndices();
             }
             CATCH_LOG();

@@ -170,6 +170,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::Workspaces, USES_RESOURCE(L"WorkspacesCommandKey") },
                 { ShortcutAction::FocusBellTab, USES_RESOURCE(L"FocusBellTabCommandKey") },
                 { ShortcutAction::EqualizePanes, USES_RESOURCE(L"EqualizePanesCommandKey") },
+                { ShortcutAction::ToggleTabPinned, USES_RESOURCE(L"ToggleTabPinnedCommandKey") },
             };
         }();
 

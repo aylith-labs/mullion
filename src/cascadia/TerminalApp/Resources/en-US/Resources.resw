@@ -239,6 +239,22 @@
   <data name="TabColorClearButton.Content" xml:space="preserve">
     <value>Reset</value>
   </data>
+  <data name="PinTabText" xml:space="preserve">
+    <value>Pin tab</value>
+    <comment>Menu item of a tab. Moves the tab to the front of the row and keeps it there.</comment>
+  </data>
+  <data name="UnpinTabText" xml:space="preserve">
+    <value>Unpin tab</value>
+    <comment>Menu item of a pinned tab. The opposite of "PinTabText".</comment>
+  </data>
+  <data name="PinTabToolTip" xml:space="preserve">
+    <value>Pinned tabs come first and stay open when you close other tabs</value>
+    <comment>Tooltip of the menu item "PinTabText".</comment>
+  </data>
+  <data name="PinnedTabStatus" xml:space="preserve">
+    <value>Pinned</value>
+    <comment>What a screen reader says about a pinned tab, after its name.</comment>
+  </data>
   <data name="RenameTabText" xml:space="preserve">
     <value>Rename tab</value>
   </data>

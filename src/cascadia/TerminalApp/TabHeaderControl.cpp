@@ -68,6 +68,18 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - Whether the title is there to read. A pinned tab may be nothing but its
+    //   icon. Renaming shows the title for as long as it takes.
+    void TabHeaderControl::ShowTitle(const bool show)
+    {
+        _showTitle = show;
+        if (!InRename())
+        {
+            HeaderTextBlock().Visibility(show ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed);
+        }
+    }
+
+    // Method Description:
     // - Show the tab rename box for the user to rename the tab title
     // - We automatically use the previous title as the initial text of the box
     void TabHeaderControl::BeginRename()
@@ -131,7 +143,7 @@ namespace winrt::TerminalApp::implementation
         if (HeaderRenamerTextBox().Visibility() == Windows::UI::Xaml::Visibility::Visible)
         {
             HeaderRenamerTextBox().Visibility(Windows::UI::Xaml::Visibility::Collapsed);
-            HeaderTextBlock().Visibility(Windows::UI::Xaml::Visibility::Visible);
+            HeaderTextBlock().Visibility(_showTitle ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed);
             RenameEnded.raise(*this, nullptr);
         }
     }

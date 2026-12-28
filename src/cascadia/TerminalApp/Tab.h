@@ -74,6 +74,8 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring GetTabText() const;
         void ResetTabText();
         void ActivateTabRenamer();
+        bool IsPinned() const noexcept;
+        void SetPinned(bool pinned);
 
         std::optional<winrt::Windows::UI::Color> GetTabColor();
         void SetRuntimeTabColor(const winrt::Windows::UI::Color& color);
@@ -118,7 +120,7 @@ namespace winrt::TerminalApp::implementation
 
         void SetDispatch(const winrt::TerminalApp::ShortcutActionDispatch& dispatch);
 
-        void UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs);
+        void UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs, const uint32_t numPinned);
         void SetActionMap(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap);
 
         void ThemeColor(const winrt::Microsoft::Terminal::Settings::Model::ThemeColor& focused,
@@ -241,6 +243,10 @@ namespace winrt::TerminalApp::implementation
 
         bool _receivedKeyDown{ false };
         bool _iconHidden{ false };
+        bool _pinned{ false };
+        bool _pinnedToIcon{ false };
+        uint32_t _numPinned{ 0 };
+        winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _pinTabMenuItem{};
         bool _changingActivePane{ false };
 
         winrt::hstring _runtimeTabText{};
@@ -255,6 +261,7 @@ namespace winrt::TerminalApp::implementation
         void _UpdateHeaderControlMaxWidth(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void _CreateContextMenu();
+        void _UpdatePinnedLook();
         winrt::hstring _CreateToolTipTitle();
 
         void _DetachEventHandlersFromContent(const uint32_t paneId);

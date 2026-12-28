@@ -240,6 +240,14 @@
                             <ToggleSwitch IsOn="{x:Bind ViewModel.ShowTabIndex, Mode=TwoWay}"
                                           Style="{StaticResource ToggleSwitchInExpanderStyle}" />
                         </local:SettingsCard>
+
+                        <!--  Pinned tabs show only their icon  -->
+                        <local:SettingsCard x:Name="PinnedTabsShowIconOnly"
+                                            x:Uid="Globals_PinnedTabsShowIconOnly"
+                                            IsForkFeature="True">
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PinnedTabsShowIconOnly, Mode=TwoWay}"
+                                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                        </local:SettingsCard>
                     </local:SettingsExpander.Items>
                 </local:SettingsExpander>
 
