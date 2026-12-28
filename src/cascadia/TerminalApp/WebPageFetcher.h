@@ -170,9 +170,11 @@ namespace Microsoft::Terminal::WebLinks
         }
 
         // Every address the name has now. Empty when it has none, or in no time, and
-        // `failure` says which.
-        inline std::vector<Endpoint> LookUp(const std::wstring& host, const Clock::time_point deadline, Failure& failure)
+        // `why` says which.
+        inline std::vector<Endpoint> LookUp(const std::wstring& host, const Clock::time_point deadline, Failure* why = nullptr)
         {
+            Failure ignored;
+            auto& failure = why ? *why : ignored;
             failure = Failure::Other;
             static const auto started = [] {
                 WSADATA data{};
@@ -566,7 +568,7 @@ namespace Microsoft::Terminal::WebLinks
                 return reply;
             }
 
-            const auto endpoints = LookUp(address.host, deadline, reply.failure);
+            const auto endpoints = LookUp(address.host, deadline, &reply.failure);
             if (endpoints.empty())
             {
                 reply.outcome = Outcome::NoAnswer;
