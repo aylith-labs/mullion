@@ -109,6 +109,7 @@ namespace Microsoft::Console::Render::Atlas
 
         // AtlasEngine.r.cpp
         ATLAS_ATTR_COLD void _recreateAdapter();
+        bool _needsFreeThreadedDevice() const noexcept;
         ATLAS_ATTR_COLD void _recreateBackend();
         [[nodiscard]] ATLAS_ATTR_COLD bool _handleSwapChainUpdate(HANDLE shutdownEvent);
         [[nodiscard]] bool _createSwapChain(HANDLE shutdownEvent);

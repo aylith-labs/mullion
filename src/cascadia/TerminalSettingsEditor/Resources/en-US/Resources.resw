@@ -2323,8 +2323,8 @@
     <comment>Header for a group of settings about shaders, which are small programs that change how the terminal is drawn.</comment>
   </data>
   <data name="Profile_Shaders.Description" xml:space="preserve">
-    <value>Effects from files in GLSL or HLSL, one after the other.</value>
-    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages. {Locked="GLSL","HLSL"}</comment>
+    <value>Effects from files in GLSL or HLSL, or RetroArch presets, one after the other.</value>
+    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages, and "RetroArch" is a program. {Locked="GLSL","HLSL","RetroArch"}</comment>
   </data>
   <data name="Profile_ShaderAdd.Content" xml:space="preserve">
     <value>Add a shader</value>

@@ -264,7 +264,7 @@
           "type": "array"
         },
         "shaders": {
-          "description": "Files with shaders when unfocused, in HLSL, or in GLSL as Ghostty and Shadertoy have them. Each gets what the one before it has drawn.",
+          "description": "Files with shaders when unfocused, in HLSL, or in GLSL as Ghostty and Shadertoy have them, and RetroArch presets (.slangp). Each gets what the one before it has drawn.",
           "items": {
             "type": "string"
           },
@@ -3900,7 +3900,7 @@
           "type": "array"
         },
         "shaders": {
-          "description": "Files with shaders, in HLSL, or in GLSL as Ghostty and Shadertoy have them. Each gets what the one before it has drawn.",
+          "description": "Files with shaders, in HLSL, or in GLSL as Ghostty and Shadertoy have them, and RetroArch presets (.slangp). Each gets what the one before it has drawn.",
           "items": {
             "type": "string"
           },

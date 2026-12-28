@@ -5,7 +5,8 @@ draws it differently: with a glow, as an old monitor, or with a trail behind the
 have several. Each gets what the one before it has drawn.
 
 1. Save a shader as a file. `.glsl` files made for Ghostty or
-   [Shadertoy](https://www.shadertoy.com) work, and so do `.hlsl` files made for Windows Terminal.
+   [Shadertoy](https://www.shadertoy.com) work, and so do `.hlsl` files made for Windows Terminal
+   and RetroArch presets (see below).
 2. Open a profile, go to **Appearance → Shaders** and select **Add a shader**.
 3. The arrows change the order.
 
@@ -17,6 +18,20 @@ again. It also reads the files again, for when you are writing one.
 
 If a shader has a mistake, Mullion shows what is wrong and in which line, and leaves it out. The
 others still run.
+
+## RetroArch presets
+
+[RetroArch](https://www.retroarch.com) imitates old screens and video tapes with several shaders in
+a row. A `.slangp` file is such a preset, and Mullion can use it.
+
+1. Download [all of them](https://github.com/libretro/slang-shaders/archive/refs/heads/master.zip)
+   and extract the file. A preset needs the files around it, so keep the folders as they are.
+2. Add a `.slangp` file under **Appearance → Shaders**, for example `crt\crt-royale.slangp` or
+   `vhs\ntsc-vcr.slangp`.
+
+The first time, a big preset can take several seconds to get ready. Until then the pane looks as it
+does without it. Presets were made for the few pixels of old games, so some make small text hard to
+read. A pane with a preset isn't transparent.
 
 ## Motion
 

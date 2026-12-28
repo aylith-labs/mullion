@@ -252,11 +252,14 @@ void BackendD3D::Render(RenderingPayload& p)
     _flushQuads(p);
     _trimGraphicsBitmaps();
 
+    auto presetsWaiting = false;
     if (!_customShaderPasses.empty())
     {
         _executeCustomShader(p);
+        presetsWaiting = std::ranges::any_of(_customShaderPasses, [](const auto& pass) { return pass.preset && pass.preset->GetState() != RetroArchPreset::State::Ready; });
     }
-    _requiresContinuousRedraw = _customShaderMoves && (p.s->misc->shaderAnimation == ShaderAnimation::Always || (p.s->misc->shaderAnimation == ShaderAnimation::Focused && p.focused));
+    // Once a preset is ready, or has failed, the next frame shows it, and so there has to be one.
+    _requiresContinuousRedraw = presetsWaiting || (_customShaderMoves && (p.s->misc->shaderAnimation == ShaderAnimation::Always || (p.s->misc->shaderAnimation == ShaderAnimation::Focused && p.focused)));
 
     _debugDumpRenderTarget(p);
 }
@@ -412,9 +415,25 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     _customShaderTexture.reset();
     _customShaderTextureView.reset();
     _customShaderMoves = false;
+    _customOpaqueShader.reset();
+    _customOpaqueBlendState.reset();
 
     // One that doesn't compile says why, and is left out.
     const auto compile = [&](const CustomShader& shader) {
+        if (RetroArchPreset::IsPreset(shader.path))
+        {
+            if (std::error_code ec; !std::filesystem::exists(shader.path, ec))
+            {
+                if (p.warningCallback)
+                {
+                    p.warningCallback(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), shader.path);
+                }
+                return;
+            }
+            _customShaderPasses.push_back({ .preset = RetroArchPreset::Load(p.device.get(), shader.path) });
+            return;
+        }
+
         const char* target = nullptr;
         switch (p.device->GetFeatureLevel())
         {
@@ -609,6 +628,18 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
             _customShaderStart = queryPerfCount();
             _customShaderLastFrame = _customShaderStart;
             _customShaderFocusChange = _customShaderStart;
+        }
+
+        if (std::ranges::any_of(_customShaderPasses, [](const auto& pass) { return pass.preset != nullptr; }))
+        {
+            static constexpr std::string_view source{ "float4 main() : SV_Target { return 1; }" };
+            wil::com_ptr<ID3DBlob> blob;
+            THROW_IF_FAILED(D3DCompile(source.data(), source.size(), nullptr, nullptr, nullptr, "main", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, blob.addressof(), nullptr));
+            THROW_IF_FAILED(p.device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, _customOpaqueShader.put()));
+
+            D3D11_BLEND_DESC desc{};
+            desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALPHA;
+            THROW_IF_FAILED(p.device->CreateBlendState(&desc, _customOpaqueBlendState.put()));
         }
 
         // Since floats are imprecise we need to constrain the time value into a range that can be accurately represented.
@@ -2747,6 +2778,48 @@ void BackendD3D::_updateShaderGlobals(const RenderingPayload& p)
     p.deviceContext->Unmap(_customShaderGlobalsBuffer.get(), 0);
 }
 
+// Says so if a RetroArch preset couldn't be loaded, and takes note of what those do that could.
+void BackendD3D::_updatePresets(const RenderingPayload& p)
+{
+    for (auto& pass : _customShaderPasses)
+    {
+        if (!pass.preset)
+        {
+            continue;
+        }
+        switch (pass.preset->GetState())
+        {
+        case RetroArchPreset::State::Ready:
+            _customShaderMoves = _customShaderMoves || pass.preset->Moves();
+            break;
+        case RetroArchPreset::State::Failed:
+        {
+            // The pass stays, with neither a shader nor a preset, and is skipped.
+            const auto preset = std::move(pass.preset);
+            if (p.warningCallback)
+            {
+                p.warningCallback(D2DERR_SHADER_COMPILE_FAILED, preset->Error());
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+}
+
+// Presets are made for games, where nobody looks at the alpha channel, and so they leave anything
+// in it. Here, it would make the window transparent.
+void BackendD3D::_makeOpaque(const RenderingPayload& p) const
+{
+    p.deviceContext->IASetInputLayout(nullptr);
+    p.deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    p.deviceContext->VSSetShader(_customVertexShader.get(), nullptr, 0);
+    p.deviceContext->PSSetShader(_customOpaqueShader.get(), nullptr, 0);
+    p.deviceContext->OMSetBlendState(_customOpaqueBlendState.get(), nullptr, 0xffffffff);
+    p.deviceContext->Draw(4, 0);
+}
+
 void BackendD3D::_executeCustomShader(RenderingPayload& p)
 {
     UNREFERENCED_PARAMETER(p);
@@ -2778,7 +2851,9 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
         _updateShaderGlobals(p);
     }
 
-    {
+    _updatePresets(p);
+
+    const auto setupState = [&]() {
         // IA: Input Assembler
         p.deviceContext->IASetIndexBuffer(nullptr, DXGI_FORMAT_UNKNOWN, 0);
         p.deviceContext->IASetInputLayout(nullptr);
@@ -2795,14 +2870,35 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
 
         // OM: Output Merger
         p.deviceContext->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+    };
+    setupState();
+
+    // Presets that are still loading are left out. That can change at any time, so this asks only once.
+    const auto isReady = [](const CustomShaderPass& pass) {
+        return pass.preset ? pass.preset->GetState() == RetroArchPreset::State::Ready : pass.shader != nullptr;
+    };
+    std::vector<const CustomShaderPass*> passes;
+    for (const auto& pass : _customShaderPasses)
+    {
+        if (isReady(pass))
+        {
+            passes.push_back(&pass);
+        }
+    }
+    if (passes.empty())
+    {
+        wil::com_ptr<ID3D11Resource> target;
+        _renderTargetView->GetResource(target.addressof());
+        p.deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+        p.deviceContext->CopyResource(target.get(), _customOffscreenTexture.get());
     }
 
     // Each shader gets what the one before it has drawn.
     auto input = _customOffscreenTextureView.get(); // The terminal contents
-    for (size_t i = 0; i < _customShaderPasses.size(); ++i)
+    for (size_t i = 0; i < passes.size(); ++i)
     {
-        const auto& pass = _customShaderPasses[i];
-        const auto last = i + 1 == _customShaderPasses.size();
+        const auto& pass = *passes[i];
+        const auto last = i + 1 == passes.size();
         const auto& between = _customShaderTargets[i % _customShaderTargets.size()];
         const auto output = last ? _renderTargetView.get() : between.targetView.get();
 
@@ -2811,6 +2907,28 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
         // what the last shader read, then set the target, and only then the new input.
         ID3D11ShaderResourceView* const none[]{ nullptr, nullptr };
         p.deviceContext->PSSetShaderResources(0, 2, &none[0]);
+
+        if (pass.preset)
+        {
+            // They count on 60 frames per second, whatever the monitor does.
+            const auto frame = gsl::narrow_cast<size_t>((queryPerfCount() - _customShaderStart) * 60 / queryPerfFreq());
+            p.deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+            const auto drawn = pass.preset->Draw(p.deviceContext.get(), input, output, p.s->targetSize, frame);
+
+            // It leaves its own state behind.
+            p.deviceContext->ClearState();
+            _setupDeviceContextState(p);
+            p.deviceContext->OMSetRenderTargets(1, &output, nullptr);
+            if (drawn)
+            {
+                _makeOpaque(p);
+            }
+            setupState();
+
+            input = between.resourceView.get();
+            continue;
+        }
+
         p.deviceContext->OMSetRenderTargets(1, &output, nullptr);
 
         ID3D11ShaderResourceView* const resourceViews[]{

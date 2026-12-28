@@ -2102,7 +2102,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     safe_void_coroutine Appearances::AddShader_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)
     {
         static constexpr COMDLG_FILTERSPEC fileTypes[] = {
-            { L"Shaders (*.glsl;*.hlsl)", L"*.glsl;*.hlsl" },
+            { L"Shaders (*.glsl;*.hlsl;*.slangp)", L"*.glsl;*.hlsl;*.slangp" },
             { L"All Files (*.*)", L"*.*" }
         };
 
