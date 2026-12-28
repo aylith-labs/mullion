@@ -2204,7 +2204,7 @@ void WindowEmperor::_recordAppExit() const
 // Each control does its own write on a background thread (see
 // TermControl::PersistToPathInBackground). Serializing a pane writes its whole
 // scrollback with no cap, so doing this inline every few minutes would be a
-// hitch the user can feel. Nothing waits for the results: whatever is still
+// hitch the user can feel. A pane without new text writes nothing. Nothing waits for the results: whatever is still
 // in flight when the next round comes is skipped by the control's own guard.
 void WindowEmperor::_persistBuffers() const
 {
@@ -2342,18 +2342,6 @@ std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
     const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
     std::vector<std::wstring> filenames;
 
-    // If the app is running elevated, we create files with a mandatory
-    // integrity label (ML) of "High" (HI) for reading and writing (NR, NW).
-    wil::unique_hlocal_security_descriptor sd;
-    SECURITY_ATTRIBUTES sa{};
-    if (admin)
-    {
-        unsigned long cb;
-        THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
-        sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-        sa.lpSecurityDescriptor = sd.get();
-    }
-
     for (const auto pane : host.Logic().Panes())
     {
         try
@@ -2382,11 +2370,9 @@ std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
             auto filename = fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId);
             const auto path = settingsDirectory / filename;
 
-            if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
-            {
-                control.PersistTo(reinterpret_cast<int64_t>(file.get()));
-                filenames.emplace_back(std::move(filename));
-            }
+            // Also if there's nothing new to write, because then the file from before is still good.
+            filenames.emplace_back(std::move(filename));
+            control.PersistToPath(winrt::hstring{ path.native() }, admin);
         }
         CATCH_LOG();
     }

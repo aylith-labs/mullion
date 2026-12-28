@@ -1605,6 +1605,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     safe_void_coroutine TermControl::_restoreInBackground()
     {
+        _restoring = true;
         const auto path = std::exchange(_restorePath, {});
         const auto weakSelf = get_weak();
         winrt::apartment_context uiThread;
@@ -1619,6 +1620,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 co_return;
             }
 
+            const auto done = wil::scope_exit([&]() noexcept { self->_restoring = false; });
             _core->RestoreFromPath(path.c_str(), self->_showRestoredLine);
         }
         CATCH_LOG();
@@ -2770,23 +2772,28 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _showRestoredLine = showRestoredLine;
     }
 
-    void TermControl::PersistTo(int64_t handle) const
+    // Don't persist us if we weren't ever initialized. In that case, we
+    // never got an initial size, never instantiated a buffer, and didn't
+    // start the connection yet, so there's nothing for us to add here.
+    //
+    // If we were supposed to be restored from a path, then we don't need to
+    // do anything special here. We'll leave the original file untouched,
+    // and the next time we actually are initialized, we'll just use that
+    // file then. The same goes for a pane that is still reading it.
+    bool TermControl::_canPersist() const noexcept
     {
-        // Don't persist us if we weren't ever initialized. In that case, we
-        // never got an initial size, never instantiated a buffer, and didn't
-        // start the connection yet, so there's nothing for us to add here.
-        //
-        // If we were supposed to be restored from a path, then we don't need to
-        // do anything special here. We'll leave the original file untouched,
-        // and the next time we actually are initialized, we'll just use that
-        // file then.
-        if (_initializedTerminal)
+        return _initializedTerminal && _restorePath.empty() && !_restoring;
+    }
+
+    void TermControl::PersistToPath(const winrt::hstring& path, const bool elevated)
+    {
+        if (_canPersist())
         {
-            _core->PersistTo(reinterpret_cast<HANDLE>(handle));
+            _core->PersistToPath(std::wstring{ path }, elevated);
         }
     }
 
-    // The periodic counterpart to PersistTo. Serializing a pane writes its
+    // The periodic counterpart to PersistToPath. Serializing a pane writes its
     // WHOLE scrollback -- uncapped, and megabytes for a busy pane -- so doing
     // it on a timer the way the exit path does it would be a visible hitch
     // every few minutes. This mirrors _restoreInBackground exactly: hop to a
@@ -2798,9 +2805,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // work that hasn't finished is work that never happens.
     safe_void_coroutine TermControl::PersistToPathInBackground(winrt::hstring path, bool elevated)
     {
-        // See PersistTo: a control that never got a size has no buffer worth
-        // writing, and one waiting to be restored still owns its old file.
-        if (!_initializedTerminal || !_restorePath.empty())
+        if (!_canPersist())
         {
             co_return;
         }
@@ -2820,23 +2825,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             co_await winrt::resume_background();
 
-            wil::unique_hlocal_security_descriptor sd;
-            SECURITY_ATTRIBUTES sa{};
-            if (elevated)
-            {
-                unsigned long cb;
-                THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
-                sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-                sa.lpSecurityDescriptor = sd.get();
-            }
-
-            if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
-            {
-                const auto started = std::chrono::steady_clock::now();
-                _core->PersistTo(file.get());
-                const auto spent = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count();
-                _persistMicroseconds.fetch_add(spent, std::memory_order_relaxed);
-            }
+            const auto started = std::chrono::steady_clock::now();
+            _core->PersistToPath(std::wstring{ path }, elevated);
+            const auto spent = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count();
+            _persistMicroseconds.fetch_add(spent, std::memory_order_relaxed);
         }
         CATCH_LOG();
     }

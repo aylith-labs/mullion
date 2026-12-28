@@ -13,6 +13,7 @@
 
 #include "EventArgs.h"
 #include "../inc/FontRanges.h"
+#include "HistoryFile.h"
 #include "RestoredLine.h"
 #include "../../renderer/atlas/AtlasEngine.h"
 #include "../../renderer/base/renderer.hpp"
@@ -2306,12 +2307,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closeConnection();
     }
 
-    void ControlCore::PersistTo(HANDLE handle) const
-    {
-        const auto lock = _terminal->LockForReading();
-        _terminal->SerializeMainBuffer(handle);
-    }
-
     void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine) const
     {
         wil::unique_handle file{ CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
@@ -2360,38 +2355,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
 
-        wchar_t buffer[32 * 1024];
-        DWORD read = 0;
-
-        // Ensure the text file starts with a UTF-16 BOM.
-        if (!ReadFile(file.get(), &buffer[0], 2, &read, nullptr) || read < 2 || buffer[0] != L'\uFEFF')
+        const auto isHistory = ::Microsoft::Terminal::HistoryFile::Read(file.get(), [&](const std::wstring_view text) {
+            const auto lock = _terminal->LockForWriting();
+            _terminal->Write(text);
+        });
+        if (!isHistory)
         {
             return;
         }
 
-        for (;;)
+        const auto lock = _terminal->LockForWriting();
+        // Normally the cursor should already be at the start of the line, but let's be absolutely sure it is.
+        if (_terminal->GetTextBuffer().GetCursor().GetPosition().x != 0)
         {
-            if (!ReadFile(file.get(), &buffer[0], sizeof(buffer), &read, nullptr))
-            {
-                break;
-            }
-
-            const auto lock = _terminal->LockForWriting();
-            _terminal->Write({ &buffer[0], read / 2 });
-
-            if (read < sizeof(buffer))
-            {
-                // Normally the cursor should already be at the start of the line, but let's be absolutely sure it is.
-                if (_terminal->GetTextBuffer().GetCursor().GetPosition().x != 0)
-                {
-                    _terminal->Write(L"\r\n");
-                }
-                _terminal->Write(message);
-                // What was here before the restart is no news.
-                _terminal->SetWatchedText(_watchedPatterns);
-                break;
-            }
+            _terminal->Write(L"\r\n");
         }
+        _terminal->Write(message);
+        // What was here before the restart is no news.
+        _terminal->SetWatchedText(_watchedPatterns);
     }
 
     void ControlCore::_rendererWarning(const HRESULT hr, wil::zwstring_view parameter)

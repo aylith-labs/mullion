@@ -88,7 +88,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool ExpandSelectionToWord();
         void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
         void RestoreFromPath(winrt::hstring path, bool showRestoredLine);
-        void PersistTo(int64_t handle) const;
+        void PersistToPath(const winrt::hstring& path, bool elevated);
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
         static int64_t TakePersistMicroseconds() noexcept;
         void OpenCWD();
@@ -354,6 +354,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // is still writing this pane's file. Both would be writing the same
         // path, and the loser would leave a half-serialized buffer behind.
         std::atomic<bool> _persistInFlight{ false };
+        // While it is, the buffer has only a part of what the file has.
+        std::atomic<bool> _restoring{ false };
+        bool _canPersist() const noexcept;
         // Process-wide, because the cost worth reporting is what a whole
         // persistence pass took across every pane, not what one of them did.
         static inline std::atomic<int64_t> _persistMicroseconds{ 0 };

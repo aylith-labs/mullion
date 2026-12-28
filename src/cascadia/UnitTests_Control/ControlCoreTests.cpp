@@ -70,6 +70,7 @@ namespace ControlUnitTests
         TEST_METHOD(TestProgramStatus);
         TEST_METHOD(TestLongHistory);
         TEST_METHOD(TestFullHistoryKeepsPlaceWhenResized);
+        TEST_METHOD(TestHistorySurvivesRestart);
 
         TEST_METHOD(TestVisibleLinks);
         TEST_METHOD(TestLinkLabels);
@@ -1516,6 +1517,68 @@ namespace ControlUnitTests
 
         core->RestoreFromPath(path.c_str(), false);
         VERIFY_ARE_EQUAL(L"old output\r\n", core->ReadEntireBuffer());
+    }
+
+    void ControlCoreTests::TestHistorySurvivesRestart()
+    {
+        const auto path = std::filesystem::temp_directory_path() / L"mullion-history-test.txt";
+        const auto cleanup = wil::scope_exit([&]() noexcept {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        });
+        const auto firstBytes = [&]() {
+            std::array<char, 2> bytes{};
+            std::ifstream{ path, std::ios::binary }.read(bytes.data(), bytes.size());
+            return bytes;
+        };
+        const auto restored = [&]() {
+            auto [settings, conn] = _createSettingsAndConnection();
+            settings->HistorySize(100000);
+            auto core = createCore(*settings, *conn);
+            _standardInit(core);
+            core->RestoreFromPath(path.c_str(), false);
+            return std::wstring{ core->ReadEntireBuffer() };
+        };
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->HistorySize(100000);
+        auto core = createCore(*settings, *conn);
+        _standardInit(core);
+
+        Log::Comment(L"A short one is text that Windows Terminal can read, too");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b[31mred\x1b[m \x6f22\x5b57 \xD83D\xDE00\r\n"));
+        core->PersistToPath(path.native(), false);
+        VERIFY_IS_TRUE(firstBytes() == (std::array{ '\xff', '\xfe' }));
+        VERIFY_ARE_EQUAL(std::wstring{ core->ReadEntireBuffer() }, restored());
+
+        Log::Comment(L"A long one is compressed, and comes back whole");
+        std::wstring text;
+        for (auto i = 0; i < 40000; ++i)
+        {
+            fmt::format_to(std::back_inserter(text), FMT_COMPILE(L"\x1b[3{}mline {}\x1b[m \x6f22 \xD83D\xDE00\r\n"), i % 8, i);
+        }
+        conn->WriteInput(winrt_wstring_to_array_view(text));
+        core->PersistToPath(path.native(), false);
+        VERIFY_IS_TRUE(firstBytes() == (std::array{ '\x1f', '\x8b' }));
+        const std::wstring all{ core->ReadEntireBuffer() };
+        const auto again = restored();
+        VERIFY_IS_TRUE(all == again);
+        VERIFY_ARE_NOT_EQUAL(std::wstring::npos, again.find(L"line 0 "));
+        VERIFY_ARE_NOT_EQUAL(std::wstring::npos, again.find(L"line 39999 "));
+
+        Log::Comment(L"Without new text there is nothing to write");
+        std::filesystem::resize_file(path, 2);
+        core->PersistToPath(path.native(), false);
+        VERIFY_ARE_EQUAL(uintmax_t{ 2 }, std::filesystem::file_size(path));
+        conn->WriteInput(winrt_wstring_to_array_view(L"more\r\n"));
+        core->PersistToPath(path.native(), false);
+        VERIFY_IS_GREATER_THAN(std::filesystem::file_size(path), uintmax_t{ 2 });
+        VERIFY_IS_FALSE(std::filesystem::exists(path.native() + L".tmp"));
+
+        Log::Comment(L"What was cleared is not kept in the file");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b[3J"));
+        core->PersistToPath(path.native(), false);
+        VERIFY_ARE_EQUAL(std::wstring::npos, restored().find(L"line 0 "));
     }
 
     void ControlCoreTests::TestCommandFinishWording()

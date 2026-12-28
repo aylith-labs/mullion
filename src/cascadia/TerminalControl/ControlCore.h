@@ -189,7 +189,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ColorSelection(const Control::SelectionColor& fg, const Control::SelectionColor& bg, Core::MatchMode matchMode);
 
         void Close();
-        void PersistTo(HANDLE handle) const;
+        void PersistToPath(const std::wstring& path, bool elevated);
         void RestoreFromPath(const wchar_t* path, bool showRestoredLine) const;
 
         void ClearQuickFix();
@@ -425,6 +425,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _rendererWarning(const HRESULT hr, wil::zwstring_view parameter);
         // What has been said about shaders already.
         std::set<std::wstring> _shaderErrors;
+        // Held while the text is written to a file.
+        std::mutex _persistMutex;
+        std::optional<uint64_t> _persistedMutationId;
         std::vector<::Microsoft::Console::Render::Atlas::CustomShader> _loadShaders(const IControlAppearance& appearance);
         void _applyShadersUnderLock(std::vector<::Microsoft::Console::Render::Atlas::CustomShader> shaders, const IControlAppearance& appearance);
         safe_void_coroutine _renderEngineSwapChainChanged(const HANDLE handle);

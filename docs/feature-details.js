@@ -1239,7 +1239,7 @@ window.FEATURE_DETAILS = {
     notes: [
       "A pane that is already open keeps the history size it started with.",
       "With a million lines, resizing the window or searching can pause the pane for up to a second.",
-      "Restoring a session brings back the last 32,767 lines of each pane, because a pane has to wait while its text is saved.",
+      "Restoring a session brings back all of it. A history of more than 32,767 lines is saved compressed: a million lines of build output take about 14 MB on disk.",
     ],
     upstream:
       "Infinite scrollback was asked for in #1410 in 2019. Pull request #18290, merged in November 2026, raised the limit to about a billion lines, and #20889 made <code>cls</code> give memory back.",

@@ -71,7 +71,10 @@ eligible to be resumed, so with nothing to resume you are never prompted.
 
 ## Saving pane contents
 
-Restoring what was on screen means writing each pane's scrollback to disk.
+Restoring what was on screen means writing each pane's scrollback to disk: all of it, however
+long it is. A pane without new text since the last save is not written again. Up to 32,767 lines
+the file is plain text, which Windows Terminal can restore too. A longer history is compressed,
+and only Mullion can restore it.
 
 Without **Save pane contents periodically**, scrollback is only written when the Terminal
 closes normally — so a crash, a power cut, or End Task loses it. With it on, the Terminal

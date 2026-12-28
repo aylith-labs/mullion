@@ -33,6 +33,7 @@
     <ClInclude Include="ControlCore.h" />
     <ClInclude Include="ControlInteractivity.h" />
     <ClInclude Include="LinkLabels.h" />
+    <ClInclude Include="HistoryFile.h" />
     <ClInclude Include="RestoredLine.h" />
     <ClInclude Include="ImageEncoding.h" />
     <ClInclude Include="ScrollBarVisualStateManager.h">
@@ -120,7 +121,9 @@
     <ClCompile Include="TermControl.ReadAloud.cpp" />
     <ClCompile Include="TermControl.Streamer.cpp" />
     <ClCompile Include="TermControl.Gradient.cpp" />
+    <ClCompile Include="ControlCore.Persistence.cpp" />
     <ClCompile Include="ControlCore.Shaders.cpp" />
+    <ClCompile Include="HistoryFile.cpp" />
     <!-- Apart from everything else, because of the headers of the libraries it uses. -->
     <ClCompile Include="GlslShader.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
