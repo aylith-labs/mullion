@@ -27,6 +27,7 @@
 #include "../../inc/LintelPaths.h"
 #ifndef FILE_PREVIEW_STANDALONE
 #include "../UIMarkdown/Frontmatter.h"
+#include "../UIMarkdown/DocumentPictures.h"
 #endif
 
 #ifndef FILE_PREVIEW_STANDALONE
@@ -98,6 +99,7 @@ namespace ControlUnitTests
         TEST_METHOD(LinkTargets);
 #ifndef FILE_PREVIEW_STANDALONE
         TEST_METHOD(YamlFrontmatter);
+        TEST_METHOD(OnlyLocalPictures);
 #endif
     };
 
@@ -199,6 +201,49 @@ namespace ControlUnitTests
     }
 
 #ifndef FILE_PREVIEW_STANDALONE
+    void FilePreviewTests::OnlyLocalPictures()
+    {
+        for (const auto& [uri, path] : {
+                 std::pair{ L"file:///C:/proj/a.png", LR"(C:\proj\a.png)" },
+                 std::pair{ L"file:///C:/proj/a%20b.png", LR"(C:\proj\a b.png)" },
+                 std::pair{ L"file:///mnt/c/proj/a.png", LR"(C:\proj\a.png)" },
+                 std::pair{ L"file:///C:/%2e%2e/%2e%2e//server.example/share/a.png", LR"(C:\server.example\share\a.png)" },
+                 std::pair{ L"file://wsl.localhost/Ubuntu/home/me/a.png", LR"(\\wsl.localhost\Ubuntu\home\me\a.png)" },
+                 std::pair{ L"file:////wsl.localhost/Ubuntu/home/me/a.png", LR"(\\wsl.localhost\Ubuntu\home\me\a.png)" },
+             })
+        {
+            VERIFY_ARE_EQUAL(std::wstring{ path }, DocumentPictures::LocalFile(uri));
+        }
+        for (const auto uri : {
+                 L"https://example.com/a.png",
+                 L"http://192.168.1.1/a.png",
+                 L"HTTP://localhost/a.png",
+                 L"data:image/png;base64,AAAA",
+                 L"ms-appx:///a.png",
+                 L"C:\\proj\\a.png",
+                 L"file://server.example/share/a.png",
+                 L"file:////server.example/share/a.png",
+                 L"file://///server.example/share/a.png",
+                 L"file:///%5C%5Cserver.example/share/a.png",
+                 L"file:///?/UNC/server.example/share/a.png",
+                 L"file:////?/UNC/server.example/share/a.png",
+                 L"file:////%3F/UNC/server.example/share/a.png",
+                 L"file://%3F/C:/../UNC/server.example/share/a.png",
+                 L"file://wsl.localhost/../server.example/share/a.png",
+                 L"file:///.//server.example/share/a.png",
+                 L"file:///%2F%2Fserver.example/share/a.png",
+                 L"file:///?/C:/proj/a.png",
+                 L"file://localhost//server.example/share/a.png",
+                 L"file:///home/me/a.png",
+                 L"file:///C:",
+                 L"file://",
+                 L"",
+             })
+        {
+            VERIFY_ARE_EQUAL(std::wstring{}, DocumentPictures::LocalFile(uri));
+        }
+    }
+
     void FilePreviewTests::YamlFrontmatter()
     {
         const auto parsed = MarkdownPreview::ParseFrontmatter("---\r\ntitle: Example\r\ntags: [one, two]\r\nauthor:\r\n  name: Ada\r\nsummary: |\r\n  First line\r\n  Second line\r\n---\r\n# Body\r\n");

@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "CodeBlock.h"
+#include "DocumentPictures.h"
 #include "MarkdownToXaml.h"
 #include "MarkdownBlocks.h"
 #include <winrt/Windows.UI.Xaml.Automation.h>
@@ -681,10 +682,16 @@ void MarkdownToXaml::_RenderNode(cmark_node* node, cmark_event_type ev_type)
             {
                 winrt::Windows::Foundation::Uri uri{ _baseUri, urlHstring };
                 // A preview renders on hover, so an image on another machine's share would be
-                // an SMB connection nobody asked for. Only this machine and WSL are loaded.
-                if (const auto host = uri.Host(); uri.SchemeName() == L"file" && !host.empty() && !til::equals_insensitive_ascii(host, L"wsl.localhost") && !til::equals_insensitive_ascii(host, L"wsl$"))
+                // an SMB connection nobody asked for. Only this machine and WSL are loaded, by
+                // the path that was checked: XAML may read an odd address in another way.
+                if (uri.SchemeName() == L"file")
                 {
-                    break;
+                    const auto file = DocumentPictures::LocalFile(uri.AbsoluteUri());
+                    if (file.empty())
+                    {
+                        break;
+                    }
+                    uri = winrt::Windows::Foundation::Uri{ ::Microsoft::Console::Utils::FilePathToUri(file) };
                 }
 
                 WUX::Media::Imaging::BitmapImage bitmapImage;
