@@ -223,6 +223,11 @@ void Terminal::SetStartingDirectory(std::wstring_view path)
 }
 
 // Every sequence that names a directory ends up here.
+std::wstring_view Terminal::GetStartingDirectory() const noexcept
+{
+    return _startingDirectory;
+}
+
 void Terminal::SetWorkingDirectory(std::wstring_view uri)
 {
     _assertLocked();

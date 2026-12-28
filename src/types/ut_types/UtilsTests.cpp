@@ -924,6 +924,18 @@ void UtilsTests::TestLinksToRemotePaths()
         VERIFY_IS_TRUE(LeadsToRemotePath(at(name)), name);
         VERIFY_IS_TRUE(LeadsToRemotePath(LR"(\\?\)" + root.wstring() + LR"(\)" + name), name);
     }
+    // A printed directory. Only the user can choose to start behind such a link.
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(at(L"folder"), {}));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(at(LR"(near\below)"), at(L"folder")));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(L"/home/me", {}));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(LR"(\\server.example\share\a)", LR"(\\server.example\share)"));
+    VERIFY_IS_FALSE(MayOpenReportedDirectory(LR"(\\server.example\other)", LR"(\\server.example\share)"));
+    VERIFY_IS_FALSE(MayOpenReportedDirectory(at(L"shared"), {}));
+    VERIFY_IS_FALSE(MayOpenReportedDirectory(at(L"shared"), root.wstring()));
+    VERIFY_IS_FALSE(MayOpenReportedDirectory(at(LR"(shared\a)"), LR"(\\server.example\share)"));
+    VERIFY_IS_TRUE(MayOpenReportedDirectory(at(LR"(shared\a)"), at(L"SHARED") + LR"(\)"));
+    VERIFY_IS_FALSE(MayOpenReportedDirectory(at(LR"(shared\..\folder\up\shared)"), at(L"shared")));
+
     for (const auto name : {
              LR"(near.md)",
              LR"(near)",

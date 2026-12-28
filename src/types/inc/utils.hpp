@@ -160,7 +160,8 @@ namespace Microsoft::Console::Utils
     bool IsRemoteUncPath(std::wstring_view path) noexcept;
     // The same for the path and every symbolic link and junction on it, read one by one and
     // never followed. A repository can bring such a link along, so a path that looks local
-    // may open a share. True as well when a link cannot be read. This reads the disk.
+    // may open a share. True as well when a link cannot be read. This reads the disk. A
+    // drive letter that the user gave to a share is not one, and is not read.
     bool LeadsToRemotePath(std::wstring_view path) noexcept;
 
     // Whether a path is there. One on another machine is never asked about: asking already
@@ -176,6 +177,9 @@ namespace Microsoft::Console::Utils
     // Saving the layout, splitting and duplicating all open that directory later, some of
     // them on a timer. `startingDirectory` is where the pane was started.
     bool MayReportDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept;
+    // Whether such a directory may be opened now. A link on this machine that leads to
+    // another one is only followed when the user started the pane there. This reads the disk.
+    bool MayOpenReportedDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept;
 
     // A file on another machine, carried as file://<host>/<path>. The path is POSIX, or
     // ~/... for the remote user's home (file://<host>/~/...).

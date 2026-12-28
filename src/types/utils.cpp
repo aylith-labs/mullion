@@ -1713,6 +1713,11 @@ try
             else
             {
                 root = text.find(L'\\');
+                // The user connected this drive. Asking it would wait for a server that is off.
+                if (root != std::wstring::npos && GetDriveTypeW(text.substr(0, root + 1).c_str()) == DRIVE_REMOTE)
+                {
+                    return false;
+                }
             }
         }
         if (root == std::wstring::npos)
@@ -1818,6 +1823,34 @@ try
     // no news to that server.
     const auto share = _shareOf(directory);
     return !share.empty() && !_hasParentPart(directory) && share == _shareOf(startingDirectory);
+}
+catch (...)
+{
+    return false;
+}
+
+bool Utils::MayOpenReportedDirectory(std::wstring_view directory, std::wstring_view startingDirectory) noexcept
+try
+{
+    if (IsRemoteUncPath(directory))
+    {
+        return MayReportDirectory(directory, startingDirectory);
+    }
+    if (!LeadsToRemotePath(directory))
+    {
+        return true;
+    }
+    if (startingDirectory.empty() || IsRemoteUncPath(startingDirectory) || !LeadsToRemotePath(startingDirectory))
+    {
+        return false;
+    }
+    const auto full = _fullPath(std::wstring{ directory });
+    auto start = _fullPath(std::wstring{ startingDirectory });
+    while (start.ends_with(L'\\'))
+    {
+        start.pop_back();
+    }
+    return til::starts_with_insensitive_ascii(full, start) && (full.size() == start.size() || full[start.size()] == L'\\');
 }
 catch (...)
 {
