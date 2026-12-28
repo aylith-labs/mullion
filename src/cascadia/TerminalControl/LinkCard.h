@@ -148,6 +148,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool CanReplace() const;
         bool CanDismiss() const;
         bool ContainsFocus() const;
+        // The same, but not when it only has it because something in it was clicked.
+        bool HasKeyboard() const;
         // The service's own page is up: something being read, with a browser behind it.
         bool ShowsPage() const;
         void PutPageAway();
@@ -263,7 +265,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _lineMoved(const PointerArgs& e);
         void _lineReleased(const PointerArgs& e);
         Windows::UI::Xaml::DependencyObject _focusedPart() const;
-        bool _hasKeyboard() const;
         bool _isForShell(const KeyArgs& e);
         void _focusLine(Windows::UI::Xaml::FocusState state = Windows::UI::Xaml::FocusState::Keyboard);
         // After the menu that asked for it has closed and given the keyboard back.

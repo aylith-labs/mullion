@@ -379,6 +379,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Core::Point _hoveredLinkCell{};
         // A link label asked for the card, so there is no pointer at the link.
         bool _hoveredByKeyboard{ false };
+        // The pointer itself is moving. Otherwise it was the text that moved under it.
+        bool _pointerMoving{ false };
         // Where the link of the card that is not pinned was pointed at.
         Core::Point _linkCardCell{};
         // The pointer is on a link whose card could not open while another was being used.

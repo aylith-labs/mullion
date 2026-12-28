@@ -2240,7 +2240,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             // Dragging an image out of the terminal starts from this point.
             _lastPointerPoint = point;
-            const auto forgetPoint = wil::scope_exit([&]() { _lastPointerPoint = nullptr; });
+            _pointerMoving = true;
+            const auto forgetPoint = wil::scope_exit([&]() {
+                _lastPointerPoint = nullptr;
+                _pointerMoving = false;
+            });
             _interactivity->PointerMoved(point.PointerId(),
                                          TermControl::GetPressedMouseButtons(point),
                                          TermControl::GetPointerUpdateKind(point),

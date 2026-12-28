@@ -25,6 +25,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (!_IsClosing())
         {
+            _pointerMoving = true;
+            const auto moved = wil::scope_exit([&]() noexcept { _pointerMoving = false; });
             _core->SetHoveredCell(cell);
         }
     }

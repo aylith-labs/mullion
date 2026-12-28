@@ -2363,7 +2363,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // Selecting text with the mouse puts the focus here too, and does not count.
-    bool LinkCard::_hasKeyboard() const
+    bool LinkCard::HasKeyboard() const
     {
         const auto focused = _focusedPart();
         if (const auto control = focused.try_as<Controls::Control>())
@@ -2474,14 +2474,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // Not one that is being used: what was typed in it, or the answer it waits for, would go.
     bool LinkCard::CanReplace() const
     {
-        return CanDismiss() && _menus == 0 && !_acting && !_form && !_moving && !_hasKeyboard() &&
+        return CanDismiss() && _menus == 0 && !_acting && !_form && !_moving &&
                !ShowsPage() && !Previews::HyperlinkPreviewHelpers::HasNestedPreview();
     }
 
-    // _stay is only about the pointer leaving. Pointing at another link is another matter.
+    // These are only about the pointer leaving. Pointing at another link is another matter.
     bool LinkCard::CanHide() const
     {
-        return CanReplace() && _stay == Stay::No;
+        return CanReplace() && !HasKeyboard() && _stay == Stay::No;
     }
 
     void LinkCard::_focusLine(const Windows::UI::Xaml::FocusState state)
@@ -2635,7 +2635,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_pinned)
         {
-            _requestClose(_hasKeyboard());
+            _requestClose(HasKeyboard());
             return;
         }
         _pinned = true;

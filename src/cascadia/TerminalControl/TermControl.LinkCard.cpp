@@ -587,7 +587,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // One card for a link. The one that is pinned is right there.
         const auto pinned = std::any_of(_linkCards.begin(), _linkCards.end(), [&](const auto& c) { return c->IsPinned() && c->Link().uri == uri; });
-        if (pinned || (card && !card->CanReplace()))
+        // Somebody who works in a card with the keyboard loses it to a link they point at, and
+        // not to one that new output has put under a pointer at rest.
+        const auto pointedAt = _pointerMoving || _hoveredByKeyboard;
+        if (pinned || (card && (!card->CanReplace() || (card->HasKeyboard() && !pointedAt))))
         {
             _linkCardRefused = !pinned;
             return;
@@ -875,7 +878,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     self->_linkCardHideTimer.Stop();
                 }
                 // The pointer rests on another link and will not tell again.
-                if (self->_linkCardRefused && !self->_linkCardUnderPointer && card->CanReplace())
+                if (self->_linkCardRefused && !self->_linkCardUnderPointer && card->CanReplace() && !card->HasKeyboard())
                 {
                     self->_hoveredHyperlinkChanged(nullptr, nullptr);
                 }
