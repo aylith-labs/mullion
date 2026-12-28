@@ -465,6 +465,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 return preview.File().Folder();
             }
+            if (!preview.ParentNumber().empty() && !preview.Number().empty())
+            {
+                return preview.ParentNumber() + L" / " + preview.Number();
+            }
             if (!preview.NumberLong().empty())
             {
                 return preview.NumberLong();

@@ -178,8 +178,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _full.crumb = crumb;
 
             const auto page = preview.WebPage();
-            const std::wstring project{ page ? page.SiteName() : preview.Project() };
-            const auto slash = project.rfind(L'/');
+            // A ticket is under its parent, and its number says the project already.
+            const auto parent = preview.ParentNumber();
+            const std::wstring project{ page ? page.SiteName() : parent.empty() ? preview.Project() : parent + L" /" };
+            const auto slash = parent.empty() ? project.rfind(L'/') : std::wstring::npos;
             const auto place = slash == std::wstring::npos ? project : project.substr(slash + 1);
             if (slash != std::wstring::npos)
             {
@@ -190,7 +192,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (!place.empty())
             {
                 const auto text = _text(winrt::hstring{ place }, Tone::Quiet, 13);
-                const auto element = _addressLink(L"project", text, preview.ProjectUri(), winrt::hstring{ project });
+                const auto element = _addressLink(L"project", text, parent.empty() ? preview.ProjectUri() : preview.ParentUri(), parent.empty() ? winrt::hstring{ project } : parent);
                 _put(crumb, element, 0, 1);
             }
             const auto number = page ? page.Host() : preview.Number();
