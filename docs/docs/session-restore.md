@@ -46,7 +46,8 @@ category is separate, because they fail differently.
 **Resume coding agents** — a pane that was running Claude Code, Codex, Copilot or another
 recognised agent reopens *the same conversation*, keeping the flags it was started with.
 This is not "run the command again": the agent is asked to resume, so the history is intact.
-Which agents that works for is on the [Agents](agents.md) page.
+Which agents that works for is on the [Agents](agents.md) page. When Mullion cannot tell which
+conversation a Claude Code pane had open, it starts Claude Code without one instead of guessing.
 
 **Resume session multiplexers** — a pane running shefrd, herdr, tmux, screen or zellij
 reattaches to the session its server is still holding. The server outlived the Terminal, so

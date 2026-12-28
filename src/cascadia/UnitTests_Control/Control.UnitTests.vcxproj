@@ -44,6 +44,7 @@
     <ClCompile Include="ControlPipeProtocolTests.cpp" />
     <ClCompile Include="SavedDirectoriesTests.cpp" />
     <ClCompile Include="SplitChoiceTests.cpp" />
+    <ClCompile Include="AgentSessionChoiceTests.cpp" />
     <ClCompile Include="AgentSkillTests.cpp" />
     <ClCompile Include="ActivityLogTests.cpp" />
     <ClCompile Include="ShefrdMoveTests.cpp" />
