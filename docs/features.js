@@ -5,6 +5,20 @@
 // git's own diffstat for those commits rather than an estimate.
 window.FEATURES = [
   {
+    id: "reopen-windows", title: "Reopen a closed window, and get every window back at the next launch",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    dateAdded: "2026-12-28",
+    commits: ["ee49a8443"], files: 14, ins: 500, del: 49,
+    desc: "Close a window full of tabs by mistake and it is in the window menu under Recently closed windows, with its tabs, panes, position and what was on screen. Close several windows one after another and the next launch brings all of them back, not only the one you closed last.",
+  },
+  {
+    id: "restored-tab-command", title: "Restored tabs keep the command they were opened with",
+    cat: "ui", catLabel: "UI & theming", kind: "fix",
+    dateAdded: "2026-12-28",
+    commits: ["1177c3e24"], files: 3, ins: 77, del: 23,
+    desc: "A tab opened with a command of its own came back as a bare prompt if the settings had been reloaded in between, which happens whenever Windows switches between light and dark. It now comes back with its command and its title.",
+  },
+  {
     id: "image-actions", title: "Enlarge, copy, save and drag images out of the terminal",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
@@ -421,7 +435,7 @@ window.FEATURES = [
     id: "settings-nav", title: "A settings sidebar you can find things in",
     cat: "settings", catLabel: "Settings UI", kind: "improvement",
     dateAdded: "2026-09-12",
-    commits: ["c589718e6","bae8de07d","77559662b","02c6e0a9b","205d5852e","a7639a4f1","af898ae4e"], files: 18, ins: 834, del: 246,
+    commits: ["c589718e6","bae8de07d","77559662b","02c6e0a9b","205d5852e","a7639a4f1","af898ae4e","053741283"], files: 20, ins: 1047, del: 381,
     desc: "The Settings navigation is grouped under headings, the search box stays a box you can type in whatever the pane is doing and offers your last ten results, and setting descriptions are off by default — each one a hover away on a small help badge.",
   },
   {
