@@ -1378,23 +1378,8 @@ namespace winrt::TerminalApp::implementation
         _tabStripSplitter.HorizontalAlignment(HorizontalAlignment::Stretch);
         _tabStripSplitter.VerticalAlignment(VerticalAlignment::Stretch);
 
-        // Opaque on purpose. The card-stroke brushes are translucent and leave a
-        // see-through seam between the strip and the terminal.
-        if (const auto& res{ Application::Current().Resources() })
-        {
-            for (const auto& name : { L"SolidBackgroundFillColorTertiaryBrush", L"SolidBackgroundFillColorBaseBrush" })
-            {
-                const auto key = box_value(winrt::hstring{ name });
-                if (res.HasKey(key))
-                {
-                    if (const auto& brush{ res.Lookup(key).try_as<Media::Brush>() })
-                    {
-                        _tabStripSplitter.Background(brush);
-                        break;
-                    }
-                }
-            }
-        }
+        // _updateThemeColors paints it, right after every layout and again
+        // whenever the theme changes.
 
         _tabStripSplitter.PointerEntered([](const auto&, const auto&) {
             if (const auto coreWindow = CoreWindow::GetForCurrentThread())
@@ -7697,6 +7682,21 @@ namespace winrt::TerminalApp::implementation
         if (!_tabRowInTitlebar)
         {
             _tabRow.Background(TitlebarBrush());
+        }
+
+        if (_tabStripPanel)
+        {
+            _tabStripPanel.Background(backgroundSolidBrush);
+        }
+
+        // The drag handle beside a vertical strip: the tab row's color, a step
+        // lighter or darker so that it can be found. Opaque on purpose, a
+        // translucent one leaves a see-through seam between strip and terminal.
+        if (_tabStripSplitter)
+        {
+            const auto rowColor = bgColor.layer_over(backgroundSolidBrush.Color());
+            const auto step = ColorFix::GetLightness(rowColor) >= 0.6f ? -0.1f : 0.1f;
+            _tabStripSplitter.Background(Media::SolidColorBrush{ til::color{ ColorFix::AdjustLightness(rowColor, step) } });
         }
 
         // Second: Update the colors of our individual TabViewItems. This
