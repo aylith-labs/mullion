@@ -164,7 +164,7 @@ window.FEATURE_DETAILS = {
       { kind: "compare", aligned: true, before: "early-fixes-marks-before", after: "early-fixes-marks-after", caption: "The scrollbar after clear: upstream still shows marks for the erased prompts; Mullion clears them." },
     ],
     upstream:
-      "#20086 is open; its fix, PR #20105, is approved in substance and not yet merged. A maintainer asked for the <code>clear</code>/<code>cls</code> path to be covered too, and the author added it; both commits are here.",
+      "#20086 is open; its fix, PR #20105, is open too, with changes requested. A maintainer asked for the <code>clear</code>/<code>cls</code> path to be covered too, and the author added it; both commits are here.",
   },
 
   "settings-accessibility": {
@@ -300,7 +300,7 @@ window.FEATURE_DETAILS = {
     problem:
       "Automating a terminal from outside usually means faking keystrokes at the window that happens to have focus. That breaks the moment focus moves, races anything else typing, and cannot read back what a pane actually printed. Upstream's own automation surface additionally cannot see into a pane running inside WSL.",
     how:
-      "Each window serves a named pipe, <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code>, speaking newline-delimited JSON. The core operations are <code>ping</code>, <code>list-panes</code>, <code>capture-pane</code> and <code>send-input</code>; <code>focus-pane</code> and <code>run-action</code> came later. <code>run-action</code> takes an action exactly as <code>settings.json</code> spells it, read by the settings model's own parser, and runs it in the named pane as if its key had been pressed, without raising the window. It must name text the pane is showing, so a stale address does nothing, and it refuses the few actions that would open a window, run a modal loop, elevate or write the settings file. The pipe is created with a DACL granting the current user's SID and nothing else, and rejects remote clients. It cannot change settings, and every request is recorded.",
+      "Each Mullion process serves one named pipe for all its windows, <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code>, speaking newline-delimited JSON. The core operations are <code>ping</code>, <code>list-panes</code>, <code>capture-pane</code> and <code>send-input</code>; <code>focus-pane</code> and <code>run-action</code> came later. <code>run-action</code> takes an action exactly as <code>settings.json</code> spells it, read by the settings model's own parser, and runs it in the named pane as if its key had been pressed, without raising the window. It must name text the pane is showing, so a stale address does nothing, and it refuses the few actions that would open a window, run a modal loop, elevate or write the settings file. The pipe is created with a DACL granting the current user's SID and nothing else, and rejects remote clients. It cannot change settings, and every request is recorded.",
     steps: [
       "Leave <code>controlPipe</code> on (it is by default), or set it to false to close the pipe entirely.",
       "Find the pipe: it is named after the Terminal process id, so a client can enumerate <code>\\\\.\\pipe\\wt-control-*</code> and talk to every Terminal running.",
@@ -1032,7 +1032,7 @@ window.FEATURE_DETAILS = {
       "This is a window setting, not a theme one, even though it sits beside <code>useMica</code> and <code>frame</code> in spirit. Built-in themes are never written back to settings.json, so a value the Settings UI stored on one would work for the session and then disappear on the next reload.",
     ],
     upstream:
-      "Requested as microsoft/terminal#835, open since May 2019. Upstream has a hack-week prototype, and #20240 is an open spec-only PR that puts the setting on <code>theme.window.tabPosition</code> and re-templates the TabView for left and right. Mullion follows the prototype's grid layout but differs on both of those points: the setting is a window setting, for the reason above, and the template is never replaced, which is what lets a running window change position without losing its tabs.",
+      "Requested as microsoft/terminal#835, open since May 2019. Upstream has a hack-week prototype, and #20240, a spec-only PR closed without a merge in December 2026, puts the setting on <code>theme.window.tabPosition</code> and re-templates the TabView for left and right. Mullion follows the prototype's grid layout but differs on both of those points: the setting is a window setting, for the reason above, and the template is never replaced, which is what lets a running window change position without losing its tabs.",
   },
 
   "window-dock": {
