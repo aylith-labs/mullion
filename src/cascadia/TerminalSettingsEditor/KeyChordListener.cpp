@@ -108,7 +108,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             auto controlImpl{ get_self<KeyChordListener>(control) };
             auto tb{ controlImpl->FindName(L"KeyChordTextBox").as<TextBox>() };
-            tb.Text(Model::KeyChordSerialization::ToString(unbox_value<Control::KeyChord>(e.NewValue())));
+            const auto keys{ unbox_value<Control::KeyChord>(e.NewValue()) };
+            tb.Text(Model::KeyChordSerialization::ToString(keys));
+            controlImpl->_addNextKey = false;
+            controlImpl->AddKeyButton().IsEnabled(static_cast<bool>(keys));
             if (auto automationPeer{ Automation::Peers::FrameworkElementAutomationPeer::FromElement(tb) })
             {
                 automationPeer.RaiseNotificationEvent(
@@ -140,7 +143,37 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         // Permitted key events are used to update _Keys
-        Keys({ modifiers, static_cast<int32_t>(key), 0 });
+        Control::KeyChord keys{ modifiers, static_cast<int32_t>(key), 0 };
+        if (_addNextKey)
+        {
+            keys.Previous(Keys());
+        }
+        Keys(keys);
         e.Handled(true);
+    }
+
+    // Walking away means there is no next key after all.
+    void KeyChordListener::KeyChordTextBox_LostFocus(const IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        if (_addNextKey)
+        {
+            _addNextKey = false;
+            sender.as<TextBox>().Text(Model::KeyChordSerialization::ToString(Keys()));
+        }
+    }
+
+    void KeyChordListener::AddKey_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)
+    {
+        const auto keys{ Keys() };
+        if (!keys)
+        {
+            return;
+        }
+        _addNextKey = true;
+        if (const auto tb{ FindName(L"KeyChordTextBox").try_as<TextBox>() })
+        {
+            tb.Text(Model::KeyChordSerialization::ToString(keys) + L" \x2026");
+        }
+        FocusInput();
     }
 }

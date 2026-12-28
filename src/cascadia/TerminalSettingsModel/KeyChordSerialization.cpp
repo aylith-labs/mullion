@@ -234,6 +234,36 @@ static KeyChord _fromString(std::wstring_view wstr)
 }
 
 // Function Description:
+// - Deserializes a shortcut that may be made of several keys, written one after the
+//   other with a space in between: "ctrl+k s".
+// - Throws a hresult_invalid_argument exception if any of them is not a key chord.
+// Arguments:
+// - wstr: the string to parse.
+// Return Value:
+// - the last key chord, with the ones before it in its Previous().
+static KeyChord _sequenceFromString(const std::wstring_view wstr)
+{
+    // One key chord first: the space of "ctrl+ " has always been the space bar.
+    if (wstr.find(L' ') == std::wstring_view::npos || wstr.ends_with(L"+ ") || wstr == L" ")
+    {
+        return _fromString(wstr);
+    }
+
+    KeyChord keys{ nullptr };
+    for (const auto& part : til::split_iterator{ wstr, L' ' })
+    {
+        if (part.empty())
+        {
+            continue;
+        }
+        const auto next = _fromString(part);
+        next.Previous(keys);
+        keys = next;
+    }
+    return keys;
+}
+
+// Function Description:
 // - Serialize this keychord into a string representation.
 // - The string will fit the format "[ctrl+][alt+][shift+]<keyName>",
 //   where each modifier is optional, and keyName is either one of the
@@ -322,14 +352,27 @@ static std::wstring _toString(const KeyChord& chord)
     return {};
 }
 
+// Function Description:
+// - The counterpart of _sequenceFromString.
+static std::wstring _sequenceToString(const KeyChord& chord)
+{
+    auto text = _toString(chord);
+    for (auto keys = chord ? chord.Previous() : nullptr; keys && !text.empty(); keys = keys.Previous())
+    {
+        const auto before = _toString(keys);
+        text = before.empty() ? std::wstring{} : before + L' ' + text;
+    }
+    return text;
+}
+
 KeyChord KeyChordSerialization::FromString(const winrt::hstring& hstr)
 {
-    return _fromString(hstr);
+    return _sequenceFromString(hstr);
 }
 
 winrt::hstring KeyChordSerialization::ToString(const KeyChord& chord)
 {
-    return hstring{ _toString(chord) };
+    return hstring{ _sequenceToString(chord) };
 }
 
 KeyChord ConversionTrait<KeyChord>::FromJson(const Json::Value& json)
@@ -351,7 +394,7 @@ KeyChord ConversionTrait<KeyChord>::FromJson(const Json::Value& json)
         {
             throw winrt::hresult_invalid_argument{};
         }
-        return _fromString(til::u8u16(keyChordText));
+        return _sequenceFromString(til::u8u16(keyChordText));
     }
     catch (...)
     {
@@ -366,7 +409,7 @@ bool ConversionTrait<KeyChord>::CanConvert(const Json::Value& json)
 
 Json::Value ConversionTrait<KeyChord>::ToJson(const KeyChord& val)
 {
-    return til::u16u8(_toString(val));
+    return til::u16u8(_sequenceToString(val));
 }
 
 std::string ConversionTrait<KeyChord>::TypeDescription() const

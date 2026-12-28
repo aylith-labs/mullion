@@ -82,6 +82,14 @@ void SixelParser::SetDisplayMode(const bool enabled) noexcept
 
 std::function<bool(wchar_t)> SixelParser::DefineImage(const VTInt macroParameter, const DispatchTypes::SixelBackground backgroundSelect, const VTParameter backgroundColor)
 {
+    // Modern applications ask for the cell size and scale their images to match it,
+    // so an image has to be laid out with the size that we report. The size can
+    // change with the font, but it must stay the same for the whole of an image.
+    if (_conformanceLevel == DefaultConformance)
+    {
+        _cellSize = _dispatcher._api.GetCellSize();
+    }
+
     if (_initTextBufferBoundaries())
     {
         _initRasterAttributes(macroParameter, backgroundSelect);
@@ -468,6 +476,13 @@ void SixelParser::_updateTextCursor(Cursor& cursor) noexcept
         if (finalRow != _textCursor.y)
         {
             cursor.SetPosition({ _textCursor.x, finalRow });
+        }
+        // ConPTY and the attached terminal can briefly have different cell sizes
+        // while the font is changing. This makes ConPTY ask for the position if
+        // it matters.
+        if (_dispatcher._api.IsConPTY())
+        {
+            _dispatcher._api.UnknownSequence();
         }
     }
     // And if the cursor was visible when we started, we need to restore it.
@@ -933,6 +948,7 @@ void SixelParser::_maybeFlushImageBuffer(const bool endOfSequence)
                         dstSlice = dstRow.SetImageSlice(std::make_unique<ImageSlice>(_cellSize));
                         __assume(dstSlice != nullptr);
                     }
+                    dstSlice->SetCellSize(_cellSize);
                     auto dstIterator = dstSlice->MutablePixels(columnBegin, columnEnd);
                     for (auto pixelRow = 0; pixelRow < _cellSize.height; pixelRow++)
                     {

@@ -15,14 +15,81 @@ namespace winrt::TerminalApp::implementation
 {
     bool AppKeyBindings::TryKeyChord(const KeyChord& kc)
     {
-        if (const auto cmd{ _actionMap.GetActionByKeyChord(kc) })
+        winrt::Microsoft::Terminal::Settings::Model::Command cmd{ nullptr };
+        switch (Press(kc, cmd))
+        {
+        case Match::Action:
         {
             // The path a key binding pressed inside a terminal pane takes.
+            const auto keys = PressedKeys();
             ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding",
-                                                         .detail = std::wstring{ winrt::Microsoft::Terminal::Settings::Model::KeyChordSerialization::ToString(kc) } } };
-            return _dispatch.DoAction(cmd.ActionAndArgs());
+                                                         .detail = std::wstring{ winrt::Microsoft::Terminal::Settings::Model::KeyChordSerialization::ToString(keys) } } };
+            // An action may decline and leave the key to the terminal. The last key
+            // of several means nothing without the ones before it.
+            return _dispatch.DoAction(cmd.ActionAndArgs()) || keys.Previous();
         }
-        return false;
+        case Match::Waiting:
+        case Match::NotBound:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    AppKeyBindings::Match AppKeyBindings::Press(const KeyChord& kc, winrt::Microsoft::Terminal::Settings::Model::Command& command)
+    {
+        const auto match = _sequence.Press(kc, _actionMap, command);
+        if (match == Match::Waiting || match == Match::NotBound)
+        {
+            _show(match);
+        }
+        else
+        {
+            _hide();
+        }
+        return match;
+    }
+
+    void AppKeyBindings::_show(const Match match)
+    {
+        if (!_timer)
+        {
+            _timer = winrt::Windows::UI::Xaml::DispatcherTimer{};
+            _timer.Tick([weak = get_weak()](auto&&, auto&&) {
+                if (const auto self = weak.get())
+                {
+                    self->_sequence.Reset();
+                    self->_hide();
+                }
+            });
+        }
+
+        _timer.Stop();
+        const auto waiting = match == Match::Waiting;
+        const auto duration = waiting ? _timeout : std::chrono::milliseconds{ 1500 };
+        if (duration.count() > 0)
+        {
+            _timer.Interval(duration);
+            _timer.Start();
+        }
+
+        _shown = true;
+        KeySequenceChanged.raise(winrt::Microsoft::Terminal::Settings::Model::KeyChordSerialization::ToString(_sequence.Keys()), waiting);
+        if (!waiting)
+        {
+            // Only the notice is left of it.
+            _sequence.Reset();
+        }
+    }
+
+    void AppKeyBindings::_hide()
+    {
+        if (_shown)
+        {
+            _shown = false;
+            _timer.Stop();
+            KeySequenceChanged.raise(winrt::hstring{}, false);
+        }
     }
 
     bool AppKeyBindings::IsKeyChordExplicitlyUnbound(const KeyChord& kc)
@@ -38,5 +105,7 @@ namespace winrt::TerminalApp::implementation
     void AppKeyBindings::SetActionMap(const winrt::Microsoft::Terminal::Settings::Model::IActionMapView& actionMap)
     {
         _actionMap = actionMap;
+        _sequence.Reset();
+        _hide();
     }
 }

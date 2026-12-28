@@ -30,6 +30,7 @@ public:
     uint64_t Revision() const noexcept;
 
     til::size CellSize() const noexcept;
+    void SetCellSize(const til::size cellSize);
     til::CoordType ColumnOffset() const noexcept;
     til::CoordType PixelWidth() const noexcept;
 

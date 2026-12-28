@@ -52,6 +52,14 @@ namespace Microsoft.Terminal.Settings.Model
         AfterCurrentTab,
     };
 
+    // Which group of tabs a new tab joins by itself.
+    enum NewTabGroup
+    {
+        None,
+        CurrentTab,
+        Folder,
+    };
+
     // Which screen edge the window is pinned to, filling that edge and taking
     // dockSize percent of the screen in the perpendicular direction. Quake mode
     // is this same mechanism fixed at Top and 50%, and still overrides it.
@@ -116,6 +124,32 @@ namespace Microsoft.Terminal.Settings.Model
         Reduced, // Do not animate, whatever Windows says.
     };
 
+    // The mark of a coding agent on the tab it runs in.
+    enum AgentIconStyle
+    {
+        Color,      // In the colors of its maker.
+        Monochrome, // In the color of the text.
+        Off,        // The tab keeps the icon of its profile.
+    };
+
+    // How a tab says that its program is working.
+    enum WorkingIndicatorStyle
+    {
+        Animated,
+        Static,
+    };
+
+    // In the order of Microsoft.Terminal.UI.WorkingLook, which draws them.
+    enum WorkingAnimation
+    {
+        Ring,
+        Dots,
+        Bars,
+        Pulse,
+        Orbit,
+        Braille,
+    };
+
     // How resuming a recognized agent or multiplexer session announces itself
     // on the next startup that finds one to resume. Independent of which
     // programs are eligible: this only matters once something is.
@@ -152,6 +186,7 @@ namespace Microsoft.Terminal.Settings.Model
         void ClearIntegrations();
         INHERITABLE_SETTING(Boolean, AllowHeadless);
         INHERITABLE_SETTING(Boolean, ControlPipeEnabled);
+        INHERITABLE_SETTING(Boolean, MullionLinks);
         INHERITABLE_SETTING(Boolean, AylithImprint);
         INHERITABLE_SETTING(Boolean, AylithImprintJsonOnly);
         INHERITABLE_SETTING(Boolean, ActivityLog);
@@ -159,6 +194,9 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(MotionPreference, Motion);
         INHERITABLE_SETTING(Boolean, EnableColorSelection);
         INHERITABLE_SETTING(Int32, CiPollIntervalMinutes);
+        INHERITABLE_SETTING(AgentIconStyle, AgentIcons);
+        INHERITABLE_SETTING(WorkingIndicatorStyle, WorkingIndicator);
+        INHERITABLE_SETTING(WorkingAnimation, WorkingAnimation);
         INHERITABLE_SETTING(Boolean, ResumeAgents);
         INHERITABLE_SETTING(Boolean, ResumeMultiplexers);
         INHERITABLE_SETTING(IVector<String>, ResumeExtraPrograms);
@@ -200,14 +238,23 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, AlwaysShowTabs);
         INHERITABLE_SETTING(Boolean, ShowTabsFullscreen);
         INHERITABLE_SETTING(NewTabPosition, NewTabPosition);
+        INHERITABLE_SETTING(NewTabGroup, NewTabGroup);
         INHERITABLE_SETTING(Boolean, ShowTitleInTitlebar);
         INHERITABLE_SETTING(Microsoft.UI.Xaml.Controls.TabViewWidthMode, TabWidthMode);
         INHERITABLE_SETTING(TabPosition, TabPosition);
         INHERITABLE_SETTING(NewTabButtonPosition, NewTabButtonPosition);
         INHERITABLE_SETTING(SettingsUIHost, SettingsUIHost);
         INHERITABLE_SETTING(UInt32, PaneResizeStep);
+        INHERITABLE_SETTING(Int32, KeySequenceTimeout);
         INHERITABLE_SETTING(Boolean, CloseWindowOnLastTab);
         INHERITABLE_SETTING(Boolean, ShowTabIndex);
+        INHERITABLE_SETTING(Boolean, PinnedTabsShowIconOnly);
+        INHERITABLE_SETTING(UInt32, InactivePaneDim);
+        INHERITABLE_SETTING(String, InactivePaneDimColor);
+        INHERITABLE_SETTING(Boolean, ShowPaneStarting);
+        INHERITABLE_SETTING(Boolean, TabPicture);
+        INHERITABLE_SETTING(Int32, TabPictureDelay);
+        INHERITABLE_SETTING(Int32, TabPictureWidth);
 
         // Overrides for theme.tab.iconStyle and theme.tab.showCloseButton.
         // Deliberately absent from defaults.json: HasTabIconStyle() is then
@@ -222,6 +269,12 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, UseAcrylicInTabRow);
         INHERITABLE_SETTING(Boolean, ShowTabsInTitlebar);
         INHERITABLE_SETTING(String, WordDelimiters);
+        INHERITABLE_SETTING(Boolean, ViMode);
+        INHERITABLE_SETTING(IVector<String>, ViModeKeys);
+        INHERITABLE_SETTING(String, ReadAloudVoice);
+        INHERITABLE_SETTING(Double, ReadAloudSpeed);
+        INHERITABLE_SETTING(IVector<String>, StreamerModeHide);
+        INHERITABLE_SETTING(Boolean, StreamerModeShowKeys);
         INHERITABLE_SETTING(Boolean, CopyOnSelect);
         INHERITABLE_SETTING(Microsoft.Terminal.Control.CopyFormat, CopyFormatting);
         INHERITABLE_SETTING(Boolean, WarnAboutLargePaste);

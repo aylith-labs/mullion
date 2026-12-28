@@ -111,6 +111,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const uint64_t TaskbarProgress() const noexcept;
         Control::ProgramStatusInfo GetProgramStatus() const;
         void MarkProgramStatusSeen();
+        void WatchText(const winrt::hstring& text);
+        void StopWatchingText();
+        bool IsWatchingText() const noexcept;
+        void GoToMatch(const Control::TextMatchedEventArgs& match);
 
         hstring Title();
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() noexcept;
@@ -141,6 +145,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ScrollToMark(const Control::ScrollToMarkDirection& direction);
         void SelectCommand(const bool goUp);
         void SelectOutput(const bool goUp);
+        bool ReadAloud();
 #pragma endregion
 
         void ScrollViewport(int viewTop);
@@ -156,6 +161,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void RenderEngineSwapChainChanged(IInspectable sender, IInspectable args);
         void _AttachDxgiSwapChainToXaml(HANDLE swapChainHandle);
+        // The views CreatePicture handed out, to follow a new swap chain.
+        std::vector<winrt::weak_ref<Windows::UI::Xaml::Controls::SwapChainPanel>> _pictures;
         safe_void_coroutine _RendererEnteredErrorState(IInspectable sender, IInspectable args);
 
         void _RenderRetryButton_Click(const IInspectable& button, const IInspectable& args);
@@ -176,6 +183,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         Windows::UI::Xaml::Automation::Peers::AutomationPeer OnCreateAutomationPeer();
         const Windows::UI::Xaml::Thickness GetPadding();
+        Windows::UI::Xaml::FrameworkElement CreatePicture();
 
         static Windows::Foundation::Size GetProposedDimensions(const IControlSettings& settings,
                                                                const uint32_t dpi,
@@ -261,6 +269,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, Control::PasteFromClipboardEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(ShowNotification,         IInspectable, Control::ShowNotificationEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(CommandFinished,          IInspectable, Control::CommandFinishedEventArgs);
+        BUBBLED_FORWARDED_TYPED_EVENT(TextMatched,              IInspectable, Control::TextMatchedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(ProgramStatusChanged,     IInspectable, IInspectable);
 
         // clang-format on
@@ -608,6 +617,66 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _hoveredHyperlinkChanged(const IInspectable& sender, const IInspectable& args);
         safe_void_coroutine _updateSelectionMarkers(IInspectable sender, Control::UpdateSelectionMarkersEventArgs args);
 
+        bool _updateViMode();
+
+        struct GradientBackground;
+        std::shared_ptr<GradientBackground> _gradient;
+        bool _windowVisible = true;
+        void _setBackgroundGradient(const IControlAppearance& appearance);
+        void _layoutGradient();
+        void _updateGradientMotion();
+        void _gradientOpacityChanged();
+
+        // Streamer mode
+        struct PressedKey
+        {
+            std::wstring text;
+            uint32_t times = 1;
+            bool typed = false;
+        };
+        struct PressedKeysState
+        {
+            std::vector<PressedKey> items;
+            // Typed, but not seen on the screen yet.
+            std::wstring pending;
+            til::point from;
+            std::chrono::steady_clock::time_point since;
+            std::chrono::steady_clock::time_point shown;
+            std::optional<SafeDispatcherTimer> timer;
+        };
+        PressedKeysState _pressedKeys;
+        Control::StreamerMode::Changed_revoker _streamerModeChanged;
+        void _followStreamerMode();
+        bool _showsPressedKeys() const;
+        void _showKey(WORD vkey, WORD scanCode, ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
+        void _showCharacter(wchar_t ch, ::Microsoft::Terminal::Core::ControlKeyStates modifiers);
+        void _takeEcho();
+        void _drawPressedKeys();
+        void _startPressedKeysTimer();
+        void _hidePressedKeys();
+
+        struct Reading;
+        std::shared_ptr<Reading> _reading;
+        safe_void_coroutine _readNextPart();
+        void _stopReading();
+
+        struct Starting
+        {
+            SafeDispatcherTimer timer;
+            std::chrono::steady_clock::time_point begin;
+            std::optional<std::chrono::steady_clock::time_point> lastOutput;
+            til::point output;
+            Windows::UI::Xaml::Controls::Grid light{ nullptr };
+            Windows::UI::Xaml::Media::Animation::Storyboard turn{ nullptr };
+        };
+        std::optional<Starting> _starting;
+        void _watchStarting();
+        void _startingTick();
+        void _showStartingLight();
+        void _endStarting(bool fade);
+        void _viSearchRequested(const bool goForward);
+        bool _finishViSearch(const SearchRequest& request);
+
         void _coreFontSizeChanged(const IInspectable& s, const Control::FontSizeChangedArgs& args);
         void _coreTransparencyChanged(IInspectable sender, Control::TransparencyChangedEventArgs args);
         void _coreRaisedNotice(const IInspectable& s, const Control::NoticeEventArgs& args);
@@ -661,6 +730,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _SelectCommandHandler(const IInspectable& sender, const IInspectable& args);
         void _SelectOutputHandler(const IInspectable& sender, const IInspectable& args);
+        void _ReadAloudClick(const IInspectable& sender, const IInspectable& args);
 
         struct Revokers
         {
@@ -674,6 +744,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker HoveredHyperlinkChanged;
             til::event_revoker OutputIdle;
             til::event_revoker UpdateSelectionMarkers;
+            til::event_revoker ViSearchRequested;
             til::event_revoker coreOpenHyperlink;
             til::event_revoker TitleChanged;
             til::event_revoker WriteToClipboard;
@@ -687,6 +758,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker SearchMissingCommand;
             til::event_revoker ShowNotification;
             til::event_revoker CommandFinished;
+            til::event_revoker TextMatched;
             til::event_revoker ProgramStatusChanged;
             til::event_revoker RefreshQuickFixUI;
             til::event_revoker WindowSizeChanged;

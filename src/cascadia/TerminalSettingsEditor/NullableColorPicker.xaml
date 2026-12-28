@@ -97,8 +97,10 @@
     <StackPanel x:Name="ContentStackPanel"
                 Orientation="Horizontal"
                 Spacing="5">
-        <ContentPresenter Content="{x:Bind ColorSchemeVM, Mode=OneWay}"
-                          ContentTemplate="{StaticResource ColorSchemeTemplate}" />
+        <ContentPresenter x:Name="SchemeColors"
+                          Content="{x:Bind ColorSchemeVM, Mode=OneWay}"
+                          ContentTemplate="{StaticResource ColorSchemeTemplate}"
+                          Visibility="Collapsed" />
 
         <Grid>
             <Grid.ColumnDefinitions>

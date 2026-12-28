@@ -101,6 +101,9 @@
     <ClInclude Include="SessionRestore.h">
       <DependentUpon>SessionRestore.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Agents.h">
+      <DependentUpon>Agents.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="NewTabMenu.h">
       <DependentUpon>NewTabMenu.xaml</DependentUpon>
     </ClInclude>
@@ -157,6 +160,10 @@
     </ClInclude>
     <ClInclude Include="SessionRestoreViewModel.h">
       <DependentUpon>SessionRestoreViewModel.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AgentsViewModel.h">
+      <DependentUpon>AgentsViewModel.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClInclude>
     <ClInclude Include="NewTabMenuViewModel.h">
@@ -273,6 +280,9 @@
     <Page Include="SessionRestore.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Agents.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="NewTabMenu.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -378,6 +388,9 @@
     <ClCompile Include="SessionRestore.cpp">
       <DependentUpon>SessionRestore.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="Agents.cpp">
+      <DependentUpon>Agents.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="LinkTooltip.cpp">
       <DependentUpon>LinkTooltip.xaml</DependentUpon>
     </ClCompile>
@@ -434,6 +447,10 @@
     </ClCompile>
     <ClCompile Include="SessionRestoreViewModel.cpp">
       <DependentUpon>SessionRestoreViewModel.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="AgentsViewModel.cpp">
+      <DependentUpon>AgentsViewModel.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
     <ClCompile Include="LinkTooltipViewModel.cpp">
@@ -546,6 +563,10 @@
       <DependentUpon>SessionRestore.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
+    <Midl Include="Agents.idl">
+      <DependentUpon>Agents.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
     <Midl Include="NewTabMenu.idl">
       <DependentUpon>NewTabMenu.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -591,6 +612,7 @@
     <Midl Include="GlobalAppearanceViewModel.idl" />
     <Midl Include="LaunchViewModel.idl" />
     <Midl Include="SessionRestoreViewModel.idl" />
+    <Midl Include="AgentsViewModel.idl" />
     <Midl Include="NewTabMenuViewModel.idl" />
     <Midl Include="LinkTooltipViewModel.idl" />
     <Midl Include="IntegrationsViewModel.idl" />

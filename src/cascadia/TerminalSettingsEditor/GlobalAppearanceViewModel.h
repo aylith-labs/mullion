@@ -19,6 +19,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         WINRT_PROPERTY(Windows::Foundation::Collections::IObservableVector<Model::Theme>, ThemeList, nullptr);
         GETSET_BINDABLE_ENUM_SETTING(NewTabPosition, Model::NewTabPosition, _WindowSettings.NewTabPosition);
+        GETSET_BINDABLE_ENUM_SETTING(NewTabGroup, Model::NewTabGroup, _WindowSettings.NewTabGroup);
         GETSET_BINDABLE_ENUM_SETTING(TabWidthMode, winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode, _WindowSettings.TabWidthMode);
         GETSET_BINDABLE_ENUM_SETTING(TabPosition, Model::TabPosition, _WindowSettings.TabPosition);
         GETSET_BINDABLE_ENUM_SETTING(NewTabButtonPosition, Model::NewTabButtonPosition, _WindowSettings.NewTabButtonPosition);
@@ -57,8 +58,19 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, AlwaysShowTabs);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabsFullscreen);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabIndex);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, PinnedTabsShowIconOnly);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPicture);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPictureDelay);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TabPictureWidth);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, CloseWindowOnLastTab);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, DockSize);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, InactivePaneDim);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowPaneStarting);
+
+        // Nothing means the background of each pane.
+        winrt::Windows::Foundation::IReference<Microsoft::Terminal::Core::Color> CurrentInactivePaneDimColor();
+        void CurrentInactivePaneDimColor(const winrt::Windows::Foundation::IReference<Microsoft::Terminal::Core::Color>& value);
+
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTabsInTitlebar);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, UseAcrylicInTabRow);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowTitleInTitlebar);

@@ -11,10 +11,17 @@ namespace TerminalApp
         String Title { get; set; };
         String IndexLabel { get; set; };
         Boolean ShowIndex { get; set; };
+        // A pin ahead of the title.
+        Boolean ShowPin { get; set; };
         Double RenamerMaxWidth { get; set; };
 
         TabHeaderControl();
         void BeginRename();
+        void ShowTitle(Boolean show);
+        void ShowGroup(String name, String toolTip, Windows.UI.Color color, Boolean attention);
+        void HideGroup();
+        void ShowIcon(Windows.UI.Xaml.Controls.IconElement icon);
+        Double GroupChipWidth();
 
         Boolean InRename { get; };
 
@@ -22,5 +29,7 @@ namespace TerminalApp
 
         event TitleChangeRequestedArgs TitleChangeRequested;
         event Windows.Foundation.TypedEventHandler<Object, Object> RenameEnded;
+        // The user clicked the name of the group.
+        event Windows.Foundation.TypedEventHandler<Object, Object> GroupChipClicked;
     }
 }

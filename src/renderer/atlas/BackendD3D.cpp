@@ -4,6 +4,10 @@
 #include "pch.h"
 #include "BackendD3D.h"
 
+#include <array>
+#include <mutex>
+#include <unordered_map>
+
 #include <til/unicode.h>
 
 #if TIL_FEATURE_CONHOSTATLASENGINECUSTOMSHADERS_ENABLED
@@ -205,6 +209,7 @@ void BackendD3D::ReleaseResources() noexcept
 {
     _renderTargetView.reset();
     _customRenderTargetView.reset();
+    _customShaderTargets = {};
     // Ensure _handleSettingsUpdate() is called so that _renderTarget gets recreated.
     _generation = {};
 }
@@ -247,10 +252,11 @@ void BackendD3D::Render(RenderingPayload& p)
     _flushQuads(p);
     _trimGraphicsBitmaps();
 
-    if (_customPixelShader)
+    if (!_customShaderPasses.empty())
     {
         _executeCustomShader(p);
     }
+    _requiresContinuousRedraw = _customShaderMoves && (p.s->misc->shaderAnimation == ShaderAnimation::Always || (p.s->misc->shaderAnimation == ShaderAnimation::Focused && p.focused));
 
     _debugDumpRenderTarget(p);
 }
@@ -287,8 +293,8 @@ void BackendD3D::_handleSettingsUpdate(const RenderingPayload& p)
     }
 
     // Similar to _renderTargetView above, we might have to recreate the _customRenderTargetView whenever _swapChainManager
-    // resets it. We only do it after calling _recreateCustomShader however, since that sets the _customPixelShader.
-    if (_customPixelShader && !_customRenderTargetView)
+    // resets it. We only do it after calling _recreateCustomShader however, since that sets the _customShaderPasses.
+    if (!_customShaderPasses.empty() && !_customRenderTargetView)
     {
         _recreateCustomRenderTargetView(p);
     }
@@ -380,19 +386,35 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     UNREFERENCED_PARAMETER(p);
 
 #if TIL_FEATURE_CONHOSTATLASENGINECUSTOMSHADERS_ENABLED
+    // This is called for any change of the settings, such as another background color.
+    CustomShaderSource source{
+        .path = p.s->misc->customPixelShaderPath,
+        .imagePath = p.s->misc->customPixelShaderImagePath,
+        .shaders = p.s->misc->customShaders,
+        .retro = p.s->misc->useRetroTerminalEffect,
+    };
+    if (_customShaderSource == source)
+    {
+        return;
+    }
+    _customShaderSource = std::move(source);
+
     _customRenderTargetView.reset();
     _customOffscreenTexture.reset();
     _customOffscreenTextureView.reset();
+    _customShaderTargets = {};
     _customVertexShader.reset();
-    _customPixelShader.reset();
+    _customShaderPasses.clear();
+    _customShaderGlobalsBuffer.reset();
+    _customShaderClampSamplerState.reset();
     _customShaderConstantBuffer.reset();
     _customShaderSamplerState.reset();
     _customShaderTexture.reset();
     _customShaderTextureView.reset();
-    _requiresContinuousRedraw = false;
+    _customShaderMoves = false;
 
-    if (!p.s->misc->customPixelShaderPath.empty())
-    {
+    // One that doesn't compile says why, and is left out.
+    const auto compile = [&](const CustomShader& shader) {
         const char* target = nullptr;
         switch (p.device->GetFeatureLevel())
         {
@@ -423,47 +445,64 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
 
         wil::com_ptr<ID3DBlob> error;
         wil::com_ptr<ID3DBlob> blob;
-        const auto hr = D3DCompileFromFile(
-            /* pFileName   */ p.s->misc->customPixelShaderPath.c_str(),
-            /* pDefines    */ nullptr,
-            /* pInclude    */ D3D_COMPILE_STANDARD_FILE_INCLUDE,
-            /* pEntrypoint */ "main",
-            /* pTarget     */ target,
-            /* Flags1      */ flags,
-            /* Flags2      */ 0,
-            /* ppCode      */ blob.addressof(),
-            /* ppErrorMsgs */ error.addressof());
-
-        if (SUCCEEDED(hr))
+        HRESULT hr = S_OK;
+        if (shader.hlsl.empty())
         {
-            THROW_IF_FAILED(p.device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, _customPixelShader.addressof()));
+            hr = D3DCompileFromFile(
+                /* pFileName   */ shader.path.c_str(),
+                /* pDefines    */ nullptr,
+                /* pInclude    */ D3D_COMPILE_STANDARD_FILE_INCLUDE,
+                /* pEntrypoint */ "main",
+                /* pTarget     */ target,
+                /* Flags1      */ flags,
+                /* Flags2      */ 0,
+                /* ppCode      */ blob.addressof(),
+                /* ppErrorMsgs */ error.addressof());
+        }
+        else
+        {
+            // These can take a while, and each pane has its own BackendD3D.
+            static std::mutex mutex;
+            static std::unordered_map<std::string, wil::com_ptr<ID3DBlob>> cache;
+            const std::lock_guard lock{ mutex };
 
-            // Try to determine whether the shader uses the Time variable
-            wil::com_ptr<ID3D11ShaderReflection> reflector;
-            if (SUCCEEDED_LOG(D3DReflect(blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(reflector.addressof()))))
+            const auto key = target + shader.hlsl;
+            if (const auto it = cache.find(key); it != cache.end())
             {
-                // Depending on the version of the d3dcompiler_*.dll, the next two functions either return nullptr
-                // on failure or an instance of CInvalidSRConstantBuffer or CInvalidSRVariable respectively,
-                // which cause GetDesc() to return E_FAIL. In other words, we have to assume that any failure in the
-                // next few lines indicates that the cbuffer is entirely unused (--> _requiresContinuousRedraw=false).
-                if (ID3D11ShaderReflectionConstantBuffer* constantBufferReflector = reflector->GetConstantBufferByIndex(0)) // shader buffer
-                {
-                    if (ID3D11ShaderReflectionVariable* variableReflector = constantBufferReflector->GetVariableByIndex(0)) // time
-                    {
-                        D3D11_SHADER_VARIABLE_DESC variableDescriptor;
-                        if (SUCCEEDED(variableReflector->GetDesc(&variableDescriptor)))
-                        {
-                            // only if time is used
-                            _requiresContinuousRedraw = WI_IsFlagSet(variableDescriptor.uFlags, D3D_SVF_USED);
-                        }
-                    }
-                }
+                blob = it->second;
             }
             else
             {
-                // Unless we can determine otherwise, assume this shader requires evaluation every frame
-                _requiresContinuousRedraw = true;
+                hr = D3DCompile(
+                    /* pSrcData    */ shader.hlsl.data(),
+                    /* SrcDataSize */ shader.hlsl.size(),
+                    /* pSourceName */ nullptr,
+                    /* pDefines    */ nullptr,
+                    /* pInclude    */ nullptr,
+                    /* pEntrypoint */ "main",
+                    /* pTarget     */ target,
+                    // Nobody wrote this code by hand, and so its warnings are of no use.
+                    /* Flags1      */ D3DCOMPILE_PACK_MATRIX_COLUMN_MAJOR | D3DCOMPILE_OPTIMIZATION_LEVEL3,
+                    /* Flags2      */ 0,
+                    /* ppCode      */ blob.addressof(),
+                    /* ppErrorMsgs */ error.addressof());
+                if (SUCCEEDED(hr))
+                {
+                    if (cache.size() >= 32)
+                    {
+                        cache.clear();
+                    }
+                    cache.emplace(key, blob);
+                }
             }
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            CustomShaderPass pass{ .clamp = !shader.hlsl.empty() };
+            THROW_IF_FAILED(p.device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, pass.shader.addressof()));
+            _customShaderPasses.push_back(std::move(pass));
+            _customShaderMoves = _customShaderMoves || _shaderMoves(blob.get());
         }
         else
         {
@@ -482,10 +521,15 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
                 if (p.warningCallback)
                 {
                     //to handle errors such as file not found, path not found, access denied
-                    p.warningCallback(hr, p.s->misc->customPixelShaderPath);
+                    p.warningCallback(hr, shader.path);
                 }
             }
         }
+    };
+
+    if (!p.s->misc->customPixelShaderPath.empty())
+    {
+        compile({ .path = p.s->misc->customPixelShaderPath });
 
         if (!p.s->misc->customPixelShaderImagePath.empty())
         {
@@ -496,7 +540,8 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
             catch (...)
             {
                 LOG_CAUGHT_EXCEPTION();
-                _customPixelShader.reset();
+                _customShaderPasses.clear();
+                _customShaderMoves = false;
                 if (p.warningCallback)
                 {
                     p.warningCallback(D2DERR_SHADER_COMPILE_FAILED, p.s->misc->customPixelShaderImagePath);
@@ -506,10 +551,17 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     }
     else if (p.s->misc->useRetroTerminalEffect)
     {
-        THROW_IF_FAILED(p.device->CreatePixelShader(&custom_shader_ps[0], sizeof(custom_shader_ps), nullptr, _customPixelShader.put()));
+        CustomShaderPass pass;
+        THROW_IF_FAILED(p.device->CreatePixelShader(&custom_shader_ps[0], sizeof(custom_shader_ps), nullptr, pass.shader.put()));
+        _customShaderPasses.push_back(std::move(pass));
     }
 
-    if (_customPixelShader)
+    for (const auto& shader : p.s->misc->customShaders)
+    {
+        compile(shader);
+    }
+
+    if (!_customShaderPasses.empty())
     {
         THROW_IF_FAILED(p.device->CreateVertexShader(&custom_shader_vs[0], sizeof(custom_shader_vs), nullptr, _customVertexShader.put()));
 
@@ -534,6 +586,29 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
                 .MaxLOD = D3D11_FLOAT32_MAX,
             };
             THROW_IF_FAILED(p.device->CreateSamplerState(&desc, _customShaderSamplerState.put()));
+
+            auto clampDesc = desc;
+            clampDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+            clampDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+            clampDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+            THROW_IF_FAILED(p.device->CreateSamplerState(&clampDesc, _customShaderClampSamplerState.put()));
+        }
+
+        if (!p.s->misc->customShaders.empty())
+        {
+            static constexpr D3D11_BUFFER_DESC desc{
+                .ByteWidth = sizeof(ShaderGlobals),
+                .Usage = D3D11_USAGE_DYNAMIC,
+                .BindFlags = D3D11_BIND_CONSTANT_BUFFER,
+                .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
+            };
+            THROW_IF_FAILED(p.device->CreateBuffer(&desc, nullptr, _customShaderGlobalsBuffer.put()));
+
+            _customShaderGlobals = {};
+            _customShaderCursorSeen = false;
+            _customShaderStart = queryPerfCount();
+            _customShaderLastFrame = _customShaderStart;
+            _customShaderFocusChange = _customShaderStart;
         }
 
         // Since floats are imprecise we need to constrain the time value into a range that can be accurately represented.
@@ -553,6 +628,7 @@ void BackendD3D::_recreateCustomRenderTargetView(const RenderingPayload& p)
     // Avoid memory usage spikes by releasing memory first.
     _customOffscreenTexture.reset();
     _customOffscreenTextureView.reset();
+    _customShaderTargets = {};
 
     const D3D11_TEXTURE2D_DESC desc{
         .Width = p.s->targetSize.x,
@@ -566,6 +642,15 @@ void BackendD3D::_recreateCustomRenderTargetView(const RenderingPayload& p)
     THROW_IF_FAILED(p.device->CreateTexture2D(&desc, nullptr, _customOffscreenTexture.addressof()));
     THROW_IF_FAILED(p.device->CreateShaderResourceView(_customOffscreenTexture.get(), nullptr, _customOffscreenTextureView.addressof()));
     THROW_IF_FAILED(p.device->CreateRenderTargetView(_customOffscreenTexture.get(), nullptr, _customRenderTargetView.addressof()));
+
+    // Two shaders need one more texture between them, and any more than that take turns with two.
+    for (size_t i = 0; i < _customShaderTargets.size() && i + 1 < _customShaderPasses.size(); ++i)
+    {
+        auto& target = _customShaderTargets[i];
+        THROW_IF_FAILED(p.device->CreateTexture2D(&desc, nullptr, target.texture.addressof()));
+        THROW_IF_FAILED(p.device->CreateShaderResourceView(target.texture.get(), nullptr, target.resourceView.addressof()));
+        THROW_IF_FAILED(p.device->CreateRenderTargetView(target.texture.get(), nullptr, target.targetView.addressof()));
+    }
 }
 
 void BackendD3D::_recreateBackgroundColorBitmap(const RenderingPayload& p)
@@ -2468,6 +2553,200 @@ void BackendD3D::_debugDumpRenderTarget(const RenderingPayload& p)
 #endif
 }
 
+// Method Description:
+// - Tells whether a shader looks at the time, and so has to run for each frame.
+bool BackendD3D::_shaderMoves(ID3DBlob* const blob) const
+{
+    wil::com_ptr<ID3D11ShaderReflection> reflector;
+    D3D11_SHADER_DESC shaderDesc;
+    if (FAILED_LOG(D3DReflect(blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(reflector.addressof()))) ||
+        FAILED_LOG(reflector->GetDesc(&shaderDesc)))
+    {
+        // Unless we can determine otherwise, assume this shader requires evaluation every frame
+        return true;
+    }
+
+    // Depending on the version of the d3dcompiler_*.dll, the functions below either return nullptr
+    // on failure or an instance of CInvalidSRConstantBuffer or CInvalidSRVariable respectively,
+    // which cause GetDesc() to return E_FAIL. In other words, any failure means "not used".
+    for (UINT i = 0; i < shaderDesc.ConstantBuffers; ++i)
+    {
+        const auto buffer = reflector->GetConstantBufferByIndex(i);
+        D3D11_SHADER_BUFFER_DESC bufferDesc;
+        D3D11_SHADER_INPUT_BIND_DESC bindDesc;
+        if (!buffer || FAILED(buffer->GetDesc(&bufferDesc)) || FAILED(reflector->GetResourceBindingDescByName(bufferDesc.Name, &bindDesc)))
+        {
+            continue;
+        }
+
+        for (UINT j = 0; j < bufferDesc.Variables; ++j)
+        {
+            const auto variable = buffer->GetVariableByIndex(j);
+            D3D11_SHADER_VARIABLE_DESC desc;
+            if (!variable || FAILED(variable->GetDesc(&desc)) || WI_IsFlagClear(desc.uFlags, D3D_SVF_USED))
+            {
+                continue;
+            }
+
+            switch (bindDesc.BindPoint)
+            {
+            case 0:
+                if (desc.StartOffset == offsetof(CustomConstBuffer, time))
+                {
+                    return true;
+                }
+                break;
+            case 1:
+                switch (desc.StartOffset)
+                {
+                case offsetof(ShaderGlobals, time):
+                case offsetof(ShaderGlobals, timeDelta):
+                case offsetof(ShaderGlobals, frame):
+                case offsetof(ShaderGlobals, date):
+                    return true;
+                default:
+                    break;
+                }
+                break;
+            default:
+                break;
+            }
+        }
+    }
+
+    return false;
+}
+
+void BackendD3D::_updateShaderCursor(const RenderingPayload& p, const u64 now)
+{
+    auto& globals = _customShaderGlobals;
+    globals.cursorVisible = !p.cursorRect.empty();
+    // While it blinks, it is still the same cursor.
+    if (!globals.cursorVisible)
+    {
+        return;
+    }
+
+    const auto& font = *p.s->font;
+    auto left = static_cast<f32>(font.cellSize.x * p.cursorRect.left);
+    auto top = static_cast<f32>(font.cellSize.y * p.cursorRect.top);
+    auto width = static_cast<f32>(font.cellSize.x * p.cursorRect.width());
+    auto height = static_cast<f32>(font.cellSize.y);
+    i32 style = 0;
+
+    // The same as in _drawCursorBackground().
+    switch (static_cast<CursorType>(p.s->cursor->cursorType))
+    {
+    case CursorType::Legacy:
+    {
+        const auto h = static_cast<f32>((font.cellSize.y * p.s->cursor->heightPercentage + 50) / 100);
+        top += height - h;
+        height = h;
+        style = 3;
+        break;
+    }
+    case CursorType::VerticalBar:
+        width = font.thinLineWidth;
+        style = 2;
+        break;
+    case CursorType::Underscore:
+    case CursorType::DoubleUnderscore:
+        top += font.underline.position;
+        height = font.underline.height;
+        style = 3;
+        break;
+    case CursorType::EmptyBox:
+        style = 1;
+        break;
+    default:
+        break;
+    }
+
+    const f32x4 cursor{ left, top + height, width, height };
+    // Without a color of its own it inverts what is below it.
+    const auto color = colorFromU32<f32x4>((p.s->cursor->cursorColor == 0xffffffff ? p.s->misc->foregroundColor : p.s->cursor->cursorColor) | 0xff000000);
+
+    if (!_customShaderCursorSeen)
+    {
+        _customShaderCursorSeen = true;
+        _customShaderCursorChange = now;
+        globals.currentCursor = cursor;
+        globals.currentCursorColor = color;
+        globals.currentCursorStyle = style;
+        globals.previousCursor = cursor;
+        globals.previousCursorColor = color;
+        globals.previousCursorStyle = style;
+    }
+    else if (memcmp(&globals.currentCursor, &cursor, sizeof(cursor)) != 0 || memcmp(&globals.currentCursorColor, &color, sizeof(color)) != 0)
+    {
+        _customShaderCursorChange = now;
+        globals.previousCursor = globals.currentCursor;
+        globals.previousCursorColor = globals.currentCursorColor;
+        globals.previousCursorStyle = globals.currentCursorStyle;
+        globals.currentCursor = cursor;
+        globals.currentCursorColor = color;
+        globals.currentCursorStyle = style;
+    }
+}
+
+void BackendD3D::_updateShaderGlobals(const RenderingPayload& p)
+{
+    auto& globals = _customShaderGlobals;
+    const auto now = queryPerfCount();
+    const auto seconds = [](const u64 ticks) { return static_cast<f32>(static_cast<double>(ticks) / static_cast<double>(queryPerfFreq())); };
+
+    // See _customShaderPerfTickMod. The times of events are relative to this one, and
+    // so may be negative after it wrapped around. Shaders only look at the difference.
+    globals.time = seconds((now - _customShaderStart) % _customShaderPerfTickMod);
+    globals.timeDelta = seconds(now - _customShaderLastFrame);
+    globals.frameRate = globals.timeDelta > 0 ? 1.0f / globals.timeDelta : 0.0f;
+    globals.frame++;
+    _customShaderLastFrame = now;
+
+    globals.resolution[0] = static_cast<f32>(p.s->targetSize.x);
+    globals.resolution[1] = static_cast<f32>(p.s->targetSize.y);
+    globals.channelResolution[0] = { globals.resolution[0], globals.resolution[1], 1.0f, 0.0f };
+
+    SYSTEMTIME date;
+    GetLocalTime(&date);
+    globals.date = {
+        static_cast<f32>(date.wYear),
+        static_cast<f32>(date.wMonth - 1),
+        static_cast<f32>(date.wDay),
+        static_cast<f32>(date.wHour * 3600 + date.wMinute * 60 + date.wSecond) + static_cast<f32>(date.wMilliseconds) / 1000.0f,
+    };
+
+    _updateShaderCursor(p, now);
+    globals.timeCursorChange = globals.time - seconds(now - _customShaderCursorChange);
+
+    if (const i32 focus = p.focused; globals.focus != focus)
+    {
+        globals.focus = focus;
+        if (focus)
+        {
+            _customShaderFocusChange = now;
+        }
+    }
+    globals.timeFocus = globals.time - seconds(now - _customShaderFocusChange);
+
+    for (size_t i = 0; i < p.shaderPalette.size(); ++i)
+    {
+        globals.palette[i] = colorFromU32<f32x4>(p.shaderPalette[i] | 0xff000000);
+    }
+    const auto& misc = *p.s->misc;
+    globals.backgroundColor = colorFromU32<f32x4>(misc.backgroundColor | 0xff000000);
+    globals.foregroundColor = colorFromU32<f32x4>(misc.foregroundColor | 0xff000000);
+    globals.cursorColor = _customShaderCursorSeen ? globals.currentCursorColor : globals.foregroundColor;
+    globals.cursorText = globals.backgroundColor;
+    globals.selectionForegroundColor = colorFromU32<f32x4>(misc.selectionForeground | 0xff000000);
+    globals.selectionBackgroundColor = colorFromU32<f32x4>(misc.selectionColor | 0xff000000);
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    THROW_IF_FAILED(p.deviceContext->Map(_customShaderGlobalsBuffer.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped));
+    memcpy(mapped.pData, &globals, sizeof(globals));
+    p.deviceContext->Unmap(_customShaderGlobalsBuffer.get(), 0);
+}
+
 void BackendD3D::_executeCustomShader(RenderingPayload& p)
 {
     UNREFERENCED_PARAMETER(p);
@@ -2494,11 +2773,12 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
         p.deviceContext->Unmap(_customShaderConstantBuffer.get(), 0);
     }
 
+    if (_customShaderGlobalsBuffer)
     {
-        // Before we do anything else we have to unbound _renderTargetView from being
-        // a render target; otherwise, we can't use it as a shader resource below.
-        p.deviceContext->OMSetRenderTargets(1, _renderTargetView.addressof(), nullptr);
+        _updateShaderGlobals(p);
+    }
 
+    {
         // IA: Input Assembler
         p.deviceContext->IASetIndexBuffer(nullptr, DXGI_FORMAT_UNKNOWN, 0);
         p.deviceContext->IASetInputLayout(nullptr);
@@ -2510,20 +2790,40 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
         p.deviceContext->VSSetConstantBuffers(0, 0, nullptr);
 
         // PS: Pixel Shader
-        p.deviceContext->PSSetShader(_customPixelShader.get(), nullptr, 0);
-        p.deviceContext->PSSetConstantBuffers(0, 1, _customShaderConstantBuffer.addressof());
-        ID3D11ShaderResourceView* const resourceViews[]{
-            _customOffscreenTextureView.get(), // The terminal contents
-            _customShaderTextureView.get(), // the experimental.pixelShaderImagePath, if there is one
-        };
-        p.deviceContext->PSSetShaderResources(0, resourceViews[1] ? 2 : 1, &resourceViews[0]);
-        p.deviceContext->PSSetSamplers(0, 1, _customShaderSamplerState.addressof());
+        ID3D11Buffer* const constantBuffers[]{ _customShaderConstantBuffer.get(), _customShaderGlobalsBuffer.get() };
+        p.deviceContext->PSSetConstantBuffers(0, 2, &constantBuffers[0]);
 
         // OM: Output Merger
         p.deviceContext->OMSetBlendState(nullptr, nullptr, 0xffffffff);
     }
 
-    p.deviceContext->Draw(4, 0);
+    // Each shader gets what the one before it has drawn.
+    auto input = _customOffscreenTextureView.get(); // The terminal contents
+    for (size_t i = 0; i < _customShaderPasses.size(); ++i)
+    {
+        const auto& pass = _customShaderPasses[i];
+        const auto last = i + 1 == _customShaderPasses.size();
+        const auto& between = _customShaderTargets[i % _customShaderTargets.size()];
+        const auto output = last ? _renderTargetView.get() : between.targetView.get();
+
+        // A texture can't be read and drawn to at the same time, and Direct3D silently
+        // unbinds one of the two if it looks like it for a moment. So: first let go of
+        // what the last shader read, then set the target, and only then the new input.
+        ID3D11ShaderResourceView* const none[]{ nullptr, nullptr };
+        p.deviceContext->PSSetShaderResources(0, 2, &none[0]);
+        p.deviceContext->OMSetRenderTargets(1, &output, nullptr);
+
+        ID3D11ShaderResourceView* const resourceViews[]{
+            input,
+            _customShaderTextureView.get(), // the experimental.pixelShaderImagePath, if there is one
+        };
+        p.deviceContext->PSSetShaderResources(0, 2, &resourceViews[0]);
+        p.deviceContext->PSSetSamplers(0, 1, pass.clamp ? _customShaderClampSamplerState.addressof() : _customShaderSamplerState.addressof());
+        p.deviceContext->PSSetShader(pass.shader.get(), nullptr, 0);
+        p.deviceContext->Draw(4, 0);
+
+        input = between.resourceView.get();
+    }
 
     {
         // IA: Input Assembler

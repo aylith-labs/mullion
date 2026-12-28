@@ -117,6 +117,30 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="ReadAloudButton" xml:space="preserve">
+    <value>Read aloud</value>
+    <comment>The label of a button that has a voice read the selected text, or what the last command printed.</comment>
+  </data>
+  <data name="ReadAloudStopText.Text" xml:space="preserve">
+    <value>Stop reading</value>
+    <comment>The label of a button that stops the voice that reads text aloud.</comment>
+  </data>
+  <data name="ViModeBadge" xml:space="preserve">
+    <value>VI</value>
+    <comment>{Locked} Shown in the corner of a pane while the vi keys move a cursor through its text.</comment>
+  </data>
+  <data name="ViModeBadgeSelect" xml:space="preserve">
+    <value>VI: select</value>
+    <comment>{Locked="VI"} Like "VI", while the keys select text.</comment>
+  </data>
+  <data name="ViModeBadgeLines" xml:space="preserve">
+    <value>VI: select lines</value>
+    <comment>{Locked="VI"} Like "VI", while the keys select whole lines.</comment>
+  </data>
+  <data name="ViModeBadgeBlock" xml:space="preserve">
+    <value>VI: select block</value>
+    <comment>{Locked="VI"} Like "VI", while the keys select a rectangle.</comment>
+  </data>
   <data name="SearchBox_CaseSensitivity.ToolTipService.ToolTip" xml:space="preserve">
     <value>Match Case</value>
     <comment>The tooltip text for the case sensitivity button on the search box control.</comment>

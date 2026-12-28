@@ -32,6 +32,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // Global Settings
     DEFINE_ENUM_MAP(winrt::Windows::UI::Xaml::ElementTheme, ElementTheme);
     DEFINE_ENUM_MAP(Model::NewTabPosition, NewTabPosition);
+    DEFINE_ENUM_MAP(Model::NewTabGroup, NewTabGroup);
     DEFINE_ENUM_MAP(winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode, TabViewWidthMode);
     DEFINE_ENUM_MAP(Microsoft::Terminal::Control::DefaultInputScope, DefaultInputScope);
     DEFINE_ENUM_MAP(Model::LaunchMode, LaunchMode);
@@ -43,6 +44,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     DEFINE_ENUM_MAP(Model::NewTabButtonPosition, NewTabButtonPosition);
     DEFINE_ENUM_MAP(Model::SettingsUIHost, SettingsUIHost);
     DEFINE_ENUM_MAP(Model::MotionPreference, MotionPreference);
+    DEFINE_ENUM_MAP(Model::AgentIconStyle, AgentIconStyle);
+    DEFINE_ENUM_MAP(Model::WorkingIndicatorStyle, WorkingIndicatorStyle);
+    DEFINE_ENUM_MAP(Model::WorkingAnimation, WorkingAnimation);
     DEFINE_ENUM_MAP(Model::IconStyle, IconStyle);
     DEFINE_ENUM_MAP(Model::TabCloseButtonVisibility, TabCloseButtonVisibility);
     DEFINE_ENUM_MAP(Model::WindowDock, WindowDock);
@@ -66,6 +70,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     DEFINE_ENUM_MAP(Model::CommandFinishNotification, CommandFinishNotification);
     DEFINE_ENUM_MAP(Microsoft::Terminal::Control::ScrollbarState, ScrollbarState);
     DEFINE_ENUM_MAP(Windows::UI::Xaml::Media::Stretch, BackgroundImageStretchMode);
+    DEFINE_ENUM_MAP(Microsoft::Terminal::Control::GradientMotion, GradientMotion);
+    DEFINE_ENUM_MAP(Microsoft::Terminal::Control::ShaderAnimation, ShaderAnimation);
     DEFINE_ENUM_MAP(Microsoft::Terminal::Control::TextAntialiasingMode, TextAntialiasingMode);
     DEFINE_ENUM_MAP(Microsoft::Terminal::Core::CursorStyle, CursorStyle);
     DEFINE_ENUM_MAP(Microsoft::Terminal::Settings::Model::IntenseStyle, IntenseTextStyle);

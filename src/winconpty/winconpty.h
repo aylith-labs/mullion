@@ -46,6 +46,7 @@ typedef struct _PseudoConsole
 #define PTY_SIGNAL_SHOWHIDE_WINDOW (1u)
 #define PTY_SIGNAL_CLEAR_WINDOW (2u)
 #define PTY_SIGNAL_REPARENT_WINDOW (3u)
+#define PTY_SIGNAL_SET_CELL_SIZE (4u)
 #define PTY_SIGNAL_RESIZE_WINDOW (8u)
 
 // CreatePseudoConsole Flags
@@ -73,6 +74,7 @@ HRESULT _CreatePseudoConsole(const HANDLE hToken,
 HRESULT _ResizePseudoConsole(_In_ const PseudoConsole* const pPty, _In_ const COORD size);
 HRESULT _ShowHidePseudoConsole(_In_ const PseudoConsole* const pPty, const bool show);
 HRESULT _ReparentPseudoConsole(_In_ const PseudoConsole* const pPty, _In_ const HWND newParent);
+HRESULT _SetPseudoConsoleCellSize(_In_ const PseudoConsole* const pPty, _In_ const COORD size) noexcept;
 void _ClosePseudoConsoleMembers(_In_ PseudoConsole* pPty);
 
 HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,

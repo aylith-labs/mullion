@@ -43,6 +43,7 @@ namespace TerminalApp::SlotPromotion
 namespace TerminalApp::SessionResume
 {
     struct PaneProbe;
+    struct CaptureOutput;
 }
 
 namespace Microsoft::Terminal::Core
@@ -121,12 +122,15 @@ namespace winrt::TerminalApp::implementation
             _WindowId{ id } {};
     };
 
+    class PoppedOutPaneContent;
+
     struct RequestMoveContentArgs : RequestMoveContentArgsT<RequestMoveContentArgs>
     {
         WINRT_PROPERTY(winrt::hstring, Window);
         WINRT_PROPERTY(winrt::hstring, Content);
         WINRT_PROPERTY(uint32_t, TabIndex);
         WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::Point>, WindowPosition);
+        WINRT_PROPERTY(bool, PoppedOut, false);
 
     public:
         RequestMoveContentArgs(const winrt::hstring window, const winrt::hstring content, uint32_t tabIndex) :
@@ -223,6 +227,15 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
         TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);
+
+        // A mullion:// link. See TerminalPage.Links.cpp
+        safe_void_coroutine OpenLink(winrt::hstring text);
+
+        // The page of a small window made for one pane. See TerminalPage.PopOut.cpp
+        void PoppedOut(const bool poppedOut) noexcept { _poppedOut = poppedOut; }
+        bool PoppedOut() const noexcept { return _poppedOut; }
+        bool PutPaneBack(PoppedOutPaneContent& place, bool show);
+        void ClosePoppedOutPane(const winrt::TerminalApp::TerminalPaneContent& program);
 
         void ToggleFocusMode();
         void ToggleFullscreen();
@@ -436,6 +449,8 @@ namespace winrt::TerminalApp::implementation
         // child shells ahead of WM_ENDSESSION -- keep their cached command.
         // Keyed by session id; each value is the resume command and the directory to restore the pane in.
         void _applyResumeCommands(const std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>>& commands, const std::set<std::wstring>& probed, const std::set<std::wstring>& unknown);
+        // For a look at some of the panes: only adds what it found.
+        void _RememberResumeCommands(const ::TerminalApp::SessionResume::CaptureOutput& output);
         void _queueResumeCommand(const Microsoft::Terminal::Control::TermControl& control, const hstring& command);
         safe_void_coroutine _flushPendingResumes();
         safe_void_coroutine _runResumeCommand(Microsoft::Terminal::Control::TermControl control, hstring command);
@@ -572,6 +587,10 @@ namespace winrt::TerminalApp::implementation
         void _AboutButtonOnClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& eventArgs);
 
         void _KeyDownHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
+        void _ShowKeySequence(const winrt::hstring& keys, bool waiting);
+
+        winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
+        void _FollowStreamerMode();
         static ::Microsoft::Terminal::Core::ControlKeyStates _GetPressedModifierKeys() noexcept;
         static void _ClearKeyboardState(const WORD vkey, const WORD scanCode) noexcept;
         void _HookupKeyBindings(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap) noexcept;
@@ -582,8 +601,20 @@ namespace winrt::TerminalApp::implementation
         void _UpdateTabView();
         void _UpdateTabWidthMode();
 
+        // Which coding agent runs in a pane. See TerminalPage.Agents.cpp.
+        std::shared_ptr<ThrottledFunc<>> _lookForAgents;
+        bool _lookingForAgents{ false };
+        bool _lookForAgentsAgain{ false };
+        void _SetUpAgentLookup();
+        void _WatchForAgents(const Microsoft::Terminal::Control::TermControl& control);
+        safe_void_coroutine _LookForAgents();
+        void _UpdateAllTabIcons();
+        winrt::hstring _AgentIcon(const winrt::TerminalApp::IPaneContent& content) const;
+        winrt::Microsoft::Terminal::UI::WorkingLook _WorkingLook() const;
+
         // Motion. Resolves globals.motion against the Windows animation setting
         // and writes the answer where the whole process can read it.
+        bool _MotionEnabled() const;
         void _ApplyMotionPreference();
 
         // Tab strip placement. _ApplyTabPosition is always safe to call again:
@@ -782,6 +813,31 @@ namespace winrt::TerminalApp::implementation
         void _UpdateMRUTab(const winrt::TerminalApp::Tab& tab);
 
         void _TryMoveTab(const uint32_t currentTabIndex, const int32_t suggestedNewTabIndex);
+        uint32_t _PinnedTabCount() const;
+
+        // Tab groups, in TerminalPage.TabGroups.cpp
+        bool _attachingContent{ false };
+        bool _tabWidthsQueued{ false };
+        std::vector<winrt::com_ptr<Tab>> _TabsOfGroup(const std::shared_ptr<TabGroup>& group) const;
+        std::vector<std::shared_ptr<TabGroup>> _AllTabGroups() const;
+        std::shared_ptr<TabGroup> _FindTabGroup(std::wstring_view name) const;
+        std::shared_ptr<TabGroup> _MakeTabGroup(winrt::hstring name);
+        void _PlaceTab(uint32_t from, uint32_t to);
+        void _JoinTabGroup(const winrt::com_ptr<Tab>& tab, const std::shared_ptr<TabGroup>& group);
+        void _LeaveTabGroup(const winrt::com_ptr<Tab>& tab);
+        void _SettleTabGroup(uint32_t index);
+        void _GatherTabGroup(const winrt::com_ptr<Tab>& tab);
+        void _UpdateTabGroups();
+        void _ToggleTabGroup(const std::shared_ptr<TabGroup>& group);
+        void _ApplyNewTabGroup(const winrt::com_ptr<Tab>& tab, const winrt::com_ptr<Tab>& current);
+        void _FillTabGroupMenu(const winrt::com_ptr<Tab>& tab);
+        void _EditTabGroup(const std::shared_ptr<TabGroup>& group);
+        bool _MoveTabGroup(const std::shared_ptr<TabGroup>& group, bool forward);
+        void _CloseTabGroup(const std::shared_ptr<TabGroup>& group);
+        void _QueueTabWidths();
+        void _ShareTabWidths();
+
+        uint32_t _ClampTabIndex(const winrt::TerminalApp::Tab& tab, const int32_t index) const;
 
         void _PreviewAction(const Microsoft::Terminal::Settings::Model::ActionAndArgs& args);
         void _PreviewActionHandler(const IInspectable& sender, const Microsoft::Terminal::Settings::Model::Command& args);
@@ -847,7 +903,29 @@ namespace winrt::TerminalApp::implementation
         void _MoveContent(std::vector<winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs>&& actions,
                           const winrt::hstring& windowName,
                           const uint32_t tabIndex,
-                          const std::optional<winrt::Windows::Foundation::Point>& dragPoint = std::nullopt);
+                          const std::optional<winrt::Windows::Foundation::Point>& dragPoint = std::nullopt,
+                          const bool poppedOut = false);
+
+        // Popping a pane out, in TerminalPage.PopOut.cpp
+        winrt::hstring _pendingLink;
+        bool _askingAboutLink{ false };
+
+        bool _poppedOut{ false };
+        uint64_t _poppedOutContentId{ 0 };
+        winrt::Windows::UI::Xaml::DispatcherTimer _poppedOutBarTimer{ nullptr };
+        bool _poppedOutBarHovered{ false };
+        // Where in the window the pointer holds it.
+        std::optional<POINT> _poppedOutDrag;
+        std::pair<winrt::com_ptr<Tab>, std::shared_ptr<Pane>> _FindPaneWith(const winrt::TerminalApp::IPaneContent& content) const;
+        winrt::com_ptr<PoppedOutPaneContent> _OwnPlace() const;
+        winrt::com_ptr<TerminalPage> _HomeOfPoppedOut() const;
+        bool _PopOutPane();
+        bool _PutOwnPaneBack();
+        void _BringPanesHome(const winrt::com_ptr<Tab>& tab);
+        void _BringAllPanesHome();
+        void _LosePoppedOutPane(const winrt::TerminalApp::TerminalPaneContent& program);
+        void _PoppedOutPaneArrived(uint64_t contentId, const winrt::TerminalApp::TerminalPaneContent& program);
+        void _SetUpPoppedOutBar();
         void _sendDraggedTabToWindow(const winrt::hstring& windowId, const uint32_t tabIndex, std::optional<winrt::Windows::Foundation::Point> dragPoint);
 
         void _PopulateContextMenu(const Microsoft::Terminal::Control::TermControl& control, const Microsoft::UI::Xaml::Controls::CommandBarFlyout& sender, const bool withSelection);
@@ -863,7 +941,8 @@ namespace winrt::TerminalApp::implementation
         void _activePaneChanged(winrt::TerminalApp::Tab tab, Windows::Foundation::IInspectable args);
         safe_void_coroutine _doHandleSuggestions(Microsoft::Terminal::Settings::Model::SuggestionsArgs realArgs);
 
-        void _SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused = false);
+        void _SendDesktopNotification(const winrt::hstring& tabTitle, const winrt::hstring& body, const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content, const bool evenWhenFocused = false, std::function<void()> onActivated = {});
+        void _OnTextMatched(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::TextMatchedEventArgs& args);
         bool _IsLookingAtPane(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::IPaneContent& content) const;
         void _OnCommandFinished(const winrt::com_ptr<Tab>& tab, const winrt::TerminalApp::TerminalPaneContent& content, const winrt::Microsoft::Terminal::Control::CommandFinishedEventArgs& args);
 

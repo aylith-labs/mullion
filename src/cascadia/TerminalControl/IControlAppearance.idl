@@ -3,6 +3,22 @@
 
 namespace Microsoft.Terminal.Control
 {
+    // When a shader that looks at the time is drawn anew for every frame.
+    enum ShaderAnimation
+    {
+        Always,
+        Focused,
+        Never,
+    };
+
+    enum GradientMotion
+    {
+        None,
+        Drift,
+        Breathe,
+        Orbit,
+    };
+
     interface IControlAppearance requires Microsoft.Terminal.Core.ICoreAppearance
     {
         String BackgroundImage { get; };
@@ -10,6 +26,9 @@ namespace Microsoft.Terminal.Control
         Windows.UI.Xaml.Media.Stretch BackgroundImageStretchMode { get; };
         Windows.UI.Xaml.HorizontalAlignment BackgroundImageHorizontalAlignment { get; };
         Windows.UI.Xaml.VerticalAlignment BackgroundImageVerticalAlignment { get; };
+        // See Gradient.h for what each of these says.
+        Windows.Foundation.Collections.IVector<String> BackgroundGradient { get; };
+        GradientMotion BackgroundGradientMotion { get; };
         // IntenseIsBold and IntenseIsBright are in Core Appearance
         Single Opacity { get; };
         Boolean UseAcrylic { get; };
@@ -18,6 +37,9 @@ namespace Microsoft.Terminal.Control
         Boolean RetroTerminalEffect { get; };
         String PixelShaderPath { get; };
         String PixelShaderImagePath { get; };
+        // Paths of files. They come after PixelShaderPath.
+        Windows.Foundation.Collections.IVector<String> Shaders { get; };
+        Microsoft.Terminal.Control.ShaderAnimation ShaderAnimation { get; };
 
         // NOTE! When adding something here, make sure to update ControlProperties.h too!
     };

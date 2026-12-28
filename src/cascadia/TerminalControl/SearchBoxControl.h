@@ -41,6 +41,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool CaseSensitive();
         bool RegularExpression();
         void SetFocusOnTextbox();
+        void SetDirection(const bool goForward);
         void PopulateTextbox(const winrt::hstring& text);
         bool ContainsFocus();
         void SetStatus(int32_t totalMatches, int32_t currentMatch, bool searchRegexInvalid);

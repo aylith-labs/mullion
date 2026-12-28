@@ -79,6 +79,11 @@ static constexpr std::string_view OpenWorkspaceKey{ "openWorkspace" };
 static constexpr std::string_view OpenWindowRenamerKey{ "openWindowRenamer" };
 static constexpr std::string_view DisplayWorkingDirectoryKey{ "debugTerminalCwd" };
 static constexpr std::string_view SearchForTextKey{ "searchWeb" };
+static constexpr std::string_view WatchTextKey{ "watchText" };
+static constexpr std::string_view StopWatchingTextKey{ "stopWatchingText" };
+static constexpr std::string_view PopOutPaneKey{ "popOutPane" };
+static constexpr std::string_view ReadAloudKey{ "readAloud" };
+static constexpr std::string_view ToggleStreamerModeKey{ "toggleStreamerMode" };
 static constexpr std::string_view GlobalSummonKey{ "globalSummon" };
 static constexpr std::string_view QuakeModeKey{ "quakeMode" };
 static constexpr std::string_view FocusPaneKey{ "focusPane" };
@@ -110,6 +115,13 @@ static constexpr std::string_view OpenCWDKey{ "openCWD" };
 static constexpr std::string_view WorkspacesKey{ "workspaces" };
 static constexpr std::string_view FocusBellTabKey{ "focusBellTab" };
 static constexpr std::string_view EqualizePanesKey{ "equalizePanes" };
+static constexpr std::string_view ToggleTabPinnedKey{ "toggleTabPinned" };
+static constexpr std::string_view GroupTabKey{ "groupTab" };
+static constexpr std::string_view UngroupTabKey{ "ungroupTab" };
+static constexpr std::string_view ToggleTabGroupKey{ "toggleTabGroup" };
+static constexpr std::string_view FocusTabGroupKey{ "focusTabGroup" };
+static constexpr std::string_view MoveTabGroupKey{ "moveTabGroup" };
+static constexpr std::string_view CloseTabGroupKey{ "closeTabGroup" };
 
 static constexpr std::string_view ActionKey{ "action" };
 

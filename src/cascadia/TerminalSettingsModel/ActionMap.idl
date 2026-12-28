@@ -20,6 +20,11 @@ namespace Microsoft.Terminal.Settings.Model
         Boolean IsKeyChordExplicitlyUnbound(Microsoft.Terminal.Control.KeyChord keys);
 
         Command GetActionByKeyChord(Microsoft.Terminal.Control.KeyChord keys);
+        // Whether a longer shortcut begins with these keys.
+        Boolean IsKeySequenceStart(Microsoft.Terminal.Control.KeyChord keys);
+        // The bound shortcuts that can't be used together with this one: those it
+        // begins with, and those that begin with it.
+        IVector<Microsoft.Terminal.Control.KeyChord> KeySequenceConflicts(Microsoft.Terminal.Control.KeyChord keys);
         Command GetActionByID(String cmdID);
         Microsoft.Terminal.Control.KeyChord GetKeyBindingForAction(String cmdID);
         IVector<Microsoft.Terminal.Control.KeyChord> AllKeyBindingsForAction(String cmdID);

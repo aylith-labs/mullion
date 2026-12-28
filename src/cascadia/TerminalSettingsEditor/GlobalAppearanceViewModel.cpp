@@ -5,6 +5,7 @@
 #include "GlobalAppearanceViewModel.h"
 #include "GlobalAppearanceViewModel.g.cpp"
 #include "EnumEntry.h"
+#include "../../types/inc/utils.hpp"
 
 using namespace winrt;
 using namespace winrt::Windows::UI::Xaml;
@@ -28,6 +29,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _ThemeList{ single_threaded_observable_vector<Model::Theme>() }
     {
         INITIALIZE_BINDABLE_ENUM_SETTING(NewTabPosition, NewTabPosition, NewTabPosition, L"Globals_NewTabPosition", L"Content");
+        INITIALIZE_BINDABLE_ENUM_SETTING(NewTabGroup, NewTabGroup, Model::NewTabGroup, L"Globals_NewTabGroup", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(TabWidthMode, TabViewWidthMode, winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode, L"Globals_TabWidthMode", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(TabPosition, TabPosition, Model::TabPosition, L"Globals_TabPosition", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(NewTabButtonPosition, NewTabButtonPosition, Model::NewTabButtonPosition, L"Globals_NewTabButtonPosition", L"Content");
@@ -141,6 +143,29 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     void GlobalAppearanceViewModel::TabPositionChanged(const winrt::Windows::Foundation::IInspectable& /* sender */, const Controls::SelectionChangedEventArgs& /* args */)
     {
         _NotifyChanges(L"TabWidthModeEnabled", L"NewTabButtonPositionEnabled");
+    }
+
+    winrt::Windows::Foundation::IReference<Microsoft::Terminal::Core::Color> GlobalAppearanceViewModel::CurrentInactivePaneDimColor()
+    {
+        if (const auto text = _WindowSettings.InactivePaneDimColor(); !text.empty())
+        {
+            try
+            {
+                return static_cast<Microsoft::Terminal::Core::Color>(::Microsoft::Console::Utils::ColorFromHexString(winrt::to_string(text)));
+            }
+            CATCH_LOG();
+        }
+        return nullptr;
+    }
+
+    void GlobalAppearanceViewModel::CurrentInactivePaneDimColor(const winrt::Windows::Foundation::IReference<Microsoft::Terminal::Core::Color>& value)
+    {
+        const auto text = value ? winrt::to_hstring(::Microsoft::Console::Utils::ColorToHexString(til::color{ value.Value() })) : winrt::hstring{};
+        if (_WindowSettings.InactivePaneDimColor() != text)
+        {
+            _WindowSettings.InactivePaneDimColor(text);
+            _NotifyChanges(L"CurrentInactivePaneDimColor");
+        }
     }
 
     // The docked size is a fraction of the screen for a window that is docked to

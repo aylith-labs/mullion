@@ -29,6 +29,13 @@
   <!-- ========================= Cpp Files ======================== -->
   <ItemGroup>
     <ClCompile Include="ControlCoreTests.cpp" />
+    <ClCompile Include="ViModeTests.cpp" />
+    <ClCompile Include="FontRangesTests.cpp" />
+    <ClCompile Include="ReadAloudTests.cpp" />
+    <ClCompile Include="SecretsTests.cpp" />
+    <ClCompile Include="GradientTests.cpp" />
+    <ClCompile Include="KnownAgentsTests.cpp" />
+    <ClCompile Include="GlslShaderTests.cpp" />
     <!-- Shared with the standalone preflight; its conditional includes cannot use /Yu. -->
     <ClCompile Include="FilePreviewTests.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -39,6 +46,8 @@
     <ClCompile Include="AgentSkillTests.cpp" />
     <ClCompile Include="ActivityLogTests.cpp" />
     <ClCompile Include="ShefrdMoveTests.cpp" />
+    <ClCompile Include="MullionLinkTests.cpp" />
+    <ClCompile Include="ShellIntegrationTests.cpp" />
     <ClCompile Include="ResourceLogTests.cpp" />
     <!-- Shared with the standalone preflight, like FilePreviewTests. -->
     <ClCompile Include="ProcessCaptureTests.cpp">

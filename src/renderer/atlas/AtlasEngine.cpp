@@ -139,6 +139,7 @@ try
     };
     _p.invalidatedRows = _api.invalidatedRows;
     _p.cursorRect = {};
+    _p.focused = _api.focused;
     _p.scrollOffsetX = _api.viewportOffset.x;
     _p.scrollDeltaY = _api.scrollOffset;
 
@@ -299,6 +300,11 @@ CATCH_RETURN()
 
 [[nodiscard]] HRESULT AtlasEngine::PrepareRenderInfo(RenderFrameInfo info) noexcept
 {
+    if (HasCustomShaders())
+    {
+        std::copy_n(info.colorTable.begin(), std::min(info.colorTable.size(), _p.shaderPalette.size()), _p.shaderPalette.begin());
+    }
+
     // remove the highlighted regions that falls outside of the dirty region
     {
         // get the buffer origin relative to the viewport, and use it to calculate
@@ -814,10 +820,11 @@ void AtlasEngine::_recreateFontDependentResources()
 
         for (size_t i = 0; i < 4; ++i)
         {
+            const auto& variant = _p.s->font->fontVariants[i];
             const auto bold = (i & static_cast<size_t>(FontRelevantAttributes::Bold)) != 0;
-            const auto italic = (i & static_cast<size_t>(FontRelevantAttributes::Italic)) != 0;
+            const auto italic = variant.italic;
             // The wght axis defaults to the font weight.
-            fontAxisValues[0].value = bold ? DWRITE_FONT_WEIGHT_BOLD : (standardAxes[0].value < 0 ? static_cast<f32>(_p.s->font->fontWeight) : standardAxes[0].value);
+            fontAxisValues[0].value = bold || variant.hasOwnWeight ? static_cast<f32>(variant.weight) : (standardAxes[0].value < 0 ? static_cast<f32>(_p.s->font->fontWeight) : standardAxes[0].value);
             // The ital axis defaults to 1 if this is italic and 0 otherwise.
             fontAxisValues[1].value = italic ? 1.0f : (standardAxes[1].value < 0 ? 0.0f : standardAxes[1].value);
             // The slnt axis defaults to -12 if this is italic and 0 otherwise.
@@ -905,7 +912,7 @@ void AtlasEngine::_flushBufferLine()
                 codepoint = til::combine_surrogates(codepoint, beg[i++]);
             }
 
-            const auto c = (builtinGlyphs && BuiltinGlyphs::IsBuiltinGlyph(codepoint)) || BuiltinGlyphs::IsSoftFontChar(codepoint);
+            const auto c = (builtinGlyphs && BuiltinGlyphs::IsBuiltinGlyph(codepoint) && !_findFontRange(codepoint)) || BuiltinGlyphs::IsSoftFontChar(codepoint);
             if (custom != c)
             {
                 break;
@@ -939,7 +946,24 @@ void AtlasEngine::_mapRegularText(size_t offBeg, size_t offEnd)
     {
         u32 mappedLength = 0;
         wil::com_ptr<IDWriteFontFace2> mappedFontFace;
-        _mapCharacters(_api.bufferLine.data() + idx, gsl::narrow_cast<u32>(offEnd - idx), &mappedLength, mappedFontFace.addressof());
+        auto textEnd = offEnd;
+        const FontRange* range = nullptr;
+
+        if (!_p.s->font->fontRanges.empty())
+        {
+            // Only as much text as is in the same range, or in none, can have the same font.
+            // What shares its column with the character before it, such as an accent, stays with it.
+            range = _findFontRange(idx, offEnd);
+            for (textEnd = idx + 1; textEnd < offEnd; ++textEnd)
+            {
+                if (_api.bufferLineColumn[textEnd] != _api.bufferLineColumn[textEnd - 1] && _findFontRange(textEnd, offEnd) != range)
+                {
+                    break;
+                }
+            }
+        }
+
+        _mapCharacters(range, _api.bufferLine.data() + idx, gsl::narrow_cast<u32>(textEnd - idx), &mappedLength, mappedFontFace.addressof());
         mappedEnd = idx + mappedLength;
 
         if (!mappedFontFace)
@@ -1038,7 +1062,60 @@ void AtlasEngine::_mapBuiltinGlyphs(size_t offBeg, size_t offEnd)
     row.mappings.emplace_back(nullptr, gsl::narrow_cast<u32>(initialIndicesCount), gsl::narrow_cast<u32>(row.glyphIndices.size()));
 }
 
-void AtlasEngine::_mapCharacters(const wchar_t* text, const u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const
+const FontRange* AtlasEngine::_findFontRange(const size_t offset, const size_t offEnd) const noexcept
+{
+    const auto ch = _api.bufferLine[offset];
+    if (til::is_leading_surrogate(ch) && offset + 1 < offEnd)
+    {
+        return _findFontRange(til::combine_surrogates(ch, _api.bufferLine[offset + 1]));
+    }
+    return _findFontRange(static_cast<char32_t>(ch));
+}
+
+const FontRange* AtlasEngine::_findFontRange(const char32_t codepoint) const noexcept
+{
+    for (const auto& range : _p.s->font->fontRanges)
+    {
+        if (codepoint >= range.first && codepoint <= range.last)
+        {
+            return &range;
+        }
+    }
+    return nullptr;
+}
+
+void AtlasEngine::_mapCharacters(const FontRange* const range, const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const
+{
+    const auto& variant = _p.s->font->fontVariants[static_cast<size_t>(_api.attributes)];
+    const auto italic = WI_IsFlagSet(_api.attributes, FontRelevantAttributes::Italic);
+
+    // Returns true if the font has the first characters of the text. If it hasn't, then
+    // mappedLength says how many it's missing, and the search goes on for just those.
+    const auto tryFont = [&](const std::wstring& fontName, const bool fontItalic) {
+        _mapCharactersToFont(false, fontName, fontItalic, text, textLength, mappedLength, mappedFontFace);
+        if (*mappedFontFace)
+        {
+            return true;
+        }
+        if (*mappedLength)
+        {
+            textLength = std::min(textLength, *mappedLength);
+        }
+        return false;
+    };
+
+    if (range && tryFont(range->name, italic))
+    {
+        return;
+    }
+    if (!variant.name.empty() && tryFont(variant.name, variant.italic))
+    {
+        return;
+    }
+    _mapCharactersToFont(true, _p.s->font->fontName, italic, text, textLength, mappedLength, mappedFontFace);
+}
+
+void AtlasEngine::_mapCharactersToFont(const bool fallback, const std::wstring& fontName, const bool italic, const wchar_t* text, const u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const
 {
     TextAnalysisSource analysisSource{ _p.userLocaleName.c_str(), text, textLength };
     const auto& textFormatAxis = _api.textFormatAxes[static_cast<size_t>(_api.attributes)];
@@ -1049,12 +1126,12 @@ void AtlasEngine::_mapCharacters(const wchar_t* text, const u32 textLength, u32*
 
     if (textFormatAxis)
     {
-        THROW_IF_FAILED(_p.s->font->fontFallback1->MapCharacters(
+        THROW_IF_FAILED((fallback ? _p.s->font->fontFallback1 : _p.s->font->noFallback1)->MapCharacters(
             /* analysisSource     */ &analysisSource,
             /* textPosition       */ 0,
             /* textLength         */ textLength,
             /* baseFontCollection */ _p.s->font->fontCollection.get(),
-            /* baseFamilyName     */ _p.s->font->fontName.c_str(),
+            /* baseFamilyName     */ fontName.c_str(),
             /* fontAxisValues     */ textFormatAxis.data(),
             /* fontAxisValueCount */ gsl::narrow_cast<u32>(textFormatAxis.size()),
             /* mappedLength       */ mappedLength,
@@ -1063,16 +1140,16 @@ void AtlasEngine::_mapCharacters(const wchar_t* text, const u32 textLength, u32*
     }
     else
     {
-        const auto baseWeight = WI_IsFlagSet(_api.attributes, FontRelevantAttributes::Bold) ? DWRITE_FONT_WEIGHT_BOLD : static_cast<DWRITE_FONT_WEIGHT>(_p.s->font->fontWeight);
-        const auto baseStyle = WI_IsFlagSet(_api.attributes, FontRelevantAttributes::Italic) ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL;
+        const auto baseWeight = static_cast<DWRITE_FONT_WEIGHT>(_p.s->font->fontVariants[static_cast<size_t>(_api.attributes)].weight);
+        const auto baseStyle = italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL;
         wil::com_ptr<IDWriteFont> font;
 
-        THROW_IF_FAILED(_p.s->font->fontFallback->MapCharacters(
+        THROW_IF_FAILED((fallback ? _p.s->font->fontFallback : _p.s->font->noFallback)->MapCharacters(
             /* analysisSource     */ &analysisSource,
             /* textPosition       */ 0,
             /* textLength         */ textLength,
             /* baseFontCollection */ _p.s->font->fontCollection.get(),
-            /* baseFamilyName     */ _p.s->font->fontName.c_str(),
+            /* baseFamilyName     */ fontName.c_str(),
             /* baseWeight         */ baseWeight,
             /* baseStyle          */ baseStyle,
             /* baseStretch        */ DWRITE_FONT_STRETCH_NORMAL,
@@ -1245,7 +1322,7 @@ void AtlasEngine::_mapReplacementCharacter(u32 from, u32 to, ShapedRow& row)
         bool succeeded = false;
 
         u32 mappedLength = 0;
-        _mapCharacters(L"\uFFFD", 1, &mappedLength, _api.replacementCharacterFontFace.put());
+        _mapCharacters(nullptr, L"\uFFFD", 1, &mappedLength, _api.replacementCharacterFontFace.put());
 
         if (mappedLength == 1)
         {

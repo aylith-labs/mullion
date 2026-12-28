@@ -143,6 +143,21 @@ jobs:
             Write-Host "$packaged matches skills\mullion ($($want.Count) files)"
           }
 
+      # A shell whose integration script isn't there starts without it, and says
+      # nothing about that.
+      - name: Packaged shell integration matches the source
+        shell: pwsh
+        run: |
+          $source = Resolve-Path .\src\cascadia\ShellIntegration
+          foreach ($payload in 'C:\TerminalSlots\dev-staged', 'C:\TerminalSlots\test-staged') {
+            foreach ($file in Get-ChildItem $source -Recurse -File -Force) {
+              $packaged = Join-Path $payload "ShellIntegration\$($file.FullName.Substring($source.Path.Length + 1))"
+              if (-not (Test-Path $packaged)) { throw "$packaged is missing" }
+              if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash $packaged).Hash) { throw "$packaged differs from the source" }
+            }
+            Write-Host "$payload has the shell integration"
+          }
+
       # Builds happen here now, so this is the only thing that runs the tests at
       # all -- without it "CI green" means nothing more than "it compiled".
       #

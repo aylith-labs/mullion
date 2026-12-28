@@ -66,6 +66,101 @@
                 </Grid>
             </DataTemplate>
 
+            <DataTemplate x:Key="ShaderTemplate"
+                          x:DataType="local:ShaderEntry">
+                <Grid Padding="0,2"
+                      AutomationProperties.Name="{x:Bind Name}"
+                      ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Name}"
+                                   TextDecorations="{x:Bind Decorations}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Foreground="{ThemeResource SubgroupHeaderBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Text="{x:Bind Details}"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <Button x:Uid="Profile_ShaderUp"
+                            Grid.Column="1"
+                            Click="MoveShaderUp_Click"
+                            Style="{StaticResource BrowseButtonStyle}"
+                            Tag="{x:Bind (local:ShaderEntry)}">
+                        <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                  Glyph="&#xE74A;" />
+                    </Button>
+                    <Button x:Uid="Profile_ShaderDelete"
+                            Grid.Column="2"
+                            Click="DeleteShader_Click"
+                            Style="{StaticResource DeleteButtonStyle}"
+                            Tag="{x:Bind (local:ShaderEntry)}">
+                        <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                  Glyph="&#xE74D;" />
+                    </Button>
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="GradientColorTemplate"
+                          x:DataType="local:GradientColor">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="40" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Uid="Profile_BackgroundGradientColor"
+                            Grid.Column="0"
+                            Width="32"
+                            Height="32"
+                            Padding="4">
+                        <Border Width="22"
+                                Height="22"
+                                Background="{x:Bind mtu:Converters.ColorToBrush(Color), Mode=OneWay}"
+                                CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <Button.Flyout>
+                            <Flyout>
+                                <muxc:ColorPicker IsAlphaEnabled="True"
+                                                  Color="{x:Bind Color, Mode=TwoWay}" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Slider x:Uid="Profile_BackgroundGradientX"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Maximum="100"
+                            Minimum="0"
+                            Value="{x:Bind X, Mode=TwoWay}" />
+                    <Slider x:Uid="Profile_BackgroundGradientY"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Maximum="100"
+                            Minimum="0"
+                            Value="{x:Bind Y, Mode=TwoWay}" />
+                    <Slider x:Uid="Profile_BackgroundGradientSize"
+                            Grid.Column="3"
+                            VerticalAlignment="Center"
+                            Maximum="150"
+                            Minimum="5"
+                            Value="{x:Bind Size, Mode=TwoWay}" />
+                    <Button x:Uid="Profile_BackgroundGradientDelete"
+                            Grid.Column="4"
+                            Click="DeleteGradientColor_Click"
+                            Style="{StaticResource DeleteButtonStyle}"
+                            Tag="{x:Bind (local:GradientColor)}">
+                        <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                  Glyph="&#xE74D;" />
+                    </Button>
+                </Grid>
+            </DataTemplate>
+
             <DataTemplate x:Key="ColorSchemeComboBoxItemTemplate"
                           x:DataType="local:ColorSchemeViewModel">
                 <Grid Grid.Column="0"
@@ -581,6 +676,111 @@
                 </local:SettingsExpander.ItemsHeader>
             </local:SettingsExpander>
 
+            <!--  Fonts for bold and italic text  -->
+            <local:SettingsExpander x:Name="StyleFonts"
+                                    x:Uid="Profile_StyleFonts"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True"
+                                    Visibility="{x:Bind Appearance.IsDefault, Mode=OneWay}">
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="BoldFont"
+                                        x:Uid="Profile_BoldFont">
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldFontBox"
+                                          ItemsSource="{x:Bind StyleFontList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldFont, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldFontFace"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldFontWeightBox"
+                                          ItemsSource="{x:Bind StyleFontWeightList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldFontWeight, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldFontWeight"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:SettingsCard>
+                    <local:SettingsCard x:Name="ItalicFont"
+                                        x:Uid="Profile_ItalicFont">
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_ItalicFontBox"
+                                          ItemsSource="{x:Bind StyleFontList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentItalicFont, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="ItalicFontFace"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_ItalicFontWeightBox"
+                                          ItemsSource="{x:Bind StyleFontWeightList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentItalicFontWeight, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="ItalicFontWeight"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:SettingsCard>
+                    <local:SettingsCard x:Name="BoldItalicFont"
+                                        x:Uid="Profile_BoldItalicFont">
+                        <StackPanel Spacing="8">
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldItalicFontBox"
+                                          ItemsSource="{x:Bind StyleFontList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldItalicFont, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldItalicFontFace"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                                <ComboBox x:Uid="Profile_BoldItalicFontWeightBox"
+                                          ItemsSource="{x:Bind StyleFontWeightList, Mode=OneWay}"
+                                          SelectedIndex="{x:Bind CurrentBoldItalicFontWeight, Mode=TwoWay}"
+                                          Style="{StaticResource ComboBoxSettingStyle}" />
+                                <local:SettingResetButton SettingName="BoldItalicFontWeight"
+                                                          Target="{x:Bind Appearance}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+
+            <!--  Fonts for some characters  -->
+            <local:SettingsExpander x:Name="FontRanges"
+                                    x:Uid="Profile_FontRanges"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True"
+                                    Visibility="{x:Bind Appearance.IsDefault, Mode=OneWay}">
+                <local:SettingsExpander.Content>
+                    <local:SettingResetButton SettingName="FontRanges"
+                                              Target="{x:Bind Appearance}" />
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.ItemsHeader>
+                    <ContentPresenter Padding="16,12,16,16">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Uid="Profile_FontRangesHelp"
+                                       Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                            <TextBox x:Uid="Profile_FontRangesBox"
+                                     MinHeight="88"
+                                     MaxHeight="200"
+                                     AcceptsReturn="True"
+                                     FontFamily="Cascadia Mono, Consolas"
+                                     IsSpellCheckEnabled="False"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     Text="{x:Bind Appearance.FontRangesText, Mode=TwoWay}" />
+                            <TextBlock Foreground="{ThemeResource SettingContainerErrorSeverityIconBackground}"
+                                       Text="{x:Bind Appearance.FontRangesError, Mode=OneWay}"
+                                       TextWrapping="Wrap"
+                                       Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(Appearance.FontRangesError), Mode=OneWay}" />
+                        </StackPanel>
+                    </ContentPresenter>
+                </local:SettingsExpander.ItemsHeader>
+            </local:SettingsExpander>
+
             <!--  Builtin Glyphs  -->
             <local:SettingsCard x:Name="EnableBuiltinGlyphs"
                                 x:Uid="Profile_EnableBuiltinGlyphs"
@@ -971,6 +1171,125 @@
                                                       SettingName="BackgroundImageOpacity"
                                                       Target="{x:Bind Appearance}" />
                         </Grid>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+        </StackPanel>
+
+        <!--  Background gradient. In the group above, and apart only for its own margin  -->
+        <StackPanel Style="{StaticResource SettingsStackStyle}">
+            <local:SettingsExpander x:Name="BackgroundGradient"
+                                    x:Uid="Profile_BackgroundGradient"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True">
+                <local:SettingsExpander.Content>
+                    <local:SettingResetButton SettingName="BackgroundGradient"
+                                              Target="{x:Bind Appearance}" />
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.ItemsHeader>
+                    <ContentPresenter Padding="16,12,16,16">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnSpacing="12"
+                                  Visibility="{x:Bind Appearance.HasGradientColors, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="40" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="Profile_BackgroundGradientHeadX"
+                                           Grid.Column="1"
+                                           Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                                <TextBlock x:Uid="Profile_BackgroundGradientHeadY"
+                                           Grid.Column="2"
+                                           Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                                <TextBlock x:Uid="Profile_BackgroundGradientHeadSize"
+                                           Grid.Column="3"
+                                           Style="{StaticResource SettingsPageItemDescriptionStyle}" />
+                            </Grid>
+                            <ItemsControl IsTabStop="False"
+                                          ItemTemplate="{StaticResource GradientColorTemplate}"
+                                          ItemsSource="{x:Bind Appearance.GradientColors, Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8">
+                                <Button x:Uid="Profile_BackgroundGradientAdd"
+                                        Click="AddGradientColor_Click"
+                                        IsEnabled="{x:Bind Appearance.CanAddGradientColor, Mode=OneWay}" />
+                                <muxc:DropDownButton x:Uid="Profile_BackgroundGradientPresets">
+                                    <muxc:DropDownButton.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientAurora"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="aurora" />
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientSunset"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="sunset" />
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientOcean"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="ocean" />
+                                            <MenuFlyoutItem x:Uid="Profile_BackgroundGradientCandy"
+                                                            Click="GradientPreset_Click"
+                                                            Tag="candy" />
+                                        </MenuFlyout>
+                                    </muxc:DropDownButton.Flyout>
+                                </muxc:DropDownButton>
+                            </StackPanel>
+                        </StackPanel>
+                    </ContentPresenter>
+                </local:SettingsExpander.ItemsHeader>
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="BackgroundGradientMotion"
+                                        x:Uid="Profile_BackgroundGradientMotion"
+                                        IsEnabled="{x:Bind Appearance.HasGradientColors, Mode=OneWay}">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <ComboBox AutomationProperties.AccessibilityView="Content"
+                                      ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                      ItemsSource="{x:Bind GradientMotionList, Mode=OneWay}"
+                                      SelectedItem="{x:Bind CurrentGradientMotion, Mode=TwoWay}"
+                                      Style="{StaticResource ComboBoxSettingStyle}" />
+                            <local:SettingResetButton SettingName="BackgroundGradientMotion"
+                                                      Target="{x:Bind Appearance}" />
+                        </StackPanel>
+                    </local:SettingsCard>
+                </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+        </StackPanel>
+
+        <!--  Shaders  -->
+        <StackPanel Style="{StaticResource SettingsStackStyle}">
+            <local:SettingsExpander x:Name="Shaders"
+                                    x:Uid="Profile_Shaders"
+                                    Margin="0,4,0,0"
+                                    IsForkFeature="True">
+                <local:SettingsExpander.Content>
+                    <local:SettingResetButton SettingName="Shaders"
+                                              Target="{x:Bind Appearance}" />
+                </local:SettingsExpander.Content>
+                <local:SettingsExpander.ItemsHeader>
+                    <ContentPresenter Padding="16,12,16,16">
+                        <StackPanel Spacing="8">
+                            <ItemsControl IsTabStop="False"
+                                          ItemTemplate="{StaticResource ShaderTemplate}"
+                                          ItemsSource="{x:Bind Appearance.ShaderList, Mode=OneWay}" />
+                            <Button x:Uid="Profile_ShaderAdd"
+                                    Click="AddShader_Click" />
+                        </StackPanel>
+                    </ContentPresenter>
+                </local:SettingsExpander.ItemsHeader>
+                <local:SettingsExpander.Items>
+                    <local:SettingsCard x:Name="ShaderAnimation"
+                                        x:Uid="Profile_ShaderAnimation"
+                                        IsEnabled="{x:Bind Appearance.HasShaderList, Mode=OneWay}">
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <ComboBox AutomationProperties.AccessibilityView="Content"
+                                      ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                      ItemsSource="{x:Bind ShaderAnimationList, Mode=OneWay}"
+                                      SelectedItem="{x:Bind CurrentShaderAnimation, Mode=TwoWay}"
+                                      Style="{StaticResource ComboBoxSettingStyle}" />
+                            <local:SettingResetButton SettingName="ShaderAnimation"
+                                                      Target="{x:Bind Appearance}" />
+                        </StackPanel>
                     </local:SettingsCard>
                 </local:SettingsExpander.Items>
             </local:SettingsExpander>

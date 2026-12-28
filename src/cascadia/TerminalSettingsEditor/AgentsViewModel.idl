@@ -1,0 +1,49 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "EnumEntry.idl";
+
+#include "ViewModelHelpers.idl.h"
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    // One coding agent Mullion knows, for the list on the Agents page.
+    [default_interface] runtimeclass AgentEntry : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Name { get; };
+        // The program that is recognized
+        String Program { get; };
+        // What Mullion does for it besides showing its icon. Can be empty.
+        String Support { get; };
+        // In the style chosen on the page
+        Windows.UI.Xaml.Controls.IconSource Icon { get; };
+    }
+
+    runtimeclass AgentsViewModel : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        AgentsViewModel(Microsoft.Terminal.Settings.Model.CascadiaSettings settings);
+
+        IInspectable CurrentAgentIcons;
+        IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> AgentIconsList { get; };
+        // A few agents, to show what the choice looks like
+        IObservableVector<AgentEntry> Samples { get; };
+        Boolean ShowsAgentIcons { get; };
+
+        IInspectable CurrentWorkingIndicator;
+        IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> WorkingIndicatorList { get; };
+        IInspectable CurrentWorkingAnimation;
+        IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> WorkingAnimationList { get; };
+        Boolean IsWorkingIndicatorAnimated { get; };
+        Microsoft.Terminal.UI.WorkingLook WorkingPreview { get; };
+        static Microsoft.Terminal.UI.WorkingLook LookOf(Object workingAnimation);
+
+        // For all profiles. A profile can still have a value of its own.
+        Boolean ShowProgramStatus;
+
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ResumeAgents);
+        // Nothing is resumed unless the panes come back too.
+        Boolean RestoreEnabled { get; };
+
+        IObservableVector<AgentEntry> Agents { get; };
+    }
+}

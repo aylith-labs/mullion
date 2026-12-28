@@ -26,6 +26,10 @@
     X(winrt::Windows::UI::Xaml::Media::Stretch, BackgroundImageStretchMode, winrt::Windows::UI::Xaml::Media::Stretch::UniformToFill)            \
     X(winrt::Windows::UI::Xaml::HorizontalAlignment, BackgroundImageHorizontalAlignment, winrt::Windows::UI::Xaml::HorizontalAlignment::Center) \
     X(winrt::Windows::UI::Xaml::VerticalAlignment, BackgroundImageVerticalAlignment, winrt::Windows::UI::Xaml::VerticalAlignment::Center)       \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, BackgroundGradient, nullptr)                                            \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, Shaders, nullptr)                                                       \
+    X(winrt::Microsoft::Terminal::Control::ShaderAnimation, ShaderAnimation, winrt::Microsoft::Terminal::Control::ShaderAnimation::Focused)     \
+    X(winrt::Microsoft::Terminal::Control::GradientMotion, BackgroundGradientMotion, winrt::Microsoft::Terminal::Control::GradientMotion::None) \
     X(bool, RetroTerminalEffect, false)                                                                                                         \
     X(winrt::hstring, PixelShaderPath)                                                                                                          \
     X(winrt::hstring, PixelShaderImagePath)
@@ -42,10 +46,13 @@
     X(winrt::hstring, WordDelimiters, DEFAULT_WORD_DELIMITERS)                                                    \
     X(bool, CopyOnSelect, false)                                                                                  \
     X(bool, FocusFollowMouse, false)                                                                              \
+    X(bool, ViMode, false)                                                                                        \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ViModeKeys, nullptr)                      \
     X(bool, ScrollToZoom, true)                                                                                   \
     X(bool, ImageClickToEnlarge, true)                                                                            \
     X(bool, ImageContextMenu, true)                                                                               \
     X(bool, ImageDragOut, true)                                                                                   \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, WatchFor, nullptr)                        \
     X(bool, HyperlinkClickable, true)                                                                             \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkClickableKinds, nullptr)         \
     X(winrt::hstring, HyperlinkPrimaryAction)                                                                     \
@@ -92,6 +99,13 @@
     X(IFontAxesMap, FontAxes)                                                                                                                            \
     X(bool, EnableBuiltinGlyphs, true)                                                                                                                   \
     X(bool, EnableColorGlyphs, true)                                                                                                                     \
+    X(winrt::hstring, BoldFontFace)                                                                                                                      \
+    X(int32_t, BoldFontWeight, 0)                                                                                                                        \
+    X(winrt::hstring, ItalicFontFace)                                                                                                                    \
+    X(int32_t, ItalicFontWeight, 0)                                                                                                                      \
+    X(winrt::hstring, BoldItalicFontFace)                                                                                                                \
+    X(int32_t, BoldItalicFontWeight, 0)                                                                                                                  \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, FontRanges, nullptr)                                                             \
     X(winrt::hstring, CellWidth)                                                                                                                         \
     X(winrt::hstring, CellHeight)                                                                                                                        \
     X(winrt::hstring, Commandline)                                                                                                                       \
@@ -101,6 +115,11 @@
     X(winrt::Microsoft::Terminal::Control::GraphicsAPI, GraphicsAPI)                                                                                     \
     X(bool, DisablePartialInvalidation, false)                                                                                                           \
     X(bool, SoftwareRendering, false)                                                                                                                    \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, StreamerModeHide, nullptr)                                                       \
+    X(bool, ShowPressedKeys, false)                                                                                                                      \
+    X(winrt::hstring, ReadAloudVoice)                                                                                                                    \
+    X(double, ReadAloudSpeed, 1.0)                                                                                                                       \
+    X(bool, ShowPaneStarting, false)                                                                                                                     \
     X(winrt::Microsoft::Terminal::Control::TextMeasurement, TextMeasurement)                                                                             \
     X(winrt::Microsoft::Terminal::Control::AmbiguousWidth, AmbiguousWidth, winrt::Microsoft::Terminal::Control::AmbiguousWidth::Narrow)                  \
     X(winrt::Microsoft::Terminal::Control::DefaultInputScope, DefaultInputScope, winrt::Microsoft::Terminal::Control::DefaultInputScope::Default)        \

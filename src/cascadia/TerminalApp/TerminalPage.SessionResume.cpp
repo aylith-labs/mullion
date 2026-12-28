@@ -252,6 +252,35 @@ namespace winrt::TerminalApp::implementation
         return result;
     }
 
+    // Method Description:
+    // - Panes are also looked at to find out which agent they run. What that says about
+    //   resuming is as good as a round of our own, and a round of our own can find WSL not to
+    //   be asked again so soon. Only adds: a pane that was not asked about, or that ran
+    //   nothing, keeps what it has.
+    void TerminalPage::_RememberResumeCommands(const ::TerminalApp::SessionResume::CaptureOutput& output)
+    {
+        if (!_resumeEnabled())
+        {
+            return;
+        }
+
+        const auto policy = _policyFrom(_settings);
+        std::map<std::wstring, std::pair<winrt::hstring, winrt::hstring>> commands;
+        std::set<std::wstring> found;
+        for (const auto& pane : output.Panes)
+        {
+            if (const auto plan = ::TerminalApp::SessionResume::BuildPlan(pane, policy))
+            {
+                commands.emplace(pane.SessionId, std::pair{ winrt::hstring{ plan->CommandLine }, winrt::hstring{ plan->WorkingDirectory } });
+                found.insert(pane.SessionId);
+            }
+        }
+        if (!commands.empty())
+        {
+            _applyResumeCommands(commands, found, {});
+        }
+    }
+
     // Periodic path. Fire and forget: the persist pass that follows uses
     // whatever the last completed round cached, which is at most one interval
     // stale and costs the UI thread nothing.

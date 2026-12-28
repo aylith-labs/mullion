@@ -30,6 +30,9 @@
     <ClInclude Include="TextMenuFlyout.h">
       <DependentUpon>TextMenuFlyout.idl</DependentUpon>
     </ClInclude>
+    <ClInclude Include="WorkingIndicator.h">
+      <DependentUpon>WorkingIndicator.idl</DependentUpon>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="init.cpp" />
@@ -48,6 +51,9 @@
     <ClCompile Include="TextMenuFlyout.cpp">
       <DependentUpon>TextMenuFlyout.idl</DependentUpon>
     </ClCompile>
+    <ClCompile Include="WorkingIndicator.cpp">
+      <DependentUpon>WorkingIndicator.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -56,6 +62,7 @@
     <Midl Include="IDirectKeyListener.idl" />
     <Midl Include="ResourceString.idl" />
     <Midl Include="TextMenuFlyout.idl" />
+    <Midl Include="WorkingIndicator.idl" />
   </ItemGroup>
   <ItemGroup>
     <PRIResource Include="Resources\en-US\Resources.resw">

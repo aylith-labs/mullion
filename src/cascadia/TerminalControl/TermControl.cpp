@@ -351,6 +351,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         InitializeComponent();
 
         _core = _interactivity->Core();
+        _followStreamerMode();
 
         // If high contrast mode was changed, update the appearance appropriately.
         _core->SetHighContrastMode(_GetAccessibilitySettings().HighContrast());
@@ -359,6 +360,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 termControl->_core->SetHighContrastMode(a11ySettings.HighContrast());
                 termControl->_core->ApplyAppearance(termControl->_focused);
+                termControl->_setBackgroundGradient(termControl->_focused ? termControl->_core->FocusedAppearance() : termControl->_core->UnfocusedAppearance());
             }
         });
 
@@ -384,6 +386,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.HoveredHyperlinkChanged = _core->HoveredHyperlinkChanged(winrt::auto_revoke, { get_weak(), &TermControl::_hoveredHyperlinkChanged });
         _revokers.OutputIdle = _core->OutputIdle(winrt::auto_revoke, { get_weak(), &TermControl::_coreOutputIdle });
         _revokers.UpdateSelectionMarkers = _core->UpdateSelectionMarkers(winrt::auto_revoke, { get_weak(), &TermControl::_updateSelectionMarkers });
+        _revokers.ViSearchRequested = _core->ViSearchRequested(winrt::auto_revoke, { get_weak(), &TermControl::_viSearchRequested });
         _revokers.coreOpenHyperlink = _core->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityOpenHyperlink = _interactivity->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityScrollPositionChanged = _interactivity->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
@@ -407,6 +410,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.SearchMissingCommand = _core->SearchMissingCommand(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleSearchMissingCommand });
         _revokers.ShowNotification = _core->ShowNotification(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleShowNotification });
         _revokers.CommandFinished = _core->CommandFinished(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleCommandFinished });
+        _revokers.TextMatched = _core->TextMatched(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleTextMatched });
         _revokers.ProgramStatusChanged = _core->ProgramStatusChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleProgramStatusChanged });
         _revokers.WindowSizeChanged = _core->WindowSizeChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWindowSizeChanged });
         _revokers.WriteToClipboard = _core->WriteToClipboard(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWriteToClipboard });
@@ -846,7 +850,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_searchBox && _searchBox->IsOpen())
         {
-            _handleSearchResults(_core->Search(SearchRequest{
+            const SearchRequest request{
                 .Text = text,
                 .GoForward = goForward,
                 .CaseSensitive = caseSensitive,
@@ -854,7 +858,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 .ExecuteSearch = true,
                 .ScrollIntoView = true,
                 .ScrollOffset = _searchScrollOffset,
-            }));
+            };
+            if (_core->InViMode() && _finishViSearch(request))
+            {
+                return;
+            }
+            _handleSearchResults(_core->Search(request));
         }
     }
 
@@ -974,6 +983,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         _SetBackgroundImage(newAppearance);
+        _setBackgroundGradient(newAppearance);
 
         // Update our control settings
         const auto bg = newAppearance.DefaultBackground();
@@ -1305,6 +1315,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto opacity{ _core->Opacity() };
         const auto useAcrylic{ _core->UseAcrylic() };
         auto changed = false;
+        _gradientOpacityChanged();
         // GH#11743, #11619: If we're changing whether or not acrylic is used,
         // then just entirely reinitialize the brush. The primary way that this
         // happens is on Windows 10, where we need to enable acrylic when the
@@ -1389,7 +1400,66 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::RenderEngineSwapChainChanged(IInspectable /*sender*/, IInspectable /*args*/)
     {
         // This event comes in on the UI thread
-        _AttachDxgiSwapChainToXaml(_core->SwapChainHandle());
+        const auto handle = _core->SwapChainHandle();
+        _AttachDxgiSwapChainToXaml(handle);
+
+        std::erase_if(_pictures, [&](const auto& weakPicture) {
+            const auto picture = weakPicture.get();
+            if (picture)
+            {
+                LOG_IF_FAILED(picture.as<ISwapChainPanelNative2>()->SetSwapChainHandle(handle));
+            }
+            return !picture;
+        });
+    }
+
+    // Method Description:
+    // - Makes a second view of this terminal: the text, on its background. It
+    //   shows the surface the renderer draws into anyway, so it is live and
+    //   makes the renderer do nothing extra.
+    // Return Value:
+    // - The view at the terminal's own size, for the caller to scale. Null for a
+    //   terminal that has not been laid out and so has nothing to show.
+    Windows::UI::Xaml::FrameworkElement TermControl::CreatePicture()
+    {
+        const auto handle = _core->SwapChainHandle();
+        const auto size = _core->PanelSize();
+        if (_IsClosing() || !handle || size.Width <= 0 || size.Height <= 0)
+        {
+            return nullptr;
+        }
+
+        Windows::UI::Xaml::Controls::SwapChainPanel surface;
+        surface.Width(size.Width);
+        surface.Height(size.Height);
+        surface.Margin(SwapChainPanel().Margin());
+        surface.HorizontalAlignment(HorizontalAlignment::Left);
+        surface.VerticalAlignment(VerticalAlignment::Top);
+        if (FAILED_LOG(surface.as<ISwapChainPanelNative2>()->SetSwapChainHandle(handle)))
+        {
+            return nullptr;
+        }
+
+        std::erase_if(_pictures, [](const auto& weakPicture) { return !weakPicture.get(); });
+        _pictures.emplace_back(surface);
+
+        // The swap chain itself is transparent wherever there is no text. What
+        // is behind a translucent terminal has no place in a picture of it.
+        const winrt::Windows::UI::Color background = _core->BackgroundColor().with_alpha(255);
+        Controls::Grid picture;
+        picture.Background(Media::SolidColorBrush{ background });
+        if (const auto source = BackgroundImage().Source())
+        {
+            Controls::Image image;
+            image.Source(source);
+            image.Stretch(BackgroundImage().Stretch());
+            image.Opacity(BackgroundImage().Opacity());
+            image.HorizontalAlignment(BackgroundImage().HorizontalAlignment());
+            image.VerticalAlignment(BackgroundImage().VerticalAlignment());
+            picture.Children().Append(image);
+        }
+        picture.Children().Append(surface);
+        return picture;
     }
 
     // Method Description:
@@ -1522,6 +1592,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _initializedTerminal = true;
 
+        if (reason == InitializeReason::Create)
+        {
+            _watchStarting();
+        }
+
         // Likewise, run the event handlers outside of lock (they could
         // be reentrant)
         Initialized.raise(*this, nullptr);
@@ -1590,6 +1665,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             auto charSentArgs = winrt::make<CharSentEventArgs>(ch, scanCode, modifiers);
             CharSent.raise(*this, charSentArgs);
+        }
+
+        // Before the program gets to show it, to know where that will be.
+        if (_showsPressedKeys())
+        {
+            _showCharacter(ch, modifiers);
         }
 
         const auto handled = RawWriteChar(ch, scanCode, modifiers);
@@ -1696,6 +1777,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_IsClosing() || vkey == VK_LWIN || vkey == VK_RWIN)
         {
             return true;
+        }
+
+        if (keyDown && _showsPressedKeys())
+        {
+            _showKey(vkey, scanCode, modifiers);
         }
 
         // Short-circuit isReadOnly check to avoid warning dialog
@@ -1883,6 +1969,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // nor by triggering an action bound to it. GH#20244
         GetTSFHandle().FlushPendingComposition();
 
+        // Many layouts have characters such as [ and { on AltGr.
+        if (modifiers.IsAltGrPressed() && keyDown && _core->TryViModeKey(vkey, scanCode, modifiers))
+        {
+            _ClearKeyboardState(vkey, scanCode);
+            return true;
+        }
+
         // GH#2235: Terminal::Settings hasn't been modified to differentiate
         // between AltGr and Ctrl+Alt yet.
         // -> Don't check for key bindings if this is an AltGr key combination.
@@ -1931,6 +2024,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Mark mode has a specific set of pre-defined key bindings.
         // If we're in mark mode, we should be prioritizing those over
         // the custom defined key bindings.
+        if (_core->TryViModeKey(vkey, scanCode, modifiers))
+        {
+            // A dead key such as ^ would otherwise end up in the next thing that is typed.
+            _ClearKeyboardState(vkey, scanCode);
+            return true;
+        }
         if (_core->TryMarkModeKeybinding(vkey, modifiers))
         {
             return true;
@@ -2577,7 +2676,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // If we have a selection with markers (exposed via selection mode),
         //   update the position of the markers
-        if (_core->HasSelection() && _core->SelectionMode() >= SelectionInteractionMode::Keyboard)
+        // The cursor of vi mode goes with it, or away if the output took the selection.
+        if ((_core->HasSelection() && _core->SelectionMode() >= SelectionInteractionMode::Keyboard) || ViModeBadge().Visibility() == Visibility::Visible)
         {
             _updateSelectionMarkers(nullptr, winrt::make<UpdateSelectionMarkersEventArgs>(false));
         }
@@ -2769,6 +2869,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RestorePointerCursor.raise(*this, nullptr);
 
             _closeImageViewer();
+            _endStarting(false);
+            _stopReading();
+            _gradient.reset();
+            _streamerModeChanged.revoke();
+            _hidePressedKeys();
 
             // The page's browser process outlives nothing it does not have to.
             if (_hyperlinkEmbedHost)
@@ -3074,6 +3179,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::WindowVisibilityChanged(const bool showOrHide)
     {
         _core->WindowVisibilityChanged(showOrHide);
+        _windowVisible = showOrHide;
+        _updateGradientMotion();
     }
 
     // Method Description:
@@ -3636,6 +3743,26 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::MarkProgramStatusSeen()
     {
         _core->MarkProgramStatusSeen();
+    }
+
+    void TermControl::WatchText(const winrt::hstring& text)
+    {
+        _core->WatchText(text);
+    }
+
+    void TermControl::StopWatchingText()
+    {
+        _core->StopWatchingText();
+    }
+
+    bool TermControl::IsWatchingText() const noexcept
+    {
+        return _core->IsWatchingText();
+    }
+
+    void TermControl::GoToMatch(const Control::TextMatchedEventArgs& match)
+    {
+        _core->GoToMatch(match);
     }
 
     void TermControl::BellLightOn()
@@ -6913,7 +7040,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         co_await resume_foreground(Dispatcher());
         if (const auto strong = weakThis.get())
         {
-            if (_core->HasSelection() && !args.ClearMarkers())
+            if (_updateViMode())
+            {
+                SelectionStartMarker().Visibility(Visibility::Collapsed);
+                SelectionEndMarker().Visibility(Visibility::Collapsed);
+            }
+            else if (_core->HasSelection() && !args.ClearMarkers())
             {
                 // retrieve all of the necessary selection marker data
                 // from the TerminalCore layer under one lock to improve performance
@@ -7026,6 +7158,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         };
         scaleMarker(SelectionStartMarker());
         scaleMarker(SelectionEndMarker());
+        _updateViMode();
 
         if (Feature_QuickFix::IsEnabled())
         {
@@ -7327,6 +7460,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         SelectOutputButton().Visibility(shouldShowSelectOutput ? Visibility::Visible : Visibility::Collapsed);
         SelectCommandWithSelectionButton().Visibility(shouldShowSelectCommand ? Visibility::Visible : Visibility::Collapsed);
         SelectOutputWithSelectionButton().Visibility(shouldShowSelectOutput ? Visibility::Visible : Visibility::Collapsed);
+
+        const auto readAloud = _reading ? RS_(L"ReadAloudStopText/Text") : RS_(L"ReadAloudButton");
+        ReadAloudButton().Label(readAloud);
+        ReadAloudButton().Visibility(_reading || _core->HasOutputToReadAloud() ? Visibility::Visible : Visibility::Collapsed);
+        ReadAloudWithSelectionButton().Label(readAloud);
 
         (_core->HasSelection() ? SelectionContextMenu() :
                                  ContextMenu())

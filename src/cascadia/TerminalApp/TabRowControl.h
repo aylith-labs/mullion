@@ -25,6 +25,9 @@ namespace winrt::TerminalApp::implementation
         void AddControlPipeCall(const winrt::TerminalApp::ControlPipeCall& call);
         til::typed_event<> ShowAllControlPipeCallsRequested;
 
+        void OnStreamerModeClick(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& args);
+        til::typed_event<> StopStreamerModeRequested;
+
         til::typed_event<> PromoteRequested;
         // The badge reports the intent; TerminalPage owns the clipboard and the
         // toast, the same split PromoteRequested uses.
@@ -40,6 +43,7 @@ namespace winrt::TerminalApp::implementation
         WINRT_OBSERVABLE_PROPERTY(bool, PromotionAvailable, PropertyChanged.raise, false);
         // What is staged, for the button's tooltip: "a1b2c3d+dirty (main), 4 minutes ago".
         WINRT_OBSERVABLE_PROPERTY(winrt::hstring, PromotionDescription, PropertyChanged.raise, L"");
+        WINRT_OBSERVABLE_PROPERTY(bool, ShowStreamerMode, PropertyChanged.raise, false);
         // The control pipe badge. Shown from this window's first pipe request on;
         // the count is the requests since the flyout was last opened.
         WINRT_OBSERVABLE_PROPERTY(bool, ShowPipeActivity, PropertyChanged.raise, false);

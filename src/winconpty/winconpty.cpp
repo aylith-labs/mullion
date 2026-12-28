@@ -98,6 +98,16 @@ static wchar_t* _ConsoleHostPath()
     return consoleHostPath.get();
 }
 
+// Function Description:
+// - The conhost.exe that ships with Windows gives up on its signal pipe, and with it on
+//   the whole session, when it receives a signal it doesn't know. This returns whether
+//   we fell back to it, in which case our own additions must not be used.
+static bool _ConsoleHostIsInbox()
+{
+    static const auto isInbox = wcscmp(_ConsoleHostPath(), _InboxConsoleHostPath().get()) == 0;
+    return isInbox;
+}
+
 static void _EnsureDriverIsLoaded() noexcept
 {
 #ifndef __INSIDE_WINDOWS
@@ -384,6 +394,36 @@ HRESULT _ReparentPseudoConsole(_In_ const PseudoConsole* const pPty, _In_ const 
 }
 
 // Function Description:
+// - Tells the pseudoconsole how large a character cell is in the hosting terminal.
+// Arguments:
+// - pPty: A pointer to a PseudoConsole struct.
+// - size: The size of a cell, in pixels.
+// Return Value:
+// - S_OK if the call succeeded, S_FALSE if the console host doesn't support it, else
+//      an appropriate HRESULT for failing to write the message to the pty.
+HRESULT _SetPseudoConsoleCellSize(_In_ const PseudoConsole* const pPty, _In_ const COORD size) noexcept
+try
+{
+    if (pPty == nullptr || size.X <= 0 || size.Y <= 0)
+    {
+        return E_INVALIDARG;
+    }
+    if (_ConsoleHostIsInbox())
+    {
+        return S_FALSE;
+    }
+
+    unsigned short signalPacket[3];
+    signalPacket[0] = PTY_SIGNAL_SET_CELL_SIZE;
+    signalPacket[1] = size.X;
+    signalPacket[2] = size.Y;
+
+    const auto fSuccess = WriteFile(pPty->hSignal, signalPacket, sizeof(signalPacket), nullptr, nullptr);
+    return fSuccess ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+}
+CATCH_RETURN()
+
+// Function Description:
 // - This closes each of the members of a PseudoConsole. It does not free the
 //      data associated with the PseudoConsole. This is helpful for testing,
 //      where we might stack allocate a PseudoConsole (instead of getting a
@@ -553,6 +593,14 @@ extern "C" HRESULT WINAPI ConptyShowHidePseudoConsole(_In_ HPCON hPC, BOOL show)
 extern "C" HRESULT WINAPI ConptyReparentPseudoConsole(_In_ HPCON hPC, HWND newParent)
 {
     return _ReparentPseudoConsole((PseudoConsole*)hPC, newParent);
+}
+
+// Function Description:
+// - Tells the pseudoconsole how large a character cell is in the hosting terminal, in
+//   pixels. Applications ask for it to size their images.
+extern "C" HRESULT WINAPI ConptySetPseudoConsoleCellSize(_In_ HPCON hPC, COORD size)
+{
+    return _SetPseudoConsoleCellSize((PseudoConsole*)hPC, size);
 }
 
 // The \Reference handle ensures that conhost keeps running by keeping the ConDrv server pipe open.

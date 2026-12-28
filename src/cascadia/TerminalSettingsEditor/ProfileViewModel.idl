@@ -67,6 +67,14 @@ namespace Microsoft.Terminal.Settings.Editor
 
         IInspectable CurrentNotifyOnCommandFinish;
         Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> NotifyOnCommandFinishList { get; };
+        // One regular expression per line
+        String WatchForText;
+        // Empty when all of them are valid
+        String WatchForError { get; };
+        Boolean IsWatchForActionSet(UInt32 flag);
+        void SetWatchForActionTab(Windows.Foundation.IReference<Boolean> on);
+        void SetWatchForActionTaskbar(Windows.Foundation.IReference<Boolean> on);
+        void SetWatchForActionNotification(Windows.Foundation.IReference<Boolean> on);
         Boolean NotifiesOnCommandFinish { get; };
         Boolean IsCommandFinishActionSet(UInt32 flag);
         void SetCommandFinishActionTab(Windows.Foundation.IReference<Boolean> on);
@@ -147,6 +155,7 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, ReloadEnvironmentVariables);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, RightClickContextMenu);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, ShowMarks);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, ShellIntegration);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, AutoMarkPrompts);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, RepositionCursorWithMouse);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, ForceVTInput);
@@ -163,5 +172,7 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishNotification, NotifyOnCommandFinish);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Int32, NotifyOnCommandFinishAfter);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishAction, NotifyOnCommandFinishAction);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Windows.Foundation.Collections.IVector<String>, WatchFor);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishAction, WatchForAction);
     }
 }

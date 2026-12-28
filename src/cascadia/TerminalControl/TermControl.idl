@@ -106,6 +106,14 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<Object, ShowNotificationEventArgs> ShowNotification;
         event Windows.Foundation.TypedEventHandler<Object, CommandFinishedEventArgs> CommandFinished;
 
+        // Raises TextMatched when this text is printed. The WatchFor setting does so too.
+        void WatchText(String text);
+        void StopWatchingText();
+        // Whether WatchText was called, whatever the setting says.
+        Boolean IsWatchingText { get; };
+        void GoToMatch(TextMatchedEventArgs match);
+        event Windows.Foundation.TypedEventHandler<Object, TextMatchedEventArgs> TextMatched;
+
         // Null when the program in this terminal has not said what it is doing.
         ProgramStatusInfo GetProgramStatus();
         // The user is looking, so what finished needs no more pointing out.
@@ -132,6 +140,8 @@ namespace Microsoft.Terminal.Control
         void SelectAll();
         Boolean ToggleBlockSelection();
         void ToggleMarkMode();
+        // Starts, or stops if it has started. False if there is nothing to read.
+        Boolean ReadAloud();
         Boolean SwitchSelectionEndpoint();
         Boolean ExpandSelectionToWord();
         void LabelLinks(LinkLabelAction action, String letters);
@@ -147,6 +157,10 @@ namespace Microsoft.Terminal.Control
         Single SnapDimensionToGrid(Boolean widthOrHeight, Single dimension);
 
         void WindowVisibilityChanged(Boolean showOrHide);
+
+        // A second, live view of this terminal, for a preview elsewhere in the
+        // window. Null until the terminal has been laid out once.
+        Windows.UI.Xaml.FrameworkElement CreatePicture();
 
         void ScrollViewport(Int32 viewTop);
 

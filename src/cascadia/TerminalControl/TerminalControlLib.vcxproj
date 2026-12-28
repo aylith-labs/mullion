@@ -48,6 +48,9 @@
       <DependentUpon>IControlSettings.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="HyperlinkFileTypeGroups.h" />
+    <ClInclude Include="StreamerMode.h">
+      <DependentUpon>StreamerMode.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="HyperlinkPreview.h">
       <DependentUpon>HyperlinkPreview.idl</DependentUpon>
     </ClInclude>
@@ -75,6 +78,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ControlCore.cpp" />
+    <ClCompile Include="ControlCore.ViMode.cpp" />
     <ClCompile Include="ControlInteractivity.cpp" />
     <ClCompile Include="ScrollBarVisualStateManager.cpp">
       <DependentUpon>ScrollBarVisualStateManager.idl</DependentUpon>
@@ -83,6 +87,9 @@
       <DependentUpon>EventArgs.idl</DependentUpon>
     </ClCompile>
     <ClCompile Include="FilePreviewView.cpp" />
+    <ClCompile Include="StreamerMode.cpp">
+      <DependentUpon>StreamerMode.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="HyperlinkPreview.cpp">
       <DependentUpon>HyperlinkPreview.idl</DependentUpon>
     </ClCompile>
@@ -108,6 +115,16 @@
     </ClCompile>
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="TermControl.Images.cpp" />
+    <ClCompile Include="TermControl.ViMode.cpp" />
+    <ClCompile Include="TermControl.Starting.cpp" />
+    <ClCompile Include="TermControl.ReadAloud.cpp" />
+    <ClCompile Include="TermControl.Streamer.cpp" />
+    <ClCompile Include="TermControl.Gradient.cpp" />
+    <ClCompile Include="ControlCore.Shaders.cpp" />
+    <!-- Apart from everything else, because of the headers of the libraries it uses. -->
+    <ClCompile Include="GlslShader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />
@@ -122,6 +139,7 @@
     <Midl Include="KeyChord.idl" />
     <Midl Include="EventArgs.idl" />
     <Midl Include="HyperlinkPreview.idl" />
+    <Midl Include="StreamerMode.idl" />
     <Midl Include="WebEmbedHost.idl" />
     <Midl Include="IKeyBindings.idl" />
     <Midl Include="IControlSettings.idl" />

@@ -116,6 +116,45 @@
                               Style="{StaticResource ComboBoxSettingStyle}" />
                 </local:SettingsCard>
 
+                <!--  Dim the panes that aren't active  -->
+                <local:SettingsExpander x:Name="InactivePaneDim"
+                                        x:Uid="Globals_InactivePaneDim"
+                                        IsForkFeature="True">
+                    <local:SettingsExpander.Content>
+                        <Grid MinWidth="200">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="InactivePaneDimSlider"
+                                    x:Uid="Globals_InactivePaneDimSlider"
+                                    Grid.Column="0"
+                                    Maximum="80"
+                                    Minimum="0"
+                                    Value="{x:Bind ViewModel.InactivePaneDim, Mode=TwoWay}" />
+                            <TextBlock Grid.Column="1"
+                                       Style="{StaticResource SliderValueLabelStyle}"
+                                       Text="{Binding ElementName=InactivePaneDimSlider, Path=Value, Mode=OneWay}" />
+                        </Grid>
+                    </local:SettingsExpander.Content>
+                    <local:SettingsExpander.Items>
+                        <local:SettingsCard x:Name="InactivePaneDimColor"
+                                            x:Uid="Globals_InactivePaneDimColor"
+                                            IsForkFeature="True">
+                            <local:NullableColorPicker x:Uid="Globals_InactivePaneDimColor_NullableColorPicker"
+                                                       CurrentColor="{x:Bind ViewModel.CurrentInactivePaneDimColor, Mode=TwoWay}" />
+                        </local:SettingsCard>
+                    </local:SettingsExpander.Items>
+                </local:SettingsExpander>
+
+                <!--  Show that a new pane is starting  -->
+                <local:SettingsCard x:Name="ShowPaneStarting"
+                                    x:Uid="Globals_ShowPaneStarting"
+                                    IsForkFeature="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.ShowPaneStarting, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+
                 <!--
                     Motion. This replaces the older animations toggle, which
                     could only force animations off: it had no way to say
@@ -240,6 +279,53 @@
                             <ToggleSwitch IsOn="{x:Bind ViewModel.ShowTabIndex, Mode=TwoWay}"
                                           Style="{StaticResource ToggleSwitchInExpanderStyle}" />
                         </local:SettingsCard>
+
+                        <!--  Pinned tabs show only their icon  -->
+                        <local:SettingsCard x:Name="PinnedTabsShowIconOnly"
+                                            x:Uid="Globals_PinnedTabsShowIconOnly"
+                                            IsForkFeature="True">
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PinnedTabsShowIconOnly, Mode=TwoWay}"
+                                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                        </local:SettingsCard>
+                    </local:SettingsExpander.Items>
+                </local:SettingsExpander>
+
+                <!--  The live picture on a hovered tab. The switch is in the header.  -->
+                <local:SettingsExpander x:Name="TabPicture"
+                                        x:Uid="Globals_TabPicture"
+                                        IsForkFeature="True">
+                    <local:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE890;" />
+                    </local:SettingsExpander.HeaderIcon>
+                    <local:SettingsExpander.Content>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.TabPicture, Mode=TwoWay}"
+                                      Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    </local:SettingsExpander.Content>
+                    <local:SettingsExpander.Items>
+                        <local:SettingsCard x:Name="TabPictureDelay"
+                                            x:Uid="Globals_TabPictureDelay"
+                                            IsEnabled="{x:Bind ViewModel.TabPicture, Mode=OneWay}"
+                                            IsForkFeature="True">
+                            <muxc:NumberBox x:Uid="Globals_TabPictureDelayBox"
+                                            LargeChange="100"
+                                            Maximum="5000"
+                                            Minimum="0"
+                                            SmallChange="50"
+                                            Style="{StaticResource NumberBoxSettingStyle}"
+                                            Value="{x:Bind ViewModel.TabPictureDelay, Mode=TwoWay}" />
+                        </local:SettingsCard>
+                        <local:SettingsCard x:Name="TabPictureWidth"
+                                            x:Uid="Globals_TabPictureWidth"
+                                            IsEnabled="{x:Bind ViewModel.TabPicture, Mode=OneWay}"
+                                            IsForkFeature="True">
+                            <muxc:NumberBox x:Uid="Globals_TabPictureWidthBox"
+                                            LargeChange="100"
+                                            Maximum="1600"
+                                            Minimum="200"
+                                            SmallChange="20"
+                                            Style="{StaticResource NumberBoxSettingStyle}"
+                                            Value="{x:Bind ViewModel.TabPictureWidth, Mode=TwoWay}" />
+                        </local:SettingsCard>
                     </local:SettingsExpander.Items>
                 </local:SettingsExpander>
 
@@ -250,6 +336,17 @@
                               ItemTemplate="{StaticResource EnumComboBoxTemplate}"
                               ItemsSource="{x:Bind ViewModel.NewTabPositionList, Mode=OneWay}"
                               SelectedItem="{x:Bind ViewModel.CurrentNewTabPosition, Mode=TwoWay}"
+                              Style="{StaticResource ComboBoxSettingStyle}" />
+                </local:SettingsCard>
+
+                <!--  Group of a new tab  -->
+                <local:SettingsCard x:Name="NewTabGroup"
+                                    x:Uid="Globals_NewTabGroup"
+                                    IsForkFeature="True">
+                    <ComboBox AutomationProperties.AccessibilityView="Content"
+                              ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                              ItemsSource="{x:Bind ViewModel.NewTabGroupList, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.CurrentNewTabGroup, Mode=TwoWay}"
                               Style="{StaticResource ComboBoxSettingStyle}" />
                 </local:SettingsCard>
 

@@ -141,6 +141,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::ScrollUp, USES_RESOURCE(L"ScrollUpCommandKey") },
                 { ShortcutAction::ScrollUpPage, USES_RESOURCE(L"ScrollUpPageCommandKey") },
                 { ShortcutAction::SearchForText, USES_RESOURCE(L"SearchForText") },
+                { ShortcutAction::WatchText, USES_RESOURCE(L"WatchSelectedTextCommandKey") },
+                { ShortcutAction::StopWatchingText, USES_RESOURCE(L"StopWatchingTextCommandKey") },
+                { ShortcutAction::PopOutPane, USES_RESOURCE(L"PopOutPaneCommandKey") },
+                { ShortcutAction::ReadAloud, USES_RESOURCE(L"ReadAloudCommandKey") },
+                { ShortcutAction::ToggleStreamerMode, USES_RESOURCE(L"ToggleStreamerModeCommandKey") },
                 { ShortcutAction::SelectAll, USES_RESOURCE(L"SelectAllCommandKey") },
                 { ShortcutAction::SelectCommand, USES_RESOURCE(L"SelectCommand") },
                 { ShortcutAction::SelectOutput, USES_RESOURCE(L"SelectOutput") },
@@ -171,6 +176,13 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::Workspaces, USES_RESOURCE(L"WorkspacesCommandKey") },
                 { ShortcutAction::FocusBellTab, USES_RESOURCE(L"FocusBellTabCommandKey") },
                 { ShortcutAction::EqualizePanes, USES_RESOURCE(L"EqualizePanesCommandKey") },
+                { ShortcutAction::ToggleTabPinned, USES_RESOURCE(L"ToggleTabPinnedCommandKey") },
+                { ShortcutAction::GroupTab, USES_RESOURCE(L"GroupTabNewCommandKey") },
+                { ShortcutAction::UngroupTab, USES_RESOURCE(L"UngroupTabCommandKey") },
+                { ShortcutAction::ToggleTabGroup, USES_RESOURCE(L"ToggleTabGroupCommandKey") },
+                { ShortcutAction::FocusTabGroup, USES_RESOURCE(L"FocusNextTabGroupCommandKey") },
+                { ShortcutAction::MoveTabGroup, USES_RESOURCE(L"MoveTabGroup") },
+                { ShortcutAction::CloseTabGroup, USES_RESOURCE(L"CloseTabGroupCommandKey") },
             };
         }();
 
@@ -214,6 +226,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::make<ExecuteCommandlineArgs>();
         case Model::ShortcutAction::FindMatch:
             return winrt::make<FindMatchArgs>();
+        case Model::ShortcutAction::WatchText:
+            return winrt::make<WatchTextArgs>();
         case Model::ShortcutAction::SearchForText:
             return winrt::make<SearchForTextArgs>();
         case Model::ShortcutAction::GlobalSummon:
@@ -226,6 +240,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::make<SwapPaneArgs>();
         case Model::ShortcutAction::MoveTab:
             return winrt::make<MoveTabArgs>();
+        case Model::ShortcutAction::GroupTab:
+            return winrt::make<GroupTabArgs>();
+        case Model::ShortcutAction::FocusTabGroup:
+            return winrt::make<FocusTabGroupArgs>();
+        case Model::ShortcutAction::MoveTabGroup:
+            return winrt::make<MoveTabGroupArgs>();
         case Model::ShortcutAction::NewTab:
             return winrt::make<NewTabArgs>(Model::NewTerminalArgs{});
         case Model::ShortcutAction::NewWindow:
@@ -631,6 +651,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         std::unordered_map<KeyChord, Model::Command, KeyChordHash, KeyChordEquality> globalHotkeys;
         std::unordered_map<KeyChord, Model::Command, KeyChordHash, KeyChordEquality> resolvedKeyToActionMap;
         std::vector<Model::Command> allCommandsVector;
+        _KeySequenceStartsCache.clear();
 
         _PopulateCumulativeKeyMaps(_CumulativeKeyToActionMapCache, _CumulativeActionToKeyMapCache);
         _PopulateCumulativeActionMap(_CumulativeIDToActionMapCache);
@@ -641,8 +662,19 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             {
                 resolvedKeyToActionMap.emplace(keys, idCmdPair->second);
 
+                for (auto start = keys.Previous(); start; start = start.Previous())
+                {
+                    _KeySequenceStartsCache.emplace(start);
+                }
+
                 // Only populate GlobalHotkeys with actions whose
-                // ShortcutAction is GlobalSummon or QuakeMode
+                // ShortcutAction is GlobalSummon or QuakeMode.
+                // Windows knows no hotkeys made of several keys. Those only work
+                // while the Terminal has the focus.
+                if (keys.Previous())
+                {
+                    continue;
+                }
                 if (idCmdPair->second.ActionAndArgs().Action() == ShortcutAction::GlobalSummon || idCmdPair->second.ActionAndArgs().Action() == ShortcutAction::QuakeMode)
                 {
                     globalHotkeys.emplace(keys, idCmdPair->second);
@@ -849,6 +881,46 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     Model::Command ActionMap::GetActionByKeyChord(const Control::KeyChord& keys) const
     {
         return _GetActionByKeyChordInternal(keys).value_or(nullptr);
+    }
+
+    bool ActionMap::IsKeySequenceStart(const Control::KeyChord& keys)
+    {
+        if (!_ResolvedKeyToActionMapCache)
+        {
+            _RefreshKeyBindingCaches();
+        }
+        return _KeySequenceStartsCache.contains(keys);
+    }
+
+    IVector<Control::KeyChord> ActionMap::KeySequenceConflicts(const Control::KeyChord& keys)
+    {
+        std::vector<Control::KeyChord> conflicts;
+        if (keys)
+        {
+            for (auto start = keys.Previous(); start; start = start.Previous())
+            {
+                if (GetActionByKeyChord(start))
+                {
+                    conflicts.emplace_back(start);
+                }
+            }
+            for (const auto& [bound, cmd] : KeyBindings())
+            {
+                for (auto start = bound.Previous(); start; start = start.Previous())
+                {
+                    if (start.Equals(keys))
+                    {
+                        // The cache may still have a binding that was just deleted.
+                        if (GetActionByKeyChord(bound))
+                        {
+                            conflicts.emplace_back(bound);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return single_threaded_vector(std::move(conflicts));
     }
 
     Model::Command ActionMap::GetActionByID(const winrt::hstring& cmdID) const

@@ -115,6 +115,12 @@ namespace winrt::TerminalApp::implementation
         PromoteRequested.raise(*this, nullptr);
     }
 
+    void TabRowControl::OnStreamerModeClick(const winrt::Windows::Foundation::IInspectable& /*sender*/,
+                                            const winrt::Windows::UI::Xaml::RoutedEventArgs& /*args*/)
+    {
+        StopStreamerModeRequested.raise(*this, nullptr);
+    }
+
     // The badge already says which build this is; clicking it puts that answer
     // somewhere you can paste it. Only asks, for the same reason the promote
     // button only asks: the clipboard and the confirmation are TerminalPage's.

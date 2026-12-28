@@ -153,12 +153,33 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.Collections.IMap<String, Single> FontAxes { get; };
         Boolean EnableBuiltinGlyphs { get; };
         Boolean EnableColorGlyphs { get; };
+        // The fonts of bold and italic text. An empty face is the font above, and
+        // a weight of 0 is the usual one.
+        String BoldFontFace { get; };
+        Int32 BoldFontWeight { get; };
+        String ItalicFontFace { get; };
+        Int32 ItalicFontWeight { get; };
+        String BoldItalicFontFace { get; };
+        Int32 BoldItalicFontWeight { get; };
+        // Fonts for some characters only. FontRanges.h says what a line looks like.
+        Windows.Foundation.Collections.IVector<String> FontRanges { get; };
         String CellWidth { get; };
         String CellHeight { get; };
 
         Boolean CopyOnSelect { get; };
         Microsoft.Terminal.Control.CopyFormat CopyFormatting { get; };
         Boolean FocusFollowMouse { get; };
+        Boolean ShowPaneStarting { get; };
+        // The name of a voice, or nothing for the one Windows prefers.
+        String ReadAloudVoice { get; };
+        Double ReadAloudSpeed { get; };
+        Windows.Foundation.Collections.IVector<String> StreamerModeHide { get; };
+        Boolean ShowPressedKeys { get; };
+        // Whether mark mode has vi keys, and what the user changed about them.
+        Boolean ViMode { get; };
+        Windows.Foundation.Collections.IVector<String> ViModeKeys { get; };
+        // Regular expressions for text to raise TextMatched for.
+        Windows.Foundation.Collections.IVector<String> WatchFor { get; };
         Boolean ScrollToZoom { get; };
         // What the mouse does with an image the terminal shows.
         Boolean ImageClickToEnlarge { get; };

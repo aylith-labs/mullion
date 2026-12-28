@@ -51,6 +51,8 @@ namespace TerminalApp
         CommandlineArgs Command { get; };
         String Content { get; };
         Windows.Foundation.IReference<Windows.Foundation.Rect> InitialBounds { get; };
+        // A small window for one pane, on top of all others.
+        Boolean PoppedOut;
         Microsoft.Terminal.Settings.Model.WindowLayout PersistedLayout;
         Windows.Foundation.Collections.IVector<Microsoft.Terminal.Settings.Model.ActionAndArgs> StartupActions;
     };

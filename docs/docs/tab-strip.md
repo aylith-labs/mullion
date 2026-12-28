@@ -19,6 +19,8 @@ characters of title before it is cut off; a tab in a sidebar gets a whole line, 
 titles — branch names, working directories, agent sessions — stay readable. With many tabs
 open the sidebar also scrolls sensibly, whereas a horizontal strip compresses.
 
+A tab in which a coding agent runs shows the icon of that agent. See [Agents](agents.md).
+
 > [!NOTE]
 > Only **Top** can draw the tabs into the title bar. Choose Bottom, Left or Right and the
 > window gets a normal title bar above the content, because there is no longer a tab strip
@@ -43,7 +45,7 @@ Compact pairs well with Top; Title length pairs well with a sidebar.
 
 ## Profile icon on tabs
 
-Whether the profile's icon appears on its tab: **Show in colour**, **Show in one colour**, or
+Whether the profile's icon appears on its tab: **Show in color**, **Show in one color**, or
 **Hide**. Monochrome is the quiet option — you keep the at-a-glance distinction between
 PowerShell and a WSL distribution without a row of coloured logos.
 
@@ -58,9 +60,81 @@ Middle-clicking a tab closes it whichever one you choose, so *Never* removes the
 keep hitting by accident without removing your ability to close a tab. This also overrides
 the active theme.
 
+## Pinned tabs
+
+Right-click a tab and pick **Pin tab** to keep it at the front of the row. A pinned tab
+
+- is as small as its icon, so many of them fit. Turn off
+  `pinnedTabsShowIconOnly` to keep the titles. In a strip on the left or right they always do.
+- has no close button, and stays when you close other tabs, close the tabs after it, or
+  middle-click it. *Close tab* in its menu and the close shortcut still work.
+- stays pinned when the window is restored, and when you move it to another window.
+
+You can drag a pinned tab among the other pinned ones, and the rest among themselves. The
+action is `toggleTabPinned`, so you can give it a shortcut.
+
+## Tab groups
+
+Put tabs that belong together in a group with a name and a color. Right-click a tab and open
+**Tab group**: *New group...* asks for a name, and the groups you already have are listed below.
+
+The first tab of a group carries its name, the others a bar in its color.
+
+- **Click the name** to collapse the group to just that, and again to expand it. The tab you are
+  in stays visible. When a hidden tab rings the bell or its program is waiting for you, the name
+  shows a question mark.
+- **Name and color...** in the menu opens a panel where you can also move, ungroup or close the
+  whole group, or open a new tab in it.
+- **Drag a tab** between two tabs of a group to add it, or away from the group to take it out.
+
+A new tab can join a group by itself, with `newTabGroup`:
+
+| Value | A new tab joins |
+|---|---|
+| `none` | No group. This is the default. |
+| `currentTab` | The group of the tab you were in. |
+| `folder` | A group for its folder. It is made when a second tab starts in that folder, and named after it. Your home folder doesn't count. |
+
+Groups come back when the window is restored. A pinned tab is never in a group.
+
+For [shortcuts](keyboard-shortcuts.md) there are `groupTab`, `ungroupTab`, `toggleTabGroup`,
+`focusTabGroup`, `moveTabGroup` and `closeTabGroup`. This one jumps to a group by name:
+
+```jsonc
+{ "keys": "ctrl+k s", "command": { "action": "focusTabGroup", "name": "Servers" } }
+```
+
+## Be told when text appears
+
+Select text in a pane, right-click it and pick **Tell me when this appears again**. The tab shows
+an eye, and when the text is printed again while you are elsewhere, it counts how often. You also
+get a notification; click it to go to the text. *Stop watching for text* in the same menu ends it.
+
+To watch for the same things every time, list them under **Watch for text** on a profile's
+Advanced page, or in `settings.json`. Each entry is a
+[regular expression](regular-expressions.md), and upper and lower case are the same:
+
+```jsonc
+"watchFor": ["build (succeeded|failed)", "error TS\\d+"]
+```
+
+`watchForAction` says how you are told: `tab`, `taskbar`, `notification`, or several of them.
+The actions are `watchText`, with the `text` or for the selection, and `stopWatchingText`.
+
+Text that a program paints again in the same place counts once.
+
+## Live picture on hover
+
+Rest the pointer on a tab and a picture of its panes appears, still running: a build scrolls,
+a progress bar moves. Click the picture to switch to the tab. The selected tab shows none,
+because you are looking at it.
+
+It works with the strip on any side. You can turn it off, and set how long it waits
+(`tabPictureDelay`, 400 ms) and how wide it is (`tabPictureWidth`, 500 pixels).
+
 ## Session card on hover
 
-A tab that runs an agent session can show a card about it when you hover the tab. It is part
+A tab that runs an agent session also shows a card about it when you hover the tab. It is part
 of the Stith integration: see [The session card on tabs](integrations.md#the-session-card-on-tabs).
 
 ## A note on themes

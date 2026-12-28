@@ -37,6 +37,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, SnapToGridOnResize);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, FocusFollowMouse);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, PaneResizeStep);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, KeySequenceTimeout);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ScrollToZoom);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ImageClickToEnlarge);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ImageContextMenu);
@@ -44,14 +45,34 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ScrollToChangeOpacity);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, SearchWebDefaultQueryUrl);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, WordDelimiters);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ViMode);
+        winrt::hstring ViModeKeysText() const;
+        void ViModeKeysText(const winrt::hstring& text);
+        winrt::hstring ViModeKeysError() const;
+        bool StreamerMode() const;
+        void StreamerMode(bool on);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, StreamerModeShowKeys);
+        winrt::hstring StreamerModeHideText() const;
+        void StreamerModeHideText(const winrt::hstring& text);
+        winrt::hstring StreamerModeHideError() const;
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> ReadAloudVoiceList();
+        int32_t CurrentReadAloudVoice();
+        void CurrentReadAloudVoice(int32_t index);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ReadAloudSpeed);
+        safe_void_coroutine ListenToVoice(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, WarnAboutLargePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, WarnAboutMultiLinePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, EnableColorSelection);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, MullionLinks);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, ConfirmOnCloseTabThreshold);
 
     private:
         Model::GlobalAppSettings _GlobalSettings;
         Model::WindowSettings _WindowSettings;
+        // The names that the entries of the list stand for.
+        std::vector<winrt::hstring> _voices;
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> _voiceList{ nullptr };
+        Windows::Media::Playback::MediaPlayer _voicePlayer{ nullptr };
     };
 };
 
