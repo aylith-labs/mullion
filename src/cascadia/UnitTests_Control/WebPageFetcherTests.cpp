@@ -28,6 +28,7 @@ namespace ControlUnitTests
         TEST_METHOD(ReadsAPageAndSendsNothingElse);
         TEST_METHOD(ConnectsToTheAddressThatWasChecked);
         TEST_METHOD(NeverSignsIn);
+        TEST_METHOD(CertificatesCauseNoRequests);
         TEST_METHOD(FollowsFewRedirects);
         TEST_METHOD(RedirectsObeyTheSameRules);
         TEST_METHOD(StopsReadingAfterTheHead);
@@ -191,6 +192,19 @@ namespace ControlUnitTests
             VERIFY_ARE_EQUAL(401, static_cast<int>(reply.status));
             VERIFY_ARE_EQUAL(size_t{ 1 }, server.Seen().size());
         }
+    }
+
+    // A certificate names an address where Windows may look for its issuer, and that can
+    // be any machine. A request that cannot be told to leave it alone is not sent, so what
+    // is tested is that this Windows can be told.
+    void WebPageFetcherTests::CertificatesCauseNoRequests()
+    {
+        const details::Handle session{ WinHttpOpen(L"test", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC) };
+        const details::Handle connection{ WinHttpConnect(session.value, L"pages.example.invalid", 443, 0) };
+        const details::Handle request{ WinHttpOpenRequest(connection.value, L"GET", L"/", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) };
+        VERIFY_IS_NOT_NULL(request.value);
+        VERIFY_IS_TRUE(details::Restrict(request.value, true, L"127.0.0.1"));
+        VERIFY_IS_FALSE(details::Restrict(nullptr, true, L"127.0.0.1"));
     }
 
     void WebPageFetcherTests::FollowsFewRedirects()

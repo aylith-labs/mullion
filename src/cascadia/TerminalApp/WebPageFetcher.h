@@ -12,6 +12,11 @@
 // What is never sent: cookies, a name and password, a Windows sign-in, a client
 // certificate, a referrer, the part after "#". Proxies are not used, because a proxy
 // would look the name up again. On a network that needs one, nothing is shown.
+//
+// Windows would send requests of its own while it checks a certificate: the
+// certificate says where its issuer is found, so a site could name any machine on the
+// user's network, and Windows signs in there. It is told not to. A site that leaves
+// out an intermediate certificate shows nothing.
 
 #pragma once
 
@@ -258,6 +263,22 @@ namespace Microsoft::Terminal::WebLinks
             std::wstring location;
         };
 
+        // Every one of these must hold, or nothing is sent. The first needs
+        // Windows 10 21H1; before that there are no details of web pages.
+        inline bool Restrict(const HINTERNET request, const bool secure, std::wstring endpoint)
+        {
+            DWORD off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_AUTHENTICATION | WINHTTP_DISABLE_KEEP_ALIVE;
+            DWORD signIn = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
+            DWORD headerBytes = 64 * 1024;
+            DWORD chain = WINHTTP_SERVER_CERT_CHAIN_DISABLE_AIA | WINHTTP_SERVER_CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL;
+            return WinHttpSetOption(request, WINHTTP_OPTION_RESOLUTION_HOSTNAME, endpoint.data(), static_cast<DWORD>(endpoint.size())) &&
+                   WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off)) &&
+                   WinHttpSetOption(request, WINHTTP_OPTION_AUTOLOGON_POLICY, &signIn, sizeof(signIn)) &&
+                   WinHttpSetOption(request, WINHTTP_OPTION_MAX_RESPONSE_HEADER_SIZE, &headerBytes, sizeof(headerBytes)) &&
+                   (!secure || (WinHttpSetOption(request, WINHTTP_OPTION_CLIENT_CERT_CONTEXT, WINHTTP_NO_CLIENT_CERT_CONTEXT, 0) &&
+                                WinHttpSetOption(request, WINHTTP_OPTION_SERVER_CERT_CHAIN_BUILD_FLAGS, &chain, sizeof(chain))));
+        }
+
         // Sends one request for `address` to `endpoint`, and to nothing else.
         inline Hop Ask(const Address& address, const std::wstring& endpoint, const Want want, const size_t limit, const Limits& limits, const Clock::time_point deadline)
         {
@@ -293,17 +314,7 @@ namespace Microsoft::Terminal::WebLinks
                 return hop;
             }
 
-            // Every one of these must hold, or nothing is sent. The first needs
-            // Windows 10 21H1; before that there are no details of web pages.
-            auto pinned = endpoint;
-            DWORD off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_AUTHENTICATION | WINHTTP_DISABLE_KEEP_ALIVE;
-            DWORD signIn = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
-            DWORD headerBytes = 64 * 1024;
-            if (!WinHttpSetOption(request.value, WINHTTP_OPTION_RESOLUTION_HOSTNAME, pinned.data(), static_cast<DWORD>(pinned.size())) ||
-                !WinHttpSetOption(request.value, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off)) ||
-                !WinHttpSetOption(request.value, WINHTTP_OPTION_AUTOLOGON_POLICY, &signIn, sizeof(signIn)) ||
-                !WinHttpSetOption(request.value, WINHTTP_OPTION_MAX_RESPONSE_HEADER_SIZE, &headerBytes, sizeof(headerBytes)) ||
-                (address.secure && !WinHttpSetOption(request.value, WINHTTP_OPTION_CLIENT_CERT_CONTEXT, WINHTTP_NO_CLIENT_CERT_CONTEXT, 0)))
+            if (!Restrict(request.value, address.secure, endpoint))
             {
                 return hop;
             }
