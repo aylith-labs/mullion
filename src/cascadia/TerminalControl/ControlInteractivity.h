@@ -30,6 +30,14 @@ namespace ControlUnitTests
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
+    // What the user did to an image in the terminal.
+    enum class ImageGesture
+    {
+        Enlarge,
+        Menu,
+        Drag,
+    };
+
     struct ControlInteractivity : winrt::implements<ControlInteractivity, winrt::Windows::Foundation::IInspectable, IContentHandle>
     {
     public:
@@ -95,6 +103,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<IInspectable, Control::PasteFromClipboardEventArgs> PasteFromClipboard;
         til::typed_event<IInspectable, Control::ScrollPositionChangedArgs> ScrollPositionChanged;
         til::typed_event<IInspectable, Control::ContextMenuRequestedEventArgs> ContextMenuRequested;
+        // The position is in pixels, like the one the pointer event came with.
+        til::event<winrt::delegate<ImageGesture, std::shared_ptr<const GraphicsImage>, Core::Point>> ImageGestureMade;
 
         til::typed_event<IInspectable, IInspectable> Closed;
 
@@ -140,6 +150,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // never sees the press; the matching release must not reach it either.
         bool _hyperlinkChordConsumedPress{ false };
         std::optional<Core::Point> _lastMouseClickPosNoSelection;
+        // The image the left button went down on. Releasing it there enlarges
+        // the image, moving away first drags it out.
+        struct ImagePress
+        {
+            std::shared_ptr<const GraphicsImage> image;
+            Core::Point position{};
+        };
+        std::optional<ImagePress> _imagePress;
         // This field tracks whether the selection has changed meaningfully
         // since it was last copied. It's generally used to prevent copyOnSelect
         // from firing when the pointer _just happens_ to be released over the
@@ -165,6 +183,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         ControlCore::TimerHandle _autoScrollTimer;
         std::optional<std::chrono::high_resolution_clock::time_point> _lastAutoScrollUpdateTime;
         bool _pointerPressedInBounds{ false };
+
+        std::shared_ptr<const GraphicsImage> _imageToPress(const til::point terminalPosition, const ::Microsoft::Terminal::Core::ControlKeyStates modifiers) const;
+        bool _movedFromPress(const Core::Point pressed, const Core::Point now) const;
 
         void _tryStartAutoScroll(const uint32_t id, const Core::Point& point, const double scrollVelocity);
         void _tryStopAutoScroll(const uint32_t pointerId);

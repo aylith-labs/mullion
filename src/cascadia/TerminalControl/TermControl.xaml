@@ -33,6 +33,38 @@
              mc:Ignorable="d">
     <UserControl.Resources>
 
+        <!--  What a right-click on an image offers  -->
+        <MenuFlyout x:Name="ImageMenu">
+            <MenuFlyoutItem x:Uid="ImageMenuEnlarge"
+                            Click="_ImageEnlargeClick">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                              Glyph="&#xE740;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem x:Uid="ImageMenuCopy"
+                            Click="_ImageCopyClick">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                              Glyph="&#xE8C8;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem x:Uid="ImageMenuCopyText"
+                            Click="_ImageCopyTextClick">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                              Glyph="&#xE8E9;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem x:Uid="ImageMenuSave"
+                            Click="_ImageSaveClick">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                              Glyph="&#xE74E;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+        </MenuFlyout>
+
         <mux:CommandBarFlyout x:Name="ContextMenu">
             <AppBarButton x:Name="PasteCommandButton"
                           x:Uid="PasteCommandButton"
@@ -1267,6 +1299,7 @@
 
                 <SwapChainPanel x:Name="SwapChainPanel"
                                 CompositionScaleChanged="_SwapChainScaleChanged"
+                                DragStarting="_ImageDragStarting"
                                 SizeChanged="_SwapChainSizeChanged">
                     <Canvas x:Name="OverlayCanvas"
                             Visibility="Visible">
@@ -1966,6 +1999,89 @@
                        Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
                        TextAlignment="Center" />
         </Border>
+
+        <!--
+            An image from the terminal, enlarged over the whole window. A popup
+            of the pane, moved to the window's corner and given its size when it
+            opens. The bar is at the bottom because the top of the window
+            belongs to the title bar, which keeps its clicks.
+        -->
+        <Popup x:Name="ImageViewer"
+               x:Load="False"
+               Closed="_ImageViewerClosed">
+            <Grid x:Name="ImageViewerRoot"
+                  Background="{ThemeResource SystemControlBackgroundAltMediumHighBrush}"
+                  KeyDown="_ImageViewerKeyDown"
+                  Tapped="_ImageViewerTapped">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer x:Name="ImageViewerScroller"
+                              Grid.Row="0"
+                              Margin="24,48,24,12"
+                              HorizontalContentAlignment="Center"
+                              VerticalContentAlignment="Center"
+                              HorizontalScrollBarVisibility="Auto"
+                              HorizontalScrollMode="Auto"
+                              MaxZoomFactor="16"
+                              MinZoomFactor="1"
+                              SizeChanged="_ImageViewerSizeChanged"
+                              VerticalScrollBarVisibility="Auto"
+                              VerticalScrollMode="Auto"
+                              ZoomMode="Enabled">
+                    <Image x:Name="ImageViewerImage"
+                           x:Uid="ImageViewerImage"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           CanDrag="True"
+                           DoubleTapped="_ImageViewerDoubleTapped"
+                           DragStarting="_ImageDragStarting"
+                           PointerWheelChanged="_ImageViewerWheel"
+                           Stretch="Fill" />
+                </ScrollViewer>
+
+                <Border x:Name="ImageViewerBar"
+                        Grid.Row="1"
+                        Margin="12,0,12,24"
+                        Padding="12,8"
+                        HorizontalAlignment="Center"
+                        Background="{ThemeResource FlyoutPresenterBackground}"
+                        BorderBrush="{ThemeResource FlyoutBorderThemeBrush}"
+                        BorderThickness="{ThemeResource FlyoutBorderThemeThickness}"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}"
+                        Tapped="_ImageViewerBarTapped">
+                    <StackPanel Spacing="8">
+                        <StackPanel HorizontalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="8">
+                            <TextBlock x:Name="ImageViewerSizeText"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="ImageViewerCopyButton"
+                                    x:Uid="ImageViewerCopyButton"
+                                    Click="_ImageCopyClick" />
+                            <Button x:Name="ImageViewerCopyTextButton"
+                                    x:Uid="ImageViewerCopyTextButton"
+                                    Click="_ImageCopyTextClick" />
+                            <Button x:Name="ImageViewerSaveButton"
+                                    x:Uid="ImageViewerSaveButton"
+                                    Click="_ImageSaveClick" />
+                            <Button x:Name="ImageViewerCloseButton"
+                                    x:Uid="ImageViewerCloseButton"
+                                    Click="_ImageViewerCloseClick" />
+                        </StackPanel>
+                        <TextBlock x:Name="ImageViewerStatus"
+                                   MaxWidth="480"
+                                   HorizontalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   TextWrapping="WrapWholeWords"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Popup>
 
         <Grid x:Name="RendererFailedNotice"
               HorizontalAlignment="Center"

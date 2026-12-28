@@ -65,16 +65,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     struct WriteToClipboardEventArgs : WriteToClipboardEventArgsT<WriteToClipboardEventArgs>
     {
-        WriteToClipboardEventArgs(winrt::hstring&& plain, std::string&& html, std::string&& rtf) :
+        WriteToClipboardEventArgs(winrt::hstring&& plain, std::string&& html, std::string&& rtf, std::string&& png = {}, std::string&& dib = {}) :
             _plain(std::move(plain)),
             _html(std::move(html)),
-            _rtf(std::move(rtf))
+            _rtf(std::move(rtf)),
+            _png(std::move(png)),
+            _dib(std::move(dib))
         {
         }
 
         winrt::hstring Plain() const noexcept { return _plain; }
         winrt::com_array<uint8_t> Html() noexcept { return _cast(_html); }
         winrt::com_array<uint8_t> Rtf() noexcept { return _cast(_rtf); }
+        winrt::com_array<uint8_t> Png() noexcept { return _cast(_png); }
+        winrt::com_array<uint8_t> Dib() noexcept { return _cast(_dib); }
 
     private:
         static winrt::com_array<uint8_t> _cast(const std::string& str)
@@ -87,6 +91,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         winrt::hstring _plain;
         std::string _html;
         std::string _rtf;
+        std::string _png;
+        std::string _dib;
     };
 
     struct PasteFromClipboardEventArgs : public PasteFromClipboardEventArgsT<PasteFromClipboardEventArgs>

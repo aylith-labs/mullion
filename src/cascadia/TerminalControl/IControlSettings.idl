@@ -160,6 +160,10 @@ namespace Microsoft.Terminal.Control
         Microsoft.Terminal.Control.CopyFormat CopyFormatting { get; };
         Boolean FocusFollowMouse { get; };
         Boolean ScrollToZoom { get; };
+        // What the mouse does with an image the terminal shows.
+        Boolean ImageClickToEnlarge { get; };
+        Boolean ImageContextMenu { get; };
+        Boolean ImageDragOut { get; };
         // Whether a click activates a link at all. When false, hovering still
         // detects and previews links -- the tooltip's own buttons are the way
         // to act on one.

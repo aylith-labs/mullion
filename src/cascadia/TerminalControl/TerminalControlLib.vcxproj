@@ -33,6 +33,7 @@
     <ClInclude Include="ControlCore.h" />
     <ClInclude Include="ControlInteractivity.h" />
     <ClInclude Include="LinkLabels.h" />
+    <ClInclude Include="ImageEncoding.h" />
     <ClInclude Include="ScrollBarVisualStateManager.h">
       <DependentUpon>ScrollBarVisualStateManager.idl</DependentUpon>
     </ClInclude>
@@ -105,6 +106,8 @@
       <DependentUpon>TermControl.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+    <ClCompile Include="TermControl.Images.cpp" />
+    <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />
     <ClCompile Include="HwndTerminal.cpp" />

@@ -596,6 +596,15 @@ std::wstring Terminal::GetHyperlinkAtViewportPosition(const til::point viewportP
     return GetHyperlinkAtBufferPosition(_ConvertToBufferCell(viewportPos, false), source);
 }
 
+// Method Description:
+// - Finds the image shown at a position, whichever protocol drew it.
+// Return Value:
+// - The image, or null if there is none there.
+std::shared_ptr<const GraphicsImage> Terminal::GetImageAtViewportPosition(const til::point viewportPos) const
+{
+    return GraphicsLookup::ImageAt(_activeBuffer(), _ConvertToBufferCell(viewportPos, false));
+}
+
 std::wstring Terminal::GetHyperlinkAtBufferPosition(const til::point bufferPos, HyperlinkSource* source)
 {
     const auto& buffer = _activeBuffer();

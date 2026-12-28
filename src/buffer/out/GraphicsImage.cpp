@@ -4,6 +4,7 @@
 #include "precomp.h"
 
 #include "GraphicsImage.hpp"
+#include "textBuffer.hpp"
 
 static std::atomic<uint64_t> s_graphicsRevision{ 0 };
 
@@ -288,4 +289,351 @@ std::vector<std::shared_ptr<const GraphicsImage>> GraphicsStore::_enforceQuota(c
         evicted.emplace_back(std::move(image));
     }
     return evicted;
+}
+
+static uint32_t s_GraphicsIdFromColor(const TextColor& color) noexcept
+{
+    if (color.IsRgb())
+    {
+        const auto rgb = color.GetRGB();
+        return (GetRValue(rgb) << 16) | (GetGValue(rgb) << 8) | GetBValue(rgb);
+    }
+    if (color.IsIndex16() || color.IsIndex256() || color.IsLegacy())
+    {
+        return color.GetIndex();
+    }
+    return 0;
+}
+
+// Routine Description:
+// - Reads the graphics placeholder characters in a row. Consecutive
+//   placeholders referring to adjacent cells of the same image are one run.
+// Arguments:
+// - row - The row to read.
+// Return Value:
+// - The runs, from left to right.
+std::vector<GraphicsPlaceholder::Run> GraphicsPlaceholder::DecodeRow(const ROW& row)
+{
+    struct Cell
+    {
+        uint32_t foreground = 0;
+        uint32_t underline = 0;
+        int row = 0;
+        int column = 0;
+        int msb = 0;
+    };
+
+    std::vector<Run> runs;
+    std::optional<Cell> previous;
+    Cell run;
+    til::CoordType runStart = 0;
+    til::CoordType runLength = 0;
+
+    const auto flush = [&]() {
+        if (runLength != 0)
+        {
+            runs.push_back({
+                .imageId = run.foreground | (static_cast<uint32_t>(run.msb) << 24),
+                .placementId = run.underline,
+                .row = run.row,
+                .column = run.column,
+                .begin = runStart,
+                .length = runLength,
+            });
+            runLength = 0;
+        }
+    };
+
+    const auto width = gsl::narrow_cast<til::CoordType>(row.size());
+    for (til::CoordType x = 0; x < width; x++)
+    {
+        const auto glyph = row.GlyphAt(x);
+        if (!glyph.starts_with(GraphicsPlaceholder::Character) || row.DbcsAttrAt(x) == DbcsAttribute::Trailing)
+        {
+            previous.reset();
+            flush();
+            continue;
+        }
+
+        const auto attr = row.GetAttrByColumn(x);
+        Cell cell{
+            .foreground = s_GraphicsIdFromColor(attr.GetForeground()),
+            .underline = s_GraphicsIdFromColor(attr.GetUnderlineColor()),
+        };
+
+        // Decode up to 3 diacritics: the row, the column and the most significant byte of the image id.
+        int values[3]{};
+        size_t count = 0;
+        auto diacritics = glyph.substr(GraphicsPlaceholder::Character.size());
+        while (!diacritics.empty() && count < std::size(values))
+        {
+            char32_t ch = diacritics.front();
+            size_t length = 1;
+            if (til::is_leading_surrogate(diacritics.front()) && diacritics.size() >= 2 && til::is_trailing_surrogate(diacritics[1]))
+            {
+                ch = til::combine_surrogates(diacritics[0], diacritics[1]);
+                length = 2;
+            }
+            const auto value = GraphicsPlaceholder::DiacriticValue(ch);
+            if (value < 0)
+            {
+                break;
+            }
+            til::at(values, count++) = value;
+            diacritics = diacritics.substr(length);
+        }
+
+        // Missing values are inherited from the placeholder to the left.
+        const auto continues = previous && previous->foreground == cell.foreground && previous->underline == cell.underline;
+        cell.row = count >= 1 ? values[0] : (continues ? previous->row : 0);
+        if (count >= 2)
+        {
+            cell.column = values[1];
+        }
+        else
+        {
+            cell.column = continues && previous->row == cell.row ? previous->column + 1 : 0;
+        }
+        if (count >= 3)
+        {
+            cell.msb = values[2];
+        }
+        else
+        {
+            cell.msb = continues && previous->row == cell.row && previous->column + 1 == cell.column ? previous->msb : 0;
+        }
+
+        const auto extendsRun = runLength > 0 &&
+                                run.foreground == cell.foreground &&
+                                run.underline == cell.underline &&
+                                run.msb == cell.msb &&
+                                run.row == cell.row &&
+                                run.column + runLength == cell.column &&
+                                runStart + runLength == x;
+        if (extendsRun)
+        {
+            runLength++;
+        }
+        else
+        {
+            flush();
+            run = cell;
+            runStart = x;
+            runLength = 1;
+        }
+        previous = cell;
+    }
+    flush();
+    return runs;
+}
+
+static bool s_CellIsBlank(const ROW& row, const til::CoordType column) noexcept
+{
+    const auto glyph = row.GlyphAt(column);
+    return glyph.empty() || glyph == L" " || glyph.starts_with(GraphicsPlaceholder::Character);
+}
+
+static std::shared_ptr<const GraphicsImage> s_Crop(const std::shared_ptr<const GraphicsImage>& image, til::rect source)
+{
+    source.left = std::clamp(source.left, 0, image->size.width);
+    source.top = std::clamp(source.top, 0, image->size.height);
+    source.right = std::clamp(source.right, source.left, image->size.width);
+    source.bottom = std::clamp(source.bottom, source.top, image->size.height);
+    if (source.width() == 0 || source.height() == 0)
+    {
+        return nullptr;
+    }
+    if (source.width() == image->size.width && source.height() == image->size.height)
+    {
+        return image;
+    }
+
+    auto cropped = std::make_shared<GraphicsImage>();
+    cropped->size = { source.width(), source.height() };
+    cropped->revision = GraphicsImage::NextRevision();
+    cropped->pixels.reserve(gsl::narrow_cast<size_t>(source.width()) * source.height());
+    for (auto y = source.top; y < source.bottom; ++y)
+    {
+        const auto line = image->pixels.begin() + gsl::narrow_cast<ptrdiff_t>(y) * image->size.width;
+        cropped->pixels.insert(cropped->pixels.end(), line + source.left, line + source.right);
+    }
+    return cropped;
+}
+
+// One line of pixels in an image slice.
+static std::span<const RGBQUAD> s_SliceLine(const ImageSlice& slice, const til::CoordType y)
+{
+    return slice.Pixels().subspan(gsl::narrow_cast<size_t>(y) * slice.PixelWidth(), slice.PixelWidth());
+}
+
+// Sixel images leave no record of where one ends and the next begins, only
+// pixels in each row. Two of them printed one below the other are told apart by
+// the unused lines below the first one's last pixels, followed by an image that
+// starts with a full line.
+static bool s_SlicesAreSeparateImages(const ImageSlice& upper, const ImageSlice& lower)
+{
+    const auto opaque = [](const RGBQUAD& pixel) { return pixel.rgbReserved != 0; };
+    const auto last = s_SliceLine(upper, upper.CellSize().height - 1);
+    if (std::ranges::any_of(last, opaque))
+    {
+        return false;
+    }
+    const auto first = s_SliceLine(lower, 0);
+    const auto filled = std::ranges::find_if_not(first, opaque) - first.begin();
+    return filled > 0 && filled + lower.CellSize().width > gsl::narrow_cast<ptrdiff_t>(first.size());
+}
+
+static std::shared_ptr<const GraphicsImage> s_SixelImageAt(const TextBuffer& buffer, const til::point position)
+{
+    const auto clicked = buffer.GetRowByOffset(position.y).GetImageSlice();
+    if (!clicked)
+    {
+        return nullptr;
+    }
+
+    const auto cellSize = clicked->CellSize();
+    const auto x = (position.x - clicked->ColumnOffset()) * cellSize.width;
+    if (x < 0 || x >= clicked->PixelWidth())
+    {
+        return nullptr;
+    }
+
+    // Text written over an image removes the pixels below it.
+    auto hit = false;
+    for (til::CoordType y = 0; y < cellSize.height && !hit; ++y)
+    {
+        const auto line = s_SliceLine(*clicked, y);
+        const auto cell = line.subspan(x, std::min<size_t>(cellSize.width, line.size() - x));
+        hit = std::ranges::any_of(cell, [](const RGBQUAD& pixel) { return pixel.rgbReserved != 0; });
+    }
+    if (!hit)
+    {
+        return nullptr;
+    }
+
+    const auto sliceAt = [&](const til::CoordType y) -> const ImageSlice* {
+        const auto slice = buffer.GetRowByOffset(y).GetImageSlice();
+        return slice && slice->CellSize() == cellSize && slice->ColumnOffset() == clicked->ColumnOffset() ? slice : nullptr;
+    };
+    std::deque<const ImageSlice*> slices{ clicked };
+    for (auto y = position.y - 1; y >= 0; --y)
+    {
+        const auto slice = sliceAt(y);
+        if (!slice || s_SlicesAreSeparateImages(*slice, *slices.front()))
+        {
+            break;
+        }
+        slices.push_front(slice);
+    }
+    const auto height = buffer.GetSize().Height();
+    for (auto y = position.y + 1; y < height; ++y)
+    {
+        const auto slice = sliceAt(y);
+        if (!slice || s_SlicesAreSeparateImages(*slices.back(), *slice))
+        {
+            break;
+        }
+        slices.push_back(slice);
+    }
+
+    til::CoordType width = 0;
+    for (const auto slice : slices)
+    {
+        width = std::max(width, slice->PixelWidth());
+    }
+
+    // Slices are padded to whole cells, so the unused right and bottom edges are cut off.
+    auto image = std::make_shared<GraphicsImage>();
+    image->size = { width, gsl::narrow_cast<til::CoordType>(slices.size()) * cellSize.height };
+    image->revision = GraphicsImage::NextRevision();
+    image->pixels.resize(gsl::narrow_cast<size_t>(image->size.width) * image->size.height);
+    til::CoordType usedWidth = 0;
+    til::CoordType usedHeight = 0;
+    til::CoordType line = 0;
+    for (const auto slice : slices)
+    {
+        for (til::CoordType y = 0; y < cellSize.height; ++y, ++line)
+        {
+            const auto source = s_SliceLine(*slice, y);
+            const auto target = std::span{ image->pixels }.subspan(gsl::narrow_cast<size_t>(line) * width, width);
+            for (size_t i = 0; i < source.size(); ++i)
+            {
+                const auto& pixel = til::at(source, i);
+                if (pixel.rgbReserved != 0)
+                {
+                    til::at(target, i) = 0xff000000 | (pixel.rgbRed << 16) | (pixel.rgbGreen << 8) | pixel.rgbBlue;
+                    usedWidth = std::max(usedWidth, gsl::narrow_cast<til::CoordType>(i) + 1);
+                    usedHeight = line + 1;
+                }
+            }
+        }
+    }
+    return s_Crop(image, { 0, 0, usedWidth, usedHeight });
+}
+
+// Routine Description:
+// - Finds the image a cell displays, the topmost if there are several.
+// Arguments:
+// - buffer - The buffer to look in.
+// - position - The cell, in buffer coordinates.
+// Return Value:
+// - The part of the image that's on display, or null if the cell shows none.
+//   An image behind text doesn't count where there is text in front of it.
+std::shared_ptr<const GraphicsImage> GraphicsLookup::ImageAt(const TextBuffer& buffer, const til::point position)
+{
+    const auto size = buffer.GetSize();
+    if (position.x < 0 || position.y < 0 || position.x >= size.Width() || position.y >= size.Height())
+    {
+        return nullptr;
+    }
+    const auto& row = buffer.GetRowByOffset(position.y);
+
+    const auto topmost = [&](const bool belowText) -> const GraphicsPlacement* {
+        const GraphicsPlacement* found = nullptr;
+        for (const auto& ref : row.GetGraphics())
+        {
+            const auto& placement = *ref.placement;
+            if ((placement.z < 0) == belowText &&
+                position.x >= placement.column &&
+                position.x < placement.column + placement.columns &&
+                (!found || std::tie(placement.z, placement.image->id) >= std::tie(found->z, found->image->id)))
+            {
+                found = &placement;
+            }
+        }
+        return found;
+    };
+
+    if (const auto placement = topmost(false))
+    {
+        return s_Crop(placement->image, placement->geometry.source);
+    }
+    if (auto image = s_SixelImageAt(buffer, position))
+    {
+        return image;
+    }
+    if (!s_CellIsBlank(row, position.x))
+    {
+        return nullptr;
+    }
+    if (const auto store = buffer.TryGetGraphicsStore(); store && row.GetText().find(GraphicsPlaceholder::Character) != std::wstring_view::npos)
+    {
+        for (const auto& run : GraphicsPlaceholder::DecodeRow(row))
+        {
+            if (position.x >= run.begin && position.x < run.begin + run.length)
+            {
+                const auto image = store->Find(run.imageId);
+                const auto virtualPlacement = image ? store->FindVirtualPlacement(run.imageId, run.placementId) : nullptr;
+                if (virtualPlacement && run.row < virtualPlacement->rows)
+                {
+                    return image;
+                }
+            }
+        }
+    }
+    if (const auto placement = topmost(true))
+    {
+        return s_Crop(placement->image, placement->geometry.source);
+    }
+    return nullptr;
 }

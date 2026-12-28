@@ -2843,6 +2843,21 @@
           "description": "When set to true, the terminal will focus the pane on mouse hover.",
           "type": "boolean"
         },
+        "image.clickToEnlarge": {
+          "default": true,
+          "description": "When set to true, clicking an image in the terminal shows it enlarged over the window. While a program handles the mouse, hold Shift and click.",
+          "type": "boolean"
+        },
+        "image.contextMenu": {
+          "default": true,
+          "description": "When set to true, right-clicking an image in the terminal opens a menu to copy it, save it, or copy the text in it. When set to false, right-clicking an image does what it does anywhere else in the terminal.",
+          "type": "boolean"
+        },
+        "image.dragOut": {
+          "default": true,
+          "description": "When set to true, dragging an image in the terminal to another window drops it there as a PNG file. When set to false, dragging over an image selects text.",
+          "type": "boolean"
+        },
         "experimental.scrollToZoom": {
           "default": false,
           "description": "When set to true, holding the Ctrl key while scrolling will increase or decrease the terminal font size.",

@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "../TerminalControl/EventArgs.h"
 #include "../TerminalControl/ControlInteractivity.h"
+#include "../TerminalControl/ImageEncoding.h"
 
 #include "../../inc/TestUtils.h"
 #include "MockControlSettings.h"
@@ -44,6 +45,10 @@ namespace ControlUnitTests
         TEST_METHOD(AltBufferClampMouse);
 
         TEST_METHOD(SingleClickOpensLink);
+
+        TEST_METHOD(FindsImages);
+        TEST_METHOD(ImageGestures);
+        TEST_METHOD(EncodesImages);
 
         TEST_CLASS_SETUP(ClassSetup)
         {
@@ -1213,5 +1218,234 @@ namespace ControlUnitTests
         interactivity->PointerPressed(0, leftMouseDown, WM_LBUTTONDOWN, 10'000'000, modifiers, onTheLink);
         interactivity->PointerReleased(0, noButtons, WM_LBUTTONUP, modifiers, onTheLink);
         VERIFY_ARE_EQUAL(5, opened, L"an auto-detected URL is not in clickableKinds");
+    }
+
+    // 2x2 pixels: red, green, blue, white.
+    static constexpr std::wstring_view fourPixels{ L"/wAA/wD/AP8AAP///////w==" };
+
+    void ControlInteractivityTests::FindsImages()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto [core, interactivity] = _createCoreAndInteractivity(*settings, *conn);
+        _standardInit(core, interactivity);
+
+        const auto write = [&](const std::wstring& text) {
+            conn->WriteInput(winrt_wstring_to_array_view(text));
+        };
+        const auto at = [&](const int x, const int y) {
+            return core->GetImage(Core::Point{ x, y });
+        };
+
+        VERIFY_IS_NULL(at(0, 0).get(), L"nothing to find yet");
+
+        Log::Comment(L"A kitty image over 3 columns and 2 rows, two columns in");
+        write(fmt::format(L"\x1b[2;3H\x1b_Ga=T,q=2,C=1,i=7,f=32,s=2,v=2,c=3,r=2;{}\x1b\\", fourPixels));
+        const auto image = at(2, 1);
+        VERIFY_IS_NOT_NULL(image.get());
+        VERIFY_ARE_EQUAL((til::size{ 2, 2 }), image->size);
+        VERIFY_ARE_EQUAL(0xffff0000u, image->pixels[0]);
+        VERIFY_ARE_EQUAL(0xff00ff00u, image->pixels[1]);
+        VERIFY_ARE_EQUAL(0xff0000ffu, image->pixels[2]);
+        VERIFY_IS_TRUE(at(4, 2) == image, L"every cell it covers finds the same image");
+        VERIFY_IS_NULL(at(1, 1).get());
+        VERIFY_IS_NULL(at(5, 1).get());
+        VERIFY_IS_NULL(at(2, 0).get());
+        VERIFY_IS_NULL(at(2, 3).get());
+
+        Log::Comment(L"Only a part of the image is on display: that part is what is found");
+        write(L"\x1b[6;1H\x1b_Ga=p,q=2,C=1,i=7,p=2,x=1,y=0,w=1,h=2,c=2,r=1\x1b\\");
+        const auto part = at(0, 5);
+        VERIFY_IS_NOT_NULL(part.get());
+        VERIFY_ARE_EQUAL((til::size{ 1, 2 }), part->size);
+        VERIFY_ARE_EQUAL(0xff00ff00u, part->pixels[0]);
+        VERIFY_ARE_EQUAL(0xffffffffu, part->pixels[1]);
+
+        Log::Comment(L"An image behind text gives way to the text");
+        write(L"\x1b[8;1H\x1b_Ga=p,q=2,C=1,i=7,p=3,z=-1,c=4,r=1\x1b\\ab");
+        VERIFY_IS_NULL(at(0, 7).get());
+        VERIFY_IS_NOT_NULL(at(2, 7).get());
+
+        Log::Comment(L"Placeholder characters");
+        write(fmt::format(L"\x1b_Ga=T,q=2,U=1,i=42,f=32,s=2,v=2,c=2,r=1;{}\x1b\\", fourPixels));
+        write(L"\x1b[10;1H\x1b[38;5;42m\xDBFB\xDEEE\x0305\x0305\xDBFB\xDEEE\x0305\x030D\x1b[m");
+        VERIFY_IS_NOT_NULL(at(0, 9).get());
+        VERIFY_ARE_EQUAL(42u, at(1, 9)->id);
+        VERIFY_IS_NULL(at(2, 9).get());
+
+        Log::Comment(L"A Sixel image, 20x18 pixels, without the padding of its last cells");
+        write(L"\x1b[12;1H\x1bP0;1q\"1;1;20;18#1;2;100;0;0#1!20~-#1!20~-#1!20~\x1b\\");
+        const auto sixel = at(0, 11);
+        VERIFY_IS_NOT_NULL(sixel.get());
+        VERIFY_ARE_EQUAL((til::size{ 20, 18 }), sixel->size);
+        VERIFY_ARE_EQUAL(0xffff0000u, sixel->pixels[0]);
+        VERIFY_ARE_EQUAL(0xffff0000u, sixel->pixels.back());
+        VERIFY_IS_NULL(at(2, 11).get());
+
+        Log::Comment(L"One 36 pixels high spans two rows, and another right below it is not part of it");
+        const std::wstring tall{ L"\x1bP0;1q\"1;1;20;36#1;2;100;0;0#1!20~-#1!20~-#1!20~-#1!20~-#1!20~-#1!20~\x1b\\" };
+        write(L"\x1b[14;1H" + tall);
+        write(L"\x1b[16;1H" + tall);
+        VERIFY_ARE_EQUAL((til::size{ 20, 36 }), at(0, 13)->size);
+        VERIFY_ARE_EQUAL((til::size{ 20, 36 }), at(0, 14)->size);
+        VERIFY_ARE_EQUAL((til::size{ 20, 36 }), at(0, 15)->size);
+        VERIFY_ARE_EQUAL((til::size{ 20, 36 }), at(0, 16)->size);
+    }
+
+    void ControlInteractivityTests::ImageGestures()
+    {
+        using Control::implementation::ImageGesture;
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto [core, interactivity] = _createCoreAndInteractivity(*settings, *conn);
+        _standardInit(core, interactivity);
+
+        std::vector<ImageGesture> gestures;
+        interactivity->ImageGestureMade([&](const auto gesture, const auto& image, const auto) {
+            VERIFY_IS_NOT_NULL(image.get());
+            gestures.push_back(gesture);
+        });
+        auto pastes = 0;
+        interactivity->PasteFromClipboard([&](auto&&, auto&&) { ++pastes; });
+
+        // The cursor is kept away from the image, see SingleClickOpensLink.
+        conn->WriteInput(winrt_wstring_to_array_view(fmt::format(L"\x1b[3;1H\x1b_Ga=T,q=2,C=1,i=7,f=32,s=2,v=2,c=6,r=3;{}\x1b\\\x1b[15;1H", fourPixels)));
+
+        const auto fontSize{ core->FontSizeInDips() };
+        const auto cell = [&](const float x, const float y) {
+            return Core::Point{ static_cast<int32_t>((x + 0.5f) * fontSize.Width), static_cast<int32_t>((y + 0.5f) * fontSize.Height) };
+        };
+        const auto onImage = cell(1, 3);
+        const auto further = cell(4, 3);
+        const auto beside = cell(10, 3);
+        const ControlKeyStates none{};
+        const ControlKeyStates shift{ ControlKeyStates::ShiftPressed };
+        const auto left{ Control::MouseButtonState::IsLeftButtonDown };
+        const auto right{ Control::MouseButtonState::IsRightButtonDown };
+        const Control::MouseButtonState released{};
+        uint64_t time = 1'000'000;
+
+        const auto press = [&](const Core::Point where, const ControlKeyStates mods) {
+            interactivity->PointerPressed(0, left, WM_LBUTTONDOWN, time += 5'000'000, mods, where);
+        };
+        const auto release = [&](const Core::Point where, const ControlKeyStates mods) {
+            interactivity->PointerReleased(0, released, WM_LBUTTONUP, mods, where);
+        };
+        const auto took = [&](const std::vector<ImageGesture>& expected) {
+            const auto matches = std::exchange(gestures, {}) == expected;
+            return matches;
+        };
+        interactivity->GotFocus();
+
+        Log::Comment(L"A click enlarges, on release");
+        press(onImage, none);
+        VERIFY_IS_TRUE(took({}));
+        release(onImage, none);
+        VERIFY_IS_TRUE(took({ ImageGesture::Enlarge }));
+        VERIFY_IS_FALSE(core->HasSelection());
+
+        Log::Comment(L"A drag takes the image along, once, and selects nothing");
+        press(onImage, none);
+        interactivity->PointerMoved(0, left, WM_MOUSEMOVE, none, further);
+        interactivity->PointerMoved(0, left, WM_MOUSEMOVE, none, beside);
+        release(beside, none);
+        VERIFY_IS_TRUE(took({ ImageGesture::Drag }));
+        VERIFY_IS_FALSE(core->HasSelection());
+
+        Log::Comment(L"A right-click opens the menu instead of pasting");
+        interactivity->PointerPressed(0, right, WM_RBUTTONDOWN, time += 5'000'000, none, onImage);
+        VERIFY_IS_TRUE(took({ ImageGesture::Menu }));
+        VERIFY_ARE_EQUAL(0, pastes);
+        interactivity->PointerPressed(0, right, WM_RBUTTONDOWN, time += 5'000'000, none, beside);
+        VERIFY_IS_TRUE(took({}));
+        VERIFY_ARE_EQUAL(1, pastes);
+
+        Log::Comment(L"Beside the image, and with Shift, the mouse selects as ever");
+        press(beside, none);
+        release(beside, none);
+        VERIFY_IS_TRUE(took({}));
+        press(onImage, shift);
+        interactivity->PointerMoved(0, left, WM_MOUSEMOVE, shift, beside);
+        release(beside, shift);
+        VERIFY_IS_TRUE(took({}));
+        VERIFY_IS_TRUE(core->HasSelection());
+
+        Log::Comment(L"With text selected, a click on an image only clears the selection");
+        press(onImage, none);
+        release(onImage, none);
+        VERIFY_IS_TRUE(took({}));
+        VERIFY_IS_FALSE(core->HasSelection());
+
+        Log::Comment(L"A program that handles the mouse keeps its clicks, unless Shift is held");
+        core->_terminal->Write(L"\x1b[?1000h");
+        VERIFY_IS_TRUE(core->IsVtMouseModeEnabled());
+        press(onImage, shift);
+        release(onImage, shift);
+        VERIFY_IS_TRUE(took({ ImageGesture::Enlarge }));
+        press(onImage, none);
+        release(onImage, none);
+        VERIFY_IS_TRUE(took({}));
+        core->_terminal->Write(L"\x1b[?1000l");
+
+        Log::Comment(L"Each of the three can be turned off");
+        settings->ImageDragOut(false);
+        core->UpdateSettings(*settings, nullptr);
+        press(onImage, none);
+        release(onImage, none);
+        VERIFY_IS_TRUE(took({ ImageGesture::Enlarge }));
+        press(onImage, none);
+        interactivity->PointerMoved(0, left, WM_MOUSEMOVE, none, beside);
+        release(beside, none);
+        VERIFY_IS_TRUE(took({}));
+        VERIFY_IS_TRUE(core->HasSelection(), L"dragging selects again");
+        core->ClearSelection();
+
+        settings->ImageClickToEnlarge(false);
+        settings->ImageContextMenu(false);
+        core->UpdateSettings(*settings, nullptr);
+        press(onImage, none);
+        release(onImage, none);
+        interactivity->PointerPressed(0, right, WM_RBUTTONDOWN, time += 5'000'000, none, onImage);
+        VERIFY_IS_TRUE(took({}));
+        VERIFY_ARE_EQUAL(2, pastes);
+    }
+
+    void ControlInteractivityTests::EncodesImages()
+    {
+        using namespace ::Microsoft::Terminal::ImageEncoding;
+
+        auto image = std::make_shared<GraphicsImage>();
+        image->size = { 2, 2 };
+        // Red, half transparent red / blue, nothing.
+        image->pixels = { 0xffff0000, 0x80800000, 0xff0000ff, 0x00000000 };
+
+        const auto png = ToPng(*image);
+        VERIFY_IS_TRUE(std::string_view{ png }.starts_with("\x89PNG\r\n\x1a\n"));
+        VERIFY_IS_TRUE(std::string_view{ png }.ends_with("IEND\xae\x42\x60\x82"));
+
+        const auto dib = ToDib(*image);
+        BITMAPINFOHEADER header{};
+        VERIFY_ARE_EQUAL(sizeof(header) + 4 * sizeof(uint32_t), dib.size());
+        memcpy(&header, dib.data(), sizeof(header));
+        VERIFY_ARE_EQUAL(2, header.biWidth);
+        VERIFY_ARE_EQUAL(2, header.biHeight);
+        uint32_t pixels[4]{};
+        memcpy(&pixels[0], dib.data() + sizeof(header), sizeof(pixels));
+        Log::Comment(L"The bottom line comes first, and everything is on white");
+        VERIFY_ARE_EQUAL(0xff0000ffu, pixels[0]);
+        VERIFY_ARE_EQUAL(0xffffffffu, pixels[1]);
+        VERIFY_ARE_EQUAL(0xffff0000u, pixels[2]);
+        VERIFY_ARE_EQUAL(0xffff7f7fu, pixels[3]);
+
+        Log::Comment(L"For reading, small images are doubled and large ones reduced");
+        VERIFY_ARE_EQUAL((til::size{ 4, 4 }), PrepareForReading(image, 10000)->size);
+        VERIFY_ARE_EQUAL((til::size{ 1, 1 }), PrepareForReading(image, 1)->size);
+
+        Log::Comment(L"White on nothing is put on black, black on nothing on white");
+        auto text = std::make_shared<GraphicsImage>();
+        text->size = { 8, 1 };
+        text->pixels = { 0xffffffff, 0xffffffff, 0, 0, 0, 0, 0, 0 };
+        VERIFY_ARE_EQUAL(0xff000000u, PrepareForReading(text, 10000)->pixels.back());
+        text->pixels = { 0xff000000, 0xff000000, 0, 0, 0, 0, 0, 0 };
+        VERIFY_ARE_EQUAL(0xffffffffu, PrepareForReading(text, 10000)->pixels.back());
     }
 }

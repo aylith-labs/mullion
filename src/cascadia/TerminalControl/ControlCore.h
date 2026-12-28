@@ -148,6 +148,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ClearHoveredCell();
         std::vector<::Microsoft::Terminal::Core::VisibleLink> GetVisibleLinks();
         winrt::hstring GetHyperlink(const Core::Point position, ::Microsoft::Terminal::Core::HyperlinkSource* source = nullptr) const;
+        std::shared_ptr<const GraphicsImage> GetImage(const Core::Point position) const;
         bool IsHyperlinkClickable(::Microsoft::Terminal::Core::HyperlinkSource source) const;
         winrt::hstring HoveredUriText() const;
         Windows::Foundation::IReference<Core::Point> HoveredCell() const;

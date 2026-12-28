@@ -933,6 +933,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return winrt::hstring{ _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source) };
     }
 
+    std::shared_ptr<const GraphicsImage> ControlCore::GetImage(const Core::Point pos) const
+    {
+        // Reading a row the buffer hasn't used yet makes it allocate one.
+        const auto lock = _terminal->LockForWriting();
+        return _terminal->GetImageAtViewportPosition(til::point{ pos });
+    }
+
     std::vector<::Microsoft::Terminal::Core::VisibleLink> ControlCore::GetVisibleLinks()
     {
         const auto lock = _terminal->LockForWriting();

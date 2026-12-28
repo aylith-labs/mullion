@@ -313,6 +313,74 @@
   <data name="TermControlReadOnly" xml:space="preserve">
     <value>Read-only mode is enabled.</value>
   </data>
+  <data name="ImageMenuEnlarge.Text" xml:space="preserve">
+    <value>Enlarge</value>
+    <comment>Menu item for an image in the terminal: shows it large over the window.</comment>
+  </data>
+  <data name="ImageMenuCopy.Text" xml:space="preserve">
+    <value>Copy image</value>
+    <comment>Menu item for an image in the terminal.</comment>
+  </data>
+  <data name="ImageMenuCopyText.Text" xml:space="preserve">
+    <value>Copy text in image</value>
+    <comment>Menu item for an image in the terminal: reads the text in the picture and copies it.</comment>
+  </data>
+  <data name="ImageMenuSave.Text" xml:space="preserve">
+    <value>Save image as…</value>
+    <comment>Menu item for an image in the terminal: opens the save dialog.</comment>
+  </data>
+  <data name="ImageViewerImage.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Image from the terminal</value>
+    <comment>Name of the enlarged image, for screen readers.</comment>
+  </data>
+  <data name="ImageViewerCopyButton.Content" xml:space="preserve">
+    <value>Copy</value>
+    <comment>Button below an enlarged image: copies the image.</comment>
+  </data>
+  <data name="ImageViewerCopyTextButton.Content" xml:space="preserve">
+    <value>Copy text</value>
+    <comment>Button below an enlarged image: reads the text in the picture and copies it.</comment>
+  </data>
+  <data name="ImageViewerSaveButton.Content" xml:space="preserve">
+    <value>Save as…</value>
+    <comment>Button below an enlarged image: opens the save dialog.</comment>
+  </data>
+  <data name="ImageViewerCloseButton.Content" xml:space="preserve">
+    <value>Close</value>
+    <comment>Button below an enlarged image.</comment>
+  </data>
+  <data name="ImageCopied" xml:space="preserve">
+    <value>Image copied</value>
+    <comment>Shown below an enlarged image after it was copied.</comment>
+  </data>
+  <data name="ImageCopyFailed" xml:space="preserve">
+    <value>Couldn't copy the image</value>
+    <comment>Shown when an image could not be copied.</comment>
+  </data>
+  <data name="ImageTextCopied" xml:space="preserve">
+    <value>Text copied</value>
+    <comment>Shown below an enlarged image after the text in it was copied.</comment>
+  </data>
+  <data name="ImageTextNotFound" xml:space="preserve">
+    <value>No text found in this image</value>
+    <comment>Shown when text recognition found no text in an image.</comment>
+  </data>
+  <data name="ImageTextFailed" xml:space="preserve">
+    <value>Couldn't read the text in this image</value>
+    <comment>Shown when text recognition failed.</comment>
+  </data>
+  <data name="ImageTextUnavailable" xml:space="preserve">
+    <value>Windows can't read text in your languages yet. Add text recognition for one of them in Windows Settings, under Time &amp; language.</value>
+    <comment>Shown when Windows has no text recognition for any language the user has. "Time &amp; language" is a page of Windows Settings.</comment>
+  </data>
+  <data name="ImageSaved" xml:space="preserve">
+    <value>Image saved</value>
+    <comment>Shown below an enlarged image after it was saved.</comment>
+  </data>
+  <data name="ImageSaveFailed" xml:space="preserve">
+    <value>Couldn't save the image</value>
+    <comment>Shown when an image could not be saved.</comment>
+  </data>
   <data name="PasteCommandButton.Label" xml:space="preserve">
     <value>Paste</value>
     <comment>The label of a button for pasting the contents of the clipboard.</comment>

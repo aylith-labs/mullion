@@ -74,6 +74,8 @@ namespace Microsoft.Terminal.Control
         String Plain { get; }; // UTF-16, as required by CF_UNICODETEXT
         byte[] Html { get; }; // UTF-8, as required by "HTML Format"
         byte[] Rtf { get; }; // UTF-8, as required by "Rich Text Format"
+        byte[] Png { get; }; // A PNG file, as "PNG"
+        byte[] Dib { get; }; // A header and pixels, as required by CF_DIB
     }
 
     runtimeclass PasteFromClipboardEventArgs
