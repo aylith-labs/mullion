@@ -18,6 +18,7 @@
 #include "../../tsf/Handle.h"
 #include "LinkLabels.h"
 #include "LinkCard.h"
+#include "StreamerMode.h"
 
 #include "TermControl.g.cpp"
 
@@ -957,6 +958,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Update our control settings
         _ApplyUISettings();
+        StreamerMode::HidePatterns(_core->Settings().StreamerModeHide());
     }
 
     // Method Description:

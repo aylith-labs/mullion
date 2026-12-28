@@ -126,6 +126,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Called once, after the card has been put in the pane.
         void Open(LinkContext link, LinkCardHost host, const LinkPlace& place);
+        // Hides the secrets in it, or shows them again.
+        void FollowStreamerMode();
         void PaneChanged(const ::Microsoft::Terminal::LinkCard::Extent& pane);
         void Close();
 
@@ -279,6 +281,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Windows::UI::Xaml::Style _style(std::wstring_view key);
         FrameworkElement _icon(Glyph glyph, Tone tone, double size = 16);
         TextBlock _text(const winrt::hstring& text, Tone tone, double size = 14, bool strong = false, double lineHeight = 0);
+        TextBlock _valueText(const winrt::hstring& label, const winrt::hstring& value, Tone tone);
         FrameworkElement _bitmap(const Windows::UI::Xaml::Media::ImageSource& source, double width, double height);
         FrameworkElement _avatar(const winrt::hstring& name, const winrt::hstring& uri, double size);
         FrameworkElement _ring(const winrt::hstring& name);
@@ -294,7 +297,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _flashCopied(const winrt::hstring& key, bool ok);
         void _showCopied(bool copied, bool ok);
         Windows::UI::Xaml::Controls::HyperlinkButton _linkButton(std::wstring_view key, const FrameworkElement& content, const winrt::hstring& name, const winrt::hstring& tip, ClickHandler click);
-        FrameworkElement _addressLink(std::wstring_view key, const TextBlock& text, const winrt::hstring& address, const winrt::hstring& tip);
+        FrameworkElement _addressLink(std::wstring_view key, const TextBlock& text, const winrt::hstring& address, const winrt::hstring& tip, const winrt::hstring& label = {});
         void _onClick(const ButtonBase& button, std::wstring_view key, ClickHandler click);
         void _remember(const Windows::UI::Xaml::Controls::Control& control, std::wstring_view key);
         static void _tip(const Windows::UI::Xaml::DependencyObject& element, const winrt::hstring& text);
@@ -538,6 +541,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::optional<Moving> _moving;
         // What Esc on the size grip goes back to: the size that was saved, if any.
         std::optional<Windows::Foundation::IReference<Windows::Foundation::Size>> _sizeBefore;
+        Control::StreamerMode::Changed_revoker _streamerModeChanged;
         SafeDispatcherTimer _badgeTimer;
         SafeDispatcherTimer _copiedTimer;
         std::wstring _copiedKey;

@@ -382,7 +382,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _addColumn(words, 0, GridUnitType::Auto);
             _addColumn(words, 1, GridUnitType::Star);
             words.Children().Append(_text(label, Tone::Quiet, 13));
-            const auto text = _text(value.empty() ? RS_(L"LinkCard_NoValue") : value, value.empty() ? Tone::Quiet : Tone::Text, 13);
+            const auto text = value.empty() ? _text(RS_(L"LinkCard_NoValue"), Tone::Quiet, 13) : _valueText(label, value, Tone::Text);
             if (value.empty())
             {
                 text.FontStyle(Windows::UI::Text::FontStyle::Italic);
@@ -674,7 +674,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _addColumn(words, 1, GridUnitType::Star);
             _addColumn(words, 0, GridUnitType::Auto);
             words.Children().Append(_text(item.label, item.used ? Tone::Quiet : Tone::Text));
-            const auto right = _text(item.right, Tone::Quiet, 13);
+            const auto right = _valueText(item.label, item.right, Tone::Quiet);
             right.MaxWidth(140);
             right.VerticalAlignment(VerticalAlignment::Center);
             Controls::Grid::SetColumn(right, 1);
@@ -684,7 +684,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             button.Style(_style(L"LinkCardListItem"));
             button.Content(words);
             button.IsEnabled(!item.used);
-            _name(button, item.right.empty() ? item.label : item.label + L", " + item.right);
+            _name(button, item.right.empty() ? item.label : item.label + L", " + right.Text());
             button.Click(Guarded([pick, id = item.id](auto&&, auto&&) { pick(id); }));
             list.Children().Append(button);
             state->entries.push_back({ std::move(item), button });

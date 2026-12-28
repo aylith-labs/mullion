@@ -563,6 +563,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (!view)
             {
                 view = _bodyFor(_tabKey);
+                UI::HiddenText::Apply(view);
                 _tabViews.insert_or_assign(key, view);
             }
             _detach(view);
@@ -1091,12 +1092,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     FrameworkElement LinkCard::_value(const Previews::HyperlinkPreviewField& field)
     {
         const auto value = field.When() ? _ago(field.When().Value()) : field.Value();
-        const auto text = _text(value, Tone::Text, 13);
+        const auto text = _valueText(field.Label(), value, Tone::Text);
         text.TextWrapping(TextWrapping::Wrap);
         FrameworkElement element = text;
         if (_isWeb(field.LinkUri()))
         {
-            element = _addressLink(L"detail:" + field.Key() + value, text, field.LinkUri(), field.When() ? _exact(field.When().Value()) : winrt::hstring{});
+            element = _addressLink(L"detail:" + field.Key() + value, text, field.LinkUri(), field.When() ? _exact(field.When().Value()) : winrt::hstring{}, field.Label());
         }
         else
         {
@@ -1502,7 +1503,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void LinkCard::_addItem(const Controls::MenuFlyout& menu, const wchar_t icon, const winrt::hstring& text, ClickHandler click, const winrt::hstring& right, const bool enabled)
     {
         Controls::MenuFlyoutItem item;
-        item.Text(text);
+        item.Text(UI::HiddenText::Of(text));
         item.IsEnabled(enabled);
         if (icon)
         {

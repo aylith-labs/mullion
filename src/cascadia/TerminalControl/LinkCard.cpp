@@ -257,6 +257,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    void LinkCard::FollowStreamerMode()
+    {
+        if (_closed || !_opened)
+        {
+            return;
+        }
+        if (const auto flyout = _flyout.get())
+        {
+            // Not worth the trouble: it comes back with the next click.
+            flyout.Hide();
+        }
+        UI::HiddenText::Apply(*this);
+        // Those of the other tabs are kept for when they are opened again.
+        for (const auto& [key, view] : _tabViews)
+        {
+            UI::HiddenText::Apply(view);
+        }
+        // A dot is not as wide as a letter.
+        _layout();
+    }
+
     void LinkCard::PaneChanged(const Extent& pane)
     {
         if (_closed)
@@ -1969,6 +1990,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void LinkCard::_hookEvents()
     {
         const auto weakThis = get_weak();
+        _streamerModeChanged = Control::StreamerMode::Changed(winrt::auto_revoke, [weakThis, dispatcher = Dispatcher()](auto&&, auto&&) {
+            // Any window may have changed it.
+            dispatcher.RunAsync(Windows::UI::Core::CoreDispatcherPriority::High, [weakThis]() {
+                if (const auto self = weakThis.get())
+                {
+                    try
+                    {
+                        self->FollowStreamerMode();
+                    }
+                    CATCH_LOG();
+                }
+            });
+        });
         _badgeTimer.Tick(Guarded([weakThis](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
@@ -2579,7 +2613,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void LinkCard::_say(const winrt::hstring& text)
     {
         const auto announcer = Announcer();
-        announcer.Text(text);
+        announcer.Text(UI::HiddenText::Of(text));
         if (const auto peer = Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(announcer))
         {
             peer.RaiseAutomationEvent(Automation::Peers::AutomationEvents::LiveRegionChanged);

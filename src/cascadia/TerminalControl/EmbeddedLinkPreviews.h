@@ -217,7 +217,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 else if (const auto span = item.try_as<D::Span>()) { Linkify(span.Inlines(), links, provider, settings); output.push_back(item); }
                 else if (const auto run = item.try_as<D::Run>())
                 {
-                    const std::wstring text{ run.Text() };
+                    // A link leads to what is there, not to the dots of streamer mode.
+                    const std::wstring text{ winrt::Microsoft::Terminal::UI::HiddenText::Real(run) };
                     int32_t at = 0;
                     const auto makeRun = [&](int32_t start, int32_t end) {
                         D::Run part;
@@ -270,6 +271,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             Links links;
             for (const auto& block : rich.Blocks()) if (const auto paragraph = block.try_as<D::Paragraph>()) Linkify(paragraph.Inlines(), links, provider, settings);
+            winrt::Microsoft::Terminal::UI::HiddenText::Apply(rich);
             if (hoverEnabled)
             {
             for (const auto& [ref, target] : links) if (const auto link = ref.get()) C::ToolTipService::SetToolTip(link, nullptr);

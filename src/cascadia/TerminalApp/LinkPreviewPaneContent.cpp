@@ -35,6 +35,24 @@ namespace winrt::TerminalApp::implementation
             if (const auto self = weak.get(); self && self->_provider && self->_linkSettings)
                 self->_provider.InvokeLinkAction(self->_sourceText, self->_linkSettings, L"open");
         });
+        _followStreamerMode();
+    }
+
+    void LinkPreviewPaneContent::_followStreamerMode()
+    {
+        _streamerModeChanged = Control::StreamerMode::Changed(winrt::auto_revoke, [weakThis = get_weak(), dispatcher = Dispatcher()](auto&&, auto&&) {
+            // Any window may have changed it.
+            dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::High, [weakThis]() {
+                if (const auto self = weakThis.get())
+                {
+                    try
+                    {
+                        winrt::Microsoft::Terminal::UI::HiddenText::Apply(*self);
+                    }
+                    CATCH_LOG();
+                }
+            });
+        });
     }
 
     void LinkPreviewPaneContent::SetLinkSettings(const Control::IControlSettings& settings, bool compact, int32_t depth)
@@ -134,6 +152,7 @@ namespace winrt::TerminalApp::implementation
 
         _sourceText = text;
         SourceLinkText().Text(text);
+        winrt::Microsoft::Terminal::UI::HiddenText::Apply(SourceLinkText());
         _resolvedFilePath = resolvedFilePath;
         _integrationHint = integrationHint;
         _undoChoiceId = {};
@@ -208,6 +227,7 @@ namespace winrt::TerminalApp::implementation
             TicketStatusHost().Children().Clear();
             TicketMetadataHost().Children().Clear();
             TitleText().Text(_untitled());
+            winrt::Microsoft::Terminal::UI::HiddenText::Apply(TitleText());
             FieldsHost().Children().Clear();
             BodyHost().Children().Clear();
             CommentsHost().Children().Clear();
@@ -251,6 +271,7 @@ namespace winrt::TerminalApp::implementation
             _rebuildActions(nullptr);
             _setError(RS_(L"LinkPreviewUnavailable"));
             _updateEmbed();
+            winrt::Microsoft::Terminal::UI::HiddenText::Apply(*this);
             return;
         }
 
@@ -359,6 +380,7 @@ namespace winrt::TerminalApp::implementation
         _rebuildTabStrip(preview);
         _rebuildActions(preview);
         _updateEmbed();
+        winrt::Microsoft::Terminal::UI::HiddenText::Apply(*this);
     }
 
     bool LinkPreviewPaneContent::HasPage()
@@ -611,6 +633,7 @@ namespace winrt::TerminalApp::implementation
                 Controls::TextBlock badgeText;
                 badgeText.FontSize(12);
                 badgeText.Text(field.Value());
+                winrt::Microsoft::Terminal::UI::HiddenText::Label(badgeText, field.Label());
                 badge.Child(badgeText);
 
                 Controls::Grid::SetColumn(badge, 1);
@@ -625,6 +648,7 @@ namespace winrt::TerminalApp::implementation
                 Controls::TextBlock text;
                 text.Text(field.Value());
                 text.TextWrapping(TextWrapping::Wrap);
+                winrt::Microsoft::Terminal::UI::HiddenText::Label(text, field.Label());
 
                 Controls::HyperlinkButton link;
                 link.Content(text);
@@ -641,6 +665,7 @@ namespace winrt::TerminalApp::implementation
                 value.Text(field.Value());
                 value.TextWrapping(TextWrapping::Wrap);
                 value.IsTextSelectionEnabled(true);
+                winrt::Microsoft::Terminal::UI::HiddenText::Label(value, field.Label());
                 Controls::Grid::SetColumn(value, 1);
                 cell.Children().Append(value);
             }
@@ -861,6 +886,8 @@ namespace winrt::TerminalApp::implementation
                 button.IsChecked(buttonIndex && *buttonIndex == index);
             }
         }
+        winrt::Microsoft::Terminal::UI::HiddenText::Apply(BodyHost());
+        winrt::Microsoft::Terminal::UI::HiddenText::Apply(CommentsHost());
     }
 
     // One tab's content, fetched because the user opened it. Guarded twice, for
@@ -1334,6 +1361,7 @@ namespace winrt::TerminalApp::implementation
                 message = RS_(L"LinkPreviewActionFailed");
             }
             self->ActionError().Text(message);
+            winrt::Microsoft::Terminal::UI::HiddenText::Apply(self->ActionError());
             self->ActionError().Visibility(Visibility::Visible);
             co_return;
         }

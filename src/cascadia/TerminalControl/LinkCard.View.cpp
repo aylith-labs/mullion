@@ -137,6 +137,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             block.FontWeight(Windows::UI::Text::FontWeights::SemiBold());
         }
+        UI::HiddenText::Apply(block);
+        return block;
+    }
+
+    // With the name of what it is the value of: "Password" is what gives a password away.
+    Controls::TextBlock LinkCard::_valueText(const winrt::hstring& label, const winrt::hstring& value, const Tone tone)
+    {
+        const auto block = _text({}, tone, 13);
+        UI::HiddenText::Label(block, label);
+        block.Text(value);
+        UI::HiddenText::Apply(block);
         return block;
     }
 
@@ -225,11 +236,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void LinkCard::_name(const DependencyObject& element, const winrt::hstring& name)
     {
         Automation::AutomationProperties::SetName(element, name);
+        UI::HiddenText::ApplyToNames(element);
     }
 
     void LinkCard::_tip(const DependencyObject& element, const winrt::hstring& text)
     {
         Controls::ToolTipService::SetToolTip(element, text.empty() ? nullptr : winrt::box_value(text));
+        UI::HiddenText::ApplyToNames(element);
     }
 
     // The whole text in a tooltip, but only while some of it does not fit. `always` is
@@ -387,14 +400,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     // Text that leads somewhere of its own: a number, a repository, a comment. Whatever a
     // service answers, only a web address becomes a link.
-    FrameworkElement LinkCard::_addressLink(const std::wstring_view key, const Controls::TextBlock& text, const winrt::hstring& address, const winrt::hstring& tip)
+    FrameworkElement LinkCard::_addressLink(const std::wstring_view key, const Controls::TextBlock& text, const winrt::hstring& address, const winrt::hstring& tip, const winrt::hstring& label)
     {
         if (!_isWeb(address))
         {
             _tip(text, tip);
             return text;
         }
-        return _linkButton(key, text, text.Text(), tip, [address](LinkCard& self) { self._host.open(address); });
+        const auto name = UI::HiddenText::Real(text);
+        const auto link = _linkButton(key, text, label.empty() ? name : winrt::hstring{}, tip, [address](LinkCard& self) { self._host.open(address); });
+        if (!label.empty())
+        {
+            UI::HiddenText::Label(link, label);
+            _name(link, name);
+        }
+        return link;
     }
 
 #pragma endregion
@@ -775,6 +795,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         run(parts.scheme, Tone::Quiet, false);
         run(parts.host, Tone::Text, true);
         run(parts.rest, Tone::Text, false);
+        UI::HiddenText::Apply(block);
         return block;
     }
 
@@ -955,7 +976,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 std::replace_if(text.begin(), text.end(), [](const auto ch) { return ch == L'\n' || ch == L'\r' || ch == L'\t'; }, L' ');
                 const auto words = _text(winrt::hstring{ text }, Tone::Text);
                 _tipWhenCut(words, preview.Title(), tip);
-                _addText(_linkButton(L"text", words, words.Text(), {}, [](LinkCard& self) { self._openLink(); }), 1);
+                _addText(_linkButton(L"text", words, winrt::hstring{ text }, {}, [](LinkCard& self) { self._openLink(); }), 1);
             }
         }
         else if (!_open && isFile && named)
@@ -997,7 +1018,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             else if (preview.Number().empty())
             {
                 const auto crumb = _text(_crumb(), Tone::Quiet, 13);
-                _tipWhenCut(crumb, crumb.Text());
+                _tipWhenCut(crumb, _crumb());
                 _line.greys.push_back(crumb);
                 _addText(crumb, 2);
             }
@@ -1024,7 +1045,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         else if (!_open && !working)
         {
             const auto crumb = _text(_crumb(), Tone::Quiet, 13);
-            _tipWhenCut(crumb, crumb.Text());
+            _tipWhenCut(crumb, _crumb());
             _line.greys.push_back(crumb);
             _addText(crumb, 2);
         }
@@ -1572,7 +1593,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 cell.ColumnDefinitions().Append(rest);
                 cell.Children().Append(_text(field.Label(), Tone::Quiet, 13));
 
-                const auto text = _text(value, Tone::Text, 13);
+                const auto text = _valueText(field.Label(), value, Tone::Text);
                 if (field.When())
                 {
                     _tip(text, _exact(field.When().Value()));
@@ -1581,7 +1602,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     _tipWhenCut(text, value);
                 }
-                const auto element = _addressLink(L"row:" + key, text, field.LinkUri(), {});
+                const auto element = _addressLink(L"row:" + key, text, field.LinkUri(), {}, field.Label());
                 Controls::Grid::SetColumn(element, 1);
                 cell.Children().Append(element);
 
