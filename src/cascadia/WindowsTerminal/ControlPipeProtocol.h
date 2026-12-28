@@ -41,6 +41,9 @@ namespace ControlPipe
         SendInput,
         FocusPane,
         RunAction,
+        // A hover at a cell, without the mouse: what a link there shows is shown,
+        // and the answer says what that is and where.
+        HoverCell,
         // Mullion's agent skill (AgentSkill.h): print it, or install it into the
         // agent harnesses found. Served on the pipe thread; no window is involved.
         Skill,
@@ -58,6 +61,8 @@ namespace ControlPipe
         ActionNotAllowed,
         ActionFailed,
         SkillMissing,
+        NoSuchCell,
+        NotVisible,
     };
 
     inline std::string_view ErrorCode(Error error) noexcept
@@ -66,6 +71,10 @@ namespace ControlPipe
         {
         case Error::SkillMissing:
             return "skill-missing";
+        case Error::NoSuchCell:
+            return "no-such-cell";
+        case Error::NotVisible:
+            return "not-visible";
         case Error::MissingReason:
             return "missing-reason";
         case Error::BadAction:
@@ -283,8 +292,8 @@ namespace ControlPipe
     struct Request
     {
         Op op{ Op::Ping };
-        // Set for capture-pane and send-input, and for focus-pane and
-        // run-action when they name their pane by address.
+        // Set for capture-pane, send-input and hover-cell, and for focus-pane
+        // and run-action when they name their pane by address.
         std::optional<PaneAddress> pane;
         // focus-pane and run-action: the pane's connection session id (WT_SESSION).
         std::optional<GUID> session;
@@ -293,7 +302,7 @@ namespace ControlPipe
         std::wstring containing;
         // send-input payload, verbatim.
         std::wstring text;
-        // The guard: optional for send-input, required for run-action.
+        // The guard: optional for send-input and hover-cell, required for run-action.
         std::wstring requireContains;
         // capture-pane row count. 0 means "the whole viewport".
         int32_t lines{};
@@ -302,6 +311,15 @@ namespace ControlPipe
         // re-serialized as compact JSON. Only its shape is checked here; whether
         // it names an action is the settings model's call, on the UI thread.
         std::wstring action;
+        // hover-cell: the cell, counted from 0 at the top left of what the pane
+        // shows, wherever it is scrolled to. Not set when `leave` is.
+        int32_t row{};
+        int32_t column{};
+        // hover-cell: end the hover instead, as the pointer leaving the pane does.
+        bool leave{};
+        // hover-cell: how long to wait before looking at what is shown. The
+        // delay of the card runs in this time, as it does under a real pointer.
+        uint32_t dwellMs{};
 
         // Required on every request, ping included: why it was sent, and the
         // program and code path that sent it. The pipe can only see the process
@@ -316,6 +334,11 @@ namespace ControlPipe
     // The longest reason or caller a request may carry. A paragraph is not a
     // reason; it is also not something a record should have to hold.
     inline constexpr size_t MaxAttributionChars = 300;
+
+    // hover-cell: the wait when the request names none, and the longest one it
+    // may ask for. The wait holds one of the pipe's few threads.
+    inline constexpr uint32_t DefaultDwellMs = 1000;
+    inline constexpr uint32_t MaxDwellMs = 10000;
 
     namespace details
     {
@@ -394,6 +417,10 @@ namespace ControlPipe
         else if (op == "run-action")
         {
             request.op = Op::RunAction;
+        }
+        else if (op == "hover-cell")
+        {
+            request.op = Op::HoverCell;
         }
         else if (op == "skill")
         {
@@ -520,9 +547,55 @@ namespace ControlPipe
             hasAction = true;
         }
 
+        // Read for hover-cell only. Naming a cell and leaving at once could
+        // mean either, so it is one or the other.
+        if (request.op == Op::HoverCell)
+        {
+            if (root.isMember("leave"))
+            {
+                if (!root["leave"].isBool())
+                {
+                    return std::nullopt;
+                }
+                request.leave = root["leave"].asBool();
+            }
+
+            const auto readCount = [&](const char* key, int32_t& out) {
+                const auto& value = root[key];
+                if (!value.isInt() || value.isBool() || value.asInt() < 0)
+                {
+                    return false;
+                }
+                out = value.asInt();
+                return true;
+            };
+            if (request.leave)
+            {
+                if (root.isMember("row") || root.isMember("column"))
+                {
+                    return std::nullopt;
+                }
+            }
+            else if (!readCount("row", request.row) || !readCount("column", request.column))
+            {
+                return std::nullopt;
+            }
+
+            request.dwellMs = DefaultDwellMs;
+            if (root.isMember("dwellMs"))
+            {
+                int32_t dwell{};
+                if (!readCount("dwellMs", dwell) || static_cast<uint32_t>(dwell) > MaxDwellMs)
+                {
+                    return std::nullopt;
+                }
+                request.dwellMs = static_cast<uint32_t>(dwell);
+            }
+        }
+
         // A pane op without a pane, or a send-input without text, is a client
         // bug rather than a missing pane - say so.
-        if ((request.op == Op::CapturePane || request.op == Op::SendInput) && !request.pane)
+        if ((request.op == Op::CapturePane || request.op == Op::SendInput || request.op == Op::HoverCell) && !request.pane)
         {
             return std::nullopt;
         }
@@ -724,6 +797,38 @@ namespace ControlPipe
         return details::Serialize(root);
     }
 
+    // What a hover has on screen.
+    struct HoverShown
+    {
+        // "none", "line" or "card" for a link's card folded and unfolded,
+        // "tooltip" for the tip of a restored line, "pane" for a preview pane.
+        std::wstring kind{ L"none" };
+        // The link under the cell as the pane has it, shown or not. Empty when
+        // there is none.
+        std::wstring link;
+        // Where it is, in physical pixels of the whole desktop. Not set for "none".
+        std::optional<RECT> bounds;
+    };
+
+    inline std::string HoverCellResponse(const PaneAddress& address, const HoverShown& shown)
+    {
+        Json::Value root{ Json::objectValue };
+        root["ok"] = true;
+        root["id"] = FormatPaneAddress(address);
+        root["kind"] = details::Narrow(shown.kind);
+        root["link"] = details::Narrow(shown.link);
+        if (shown.bounds)
+        {
+            Json::Value bounds{ Json::objectValue };
+            bounds["left"] = static_cast<Json::Int>(shown.bounds->left);
+            bounds["top"] = static_cast<Json::Int>(shown.bounds->top);
+            bounds["width"] = static_cast<Json::Int>(shown.bounds->right - shown.bounds->left);
+            bounds["height"] = static_cast<Json::Int>(shown.bounds->bottom - shown.bounds->top);
+            root["bounds"] = std::move(bounds);
+        }
+        return details::Serialize(root);
+    }
+
     // ---------------------------------------------------------------------
     // Recording. Every request is written to the activity log and listed on
     // the tab row's pipe badge; these put a request into the words both of
@@ -753,6 +858,8 @@ namespace ControlPipe
             return L"focus-pane";
         case Op::RunAction:
             return L"run-action";
+        case Op::HoverCell:
+            return L"hover-cell";
         case Op::Skill:
             return L"skill";
         case Op::InstallSkill:
@@ -924,6 +1031,15 @@ namespace ControlPipe
                 description.detail.append(L" chars");
             }
             description.detail += L" requireContains " + details::Quote(request.requireContains, MaxRecordedNeedleChars);
+            break;
+        case Op::HoverCell:
+            description.detail = request.leave ? std::wstring{ L"leave" } :
+                                                 L"row " + std::to_wstring(request.row) + L" column " + std::to_wstring(request.column);
+            description.detail += L" dwellMs " + std::to_wstring(request.dwellMs);
+            if (!request.requireContains.empty())
+            {
+                description.detail += L" requireContains " + details::Quote(request.requireContains, MaxRecordedNeedleChars);
+            }
             break;
         case Op::Ping:
         case Op::FocusPane:

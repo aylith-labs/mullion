@@ -73,6 +73,14 @@ namespace Microsoft.Terminal.Settings.Model
         void SetSettingsGroupExpanded(String key, Boolean expanded);
         Windows.Foundation.IReference<Boolean> SettingsGroupExpanded(String key);
 
+        // The size the user dragged a link card to, in DIPs: one for each kind of
+        // preview ("item", "message", "file", "image", "page") and one for every
+        // one-line card ("line", whose height means nothing and is saved as 0).
+        // Null when that kind was never resized. ResetLinkCardSize("") forgets all.
+        void SaveLinkCardSize(String kind, Windows.Foundation.Size size);
+        Windows.Foundation.IReference<Windows.Foundation.Size> LinkCardSize(String kind);
+        void ResetLinkCardSize(String kind);
+
         // Two pieces of Settings UI chrome, kept here rather than in settings.json
         // alongside ExpandedSettingsGroups: they describe how the editor presents
         // itself, not how the Terminal behaves, and they have to persist the moment

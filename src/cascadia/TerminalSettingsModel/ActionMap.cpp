@@ -95,6 +95,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::ExportBuffer, USES_RESOURCE(L"ExportBuffer") },
                 { ShortcutAction::ExpandSelectionToWord, USES_RESOURCE(L"ExpandSelectionToWordCommandKey") },
                 { ShortcutAction::LabelLinks, USES_RESOURCE(L"LabelLinksOpenCommandKey") },
+                { ShortcutAction::FocusLinkCard, USES_RESOURCE(L"FocusLinkCardCommandKey") },
                 { ShortcutAction::Find, USES_RESOURCE(L"FindCommandKey") },
                 { ShortcutAction::FindMatch, USES_RESOURCE(L"FindMatch") },
                 { ShortcutAction::FocusPane, USES_RESOURCE(L"FocusPane") },

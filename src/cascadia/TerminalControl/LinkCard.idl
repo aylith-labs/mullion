@@ -1,0 +1,24 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "HyperlinkPreview.idl";
+
+namespace Microsoft.Terminal.Control
+{
+    // The card that opens at a link in a terminal pane. TermControl decides when one
+    // opens and closes; the card draws itself and runs its own requests.
+    [default_interface] runtimeclass LinkCard : Windows.UI.Xaml.Controls.UserControl
+    {
+        LinkCard();
+
+        // The settings pages show cards of links that do not exist. Such a card has no
+        // pane: whoever holds it sets its width, nothing on it opens or copies anything,
+        // and it asks nobody for a preview. AllFields is every field the kind can have.
+        void ShowSample(HyperlinkPreview preview, Boolean fullCard);
+        // The same card with its rows of fields being edited. There is no Save on it: every
+        // change is in SampleRows at once, and raises the event.
+        void EditSample(HyperlinkPreview preview, String kindLabel, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > rows);
+        Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > SampleRows { get; };
+        event Windows.Foundation.TypedEventHandler<LinkCard, Object> SampleRowsChanged;
+    }
+}

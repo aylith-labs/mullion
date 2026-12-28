@@ -14,6 +14,7 @@
 #include "EventArgs.h"
 #include "../inc/FontRanges.h"
 #include "HistoryFile.h"
+#include "LinkCardLayout.h"
 #include "RestoredLine.h"
 #include "../../renderer/atlas/AtlasEngine.h"
 #include "../../renderer/base/renderer.hpp"
@@ -977,6 +978,23 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Clicks go through here, and the restored line has nowhere to go. Hovering
         // asks HoveredUriText, which does report it.
         return RestoredLine::Parse(uri) ? winrt::hstring{} : winrt::hstring{ uri };
+    }
+
+    // Both of these look at one cell after another, and wait for the output only once.
+    std::pair<int32_t, int32_t> ControlCore::GetHyperlinkColumns(const Core::Point pos, const winrt::hstring& uri) const
+    {
+        const auto lock = _terminal->LockForReading();
+        return ::Microsoft::Terminal::LinkCard::LinkColumns(pos.X, _terminal->GetViewport().Width(), [&](const int32_t column) {
+            return _terminal->GetHyperlinkAtViewportPosition({ column, pos.Y }) == uri;
+        });
+    }
+
+    bool ControlCore::IsSameHyperlink(const Core::Point from, const Core::Point to, const winrt::hstring& uri) const
+    {
+        const auto lock = _terminal->LockForReading();
+        return ::Microsoft::Terminal::LinkCard::IsSameLink({ from.X, from.Y }, { to.X, to.Y }, _terminal->GetViewport().Width(), [&](const auto& cell) {
+            return _terminal->GetHyperlinkAtViewportPosition({ cell.column, cell.row }) == uri;
+        });
     }
 
     std::shared_ptr<const GraphicsImage> ControlCore::GetImage(const Core::Point pos) const

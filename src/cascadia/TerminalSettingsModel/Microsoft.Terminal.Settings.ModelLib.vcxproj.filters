@@ -107,6 +107,7 @@
     <ClInclude Include="IntegrationRegistry.h" />
     <ClInclude Include="IntegrationCredentialStore.h" />
     <ClInclude Include="IntegrationSettings.h" />
+    <ClInclude Include="LinkFieldCatalog.h" />
   </ItemGroup>
   <ItemGroup>
     <Midl Include="ActionArgs.idl" />
@@ -127,6 +128,7 @@
     <Midl Include="NewTabMenuEntry.idl" />
     <Midl Include="HyperlinkTooltipRule.idl" />
     <Midl Include="Integrations.idl" />
+    <Midl Include="LinkFieldCatalog.idl" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

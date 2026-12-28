@@ -102,82 +102,99 @@
 
     <StackPanel>
         <!--
-            The defaults and the list of rules. Hidden while a rule is open, so
-            editing a rule reads as a page of its own rather than as a block
-            grafted onto the bottom of this one.
+            The defaults and the list of rules. Hidden while a rule or the fields of
+            file cards are open, so that reads as a page of its own rather than as a
+            block grafted onto the bottom of this one.
         -->
-        <StackPanel Visibility="{x:Bind ViewModel.IsNotEditingRule, Mode=OneWay}">
+        <StackPanel Visibility="{x:Bind ViewModel.IsShowingList, Mode=OneWay}">
             <!--  Defaults, moved here from the Interaction page  -->
             <StackPanel Spacing="2"
                         Style="{StaticResource SettingsStackStyle}">
                 <TextBlock x:Uid="LinkTooltip_DefaultsHeader"
                            Style="{StaticResource TextBlockSubHeaderStyle}" />
 
-                <!-- Live Preview Mockup Card -->
+                <!--
+                    A real card, of an invented issue, as "Open links as" below makes it
+                    open. It is put in by code and does not react to the pointer.
+                -->
                 <Border Margin="0,4,0,12"
                         Padding="14"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
-                        CornerRadius="8"
-                        MaxWidth="600"
-                        HorizontalAlignment="Left">
+                        CornerRadius="{ThemeResource ControlCornerRadius}">
                     <StackPanel Spacing="10">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontSize="15" Glyph="&#xE8B9;" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
-                            <TextBlock Text="Preview Appearance" FontWeight="SemiBold" FontSize="13" />
-                        </StackPanel>
-
-                        <!-- Tooltip Card Mockup -->
-                        <Border Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="12">
-                            <StackPanel Spacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <FontIcon FontSize="16" Glyph="&#xE82D;" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
-                                    <TextBlock Text="GitHub Pull Request" FontWeight="SemiBold" FontSize="13" />
-                                    <Border Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
-                                            CornerRadius="10"
-                                            Padding="6,1,6,1"
-                                            Margin="4,0,0,0">
-                                        <TextBlock Text="Open" FontSize="11" Foreground="{ThemeResource SystemFillColorSuccessBrush}" FontWeight="SemiBold" />
-                                    </Border>
-                                </StackPanel>
-
-                                <RichTextBlock IsTextSelectionEnabled="False">
-                                    <Paragraph FontFamily="Cascadia Code, Consolas" FontSize="12">
-                                        <Run Text="https://github.com/" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <Run Text="microsoft/terminal" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                        <Run Text="/pull/" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <Run Text="18920" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                    </Paragraph>
-                                </RichTextBlock>
-
-                                <TextBlock Text="Add hyperlink preview cards and customizable platform rules"
-                                           FontWeight="SemiBold"
-                                           FontSize="12"
-                                           TextWrapping="Wrap" />
-
-                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
-                                    <Button Padding="8,3,8,3" FontSize="12" AllowFocusOnInteraction="False">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <FontIcon FontSize="12" Glyph="&#xE8A7;" />
-                                            <TextBlock Text="Open" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Padding="8,3,8,3" FontSize="12" AllowFocusOnInteraction="False">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <FontIcon FontSize="12" Glyph="&#xE8C8;" />
-                                            <TextBlock Text="Copy link" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock x:Uid="LinkTooltip_PreviewAppearance"
+                                   Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <Border x:Name="PreviewHost"
+                                Margin="0,0,0,8"
+                                AutomationProperties.AccessibilityView="Raw"
+                                IsHitTestVisible="False"
+                                SizeChanged="PreviewHost_SizeChanged" />
                     </StackPanel>
                 </Border>
+
+                <local:SettingsCard x:Name="HyperlinkOpenAs"
+                                    x:Uid="Globals_HyperlinkOpenAs"
+                                    IsForkFeature="True">
+                    <ComboBox AutomationProperties.AccessibilityView="Content"
+                              ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                              ItemsSource="{x:Bind ViewModel.OpenAsList, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.CurrentOpenAs, Mode=TwoWay}"
+                              Style="{StaticResource ComboBoxSettingStyle}" />
+                </local:SettingsCard>
+
+                <!--
+                    The sites are the ones a card said "Always for" to. They only count
+                    while this is on Ask, and can be taken out whatever it is on.
+                -->
+                <local:SettingsExpander x:Name="HyperlinkWebDetails"
+                                        x:Uid="Globals_HyperlinkWebDetails"
+                                        IsForkFeature="True">
+                    <ComboBox AutomationProperties.AccessibilityView="Content"
+                              ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                              ItemsSource="{x:Bind ViewModel.WebDetailsList, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.CurrentWebDetails, Mode=TwoWay}"
+                              Style="{StaticResource ComboBoxSettingStyle}" />
+                    <local:SettingsExpander.Items>
+                        <local:SettingsCard x:Name="HyperlinkWebDetailsSites"
+                                            x:Uid="Globals_HyperlinkWebDetailsSites"
+                                            ContentAlignment="Vertical"
+                                            HorizontalContentAlignment="Left">
+                            <StackPanel>
+                                <TextBlock x:Uid="LinkTooltip_NoWebDetailsSites"
+                                           Style="{StaticResource DisclaimerStyle}"
+                                           Visibility="{x:Bind ViewModel.HasNoWebDetailsSites, Mode=OneWay}" />
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.WebDetailsSites, Mode=OneWay}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="local:IntegrationChoiceViewModel">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="8">
+                                                <Button x:Uid="LinkTooltip_RemoveWebDetailsSite"
+                                                        AutomationProperties.HelpText="{x:Bind DisplayName}"
+                                                        Click="RemoveWebDetailsSite_Click"
+                                                        Tag="{x:Bind}">
+                                                    <FontIcon FontSize="{StaticResource StandardIconSize}"
+                                                              Glyph="&#xE74D;" />
+                                                </Button>
+                                                <TextBlock VerticalAlignment="Center"
+                                                           IsTextSelectionEnabled="True"
+                                                           Text="{x:Bind DisplayName}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </local:SettingsCard>
+                    </local:SettingsExpander.Items>
+                </local:SettingsExpander>
+
+                <local:SettingsCard x:Name="HyperlinkFileCards"
+                                    x:Uid="LinkTooltip_FileCards"
+                                    IsForkFeature="True">
+                    <Button x:Uid="LinkTooltip_EditFileCards"
+                            Click="EditFileCards_Click" />
+                </local:SettingsCard>
 
                 <local:SettingsCard x:Name="DetectURLs"
                                     x:Uid="Globals_DetectURLs">
@@ -340,10 +357,7 @@
 
                 <!--
                     The button row: the switch is the group's header, and what the
-                    row carries and which end of the card it sits on are inside.
-                    The integration logo is deliberately NOT in here - it is drawn
-                    whether or not there are buttons, so gating it on this switch
-                    would grey out a setting that still applies.
+                    row carries is inside.
                 -->
                 <local:SettingsExpander x:Name="HyperlinkTooltipActions"
                                         x:Uid="Globals_HyperlinkTooltipActions"
@@ -359,39 +373,13 @@
                             <ItemsControl ItemTemplate="{StaticResource ButtonChoiceTemplate}"
                                           ItemsSource="{x:Bind ViewModel.ButtonChoices, Mode=OneWay}" />
                         </local:SettingsCard>
-
-                        <local:SettingsCard x:Name="HyperlinkActionPlacement"
-                                            x:Uid="Globals_HyperlinkActionPlacement"
-                                            IsEnabled="{x:Bind ViewModel.HyperlinkTooltipActions, Mode=OneWay}">
-                            <ComboBox AutomationProperties.AccessibilityView="Content"
-                                      ItemTemplate="{StaticResource EnumComboBoxTemplate}"
-                                      ItemsSource="{x:Bind ViewModel.ActionPlacementList, Mode=OneWay}"
-                                      SelectedItem="{x:Bind ViewModel.CurrentActionPlacement, Mode=TwoWay}"
-                                      Style="{StaticResource ComboBoxSettingStyle}" />
-                        </local:SettingsCard>
                     </local:SettingsExpander.Items>
                 </local:SettingsExpander>
 
-                <local:SettingsCard x:Name="HyperlinkIntegrationDisplayMode"
-                                    x:Uid="Globals_HyperlinkIntegrationDisplayMode">
-                    <ComboBox AutomationProperties.AccessibilityView="Content"
-                              ItemTemplate="{StaticResource EnumComboBoxTemplate}"
-                              ItemsSource="{x:Bind ViewModel.IntegrationDisplayModeList, Mode=OneWay}"
-                              SelectedItem="{x:Bind ViewModel.CurrentIntegrationDisplayMode, Mode=TwoWay}"
-                              Style="{StaticResource ComboBoxSettingStyle}" />
-                </local:SettingsCard>
-
-                <local:SettingsCard x:Name="HyperlinkTooltipHint"
-                                    x:Uid="Globals_HyperlinkTooltipHint">
-                    <ToggleSwitch IsOn="{x:Bind ViewModel.HyperlinkTooltipHint, Mode=TwoWay}"
-                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
-                </local:SettingsCard>
-
                 <!--
                     Off by default: this is a diagnostic, and the answer it gives is
-                    most useful when a rule is not doing what you expected. Not under
-                    the button-row switch above, because it is not one of the buttons
-                    and stays useful with the whole row turned off.
+                    most useful when a rule is not doing what you expected. The card has
+                    the name in its More menu, so this is not one of the buttons above.
                 -->
                 <local:SettingsCard x:Name="HyperlinkTooltipShowRule"
                                     x:Uid="Globals_HyperlinkTooltipShowRule"
@@ -565,6 +553,12 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
+        </StackPanel>
+
+        <!--  The fields of file cards: "Link Tooltip > File cards" in the breadcrumb  -->
+        <StackPanel Style="{StaticResource SettingsStackStyle}"
+                    Visibility="{x:Bind ViewModel.IsEditingFileCards, Mode=OneWay}">
+            <local:LinkCardFields x:Name="FileCardFields" />
         </StackPanel>
 
         <!--

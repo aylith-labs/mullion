@@ -298,6 +298,20 @@ std::vector<RECT> WindowEmperor::PoppedOutWindows() const
     return rects;
 }
 
+// The name in a saved layout that is nothing but the action to open a named window.
+// TerminalPage::PersistState writes those. Empty for any other layout.
+static winrt::hstring savedWorkspaceName(const WindowLayout& layout)
+{
+    const auto actions = layout ? layout.TabLayout() : nullptr;
+    if (!actions || actions.Size() != 1)
+    {
+        return {};
+    }
+    const auto action = actions.GetAt(0);
+    const auto args = action && action.Action() == ShortcutAction::OpenWorkspace ? action.Args().try_as<OpenWorkspaceArgs>() : nullptr;
+    return args ? args.Name() : winrt::hstring{};
+}
+
 void WindowEmperor::CreateNewWindow(winrt::TerminalApp::WindowRequestedArgs args)
 {
     _assertIsMainThread();
@@ -774,6 +788,87 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
         }
     }
 
+    case ControlPipe::Op::HoverCell:
+    {
+        const auto host = GetWindowById(request.pane->window);
+        const auto window = host ? host->GetWindow() : nullptr;
+        if (!window)
+        {
+            exchange.error = ControlPipe::Error::NoSuchPane;
+            return;
+        }
+
+        // Behind other windows is fine. In a window that is not on screen at all
+        // nothing is drawn and nothing has a place, so say that instead. A hover
+        // can still be ended there.
+        const auto handle = window->GetHandle();
+        if (!request.leave && (!IsWindowVisible(handle) || IsIconic(handle)))
+        {
+            exchange.error = ControlPipe::Error::NotVisible;
+            return;
+        }
+
+        const auto fail = [&](const winrt::TerminalApp::ControlPipeStatus status) {
+            switch (status)
+            {
+            case winrt::TerminalApp::ControlPipeStatus::Ok:
+                return false;
+            case winrt::TerminalApp::ControlPipeStatus::NeedleGone:
+                exchange.error = ControlPipe::Error::NeedleGone;
+                return true;
+            case winrt::TerminalApp::ControlPipeStatus::NoSuchCell:
+                exchange.error = ControlPipe::Error::NoSuchCell;
+                return true;
+            case winrt::TerminalApp::ControlPipeStatus::NotVisible:
+                exchange.error = ControlPipe::Error::NotVisible;
+                return true;
+            case winrt::TerminalApp::ControlPipeStatus::NoSuchPane:
+            default:
+                exchange.error = ControlPipe::Error::NoSuchPane;
+                return true;
+            }
+        };
+
+        const auto logic = host->Logic();
+        if (!exchange.readHover)
+        {
+            fail(request.leave ? logic.ControlPipeEndHover(request.pane->tab, request.pane->pane, winrt::hstring{ request.requireContains }) :
+                                 logic.ControlPipeHoverCell(request.pane->tab,
+                                                            request.pane->pane,
+                                                            request.row,
+                                                            request.column,
+                                                            winrt::hstring{ request.requireContains },
+                                                            winrt::hstring{ request.caller },
+                                                            winrt::hstring{ request.reason }));
+            return;
+        }
+
+        const auto result = logic.ControlPipeReadHover(request.pane->tab, request.pane->pane);
+        if (fail(result.Status))
+        {
+            return;
+        }
+        exchange.hover.kind = std::wstring{ result.Kind };
+        exchange.hover.link = std::wstring{ result.Link };
+        if (result.Bounds.Width > 0 && result.Bounds.Height > 0)
+        {
+            // From the island's own coordinates to the desktop's. The island and
+            // not the window: with a custom title bar it does not start at the
+            // top of the client area.
+            const auto scale = window->GetCurrentDpiScale();
+            POINT corners[]{
+                { std::lround(result.Bounds.X * scale), std::lround(result.Bounds.Y * scale) },
+                { std::lround((result.Bounds.X + result.Bounds.Width) * scale), std::lround((result.Bounds.Y + result.Bounds.Height) * scale) },
+            };
+            for (auto& corner : corners)
+            {
+                ClientToScreen(window->GetInteropHandle(), &corner);
+            }
+            exchange.hover.bounds = RECT{ corners[0].x, corners[0].y, corners[1].x, corners[1].y };
+        }
+        return;
+    }
+
     default:
         exchange.error = ControlPipe::Error::BadRequest;
         return;
@@ -1053,9 +1148,31 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         {
             _needsPersistenceCleanup = true;
 
+            // With another "when Terminal starts" chosen since, nothing is restored.
+            const auto restoring = _app.Logic().Settings().GlobalSettings().ShouldUsePersistedLayout();
             uint32_t startIdx = 0;
             for (const auto layout : layouts)
             {
+                // A named window is saved under its name, and here is only the action
+                // that opens it. Running that in a window made for it alone builds the
+                // named one in the middle of the other's first layout, where it has no
+                // size yet, and loses its splits. So it is opened right here. A name with
+                // nothing saved under it still goes the long way, for an empty window.
+                if (const auto name = restoring ? savedWorkspaceName(layout) : winrt::hstring{}; !name.empty())
+                {
+                    const auto saved = state.AllPersistedWorkspaces();
+                    const auto open = GetWindowByName(name) != nullptr;
+                    if (open || (saved && saved.HasKey(name)))
+                    {
+                        if (!open)
+                        {
+                            OpenWindow(name);
+                        }
+                        startIdx += 1;
+                        continue;
+                    }
+                }
+
                 hstring args[] = { L"wt", L"-w", L"new", L"-s", winrt::to_hstring(startIdx) };
                 _dispatchCommandlineCommon(args, cwd, env, showCmd);
                 startIdx += 1;

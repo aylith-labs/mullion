@@ -13,6 +13,7 @@
       VerticalAlignment="Top"
       d:DesignHeight="36"
       d:DesignWidth="400"
+      AutomationProperties.AccessibilityView="Raw"
       SizeChanged="Root_SizeChanged"
       mc:Ignorable="d">
 

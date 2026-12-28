@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "TextMenuFlyout.h"
+#include "HiddenText.h"
 
 #include "TextMenuFlyout.g.cpp"
 
@@ -110,6 +111,10 @@ namespace winrt::Microsoft::Terminal::UI::implementation
     {
         auto target = Target();
         if (!target)
+        {
+            return;
+        }
+        if (HiddenText::Copy(target))
         {
             return;
         }

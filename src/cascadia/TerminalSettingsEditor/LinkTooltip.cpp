@@ -5,6 +5,7 @@
 #include "LinkTooltip.h"
 #include "LinkTooltip.g.cpp"
 #include "LinkTooltipPresets.h"
+#include "LinkCardSample.h"
 
 using namespace winrt::Windows::UI::Xaml;
 using namespace winrt::Windows::UI::Xaml::Navigation;
@@ -24,6 +25,23 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _weakWindowRoot = args.WindowRoot();
         BringIntoViewWhenLoaded(args.ElementToFocus());
 
+        _viewModelChangedRevoker = _ViewModel.PropertyChanged(winrt::auto_revoke, [weakThis = get_weak()](auto&&, const Data::PropertyChangedEventArgs& changed) {
+            const auto self = weakThis.get();
+            if (!self)
+            {
+                return;
+            }
+            if (changed.PropertyName() == L"HyperlinkOpenAs")
+            {
+                self->_updatePreview();
+            }
+            else if (changed.PropertyName() == L"IsEditingFileCards" && self->_ViewModel.IsEditingFileCards())
+            {
+                self->FileCardFields().Load(self->_ViewModel.GlobalSettings(), {});
+            }
+        });
+        _updatePreview();
+
         TraceLoggingWrite(
             g_hTerminalSettingsEditorProvider,
             "NavigatedToPage",
@@ -31,6 +49,52 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             TraceLoggingValue("linkTooltip", "PageId", "The identifier of the page that was navigated to"),
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+    }
+
+    // The sizes a card has before anybody resized one.
+    void LinkTooltip::_updatePreview()
+    {
+        const auto sample = LinkCardSample::Issue();
+        if (!sample)
+        {
+            return;
+        }
+        if (!_preview)
+        {
+            _preview = winrt::Microsoft::Terminal::Control::LinkCard{};
+            _preview.HorizontalAlignment(HorizontalAlignment::Left);
+            PreviewHost().Child(_preview);
+        }
+        const auto full = _ViewModel.HyperlinkOpenAs() == Model::HyperlinkOpenAs::FullCard;
+        // Not a number: as high as the line is.
+        _preview.Height(full ? 270.0 : std::numeric_limits<double>::quiet_NaN());
+        _sizePreview(PreviewHost().ActualWidth());
+        _preview.ShowSample(sample, full);
+    }
+
+    void LinkTooltip::_sizePreview(const double room)
+    {
+        if (_preview && room > 0)
+        {
+            const auto widest = _ViewModel.HyperlinkOpenAs() == Model::HyperlinkOpenAs::FullCard ? 480.0 : 640.0;
+            _preview.Width(std::min(widest, room));
+        }
+    }
+
+    void LinkTooltip::PreviewHost_SizeChanged(const IInspectable& /*sender*/, const SizeChangedEventArgs& e)
+    {
+        _sizePreview(e.NewSize().Width);
+    }
+
+    void LinkTooltip::RemoveWebDetailsSite_Click(const IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        const auto site = sender.as<FrameworkElement>().Tag().as<Editor::IntegrationChoiceViewModel>();
+        _ViewModel.RequestRemoveWebDetailsSite(site.Id());
+    }
+
+    void LinkTooltip::EditFileCards_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)
+    {
+        _ViewModel.IsEditingFileCards(true);
     }
 
     void LinkTooltip::AddRuleButton_Click(const IInspectable& /*sender*/, const winrt::Microsoft::UI::Xaml::Controls::SplitButtonClickEventArgs& /*e*/)

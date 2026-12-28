@@ -476,14 +476,6 @@
     <value>Which built-in buttons the tooltip shows. Buttons left off are still in its ⋯ menu. For a path, Copy link copies it as written and Copy path copies the Windows path it opens. A rule can override this for the links it matches.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipButtons.Header".</comment>
   </data>
-  <data name="Globals_HyperlinkTooltipHint.Header" xml:space="preserve">
-    <value>Show the "Click to follow link" hint</value>
-    <comment>{Locked="Click to follow link"} Header for a control to toggle the hint line at the bottom of the link tooltip.</comment>
-  </data>
-  <data name="Globals_HyperlinkTooltipHint.Description" xml:space="preserve">
-    <value>The line at the bottom of the tooltip explaining how to open the link.</value>
-    <comment>Additional text presented near "Globals_HyperlinkTooltipHint.Header".</comment>
-  </data>
   <data name="Globals_HyperlinkLabelLetters.Header" xml:space="preserve">
     <value>Letters for link labels</value>
     <comment>Header for a control to choose the letters that label links on screen, so that a link can be opened from the keyboard.</comment>
@@ -517,7 +509,7 @@
     <comment>Header for a control to toggle whether the link tooltip carries action buttons.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipActions.Description" xml:space="preserve">
-    <value>Turns the whole row of buttons off. Which buttons the row carries, and where it sits, are chosen inside.</value>
+    <value>Turns the whole row of buttons off. Which buttons the row carries is chosen inside.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipActions.Header".</comment>
   </data>
   <data name="Globals_SafeUriSchemes.Header" xml:space="preserve">
@@ -5246,41 +5238,96 @@ This action is applied immediately and cannot be undone.</value>
     <value>None</value>
     <comment>An option to choose from for a rule's "integration" setting. No integration previews the match.</comment>
   </data>
-  <data name="LinkTooltip_IntegrationDisplayModeNone.Content" xml:space="preserve">
-    <value>None</value>
+  <data name="LinkTooltip_PreviewAppearance.Text" xml:space="preserve">
+    <value>Preview Appearance</value>
+    <comment>Header above an example of the card that opens at a link.</comment>
   </data>
-  <data name="LinkTooltip_IntegrationDisplayModeAbove.Content" xml:space="preserve">
-    <value>Above link (header)</value>
+  <data name="Globals_HyperlinkOpenAs.Header" xml:space="preserve">
+    <value>Open links as</value>
+    <comment>Header for a control to choose whether a link opens as one line or as the full card. The choices are "One line" and "Full card".</comment>
   </data>
-  <data name="LinkTooltip_IntegrationDisplayModeLeft.Content" xml:space="preserve">
-    <value>Left of link (compact)</value>
+  <data name="Globals_HyperlinkOpenAs.Description" xml:space="preserve">
+    <value>What you see first when you point at a link. The arrow on it switches between the two. Files and pictures always open as the full card.</value>
+    <comment>Additional text presented near "Globals_HyperlinkOpenAs.Header".</comment>
   </data>
-  <data name="LinkTooltip_ActionPlacementFarFromLink.Content" xml:space="preserve">
-    <value>Far edge</value>
-    <comment>One choice for which edge of the link tooltip its buttons sit on: the edge furthest from the link being pointed at.</comment>
+  <data name="LinkTooltip_OpenAsOneLine.Content" xml:space="preserve">
+    <value>One line</value>
+    <comment>An option to choose from for the "open links as" setting. A link opens as a card of one line.</comment>
   </data>
-  <data name="LinkTooltip_ActionPlacementNearLink.Content" xml:space="preserve">
-    <value>Next to the link</value>
-    <comment>One choice for which edge of the link tooltip its buttons sit on: the edge closest to the link being pointed at.</comment>
+  <data name="LinkTooltip_OpenAsFullCard.Content" xml:space="preserve">
+    <value>Full card</value>
+    <comment>An option to choose from for the "open links as" setting. A link opens as the whole card.</comment>
   </data>
-  <data name="Globals_HyperlinkIntegrationDisplayMode.Header" xml:space="preserve">
-    <value>Integration logo display</value>
+  <data name="Globals_HyperlinkWebDetails.Header" xml:space="preserve">
+    <value>Details of web pages</value>
+    <comment>Header for a control to choose whether the title, description and picture of a web page are read from it when the user points at a link to it.</comment>
   </data>
-  <data name="Globals_HyperlinkIntegrationDisplayMode.Description" xml:space="preserve">
-    <value>Choose where the integration's logo is shown in the tooltip</value>
+  <data name="Globals_HyperlinkWebDetails.Description" xml:space="preserve">
+    <value>Title, description and picture of a plain web link. Ask: the card has a button for them. Always: they load when you point at the link. No cookies are sent. Addresses on your network always ask, and addresses that look like they hold a key are not asked.</value>
+    <comment>Additional text presented near "Globals_HyperlinkWebDetails.Header". "Ask" and "Always" are the choices LinkTooltip_WebDetailsAsk and LinkTooltip_WebDetailsAlways.</comment>
   </data>
-  <data name="Globals_HyperlinkActionPlacement.Header" xml:space="preserve">
-    <value>Button row position</value>
+  <data name="LinkTooltip_WebDetailsAlways.Content" xml:space="preserve">
+    <value>Always</value>
+    <comment>An option to choose from for the "details of web pages" setting. They load when the user points at a link.</comment>
   </data>
-  <data name="Globals_HyperlinkActionPlacement.Description" xml:space="preserve">
-    <value>The tooltip opens below the link, or above it when there is no room. This picks which edge of it the buttons sit on: the one next to the link, or the far one. Rule details always sit on the far edge.</value>
+  <data name="LinkTooltip_WebDetailsAsk.Content" xml:space="preserve">
+    <value>Ask</value>
+    <comment>An option to choose from for the "details of web pages" setting. The card has a button that loads them.</comment>
+  </data>
+  <data name="LinkTooltip_WebDetailsNever.Content" xml:space="preserve">
+    <value>Never</value>
+    <comment>An option to choose from for the "details of web pages" setting. They are never loaded.</comment>
+  </data>
+  <data name="Globals_HyperlinkWebDetailsSites.Header" xml:space="preserve">
+    <value>Sites that are always allowed</value>
+    <comment>Header for the list of web sites whose details are loaded without asking.</comment>
+  </data>
+  <data name="Globals_HyperlinkWebDetailsSites.Description" xml:space="preserve">
+    <value>Used when the setting above is Ask. You add a site on its card, with "Always for" and its name.</value>
+    <comment>Additional text presented near "Globals_HyperlinkWebDetailsSites.Header". "Ask" is LinkTooltip_WebDetailsAsk.</comment>
+  </data>
+  <data name="LinkTooltip_NoWebDetailsSites.Text" xml:space="preserve">
+    <value>No sites yet</value>
+    <comment>Shown instead of the list of always allowed web sites while it is empty.</comment>
+  </data>
+  <data name="LinkTooltip_RemoveWebDetailsSite.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove this site</value>
+    <comment>The accessible name of a button that takes one web site out of the list of always allowed sites.</comment>
+  </data>
+  <data name="LinkTooltip_RemoveWebDetailsSite.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove this site</value>
+    <comment>The tooltip of a button that takes one web site out of the list of always allowed sites.</comment>
+  </data>
+  <data name="LinkTooltip_FileCards.Header" xml:space="preserve">
+    <value>File cards</value>
+    <comment>Header for a button that opens the page where the fields on the cards of files are chosen. Also the title of that page.</comment>
+  </data>
+  <data name="LinkTooltip_FileCards.Description" xml:space="preserve">
+    <value>The rows of fields under the name of a picture, a video, a document or another file.</value>
+    <comment>Additional text presented near "LinkTooltip_FileCards.Header".</comment>
+  </data>
+  <data name="LinkTooltip_EditFileCards.Content" xml:space="preserve">
+    <value>Edit fields…</value>
+    <comment>A button that opens the page where the fields on the cards of files are chosen.</comment>
+  </data>
+  <data name="LinkCardFields_UnderTitle.Header" xml:space="preserve">
+    <value>Fields under the title</value>
+    <comment>Header for the editor of the rows of fields a card shows under its title.</comment>
+  </data>
+  <data name="LinkCardFields_UnderTitle.Description" xml:space="preserve">
+    <value>Shown on the one-line view of a link. The same editor opens on a card: More, Edit fields. Each kind of link has its own rows.</value>
+    <comment>Additional text presented near "LinkCardFields_UnderTitle.Header". "More" and "Edit fields" are a menu and a command on the card.</comment>
+  </data>
+  <data name="LinkCardFields_KindBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Kind of link</value>
+    <comment>The accessible name of a list that chooses which kind of link the fields below are for: pull requests, issues, commits.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipShowRule.Header" xml:space="preserve">
     <value>Show which rule matched</value>
-    <comment>Header for a control to toggle whether the link tooltip names the rule that produced it.</comment>
+    <comment>Header for a control to toggle whether the link card names the rule that applies to its link.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipShowRule.Description" xml:space="preserve">
-    <value>Names the rule the tooltip came from, on its far edge, and says so when no rule matched. Click the name to open that rule here.</value>
+    <value>Puts the rule's name beside "Edit the rule for this link" in the card's More menu, and says so when no rule matched.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipShowRule.Header".</comment>
   </data>
   <data name="Nav_Integrations.Content" xml:space="preserve">
@@ -5363,21 +5410,33 @@ This action is applied immediately and cannot be undone.</value>
     <value>Built in</value>
     <comment>A short tag drawn beside an integration's name, marking it as one that ships with the Terminal rather than one loaded from a file.</comment>
   </data>
-  <data name="Integrations_FieldsHeader.Text" xml:space="preserve">
-    <value>Show in tooltip</value>
-    <comment>Header for the group of check boxes choosing which of an integration's fields appear on the link tooltip.</comment>
+  <data name="Integrations_LinkCardHeader.Text" xml:space="preserve">
+    <value>Link card</value>
+    <comment>Header for the settings of the card that opens at a link of this integration.</comment>
+  </data>
+  <data name="Integrations_FieldsInDetails.Header" xml:space="preserve">
+    <value>Fields in Details</value>
+    <comment>Header for a collapsible list of check boxes choosing which fields the "Details" tab of the card lists.</comment>
+  </data>
+  <data name="Integrations_FieldsInDetails.Description" xml:space="preserve">
+    <value>Which facts the full card lists, in the same groups.</value>
+    <comment>Additional text presented near "Integrations_FieldsInDetails.Header".</comment>
+  </data>
+  <data name="Integrations_TabComments" xml:space="preserve">
+    <value>One more request for each link.</value>
+    <comment>Shown near a switch for the comments or replies on the card of a link: turning it on costs one more request to the service.</comment>
+  </data>
+  <data name="Integrations_TabGitHubText" xml:space="preserve">
+    <value>The text of the pull request, issue or commit.</value>
+    <comment>Shown near a switch for the "Description" tab on the card of a GitHub link.</comment>
+  </data>
+  <data name="Integrations_TabJiraText" xml:space="preserve">
+    <value>The text of the ticket.</value>
+    <comment>Shown near a switch for the "Description" tab on the card of a Jira link.</comment>
   </data>
   <data name="Integrations_DefaultFieldGroup" xml:space="preserve">
     <value>Details</value>
     <comment>The name given to the group of an integration's fields that its definition puts in no group of its own.</comment>
-  </data>
-  <data name="Integrations_TabsHeader.Text" xml:space="preserve">
-    <value>Show as tabs</value>
-    <comment>Header for the group of check boxes choosing which extra panels of content appear on the link tooltip.</comment>
-  </data>
-  <data name="Integrations_TabsDescription.Text" xml:space="preserve">
-    <value>Longer content this integration can fetch, shown beside the fields rather than among them.</value>
-    <comment>A description of the extra content panels listed below it.</comment>
   </data>
   <data name="Integrations_MatchersHeader.Text" xml:space="preserve">
     <value>Detect in output</value>

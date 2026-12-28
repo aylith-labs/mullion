@@ -184,6 +184,14 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.Collections.IMap<String, IntegrationSettings> Integrations { get; set; };
         Boolean HasIntegrations { get; };
         void ClearIntegrations();
+        // Sites whose page details load without asking while hyperlink.webDetails is "ask".
+        INHERITABLE_SETTING(IVector<String>, HyperlinkWebDetailsSites);
+        // Rows of field keys under the title of a card, by kind of link, for the kinds no
+        // integration owns: "webPage", "media", "file". An integration's kinds are in
+        // IntegrationSettings.Rows. LinkFieldCatalog reads and writes both.
+        Windows.Foundation.Collections.IMap<String, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > > HyperlinkFieldRows { get; set; };
+        Boolean HasHyperlinkFieldRows { get; };
+        void ClearHyperlinkFieldRows();
         INHERITABLE_SETTING(Boolean, AllowHeadless);
         INHERITABLE_SETTING(Boolean, ControlPipeEnabled);
         INHERITABLE_SETTING(Boolean, MullionLinks);
@@ -326,6 +334,8 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(PaneTitlebarVisibility, PaneTitlebarVisibility);
         INHERITABLE_SETTING(HyperlinkIntegrationDisplayMode, HyperlinkIntegrationDisplayMode);
         INHERITABLE_SETTING(HyperlinkActionPlacement, HyperlinkActionPlacement);
+        INHERITABLE_SETTING(HyperlinkOpenAs, HyperlinkOpenAs);
+        INHERITABLE_SETTING(HyperlinkWebDetails, HyperlinkWebDetails);
         INHERITABLE_SETTING(IVector<HyperlinkTooltipRule>, HyperlinkTooltipRules);
         INHERITABLE_SETTING(Boolean, HyperlinkManualRuleOrder);
         INHERITABLE_SETTING(Boolean, ScrollToChangeOpacity);

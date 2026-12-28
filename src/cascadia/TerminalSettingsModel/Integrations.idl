@@ -211,6 +211,11 @@ namespace Microsoft.Terminal.Settings.Model
         // naming this step is first opened. For a payload nobody has asked to
         // see yet -- a hundred issue comments behind a Comments tab.
         Boolean Deferred;
+
+        // The answer is the same for many links: who is signed in, what a channel
+        // is called. Asked beside the other steps rather than before them, kept
+        // for an hour, and done without when it is late. No other step may use it.
+        Boolean Shared;
     }
 
     // One row of the card's representation of a fetched result.
@@ -239,6 +244,49 @@ namespace Microsoft.Terminal.Settings.Model
         String Color;
         String Format;        // "relativeTime" | "date" | ""
         Boolean DefaultVisible;
+        // An invented value, for a settings page that shows the field without a link.
+        String Sample;
+    }
+
+    // One field the rows under a card's title can hold.
+    [default_interface] runtimeclass LinkFieldInfo
+    {
+        LinkFieldInfo();
+
+        String Key;
+        String Label;
+        String Sample;
+        // The first line of the card always shows this one, so a row cannot.
+        Boolean OnFirstLine;
+    }
+
+    // Fields that belong together: a heading in Details and in the field menu.
+    [default_interface] runtimeclass LinkFieldGroup
+    {
+        LinkFieldGroup();
+
+        String Key;
+        String Label;
+        Windows.Foundation.Collections.IVector<LinkFieldInfo> Fields;
+    }
+
+    // One kind of link and the fields it has: a GitHub pull request, a Jira ticket,
+    // a picture. Each kind keeps its own rows.
+    [default_interface] runtimeclass LinkFieldKind
+    {
+        LinkFieldKind();
+
+        // The integration's id; empty for web pages and files.
+        String Service;
+        String Key;
+        // Plural, as the settings name it: "Pull requests".
+        String Label;
+        // Which remembered size its card uses: "item", "message", "file", "image", "page".
+        String CardKind;
+        // Manifest only. The first kind whose template expands to something
+        // present is the kind of a link; an empty template always matches.
+        String When;
+        Windows.Foundation.Collections.IVector<LinkFieldGroup> Groups;
     }
 
     // A parsed integration.json: the plugin's knowledge of a tool (how to match
@@ -268,6 +316,7 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.Collections.IVector<IntegrationFetchStep> FetchSteps;
         Windows.Foundation.Collections.IVector<IntegrationDisplayField> Fields;
         Windows.Foundation.Collections.IVector<IntegrationFieldGroup> FieldGroups;
+        Windows.Foundation.Collections.IVector<LinkFieldKind> LinkKinds;
         Windows.Foundation.Collections.IVector<IntegrationTab> Tabs;
         Windows.Foundation.Collections.IVector<IntegrationAction> Actions;
         // Patterns the terminal scans output for while this integration is
@@ -294,6 +343,9 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.Collections.IMap<String, Boolean> Fields;
         // Same, for tabs.
         Windows.Foundation.Collections.IMap<String, Boolean> Tabs;
+        // Rows of field keys under the title of a card, by the key of the kind of
+        // link (LinkFieldKind.Key). A kind that is not mentioned has no rows.
+        Windows.Foundation.Collections.IMap<String, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > > Rows;
     }
 
     // Discovers manifests: built-ins embedded in this DLL, then

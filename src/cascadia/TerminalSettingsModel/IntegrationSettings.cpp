@@ -14,9 +14,46 @@ static constexpr std::string_view EnabledKey{ "enabled" };
 static constexpr std::string_view ValuesKey{ "settings" };
 static constexpr std::string_view FieldsKey{ "fields" };
 static constexpr std::string_view TabsKey{ "tabs" };
+static constexpr std::string_view RowsKey{ "rows" };
 
 namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 {
+    LinkFieldRows CopyLinkFieldRows(const LinkFieldRows& rows)
+    {
+        if (!rows)
+        {
+            return nullptr;
+        }
+        auto copy = winrt::single_threaded_vector<IVector<hstring>>();
+        for (const auto& row : rows)
+        {
+            auto keys = winrt::single_threaded_vector<hstring>();
+            if (row)
+            {
+                for (const auto& key : row)
+                {
+                    keys.Append(key);
+                }
+            }
+            copy.Append(keys);
+        }
+        return copy;
+    }
+
+    LinkFieldRowsMap CopyLinkFieldRows(const LinkFieldRowsMap& map)
+    {
+        if (!map)
+        {
+            return nullptr;
+        }
+        auto copy = winrt::single_threaded_map<hstring, LinkFieldRows>();
+        for (const auto& [kind, rows] : map)
+        {
+            copy.Insert(kind, CopyLinkFieldRows(rows));
+        }
+        return copy;
+    }
+
     // Reads one of the two shapes this key has had.
     //
     // The object -- { "updated": false } -- is what we write: one entry per
@@ -80,6 +117,10 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         {
             JsonUtils::SetValueForKey(json, TabsKey, _Tabs);
         }
+        if (_Rows && _Rows.Size() > 0)
+        {
+            JsonUtils::SetValueForKey(json, RowsKey, _Rows);
+        }
         return json;
     }
 
@@ -90,6 +131,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         JsonUtils::GetValueForKey(json, ValuesKey, settings->_Values);
         ParseOverrides(json, FieldsKey, settings->_Fields);
         ParseOverrides(json, TabsKey, settings->_Tabs);
+        JsonUtils::GetValueForKey(json, RowsKey, settings->_Rows);
         return settings;
     }
 
@@ -121,6 +163,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 settings->_Tabs.Insert(key, visible);
             }
         }
+        settings->_Rows = CopyLinkFieldRows(_Rows);
         return *settings;
     }
 }

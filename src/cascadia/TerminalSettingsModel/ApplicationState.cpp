@@ -15,6 +15,8 @@
 
 #include <til/io.h>
 
+#include <cmath>
+
 static constexpr std::wstring_view stateFileName{ L"state.json" };
 static constexpr std::wstring_view elevatedStateFileName{ L"elevated-state.json" };
 
@@ -440,6 +442,60 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             }
         }
         return nullptr;
+    }
+
+    void ApplicationState::SaveLinkCardSize(const hstring& kind, const Windows::Foundation::Size& size)
+    {
+        // A size nobody could have dragged to is a mistake upstream, and one that
+        // is written would come back on every card from then on.
+        if (kind.empty() || !(size.Width > 0) || !(size.Height >= 0) || !std::isfinite(size.Width) || !std::isfinite(size.Height))
+        {
+            return;
+        }
+        {
+            const auto state = _state.lock();
+            if (!state->LinkCardSizes || !*state->LinkCardSizes)
+            {
+                state->LinkCardSizes = winrt::single_threaded_map<hstring, Windows::Foundation::Size>();
+            }
+            (*state->LinkCardSizes).Insert(kind, size);
+        }
+        _throttler();
+    }
+
+    Windows::Foundation::IReference<Windows::Foundation::Size> ApplicationState::LinkCardSize(const hstring& kind) const
+    {
+        const auto state = _state.lock_shared();
+        if (state->LinkCardSizes && *state->LinkCardSizes)
+        {
+            const auto map = *state->LinkCardSizes;
+            if (map.HasKey(kind))
+            {
+                return Windows::Foundation::IReference<Windows::Foundation::Size>{ map.Lookup(kind) };
+            }
+        }
+        return nullptr;
+    }
+
+    void ApplicationState::ResetLinkCardSize(const hstring& kind)
+    {
+        {
+            const auto state = _state.lock();
+            if (!state->LinkCardSizes || !*state->LinkCardSizes)
+            {
+                return;
+            }
+            const auto map = *state->LinkCardSizes;
+            if (kind.empty())
+            {
+                map.Clear();
+            }
+            else if (map.HasKey(kind))
+            {
+                map.Remove(kind);
+            }
+        }
+        _throttler();
     }
 
     void ApplicationState::SaveWorkspace(const hstring& name, const Model::WindowLayout& layout)

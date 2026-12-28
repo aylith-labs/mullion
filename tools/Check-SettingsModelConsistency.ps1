@@ -82,7 +82,7 @@ $projected = [regex]::Matches($idl, 'INHERITABLE_SETTING\(\s*[^,]+,\s*(\w+)\s*\)
 
 # Known and correct exceptions. Both are projected or converted by hand rather
 # than through the usual macro, so the textual check cannot see them.
-$notProjectedByMacro = @('Integrations')
+$notProjectedByMacro = @('Integrations', 'HyperlinkFieldRows')
 $noEnumMapper = @('ThemePair')
 
 foreach ($s in $settings) {

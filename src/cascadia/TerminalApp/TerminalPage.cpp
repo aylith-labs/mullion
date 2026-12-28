@@ -28,6 +28,7 @@
 #include "ScratchpadContent.h"
 #include "SettingsPaneContent.h"
 #include "SnippetsPaneContent.h"
+#include "SplitChoice.h"
 #include "TabRowControl.h"
 #include "TerminalSettingsCache.h"
 
@@ -353,6 +354,7 @@ namespace winrt::TerminalApp::implementation
                 ::PersistIntegrationSetting(self->_settings, integration, key, value);
             }
         };
+        _connectLinkCard();
 
         // Make sure to call SetCommands before _RefreshUIForSettingsReload.
         // SetCommands will make sure the KeyChordText of Commands is updated, which needs
@@ -1261,6 +1263,10 @@ namespace winrt::TerminalApp::implementation
         // measure pass, and GetTemplateChild finds nothing until it has run.
         _tabView.ApplyTemplate();
 
+        using winrt::Windows::UI::Xaml::Controls::ScrollBarVisibility;
+        using winrt::Windows::UI::Xaml::Controls::ScrollMode;
+        using winrt::Windows::UI::Xaml::Controls::ScrollViewer;
+
         if (!_tabStripList)
         {
             const auto& templatedTabView{ _tabView.try_as<Windows::UI::Xaml::Controls::IControlProtected>() };
@@ -1284,6 +1290,20 @@ namespace winrt::TerminalApp::implementation
                 {
                     page->_ClampVerticalTabList();
                     page->_QueueTabWidths();
+                }
+            });
+
+            // MUX turns horizontal scrolling back on at every size change
+            // (TabView::UpdateTabWidths). In a column that measures the tabs at
+            // their full width and gives the space to the scroll arrows, so long
+            // titles are cut off. Turn it off again at once: later would mean a
+            // layout pass at the full width, which makes MUX turn it on again.
+            // Setting it calls this once more, and there it stops.
+            _tabStripList.RegisterPropertyChangedCallback(ScrollViewer::HorizontalScrollBarVisibilityProperty(), [weakThis = get_weak()](const DependencyObject& list, auto&&) {
+                const auto page{ weakThis.get() };
+                if (page && page->_tabViewIsVertical && ScrollViewer::GetHorizontalScrollBarVisibility(list) != ScrollBarVisibility::Disabled)
+                {
+                    ScrollViewer::SetHorizontalScrollBarVisibility(list, ScrollBarVisibility::Disabled);
                 }
             });
         }
@@ -1338,15 +1358,14 @@ namespace winrt::TerminalApp::implementation
         // A column-shaped strip needs exactly the opposite, and going back needs
         // the original restored - which the old code never did, because it could
         // only ever travel one way.
-        using winrt::Windows::UI::Xaml::Controls::ScrollBarVisibility;
-        using winrt::Windows::UI::Xaml::Controls::ScrollMode;
-        using winrt::Windows::UI::Xaml::Controls::ScrollViewer;
+        //
+        // The flag comes first: while it says vertical, the callback above undoes
+        // the Auto that a horizontal strip needs.
+        _tabViewIsVertical = vertical;
         ScrollViewer::SetHorizontalScrollBarVisibility(tabList, vertical ? ScrollBarVisibility::Disabled : ScrollBarVisibility::Auto);
         ScrollViewer::SetHorizontalScrollMode(tabList, vertical ? ScrollMode::Disabled : ScrollMode::Enabled);
         ScrollViewer::SetVerticalScrollBarVisibility(tabList, vertical ? ScrollBarVisibility::Auto : ScrollBarVisibility::Disabled);
         ScrollViewer::SetVerticalScrollMode(tabList, vertical ? ScrollMode::Enabled : ScrollMode::Disabled);
-
-        _tabViewIsVertical = vertical;
     }
 
     // Method Description:
@@ -1360,23 +1379,8 @@ namespace winrt::TerminalApp::implementation
         _tabStripSplitter.HorizontalAlignment(HorizontalAlignment::Stretch);
         _tabStripSplitter.VerticalAlignment(VerticalAlignment::Stretch);
 
-        // Opaque on purpose. The card-stroke brushes are translucent and leave a
-        // see-through seam between the strip and the terminal.
-        if (const auto& res{ Application::Current().Resources() })
-        {
-            for (const auto& name : { L"SolidBackgroundFillColorTertiaryBrush", L"SolidBackgroundFillColorBaseBrush" })
-            {
-                const auto key = box_value(winrt::hstring{ name });
-                if (res.HasKey(key))
-                {
-                    if (const auto& brush{ res.Lookup(key).try_as<Media::Brush>() })
-                    {
-                        _tabStripSplitter.Background(brush);
-                        break;
-                    }
-                }
-            }
-        }
+        // _updateThemeColors paints it, right after every layout and again
+        // whenever the theme changes.
 
         _tabStripSplitter.PointerEntered([](const auto&, const auto&) {
             if (const auto coreWindow = CoreWindow::GetForCurrentThread())
@@ -1738,6 +1742,7 @@ namespace winrt::TerminalApp::implementation
                 ::PersistIntegrationSetting(self->_settings, integration, key, value);
             }
         };
+        _connectLinkCard();
         _HookupKeyBindings(_settings.ActionMap());
         _RegisterActionCallbacks();
 
@@ -4323,9 +4328,15 @@ namespace winrt::TerminalApp::implementation
         const auto contentHeight = static_cast<float>(_tabContent.ActualHeight());
         const winrt::Windows::Foundation::Size availableSpace{ contentWidth, contentHeight };
 
-        const auto realSplitType = activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
+        // A window that is being restored may split before it has a size.
+        const auto realSplitType = ::TerminalApp::SplitChoice::Choose(splitDirection, SplitDirection::Automatic, SplitDirection::Right, contentWidth, contentHeight, [&]() {
+            return activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
+        });
         if (!realSplitType)
         {
+            // The log has a paneOpen for it by now.
+            ::TerminalApp::ActivityCause::Scope scope{ { .detail = L"the split was refused: there is no room for two panes" } };
+            ::TerminalApp::ActivityRecord::PaneClosing(newPane->GetContent(), newPane->Id());
             return;
         }
 
@@ -4773,6 +4784,27 @@ namespace winrt::TerminalApp::implementation
 
             if (_IsUriSupported(parsed))
             {
+                // Opening these runs them, so a click shows them in Explorer. The
+                // terminal prints whatever a program wants, and its output must not
+                // be one click away from starting something.
+                if (parsed.SchemeName() == L"file")
+                {
+                    const auto target = Utils::ResolveFileUriTarget(uriString, _GetWslDistroForControl(sender));
+                    if (HyperlinkPreviewService::PathRuns(target))
+                    {
+                        const auto dispatcher = Dispatcher();
+                        co_await winrt::resume_background();
+                        std::error_code error;
+                        const auto folder = std::filesystem::is_directory(target, error);
+                        co_await wil::resume_foreground(dispatcher);
+                        if (!folder)
+                        {
+                            HyperlinkPreviewService::RevealPath(target);
+                            co_return;
+                        }
+                    }
+                }
+
                 bool shouldLaunch{ _IsUriConsideredSomewhatSafe(parsed) };
 
                 if (!shouldLaunch)
@@ -4934,6 +4966,66 @@ namespace winrt::TerminalApp::implementation
         // Built directly rather than through INewContentArgs, which today can only
         // carry a type string and so has nowhere to put the link.
         _SplitPane(focusedTab, SplitDirection::Automatic, 0.5f, std::make_shared<Pane>(*previewContent));
+    }
+
+    // What a link card may change in the settings, and the pages it links to.
+    void TerminalPage::_connectLinkCard()
+    {
+        _hyperlinkPreviewService->PersistFieldRows = [weak = get_weak()](hstring service, hstring kind, auto rows) {
+            if (const auto self = weak.get())
+            {
+                try
+                {
+                    const auto globals = self->_settings.GlobalSettings();
+                    const auto before = LinkFieldCatalog::Rows(globals, service, kind);
+                    LinkFieldCatalog::SetRows(globals, service, kind, rows);
+                    if (self->_settings.WriteSettingsToDisk())
+                    {
+                        return true;
+                    }
+                    LinkFieldCatalog::SetRows(globals, service, kind, before);
+                }
+                CATCH_LOG();
+            }
+            return false;
+        };
+        _hyperlinkPreviewService->PersistWebSite = [weak = get_weak()](hstring host, bool allowed) {
+            if (const auto self = weak.get())
+            {
+                try
+                {
+                    const auto globals = self->_settings.GlobalSettings();
+                    auto sites = winrt::single_threaded_vector<hstring>();
+                    if (const auto current = globals.HyperlinkWebDetailsSites())
+                    {
+                        for (const auto& site : current)
+                        {
+                            if (!til::equals_insensitive_ascii(site, host))
+                            {
+                                sites.Append(site);
+                            }
+                        }
+                    }
+                    if (allowed)
+                    {
+                        sites.Append(host);
+                    }
+                    globals.HyperlinkWebDetailsSites(sites);
+                    self->_settings.WriteSettingsToDisk();
+                }
+                CATCH_LOG();
+            }
+        };
+        _hyperlinkPreviewService->OpenSettings = [weak = get_weak()](hstring page) {
+            if (const auto self = weak.get())
+            {
+                self->OpenSettingsUI();
+                if (const auto sui = self->_settingsUI.get())
+                {
+                    sui.NavigateToLinkCardSettings(page);
+                }
+            }
+        };
     }
 
     // "Matched by <rule>" on a link tooltip, clicked. Put the settings up and open
@@ -7621,6 +7713,21 @@ namespace winrt::TerminalApp::implementation
         if (!_tabRowInTitlebar)
         {
             _tabRow.Background(TitlebarBrush());
+        }
+
+        // A vertical strip: the space under its tabs has the tab row's color, and
+        // the drag handle beside it is a step lighter or darker so that it can be
+        // found. Both are opaque on purpose, a translucent one leaves a
+        // see-through seam between the strip and the terminal.
+        const auto rowColor = bgColor.layer_over(backgroundSolidBrush.Color());
+        if (_tabStripPanel)
+        {
+            _tabStripPanel.Background(Media::SolidColorBrush{ rowColor });
+        }
+        if (_tabStripSplitter)
+        {
+            const auto step = ColorFix::GetLightness(rowColor) >= 0.6f ? -0.1f : 0.1f;
+            _tabStripSplitter.Background(Media::SolidColorBrush{ til::color{ ColorFix::AdjustLightness(rowColor, step) } });
         }
 
         // Second: Update the colors of our individual TabViewItems. This
