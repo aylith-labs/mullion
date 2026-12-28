@@ -309,7 +309,9 @@ namespace winrt::TerminalApp::implementation
                 if (::Microsoft::Console::Utils::LeadsToRemotePath(path))
                 {
                     preview.FilePath(L"");
-                    throw hresult_error(E_ACCESSDENIED, L"Network paths are not previewed.");
+                    throw hresult_error(E_ACCESSDENIED, ::Microsoft::Console::Utils::IsRemoteUncPath(path) ?
+                                                            L"Network paths are not previewed." :
+                                                            L"This path goes through a link to another machine, or through one that cannot be read, so it is not previewed.");
                 }
             };
             keepLocal(resolvedFilePath);
