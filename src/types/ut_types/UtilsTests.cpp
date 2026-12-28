@@ -728,6 +728,12 @@ void UtilsTests::TestFileHosts()
     VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\?\UNC\server\share\x.md)"));
     VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\.\pipe\x)"));
     VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\?\Volume{0}\x)"));
+    VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\localhost\pipe\x)"));
+    VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\?\UNC\localhost\mailslot\x)"));
+    // After exactly \\?\ a "/" is a letter, so this is one name.
+    VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\?\UNC\localhost/server.example\share\x.md)"));
+    VERIFY_IS_FALSE(IsRemoteUncPath(LR"(//?/UNC/localhost/c$/x.md)"));
+    VERIFY_IS_FALSE(IsRemoteUncPath(LR"(\\localhost\pipes\x.md)"));
     VERIFY_IS_TRUE(IsRemoteUncPath(LR"(\\\x)"));
     VERIFY_IS_FALSE(IsRemoteUncPath(LR"(\\wsl.localhost\Ubuntu\etc\hosts)"));
     VERIFY_IS_FALSE(IsRemoteUncPath(LR"(\\wsl$\Debian\etc\hosts)"));
