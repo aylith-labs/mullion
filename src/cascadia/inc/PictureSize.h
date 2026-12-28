@@ -165,6 +165,12 @@ namespace Microsoft::Terminal::PictureSize
                 }
                 if (Is(image, "\x89PNG\r\n\x1a\n"))
                 {
+                    if (!Is(image + 12, "IHDR"))
+                    {
+                        // Something else comes first, so its size is not here. Decoders
+                        // read on until they find it.
+                        return { Format::Icon };
+                    }
                     result.width = std::max(result.width, Big32(image + 16));
                     result.height = std::max(result.height, Big32(image + 20));
                     continue;

@@ -402,6 +402,8 @@ namespace ControlUnitTests
         using PictureSize::Format;
         VerifySize(IconOf(Png), Format::Icon, 1280, 800);
         VerifySize(IconOf(BitmapInIcon), Format::Icon, 48, 48);
+        // Another part first, with numbers where the size would be.
+        VerifySize(IconOf(std::string{ Png.substr(0, 8) } + std::string{ "\0\0\0\x08tEXt\0\0\0\x10\0\0\0\x10\0\0\0\0"sv } + std::string{ Png.substr(8) }), Format::Icon, 0, 0);
         VerifySize(Gif, Format::Gif, 16000, 12000);
 
         const std::string start{ Gif.substr(0, 19) };
