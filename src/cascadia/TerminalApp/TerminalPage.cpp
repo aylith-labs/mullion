@@ -7668,12 +7668,6 @@ namespace winrt::TerminalApp::implementation
                 _paneResources.headerBackgroundBrush = ThemeLookup(res, requestedTheme, pageBgKey).try_as<winrt::Windows::UI::Xaml::Media::Brush>();
             }
         }
-
-        const auto foregroundKey = winrt::box_value(L"DefaultTextForegroundThemeBrush");
-        if (res.HasKey(foregroundKey))
-        {
-            _paneResources.headerForegroundBrush = ThemeLookup(res, requestedTheme, foregroundKey).try_as<winrt::Windows::UI::Xaml::Media::Brush>();
-        }
     }
 
     void TerminalPage::_adjustProcessPriority() const

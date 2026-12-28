@@ -2266,10 +2266,6 @@ void Pane::_UpdatePaneHeaderBrush()
     {
         _paneHeaderBorder.Background(_themeResources.headerBackgroundBrush);
     }
-    if (_themeResources.headerForegroundBrush)
-    {
-        _paneHeaderText.Foreground(_themeResources.headerForegroundBrush);
-    }
 }
 
 void Pane::_PaneHeaderClicked()

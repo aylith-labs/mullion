@@ -58,7 +58,6 @@ struct PaneResources
     winrt::Windows::UI::Xaml::Media::SolidColorBrush unfocusedBorderBrush{ nullptr };
     winrt::Windows::UI::Xaml::Media::SolidColorBrush broadcastBorderBrush{ nullptr };
     winrt::Windows::UI::Xaml::Media::Brush headerBackgroundBrush{ nullptr };
-    winrt::Windows::UI::Xaml::Media::Brush headerForegroundBrush{ nullptr };
     // How much a pane that isn't active is dimmed, from 0 (not at all) to 1, and
     // with what. Without a colour, it is the pane's own background.
     double dimStrength{ 0.0 };
