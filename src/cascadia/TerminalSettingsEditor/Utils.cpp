@@ -30,11 +30,9 @@ namespace winrt::Microsoft::Terminal::Settings
     // - node - the root of the subtree to search
     // - target - the control we're looking for
     // - visited - set of visited nodes, shared across the whole recursive search
-    // - insideExpander - set to true if the target sits in a SettingsExpander, whether or not it
-    //                    had to be expanded here, so callers know to wait for its animation
     // Return Value:
     // - true if "target" was found in node's subtree, false otherwise
-    static bool _expandAncestorsToReveal(const DependencyObject& node, const DependencyObject& target, std::unordered_set<::IInspectable*>& visited, bool& insideExpander)
+    static bool _expandAncestorsToReveal(const DependencyObject& node, const DependencyObject& target, std::unordered_set<::IInspectable*>& visited)
     {
         if (node == target)
         {
@@ -52,7 +50,7 @@ namespace winrt::Microsoft::Terminal::Settings
         const auto recurse = [&](const auto& obj) {
             if (const auto child = obj.try_as<DependencyObject>())
             {
-                return _expandAncestorsToReveal(child, target, visited, insideExpander);
+                return _expandAncestorsToReveal(child, target, visited);
             }
             return false;
         };
@@ -113,7 +111,6 @@ namespace winrt::Microsoft::Terminal::Settings
         {
             if (const auto expander = node.try_as<Editor::SettingsExpander>())
             {
-                insideExpander = true;
                 if (!expander.IsExpanded())
                 {
                     expander.IsExpanded(true);
@@ -244,8 +241,7 @@ namespace winrt::Microsoft::Terminal::Settings
         if (root)
         {
             std::unordered_set<::IInspectable*> visited;
-            auto insideExpander = false;
-            _expandAncestorsToReveal(root, control, visited, insideExpander);
+            _expandAncestorsToReveal(root, control, visited);
 
             // Force a layout pass so the now-visible content is realized/measured
             // before we bring it into view.
@@ -253,21 +249,20 @@ namespace winrt::Microsoft::Terminal::Settings
 
             // A group that is open from the start, because its markup says so or
             // because it was left open, plays its expand animation as the page
-            // loads. That is why this asks whether the target is in a group, not
-            // whether the group had to be opened. Reduced motion doesn't skip the
+            // loads. It moves whatever is below it too, so this waits for every
+            // target, not only for one inside a group. A number box also isn't
+            // ready to take the focus before that. Reduced motion doesn't skip the
             // wait either: the animation moves a RenderTransform, which makes it
             // independent, and AllowDependentAnimations doesn't stop those.
-            if (insideExpander)
-            {
-                // SettingsExpander's expand animation slides its content in via a RenderTransform
-                // over 0:0:0.333 (see SettingsControlsStyle.xaml). UpdateLayout()
-                // above already reflects the final layout size, but StartBringIntoView() below
-                // measures the current (still-animating) visual position, so calling it too early
-                // undershoots the scroll target. Wait out the animation first.
-                const auto dispatcher = control.Dispatcher();
-                co_await winrt::resume_after(std::chrono::milliseconds{ 333 });
-                co_await wil::resume_foreground(dispatcher);
-            }
+            //
+            // SettingsExpander's expand animation slides its content in via a RenderTransform
+            // over 0:0:0.333 (see SettingsControlsStyle.xaml). UpdateLayout()
+            // above already reflects the final layout size, but StartBringIntoView() below
+            // measures the current (still-animating) visual position, so calling it too early
+            // undershoots the scroll target. Wait out the animation first.
+            const auto dispatcher = control.Dispatcher();
+            co_await winrt::resume_after(std::chrono::milliseconds{ 333 });
+            co_await wil::resume_foreground(dispatcher);
         }
 
         control.StartBringIntoView();
