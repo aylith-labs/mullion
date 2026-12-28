@@ -66,6 +66,6 @@ window.FIND = {
   "promote-from-tab-row": { d: "When a newer build is staged, the tab row offers it. The promote dialog lists every commit between the build you are running and the staged one, with a link to the full comparison, and only then swaps it in." },
   "distinct-identity": { d: "Windows only lets one instance of a given app identity run at a time, and the disposable test build used to share an identity with the live one — opening it would silently hand off to the live window and quietly run its code instead." },
   "defaults": {},
-  "control-pipe": { d: "Every window opens a local pipe another program can use: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus." },
+  "control-pipe": { d: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus." },
   "slot-system": {}
 };

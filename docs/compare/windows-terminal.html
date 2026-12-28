@@ -53,7 +53,7 @@
 <main id="main" class="hm">
 <section class="co">
 <div class="container"><h1>Mullion and Windows Terminal</h1>
-<p class="lede">Mullion is built from Windows Terminal and takes in its fixes. Both draw Sixel pictures, restore windows, tabs and text, and have a quake window. This is what differs.</p>
+<p class="lede">Mullion is built from Windows Terminal and merges its changes from time to time. Both draw Sixel pictures, can restore windows, tabs and text, and have a quake window. This is what differs.</p>
 <fieldset class="cg needs-js"><legend class="visually-hidden">Group of features</legend>
 </fieldset>
 <div class="cw needs-js" data-show="list"><nav class="cw-l" aria-label="Features"></nav>
@@ -76,7 +76,7 @@
 </article>
 <article data-id="image-actions" data-kind="one" data-pics='[{"b":"image-actions-menu","w":746,"h":431,"o":[66,500,370,8]}]'>
 <h3>Enlarge, copy or save a picture</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Draws Sixel pictures, with no actions for them.</dd></div><div><dt>Mullion</dt><dd>Click a picture to enlarge it. Right-click to copy it, save it or copy the text in it.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Draws Sixel pictures. You cannot enlarge, copy, save or drag them.</dd></div><div><dt>Mullion</dt><dd>Click a picture to enlarge it. Right-click to copy it, save it or copy the text in it.</dd></div></dl>
 <p class="cr-c">The menu of a picture in Mullion.</p>
 <a class="go" href="../feature.html?id=image-actions" aria-label="Read more: Enlarge, copy or save a picture">Read more</a>
 </article>
@@ -93,14 +93,14 @@
 <a class="go" href="../feature.html?id=scheme-contrast" aria-label="Read more: Contrast set per color scheme">Read more</a>
 </article>
 <article data-id="motion" data-kind="flip" data-pics='[{"b":"motion-settings-upstream","w":1266,"h":212},{"b":"motion-settings","w":1554,"h":260}]'>
-<h3>Animations that follow Windows</h3>
-<dl><div><dt>Windows Terminal</dt><dd>One switch, for pane animations.</dd></div><div><dt>Mullion</dt><dd>Follow Windows, always animate or never animate.</dd></div></dl>
+<h3>Choose when things animate</h3>
+<dl><div><dt>Windows Terminal</dt><dd>One switch, for pane animations. They also stop when animations are off in Windows.</dd></div><div><dt>Mullion</dt><dd>For tabs, panes and Settings: follow Windows, always animate or never animate. Panes never animate when Windows has animations off.</dd></div></dl>
 <p class="cr-c">The animation setting.</p>
-<a class="go" href="../feature.html?id=motion" aria-label="Read more: Animations that follow Windows">Read more</a>
+<a class="go" href="../feature.html?id=motion" aria-label="Read more: Choose when things animate">Read more</a>
 </article>
 <article data-id="icons">
 <h3>Web and emoji profile icons</h3>
-<dl><div><dt>Windows Terminal</dt><dd>An emoji icon is a blank tile in the taskbar’s jump list. A web icon is fetched while settings load.</dd></div><div><dt>Mullion</dt><dd>Emoji icons are drawn in the jump list. Web icons are kept on this PC.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>An emoji icon is a blank tile in the taskbar’s jump list. A web address is not downloaded as an icon.</dd></div><div><dt>Mullion</dt><dd>Emoji icons are drawn in the jump list. Web icons are kept on this PC.</dd></div></dl>
 <a class="go" href="../feature.html?id=icons" aria-label="Read more: Web and emoji profile icons">Read more</a>
 </article>
 </section>
@@ -126,7 +126,7 @@
 </article>
 <article data-id="link-labels" data-kind="one" data-pics='[{"b":"link-labels","w":1370,"h":174,"o":[66,0,60,0]}]'>
 <h3>Open a link from the keyboard</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Mark mode steps from link to link.</dd></div><div><dt>Mullion</dt><dd>Ctrl+Shift+O puts a letter on every link. Type the letter to open it.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>In mark mode, Tab steps from link to link and Ctrl+Enter opens one.</dd></div><div><dt>Mullion</dt><dd>Ctrl+Shift+O puts a letter on every link. Type the letter to open it.</dd></div></dl>
 <p class="cr-c">Letters on links in Mullion.</p>
 <a class="go" href="../feature.html?id=link-labels" aria-label="Read more: Open a link from the keyboard">Read more</a>
 </article>
@@ -138,7 +138,7 @@
 </article>
 <article data-id="link-rules" data-kind="one" data-pics='[{"b":"link-rules-matched","w":776,"h":236}]'>
 <h3>Turn your own text into links</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Finds web addresses, and the links a program marks.</dd></div><div><dt>Mullion</dt><dd>Finds those, and text that matches your rules, such as an issue number or a commit.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Finds web, ftp and file:// addresses, and the links a program marks.</dd></div><div><dt>Mullion</dt><dd>Finds those, and text that matches your rules, such as an issue number or a commit.</dd></div></dl>
 <p class="cr-c">A commit hash that a rule turned into a link in Mullion.</p>
 <a class="go" href="../feature.html?id=link-rules" aria-label="Read more: Turn your own text into links">Read more</a>
 </article>
@@ -149,7 +149,7 @@
 </article>
 <article data-id="wsl-links" data-kind="bar" data-bar="11" data-pics='[{"b":"link-card-hover-upstream","w":966,"h":750},{"b":"link-card-hover","w":966,"h":750}]'>
 <h3>Open files inside WSL</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Shows the link as the program wrote it. Windows then looks for the path on its own drive.</dd></div><div><dt>Mullion</dt><dd>Opens the file in the right distribution, and shows the path it will open.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Shows the link as the program wrote it. A path inside WSL, such as /home/you/notes.md, does not open.</dd></div><div><dt>Mullion</dt><dd>Opens the file in the right distribution, and shows the path it will open.</dd></div></dl>
 <p class="cr-c">A file link from WSL under the pointer.</p>
 <a class="go" href="../feature.html?id=wsl-links" aria-label="Read more: Open files inside WSL">Read more</a>
 </article>
@@ -158,6 +158,11 @@
 <dl><div><dt>Windows Terminal</dt><dd>A ~/ path is plain text.</dd></div><div><dt>Mullion</dt><dd>Resolves ~/ in the pane’s own distribution, and leaves out the full stop after a path.</dd></div></dl>
 <p class="cr-c">The same path under the pointer.</p>
 <a class="go" href="../feature.html?id=path-smarts" aria-label="Read more: Paths that start with ~/">Read more</a>
+</article>
+<article data-id="long-scrollback">
+<h3>Old links in a long history</h3>
+<dl><div><dt>Windows Terminal</dt><dd>Canary keeps up to about a billion lines; released versions stop at 32,767. After about 65,000 links, an old one can open the wrong address.</dd></div><div><dt>Mullion</dt><dd>Keeps as many lines as your memory holds. An old link opens its own address, or becomes plain text when there are too many.</dd></div></dl>
+<a class="go" href="../feature.html?id=long-scrollback" aria-label="Read more: Old links in a long history">Read more</a>
 </article>
 <article data-id="slack-links" data-kind="bar" data-bar="48" data-pics='[{"b":"slack-links-upstream","w":930,"h":233},{"b":"slack-links","w":930,"h":233}]'>
 <h3>Links with a label, Slack style</h3>
@@ -170,7 +175,7 @@
 <h2>Agents and scripts</h2>
 <article data-id="session-resume" data-kind="one" data-pics='[{"b":"resume-toast","w":1157,"h":148,"o":[62,0,398,0]}]'>
 <h3>Programs return after a restart</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Windows, tabs, panes and their text come back. Each pane starts a fresh shell.</dd></div><div><dt>Mullion</dt><dd>The programs come back too: an agent returns to its conversation, and tmux, screen and zellij reattach. Both need a setting.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Windows, tabs, panes and their text come back. Each pane runs its original command again.</dd></div><div><dt>Mullion</dt><dd>The programs come back too: an agent returns to its conversation, and tmux, screen and zellij reattach. Both need a setting.</dd></div></dl>
 <p class="cr-c">The notice in Mullion after a restart.</p>
 <a class="go" href="../feature.html?id=session-resume" aria-label="Read more: Programs return after a restart">Read more</a>
 </article>
@@ -182,19 +187,19 @@
 </article>
 <article data-id="command-finished" data-kind="one" data-pics='[{"b":"command-finished","w":710,"h":130,"o":[0,660,200,0]}]'>
 <h3>Be told when a command finishes</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Has no notice for it. People have asked for one since 2020.</dd></div><div><dt>Mullion</dt><dd>Can put a bell on the tab, flash the taskbar button and show a notification. Off until you turn it on.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Shows no notice by itself. A program can ring the bell or send one. People have asked for this since 2020.</dd></div><div><dt>Mullion</dt><dd>Can put a bell on the tab, flash the taskbar button and show a notification. Off until you turn it on.</dd></div></dl>
 <p class="cr-c">A bell on the Build tab in Mullion.</p>
 <a class="go" href="../feature.html?id=command-finished" aria-label="Read more: Be told when a command finishes">Read more</a>
 </article>
 <article data-id="control-pipe" data-kind="side" data-pics='[{"b":"control-pipe-list-upstream","w":490,"h":311,"o":[62,667,330,0]},{"b":"control-pipe-list","w":490,"h":471,"o":[62,667,170,0]}]'>
 <h3>Use panes from a script</h3>
-<dl><div><dt>Windows Terminal</dt><dd>wt.exe opens tabs and panes. There is no pipe for reading a pane or typing into it.</dd></div><div><dt>Mullion</dt><dd>Each window has a local pipe. A script can list the panes, read one or type into it. A skill for agents is included.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>wt.exe opens tabs and panes. There is no pipe for reading a pane or typing into it.</dd></div><div><dt>Mullion</dt><dd>One local pipe covers all windows. A script can list the panes, read one or type into it. A skill for agents is included.</dd></div></dl>
 <p class="cr-c">The same script run in each.</p>
 <a class="go" href="../feature.html?id=control-pipe" aria-label="Read more: Use panes from a script">Read more</a>
 </article>
 <article data-id="activity-log" data-kind="one" data-pics='[{"b":"activity-log-pane","w":1022,"h":424,"o":[96,8,770,1052]}]'>
 <h3>Find out what opened a window</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Windows event tracing can record it, if a trace was already running.</dd></div><div><dt>Mullion</dt><dd>A log keeps every program that was started, when, and why.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Windows event tracing can record it, if a trace was already running.</dd></div><div><dt>Mullion</dt><dd>A log records the programs that were started, when, and why.</dd></div></dl>
 <p class="cr-c">The log in a pane beside a shell, in Mullion.</p>
 <a class="go" href="../feature.html?id=activity-log" aria-label="Read more: Find out what opened a window">Read more</a>
 </article>
@@ -233,7 +238,7 @@
 </article>
 <article data-id="window-persist">
 <h3>Windows reopen in place</h3>
-<dl><div><dt>Windows Terminal</dt><dd>A new window opens in the default place.</dd></div><div><dt>Mullion</dt><dd>A new window opens where the last one closed, at the same size.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>A new window opens in the default place, or at one position you set.</dd></div><div><dt>Mullion</dt><dd>A new window opens where the last one closed, at the same size.</dd></div></dl>
 <a class="go" href="../feature.html?id=window-persist" aria-label="Read more: Windows reopen in place">Read more</a>
 </article>
 <article data-id="dock-fit" data-kind="bar" data-bar="50" data-pics='[{"b":"dock-fit-corners-before","w":1464,"h":360},{"b":"dock-fit-corners-after","w":1464,"h":360}]'>
@@ -250,7 +255,7 @@
 </article>
 <article data-id="taskbar-tab-badge">
 <h3>Tell windows apart on the taskbar</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Every window has the same button.</dd></div><div><dt>Mullion</dt><dd>The button can carry the icon of the selected tab.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Every window’s button has the same icon.</dd></div><div><dt>Mullion</dt><dd>The button can carry the icon of the selected tab.</dd></div></dl>
 <a class="go" href="../feature.html?id=taskbar-tab-badge" aria-label="Read more: Tell windows apart on the taskbar">Read more</a>
 </article>
 <article data-id="small-knobs" data-kind="flip" data-pics='[{"b":"small-knobs-tab-numbers-upstream","w":1248,"h":106,"o":[4,530,40,4]},{"b":"small-knobs-tab-numbers","w":1248,"h":106,"o":[4,530,40,4]}]'>
@@ -276,17 +281,11 @@
 <dl><div><dt>Windows Terminal</dt><dd>The message stays after you close the pane it was about.</dd></div><div><dt>Mullion</dt><dd>The message closes with the pane.</dd></div></dl>
 <a class="go" href="../feature.html?id=infobar-follows-pane" aria-label="Read more: Errors close with their pane">Read more</a>
 </article>
-<article data-id="long-scrollback" data-kind="one" data-pics='[{"b":"long-scrollback","w":1090,"h":325,"o":[405,20,394,500]}]'>
-<h3>Scroll back further</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Kept up to 32,767 lines. A far higher limit was merged in November 2026.</dd></div><div><dt>Mullion</dt><dd>Keeps as many lines as your memory holds. Links and pictures stay with their lines.</dd></div></dl>
-<p class="cr-c">The History size setting in Mullion.</p>
-<a class="go" href="../feature.html?id=long-scrollback" aria-label="Read more: Scroll back further">Read more</a>
-</article>
 <article data-id="scroll-marks-after-clear" data-kind="side" data-pics='[{"b":"early-fixes-marks-before","w":450,"h":364,"o":[66,0,330,800]},{"b":"early-fixes-marks-after","w":450,"h":364,"o":[66,0,330,800]}]'>
-<h3>Clear also clears scroll marks</h3>
-<dl><div><dt>Windows Terminal</dt><dd>The marks stay in the scroll bar.</dd></div><div><dt>Mullion</dt><dd>The marks go with the text.</dd></div></dl>
-<p class="cr-c">The right edge of a pane after “clear”.</p>
-<a class="go" href="../feature.html?id=scroll-marks-after-clear" aria-label="Read more: Clear also clears scroll marks">Read more</a>
+<h3>Clear Buffer also clears scroll marks</h3>
+<dl><div><dt>Windows Terminal</dt><dd>After Clear Buffer, marks stay in the scroll bar.</dd></div><div><dt>Mullion</dt><dd>The marks go with the text.</dd></div></dl>
+<p class="cr-c">The right edge of a pane after Clear Buffer.</p>
+<a class="go" href="../feature.html?id=scroll-marks-after-clear" aria-label="Read more: Clear Buffer also clears scroll marks">Read more</a>
 </article>
 </section>
 <section class="cr-g" data-g="settings">
@@ -305,13 +304,13 @@
 </article>
 <article data-id="shortcut-search" data-kind="flip" data-pics='[{"b":"shortcut-search-name-upstream","w":1598,"h":720},{"b":"shortcut-search-name","w":1598,"h":720}]'>
 <h3>Search the shortcuts</h3>
-<dl><div><dt>Windows Terminal</dt><dd>One long list.</dd></div><div><dt>Mullion</dt><dd>Type a name, or @ and a key.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>One long list. The Settings search box also finds a shortcut by name.</dd></div><div><dt>Mullion</dt><dd>Type a name, or @ and a key.</dd></div></dl>
 <p class="cr-c">The Shortcuts page.</p>
 <a class="go" href="../feature.html?id=shortcut-search" aria-label="Read more: Search the shortcuts">Read more</a>
 </article>
 <article data-id="profile-order" data-kind="flip" data-pics='[{"b":"profile-order-drag-upstream","w":1266,"h":652},{"b":"profile-order-drag","w":1532,"h":698}]'>
 <h3>Put profiles in order</h3>
-<dl><div><dt>Windows Terminal</dt><dd>You reorder the list in settings.json.</dd></div><div><dt>Mullion</dt><dd>Drag them. The new-tab menu and Ctrl+Shift+1 to 9 follow the same order.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>You can drag the new-tab menu into order. The profile list, which Ctrl+Shift+1 to 9 use, is reordered in settings.json.</dd></div><div><dt>Mullion</dt><dd>Drag them. The new-tab menu and Ctrl+Shift+1 to 9 follow the same order.</dd></div></dl>
 <p class="cr-c">The Profiles page.</p>
 <a class="go" href="../feature.html?id=profile-order" aria-label="Read more: Put profiles in order">Read more</a>
 </article>
@@ -329,7 +328,7 @@
 </article>
 <article data-id="settings-accordions" data-kind="one" data-pics='[{"b":"settings-accordions-linktooltip","w":1554,"h":816}]'>
 <h3>Settings groups stay open</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Groups close when you save or change page.</dd></div><div><dt>Mullion</dt><dd>A group you opened stays open, also after a restart.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Groups go back to how they started when you save or change page.</dd></div><div><dt>Mullion</dt><dd>A group you opened stays open, also after a restart.</dd></div></dl>
 <p class="cr-c">An open group in Mullion.</p>
 <a class="go" href="../feature.html?id=settings-accordions" aria-label="Read more: Settings groups stay open">Read more</a>
 </article>
@@ -355,7 +354,7 @@
 <h2>Install</h2>
 <article data-id="portable">
 <h3>Ways to get it</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Microsoft Store, winget or a ZIP. The Store and winget handle updates.</dd></div><div><dt>Mullion</dt><dd>A portable ZIP.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Microsoft Store, winget, an installer from GitHub, or a ZIP. The Store version updates itself.</dd></div><div><dt>Mullion</dt><dd>A portable ZIP.</dd></div></dl>
 <a class="go" href="../feature.html?id=portable" aria-label="Read more: Ways to get it">Read more</a>
 </article>
 <article data-id="processors" data-feature="portable">
