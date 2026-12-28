@@ -23,4 +23,9 @@ namespace winrt::Microsoft::Terminal::UI::Markdown::implementation
         const auto u8String{ til::u16u8(text) };
         return MarkdownToXaml::Convert(u8String, baseUrl);
     }
+
+    winrt::Windows::UI::Xaml::Controls::RichTextBlock Builder::ConvertFromService(const winrt::hstring& text, const winrt::hstring& baseUrl, const winrt::hstring& service)
+    {
+        return MarkdownToXaml::Convert(til::u16u8(text), baseUrl, service);
+    }
 }

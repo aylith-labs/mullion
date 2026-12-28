@@ -39,6 +39,10 @@ Lintel owns the shared detection patterns, path policy, language mappings and ic
 
 
 Local Markdown previews offer **Formatted / Raw** buttons in both the hover card and pane.
+A picture in a Markdown file is loaded only when it is a file on this machine or in WSL. Text from
+GitHub also shows the pictures GitHub itself keeps: those on `*.githubusercontent.com`, and those
+dropped into an issue or comment (`github.com/user-attachments/assets`), up to 10 MB and
+16 megapixels. For any other picture, its place says where it is from and that it was not loaded.
 Formatted mode displays YAML frontmatter as metadata and applies syntax colors to fenced
 code. Invalid metadata retains its original YAML with an error. Raw mode preserves the
 source; source-code file previews also use syntax highlighting.
