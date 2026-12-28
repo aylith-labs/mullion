@@ -14,7 +14,7 @@
 // RELEASE, the home page and Compare say "In the next release" beside it, so a
 // new release is one edit here, and node tools/Build-DocsHome.mjs for Compare.
 // The marks may stay; node tools/check-site.mjs says when one is missing.
-window.RELEASE = "07fccd4";
+window.RELEASE = "b86e596";
 window.FEATURES = [
   {
     id: "reopen-windows", title: "Reopen a closed window, and get every window back at the next launch",
@@ -348,7 +348,7 @@ window.FEATURES = [
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-10",
     commits: ["4af7de077","096cfaefd","7907f1392","b2c1233f2","0153330ae","fba94e74f","41ea80fe6","866c64c76","fe9df1b39","d34cb8ecf","37aa9437a","f372dbd4c","cfee4dd78","de734ad18","e15c13c7e"], files: 117, ins: 4119, del: 1306,
-    desc: "Hovering a path to a local file — Windows, UNC or inside WSL — previews it with no rule or integration: text with syntax colouring, Markdown rendered, an image, the first page of a PDF, or the text of a Word, Excel or PowerPoint file, read locally without Office. A folder lists what is in it, and a link — a WSL symlink such as /etc/os-release included — previews what it points to. Show in pane adds line numbers, zoom, and page and sheet pickers.",
+    desc: "Hovering a path to a local file — on Windows or inside WSL — previews it with no rule or integration: text with syntax colouring, Markdown rendered, an image, the first page of a PDF, or the text of a Word, Excel or PowerPoint file, read locally without Office. A folder lists what is in it, and a link — a WSL symlink such as /etc/os-release included — previews what it points to. Show in pane adds line numbers, zoom, and page and sheet pickers.",
   },
   {
     id: "preview-pane", title: "A preview pane that follows the pointer",

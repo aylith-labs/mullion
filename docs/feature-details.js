@@ -1025,6 +1025,7 @@ window.FEATURE_DETAILS = {
       { base: "file-previews-pane", caption: "A PDF in the pane: page picker, Fit and fixed zoom levels." },
     ],
     notes: [
+      "Paths on other computers aren’t opened or previewed from printed text, and Markdown previews load no pictures from the web.",
       "A link previews what it points to. Windows follows its own symbolic links and junctions. It cannot follow a Linux symlink seen through <code>\\\\wsl.localhost</code>, or a path that passes through one, such as <code>/lib/os-release</code> where <code>/lib</code> links to <code>usr/lib</code>. For those the distribution is asked once, with <code>readlink -f</code>, and only after Windows has failed on a path that has a link in it. A link into <code>/mnt/c</code> previews the Windows file. A link to nothing says so: <em>This link points to /nowhere, which does not exist.</em>",
       "A rule's own preview switches still apply: a rule with <code>Show preview</code> off, or naming an integration, decides for the files it matches.",
       "A bare POSIX path printed in a non-WSL pane is looked for in each registered distribution, off the UI thread, and accepted only when exactly one has it. Otherwise the card says it was not found, or that it exists in several and the path should name the distribution.",
