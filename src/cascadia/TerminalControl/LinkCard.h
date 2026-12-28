@@ -149,6 +149,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // The service's own page is up: something being read, with a browser behind it.
         bool ShowsPage() const;
         void PutPageAway();
+        // Something that cannot be had again by pointing at the link: a form, rows that are
+        // being arranged, a change that is on its way.
+        bool HasWork() const noexcept { return _acting || _form || _editor; }
+        // The pane left the window: another tab is in front, or it is being moved.
+        void PaneLeft();
+        // Whether a character that arrives while the keyboard is here is meant for the shell.
+        bool TypingIsForShell();
         // Moves the keyboard to the first thing worth pressing.
         bool FocusFirst();
         // Esc while something is being dragged, which can happen with the keyboard still
@@ -250,7 +257,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _lineReleased(const PointerArgs& e);
         Windows::UI::Xaml::DependencyObject _focusedPart() const;
         bool _hasKeyboard() const;
-        bool _isForShell(const KeyArgs& e) const;
+        bool _isForShell(const KeyArgs& e);
         void _focusLine(Windows::UI::Xaml::FocusState state = Windows::UI::Xaml::FocusState::Keyboard);
         // After the menu that asked for it has closed and given the keyboard back.
         void _later(ClickHandler what);
@@ -343,6 +350,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement _value(const Control::HyperlinkPreviewField& field);
         void _fillArea();
         void _emptyArea();
+        struct HeldText
+        {
+            Windows::UI::Xaml::DependencyObject text{ nullptr };
+            Windows::UI::Xaml::Documents::TextPointer start{ nullptr };
+            Windows::UI::Xaml::Documents::TextPointer end{ nullptr };
+        };
+        HeldText _holdText();
+        void _returnToText(const HeldText& held);
+        void _pointerCame(const PointerArgs& e);
         void _layoutFull(double width);
         void _arrangeWebPage();
         void _showPage();
@@ -475,8 +491,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Staying open.
         Stay _stay{ Stay::No };
-        // Text in the card was clicked, and that is why the keyboard is here.
-        bool _clickedText{ false };
+        // The keyboard is here because of the mouse, on text or on nothing in particular.
+        bool _byMouse{ false };
         int32_t _menus{ 0 };
         bool _pointerOver{ false };
         // In the pane's coordinates.
@@ -574,6 +590,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             std::vector<std::pair<winrt::hstring, FrameworkElement>> custom;
         };
         FullView _full;
+        // The one that is still seen while the card folds. What is kept hangs in it.
+        FullView _folding;
         // These belong to views that are kept while the rest is drawn anew.
         Grid _groups{ nullptr };
         std::vector<FrameworkElement> _sections;

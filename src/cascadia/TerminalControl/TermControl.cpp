@@ -466,19 +466,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.coreScrollPositionChanged = _core->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
         _revokers.WarningBell = _core->WarningBell(winrt::auto_revoke, { get_weak(), &TermControl::_coreWarningBell });
 
-        // When the control leaves the tree (another tab, a pane rearranged) the card at the
-        // pointer goes. A pinned one stays for when the tab is back, but a page in it would
-        // still hold keyboard focus behind a tab nobody is looking at.
-        Unloaded([weakThis = get_weak()](auto&&, auto&&) {
+        Unloaded(Guarded([weakThis = get_weak()](auto&&, auto&&) {
             if (const auto self = weakThis.get(); self && !self->_IsClosing())
             {
-                self->_hideLinkCard();
-                for (const auto& card : self->_linkCards)
-                {
-                    card->PutPageAway();
-                }
+                self->_linkCardsLeft();
             }
-        });
+        }));
 
         _ApplyUISettings();
 
@@ -1548,12 +1541,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A character typed in a link card, or the one a key that just closed a card comes
         // with, is not for the shell.
         _forgetLinkCardKey();
-        if (_IsClosing() || _linkCardKey || _linkCardContainsFocus())
+        const auto ch = e.Character();
+        if (_IsClosing() || ((_linkCardKey || _linkCardContainsFocus()) && !_typingPastLinkCard(ch)))
         {
             return;
         }
 
-        const auto ch = e.Character();
         const auto keyStatus = e.KeyStatus();
         const auto scanCode = gsl::narrow_cast<WORD>(keyStatus.ScanCode);
         auto modifiers = _GetPressedModifierKeys();

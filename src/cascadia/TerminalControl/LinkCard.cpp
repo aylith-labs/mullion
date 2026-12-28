@@ -741,6 +741,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             state = control.FocusState();
         }
 
+        const auto text = _holdText();
+
         _decideSide();
         const auto below = _side == Side::Below;
         Controls::Grid::SetRow(LineHost(), below ? 0 : 1);
@@ -749,7 +751,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         SecondRow().Height({ 1, below ? GridUnitType::Star : GridUnitType::Auto });
 
         _parts.clear();
-        _emptyArea();
+        if (_open)
+        {
+            _emptyArea();
+        }
+        else if (_full.area)
+        {
+            _folding = _full;
+        }
         _full = {};
         _rows.clear();
         _rowsHost = nullptr;
@@ -816,7 +825,59 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _focusLine(state);
             }
         }
+        _returnToText(text);
         _waitForPointer();
+    }
+
+    // The text that has the keyboard is about to be taken out for a moment, or for good. XAML
+    // would give the keyboard to the next best thing, and that may be a button.
+    LinkCard::HeldText LinkCard::_holdText()
+    {
+        const auto focused = _focusedPart();
+        if (!focused || !_isPlainText(focused))
+        {
+            return {};
+        }
+        HeldText held{ focused };
+        if (const auto rich = focused.try_as<Controls::RichTextBlock>())
+        {
+            held.start = rich.SelectionStart();
+            held.end = rich.SelectionEnd();
+        }
+        else if (const auto plain = focused.try_as<Controls::TextBlock>())
+        {
+            held.start = plain.SelectionStart();
+            held.end = plain.SelectionEnd();
+        }
+        _focusLine(_byMouse ? FocusState::Pointer : FocusState::Keyboard);
+        return held;
+    }
+
+    // Back to it if it is still in the card, with the words that were selected.
+    void LinkCard::_returnToText(const HeldText& held)
+    {
+        if (!held.text || !_isWithin(held.text, *this))
+        {
+            return;
+        }
+        const auto state = _byMouse ? FocusState::Pointer : FocusState::Keyboard;
+        const auto selected = held.start && held.end;
+        if (const auto rich = held.text.try_as<Controls::RichTextBlock>())
+        {
+            rich.Focus(state);
+            if (selected)
+            {
+                rich.Select(held.start, held.end);
+            }
+        }
+        else if (const auto plain = held.text.try_as<Controls::TextBlock>())
+        {
+            plain.Focus(state);
+            if (selected)
+            {
+                plain.Select(held.start, held.end);
+            }
+        }
     }
 
     void LinkCard::_layout()
@@ -1758,13 +1819,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         PointerEntered(Guarded([weakThis](auto&&, const PointerArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed)
             {
-                self->_trackPointer(e);
-                self->_pointerOver = true;
-                if (self->_stay == Stay::UntilBack && !self->_storyboard)
-                {
-                    self->_stay = Stay::No;
-                }
-                self->_host.hover(true);
+                self->_pointerCame(e);
             }
         }));
         PointerExited(Guarded([weakThis](auto&&, const PointerArgs& e) {
@@ -1782,7 +1837,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         PointerMoved(Guarded([weakThis](auto&&, const PointerArgs& e) {
             if (const auto self = weakThis.get(); self && !self->_closed && !self->_sample)
             {
-                self->_trackPointer(e);
+                if (self->_pointerOver)
+                {
+                    self->_trackPointer(e);
+                }
+                else
+                {
+                    // It was here when the pane went away, and never left as far as XAML knows.
+                    self->_pointerCame(e);
+                }
                 // The cells under the card are not being pointed at.
                 e.Handled(true);
             }
@@ -1804,6 +1867,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 if (self->_isForShell(e))
                 {
+                    // Not even the AltGr that was pressed before it is the card's.
+                    self->_host.keyTaken(VirtualKey::None);
                     self->_host.focusTerminal();
                     return;
                 }
@@ -1815,7 +1880,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // Programmatic is a window that comes back to the front: as it was.
             if (const auto self = weakThis.get(); self && e.FocusState() != FocusState::Programmatic)
             {
-                self->_clickedText = e.FocusState() == FocusState::Pointer && _isPlainText(e.NewFocusedElement());
+                self->_byMouse = e.FocusState() == FocusState::Pointer && (_isPlainText(e.NewFocusedElement()) || e.NewFocusedElement() == self->LineHost());
             }
         }));
         LostFocus(Guarded([weakThis](auto&&, auto&&) {
@@ -2071,14 +2136,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return control.FocusState() != FocusState::Pointer;
         }
-        return focused && !_clickedText;
+        return focused && !_byMouse;
     }
 
     // Somebody who selected a few words here and goes on typing means the shell: there is
     // nothing to type in. Shortcuts are left alone, or Ctrl+C would not copy the words.
-    bool LinkCard::_isForShell(const KeyArgs& e) const
+    bool LinkCard::TypingIsForShell()
     {
-        if (_sample || !_clickedText || !_isPlainText(e.OriginalSource()) || _isDown(VK_CONTROL) || _isDown(VK_MENU))
+        if (_sample || !_byMouse || IsShortcut(_isDown(VK_CONTROL), _isDown(VK_MENU)))
+        {
+            return false;
+        }
+        const auto focused = _focusedPart();
+        return focused && (_isPlainText(focused) || focused == LineHost());
+    }
+
+    bool LinkCard::_isForShell(const KeyArgs& e)
+    {
+        if (!TypingIsForShell())
         {
             return false;
         }
@@ -2122,6 +2197,39 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             _showTab(L"details", false);
         }
+    }
+
+    // No menu, no page and no pointer is left where nobody sees the card. What is in it stays,
+    // and the card is there until the pointer has been on it, so that an answer that came in
+    // the meantime is seen.
+    void LinkCard::PaneLeft()
+    {
+        if (_closed)
+        {
+            return;
+        }
+        if (const auto flyout = _flyout.get())
+        {
+            flyout.Hide();
+        }
+        _menus = 0;
+        _pointerOver = false;
+        if (!_pinned)
+        {
+            _stay = Stay::UntilBack;
+        }
+        PutPageAway();
+    }
+
+    void LinkCard::_pointerCame(const PointerArgs& e)
+    {
+        _trackPointer(e);
+        _pointerOver = true;
+        if (_stay == Stay::UntilBack && !_storyboard)
+        {
+            _stay = Stay::No;
+        }
+        _host.hover(true);
     }
 
     bool LinkCard::CanDismiss() const

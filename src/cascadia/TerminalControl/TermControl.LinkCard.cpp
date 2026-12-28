@@ -518,6 +518,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::_hoveredHyperlinkChanged(const Windows::Foundation::IInspectable& /*sender*/, const Windows::Foundation::IInspectable& /*args*/)
     {
+        _linkCardRefused = false;
         const auto cell = _core->HoveredCell();
         const auto uri = cell ? _core->HoveredUriText() : winrt::hstring{};
         if (uri.empty())
@@ -580,6 +581,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto pinned = std::any_of(_linkCards.begin(), _linkCards.end(), [&](const auto& c) { return c->IsPinned() && c->Link().uri == uri; });
         if (pinned || (card && !card->CanReplace()))
         {
+            _linkCardRefused = !pinned;
             return;
         }
 
@@ -653,6 +655,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto place = _linkPlace(_hoveredLinkCell, _hoveredLink.uri, !_hoveredByKeyboard);
         if (const auto card = _temporaryLinkCard(); !place || (card && !card->CanReplace()))
         {
+            _linkCardRefused = place.has_value();
             return;
         }
         _hideLinkCard();
@@ -863,6 +866,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     self->_removeLinkCard(card.get());
                     self->_linkCardHideTimer.Stop();
                 }
+                // The pointer rests on another link and will not tell again.
+                if (self->_linkCardRefused && !self->_linkCardUnderPointer && card->CanReplace())
+                {
+                    self->_hoveredHyperlinkChanged(nullptr, nullptr);
+                }
             }));
         }
         _linkCardHideTimer.Stop();
@@ -908,6 +916,44 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_linkCardKey && GetKeyState(_linkCardKey) >= 0)
         {
             _linkCardKey = 0;
+        }
+    }
+
+    // Words in a card were selected with the mouse, and now somebody types. Mostly the key has
+    // taken the keyboard back by now. This is for what comes without one, or by another way,
+    // like a dead key or the emoji panel.
+    bool TermControl::_typingPastLinkCard(const wchar_t character)
+    {
+        if (!::Microsoft::Terminal::LinkCard::IsTyped(character) ||
+            std::none_of(_linkCards.begin(), _linkCards.end(), [](const auto& card) { return card->TypingIsForShell(); }))
+        {
+            return false;
+        }
+        _linkCardKey = 0;
+        return Focus(FocusState::Programmatic);
+    }
+
+    // The pane is out of the tree: another tab is in front, or panes are being rearranged. The
+    // card at the pointer goes, unless there is something in it that would be lost. Then it is
+    // there again with the pane, as a pinned one is. A page in a card is closed either way: it
+    // would hold the keyboard behind a tab nobody is looking at.
+    void TermControl::_linkCardsLeft()
+    {
+        _linkCardUnderPointer = nullptr;
+        _linkCardRefused = false;
+        if (const auto card = _temporaryLinkCard(); card && card->HasWork())
+        {
+            _linkCardShowTimer.Stop();
+            _linkCardHideTimer.Stop();
+            RestoredTip().Visibility(Visibility::Collapsed);
+        }
+        else
+        {
+            _hideLinkCard();
+        }
+        for (const auto& card : std::vector{ _linkCards })
+        {
+            card->PaneLeft();
         }
     }
 

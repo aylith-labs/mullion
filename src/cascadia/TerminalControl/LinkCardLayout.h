@@ -103,6 +103,19 @@ namespace Microsoft::Terminal::LinkCard
         return value > 0 ? value : 0;
     }
 
+    // Whether these keys make a shortcut of the next one. Together they are AltGr, which is
+    // how many keyboards write a letter or an @.
+    constexpr bool IsShortcut(const bool control, const bool alt) noexcept
+    {
+        return control != alt;
+    }
+
+    // A character somebody typed, and not what Ctrl+C, Esc or Backspace come with.
+    constexpr bool IsTyped(const wchar_t character) noexcept
+    {
+        return character >= L' ' && character != 0x7f;
+    }
+
 #pragma region The link in the text
 
     // The first and last column of the link at `column` of a row. `same` says whether a

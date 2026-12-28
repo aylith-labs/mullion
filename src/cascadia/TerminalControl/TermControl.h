@@ -372,6 +372,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool _hoveredByKeyboard{ false };
         // Where the link of the card that is not pinned was pointed at.
         Core::Point _linkCardCell{};
+        // The pointer is on a link whose card could not open while another was being used.
+        bool _linkCardRefused{ false };
         // Only ever compared.
         const LinkCard* _linkCardUnderPointer{ nullptr };
         // The key a card took last. The rest of it is not the terminal's either.
@@ -402,6 +404,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _hideLinkCard();
         void _hideUnusedLinkCard();
         void _forgetLinkCardKey();
+        bool _typingPastLinkCard(wchar_t character);
+        void _linkCardsLeft();
         void _scheduleLinkCardHide();
         winrt::com_ptr<LinkCard> _temporaryLinkCard() const;
         winrt::com_ptr<LinkCard> _shownLinkCard() const;

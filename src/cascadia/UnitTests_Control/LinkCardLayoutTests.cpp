@@ -21,6 +21,7 @@ namespace ControlUnitTests
 
         TEST_METHOD(EveryKindHasASize);
         TEST_METHOD(NoLengthIsNegative);
+        TEST_METHOD(AltGrIsTyping);
         TEST_METHOD(FindsTheLinkInItsRow);
         TEST_METHOD(TwoLinksWithOneAddress);
         TEST_METHOD(OnlyAChosenLimitShrinksIt);
@@ -326,6 +327,24 @@ namespace ControlUnitTests
                 }
             }
             VERIFY_IS_TRUE(HeightFor(300, 200, pane - 2 * PanePadding, false) > 0);
+        }
+    }
+
+    void LinkCardLayoutTests::AltGrIsTyping()
+    {
+        VERIFY_IS_FALSE(IsShortcut(false, false));
+        VERIFY_IS_TRUE(IsShortcut(true, false));
+        VERIFY_IS_TRUE(IsShortcut(false, true));
+        VERIFY_IS_FALSE(IsShortcut(true, true));
+
+        for (const auto typed : { L'a', L' ', L'@', L'\u00e9', L'\u0491' })
+        {
+            VERIFY_IS_TRUE(IsTyped(typed));
+        }
+        // Ctrl+C, Backspace, Enter, Esc and Ctrl+Backspace.
+        for (const auto key : { L'\x03', L'\b', L'\r', L'\x1b', L'\x7f' })
+        {
+            VERIFY_IS_FALSE(IsTyped(key));
         }
     }
 

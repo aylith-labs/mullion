@@ -470,6 +470,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _tabsAsked.erase(asked);
                 _tabViews.erase(asked);
             }
+            const auto text = _holdText();
             _tabKey = key;
             if (key != L"page")
             {
@@ -477,6 +478,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             _fillArea();
             _layout();
+            _returnToText(text);
             _waitForPointer();
         }
         if (focus)
@@ -494,13 +496,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // card nothing is.
     void LinkCard::_emptyArea()
     {
-        if (_full.body)
+        for (const auto& view : { std::exchange(_folding, {}), _full })
         {
-            _full.body.Child(nullptr);
-        }
-        if (_full.area)
-        {
-            _full.area.Child(nullptr);
+            if (view.body)
+            {
+                view.body.Child(nullptr);
+            }
+            if (view.area)
+            {
+                view.area.Child(nullptr);
+            }
         }
     }
 
@@ -560,6 +565,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         Controls::Border body;
+        // Its text takes the keyboard when words are selected, unlike what is around it. Without
+        // that, the Ctrl+C that should copy them stops what runs in the shell.
+        body.AllowFocusOnInteraction(true);
         body.Child(view);
         _full.body = body;
         Controls::ScrollViewer scroll;
@@ -1901,11 +1909,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto dispatcher{ Dispatcher() };
         _acting = true;
         _notice = {};
-        _draw();
 
         Previews::HyperlinkActionResult result{ nullptr };
         try
         {
+            _draw();
             result = co_await provider.InvokeActionAsync(_link.uri, _link.settings.integration, actionKey, choiceId, values);
         }
         CATCH_LOG();
