@@ -41,6 +41,7 @@ namespace winrt::TerminalApp::implementation
         struct WebPage
         {
             HyperlinkWebState State{ HyperlinkWebState::NoAnswer };
+            Web::Address Asked;
             Web::Address Final;
             Web::PageHead Head;
             std::string ContentType;
@@ -240,6 +241,7 @@ namespace winrt::TerminalApp::implementation
             auto reply = Web::Get(address, Web::Want::Page, allowNetwork, std::chrono::steady_clock::now() + limits.total, limits.page, limits);
             const auto page = std::make_shared<WebPage>();
             page->Local = allowNetwork;
+            page->Asked = address;
             page->Final = reply.address;
             switch (reply.outcome)
             {
@@ -297,7 +299,7 @@ namespace winrt::TerminalApp::implementation
             {
                 return std::nullopt;
             }
-            const auto own = page.Local && address->host == page.Final.host && address->port == page.Final.port;
+            const auto own = Web::PictureMayUseNetwork(page.Local, page.Asked, page.Final, *address);
             const Web::Limits limits;
             auto reply = Web::Get(*address, Web::Want::Picture, own, std::chrono::steady_clock::now() + limits.total, limit, limits);
             if (reply.outcome != Web::Outcome::Answered || reply.status != 200 || reply.cut || reply.body.empty())

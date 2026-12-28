@@ -1051,6 +1051,8 @@ A program can print any address, and pointing at it is enough to fetch it, so:
   token, a code, a signature, an invitation, a link to confirm or unsubscribe, or a long random part.
 - An address on your own network always asks. That is checked again after the name is looked up
   and after every redirect, and the request goes to the address that was checked.
+- The page's picture and icon may have such an address, since the page supplied it. They follow every
+  other rule here, and come from your own network only when the page is in that same place.
 - Nothing that says who you are is sent: no cookies, no sign-in, no referrer. Proxies are not used.
 - At most 5 redirects, 5 seconds, 384 KB of the page, 3 MB for the picture and 128 KB for the icon.
 - The page is read as text. Nothing on it runs.

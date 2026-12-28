@@ -34,6 +34,8 @@ namespace ControlUnitTests
         TEST_METHOD(StopsAtTheLimit);
         TEST_METHOD(StopsAtTheDeadline);
         TEST_METHOD(OnlyReadsWhatWasAskedFor);
+        TEST_METHOD(PicturesMayHoldAKey);
+        TEST_METHOD(PicturesStayOffTheNetwork);
     };
 
     // Answers every connection with what "answer" makes of the request.
@@ -212,6 +214,52 @@ namespace ControlUnitTests
             VERIFY_IS_TRUE(request.find("Cookie") == request.npos);
         }
         VerifyOutcome(Outcome::Refused, Fetch(server.At(L"/6")));
+    }
+
+    void WebPageFetcherTests::PicturesMayHoldAKey()
+    {
+        std::string target;
+        Server server{ [&](const SOCKET client, const std::string& request) {
+            Say(client, request.starts_with("GET /go") ? "HTTP/1.1 302 Found\r\nLocation: " + target + "\r\nContent-Length: 0\r\n\r\n" : std::string{ "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 4\r\n\r\n1234" });
+        } };
+        const auto picture = [&](const Address& address) { return Fetch(address, true, 5000ms, 1000, Want::Picture); };
+        const auto signedAddress = server.At(L"/p/9f86d081884c7d659a2feaa0c55ad015.png?token=abc&signature=xyz");
+        VerifyOutcome(Outcome::Refused, Fetch(signedAddress));
+        VERIFY_ARE_EQUAL(size_t{ 0 }, server.Seen().size());
+        VERIFY_ARE_EQUAL(std::string{ "1234" }, picture(signedAddress).body);
+        target = "/p.png?token=abc";
+        VERIFY_ARE_EQUAL(std::string{ "1234" }, picture(server.At(L"/go")).body);
+
+        // A name and password are never sent, wherever they come from.
+        const auto seen = server.Seen().size();
+        VerifyOutcome(Outcome::Refused, picture(*Parse(L"http://name:word@127.0.0.1:" + std::to_wstring(server.port) + L"/p.png")));
+        VERIFY_ARE_EQUAL(seen, server.Seen().size());
+        target = "//name:word@127.0.0.1:" + std::to_string(server.port) + "/p.png";
+        VerifyOutcome(Outcome::Refused, picture(server.At(L"/go")));
+        VERIFY_ARE_EQUAL(seen + 1, server.Seen().size());
+    }
+
+    void WebPageFetcherTests::PicturesStayOffTheNetwork()
+    {
+        Server other{ [](const SOCKET client, const std::string&) { Say(client, "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 4\r\n\r\n1234"); } };
+        const auto there = std::to_string(other.port);
+        Server server{ [&](const SOCKET client, const std::string&) {
+            Say(client, "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:" + there + "/p.png\r\nContent-Length: 0\r\n\r\n");
+        } };
+        VerifyOutcome(Outcome::OnNetwork, Fetch(other.At(L"/p.png"), false, 5000ms, 1000, Want::Picture));
+        VerifyOutcome(Outcome::Refused, Fetch(server.At(L"/p.png"), true, 5000ms, 1000, Want::Picture));
+        VERIFY_ARE_EQUAL(size_t{ 0 }, other.Seen().size());
+
+        const auto page = *Parse(L"http://nas.local:8080/album");
+        const auto away = *Parse(L"https://example.com/album");
+        const auto own = *Parse(L"http://nas.local:8080/1.png");
+        VERIFY_IS_TRUE(PictureMayUseNetwork(true, page, page, own));
+        VERIFY_IS_FALSE(PictureMayUseNetwork(false, page, page, own));
+        VERIFY_IS_FALSE(PictureMayUseNetwork(true, page, page, *Parse(L"http://router.local:8080/1.png")));
+        VERIFY_IS_FALSE(PictureMayUseNetwork(true, page, page, *Parse(L"http://nas.local/1.png")));
+        // The page moved to the internet, and the yes does not move with it.
+        VERIFY_IS_FALSE(PictureMayUseNetwork(true, page, away, *Parse(L"https://example.com/1.png")));
+        VERIFY_IS_FALSE(PictureMayUseNetwork(true, page, away, own));
     }
 
     void WebPageFetcherTests::RedirectsObeyTheSameRules()

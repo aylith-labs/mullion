@@ -413,6 +413,19 @@ namespace Microsoft::Terminal::WebLinks
         }
     }
 
+    // Whether a picture may come from the user's own network. Only when the user said
+    // yes to a page there, the answer came from that very place and not from where it
+    // redirected to, and the picture is in the same place.
+    inline bool PictureMayUseNetwork(const bool allowedPage, const Address& asked, const Address& answered, const Address& picture)
+    {
+        const auto same = [](const Address& a, const Address& b) { return a.host == b.host && a.port == b.port; };
+        return allowedPage && same(asked, answered) && same(answered, picture);
+    }
+
+    // A page's address must not hold a key. That of a picture may: the page supplied
+    // it, so whoever wrote the page has the key already, and nothing that says who the
+    // user is goes with it.
+    //
     // `allowNetwork` is for the host of `address` alone. A redirect to another place
     // on the user's network is never followed, whoever asked.
     inline Reply Get(Address address, const Want want, const bool allowNetwork, const std::chrono::steady_clock::time_point deadline, const size_t limit, const Limits& limits = {})
@@ -433,7 +446,7 @@ namespace Microsoft::Terminal::WebLinks
             reply.address = address;
             const auto first = hops == 0;
             const auto allowed = allowNetwork && address.host == firstHost && address.port == firstPort;
-            if (HoldsKey(address) || !PortAllowed(address.port))
+            if (address.userInfo || (want == Want::Page && HoldsKey(address)) || !PortAllowed(address.port))
             {
                 reply.outcome = Outcome::Refused;
                 return reply;
