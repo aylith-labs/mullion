@@ -103,14 +103,18 @@ source and an enable/disable toggle. Opening a plugin shows:
 - **Credentials** — a password box per credential field, with a "stored" indicator and a Clear
   button once one is saved. Saving writes straight to the Windows credential vault; it never
   touches `settings.json`.
-- **Show in tooltip** — a checkbox per display field. Each box records only itself: a field nobody
+- **Link card, Fields under the title** — the rows of fields the card shows under its title, for each
+  kind of link the plugin has (pull requests, issues, commits). It is the same editor as **Edit
+  fields** on a card, with an invented link in it. The fields of pictures, videos and other files are
+  under Link Tooltip, **File cards**. Rows are stored in `integrations.<id>.rows`, and for files in
+  `hyperlink.fieldRows`. There are none until you add one.
+- **Fields in Details** — a checkbox per display field, for the card's Details tab. Each box records only itself: a field nobody
   has touched stays at the manifest's `"default"`, and a box set back to that default stops being
   recorded at all. The order the fields appear in on the card is the manifest's, never the order the
   boxes were ticked. When the manifest declares [field groups](#field-groups), the checkboxes are
   grouped under a tri-state header checkbox that selects or clears the whole group; fields that
   belong to no group fall into an implicit "Details" group.
-- **Tabs** — a checkbox per [tab](#tabs) the manifest declares. With no tab enabled the card shows
-  no tab strip at all.
+- **Tabs** — a switch per [tab](#tabs) the manifest declares, such as Description and Comments.
 - **Text matching** — any of the plugin's *suggested* text matchers (see below), each with an
   **Add as rule** button that creates a matching Link Tooltip rule for you.
 - **Source** — read-only, either `built-in` or the path of the manifest file it was loaded from.
@@ -1043,7 +1047,8 @@ forking a shipped plugin or handing ownership of it to another project's own rep
 A link to a web page that no plugin claims shows the page's title, description and picture. They
 come from the page itself: the tags it has for link previews, then its title and description.
 **Details of web pages** (`hyperlink.webDetails`) is `always`, `ask` or `never`. With `ask`, the
-card has a button, and a site that was allowed for good is in `hyperlink.webDetailsSites`.
+card has a button, and a site that was allowed for good is in `hyperlink.webDetailsSites`. Link
+Tooltip settings lists those sites under **Details of web pages**, where each can be removed.
 
 A program can print any address, and pointing at it is enough to fetch it, so:
 

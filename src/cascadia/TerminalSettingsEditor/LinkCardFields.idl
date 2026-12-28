@@ -1,0 +1,16 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    // The rows of fields under the title of a card, for every kind of link of one
+    // integration or of files: a list of the kinds, and under it a card of that kind with
+    // the editor open. It is the same card and the same editor as at a link.
+    [default_interface] runtimeclass LinkCardFields : Windows.UI.Xaml.Controls.UserControl
+    {
+        LinkCardFields();
+
+        // service is an integration's id, or empty for files.
+        void Load(Microsoft.Terminal.Settings.Model.GlobalAppSettings settings, String service);
+    }
+}

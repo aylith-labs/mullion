@@ -66,6 +66,7 @@
     <Page Include="IconPicker.xaml" />
     <Page Include="NewTabMenu.xaml" />
     <Page Include="LinkTooltip.xaml" />
+    <Page Include="LinkCardFields.xaml" />
     <Page Include="Integrations.xaml" />
     <Page Include="Profiles.xaml" />
   </ItemGroup>

@@ -323,16 +323,18 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, HyperlinkPreviewInPane);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, HyperlinkRemoteFilePreviews);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, HyperlinkLabelLetters);
-        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, HyperlinkIntegrationDisplayMode);
-        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, HyperlinkActionPlacement);
 
-        Windows::Foundation::IInspectable CurrentIntegrationDisplayMode() const;
-        void CurrentIntegrationDisplayMode(const Windows::Foundation::IInspectable& enumEntry);
-        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> IntegrationDisplayModeList() const noexcept { return _IntegrationDisplayModeList; }
+        Model::HyperlinkOpenAs HyperlinkOpenAs() const { return _WindowSettings.HyperlinkOpenAs(); }
+        Windows::Foundation::IInspectable CurrentOpenAs() const;
+        void CurrentOpenAs(const Windows::Foundation::IInspectable& enumEntry);
+        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> OpenAsList() const noexcept { return _OpenAsList; }
 
-        Windows::Foundation::IInspectable CurrentActionPlacement() const;
-        void CurrentActionPlacement(const Windows::Foundation::IInspectable& enumEntry);
-        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> ActionPlacementList() const noexcept { return _ActionPlacementList; }
+        Windows::Foundation::IInspectable CurrentWebDetails() const;
+        void CurrentWebDetails(const Windows::Foundation::IInspectable& enumEntry);
+        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> WebDetailsList() const noexcept { return _WebDetailsList; }
+        Windows::Foundation::Collections::IObservableVector<Editor::IntegrationChoiceViewModel> WebDetailsSites() const noexcept { return _WebDetailsSites; }
+        bool HasNoWebDetailsSites() const { return _WebDetailsSites.Size() == 0; }
+        void RequestRemoveWebDetailsSite(const winrt::hstring& host);
 
         Windows::Foundation::Collections::IObservableVector<Editor::ButtonChoiceViewModel> ClickableKindChoices() const noexcept { return _ClickableKindChoices; }
 
@@ -372,7 +374,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Editor::HyperlinkTooltipRuleViewModel CurrentRule() const noexcept { return _CurrentRule; }
         void CurrentRule(const Editor::HyperlinkTooltipRuleViewModel& vm);
         bool IsEditingRule() const noexcept { return static_cast<bool>(_CurrentRule); }
-        bool IsNotEditingRule() const noexcept { return !_CurrentRule; }
+        bool IsEditingFileCards() const noexcept { return _editingFileCards; }
+        void IsEditingFileCards(bool value);
+        bool IsShowingList() const noexcept { return !_CurrentRule && !_editingFileCards; }
+        Model::GlobalAppSettings GlobalSettings() const noexcept { return _GlobalSettings; }
         hstring CurrentRuleName() const { return _CurrentRule ? _CurrentRule.DisplayName() : hstring{}; }
 
         void RequestDeleteRule(const Editor::HyperlinkTooltipRuleViewModel& vm);
@@ -396,10 +401,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> _FileTypeGroupList;
         Windows::Foundation::Collections::IMap<Model::HyperlinkFileTypeGroup, Editor::EnumEntry> _FileTypeGroupMap;
         Windows::Foundation::Collections::IObservableVector<Editor::IntegrationChoiceViewModel> _IntegrationChoices;
-        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> _IntegrationDisplayModeList;
-        Windows::Foundation::Collections::IMap<Model::HyperlinkIntegrationDisplayMode, Editor::EnumEntry> _IntegrationDisplayModeMap;
-        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> _ActionPlacementList;
-        Windows::Foundation::Collections::IMap<Model::HyperlinkActionPlacement, Editor::EnumEntry> _ActionPlacementMap;
+        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> _OpenAsList;
+        Windows::Foundation::Collections::IMap<Model::HyperlinkOpenAs, Editor::EnumEntry> _OpenAsMap;
+        Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> _WebDetailsList;
+        Windows::Foundation::Collections::IMap<Model::HyperlinkWebDetails, Editor::EnumEntry> _WebDetailsMap;
+        Windows::Foundation::Collections::IObservableVector<Editor::IntegrationChoiceViewModel> _WebDetailsSites;
         Windows::Foundation::Collections::IObservableVector<Editor::HyperlinkTooltipRuleViewModel> _CurrentView;
         Windows::Foundation::Collections::IObservableVector<Editor::RuleGroupViewModel> _RuleGroups;
         Windows::Foundation::Collections::IObservableVector<Editor::HyperlinkTooltipRuleViewModel>::VectorChanged_revoker _rulesChangedRevoker;
@@ -412,6 +418,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Windows::Foundation::Collections::IObservableVector<Editor::IntegrationChoiceViewModel> _ActionChoices;
         Windows::Foundation::Collections::IObservableVector<Editor::IntegrationChoiceViewModel> _RuleActionChoices;
         Editor::HyperlinkTooltipRuleViewModel _CurrentRule{ nullptr };
+        bool _editingFileCards{ false };
         // Watches the rule being edited so a rename reaches the breadcrumb.
         Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _currentRuleChangedRevoker;
 

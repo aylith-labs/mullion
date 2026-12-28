@@ -78,7 +78,16 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto args = e.Parameter().as<Editor::NavigateToPageArgs>();
         _ViewModel = args.ViewModel().as<Editor::IntegrationsViewModel>();
         BringIntoViewWhenLoaded(args.ElementToFocus());
-        if (_ViewModel.CurrentIntegration()) _RefreshAccount();
+
+        // One place for every way an integration gets opened: a click in the list, and
+        // "Settings" on a link card.
+        _viewModelChangedRevoker = _ViewModel.PropertyChanged(winrt::auto_revoke, [weakThis = get_weak()](auto&&, const Data::PropertyChangedEventArgs& changed) {
+            if (const auto self = weakThis.get(); self && changed.PropertyName() == L"CurrentIntegration")
+            {
+                self->_showIntegration();
+            }
+        });
+        _showIntegration();
 
         TraceLoggingWrite(
             g_hTerminalSettingsEditorProvider,
@@ -94,7 +103,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto integration = sender.as<FrameworkElement>().Tag().as<Editor::IntegrationViewModel>();
         _ViewModel.CurrentIntegration(integration);
         RuleAddedInfoBar().IsOpen(false);
-        _RefreshAccount();
+    }
+
+    void Integrations::_showIntegration()
+    {
+        if (const auto integration = _ViewModel.CurrentIntegration())
+        {
+            CardFields().Load(_ViewModel.GlobalSettings(), integration.Id());
+            _RefreshAccount();
+        }
     }
 
     void Integrations::CloseIntegrationEditor_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*e*/)

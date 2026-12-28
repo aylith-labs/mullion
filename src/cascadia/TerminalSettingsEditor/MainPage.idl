@@ -43,6 +43,7 @@ namespace Microsoft.Terminal.Settings.Editor
         NewTabMenu_Folder,
         Extensions_Extension,
         LinkTooltip_Rule,
+        LinkTooltip_FileCards,
         Integrations_Integration
     };
 

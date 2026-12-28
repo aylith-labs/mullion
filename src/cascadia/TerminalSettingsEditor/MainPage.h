@@ -133,6 +133,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void _NavigateToSearchResult(const IInspectable& result);
         void _NavigateToProfileHandler(const IInspectable& sender, winrt::guid profileGuid);
         void _NavigateToColorSchemeHandler(const IInspectable& sender, const IInspectable& args);
+        void _OpenIntegration(const hstring& id);
         void _NavigateToLinkTooltipHandler(const IInspectable& sender, const IInspectable& args);
         Editor::ProfileViewModel _FindProfileViewModelByGuid(winrt::guid profileGuid) const;
 

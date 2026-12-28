@@ -33,6 +33,9 @@ $ProhibitedUids = @(
     "Integrations_MatcherRow",
     "Integrations_SettingRow",
     "Integrations_Source",
+    # Inside one integration, like the rows above: a search result cannot open one.
+    "Integrations_FieldsInDetails",
+    "Integrations_TabRow",
     # Every card below lives inside the Link Tooltip page's nested rule editor,
     # which only exists once a rule is open. A search result cannot navigate
     # there, so indexing them would strand the user on the rules list.
@@ -343,6 +346,22 @@ foreach ($xamlFile in Get-ChildItem -Path $SourceDir -Filter *.xaml)
             NavigationParam = $ClassMap[$pageClass].NavigationParam
             SubPage         = $ClassMap[$pageClass].SubPage
             ElementName     = "AddNewButton"
+            File            = $filename
+        }
+    }
+    elseif ($filename -eq "LinkTooltip.xaml")
+    {
+        # The fields of file cards are a page inside this one, and the card that names the
+        # setting is in a control of its own (LinkCardFields.xaml), which is not scanned.
+        $entries += [pscustomobject]@{
+            ResourceName    = "LinkCardFields_UnderTitle/Header"
+            ParentPage      = $pageClass
+            NavigationParam = $ClassMap[$pageClass].NavigationParam
+            SubPage         = "BreadcrumbSubPage::LinkTooltip_FileCards"
+            ElementName     = ""
+            SecondaryLabel  = "LinkTooltip_FileCards/Header"
+            IsForkFeature   = $true
+            IsExperimental  = $false
             File            = $filename
         }
     }

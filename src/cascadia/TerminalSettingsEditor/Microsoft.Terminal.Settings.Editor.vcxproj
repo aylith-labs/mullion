@@ -108,6 +108,10 @@
       <DependentUpon>LinkTooltip.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="LinkTooltipPresets.h" />
+    <ClInclude Include="LinkCardFields.h">
+      <DependentUpon>LinkCardFields.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="LinkCardSample.h" />
     <ClInclude Include="Integrations.h">
       <DependentUpon>Integrations.xaml</DependentUpon>
     </ClInclude>
@@ -279,6 +283,9 @@
     <Page Include="LinkTooltip.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="LinkCardFields.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Integrations.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -380,6 +387,9 @@
     </ClCompile>
     <ClCompile Include="LinkTooltip.cpp">
       <DependentUpon>LinkTooltip.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="LinkCardFields.cpp">
+      <DependentUpon>LinkCardFields.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Integrations.cpp">
       <DependentUpon>Integrations.xaml</DependentUpon>
@@ -552,6 +562,10 @@
     </Midl>
     <Midl Include="LinkTooltip.idl">
       <DependentUpon>LinkTooltip.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="LinkCardFields.idl">
+      <DependentUpon>LinkCardFields.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
     <Midl Include="Integrations.idl">

@@ -144,6 +144,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         hstring Key() const { return _Tab.Key(); }
         hstring Label() const;
+        hstring Description() const;
 
         bool Visible() const;
         void Visible(bool value);
@@ -218,7 +219,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool HasSettings() const noexcept { return _Settings.Size() > 0; }
         bool HasCredentials() const noexcept { return _Credentials.Size() > 0; }
         bool HasFields() const noexcept { return _Fields.Size() > 0; }
-        bool HasTabs() const noexcept { return _Tabs.Size() > 0; }
+        bool HasLinkCard() const;
         bool HasSuggestedMatchers() const noexcept { return _SuggestedMatchers.Size() > 0; }
 
     private:
@@ -259,6 +260,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
         bool IsEditing() const noexcept { return static_cast<bool>(_CurrentIntegration); }
         bool IsNotEditing() const noexcept { return !_CurrentIntegration; }
+        Model::GlobalAppSettings GlobalSettings() const noexcept { return _GlobalSettings; }
 
         hstring UserDirectory() const;
 
