@@ -915,6 +915,7 @@ void UtilsTests::TestLinksToRemotePaths()
     VERIFY_IS_TRUE(literally(L"to dot", L"dot."));
     VERIFY_IS_TRUE(literally(L"to dot too", LR"(folder\..\dot.)"));
     VERIFY_IS_TRUE(literally(L"to a dot", LR"(\\?\)" + at(L"dot.")));
+    VERIFY_IS_TRUE(literally(L"to slash", LR"(\\?\UNC\wsl.localhost/x.server.example\share)"));
     VERIFY_IS_TRUE(link(L"to stream", L"shared:$I30", true));
     VERIFY_IS_TRUE(link(L"near stream", L"folder:$I30", true));
     VERIFY_IS_TRUE(link(L"near slash", at(L"folder") + LR"(\)", true));
@@ -969,6 +970,8 @@ void UtilsTests::TestLinksToRemotePaths()
              LR"(to dot too\x.md)",
              LR"(to a dot\x.md)",
              LR"(to dot:$I30\x.md)",
+             LR"(to slash)",
+             LR"(to slash\x.md)",
              LR"(to stream\x.md)",
              LR"(near slash\up\shared\x.md)",
          })
