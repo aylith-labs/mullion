@@ -53,7 +53,7 @@
 <main id="main" class="hm">
 <section class="co">
 <div class="container"><h1>Mullion and Windows Terminal</h1>
-<p class="lede">Mullion is built from Windows Terminal and merges its changes from time to time. Both draw Sixel pictures, can restore windows, tabs and text, and have a quake window. This is what differs.</p>
+<p class="lede">Mullion is built from Windows Terminal, and fixes from Windows Terminal are merged in from time to time. Both draw Sixel pictures, can restore windows, tabs and text, and have a quake window. This is what differs.</p>
 <fieldset class="cg needs-js"><legend class="visually-hidden">Group of features</legend>
 </fieldset>
 <div class="cw needs-js" data-show="list"><nav class="cw-l" aria-label="Features"></nav>
@@ -76,6 +76,7 @@
 </article>
 <article data-id="image-actions" data-kind="one" data-pics='[{"b":"image-actions-menu","w":746,"h":431,"o":[66,500,370,8]}]'>
 <h3>Enlarge, copy or save a picture</h3>
+<small class="nx">In the next release</small>
 <dl><div><dt>Windows Terminal</dt><dd>Draws Sixel pictures. You cannot enlarge, copy, save or drag them.</dd></div><div><dt>Mullion</dt><dd>Click a picture to enlarge it. Right-click to copy it, save it or copy the text in it.</dd></div></dl>
 <p class="cr-c">The menu of a picture in Mullion.</p>
 <a class="go" href="../feature.html?id=image-actions" aria-label="Read more: Enlarge, copy or save a picture">Read more</a>
@@ -126,6 +127,7 @@
 </article>
 <article data-id="link-labels" data-kind="one" data-pics='[{"b":"link-labels","w":1370,"h":174,"o":[66,0,60,0]}]'>
 <h3>Open a link from the keyboard</h3>
+<small class="nx">In the next release</small>
 <dl><div><dt>Windows Terminal</dt><dd>In mark mode, Tab steps from link to link and Ctrl+Enter opens one.</dd></div><div><dt>Mullion</dt><dd>Ctrl+Shift+O puts a letter on every link. Type the letter to open it.</dd></div></dl>
 <p class="cr-c">Letters on links in Mullion.</p>
 <a class="go" href="../feature.html?id=link-labels" aria-label="Read more: Open a link from the keyboard">Read more</a>
@@ -170,23 +172,25 @@
 <h2>Agents and scripts</h2>
 <article data-id="session-resume" data-kind="one" data-pics='[{"b":"resume-toast","w":1157,"h":148,"o":[62,0,398,0]}]'>
 <h3>Programs return after a restart</h3>
-<dl><div><dt>Windows Terminal</dt><dd>Windows, tabs, panes and their text come back. Each pane runs its original command again.</dd></div><div><dt>Mullion</dt><dd>The programs come back too: an agent returns to its conversation, and tmux, screen and zellij reattach. Both need a setting.</dd></div></dl>
+<dl><div><dt>Windows Terminal</dt><dd>Windows, tabs, panes and their text come back. Each pane runs its original command again.</dd></div><div><dt>Mullion</dt><dd>The programs come back too: an agent returns to its conversation, and tmux, screen and zellij reattach. In both terminals this is off until you turn it on.</dd></div></dl>
 <p class="cr-c">The notice in Mullion after a restart.</p>
 <a class="go" href="../feature.html?id=session-resume" aria-label="Read more: Programs return after a restart">Read more</a>
 </article>
 <article data-id="program-status" data-kind="one" data-pics='[{"b":"program-status","w":1110,"h":130,"o":[0,260,200,0]}]'>
 <h3>See which tab is waiting for you</h3>
+<small class="nx">In the next release</small>
 <dl><div><dt>Windows Terminal</dt><dd>Shows progress that a program reports, but not whether it is waiting for you.</dd></div><div><dt>Mullion</dt><dd>The tab shows whether a program is working, waiting for you, done or has failed.</dd></div></dl>
 <p class="cr-c">Marks on four tabs in Mullion: working, waiting, done and failed.</p>
 <a class="go" href="../feature.html?id=program-status" aria-label="Read more: See which tab is waiting for you">Read more</a>
 </article>
 <article data-id="command-finished" data-kind="one" data-pics='[{"b":"command-finished","w":710,"h":130,"o":[0,660,200,0]}]'>
 <h3>Be told when a command finishes</h3>
+<small class="nx">In the next release</small>
 <dl><div><dt>Windows Terminal</dt><dd>Shows no notice by itself. A program can ring the bell or send one. People have asked for this since 2020.</dd></div><div><dt>Mullion</dt><dd>Can put a bell on the tab, flash the taskbar button and show a notification. Off until you turn it on.</dd></div></dl>
 <p class="cr-c">A bell on the Build tab in Mullion.</p>
 <a class="go" href="../feature.html?id=command-finished" aria-label="Read more: Be told when a command finishes">Read more</a>
 </article>
-<article data-id="control-pipe" data-kind="side" data-pics='[{"b":"control-pipe-list-upstream","w":490,"h":311,"o":[62,667,330,0]},{"b":"control-pipe-list","w":490,"h":471,"o":[62,667,170,0]}]'>
+<article data-id="control-pipe" data-kind="side" data-pics='[{"b":"control-pipe-list-upstream","w":610,"h":256,"o":[62,547,385,0]},{"b":"control-pipe-list","w":610,"h":256,"o":[62,547,385,0]}]'>
 <h3>Use panes from a script</h3>
 <dl><div><dt>Windows Terminal</dt><dd>wt.exe opens tabs and panes. There is no pipe for reading a pane or typing into it.</dd></div><div><dt>Mullion</dt><dd>One local pipe covers all windows. A script can list the panes, read one or type into it. A skill for agents is included.</dd></div></dl>
 <p class="cr-c">The same script run in each.</p>
@@ -243,10 +247,10 @@
 <a class="go" href="../feature.html?id=dock-fit" aria-label="Read more: Docked windows sit flush">Read more</a>
 </article>
 <article data-id="equalize-panes" data-kind="flip" data-pics='[{"b":"compare-panes-before","w":1490,"h":772,"x":"webp"},{"b":"compare-panes-after","w":1490,"h":772,"x":"webp"}]'>
-<h3>Make every pane the same size</h3>
-<dl><div><dt>Windows Terminal</dt><dd>You resize panes step by step.</dd></div><div><dt>Mullion</dt><dd>One action evens out every pane in the tab.</dd></div></dl>
+<h3>Even out the panes</h3>
+<dl><div><dt>Windows Terminal</dt><dd>You resize panes step by step.</dd></div><div><dt>Mullion</dt><dd>One action evens out the columns and the rows.</dd></div></dl>
 <p class="cr-c">Four panes after three splits, and after the action.</p>
-<a class="go" href="../feature.html?id=equalize-panes" aria-label="Read more: Make every pane the same size">Read more</a>
+<a class="go" href="../feature.html?id=equalize-panes" aria-label="Read more: Even out the panes">Read more</a>
 </article>
 <article data-id="taskbar-tab-badge">
 <h3>Tell windows apart on the taskbar</h3>
@@ -309,7 +313,7 @@
 <p class="cr-c">The Profiles page.</p>
 <a class="go" href="../feature.html?id=profile-order" aria-label="Read more: Put profiles in order">Read more</a>
 </article>
-<article data-id="settings-nav" data-kind="side" data-pics='[{"b":"settings-nav-pane-upstream","w":516,"h":694,"o":[66,1562,930,4]},{"b":"settings-nav-pane","w":516,"h":694,"o":[66,1562,930,4]}]'>
+<article data-id="settings-nav" data-kind="side" data-pics='[{"b":"settings-nav-pane-upstream","w":516,"h":600,"o":[66,1562,1024,4]},{"b":"settings-nav-pane","w":516,"h":600,"o":[66,1562,1024,4]}]'>
 <h3>Settings pages under headings</h3>
 <dl><div><dt>Windows Terminal</dt><dd>One list, and a search box that folds into an icon when the menu is narrow.</dd></div><div><dt>Mullion</dt><dd>Pages are grouped, and the search box stays open.</dd></div></dl>
 <p class="cr-c">The Settings menu.</p>
@@ -340,6 +344,7 @@
 </article>
 <article data-id="resource-use" data-kind="one" data-pics='[{"b":"resource-use","w":867,"h":371,"o":[180,480,325,165]}]'>
 <h3>See how much CPU it uses</h3>
+<small class="nx">In the next release</small>
 <dl><div><dt>Windows Terminal</dt><dd>Has no view of its own resource use.</dd></div><div><dt>Mullion</dt><dd>A page shows CPU time by thread, with quiet minutes kept apart.</dd></div></dl>
 <p class="cr-c">The Resource use page in Mullion.</p>
 <a class="go" href="../feature.html?id=resource-use" aria-label="Read more: See how much CPU it uses">Read more</a>

@@ -67,6 +67,8 @@ pair offers only **Side by side | Stacked** and opens stacked, each shot the ful
 width of the column: two different layouts side by side are too small to read.
 - different layouts of the same thing (two settings pages, two outputs in different
   fonts, tabs moved to a sidebar): leave `aligned` out;
+- captures not taken yet: `pending: true`, or `pending: "before"` when only that
+  side is missing, so the page does not ask for files that are not there;
 - `frame: "square"` drops the figure's rounded frame, for a shot whose own corners
   are the point (dock-fit's quake corners);
 - no upstream counterpart at all: a single `{ base, caption }` image, not a compare.
@@ -187,14 +189,23 @@ group with a +N badge listing the rest, and `#issue-<n>` resolves for every one.
 
 The home page's "Find a feature" is built from `features.js`, so a new entry shows
 there by itself. `find.js` may give it a shorter title and text and a capture for
-its slide. An entry that needs something people can't get yet has `notPublic: true`
-and is left out of both pages.
+its slide; `k` holds words people may search for that the texts lack. Left out of
+both pages: an entry that needs something people can't get yet (`notPublic: true`),
+and one about how Mullion itself is built and tried out (`maintainer: true`).
+
+A feature that is newer than the release behind the download button has
+`after: "<RELEASE>"`, the value of `RELEASE` at the top of `features.js`. The home
+page and Compare then say "In the next release" beside it. `check-site.mjs` warns
+when the mark is missing. **After publishing a release, set `RELEASE` to its
+commit and run `node tools/Build-DocsHome.mjs`**: every mark goes off, with no
+other edit.
 
 `docs/compare/windows-terminal.html` has one `<article>` per difference from
 Windows Terminal. Add one when upstream does the same job differently or not at
 all, and check what Windows Terminal does before you write it.
 
-After editing `index.html`, run `node tools/Build-DocsHome.mjs`.
+After editing `index.html`, adding a row to Compare or changing `RELEASE`, run
+`node tools/Build-DocsHome.mjs`.
 
 ## 6. The triage note
 

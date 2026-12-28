@@ -11,6 +11,9 @@
 // Errors are things that are wrong (a broken image path, a settings key the
 // code does not have, stats that do not match git). Backfill is work not yet
 // done; --strict is for a newly added feature, which may not ship without it.
+// Warnings are a feature newer than the release behind the download button that
+// the site does not say so of, a release the site has not heard of, and a
+// comparison whose pending mark does not match its captures.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -27,6 +30,7 @@ const DOCS = join(ROOT, "docs");
 const strict = process.argv.includes("--strict");
 const errors = [];
 const backfill = [];
+const warnings = [];
 const err = (id, msg) => errors.push(`${id}: ${msg}`);
 
 function load(file, name) {
@@ -36,6 +40,7 @@ function load(file, name) {
   return window[name];
 }
 const FEATURES = load("features.js", "FEATURES");
+const RELEASE = load("features.js", "RELEASE");
 const DETAILS = load("feature-details.js", "FEATURE_DETAILS");
 
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
@@ -104,10 +109,18 @@ for (const f of FEATURES) {
   for (const m of d.media ?? []) {
     if (m.kind === "compare") {
       compares++;
+      const missing = new Set();
       if ("mode" in m) err(id, `compare ${m.after}: "mode" is gone; mark a pixel-aligned pair aligned: true, or leave it out`);
       for (const side of ["before", "after"])
         for (const theme of ["light", "dark"])
-          if (!m[side] || !media(`${m[side]}-${theme}.png`)) backfill.push(`${id}: compare ${side} ${theme} capture media/${m[side]}-${theme}.png not taken yet`);
+          if (!m[side] || !media(`${m[side]}-${theme}.png`)) {
+            missing.add(side);
+            backfill.push(`${id}: compare ${side} ${theme} capture media/${m[side]}-${theme}.png not taken yet`);
+          }
+      // Without the mark the page asks for files that are not there; with a mark
+      // that is out of date it leaves out a capture that is.
+      const pending = missing.has("after") ? true : missing.has("before") ? "before" : undefined;
+      if (m.pending !== pending) warnings.push(`${id}: compare ${m.after} should ${pending ? `have pending: ${JSON.stringify(pending)}` : "no longer have pending"}`);
     } else if (m.kind === "evidence") {
       // Text evidence is a table in the page, not a file: check its shape.
       if (m.before) compares++;
@@ -133,6 +146,30 @@ for (const f of FEATURES) {
     // "key[...]" suffix are trimmed first.
     const key = String(s.key).replace(/^profiles\.(defaults|list\[\])\./, "").replace(/\[.*$/, "").trim();
     if (!settingsSource.includes(`"${key}"`)) err(id, `settings key "${s.key}" is not in the settings model`);
+  }
+}
+
+// What the download does not have yet. A feature none of whose commits are in
+// the release has to say so (after), or Home and Compare advertise it as there.
+{
+  const has = (sha) => { try { git("merge-base", "--is-ancestor", sha, RELEASE); return true; } catch { return false; } };
+  let known = true;
+  try { git("cat-file", "-e", `${RELEASE}^{commit}`); } catch { known = false; warnings.push(`features.js: RELEASE ${RELEASE} is not a commit here, so nothing newer can be found`); }
+  if (known) {
+    for (const f of FEATURES) {
+      if (!f.commits?.length) continue;
+      const newer = !f.commits.some(has);
+      if (newer && f.after !== RELEASE) warnings.push(`${f.id}: not in the release ${RELEASE}; add after: "${RELEASE}"`);
+      if (!newer && f.after === RELEASE) err(f.id, `after: "${RELEASE}", but that release has it`);
+    }
+    const latest = git("tag", "-l", "portable-*", "--sort=-creatordate").split(/\r?\n/)[0];
+    if (latest && !latest.startsWith(`portable-${RELEASE}`) && has(git("rev-parse", `${latest}^{commit}`).trim()) === false)
+      warnings.push(`features.js: RELEASE is ${RELEASE}, but ${latest} is newer; set it, then run node tools/Build-DocsHome.mjs`);
+  }
+  const compare = readFileSync(join(DOCS, "compare", "windows-terminal.html"), "utf8");
+  for (const [, id, body] of compare.matchAll(/<article data-id="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)) {
+    const f = FEATURES.find((x) => x.id === id);
+    if ((f?.after === RELEASE) !== body.includes('class="nx"')) err("compare/windows-terminal.html", `${id}: its "In the next release" does not match features.js (node tools/Build-DocsHome.mjs)`);
   }
 }
 
@@ -205,6 +242,7 @@ for (const name of ["OPEN", "PRS", "CLOSED"]) {
 }
 
 for (const e of errors) console.log(`ERROR  ${e}`);
+for (const w of warnings) console.log(`WARN   ${w}`);
 for (const b of backfill) console.log(`TODO   ${b}`);
-console.log(`\n${FEATURES.length} features · ${errors.length} errors · ${backfill.length} backfill items`);
+console.log(`\n${FEATURES.length} features · ${errors.length} errors · ${warnings.length} warnings · ${backfill.length} backfill items`);
 process.exit(errors.length ? 1 : 0);

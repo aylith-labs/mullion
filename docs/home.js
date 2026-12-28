@@ -13,6 +13,9 @@
   function up(e, s) { return e.target.closest ? e.target.closest(s) : null; }
   function tag(n, c, t) { var x = document.createElement(n); if (c) { x.className = c; } if (t) { x.textContent = t; } return x; }
 
+  // Beside a feature that the download does not have yet (features.js, after).
+  var NEXT = "In the next release";
+
   // A capture in both themes, or a part of one. p: { b, w, h, x, o } as in
   // find.js; the image is moved inside a box of the part's own shape.
   function picture(p, alt) {
@@ -252,18 +255,47 @@
   function startFinder(root) {
     var input = $(".find-in input", root), list = $(".find-l", root), at = 0;
     var text = tag("div"), order = Object.keys(window.FIND);
-    var features = Mullion.catalogue().filter(function (f) { return !f.notPublic; }).map(function (f) {
+    var features = Mullion.catalogue().filter(function (f) { return !f.notPublic && !f.maintainer; }).map(function (f) {
       var own = window.FIND[f.id] || {}, i = order.indexOf(f.id);
       // The catalogue's descriptions are HTML; only their words are wanted.
       text.innerHTML = f.desc;
       var desc = text.textContent;
+      var t = own.t || f.title, d = own.d || desc;
       return {
-        id: f.id, t: own.t || f.title, d: own.d || desc, p: own.p, date: f.dateAdded, n: i < 0 ? order.length : i,
-        // Names of services people can't get yet are no use as search words.
-        s: [f.title, desc, f.catLabel, own.t, own.d].join(" ").replace(/stith|shefrd/gi, " ").toLowerCase()
+        id: f.id, t: t, d: d, p: own.p, date: f.dateAdded, next: f.after === window.RELEASE, n: i < 0 ? order.length : i,
+        // Where a word is looked for, and what finding it there is worth. Names
+        // of services people can't get yet are no use as search words.
+        s: [[t, 8], [own.k, 6], [f.title, 4], [d, 3], [desc + " " + f.catLabel, 1]].map(function (x) { return [words((x[0] || "").replace(/stith|shefrd/gi, " ")), x[1]]; })
       };
     }).sort(function (a, b) { return a.n - b.n; });
     var total = features.length;
+
+    // A text as " word word": every word can be found by its beginning.
+    function words(x) { return " " + x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
+    // What a feature is worth to a search: each word has to be somewhere in it,
+    // itself or one that means the same; 0 when one is missing.
+    function worth(f, asked) {
+      var sum = 0;
+      for (var i = 0; i < asked.length; i++) {
+        var best = 0;
+        asked[i].forEach(function (w, same) {
+          f.s.forEach(function (x) { if (x[0].indexOf(" " + w) >= 0) { best = Math.max(best, same ? x[1] / 2 : x[1]); } });
+        });
+        if (!best) { return 0; }
+        sum += best;
+      }
+      return sum;
+    }
+    // The words of a search, each with those that mean the same. Small words
+    // count only when there is nothing else.
+    function ask(q) {
+      var all = words(q).trim().split(" "), big = all.filter(function (w) { return !/^(a|an|the|to|in|on|of|for|and|or|my|how|do|does|i|is|it|with|from|when|can)$/.test(w); });
+      return (big.length ? big : all).map(function (w) {
+        var one = w.length > 3 ? w.replace(/s$/, "") : w, out = [one];
+        window.FIND_SAME.forEach(function (g) { if (g.some(function (x) { return one.length > 2 && x.indexOf(one) === 0; })) { out = out.concat(g); } });
+        return out;
+      });
+    }
 
     function link(f) { return BASE + "feature.html?id=" + encodeURIComponent(f.id); }
     function date(f) { var x = tag("span"); x.innerHTML = Mullion.timeTag(f.date); return x.firstChild; }
@@ -272,7 +304,9 @@
       var li = tag("li"), a = tag("a", "", f.t);
       a.href = link(f);
       f.li = li;
-      li.append(a, date(f));
+      li.append(a);
+      if (f.next) { li.append(tag("small", "nx", NEXT)); }
+      li.append(date(f));
       return li;
     }));
 
@@ -285,15 +319,16 @@
 
     var hits = features;
     function find() {
-      var q = input.value.trim(), k = q.toLowerCase();
-      var inTitle = function (f) { return f.t.toLowerCase().indexOf(k) >= 0 ? 0 : 1; };
-      hits = !k ? features : features.filter(function (f) { return f.s.indexOf(k) >= 0; })
-        .sort(function (a, b) { return inTitle(a) - inTitle(b); });
+      var q = input.value.trim(), asked = ask(q);
+      if (!q) { hits = features; } else {
+        features.forEach(function (f) { f.w = worth(f, asked); });
+        hits = features.filter(function (f) { return f.w; }).sort(function (a, b) { return b.w - a.w; });
+      }
       features.forEach(function (f) { f.li.hidden = hits.indexOf(f) < 0; });
       $(".find-n", root).textContent = (q ? hits.length + " of " : "") + total + " features";
       root.classList.toggle("none", !hits.length);
       $(".find-0", root).hidden = !!hits.length;
-      if (!hits.length) { $(".find-0 p", root).textContent = "Nothing matches “" + q + "”. Try a shorter word."; }
+      if (!hits.length) { $(".find-0 p", root).textContent = "Nothing matches “" + q + "”. Try fewer or other words."; }
       at = 0;
       draw();
       tips();
@@ -303,7 +338,10 @@
       var t = tag("div", "car-t"), a = tag("a", "go", "Read more");
       a.href = link(f);
       a.setAttribute("aria-label", "Read more about " + f.t);
-      t.append(tag("h3", "", f.t), tag("p", "", f.d), date(f), a);
+      var when = tag("div", "car-w");
+      when.append(date(f));
+      if (f.next) { when.append(tag("small", "nx", NEXT)); }
+      t.append(tag("h3", "", f.t), tag("p", "", f.d), when, a);
       box.replaceChildren(t);
       box.classList.toggle("words", !f.p);
       if (f.p) {
@@ -318,16 +356,18 @@
       $("[data-slide=next]", root).disabled = at === hits.length - 1;
       Mullion.formatDates(box);
     }
-    function step(d) { at = Math.max(0, Math.min(hits.length - 1, at + d)); draw(); }
+    function step(d) {
+      var had = document.activeElement;
+      at = Math.max(0, Math.min(hits.length - 1, at + d));
+      draw();
+      // At either end a button goes dead, and the focus it had moves to the other.
+      if (had && had.disabled) { ($("[data-slide]:not(:disabled)", root) || $(".car-t .go", root)).focus({ preventScroll: true }); }
+    }
 
     input.addEventListener("input", find);
     root.addEventListener("click", function (e) {
       var b = up(e, "[data-slide]");
-      if (b) {
-        step(b.getAttribute("data-slide") === "next" ? 1 : -1);
-        // At either end the pressed button goes dead: the focus moves to the other.
-        if (b.disabled) { $("[data-slide]:not(:disabled)", root).focus({ preventScroll: true }); }
-      } else if (up(e, "[data-find-clear]")) { input.value = ""; find(); input.focus(); }
+      if (b) { b.focus({ preventScroll: true }); step(b.getAttribute("data-slide") === "next" ? 1 : -1); } else if (up(e, "[data-find-clear]")) { input.value = ""; find(); input.focus(); }
     });
     root.addEventListener("change", function (e) { if (e.target.name === "find-as") { root.setAttribute("data-as", e.target.value); tips(); } });
     root.addEventListener("keydown", function (e) {
@@ -336,7 +376,6 @@
     addEventListener("resize", tips);
     find();
     Mullion.formatDates(list);
-    $("[data-feature-count]").textContent = "all " + Mullion.catalogue().length;
   }
 
   // Links to parts of the home page as it was before still lead somewhere.
@@ -375,7 +414,7 @@
         var dd = all("dd", a), c = $(".cr-c", a), li = tag("li"), b = tag("button", "", $("h3", a).textContent);
         var d = {
           id: a.getAttribute("data-id"), g: g.id, t: b.textContent, a: dd[0].textContent, z: dd[1].textContent, href: $(".go", a).href,
-          k: a.getAttribute("data-kind"), s: a.getAttribute("data-bar"), p: JSON.parse(a.getAttribute("data-pics") || "null"), c: c ? c.textContent : "", b: b
+          k: a.getAttribute("data-kind"), s: a.getAttribute("data-bar"), p: JSON.parse(a.getAttribute("data-pics") || "null"), c: c ? c.textContent : "", b: b, next: !!$(".nx", a)
         };
         b.type = "button";
         b.setAttribute("data-row", d.id);
@@ -417,7 +456,7 @@
     function frame(p, who, cap, cls) { var f = tag("div", "cv-f" + (cls ? " " + cls : "")); f.append(picture(p, who + ". " + cap)); f.style.maxWidth = p.w + "px"; return f; }
 
     function details(d) {
-      var art = tag("article", "cv"), back = tag("button", "btn btn-secondary btn-sm cv-back", "All features"), two = tag("div", "cv-2");
+      var art = tag("article", "cv"), back = tag("button", "btn btn-secondary btn-sm cv-back", "All features"), two = tag("div", "cv-2" + (d.k === "side" ? " cv-s" : ""));
       var press = d.k === "bar" || d.k === "flip";
       back.type = "button";
       back.setAttribute("data-back", "");
@@ -433,7 +472,10 @@
         if (d.k === "side") { col.append(frame(d.p[x[2]], x[0], d.c)); }
         two.append(col);
       });
-      art.append(back, tag("h2", "", d.t), two);
+      art.append(back, tag("h2", "", d.t));
+      if (d.next) { art.append(tag("small", "nx", NEXT)); }
+      art.append(two);
+      if (d.k === "side") { art.append(tag("p", "cv-c", d.c)); }
       if (d.k && d.k !== "side") {
         var fig = tag("figure", "cv-p"), p = d.p[d.p.length - 1], ar = p.w / p.h;
         if (d.k === "bar") {

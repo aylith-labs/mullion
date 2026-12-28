@@ -140,6 +140,9 @@
     var figs = "";
     for (var m = 0; m < d.media.length; m++) {
       var item = d.media[m];
+      // Captures not taken yet are not asked for: neither side, or no "before".
+      if (item.pending === true) { continue; }
+      if (item.pending) { item = { base: item.after, caption: item.caption }; }
       // Upstream on one side, Mullion on the other, or evidence laid out as a
       // table; compare.js owns that markup.
       if (item.kind === "compare") { figs += MullionCompare.html(item); continue; }
@@ -165,7 +168,7 @@
       figs += '<figure data-base="' + esc(item.base) + '">' + body +
         '<figcaption aria-hidden="true">' + item.caption + "</figcaption></figure>";
     }
-    html += section("media", "What it looks like", figs);
+    if (figs) { html += section("media", "What it looks like", figs); }
   }
 
   if (d && d.problem) { html += section("problem", "Why it exists", "<p>" + d.problem + "</p>"); }

@@ -192,8 +192,16 @@ html:not(.js) .up-else { display: inline !important; }
   .tw:is([data-strip="top"], [data-strip="bottom"]) .tw-strip button { padding: 0 12px; gap: 8px; font-size: .94rem; }
   .tw-say { grid-template-columns: minmax(0, 1fr) auto; align-items: start; min-height: 154px; }
   .tw-side { justify-items: end; }
-  .tw-side .edge { justify-content: flex-end; width: min-content; }
+  /* It moves the strip, and the text with it, so it stands outside both, over
+   * the box: what is pressed stays under the pointer. */
+  .tw { position: relative; }
+  #p-tabs .tw-say { position: static; }
+  .tw-side .edge { position: absolute; bottom: calc(100% + 10px); right: 0; justify-content: flex-end; width: min-content; }
   .tw-side .edge legend { float: none; flex: 1 0 100%; text-align: right; }
+}
+@media (min-width: 1040px) {
+  .tw-side .edge { right: auto; left: 0; flex-wrap: nowrap; width: auto; }
+  .tw-side .edge legend { float: left; flex: none; }
 }
 @media (max-width: 859px) {
   .tw-strip { grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); }
@@ -244,6 +252,7 @@ html:not(.js) .up-else { display: inline !important; }
   .jv { padding: 14px 12px; }
   .jv .edge .seg-option { padding: 5px 4px; font-size: .78rem; }
 }
+@media (max-width: 350px) { .jv .edge .seg-option { padding: 5px 2px; font-size: .74rem; } }
 
 /* From 600px both drawings take the pictures' shape, 16 by 9, and scale with
  * it as a picture does. --fw is that frame's width, worked out here: making it
@@ -300,7 +309,8 @@ html:not(.js) .up-else { display: inline !important; }
 .find-l a:hover { color: var(--accent-text); }
 .find-l a:focus-visible { outline-offset: -2px; }
 .find-l time, .car time { flex: none; font-size: .86rem; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
-.find-0 { align-self: center; justify-self: center; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.find-0 { align-self: center; justify-self: center; display: grid; gap: 14px; justify-items: center; text-align: center; min-width: 0; max-width: 100%; }
+.find-0 p { min-width: 0; overflow-wrap: anywhere; }
 .car { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
 .car-s { min-height: 0; display: grid; border: 1px solid var(--border); border-radius: 10px; background: var(--card); overflow: hidden; grid-template-rows: minmax(0, 1fr) auto; }
 .car-t { padding: 16px; display: grid; gap: 8px; align-content: start; order: 2; }
@@ -311,6 +321,7 @@ html:not(.js) .up-else { display: inline !important; }
 .car-m .crop { width: min(var(--w) * 1px, 100cqw, 100cqh * var(--r)); border-radius: 6px; box-shadow: var(--shadow-card); }
 .car-s.words { grid-template-rows: 1fr; }
 .car-s.words .car-t { align-content: center; }
+.car-w { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .car-n { display: flex; align-items: center; gap: 6px; }
 .car-n .icon-btn { width: 40px; height: 40px; border-color: var(--border); background: var(--card); }
 .car-n .icon-btn:hover { background: var(--control-hover); }
@@ -326,6 +337,10 @@ html:not(.js) .up-else { display: inline !important; }
 @media (max-width: 859px) {
   .find-body { height: 520px; }
   .find-l a { white-space: normal; }
+}
+@media (max-width: 1159px) {
+  .find-l li:has(.nx) { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .find-l .nx { grid-area: 2 / 1; margin: -3px 0 9px 2px; }
 }
 
 /* ---------------------------------------------------------------- About */
@@ -386,6 +401,14 @@ html:not(.js) .up-else { display: inline !important; }
 .cv-2 h3 button[aria-pressed="false"] { color: var(--muted); }
 .cv-2 p { font-size: .96rem; color: var(--text); max-width: none; }
 .cv-p { margin: 0; min-width: 0; }
+/* Pictures beside each other begin and end their rows together, however long
+ * the texts above are; on a phone each comes after its own text. */
+.cv-s > div { grid-row: span 3; grid-template-rows: subgrid; }
+@media (max-width: 599px) {
+  .cv-s { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .cv-s .mine { margin-top: 14px; }
+}
+.cv-c { color: var(--text-tertiary); font-size: .88rem; }
 .cv-p figcaption { margin-top: 9px; font-size: .88rem; color: var(--text-tertiary); }
 .cv-f { width: 100%; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--cap); }
 /* Two pictures in one place, one of them shown. */
@@ -430,6 +453,9 @@ html.js .cr { display: none; }
 .cr dt { font-weight: 600; color: var(--muted); }
 .cr dd { margin: 0; }
 .cr-c { display: none; }
+
+/* "In the next release": the download does not have this yet. */
+.nx { flex: none; justify-self: start; padding: 1px 8px; border: 1px solid var(--accent-border); border-radius: 5px; background: var(--accent-soft); color: var(--accent-text); font-size: .8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- without a script */
 html:not(.js) .tw { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }

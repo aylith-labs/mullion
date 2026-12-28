@@ -38,7 +38,7 @@ window.FEATURE_DETAILS = {
     ],
     media: [
       { kind: "compare", aligned: true, frame: "square", before: "dock-fit-corners-before", after: "dock-fit-corners-after", caption: "The top corners of a quake window on Windows 11: rounded in upstream, square in Mullion." },
-      { kind: "compare", aligned: true, before: "dock-fit-workarea-before", after: "dock-fit-workarea-after", caption: "A docked window after the taskbar grows: upstream keeps its old size and runs under the taskbar; Mullion re-fits." },
+      { kind: "compare", pending: true, aligned: true, before: "dock-fit-workarea-before", after: "dock-fit-workarea-after", caption: "A docked window after the taskbar grows: upstream keeps its old size and runs under the taskbar; Mullion re-fits." },
     ],
     notes: [
       "The re-fit never makes a dismissed quake window reappear. Dismissing minimizes and hides it, so it is only marked, and fitted when you summon it.",
@@ -94,7 +94,7 @@ window.FEATURE_DETAILS = {
       "Bind <code>closeTab</code> to a key (Settings, Actions) and hover it again. The tooltip names that key.",
     ],
     media: [
-      { kind: "compare", before: "early-fixes-close-tooltip-before", after: "early-fixes-close-tooltip-after", caption: "Hovering the tab close button with <code>closeTab</code> bound to Ctrl+W: upstream still names Ctrl+F4; Mullion names the binding." },
+      { kind: "compare", pending: "before", before: "early-fixes-close-tooltip-before", after: "early-fixes-close-tooltip-after", caption: "Hovering the tab close button with <code>closeTab</code> bound to Ctrl+W: upstream still names Ctrl+F4; Mullion names the binding." },
     ],
     upstream:
       "Open since 2021 as #10109, with four reports closed as its duplicates, and no pull request. Upstream tied it to a WinUI change (microsoft-ui-xaml#4930); this replaces the tooltip from the Terminal side instead.",
@@ -126,7 +126,7 @@ window.FEATURE_DETAILS = {
       "Close that pane with Ctrl+Shift+W. The bar closes with it.",
     ],
     media: [
-      { kind: "compare", before: "early-fixes-infobar-before", after: "early-fixes-infobar-after", caption: "After closing the pane whose shell exited with code 1: upstream keeps the termination-behavior bar over the pane that is left; Mullion closes it." },
+      { kind: "compare", pending: "before", before: "early-fixes-infobar-before", after: "early-fixes-infobar-after", caption: "After closing the pane whose shell exited with code 1: upstream keeps the termination-behavior bar over the pane that is left; Mullion closes it." },
     ],
     upstream:
       "Open since 2021 as #11607, with no pull request. A maintainer sketched the approach (tag the bar with its pane) without anyone building it.",
@@ -142,26 +142,26 @@ window.FEATURE_DETAILS = {
       "The new pane uses the focused pane's profile and directory and runs the echo.",
     ],
     media: [
-      { kind: "compare", before: "early-fixes-dup-before", after: "early-fixes-dup-after", caption: "<code>split-pane -V -D -d C:\\Temp\\demo cmd /k echo …</code>: look at the right-hand pane, a plain copy of Command Prompt upstream and the typed command in Mullion." },
+      { kind: "compare", pending: "before", before: "early-fixes-dup-before", after: "early-fixes-dup-after", caption: "<code>split-pane -V -D -d C:\\Temp\\demo cmd /k echo …</code>: look at the right-hand pane, a plain copy of Command Prompt upstream and the typed command in Mullion." },
     ],
     upstream: "Open since 2024 as #17481, with no pull request.",
   },
 
   "scroll-marks-after-clear": {
     problem:
-      "With scroll marks on, the scrollbar marks each prompt. Clear Buffer, <code>clear</code> and <code>cls</code> erased the text but left its marks, so the scrollbar kept pointing at prompts that were gone.",
+      "With scroll marks on, the scrollbar marks each prompt. Clear Buffer erased the text but left its marks, so the scrollbar kept pointing at prompts that were gone.",
     how:
-      "Upstream's own fix, <a href='https://github.com/microsoft/terminal/pull/20105'>PR #20105</a>, cherry-picked with its authorship. Clear Buffer removes the marks in the rows it erases, and so do <code>clear</code> and <code>cls</code>, which erase the screen with <code>ESC[2J</code> rather than going through Clear Buffer.",
+      "Upstream's own fix, <a href='https://github.com/microsoft/terminal/pull/20105'>PR #20105</a>, cherry-picked with its authorship. Clear Buffer removes the marks in the rows it erases.",
     steps: [
       "Turn on <code>showMarksOnScrollbar</code> (<code>autoMarkPrompts</code> is on by default) and run a few commands.",
-      "Run <code>clear</code>. The marks go with the text.",
+      "Run <em>Clear buffer</em> from the command palette. The marks go with the text.",
     ],
     settings: [
       { key: "autoMarkPrompts", def: "true", note: "Marks each prompt, which is where the scroll marks come from." },
       { key: "showMarksOnScrollbar", def: "false", note: "Shows those marks on the scrollbar." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "early-fixes-marks-before", after: "early-fixes-marks-after", caption: "The scrollbar after clear: upstream still shows marks for the erased prompts; Mullion clears them." },
+      { kind: "compare", aligned: true, before: "early-fixes-marks-before", after: "early-fixes-marks-after", caption: "The scrollbar after Clear Buffer: upstream still shows marks for the erased prompts; Mullion clears them." },
     ],
     upstream:
       "#20086 is open; its fix, PR #20105, is open too, with changes requested. A maintainer asked for the <code>clear</code>/<code>cls</code> path to be covered too, and the author added it; both commits are here.",
@@ -232,7 +232,7 @@ window.FEATURE_DETAILS = {
       { key: "hyperlink.remoteFilePreviews", def: "false", note: "Read paths in a pane that is on another machine from that machine. Text files only." },
     ],
     media: [
-      { kind: "compare", before: "remote-previews-card-before", after: "remote-previews-card-after", caption: "Hovering a path printed on another machine: upstream has nothing to show; Mullion previews it from that machine." },
+      { kind: "compare", pending: true, before: "remote-previews-card-before", after: "remote-previews-card-after", caption: "Hovering a path printed on another machine: upstream has nothing to show; Mullion previews it from that machine." },
     ],
     notes: [
       "The share refusal applies whether or not remote previews are on. Clicking such a link keeps its existing \"not supported\" message.",
@@ -490,7 +490,7 @@ window.FEATURE_DETAILS = {
 
   "defaults": {
     media: [
-      { kind: "compare", before: "defaults-first-run-upstream", after: "defaults-first-run", caption: "A fresh settings file: upstream defaults beside Mullion's quieter ones." },
+      { kind: "compare", pending: true, before: "defaults-first-run-upstream", after: "defaults-first-run", caption: "A fresh settings file: upstream defaults beside Mullion's quieter ones." },
     ],
     problem:
       "Three small things that go wrong often enough to matter: the mouse wheel changing font size or window opacity when a modifier was still held, being asked whether to close all windows when only one is open, and having no quick way to look up selected text.",
@@ -504,7 +504,7 @@ window.FEATURE_DETAILS = {
 
   "window-persist": {
     media: [
-      { kind: "compare", before: "window-persist-reopen-upstream", after: "window-persist-reopen", caption: "Close a window and open a new one: upstream opens at the default position; Mullion opens where the last one was." },
+      { kind: "compare", pending: true, before: "window-persist-reopen-upstream", after: "window-persist-reopen", caption: "Close a window and open a new one: upstream opens at the default position; Mullion opens where the last one was." },
     ],
     problem:
       "Every new window opened wherever Windows felt like putting it, so a window you had sized and placed came back somewhere else.",
@@ -518,7 +518,7 @@ window.FEATURE_DETAILS = {
 
   "icons": {
     media: [
-      { kind: "compare", before: "icons-jumplist-upstream", after: "icons-jumplist", caption: "The taskbar jump list for profiles with web icons: blank in upstream; drawn from a local copy in Mullion." },
+      { kind: "compare", pending: true, before: "icons-jumplist-upstream", after: "icons-jumplist", caption: "The taskbar jump list for profiles with web icons: blank in upstream; drawn from a local copy in Mullion." },
     ],
     problem:
       "A profile icon pointing at an http(s) URL made settings load wait on the network, and a profile using a glyph or emoji icon showed up in the jump list as a blank tile.",
@@ -538,7 +538,7 @@ window.FEATURE_DETAILS = {
 
   "distinct-identity": {
     media: [
-      { kind: "compare", before: "distinct-identity-launch-upstream", after: "distinct-identity-launch", caption: "Launching the test build while the live one is open: upstream branding hands it off to the live window; Mullion opens a window of its own." },
+      { kind: "compare", pending: true, before: "distinct-identity-launch-upstream", after: "distinct-identity-launch", caption: "Launching the test build while the live one is open: upstream branding hands it off to the live window; Mullion opens a window of its own." },
     ],
     problem:
       "Windows runs one instance per app identity. The disposable test build shared an identity with the live one, so launching it silently handed off to the live window — you thought you were testing, and you were running the other build's code in the window holding your real work.",
@@ -551,7 +551,7 @@ window.FEATURE_DETAILS = {
 
   "auto-promote": {
     media: [
-      { kind: "compare", before: "auto-promote-verdict-upstream", after: "auto-promote-verdict", caption: "Promoting with a window open: without the idle check the promotion waits on you; with it, an idle window is closed and the build goes in." },
+      { kind: "compare", pending: true, before: "auto-promote-verdict-upstream", after: "auto-promote-verdict", caption: "Promoting with a window open: without the idle check the promotion waits on you; with it, an idle window is closed and the build goes in." },
     ],
     problem:
       "Installing a staged build means closing the window it would replace. Doing that blind can discard live sessions; asking every single time, even when the window is empty, is friction for nothing.",
@@ -914,7 +914,7 @@ window.FEATURE_DETAILS = {
 
   "integration-pages": {
     media: [
-      { kind: "compare", before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, after Show Stith page." },
+      { kind: "compare", pending: true, before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, after Show Stith page." },
     ],
     problem:
       "Some services already have a better view of a thing than any card could rebuild. Stith's session view has tabs, grouped sections and live state; the card had a dozen flat fields, and the real page meant leaving the terminal for a browser.",

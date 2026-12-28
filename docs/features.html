@@ -239,6 +239,7 @@
     if (!d || !d.media) { return null; }
     for (var i = 0; i < d.media.length; i++) {
       var m = d.media[i];
+      if (m.pending === true) { continue; }
       if (m.kind === "compare" && m.after) { return m.after; }
       if (m.kind !== "video" && m.base && !/badge/.test(m.base)) { return m.base; }
     }
