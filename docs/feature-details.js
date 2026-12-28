@@ -625,7 +625,7 @@ window.FEATURE_DETAILS = {
       "Press <code>Show Stith page</code>. The session's page opens in the card, which now stays until you press <code>Close</code> or <code>Escape</code>.",
     ],
     media: [
-      { base: "tab-session-card", caption: "A tab with a finished Claude Code session: its own status at the top, what Stith knows about it below." },
+      { kind: "compare", before: "tab-session-card-upstream", after: "tab-session-card", caption: "The pointer on a tab with a Claude Code session: upstream shows the profile, the title and a shortcut; Mullion shows what Stith knows about the session." },
     ],
     notes: [
       "A tab without an agent session keeps its plain tooltip, and so does one that runs shefrd or tmux.",
