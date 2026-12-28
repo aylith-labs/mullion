@@ -269,15 +269,13 @@ static winrt::hstring notLoaded(const winrt::hstring& host)
 
 // A stranger may have made the picture, and XAML would decode it whatever its size. So it
 // is measured before it is shown.
-static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, WUX::Documents::InlineUIContainer place, winrt::Windows::Foundation::Uri uri)
+static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, winrt::Windows::Foundation::Uri uri)
 {
     namespace Streams = winrt::Windows::Storage::Streams;
     const auto weakImage = winrt::make_weak(image);
-    const auto weakPlace = winrt::make_weak(place);
     const auto dispatcher = image.Dispatcher();
     // The last reference to a control has to go on its own thread.
     image = nullptr;
-    place = nullptr;
 
     try
     {
@@ -313,15 +311,21 @@ static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, WUX::D
     }
     catch (...)
     {
-        // Gone, private, or not a picture. Its place says so.
+        // Gone, private, or not a picture. Its panel says so.
     }
 
     co_await winrt::resume_foreground(dispatcher);
-    if (const auto target = weakPlace.get())
+    if (const auto target = weakImage.get())
     {
-        WUX::Controls::TextBlock text;
-        text.Text(notLoaded(uri.Host()));
-        target.Child(text);
+        // By way of the image: a weak reference holds only for an element with a handler,
+        // and the panel has none.
+        if (const auto panel = target.Parent().try_as<WUX::Controls::Panel>())
+        {
+            WUX::Controls::TextBlock text;
+            text.Text(notLoaded(uri.Host()));
+            panel.Children().Clear();
+            panel.Children().Append(text);
+        }
     }
 }
 
@@ -339,9 +343,9 @@ void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
 
     WUX::Controls::Image image{};
     WUX::Documents::InlineUIContainer place{};
-    place.Child(image);
     if (!file.empty())
     {
+        place.Child(image);
         WUX::Media::Imaging::BitmapImage bitmap;
         bitmap.UriSource(winrt::Windows::Foundation::Uri{ ::Microsoft::Console::Utils::FilePathToUri(file) });
         image.Source(bitmap);
@@ -360,7 +364,10 @@ void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
         };
         _root.SizeChanged([resize](auto&&, auto&&) { resize(); });
         image.Loaded([resize](auto&&, auto&&) { resize(); });
-        loadServicePicture(image, place, uri);
+        WUX::Controls::StackPanel panel;
+        panel.Children().Append(image);
+        place.Child(panel);
+        loadServicePicture(image, uri);
     }
     _CurrentParagraph().Inlines().Append(place);
     _lastImage = image;
