@@ -309,7 +309,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement _icon(Glyph glyph, Tone tone, double size = 16);
         TextBlock _text(const winrt::hstring& text, Tone tone, double size = 14, bool strong = false, double lineHeight = 0);
         TextBlock _valueText(const winrt::hstring& label, const winrt::hstring& value, Tone tone);
-        FrameworkElement _bitmap(const Windows::UI::Xaml::Media::ImageSource& source, double width, double height);
+        using ImageSource = Windows::UI::Xaml::Media::ImageSource;
+        ImageSource _keptImage(const std::wstring& key, const std::function<ImageSource()>& load, const Windows::Storage::Streams::IBuffer& bytes = nullptr);
+        ImageSource _imageFromUri(const winrt::hstring& uri);
+        ImageSource _imageFromBytes(const Windows::Storage::Streams::IBuffer& bytes, int32_t decodeHeight);
+        FrameworkElement _bitmap(const ImageSource& source, double width, double height);
+        FrameworkElement _serviceIcon(const winrt::hstring& path);
         FrameworkElement _avatar(const winrt::hstring& name, const winrt::hstring& uri, double size);
         FrameworkElement _ring(const winrt::hstring& name);
         FrameworkElement _bar(double percent);
@@ -499,6 +504,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Windows::Foundation::IAsyncInfo _operation{ nullptr };
         Windows::UI::Xaml::Media::Imaging::BitmapImage _picture{ nullptr };
         bool _pictureFailed{ false };
+        // Pictures that are loaded. Everything is built anew when something changes, and one
+        // that is loaded anew as well is not there for a moment.
+        struct KeptImage
+        {
+            ImageSource source{ nullptr };
+            Windows::Storage::Streams::IBuffer bytes{ nullptr };
+            uint32_t drawing{ 0 };
+        };
+        std::map<std::wstring, KeptImage> _images;
+        uint32_t _drawings{ 0 };
         // The icon of a web page: 16 by 16 of it once read, to see whether it needs a tile.
         Windows::Storage::Streams::IBuffer _iconBytes{ nullptr };
         std::vector<uint8_t> _iconPixels;

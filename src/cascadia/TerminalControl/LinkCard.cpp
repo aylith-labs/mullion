@@ -986,6 +986,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         _drawAfterMenu = false;
         _endAnimation();
+        // Not only what the last one had: a spinner may stand in for an icon for a while.
+        ++_drawings;
+        std::erase_if(_images, [this](const auto& image) { return image.second.drawing + 8 < _drawings; });
 
         std::wstring focused;
         auto state = FocusState::Unfocused;

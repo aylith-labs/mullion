@@ -151,6 +151,79 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return block;
     }
 
+    Media::ImageSource LinkCard::_keptImage(const std::wstring& key, const std::function<ImageSource()>& load, const Windows::Storage::Streams::IBuffer& bytes)
+    {
+        auto& kept = _images[key];
+        kept.drawing = _drawings;
+        if (kept.source)
+        {
+            return kept.source;
+        }
+        kept.source = load();
+        kept.bytes = bytes;
+        // One that failed is asked for again the next time.
+        const auto forget = [weakThis = get_weak(), key](auto&&, auto&&) {
+            if (const auto self = weakThis.get())
+            {
+                self->_images.erase(key);
+            }
+        };
+        if (const auto bitmap = kept.source.try_as<Media::Imaging::BitmapImage>())
+        {
+            bitmap.ImageFailed(forget);
+        }
+        else if (const auto svg = kept.source.try_as<Media::Imaging::SvgImageSource>())
+        {
+            svg.OpenFailed(forget);
+        }
+        return kept.source;
+    }
+
+    Media::ImageSource LinkCard::_imageFromUri(const winrt::hstring& uri)
+    {
+        return uri.empty() ? nullptr : _keptImage(std::wstring{ uri }, [&]() { return Previews::HyperlinkPreviewHelpers::ImageFromUri(uri); });
+    }
+
+    // The bytes are kept with it, so their place in memory stays their name.
+    Media::ImageSource LinkCard::_imageFromBytes(const Windows::Storage::Streams::IBuffer& bytes, const int32_t decodeHeight)
+    {
+        const auto key = fmt::format(FMT_COMPILE(L"bytes {} {}"), reinterpret_cast<uintptr_t>(winrt::get_abi(bytes)), decodeHeight);
+        return _keptImage(key, [&]() { return Previews::HyperlinkPreviewHelpers::ImageFromBytes(bytes, decodeHeight); }, bytes);
+    }
+
+    // The icon of an integration or of a button somebody made: a picture, or a glyph.
+    FrameworkElement LinkCard::_serviceIcon(const winrt::hstring& path)
+    {
+        try
+        {
+            const auto icon = winrt::Microsoft::Terminal::UI::IconPathConverter::IconWUX(path);
+            if (!icon)
+            {
+                return nullptr;
+            }
+            FrameworkElement element = icon;
+            // An icon loads its picture for itself, each time.
+            const auto wrapped = icon.try_as<Controls::IconSourceElement>();
+            const auto source = wrapped ? wrapped.IconSource().try_as<Controls::BitmapIconSource>() : nullptr;
+            if (const auto uri = source ? source.UriSource() : nullptr)
+            {
+                const auto kept = _keptImage(L"icon " + std::wstring{ uri.RawUri() }, [&]() {
+                    Media::Imaging::BitmapImage image;
+                    image.UriSource(uri);
+                    return image;
+                });
+                element = _bitmap(kept, 16, 16);
+                element.as<Controls::Image>().Stretch(Media::Stretch::Uniform);
+            }
+            element.Width(16);
+            element.Height(16);
+            Automation::AutomationProperties::SetAccessibilityView(element, Automation::Peers::AccessibilityView::Raw);
+            return element;
+        }
+        CATCH_LOG();
+        return nullptr;
+    }
+
     FrameworkElement LinkCard::_bitmap(const Media::ImageSource& source, const double width, const double height)
     {
         Controls::Image image;
@@ -189,7 +262,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             letter.VerticalAlignment(VerticalAlignment::Center);
             round.Children().Append(letter);
         }
-        if (const auto source = Previews::HyperlinkPreviewHelpers::ImageFromUri(uri))
+        if (const auto source = _imageFromUri(uri))
         {
             Shapes::Ellipse picture;
             Media::ImageBrush brush;
@@ -595,7 +668,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             else if (const auto file = preview.File())
             {
                 const auto name = file.Name().empty() ? file.Path() : file.Name();
-                logo = _bitmap(Previews::HyperlinkPreviewHelpers::ImageFromUri(Previews::HyperlinkPreviewHelpers::FileIconUri(name, _isDark())), 16, 16);
+                logo = _bitmap(_imageFromUri(Previews::HyperlinkPreviewHelpers::FileIconUri(name, _isDark())), 16, 16);
             }
             else if (const auto page = preview.WebPage(); page && page.Icon() && page.Icon().Length() > 0)
             {
@@ -603,17 +676,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             else if (!preview.IntegrationIcon().empty() && !preview.WebPage())
             {
-                try
-                {
-                    if (const auto icon = winrt::Microsoft::Terminal::UI::IconPathConverter::IconWUX(preview.IntegrationIcon()))
-                    {
-                        icon.Width(16);
-                        icon.Height(16);
-                        Automation::AutomationProperties::SetAccessibilityView(icon, Automation::Peers::AccessibilityView::Raw);
-                        logo = icon;
-                    }
-                }
-                CATCH_LOG();
+                logo = _serviceIcon(preview.IntegrationIcon());
             }
         }
         return logo ? logo : _icon(Glyph::Globe, Tone::Text);
@@ -630,7 +693,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         tile.Margin(ThicknessHelper::FromUniformLength(-2));
         tile.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
         slot.Children().Append(tile);
-        slot.Children().Append(_bitmap(Previews::HyperlinkPreviewHelpers::ImageFromBytes(bytes, 32), 16, 16));
+        slot.Children().Append(_bitmap(_imageFromBytes(bytes, 32), 16, 16));
         _iconTile = tile;
         if (_iconBytes == bytes)
         {

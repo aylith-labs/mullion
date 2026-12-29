@@ -1156,7 +1156,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             image.Stretch(Media::Stretch::UniformToFill);
             image.HorizontalAlignment(HorizontalAlignment::Center);
             image.VerticalAlignment(VerticalAlignment::Center);
-            image.Source(Previews::HyperlinkPreviewHelpers::ImageFromBytes(page.Picture(), 720));
+            image.Source(_imageFromBytes(page.Picture(), 720));
             frame.Child(image);
             _webPicture = frame;
             panel.Children().Append(frame);
@@ -1229,7 +1229,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement mark{ nullptr };
         if (!field.IconUri().empty())
         {
-            if (const auto source = Previews::HyperlinkPreviewHelpers::ImageFromUri(field.IconUri()))
+            if (const auto source = _imageFromUri(field.IconUri()))
             {
                 mark = _bitmap(source, 14, 14);
             }
@@ -1569,17 +1569,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }).button;
                 if (!action.Icon().empty())
                 {
-                    try
+                    if (const auto icon = _serviceIcon(action.Icon()))
                     {
-                        if (const auto icon = winrt::Microsoft::Terminal::UI::IconPathConverter::IconWUX(action.Icon()))
-                        {
-                            icon.Width(16);
-                            icon.Height(16);
-                            icon.Margin(ThicknessHelper::FromLengths(0, 0, 7, 0));
-                            button.Content().as<Controls::StackPanel>().Children().InsertAt(0, icon);
-                        }
+                        icon.Margin(ThicknessHelper::FromLengths(0, 0, 7, 0));
+                        button.Content().as<Controls::StackPanel>().Children().InsertAt(0, icon);
                     }
-                    CATCH_LOG();
                 }
                 add(button);
                 _full.custom.emplace_back(id, button);
