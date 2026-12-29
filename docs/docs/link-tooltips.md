@@ -1,6 +1,6 @@
 # Link tooltips
 
-Hover a URL in the terminal and a card appears above it. At its simplest the card tells you
+Hover a URL in the terminal and a card appears beside it, one line high. At its simplest it tells you
 where the link really goes — which is the whole point, because the text of a link and its
 destination are not obliged to agree. Beyond that it carries buttons for doing something
 with the link, and, when an [integration](integrations.md) recognises it, a live preview of
@@ -22,6 +22,21 @@ click*:
   hoverable match, even though nothing in the output said it was a link. This is how an
   issue key such as `ACME-8209` becomes clickable.
 
+## The card
+
+The card starts as **one line**: the state of a ticket or pull request, its title, its number and how
+long ago it changed. The arrow at its start opens the **full card** in the same place, with tabs for the
+description, the comments and the details, and folds it again. Files and pictures always open as the
+full card.
+
+- **Resize** it by its corner or edges. The size is kept for each kind of card; double-click the corner
+  for the default size.
+- **Pin** it to keep it open. Drag its top line to move it; other links open a card of their own. Pin
+  again closes it.
+- **⋯** has the rest: copying, showing the file in Explorer, **Edit fields**, and the rule for this link.
+- **Edit fields** chooses rows of fields under the title, for every link of that kind.
+- `Ctrl+Shift+L` moves the keyboard to the open card. `Space` opens and folds it, `Esc` leaves it.
+
 ## Opening a link from the keyboard
 
 `Ctrl+Shift+O` puts a letter on every link on screen. Type the letter to open that link, or
@@ -33,13 +48,16 @@ have no keys until you give them some on the **Shortcuts** page. Choose the lett
 
 | Setting | What it decides |
 |---|---|
+| Open links as | What you see first when you point at a link: **One line** or the **Full card**. |
+| Details of web pages | Whether a plain web link shows the page's title, description and picture. **Ask** puts a button for it on the card. No cookies are sent. An address on your own network always asks, and one that looks like it holds a key is never read. |
+| File cards | The rows of fields under the name of a picture, a video, a document or another file. |
 | Make links clickable | Whether a click follows a link at all. Off, hovering still highlights and still shows the tooltip — you pick an action from the card instead. |
 | Primary action | The chord that follows a link, and what following it means. A left-click chord acts on release and only if the click did not become a selection, so dragging across a URL still selects it. |
 | Alternative action | A second chord for doing something else with the same link. |
-| Show buttons on the link tooltip | Turns the whole button row off. Which buttons, and which edge they sit on, are chosen inside. |
+| Show buttons on the link tooltip | Turns the whole button row off. Which buttons it has is chosen inside. |
 | Delay before the tooltip appears / disappears | In milliseconds. The hide delay is the time you have to move the pointer onto the card to use its buttons, so `0` puts them out of reach of the mouse. |
 | Maximum width | How far a URI may run before it wraps, in device-independent pixels. `0` for no maximum. |
-| Show which rule matched | Names the rule the card came from, and says so when no rule matched. Click the name to open that rule. |
+| Show which rule matched | Names the rule in the card's **⋯** menu, beside **Edit the rule for this link**, and says so when no rule matched. |
 | Show link details in a pane instead of a tooltip | Sends the details to a pane rather than a hover card. |
 
 The built-in buttons are **Open**, **Copy link**, **Copy path**, **Show in Explorer** and
@@ -111,17 +129,18 @@ something only your setup knows how to do.
 
 ## Previews, and where they come from
 
-If an [integration](integrations.md) recognises the link, the card grows a section below the
-link target: the integration's name and icon, then fields fetched from that service. The
-card shows a loading state while the fetch runs and caches the result, so a second hover is
-instant.
+If an [integration](integrations.md) recognises the link, the card shows what that
+service says about it: the state, the title and the number on its first line, and the rest in the
+full card. It shows a loading state while the answer is on its way and keeps the answer for a
+while, so pointing at the link again is instant.
 
 - Not configured — the card says so and never contacts anything.
-- A failed fetch — the error appears inline (`Jira: 401 Unauthorized`) and the card stays
-  usable without the preview.
+- No answer — the card says why in words, such as *Jira needs a new token* or *Not found on Jira*,
+  and still opens the link.
 
-Local files get previews without any integration: Markdown renders with **Formatted / Raw**
-buttons, source files get syntax colouring, and images show a thumbnail.
+Local files get previews without any integration: Markdown has tabs for
+**Formatted** and **Raw text**, source files get syntax colouring, and pictures are shown with their
+size in pixels.
 
 Paths on other computers aren't opened or previewed from printed text, and Markdown previews load no
 pictures from the web.
