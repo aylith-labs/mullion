@@ -74,6 +74,11 @@ namespace winrt::Microsoft::Terminal::Settings
                 }
             }
         }
+        else if (const auto card = node.try_as<Editor::SettingsCard>())
+        {
+            // While the group around it is closed, it has no visual children to find it by.
+            found = recurse(card.Content());
+        }
         else if (const auto presenter = node.try_as<Controls::ContentPresenter>())
         {
             found = recurse(presenter.Content());
