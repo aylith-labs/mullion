@@ -1012,6 +1012,38 @@
     <value>Waiting for you to sign in</value>
     <comment>Shown in the tooltip of a tab whose program needs a login or a password.</comment>
   </data>
+  <data name="ProgramStatus_Asleep" xml:space="preserve">
+    <value>Asleep</value>
+    <comment>Shown in the tooltip of a tab. The program was put to sleep and can go on later.</comment>
+  </data>
+  <data name="ProgramStatus_Held" xml:space="preserve">
+    <value>Not started yet</value>
+    <comment>Shown in the tooltip of a tab. The program was restored with the tab and starts when it is needed.</comment>
+  </data>
+  <data name="ProgramStatus_Exited" xml:space="preserve">
+    <value>Exited</value>
+    <comment>Shown in the tooltip of a tab. The program has ended.</comment>
+  </data>
+  <data name="ProgramStatus_Scheduled" xml:space="preserve">
+    <value>Scheduled</value>
+    <comment>Shown in the tooltip of a tab. The program does nothing until a time it has set. That time can follow after a comma.</comment>
+  </data>
+  <data name="ProgramStatus_Listening" xml:space="preserve">
+    <value>Listening</value>
+    <comment>Shown in the tooltip of a tab. The program does nothing until something it watches changes. How many things it watches can follow in brackets.</comment>
+  </data>
+  <data name="ProgramStatus_WaitingOnAgents" xml:space="preserve">
+    <value>Waiting on agents</value>
+    <comment>Shown in the tooltip of a tab. The program does nothing until other agents (AI assistants) it started are done. Their number can follow in brackets.</comment>
+  </data>
+  <data name="ProgramStatus_Starting" xml:space="preserve">
+    <value>Starting</value>
+    <comment>Shown in the tooltip of a tab. The program is busy starting.</comment>
+  </data>
+  <data name="ProgramStatus_Backgrounded" xml:space="preserve">
+    <value>In the background</value>
+    <comment>Shown in the tooltip of a tab. The program was moved to the background of its shell.</comment>
+  </data>
   <data name="ProgramsWaiting_One" xml:space="preserve">
     <value>1 program is waiting for you</value>
     <comment>Tooltip of the notification area icon, and read out for the badge on the taskbar button.</comment>

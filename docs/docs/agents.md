@@ -60,8 +60,27 @@ ESC ] 7501 ; state=working:app=claude-code ESC \
 | `blocked` | A question mark: it waits for you. `kind` can say what for: `permission`, `question` or `auth` |
 | `done` | A check mark, until you look at the pane |
 | `error` | An error mark, until you look at the pane |
-| `idle` | Nothing |
+| `idle` | Nothing, or a small clock when it goes on by itself |
 | `clear` | Removes what was said before |
+
+It can add why, with `detail`. The tooltip of the tab shows it:
+
+| `detail` | With state | Tooltip |
+|---|---|---|
+| `scheduled` | `idle`, `done` | Scheduled |
+| `listening` | `idle`, `done` | Listening |
+| `waiting_on_agents` | `idle`, `done` | Waiting on agents |
+| `waiting_for_you` | `idle` | Waiting for you |
+| `asleep`, `held`, `exited` | `idle`, `done` | Asleep, Not started yet, Exited |
+| `starting` | `working` | Starting |
+| `backgrounded` | `working` | In the background |
+| `permission`, `question`, `auth` | `blocked` | The same as `kind` |
+| Any other name | Any | The name as it is |
+
+An idle program that is scheduled, listening or waiting on agents goes on by itself, and its tab
+has a small clock. `until` adds a time, in milliseconds since 1970, and `count` a number:
+`detail=scheduled:until=1796901900000` becomes "Scheduled, 14:30", and
+`detail=waiting_on_agents:count=3` becomes "Waiting on agents (3)".
 
 It can add `app`, its own name, and `msg` and `title`, a text in base64. The text is in the
 tooltip of the tab. With several panes in a tab, the tab shows the one that needs you most.

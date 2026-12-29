@@ -257,6 +257,13 @@ namespace Microsoft.Terminal.Control
         String App { get; };
         // One line of plain text. Can be empty.
         String Message { get; };
+        // Why it is in this state, such as "scheduled", or a name that only the program knows.
+        // Can be empty.
+        String Reason { get; };
+        // When that ends, in milliseconds since 1970, and how many it is about.
+        // Null when the program did not say, or gave no reason.
+        Windows.Foundation.IReference<UInt64> Until { get; };
+        Windows.Foundation.IReference<UInt32> Count { get; };
     }
 
     runtimeclass WindowSizeChangedEventArgs

@@ -973,6 +973,37 @@ namespace ControlUnitTests
         report = Parse(L"state=idle:msg=YeKArmI=");
         VERIFY_IS_TRUE(report.has_value());
         VERIFY_ARE_EQUAL(L"ab", report->record.message);
+
+        Log::Comment(L"Why, until when and how many");
+        report = Parse(L"state=idle:detail=scheduled:until=1796901900000:count=2");
+        VERIFY_IS_TRUE(report.has_value());
+        VERIFY_ARE_EQUAL(L"scheduled", report->record.detail);
+        VERIFY_ARE_EQUAL(1796901900000ull, report->record.until.value_or(0));
+        VERIFY_ARE_EQUAL(2u, report->record.count.value_or(0));
+        VERIFY_IS_TRUE(ReasonOf(report->record) == L"scheduled");
+
+        Log::Comment(L"What can't be read is left out, and the report still counts");
+        for (const auto detail : { L"Scheduled", L"-scheduled", L"a;b", L"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" })
+        {
+            report = Parse(fmt::format(L"state=idle:detail=listening:detail={}:until=-5:count=4294967296", detail));
+            VERIFY_IS_TRUE(report.has_value());
+            VERIFY_ARE_EQUAL(L"", report->record.detail);
+            VERIFY_IS_FALSE(report->record.until.has_value());
+            VERIFY_IS_FALSE(report->record.count.has_value());
+        }
+        report = Parse(L"state=idle:detail=x-vendor-12345678901234567890123:until=18446744073709551615:count=4294967295");
+        VERIFY_ARE_EQUAL(L"x-vendor-12345678901234567890123", report->record.detail);
+        VERIFY_ARE_EQUAL(UINT64_MAX, report->record.until.value_or(0));
+        VERIFY_ARE_EQUAL(UINT32_MAX, report->record.count.value_or(0));
+        VERIFY_IS_FALSE(Parse(L"state=idle:until=18446744073709551616")->record.until.has_value());
+
+        Log::Comment(L"A known reason counts for its own states only, any other for all of them");
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=working:detail=scheduled")->record).empty());
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=idle:detail=starting")->record).empty());
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=done:detail=listening")->record) == L"listening");
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=working:detail=indexing_repo")->record) == L"indexing_repo");
+        VERIFY_IS_TRUE(Parse(L"state=blocked:detail=question")->record.need == Need::Question);
+        VERIFY_IS_TRUE(Parse(L"state=blocked:kind=auth:detail=x-acme-policy")->record.need == Need::Auth);
     }
 
     void ControlCoreTests::TestProgramStatusRecords()
@@ -1008,6 +1039,14 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(records.MarkSeen());
         VERIFY_IS_FALSE(records.MarkSeen());
         VERIFY_IS_TRUE(records.Current()->state == State::Idle);
+
+        Log::Comment(L"A program that has ended waits for nothing");
+        VERIFY_IS_TRUE(say(L"state=done:detail=scheduled:until=5:count=2"));
+        VERIFY_IS_TRUE(records.EndProgram());
+        VERIFY_ARE_EQUAL(L"", records.Current()->detail);
+        VERIFY_IS_FALSE(records.Current()->until.has_value());
+        VERIFY_IS_FALSE(records.EndProgram());
+        VERIFY_IS_TRUE(say(L"state=clear"));
 
         Log::Comment(L"The latest of equals, and a report replaces the one before it whole");
         VERIFY_IS_TRUE(say(L"state=working:id=a:progress=10"));
@@ -1095,6 +1134,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(core->GetProgramStatus().Need() == Control::ProgramNeed::Question);
         VERIFY_IS_NULL(core->GetProgramStatus().Progress());
         VERIFY_ARE_EQUAL(L"Tests: Run tests?", core->GetProgramStatus().Message());
+        VERIFY_ARE_EQUAL(L"", core->GetProgramStatus().Reason());
 
         Log::Comment(L"Looking at it doesn't answer the question");
         core->MarkProgramStatusSeen();

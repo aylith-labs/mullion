@@ -1546,7 +1546,7 @@ namespace winrt::TerminalApp::implementation
         static constexpr double nameMargin = 16;
         static constexpr double iconWidth = 44;
         static constexpr double glyphWidth = 20;
-        const auto glyphs = _tabStatus.IsProgramBlocked() + _tabStatus.IsProgramDone() + _tabStatus.IsProgramFailed() +
+        const auto glyphs = _tabStatus.IsProgramBlocked() + _tabStatus.IsProgramDone() + _tabStatus.IsProgramFailed() + _tabStatus.IsProgramResting() +
                             _tabStatus.BellIndicator() + _tabStatus.IsPaneZoomed() + _tabStatus.IsReadOnlyActive() +
                             _tabStatus.IsConnectionClosed() + _tabStatus.IsInputBroadcastActive() + _showTabIndex +
                             _tabStatus.ShowsWatch() + (_textMatches > 0);
@@ -1898,6 +1898,122 @@ namespace winrt::TerminalApp::implementation
         return result;
     }
 
+    // Method Description:
+    // - Whether a program that is idle for this reason will go on without the user.
+    static bool _goesOnByItself(const std::wstring_view reason) noexcept
+    {
+        return reason == L"scheduled" || reason == L"listening" || reason == L"waiting_on_agents";
+    }
+
+    // Method Description:
+    // - A time as the user writes it, with the date unless it is today.
+    // Return Value:
+    // - empty when it is no time that can be shown
+    static std::wstring _formatUntil(const uint64_t millisecondsSince1970)
+    {
+        // The last one that is in the year 9999.
+        if (millisecondsSince1970 > 253'402'300'799'999ull)
+        {
+            return {};
+        }
+
+        // A FILETIME counts 100 ns from 1601.
+        ULARGE_INTEGER ticks{};
+        ticks.QuadPart = (millisecondsSince1970 + 11'644'473'600'000ull) * 10'000ull;
+        const FILETIME file{ ticks.LowPart, ticks.HighPart };
+        SYSTEMTIME utc{};
+        SYSTEMTIME local{};
+        std::array<wchar_t, 128> date{};
+        std::array<wchar_t, 128> time{};
+        if (!FileTimeToSystemTime(&file, &utc) ||
+            !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local) ||
+            !GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, time.data(), gsl::narrow_cast<int>(time.size())))
+        {
+            return {};
+        }
+
+        SYSTEMTIME now{};
+        GetLocalTime(&now);
+        if ((now.wYear == local.wYear && now.wMonth == local.wMonth && now.wDay == local.wDay) ||
+            !GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &local, nullptr, date.data(), gsl::narrow_cast<int>(date.size()), nullptr))
+        {
+            return time.data();
+        }
+        return fmt::format(FMT_COMPILE(L"{} {}"), std::wstring_view{ date.data() }, std::wstring_view{ time.data() });
+    }
+
+    // Method Description:
+    // - Why the program is in its state, with how many and until when: "Scheduled, 14:30".
+    // Return Value:
+    // - empty when it didn't say, or when the state says as much
+    static std::wstring _describeReason(const ProgramStatusInfo& status)
+    {
+        const auto reason{ status.Reason() };
+        std::wstring text;
+        if (reason.empty() || reason == L"permission" || reason == L"question" || reason == L"auth" || reason == L"blocked" || reason == L"working")
+        {
+            return {};
+        }
+        else if (reason == L"waiting_for_you" || reason == L"errored")
+        {
+            if (status.State() != ProgramState::Idle)
+            {
+                return {};
+            }
+            text = reason == L"errored" ? RS_(L"ProgramStatus_Failed") : RS_(L"ProgramStatus_NeedsYou");
+        }
+        else if (reason == L"asleep")
+        {
+            text = RS_(L"ProgramStatus_Asleep");
+        }
+        else if (reason == L"held")
+        {
+            text = RS_(L"ProgramStatus_Held");
+        }
+        else if (reason == L"exited")
+        {
+            text = RS_(L"ProgramStatus_Exited");
+        }
+        else if (reason == L"scheduled")
+        {
+            text = RS_(L"ProgramStatus_Scheduled");
+        }
+        else if (reason == L"listening")
+        {
+            text = RS_(L"ProgramStatus_Listening");
+        }
+        else if (reason == L"waiting_on_agents")
+        {
+            text = RS_(L"ProgramStatus_WaitingOnAgents");
+        }
+        else if (reason == L"starting")
+        {
+            text = RS_(L"ProgramStatus_Starting");
+        }
+        else if (reason == L"backgrounded")
+        {
+            text = RS_(L"ProgramStatus_Backgrounded");
+        }
+        else
+        {
+            text = reason;
+        }
+
+        if (const auto count{ status.Count() }; count && count.Value() > 0)
+        {
+            fmt::format_to(std::back_inserter(text), FMT_COMPILE(L" ({})"), count.Value());
+        }
+        if (const auto until{ status.Until() })
+        {
+            if (const auto time{ _formatUntil(until.Value()) }; !time.empty())
+            {
+                text += L", ";
+                text += time;
+            }
+        }
+        return text;
+    }
+
     static winrt::hstring _describeProgramStatus(const ProgramStatusInfo& status)
     {
         std::wstring text;
@@ -1930,7 +2046,23 @@ namespace winrt::TerminalApp::implementation
                 break;
             }
             break;
+        case ProgramState::Idle:
+            break;
         default:
+            return {};
+        }
+
+        if (const auto reason{ _describeReason(status) }; !reason.empty())
+        {
+            if (!text.empty())
+            {
+                text += L" \u00B7 ";
+            }
+            text += reason;
+        }
+        if (text.empty())
+        {
+            // Idle, and that is all there is to say.
             return {};
         }
 
@@ -1964,6 +2096,7 @@ namespace winrt::TerminalApp::implementation
         _tabStatus.IsProgramBlocked(programState == ProgramState::Blocked);
         _tabStatus.IsProgramDone(programState == ProgramState::Done);
         _tabStatus.IsProgramFailed(programState == ProgramState::Error);
+        _tabStatus.IsProgramResting(programState == ProgramState::Idle && _goesOnByItself(programStatus.Reason()));
         if (const auto text{ _describeProgramStatus(programStatus) }; text != _programStatusText)
         {
             _programStatusText = text;

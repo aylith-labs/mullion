@@ -2066,11 +2066,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // One of several tasks. Say which.
             message = message.empty() ? record->title : record->title + L": " + message;
         }
+        const auto reason = Status::ReasonOf(*record);
         return make<implementation::ProgramStatusInfo>(static_cast<Control::ProgramState>(record->state),
                                                        static_cast<Control::ProgramNeed>(record->need),
                                                        record->progress ? Windows::Foundation::IReference<uint32_t>{ *record->progress } : nullptr,
                                                        hstring{ record->app },
-                                                       hstring{ message });
+                                                       hstring{ message },
+                                                       hstring{ reason },
+                                                       !reason.empty() && record->until ? Windows::Foundation::IReference<uint64_t>{ *record->until } : nullptr,
+                                                       !reason.empty() && record->count ? Windows::Foundation::IReference<uint32_t>{ *record->count } : nullptr);
     }
 
     void ControlCore::MarkProgramStatusSeen()

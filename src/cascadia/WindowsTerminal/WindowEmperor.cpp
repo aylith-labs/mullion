@@ -658,6 +658,26 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
                 entry.alive = pane.Alive;
                 entry.pid = pane.ProcessId;
                 entry.session = ::Microsoft::Console::Utils::GuidToString(pane.SessionId);
+                if (!pane.State.empty())
+                {
+                    auto& status = entry.status.emplace();
+                    status.state = std::wstring{ pane.State };
+                    status.detail = std::wstring{ pane.Reason };
+                    status.message = std::wstring{ pane.Message };
+                    status.app = std::wstring{ pane.App };
+                    if (pane.Until)
+                    {
+                        status.until = pane.Until;
+                    }
+                    if (pane.Count >= 0)
+                    {
+                        status.count = gsl::narrow_cast<uint32_t>(pane.Count);
+                    }
+                    if (pane.Progress >= 0)
+                    {
+                        status.progress = gsl::narrow_cast<uint32_t>(pane.Progress);
+                    }
+                }
                 exchange.panes.push_back(std::move(entry));
             }
         }

@@ -315,18 +315,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     struct ProgramStatusInfo : public ProgramStatusInfoT<ProgramStatusInfo>
     {
     public:
-        ProgramStatusInfo(const Control::ProgramState state, const Control::ProgramNeed need, const Windows::Foundation::IReference<uint32_t>& progress, const winrt::hstring& app, const winrt::hstring& message) :
+        ProgramStatusInfo(const Control::ProgramState state, const Control::ProgramNeed need, const Windows::Foundation::IReference<uint32_t>& progress, const winrt::hstring& app, const winrt::hstring& message, const winrt::hstring& reason, const Windows::Foundation::IReference<uint64_t>& until, const Windows::Foundation::IReference<uint32_t>& count) :
             State(state),
             Need(need),
             Progress(progress),
             App(app),
-            Message(message) {}
+            Message(message),
+            Reason(reason),
+            Until(until),
+            Count(count) {}
 
         til::property<Control::ProgramState> State;
         til::property<Control::ProgramNeed> Need;
         til::property<Windows::Foundation::IReference<uint32_t>> Progress;
         til::property<winrt::hstring> App;
         til::property<winrt::hstring> Message;
+        til::property<winrt::hstring> Reason;
+        til::property<Windows::Foundation::IReference<uint64_t>> Until;
+        til::property<Windows::Foundation::IReference<uint32_t>> Count;
     };
 
     struct CommandFinishedEventArgs : public CommandFinishedEventArgsT<CommandFinishedEventArgs>

@@ -176,6 +176,41 @@ namespace winrt::TerminalApp::implementation
         return rootPane->FindPane(paneId);
     }
 
+    // The words of OSC 7501, which is where a client may know them from.
+    static winrt::hstring _nameOfState(const ProgramState state)
+    {
+        switch (state)
+        {
+        case ProgramState::Idle:
+            return L"idle";
+        case ProgramState::Working:
+            return L"working";
+        case ProgramState::Done:
+            return L"done";
+        case ProgramState::Error:
+            return L"error";
+        case ProgramState::Blocked:
+            return L"blocked";
+        default:
+            return {};
+        }
+    }
+
+    static winrt::hstring _nameOfNeed(const ProgramNeed need)
+    {
+        switch (need)
+        {
+        case ProgramNeed::Permission:
+            return L"permission";
+        case ProgramNeed::Question:
+            return L"question";
+        case ProgramNeed::Auth:
+            return L"auth";
+        default:
+            return {};
+        }
+    }
+
     IVector<TerminalApp::ControlPipePaneInfo> TerminalPage::ControlPipeListPanes(hstring containing)
     {
         auto results = single_threaded_vector<TerminalApp::ControlPipePaneInfo>();
@@ -247,6 +282,32 @@ namespace winrt::TerminalApp::implementation
                         {
                             info.ProcessId = ::GetProcessId(reinterpret_cast<HANDLE>(handle));
                         }
+                    }
+                }
+
+                info.Count = -1;
+                info.Progress = -1;
+                if (const auto status = control.GetProgramStatus())
+                {
+                    info.State = _nameOfState(status.State());
+                    info.Reason = status.Reason();
+                    if (info.Reason.empty() && status.State() == ProgramState::Blocked)
+                    {
+                        info.Reason = _nameOfNeed(status.Need());
+                    }
+                    info.Message = status.Message();
+                    info.App = status.App();
+                    if (const auto until = status.Until())
+                    {
+                        info.Until = until.Value();
+                    }
+                    if (const auto count = status.Count())
+                    {
+                        info.Count = count.Value();
+                    }
+                    if (const auto progress = status.Progress())
+                    {
+                        info.Progress = gsl::narrow_cast<int32_t>(progress.Value());
                     }
                 }
 

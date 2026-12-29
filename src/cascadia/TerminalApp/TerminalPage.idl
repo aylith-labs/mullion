@@ -150,6 +150,17 @@ namespace TerminalApp
         // and can still be captured - its last screen is often the interesting
         // part - but a write to it would answer `disconnected`.
         Boolean Alive;
+        // What its program says it is doing. Empty when it said nothing.
+        String State;
+        String Reason;
+        String Message;
+        // An identifier such as claude-code.
+        String App;
+        // In milliseconds since 1970. 0 when the program did not say.
+        UInt64 Until;
+        // -1 when the program did not say.
+        Int64 Count;
+        Int32 Progress;
     };
 
     struct ControlPipeCaptureResult
