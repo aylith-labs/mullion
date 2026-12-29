@@ -5954,7 +5954,7 @@ This action is applied immediately and cannot be undone.</value>
     <comment>Followed by a list: before changes, every time, never.</comment>
   </data>
   <data name="OutsideControlPage_Ask.Description" xml:space="preserve">
-    <value>Before changes: reading is allowed, typing, actions and moving tabs to the front ask. Every time: reading asks too. Never: programs can also close tabs without asking.</value>
+    <value>Before changes: reading is allowed, typing, actions and moving tabs to the front ask. Every time: reading asks too.</value>
   </data>
   <data name="OutsideControlPage_AskChanges.Content" xml:space="preserve">
     <value>Before changes</value>
@@ -5963,7 +5963,8 @@ This action is applied immediately and cannot be undone.</value>
     <value>Every time</value>
   </data>
   <data name="OutsideControlPage_AskNever.Content" xml:space="preserve">
-    <value>Never</value>
+    <value>Never, not even to close tabs</value>
+    <comment>A choice after “Ask me”.</comment>
   </data>
   <data name="OutsideControlPage_AskMix.Content" xml:space="preserve">
     <value>My own mix</value>
@@ -5976,7 +5977,8 @@ This action is applied immediately and cannot be undone.</value>
     <value>Type in a tab</value>
   </data>
   <data name="OutsideControlPage_Act.Header" xml:space="preserve">
-    <value>Run an action</value>
+    <value>Run actions, close tabs</value>
+    <comment>Followed by allow, ask, block.</comment>
   </data>
   <data name="OutsideControlPage_Front.Header" xml:space="preserve">
     <value>Bring a tab to the front</value>
@@ -6030,7 +6032,7 @@ This action is applied immediately and cannot be undone.</value>
     <value>Do nothing</value>
   </data>
   <data name="OutsideControlPage_AllowAll.Header" xml:space="preserve">
-    <value>Allow everything for a while</value>
+    <value>Allow everything for a while, also closing tabs</value>
   </data>
   <data name="OutsideControlPage_AllowAllFor.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>How long</value>
@@ -6395,14 +6397,8 @@ This action is applied immediately and cannot be undone.</value>
     <value>Not done: what it would have stopped had changed</value>
     <comment>What came of a request that was allowed.</comment>
   </data>
-  <data name="OutsideControlPage_Act.Description" xml:space="preserve">
-    <value>Allow also lets programs close and restart tabs.</value>
-  </data>
   <data name="OutsideControlPage_KindActCloses" xml:space="preserve">
     <value>Run actions, close tabs</value>
     <comment>Followed by allow, ask, block.</comment>
-  </data>
-  <data name="OutsideControlPage_AllowAll.Description" xml:space="preserve">
-    <value>Every program, also for closing tabs.</value>
   </data>
 </root>
