@@ -545,8 +545,20 @@ static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const 
         facts.action = L"install-skill";
         facts.actionName = L"Install the Mullion skill";
         break;
-    default:
+    case ControlPipe::Op::HoverCell:
+        // Shows what the mouse would, and says which link is there. Nothing is
+        // typed, followed or brought to the front.
+    case ControlPipe::Op::ListPanes:
+    case ControlPipe::Op::CapturePane:
+    case ControlPipe::Op::Ping:
+    case ControlPipe::Op::Skill:
         facts.kind = OutsideGate::Kind::See;
+        break;
+    default:
+        // Whatever is added later asks until somebody has said what it is.
+        facts.kind = OutsideGate::Kind::Act;
+        facts.action = description.op;
+        facts.actionName = description.op;
         break;
     }
     return facts;
@@ -837,6 +849,19 @@ bool ControlPipeServer::_send(ControlPipeExchange& exchange) const noexcept
     return true;
 }
 
+// Runs one exchange on the UI thread. False when it ended in an error, which is
+// then in `outcome`.
+bool ControlPipeServer::_askWindow(ControlPipeExchange& exchange, Outcome& outcome) const noexcept
+{
+    if (!_send(exchange))
+    {
+        outcome.error = ControlPipe::Error::NoSuchPane;
+        return false;
+    }
+    outcome.error = exchange.error;
+    return !exchange.error;
+}
+
 // Hand the request to the UI thread and turn what comes back into a response
 // line. Everything expensive - JSON, UTF-8, process names - stays out here.
 // `facts` is what was looked up for the gate, if there is one.
@@ -851,18 +876,11 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
 
     ControlPipeExchange exchange;
     exchange.request = &request;
-
     exchange.facts = facts;
-    if (!_send(exchange))
-    {
-        outcome.error = ControlPipe::Error::NoSuchPane;
-        return ControlPipe::ErrorResponse(*outcome.error);
-    }
 
-    if (exchange.error)
+    if (!_askWindow(exchange, outcome))
     {
-        outcome.error = exchange.error;
-        return ControlPipe::ErrorResponse(*exchange.error);
+        return ControlPipe::ErrorResponse(*outcome.error);
     }
 
     switch (request.op)
@@ -923,6 +941,22 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
             outcome.note.append(opened.begin(), opened.end());
         }
         return ControlPipe::RunActionResponse(exchange.focused, exchange.handled, exchange.opened, exchange.openedSession);
+    }
+
+    case ControlPipe::Op::HoverCell:
+    {
+        // The wait is out here, so the card's own delay, its request and its
+        // drawing go on in the window meanwhile. Cut short when the pipe is
+        // being taken down; what is shown by then is still a true answer.
+        _stop.wait(request.dwellMs);
+
+        exchange.readHover = true;
+        if (!_askWindow(exchange, outcome))
+        {
+            return ControlPipe::ErrorResponse(*outcome.error);
+        }
+        outcome.note = exchange.hover.kind;
+        return ControlPipe::HoverCellResponse(*request.pane, exchange.hover);
     }
 
     case ControlPipe::Op::SendInput:

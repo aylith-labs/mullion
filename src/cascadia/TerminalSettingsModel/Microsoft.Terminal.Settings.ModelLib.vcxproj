@@ -64,6 +64,9 @@
     <ClInclude Include="IntegrationSettings.h">
       <DependentUpon>Integrations.idl</DependentUpon>
     </ClInclude>
+    <ClInclude Include="LinkFieldCatalog.h">
+      <DependentUpon>LinkFieldCatalog.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="MediaResourceSupport.h" />
     <ClInclude Include="VisualStudioGenerator.h" />
     <ClInclude Include="DefaultTerminal.h">
@@ -255,6 +258,9 @@
     <ClCompile Include="IntegrationSettings.cpp">
       <DependentUpon>Integrations.idl</DependentUpon>
     </ClCompile>
+    <ClCompile Include="LinkFieldCatalog.cpp">
+      <DependentUpon>LinkFieldCatalog.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="MediaResourceSupport.cpp" />
     <ClCompile Include="VsDevCmdGenerator.cpp" />
     <ClCompile Include="VsDevShellGenerator.cpp" />
@@ -275,6 +281,7 @@
     <Midl Include="NewTabMenuEntry.idl" />
     <Midl Include="HyperlinkTooltipRule.idl" />
     <Midl Include="Integrations.idl" />
+    <Midl Include="LinkFieldCatalog.idl" />
     <Midl Include="Theme.idl" />
     <Midl Include="Command.idl" />
     <Midl Include="DefaultTerminal.idl" />

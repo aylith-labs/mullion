@@ -43,8 +43,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // hyperlink.alternativeAction. "none" means that chord does nothing here.
             winrt::hstring primaryAction;
             winrt::hstring alternativeAction;
-            Control::HyperlinkIntegrationDisplayMode integrationDisplayMode{ Control::HyperlinkIntegrationDisplayMode::Above };
-            Control::HyperlinkActionPlacement actionPlacement{ Control::HyperlinkActionPlacement::FarFromLink };
             // Whether to name the rule that decided all of the above on the card.
             bool showRule{ false };
             // Which rule that was. The index, because a rule has no id of its own
@@ -152,8 +150,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             .showHint = settings.HyperlinkTooltipHint() && settings.HyperlinkClickable(),
             .primaryAction = settings.HyperlinkPrimaryAction(),
             .alternativeAction = settings.HyperlinkAlternativeAction(),
-            .integrationDisplayMode = settings.HyperlinkIntegrationDisplayMode(),
-            .actionPlacement = settings.HyperlinkActionPlacement(),
             .showRule = settings.HyperlinkTooltipShowRule(),
         };
 

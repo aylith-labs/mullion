@@ -185,6 +185,13 @@ namespace TerminalApp
         // focuses the pane inside the window, but never raises or activates
         // the window itself.
         ControlPipeActionResult ControlPipeRunAction(UInt32 tabIndex, UInt32 paneId, String action, String requireContains, String caller, String reason);
+        // A hover without the mouse: the link at this cell shows what it shows
+        // under a real pointer, delay included. Nothing is focused, selected or
+        // raised, and no link is followed. ControlPipeReadHover says what is
+        // on screen at the moment it is asked.
+        ControlPipeStatus ControlPipeHoverCell(UInt32 tabIndex, UInt32 paneId, Int32 row, Int32 column, String requireContains, String caller, String reason);
+        ControlPipeStatus ControlPipeEndHover(UInt32 tabIndex, UInt32 paneId, String requireContains);
+        ControlPipeHoverResult ControlPipeReadHover(UInt32 tabIndex, UInt32 paneId);
         // A request any client made of this process's pipe, after it was
         // answered. Every window gets every call: the badge is there to say the
         // pipe is being used at all, not which window it was used on.

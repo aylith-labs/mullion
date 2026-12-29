@@ -28,6 +28,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(ValidateProfilesExist);
         TEST_METHOD(IntegrationAccountMetadata);
         TEST_METHOD(IntegrationActionConditions);
+        TEST_METHOD(IntegrationLinkKinds);
         TEST_METHOD(MigrateGitHubReferencePreset);
         TEST_METHOD(ValidateDefaultProfileExists);
         TEST_METHOD(ValidateDuplicateProfiles);
@@ -2375,6 +2376,36 @@ namespace SettingsModelUnitTests
         // An unnamed label falls back to the key, and a button defaults to POST.
         VERIFY_ARE_EQUAL(winrt::hstring{ L"hibernate" }, actions.GetAt(2).Label());
         VERIFY_ARE_EQUAL(winrt::hstring{ L"POST" }, actions.GetAt(2).Method());
+    }
+
+
+    void DeserializationTests::IntegrationLinkKinds()
+    {
+        const auto manifest = implementation::IntegrationManifest::FromJson(VerifyParseSucceeded(R"json({
+            "id": "panes", "name": "Panes",
+            "fetch": [ { "id": "me", "shared": true, "url": "https://example.test/me" }, { "id": "pane", "url": "https://example.test/pane" } ],
+            "fields": [
+                { "key": "title", "label": "Pane", "path": "/label", "sample": "build" },
+                { "key": "space", "label": "Space", "path": "/space" }
+            ],
+            "linkKinds": [
+                { "key": "pane", "label": "Panes", "card": "item", "when": "{{pane}}", "firstLine": [ "title" ],
+                  "groups": [ { "label": "Pane", "fields": [ "title", "space" ] } ] }
+            ]
+        })json"), L"test", true);
+        VERIFY_IS_NOT_NULL(manifest.get());
+        VERIFY_IS_TRUE(manifest->FetchSteps().GetAt(0).Shared());
+        VERIFY_IS_FALSE(manifest->FetchSteps().GetAt(1).Shared());
+
+        const auto kinds = manifest->LinkKinds();
+        VERIFY_ARE_EQUAL(1u, kinds.Size());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"{{pane}}" }, kinds.GetAt(0).When());
+        const auto fields = kinds.GetAt(0).Groups().GetAt(0).Fields();
+        VERIFY_ARE_EQUAL(2u, fields.Size());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"Pane" }, fields.GetAt(0).Label());
+        VERIFY_ARE_EQUAL(winrt::hstring{ L"build" }, fields.GetAt(0).Sample());
+        VERIFY_IS_TRUE(fields.GetAt(0).OnFirstLine());
+        VERIFY_IS_FALSE(fields.GetAt(1).OnFirstLine());
     }
 
     void DeserializationTests::MigrateGitHubReferencePreset()

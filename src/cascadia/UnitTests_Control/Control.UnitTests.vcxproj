@@ -48,9 +48,15 @@
     <ClCompile Include="OutsideControlIdentityTests.cpp" />
     <ClCompile Include="OutsideControlServiceTests.cpp" />
     <ClCompile Include="SavedDirectoriesTests.cpp" />
+    <ClCompile Include="SplitChoiceTests.cpp" />
+    <ClCompile Include="AgentSessionChoiceTests.cpp" />
     <ClCompile Include="AgentSkillTests.cpp" />
     <ClCompile Include="ActivityLogTests.cpp" />
     <ClCompile Include="ShefrdMoveTests.cpp" />
+    <ClCompile Include="LinkCardTests.cpp" />
+    <ClCompile Include="LinkCardLayoutTests.cpp" />
+    <ClCompile Include="LinkCardFactsTests.cpp" />
+    <ClCompile Include="WebPageFetcherTests.cpp" />
     <ClCompile Include="MullionLinkTests.cpp" />
     <ClCompile Include="ShellIntegrationTests.cpp" />
     <ClCompile Include="ResourceLogTests.cpp" />

@@ -8,7 +8,7 @@ namespace Microsoft.Terminal.Control
     {
         static Boolean On;
 
-        // Raised on the thread that changed it.
+        // Also raised when it hides something else than before. On the thread that changed it.
         static event Windows.Foundation.EventHandler<Boolean> Changed;
     }
 }

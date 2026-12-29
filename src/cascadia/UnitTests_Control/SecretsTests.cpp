@@ -4,6 +4,7 @@
 #include "pch.h"
 
 #include <icu.h>
+#include <HiddenText.h>
 #include <Secrets.h>
 
 #pragma comment(lib, "icu.lib")
@@ -82,6 +83,63 @@ namespace ControlUnitTests
             {
                 VERIFY_ARE_EQUAL(text, Hide(text));
             }
+        }
+
+        // From here on: text outside of the terminal, in a link card or the preview pane.
+
+        TEST_METHOD(CardsHideTheSame)
+        {
+            const Secrets::Finder finder;
+            VERIFY_ARE_EQUAL(std::wstring{ L"" }, finder.Hide(L""));
+            VERIFY_ARE_EQUAL(std::wstring{ L"see issue 12" }, finder.Hide(L"see issue 12"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"a=1&api_key=" } + std::wstring(8, Secrets::Dot), finder.Hide(L"a=1&api_key=a1b2c3d4"));
+            VERIFY_ARE_EQUAL(L"postgres://app:" + std::wstring(7, Secrets::Dot) + L"@db/main", finder.Hide(L"postgres://app:hunter2@db/main"));
+            // The ends of lines stay, or the text would not be as long as it was.
+            const std::wstring key{ L"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nabc=\n-----END PRIVATE KEY-----" };
+            VERIFY_ARE_EQUAL(L"-----BEGIN PRIVATE KEY-----\n" + std::wstring(16, Secrets::Dot) + L"\n" + std::wstring(4, Secrets::Dot) + L"\n-----END PRIVATE KEY-----", finder.Hide(key));
+            // One after the other, with the same expressions.
+            VERIFY_ARE_EQUAL(key.size(), finder.Hide(key).size());
+        }
+
+        TEST_METHOD(HidesTheValueOfATellingField)
+        {
+            const Secrets::Finder finder;
+            const std::wstring dots(7, Secrets::Dot);
+            VERIFY_ARE_EQUAL(std::wstring{ L"hunter2" }, finder.Hide(L"hunter2"));
+            VERIFY_ARE_EQUAL(dots, finder.Hide(L"hunter2", L"Password"));
+            VERIFY_ARE_EQUAL(dots + L", " + dots, finder.Hide(L"hunter2, hunter3", L"Password"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"hunter2" }, finder.Hide(L"hunter2", L"Branch"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"1,200" }, finder.Hide(L"1,200", L"Tokens"));
+            // Nothing of the label gets into it, not even when the label itself is a secret.
+            VERIFY_ARE_EQUAL(std::wstring{ L"open" }, finder.Hide(L"open", L"ghp_abcdef1234"));
+        }
+
+        TEST_METHOD(HidesWithThePatternsOfTheUser)
+        {
+            const Secrets::Finder finder{ { L"customer: (.+)", L"(" } };
+            VERIFY_ARE_EQUAL(L"customer: " + std::wstring(4, Secrets::Dot), finder.Hide(L"customer: Acme"));
+            VERIFY_ARE_EQUAL(std::wstring(4, Secrets::Dot), finder.Hide(L"Acme", L"customer"));
+        }
+
+        TEST_METHOD(HidesAPrivateKeyInNumberedLines)
+        {
+            const Secrets::Finder finder;
+            VERIFY_ARE_EQUAL(L"1  -----BEGIN PRIVATE KEY-----\n2  " + std::wstring(16, Secrets::Dot) + L"\n3  -----END PRIVATE KEY-----",
+                             finder.Hide(L"1  -----BEGIN PRIVATE KEY-----\n2  MIIEvQIBADANBgkq\n3  -----END PRIVATE KEY-----"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"1  one\n3  two" }, Secrets::WithoutLineNumbers(L"1  one\n3  two"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"   one\n   two\n" }, Secrets::WithoutLineNumbers(L"1  one\n2  two\n"));
+        }
+
+        TEST_METHOD(CopiesWhatIsHidden)
+        {
+            const std::wstring hidden{ L"key=\x2022\x2022\x2022" };
+            VERIFY_IS_TRUE(Secrets::IsHiddenFormOf(hidden, L"key=abc"));
+            VERIFY_IS_FALSE(Secrets::IsHiddenFormOf(hidden, L"key=abcd"));
+            VERIFY_IS_FALSE(Secrets::IsHiddenFormOf(L"another", L"key=abc"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"key=abc" }, Secrets::Reveal(hidden, hidden, L"key=abc"));
+            // XAML ends a paragraph with two characters that are in none of its texts.
+            VERIFY_ARE_EQUAL(std::wstring{ L"one\r\nkey=abc" }, Secrets::Reveal(L"one\r\n" + hidden, L"one" + hidden, L"onekey=abc"));
+            VERIFY_ARE_EQUAL(std::wstring{ L"key=abc" }, Secrets::Reveal(L"something else", hidden, L"key=abc"));
         }
     };
 }

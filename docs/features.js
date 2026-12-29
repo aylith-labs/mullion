@@ -107,6 +107,13 @@ window.FEATURES = [
     desc: "Ctrl+Shift+O puts a letter on every link on screen; type the letter and the link opens. Two more actions copy the link or show its card instead. It covers everything Mullion treats as a link: web addresses, file paths, links a program marked, and matches from your own rules.",
   },
   {
+    id: "cell-size", title: "Pictures fit their box: programs are told the real size of a cell",
+    cat: "ui", catLabel: "UI & theming", kind: "fix",
+    dateAdded: "2026-12-28",
+    commits: ["11e886729"], files: 28, ins: 331, del: 16,
+    desc: "A program that draws a picture first asks how large a character cell is. Upstream answers 10 by 20 pixels whatever your font and line height, so pictures get a box of the wrong shape, with empty bands beside them. Mullion answers with the size on your screen, and again after you change it. Every session also gets COLORTERM=truecolor (#11057), and MULLION_SESSION for programs that need to know it is Mullion.",
+  },
+  {
     id: "kitty-graphics", title: "Real images in the terminal: the kitty graphics protocol",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-26",

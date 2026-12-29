@@ -26,6 +26,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void EditRule_Click(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
         void CloseRuleEditor_Click(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
 
+        void PreviewHost_SizeChanged(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::SizeChangedEventArgs& e);
+        void RemoveWebDetailsSite_Click(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
+        void EditFileCards_Click(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
+
         void AddCustomActionButton_Click(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
         void DeleteCustomAction_Click(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
         void CustomActionIconPicker_Loaded(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
@@ -35,7 +39,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         WINRT_OBSERVABLE_PROPERTY(Editor::LinkTooltipViewModel, ViewModel, _PropertyChangedHandlers, nullptr);
 
     private:
+        void _updatePreview();
+        void _sizePreview(double room);
+
         winrt::weak_ref<Editor::IHostedInWindow> _weakWindowRoot;
+        // The example card at the top, null when there is no GitHub integration.
+        Control::LinkCard _preview{ nullptr };
+        Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _viewModelChangedRevoker;
     };
 }
 

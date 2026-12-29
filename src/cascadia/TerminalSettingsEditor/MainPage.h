@@ -78,6 +78,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void SetHostingWindow(uint64_t hostingWindow) noexcept;
         void NavigateToLinkTooltipRule(int32_t ruleIndex, const winrt::hstring& ruleName);
+        void NavigateToLinkCardSettings(const winrt::hstring& page);
         void NavigateToDocumentationTopic(const winrt::hstring& topicElementName);
         void NavigateToActivity(const winrt::hstring& kind);
         bool TryPropagateHostingWindow(IInspectable object) noexcept;
@@ -135,6 +136,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void _NavigateToSearchResult(const IInspectable& result);
         void _NavigateToProfileHandler(const IInspectable& sender, winrt::guid profileGuid);
         void _NavigateToColorSchemeHandler(const IInspectable& sender, const IInspectable& args);
+        void _OpenIntegration(const hstring& id);
         void _NavigateToLinkTooltipHandler(const IInspectable& sender, const IInspectable& args);
         Editor::ProfileViewModel _FindProfileViewModelByGuid(winrt::guid profileGuid) const;
 

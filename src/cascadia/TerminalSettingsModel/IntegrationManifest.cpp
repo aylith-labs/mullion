@@ -13,6 +13,9 @@
 #include "IntegrationFieldGroup.g.cpp"
 #include "IntegrationTab.g.cpp"
 #include "IntegrationAction.g.cpp"
+#include "LinkFieldInfo.g.cpp"
+#include "LinkFieldGroup.g.cpp"
+#include "LinkFieldKind.g.cpp"
 #include "IntegrationManifest.g.cpp"
 
 using namespace Microsoft::Terminal::Settings::Model;
@@ -53,6 +56,7 @@ namespace
     constexpr std::string_view UnlessKey{ "unless" };
     constexpr std::string_view OptionalKey{ "optional" };
     constexpr std::string_view DeferredKey{ "deferred" };
+    constexpr std::string_view SharedKey{ "shared" };
     constexpr std::string_view StepKey{ "step" };
     constexpr std::string_view EachKey{ "each" };
 
@@ -89,6 +93,11 @@ namespace
     constexpr std::string_view FetchKey{ "fetch" };
     constexpr std::string_view FieldsKey{ "fields" };
     constexpr std::string_view FieldGroupsKey{ "fieldGroups" };
+    constexpr std::string_view SampleKey{ "sample" };
+    constexpr std::string_view LinkKindsKey{ "linkKinds" };
+    constexpr std::string_view CardKey{ "card" };
+    constexpr std::string_view FirstLineKey{ "firstLine" };
+    constexpr std::string_view GroupsKey{ "groups" };
     constexpr std::string_view TabsKey{ "tabs" };
     constexpr std::string_view ActionsKey{ "actions" };
     constexpr std::string_view DetectPatternsKey{ "detectPatterns" };
@@ -174,6 +183,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         JsonUtils::GetValueForKey(json, UnlessKey, step->_Unless);
         JsonUtils::GetValueForKey(json, OptionalKey, step->_Optional);
         JsonUtils::GetValueForKey(json, DeferredKey, step->_Deferred);
+        JsonUtils::GetValueForKey(json, SharedKey, step->_Shared);
 
         ParseAuth(json, step->_AuthType, step->_AuthUser, step->_AuthPassword);
 
@@ -204,6 +214,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         JsonUtils::GetValueForKey(json, ColorKey, field->_Color);
         JsonUtils::GetValueForKey(json, FormatKey, field->_Format);
         JsonUtils::GetValueForKey(json, DefaultKey, field->_DefaultVisible);
+        JsonUtils::GetValueForKey(json, SampleKey, field->_Sample);
         if (field->_Key.empty())
         {
             field->_Key = field->_Label;
@@ -226,6 +237,65 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             group->_Fields = winrt::single_threaded_vector<hstring>();
         }
         return group;
+    }
+
+    // "linkKinds": [ { "key": "issue", "label": "Issues", "card": "item", "when": "{{isissue}}",
+    //                  "firstLine": [ "title" ], "groups": [ { "label": "Issue", "fields": [ "title" ] } ] } ]
+    // A kind names fields by key; their labels and samples come from the manifest's own
+    // "fields", so a kind can only offer what the manifest can fill in.
+    static Model::LinkFieldKind ParseLinkKind(const Json::Value& json, const hstring& service, const IVector<Model::IntegrationDisplayField>& known)
+    {
+        const auto kind = winrt::make_self<LinkFieldKind>();
+        hstring key, label, card, when;
+        IVector<hstring> firstLine{ nullptr };
+        JsonUtils::GetValueForKey(json, KeyKey, key);
+        JsonUtils::GetValueForKey(json, LabelKey, label);
+        JsonUtils::GetValueForKey(json, CardKey, card);
+        JsonUtils::GetValueForKey(json, WhenKey, when);
+        JsonUtils::GetValueForKey(json, FirstLineKey, firstLine);
+        kind->Service(service);
+        kind->Key(key);
+        kind->Label(label.empty() ? key : label);
+        kind->CardKind(card.empty() ? hstring{ L"item" } : card);
+        kind->When(when);
+
+        auto groups = winrt::single_threaded_vector<Model::LinkFieldGroup>();
+        if (const auto list = json.find(GroupsKey.data(), GroupsKey.data() + GroupsKey.size()); list && list->isArray())
+        {
+            for (const auto& item : *list)
+            {
+                hstring groupKey, groupLabel;
+                IVector<hstring> keys{ nullptr };
+                JsonUtils::GetValueForKey(item, KeyKey, groupKey);
+                JsonUtils::GetValueForKey(item, LabelKey, groupLabel);
+                JsonUtils::GetValueForKey(item, FieldsKey, keys);
+                const auto group = winrt::make_self<LinkFieldGroup>();
+                group->Key(groupKey.empty() ? groupLabel : groupKey);
+                group->Label(groupLabel.empty() ? groupKey : groupLabel);
+                auto fields = winrt::single_threaded_vector<Model::LinkFieldInfo>();
+                for (const auto& fieldKey : keys ? keys : winrt::single_threaded_vector<hstring>())
+                {
+                    for (const auto& field : known)
+                    {
+                        if (field.Key() == fieldKey)
+                        {
+                            const auto info = winrt::make_self<LinkFieldInfo>();
+                            uint32_t index{};
+                            info->Key(fieldKey);
+                            info->Label(field.Label());
+                            info->Sample(field.Sample());
+                            info->OnFirstLine(firstLine && firstLine.IndexOf(fieldKey, index));
+                            fields.Append(*info);
+                            break;
+                        }
+                    }
+                }
+                group->Fields(fields);
+                groups.Append(*group);
+            }
+        }
+        kind->Groups(groups);
+        return *kind;
     }
 
     com_ptr<IntegrationTab> IntegrationTab::FromJson(const Json::Value& json)
@@ -378,6 +448,17 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         if (!manifest->_DetectPatterns)
         {
             manifest->_DetectPatterns = winrt::single_threaded_vector<hstring>();
+        }
+        manifest->_LinkKinds = winrt::single_threaded_vector<Model::LinkFieldKind>();
+        if (const auto kinds = json.find(LinkKindsKey.data(), LinkKindsKey.data() + LinkKindsKey.size()); kinds && kinds->isArray())
+        {
+            for (const auto& entry : *kinds)
+            {
+                if (const auto kind = ParseLinkKind(entry, manifest->_Id, manifest->_Fields); !kind.Key().empty())
+                {
+                    manifest->_LinkKinds.Append(kind);
+                }
+            }
         }
         // Credentials are secret unless the manifest says otherwise.
         for (const auto& credential : manifest->_Credentials)

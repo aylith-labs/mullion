@@ -145,19 +145,24 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, HyperlinkTooltipShowDelay);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, HyperlinkTooltipHideDelay);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, HyperlinkTooltipActions);
-        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, HyperlinkTooltipHint);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, HyperlinkTooltipShowRule);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, HyperlinkPreviewInPane);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, HyperlinkRemoteFilePreviews);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(String, HyperlinkLabelLetters);
-        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Microsoft.Terminal.Settings.Model.HyperlinkIntegrationDisplayMode, HyperlinkIntegrationDisplayMode);
-        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Microsoft.Terminal.Settings.Model.HyperlinkActionPlacement, HyperlinkActionPlacement);
 
-        IInspectable CurrentIntegrationDisplayMode;
-        Windows.Foundation.Collections.IObservableVector<EnumEntry> IntegrationDisplayModeList { get; };
+        // Whether a link opens as one line or as the full card. HyperlinkOpenAs is the
+        // property that changes, for the example at the top of the page.
+        Microsoft.Terminal.Settings.Model.HyperlinkOpenAs HyperlinkOpenAs { get; };
+        IInspectable CurrentOpenAs;
+        Windows.Foundation.Collections.IObservableVector<EnumEntry> OpenAsList { get; };
 
-        IInspectable CurrentActionPlacement;
-        Windows.Foundation.Collections.IObservableVector<EnumEntry> ActionPlacementList { get; };
+        // Whether the details of a plain web link are read from the page, and the sites
+        // the user always allowed on a card.
+        IInspectable CurrentWebDetails;
+        Windows.Foundation.Collections.IObservableVector<EnumEntry> WebDetailsList { get; };
+        Windows.Foundation.Collections.IObservableVector<IntegrationChoiceViewModel> WebDetailsSites { get; };
+        Boolean HasNoWebDetailsSites { get; };
+        void RequestRemoveWebDetailsSite(String host);
 
         // Which kinds of link a click activates: detected URLs, rule matches,
         // and links the program marked itself.
@@ -197,7 +202,11 @@ namespace Microsoft.Terminal.Settings.Editor
         Windows.Foundation.Collections.IObservableVector<RuleGroupViewModel> RuleGroups { get; };
         HyperlinkTooltipRuleViewModel CurrentRule;
         Boolean IsEditingRule { get; };
-        Boolean IsNotEditingRule { get; };
+        // The fields of file cards, a page of its own in the same place as the rule editor.
+        Boolean IsEditingFileCards;
+        // Neither of the two is open: the defaults and the list of rules show.
+        Boolean IsShowingList { get; };
+        Microsoft.Terminal.Settings.Model.GlobalAppSettings GlobalSettings { get; };
         // The name of the rule being edited, so the breadcrumb can follow a rename.
         String CurrentRuleName { get; };
 

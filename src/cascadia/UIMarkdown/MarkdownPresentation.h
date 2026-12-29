@@ -43,6 +43,8 @@ namespace MarkdownPresentation
                 }
                 text.Inlines().Append(run);
             }
+            // Drawn anew when it gets on screen and with every change of theme.
+            winrt::Microsoft::Terminal::UI::HiddenText::Apply(text);
         };
         block.Loaded([paint](auto&&, auto&&) { paint(); });
         block.ActualThemeChanged([paint](auto&&, auto&&) { paint(); });

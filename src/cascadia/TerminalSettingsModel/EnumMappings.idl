@@ -30,6 +30,8 @@ namespace Microsoft.Terminal.Settings.Model
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.PaneTitlebarVisibility> PaneTitlebarVisibility { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.HyperlinkIntegrationDisplayMode> HyperlinkIntegrationDisplayMode { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.HyperlinkActionPlacement> HyperlinkActionPlacement { get; };
+        static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.HyperlinkOpenAs> HyperlinkOpenAs { get; };
+        static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.HyperlinkWebDetails> HyperlinkWebDetails { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.HyperlinkClickModifier> HyperlinkClickModifier { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.HyperlinkClickGesture> HyperlinkClickGesture { get; };
         static Windows.Foundation.Collections.IMap<String, Microsoft.Terminal.Settings.Model.ConfirmOnClose> ConfirmOnClose { get; };

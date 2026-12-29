@@ -11,6 +11,8 @@ namespace winrt::TerminalApp::implementation
     {
         TitlebarControl(uint64_t handle);
 
+        Windows::UI::Xaml::Automation::Peers::AutomationPeer OnCreateAutomationPeer();
+
         void HoverButton(CaptionButton button);
         void PressButton(CaptionButton button);
         safe_void_coroutine ClickButton(CaptionButton button);

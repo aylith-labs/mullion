@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "PaneSessionCapture.h"
 #include "ProbeGate.h"
+#include <AgentSessionChoice.h>
 #include "../../inc/ProcessCaptureImpl.h"
 
 #include <TlHelp32.h>
@@ -359,13 +360,11 @@ namespace TerminalApp::SessionResume
             return best;
         }
 
-        // Newest transcript for a directory, used on the Windows side where
-        // there is no /proc to read an exact session id out of. Ambiguous when
-        // two native panes share a cwd; the caller hands out one transcript
-        // per pane, newest first, so at least they don't all collide on one.
-        std::vector<std::wstring> TranscriptsForCwd(const std::wstring& cwd)
+        // The conversations of a directory, and when each was last written.
+        // For a Claude Code that does not record which one it has open.
+        std::vector<AgentSessionChoice::Transcript> TranscriptsForCwd(const std::wstring& cwd)
         {
-            std::vector<std::pair<uint64_t, std::wstring>> found;
+            std::vector<AgentSessionChoice::Transcript> found;
             if (cwd.empty())
             {
                 return {};
@@ -397,18 +396,9 @@ namespace TerminalApp::SessionResume
                 {
                     name.erase(dot);
                 }
-                found.emplace_back(written, std::move(name));
+                found.push_back({ written, std::move(name) });
             } while (FindNextFileW(find.get(), &data));
-
-            std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-
-            std::vector<std::wstring> ids;
-            ids.reserve(found.size());
-            for (auto& item : found)
-            {
-                ids.push_back(std::move(item.second));
-            }
-            return ids;
+            return found;
         }
 
         // What Claude Code records about each of its running processes in
@@ -469,6 +459,56 @@ namespace TerminalApp::SessionResume
             return false;
         }
 
+        // When a process started, as a FILETIME. 0 when it cannot be read.
+        uint64_t StartedAt(DWORD pid)
+        {
+            const wil::unique_handle process{ OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) };
+            FILETIME created{};
+            FILETIME ignored{};
+            if (!process || !GetProcessTimes(process.get(), &created, &ignored, &ignored, &ignored))
+            {
+                return 0;
+            }
+            return (static_cast<uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+        }
+
+        std::string ReadClaudeRecord(const std::wstring& path)
+        {
+            const wil::unique_hfile file{ CreateFileW(path.c_str(),
+                                                      GENERIC_READ,
+                                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                                      nullptr,
+                                                      OPEN_EXISTING,
+                                                      FILE_ATTRIBUTE_NORMAL,
+                                                      nullptr) };
+            std::string json(16 * 1024, '\0');
+            DWORD read = 0;
+            if (!file || !ReadFile(file.get(), json.data(), static_cast<DWORD>(json.size()), &read, nullptr))
+            {
+                return {};
+            }
+            json.resize(read);
+            return json;
+        }
+
+        // Every conversation some process has recorded as its own, in a pane of
+        // ours or not. A record that was left behind only makes us more careful.
+        std::vector<std::wstring> RecordedClaudeSessions()
+        {
+            std::vector<std::wstring> ids;
+            const auto directory = ClaudeHome() + LR"(\sessions\)";
+            WIN32_FIND_DATAW data{};
+            const wil::unique_hfind find{ FindFirstFileW((directory + L"*.json").c_str(), &data) };
+            if (find)
+            {
+                do
+                {
+                    ids.push_back(til::u8u16(JsonString(ReadClaudeRecord(directory + data.cFileName), "sessionId")));
+                } while (FindNextFileW(find.get(), &data));
+            }
+            return ids;
+        }
+
         // nullopt when there is no record for this very process: an older Claude
         // Code, or a file left by an earlier process that had the same pid.
         std::optional<ClaudeRecord> ClaudeRecordOf(DWORD pid)
@@ -478,34 +518,9 @@ namespace TerminalApp::SessionResume
             {
                 return std::nullopt;
             }
-            const wil::unique_hfile file{ CreateFileW(fmt::format(FMT_COMPILE(LR"({}\sessions\{}.json)"), home, pid).c_str(),
-                                                      GENERIC_READ,
-                                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                                      nullptr,
-                                                      OPEN_EXISTING,
-                                                      FILE_ATTRIBUTE_NORMAL,
-                                                      nullptr) };
-            if (!file)
-            {
-                return std::nullopt;
-            }
-            std::string json(16 * 1024, '\0');
-            DWORD read = 0;
-            if (!ReadFile(file.get(), json.data(), static_cast<DWORD>(json.size()), &read, nullptr))
-            {
-                return std::nullopt;
-            }
-            json.resize(read);
-
-            const wil::unique_handle process{ OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) };
-            FILETIME created{};
-            FILETIME ignored{};
-            if (!process || !GetProcessTimes(process.get(), &created, &ignored, &ignored, &ignored))
-            {
-                return std::nullopt;
-            }
-            const auto startedAt = (static_cast<uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
-            if (JsonString(json, "procStart") != std::to_string(startedAt))
+            const auto json = ReadClaudeRecord(fmt::format(FMT_COMPILE(LR"({}\sessions\{}.json)"), home, pid));
+            const auto startedAt = StartedAt(pid);
+            if (startedAt == 0 || JsonString(json, "procStart") != std::to_string(startedAt))
             {
                 return std::nullopt;
             }
@@ -957,13 +972,18 @@ exit 0
                 takesOne = !takesMany && arg.find(L'=') == std::wstring::npos && !NameIn(arg, switches, std::size(switches));
                 // These pick a conversation too, and would argue with --resume
                 // or make another copy of it.
-                if (arg != L"-c" && arg != L"--fork-session")
+                if (arg == L"--session-id")
                 {
-                    kept.push_back(arg);
+                    ++i;
+                    takesOne = false;
+                }
+                else if (arg == L"-c" || arg == L"--continue" || arg == L"--fork-session" || arg.starts_with(L"--session-id="))
+                {
+                    takesOne = false;
                 }
                 else
                 {
-                    takesOne = false;
+                    kept.push_back(arg);
                 }
                 continue;
             }
@@ -1202,6 +1222,17 @@ exit 0
                 return std::nullopt;
             }
             argv[0] = std::wstring{ agent->Program };
+            if (agent->Name == L"claude" && !AgentSessionChoice::IsSubcommand(argv))
+            {
+                // Which conversation it was is not known, and --continue would
+                // open the newest one of the folder, whoever's that is. Nor is
+                // it known whether the opening prompt was answered already.
+                if (AgentSessionChoice::Forks(argv))
+                {
+                    argv = StripSessionSelectors(argv);
+                }
+                argv = StripClaudePrompt(argv);
+            }
             const auto line = JoinArgv(argv);
             return ResumePlan{ line, ResumesAgentSession(line), captured.Cwd };
         }
@@ -1383,8 +1414,15 @@ exit 0
         if (anyNative)
         {
             const auto all = SnapshotProcesses();
-            std::map<std::wstring, std::vector<std::wstring>> transcriptsByCwd;
             std::optional<std::map<DWORD, std::wstring>> agySessionsByPid;
+
+            // The Claude Code panes nothing says the conversation of.
+            struct Unnamed
+            {
+                size_t Index{};
+                std::wstring Cwd;
+            };
+            std::vector<Unnamed> unnamed;
 
             for (const auto& pane : panes)
             {
@@ -1431,28 +1469,22 @@ exit 0
                 }
 
                 // Claude Code says which conversation each of its processes has
-                // open. A version that does not leaves only the newest
-                // transcript recorded for this directory: panes sharing a cwd
-                // take successive transcripts rather than all claiming the
-                // newest one -- still a guess, but not a guess that collides.
+                // open. A version that does not may have been given one.
                 const auto isClaude = til::equals_insensitive_ascii(name, L"claude");
                 if (const auto record = isClaude ? ClaudeRecordOf(*worker) : std::nullopt)
                 {
                     found.AgentSessionId = record->SessionId;
                     found.Working = record->Working;
                 }
-                else if (isClaude && !cwd.empty())
+                else if (isClaude && !AgentSessionChoice::IsSubcommand(found.Argv))
                 {
-                    const auto entry = transcriptsByCwd.find(cwd);
-                    if (entry == transcriptsByCwd.end())
+                    if (auto id = AgentSessionChoice::FromArguments(found.Argv); !id.empty() && ClaudeTranscriptExists(ClaudeHome(), id))
                     {
-                        transcriptsByCwd.emplace(cwd, TranscriptsForCwd(cwd));
+                        found.AgentSessionId = std::move(id);
                     }
-                    auto& pool = transcriptsByCwd[cwd];
-                    if (!pool.empty())
+                    else if (!cwd.empty())
                     {
-                        found.AgentSessionId = pool.front();
-                        pool.erase(pool.begin());
+                        unnamed.push_back({ captured.size(), cwd });
                     }
                 }
                 else if (til::equals_insensitive_ascii(name, L"agy"))
@@ -1468,6 +1500,25 @@ exit 0
                 }
 
                 captured.push_back(std::move(found));
+            }
+
+            // Last, when every conversation that is known to be somebody's is.
+            if (!unnamed.empty())
+            {
+                auto taken = RecordedClaudeSessions();
+                for (const auto& pane : captured)
+                {
+                    taken.push_back(pane.AgentSessionId);
+                }
+                for (const auto& pane : unnamed)
+                {
+                    const auto sharing = std::ranges::count_if(unnamed, [&](const auto& other) { return til::equals_insensitive_ascii(other.Cwd, pane.Cwd); });
+                    if (sharing == 1)
+                    {
+                        auto& found = captured[pane.Index];
+                        found.AgentSessionId = AgentSessionChoice::OnlyOne(TranscriptsForCwd(pane.Cwd), StartedAt(found.Pid), taken);
+                    }
+                }
             }
         }
 

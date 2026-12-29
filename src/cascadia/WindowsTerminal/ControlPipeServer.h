@@ -114,6 +114,9 @@ struct ControlPipeExchange
     // Out when inspecting. In otherwise: the pane that was looked at is the
     // one with this session, wherever its tab has moved since.
     OutsideGate::Request* facts{ nullptr };
+    // hover-cell crosses twice, with its wait on the pipe thread in between:
+    // first to hover, then with this set to look at what is shown.
+    bool readHover{};
 
     // Out. When set, everything else is ignored and this becomes the response.
     std::optional<ControlPipe::Error> error;
@@ -131,6 +134,8 @@ struct ControlPipeExchange
     // its connection session as list-panes spells it.
     std::optional<ControlPipe::PaneAddress> opened;
     std::wstring openedSession;
+    // hover-cell, second crossing
+    ControlPipe::HoverShown hover;
 };
 
 class ControlPipeServer
@@ -219,6 +224,7 @@ private:
     bool _wait(Connection& connection, ControlPipeGate::Pending& pending);
     bool _leavePlace(Connection& connection) noexcept;
     bool _send(ControlPipeExchange& exchange) const noexcept;
+    bool _askWindow(ControlPipeExchange& exchange, Outcome& outcome) const noexcept;
     void _note(Connection& connection, OutsideGate::Request facts, OutsideGate::Outcome outcome, const std::wstring& result) const noexcept;
     std::string _dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome) const;
     std::string _agentSkill(const ControlPipe::Request& request, Outcome& outcome) const;

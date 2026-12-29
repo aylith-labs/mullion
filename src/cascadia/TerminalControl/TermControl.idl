@@ -145,6 +145,8 @@ namespace Microsoft.Terminal.Control
         Boolean SwitchSelectionEndpoint();
         Boolean ExpandSelectionToWord();
         void LabelLinks(LinkLabelAction action, String letters);
+        // Moves the keyboard into the link card on screen. False when there is none.
+        Boolean FocusLinkCard();
         void ClearBuffer(ClearBufferType clearType);
         void RestoreFromPath(String path, Boolean showRestoredLine);
         void PersistTo(Int64 handle);
@@ -187,6 +189,14 @@ namespace Microsoft.Terminal.Control
         String ReadEntireBuffer();
         String ReadViewportText(Int32 maxRows);
         Boolean ViewportContains(String needle);
+
+        // A hover without the mouse, for the control pipe; see TermControl.HoverCell.cpp.
+        void HoverCell(Microsoft.Terminal.Core.Point cell);
+        void EndHoverCell();
+        String HoveredLink { get; };
+        String HoverKind { get; };
+        Windows.UI.Xaml.FrameworkElement HoverElement { get; };
+
         CommandHistoryContext CommandHistory();
         void UpdateWinGetSuggestions(Windows.Foundation.Collections.IVector<String> suggestions);
 

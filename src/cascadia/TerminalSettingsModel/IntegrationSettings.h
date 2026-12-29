@@ -23,6 +23,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // Per-key on/off overrides over a manifest's own defaults. A key that is not
     // in the map has never been decided and takes the manifest's default.
     using IntegrationOverrideMap = Windows::Foundation::Collections::IMap<hstring, bool>;
+    // Rows of field keys, by kind of link. See LinkFieldCatalog.idl.
+    using LinkFieldRows = Windows::Foundation::Collections::IVector<Windows::Foundation::Collections::IVector<hstring>>;
+    using LinkFieldRowsMap = Windows::Foundation::Collections::IMap<hstring, LinkFieldRows>;
+
+    // Independent copies, so a settings clone shares no list with its original.
+    // Null stays null.
+    LinkFieldRows CopyLinkFieldRows(const LinkFieldRows& rows);
+    LinkFieldRowsMap CopyLinkFieldRows(const LinkFieldRowsMap& map);
 
     struct IntegrationSettings : IntegrationSettingsT<IntegrationSettings>
     {
@@ -38,6 +46,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(IntegrationValueMap, Values);
         WINRT_PROPERTY(IntegrationOverrideMap, Fields);
         WINRT_PROPERTY(IntegrationOverrideMap, Tabs);
+        WINRT_PROPERTY(LinkFieldRowsMap, Rows);
     };
 }
 

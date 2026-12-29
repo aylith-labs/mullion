@@ -98,7 +98,25 @@ namespace TerminalApp
         ActionNotAllowed = 5,
         // run-action: the action threw while it ran. It may have done part of
         // its work.
-        ActionFailed = 6
+        ActionFailed = 6,
+        // hover-cell: the row or the column is outside what the pane shows;
+        // nothing was hovered.
+        NoSuchCell = 7,
+        // hover-cell: the pane is not on screen, because another tab is
+        // selected or another pane is zoomed; nothing was hovered.
+        NotVisible = 8
+    };
+
+    // What a hover has on screen (hover-cell).
+    struct ControlPipeHoverResult
+    {
+        ControlPipeStatus Status;
+        // "none", "line", "card", "tooltip" or "pane".
+        String Kind;
+        // The link under the hovered cell, whether or not it shows anything.
+        String Link;
+        // In DIPs from the corner of the window's XAML content. Empty for "none".
+        Windows.Foundation.Rect Bounds;
     };
 
     struct ControlPipeActionResult

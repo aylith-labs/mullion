@@ -1541,6 +1541,33 @@ namespace winrt::TerminalApp::implementation
         return _root->ControlPipeRunAction(tabIndex, paneId, std::move(action), std::move(requireContains), std::move(caller), std::move(reason));
     }
 
+    winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason)
+    {
+        if (!_root)
+        {
+            return winrt::TerminalApp::ControlPipeStatus::NoSuchPane;
+        }
+        return _root->ControlPipeHoverCell(tabIndex, paneId, row, column, std::move(requireContains), std::move(caller), std::move(reason));
+    }
+
+    winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, winrt::hstring requireContains)
+    {
+        if (!_root)
+        {
+            return winrt::TerminalApp::ControlPipeStatus::NoSuchPane;
+        }
+        return _root->ControlPipeEndHover(tabIndex, paneId, std::move(requireContains));
+    }
+
+    winrt::TerminalApp::ControlPipeHoverResult TerminalWindow::ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId)
+    {
+        if (!_root)
+        {
+            return { winrt::TerminalApp::ControlPipeStatus::NoSuchPane, {}, {}, {} };
+        }
+        return _root->ControlPipeReadHover(tabIndex, paneId);
+    }
+
     void TerminalWindow::ControlPipeCallRecorded(const winrt::TerminalApp::ControlPipeCall& call)
     {
         if (_root)

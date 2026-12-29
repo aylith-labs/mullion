@@ -9,7 +9,8 @@ allows, and that Windows Terminal had no way to do at all:
 - **write** text into a specific pane's connection,
 - **focus** a specific pane: select its tab, focus it, and bring its window forward,
 - **run an action** in a specific pane, any action `settings.json` can bind to a key, without
-  pressing that key.
+  pressing that key,
+- **hover a cell** of a specific pane, to see what a link there shows, without moving the mouse.
 
 This is a fork-only feature. Upstream has refused `wt send-input` twice (microsoft/terminal#9368,
 PR #20106) over the injection risk, and the automation surface they *are* building
@@ -85,6 +86,8 @@ Every response carries `"ok"`. On failure:
 | `missing-reason` | The request had no `reason` or no `caller` (see below). **Nothing was done**; the response also carries a `message` saying what to add. |
 | `bad-action` | `run-action` only: the `action` is a name or an object, but the settings model does not read it as an action (an unknown name, `"unbound"`, arguments its parser refuses). **Nothing was done**, not even the focus move. |
 | `action-not-allowed` | `run-action` only: an action the pipe refuses to run - see [the list](#refused-actions). **Nothing was done**, not even the focus move. |
+| `no-such-cell` | `hover-cell` only: the row or the column is outside what the pane shows. **Nothing was hovered.** |
+| `not-visible` | `hover-cell` only: the pane is not on screen, because its window is minimised or hidden, another tab is selected, or another pane is zoomed. **Nothing was hovered.** |
 | `action-failed` | `run-action` only: the action threw while it ran. Unlike the codes above, **it may have done part of its work**; the pane was already focused. |
 | `denied` | A person said no, this time, or the text is too long to be asked about. **Nothing was done.** |
 | `blocked` | This program, or this kind of request, is blocked. **Nothing was done**, and asking again gives the same answer. |
@@ -310,6 +313,49 @@ ExecuteCommandline actions to be called straight from the commandline", tracked 
 asks for the same reach from `wt.exe`. Nothing upstream runs an arbitrary action against a running
 window.
 
+### hover-cell
+
+```json
+{"op":"hover-cell","pane":"1.0.3","row":4,"column":12}
+{"ok":true,"id":"1.0.3","kind":"line","link":"https://example.com/a","bounds":{"left":412,"top":188,"width":420,"height":36}}
+{"op":"hover-cell","pane":"1.0.3","leave":true}
+{"ok":true,"id":"1.0.3","kind":"none","link":""}
+```
+
+Does what the pointer resting on that cell does, and says what came of it. It is there so that link
+cards can be tried and captured while someone is using the mouse. The window can be behind others
+and does not need focus. Nothing is focused, selected or raised, and **no link is followed**.
+
+| Field | |
+|---|---|
+| `row`, `column` | The cell, counted from 0 at the top left of what the pane shows, wherever it is scrolled to. This is the grid on screen, not a line in the scrollback. |
+| `dwellMs` | How long to wait before looking at what is shown: 0 to 10000, 1000 when it is left out. The delay before a card opens (`hyperlink.tooltipShowDelay`) runs in this time, so a shorter wait answers `none`. |
+| `leave` | `true` ends the hover, as the pointer leaving the pane does. It takes no `row` or `column`. It also works in a pane that is not on screen. |
+| `requireContains` | Optional, the same guard as `send-input`'s: `needle-gone` if the pane no longer shows this text. |
+
+The answer describes the moment after the wait:
+
+- `kind` is `line` or `card` for a link's card, folded and unfolded; `tooltip` for the tip on a
+  restored line; `pane` when links open in a preview pane instead of a card; `none` for nothing.
+- `link` is the link under the cell as the pane has it, also when nothing is shown for it. It is empty
+  when there is no link.
+- `bounds` is where it is, in physical pixels of the whole desktop. It is left out for `none`. A
+  capture of the screen at that place shows whatever window is in front; capture the window instead.
+
+The hover stays until `leave`, another `hover-cell` in that pane, or the real mouse moving in the
+pane. Hovering the same cell again changes nothing, as with a mouse that has not moved, so send
+`leave` first to see a card open again. The preview is fetched as for any hover, and with a pane as the
+preferred place for previews, hovering opens that pane.
+
+It joins the pointer's path where a position has become a cell (`TermControl::HoverCell`), so the link,
+its rule, the delay and the card come from the same code. Two things need the real mouse:
+
+- **What moving the mouse does besides hovering.** A program that asked for the mouse is not told of a
+  move, no selection is dragged, and focus does not follow.
+- **The pointer on the card itself.** It is what keeps a card open after the link is left, lights its
+  buttons and shows their tips. There is no way to do this without a pointer. If the real mouse is on a
+  card in that pane, that card stays and the hover is ignored, as it is for the mouse.
+
 ### skill and install-skill
 
 Mullion carries an agent skill for this pipe: `skills/mullion` in the repo, `Skills\mullion`
@@ -349,10 +395,15 @@ updating Mullion.
 
 - **No key synthesis.** Nothing goes through `SendInput`, `keybd_event`, `SendKeys` or the message
   queue. Text goes to the connection.
-- **No focus involvement, except in `focus-pane` and `run-action`.** `list-panes`, `capture-pane`
-  and `send-input` never call `SetForegroundWindow`, activate a window, switch a tab or call
+- **No focus involvement, except in `focus-pane` and `run-action`.** `list-panes`, `capture-pane`,
+  `send-input` and `hover-cell` never call `SetForegroundWindow`, activate a window, switch a tab or call
   `Focus()`. They work with the target window minimised, on another virtual desktop, and with the
   pane in a background tab, and the user's focus is exactly where it was before the call.
+  `hover-cell` is the exception to that reach: it shows something, so the pane has to be on screen,
+  and it answers `not-visible` rather than bringing it there.
+- **Only `list-panes` and `capture-pane` are read-only.** `hover-cell` is not: it changes what is on
+  screen in front of the user, can send a request to the service behind a link, and can open the
+  preview pane.
   `focus-pane` is the one op whose whole job is to move focus, and it moves it only when asked.
   `run-action` moves it only inside the target window — tab and pane — and never summons or
   activates that window; what the action itself does with focus is the action's business.
@@ -381,7 +432,7 @@ applies decides:
 
 | Request | Kind | Unless changed |
 |---|---|---|
-| `list-panes`, `capture-pane` | See and read tabs | allow |
+| `list-panes`, `capture-pane`, `hover-cell` | See and read tabs | allow |
 | `send-input`, `run-action` with `sendInput` | Type in a tab | ask |
 | `run-action` with any other action, `install-skill` | Run an action | ask |
 | `focus-pane` | Bring a tab to the front | ask |
@@ -476,9 +527,11 @@ The pipe can type into the user's shells, so:
 
 - Unless Mullion [asks first](#asking-first), the DACL is the whole story: current user SID only, no
   `PIPE_ACCESS_*` defaults, not Everyone, not Authenticated Users, no remote clients.
-- The op set is exactly the eight above. Apart from `run-action` and `install-skill`, which writes
-  the skill's own files, they have no file access, no settings mutation, no way to spawn a pane or a
-  process and no way to close one.
+- The op set is exactly the ones above. `list-panes`, `capture-pane`, `send-input` and `focus-pane`
+  have no file access, no settings mutation, no way to spawn a pane or a process and no way to close
+  one. `install-skill` writes the skill's own files and nothing else.
+- `hover-cell` can only show what the mouse would. It follows no link and presses nothing in a card. A
+  hover does fetch the link's preview, under the same rules and the same consent as any other.
 - `run-action` is the exception, and knowingly so: it can do nearly anything a key binding can,
   which includes opening tabs and panes (and so starting processes) and closing them. It is a
   deny-list, not an allow-list, because the point is that the vocabulary is the settings file's;
@@ -515,7 +568,7 @@ writing garbage into the pipe is exactly the one worth knowing about. Two places
 | `commandLine` | What was asked, on one line: `send-input 1.0.3 "echo hi\r"`. Control characters are spelled out, so whether the Enter was sent is visible. A `run-action` shows its action as the JSON it was sent as, then its guard: `run-action 1.0.3 {"action":"scrollUp","rowsToScroll":10} requireContains "$ "`, or `run-action 1.0.3 "clearBuffer" requireContains "$ "`. |
 | `ancestry` | The parent and every ancestor Windows still knows, nearest first: `wslhost.exe 20440 < wsl.exe 1234`. The walk stops at a pid whose process is younger than its child (a reused pid) rather than name a stranger. |
 | `reason`, `caller` | What the client said: why it asked, and who it is. Empty on a request refused for lacking them. |
-| `outcome` | How it ended: `ok`, or the error code it was answered, plus what came back (`3 panes`, `812 chars`, the pane focus-pane landed on, and for run-action the pane it ran in and `handled` or `not handled`: `ok, 1.0.3 handled`). Records written before version 2 kept this in `reason`; the Activity page reads them that way. |
+| `outcome` | How it ended: `ok`, or the error code it was answered, plus what came back (`3 panes`, `812 chars`, the pane focus-pane landed on, and for run-action the pane it ran in and `handled` or `not handled`: `ok, 1.0.3 handled`; for hover-cell the kind: `ok, line`). Records written before version 2 kept this in `reason`; the Activity page reads them that way. |
 | `op`, `target`, `result` | The same, unpacked, for a script that would rather not parse `commandLine`. |
 | `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `timeout`, `away`, `hungUp`, `limit` or `noReason`. |
 | `answerAfterMs`, `answerSince` | How long the program waited, and since when or until when a saved answer holds, in milliseconds since 1970. Left out where there is none. |
@@ -553,6 +606,7 @@ so the client already has its answer before any of this happens.
 | The pipe itself: threads, DACL, framing, I/O | `src/cascadia/WindowsTerminal/ControlPipeServer.cpp` |
 | Marshalling onto the UI thread (`WM_CONTROL_PIPE_REQUEST`), window enumeration | `src/cascadia/WindowsTerminal/WindowEmperor.cpp` |
 | Pane enumeration, capture, input, focus and actions, per window | `src/cascadia/TerminalApp/TerminalPage.ControlPipe.cpp` |
+| The hover itself (`hover-cell`) | `src/cascadia/TerminalControl/TermControl.HoverCell.cpp` |
 | Reading an action (`run-action`) | `ActionAndArgs::Deserialize`, the settings model's own parser |
 | Viewport read and match | `ControlCore::ReadViewportText`, `ControlCore::ViewportContains` |
 | Tests for the wire format | `src/cascadia/UnitTests_Control/ControlPipeProtocolTests.cpp` |
