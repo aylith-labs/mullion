@@ -466,19 +466,45 @@ each project. On this 32-core machine a full rebuild died at both `/m` and
 
 ## Verifying without taking the keyboard
 
-A startup check has to launch a GUI app, which normally steals focus. To test
-while the machine is in use, launch onto a **separate desktop**: `CreateDesktop`,
-then `CreateProcess` with `STARTUPINFO.lpDesktop` set to it. Windows created
-there cannot take focus, and `EnumDesktopWindows` still tells you whether one
-appeared (`Process.MainWindowHandle` will not — it only enumerates the calling
-thread's desktop). Read the exit code from the process handle you own via
-`GetExitCodeProcess`; `Process.ExitCode` on a process .NET did not start throws
-and is easily mistaken for a crash code.
+A test that opens a window takes the focus of whoever is at the PC, also when it uses
+no mouse and no keyboard: a window comes to front when it starts, and again when UI
+Automation presses or focuses something in it. So such a test runs on a **desktop of
+its own**:
 
-Note the limitation that made this insufficient on its own here: a
-separate-desktop launch is still an *unpackaged* launch, so it hits the
-identity trap above. It is a good way to smoke-test a binary, not a substitute
-for starting the registered slot.
+```powershell
+pwsh tools/New-PortableTestCopy.ps1 -From C:\TerminalSlots\test-staged-ci -To C:\MullionTest
+pwsh -File tools/Invoke-OnOwnDesktop.ps1 C:\tests\cards.ps1 -AppFolder C:\MullionTest -UserHome C:\MullionTest\home
+```
+
+The script and everything it starts are on that desktop, in one job that ends with it.
+A watcher looks at the real desktop all the while, and ends everything if a window of
+ours is there. The last line on stderr says what it saw.
+
+Use the portable copy. A packaged Mullion (`mult`) is started by Windows, which puts it
+on the real desktop whoever asks. Its payload exe started directly has no package
+identity and stops with `REGDB_E_CLASSNOTREG`. Two tests at the same time need two
+copies, because one copy is one instance on every desktop.
+
+What works there: drawing and `PrintWindow`, at the DPI of the real screen; UI
+Automation (Invoke, SetFocus, menus, flyouts, lists, Settings); the control pipe;
+several windows, `-w`, `--pos`, `--size`, `nt -p`.
+
+What does not, or not in the same way:
+
+- **No real input.** `SendInput`, and with it AgentDriver, works on the desktop that is
+  on screen. What needs the mouse has to run there, through AgentDriver, announced.
+- **No window is in front.** `GetForegroundWindow` gives 0 and `SetForegroundWindow`
+  changes nothing, so a title bar can be drawn as not active. What depends on being in
+  front can't be tested.
+- **A console program must not ask for a window of its own** (`Start-Process cmd`).
+  Windows would hand it to the default terminal, on the real desktop. The script stops
+  with 96 before that happens; use `-NoNewWindow`. A window program that calls
+  `AllocConsole` is not caught.
+- **The clipboard is shared** with the real desktop. A test that copies overwrites it.
+- **What Windows starts for us goes to the real desktop**: a link in a browser, a folder
+  in Explorer, a packaged app, a notification. Don't press those in a test.
+- `Process.MainWindowHandle` only sees the desktop of whoever asks. Use
+  `EnumWindows` in the script itself.
 
 ## Local build traps, retained for reference
 
