@@ -465,7 +465,7 @@ Windows are told about what was only added to the list once a second at most.
 |---|---|---|
 | `list-panes`, `capture-pane`, `hover-cell` | See and read tabs | allow |
 | `send-input`, `run-action` with `sendInput` | Type in a tab | ask |
-| `run-action` with any other action, `install-skill` | Run an action | ask |
+| `run-action` with any other action, `install-skill` | Run actions, close tabs | ask |
 | `focus-pane` | Bring a tab to the front | ask |
 | `ping`, `skill` | none | never asked about |
 
@@ -542,7 +542,7 @@ the command itself; refusing works. What was shown stays so for these requests, 
 with something to hide is hidden again.
 
 An action that closes or restarts tabs or panes is only allowed once at a time. "Everything for an
-hour", "Allow everything for a while" and "Allow" for running actions cover those too, and say so where
+hour", "Allow everything for a while" and "Allow" for running actions cover those too, and their labels say so where
 they are chosen. An action that can also put the window in front of others says that as well, and so
 does one that is asked about a second time because what it would end has changed.
 
