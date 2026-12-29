@@ -288,8 +288,8 @@ one whose session was not there before the action ran; an action that opened non
 
 #### Refused actions
 
-These are answered `action-not-allowed` with nothing done. The list lives in one place,
-`IsRefusedOverPipe` in `TerminalPage.ControlPipe.cpp`, with the reason for each entry beside it.
+These are answered `action-not-allowed` with nothing done. The list lives in `IsRefusedOverPipe` in
+`TerminalPage.ControlPipe.cpp`, with the reason for each entry beside it.
 
 When Mullion [asks first](#asking-first), the actions inside `multipleActions` and `wt` are held to
 the same list, and so is every argument: `OutsideControlActionTable.h` names each action with the
@@ -303,9 +303,9 @@ those two.
 |---|---|
 | `openSystemMenu` | `TrackPopupMenu` runs a nested modal message loop inside the pipe's `SendMessage`, so the pipe would re-enter itself under the menu. |
 | `paste` | Types what is on the clipboard at that moment. Any program can put something there, so nobody could say what they allow. `send-input` says what it types. |
-| `newTab`, `splitPane` with `resumeCommand`, `sessionId`, `appendCommandLine` or `__content` | They type a command into the new shell, or bring back something only Mullion knows of. |
+| `newTab`, `splitPane` with `resumeCommand`, `sessionId` or `__content`, and with `appendCommandLine` when it asks | They type a command into the new shell, or bring back something only Mullion knows of. |
 | `newWindow`, `openWorkspace`, `popOutPane` | Open a new window. |
-| `globalSummon`, `quakeMode` | Bring a window to the front or hide it. |
+| `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
 | `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
 | `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` is allowed unless `settingsUIHost` is `"window"`. |
@@ -550,6 +550,9 @@ run as you: Windows doesn't separate those, and one of them can
 - read a key another program keeps in a file or its environment, and use it;
 - load itself into an allowed program, or start one that does what it is told: an allowed editor
   or launcher acts for whoever controls it;
+- start from a file and change what is in the file afterwards, which takes calls that no ordinary
+  program makes. Windows still says it runs that file. For a program in a folder that only an
+  administrator can write to, nobody can do that;
 - put another file by the same publisher at an allowed path, an older version for instance;
 - change its own file after it was blocked, or run in a way that makes it unknown. It is asked about
   again then, not refused. While asking is off for a kind, or everything is allowed for an hour, that

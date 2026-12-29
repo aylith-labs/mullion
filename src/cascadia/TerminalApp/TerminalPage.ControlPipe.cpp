@@ -70,7 +70,7 @@ namespace
         return terminalArgs && (!terminalArgs.ResumeCommand().empty() || terminalArgs.SessionId() != winrt::guid{} || terminalArgs.ContentId() != 0);
     }
 
-    // As OutsideControlActions.h knows it: refused there, or not there at all.
+    // As OutsideControlActionTable.h knows it: refused there, or not there at all.
     bool IsRefusedByName(const MTSM::ShortcutAction action) noexcept
     {
         switch (action)
@@ -88,8 +88,8 @@ namespace
 
     // The actions run-action refuses, answered `action-not-allowed` before
     // anything is done. Everything else a key binding can do, the pipe can
-    // do. This is the only place the list lives; doc/control-pipe.md mirrors
-    // it.
+    // do. doc/control-pipe.md mirrors the list. When the pipe asks,
+    // OutsideControlActionTable.h refuses some more, by name.
     //
     // This looks at one action. The ones inside multipleActions and wt are
     // TerminalPage::_controlPipeRefuses' part.

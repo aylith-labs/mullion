@@ -385,7 +385,9 @@ namespace OutsideGate
         //
         // ProcessImageFileMapping isn't documented. Windows compares the
         // section the process was started from with the one of the file, so
-        // names play no part. Should it ever go away or mean something else,
+        // names play no part. It says nothing about the file's contents: a
+        // file written over while a process runs it still counts as the same,
+        // which Windows makes hard but not impossible. Should it ever go away or mean something else,
         // the answer is no, and every program is unknown: never the other way.
         inline bool RunsFile(HANDLE process, HANDLE file) noexcept
         {
