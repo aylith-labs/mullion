@@ -1093,6 +1093,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto found = _parts.find(focused);
             const auto control = found == _parts.end() ? nullptr : found->second.get();
+            if (control && _inPane)
+            {
+                // Nothing measured the new one yet, and it takes no keyboard before that.
+                UpdateLayout();
+            }
             if (!control || !control.Focus(state))
             {
                 _focusLine(state);

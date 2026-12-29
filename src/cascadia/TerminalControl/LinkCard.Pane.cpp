@@ -401,6 +401,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _hidePage();
         _warning = {};
         _notice = {};
+        Announcer().Text({});
         _undo.reset();
         _form.reset();
         _editor.reset();
