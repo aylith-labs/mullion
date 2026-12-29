@@ -439,11 +439,44 @@ namespace OutsideParts
         WUXC::ToolTipService::SetToolTip(element, text.empty() ? nullptr : winrt::box_value(text));
     }
 
-    // The whole text in a tip, but only while some of it is cut off.
+    // Whether streamer mode put dots into the text of this, see UI::HiddenText.
+    inline bool HasHidden(const WUX::DependencyObject& element)
+    {
+        namespace Documents = WUX::Documents;
+        const auto isHidden = [](const auto& self, const Documents::InlineCollection& inlines) -> bool {
+            return std::any_of(inlines.begin(), inlines.end(), [&](const Documents::Inline& one) {
+                if (const auto run = one.try_as<Documents::Run>())
+                {
+                    return winrt::Microsoft::Terminal::UI::HiddenText::Real(run) != run.Text();
+                }
+                const auto span = one.try_as<Documents::Span>();
+                return span && self(self, span.Inlines());
+            });
+        };
+        if (const auto text = element.try_as<WUXC::TextBlock>())
+        {
+            return isHidden(isHidden, text.Inlines());
+        }
+        if (const auto panel = element.try_as<WUXC::Panel>())
+        {
+            const auto children = panel.Children();
+            return std::any_of(children.begin(), children.end(), [](const auto& child) { return HasHidden(child); });
+        }
+        if (const auto border = element.try_as<WUXC::Border>())
+        {
+            return border.Child() && HasHidden(border.Child());
+        }
+        const auto control = element.try_as<WUXC::ContentControl>();
+        const auto content = control ? control.Content().try_as<WUX::DependencyObject>() : nullptr;
+        return content && HasHidden(content);
+    }
+
+    // The whole text in a tip, but only while some of it is cut off. The tip hides
+    // what the text itself hides.
     inline void TipWhenCut(const WUXC::TextBlock& block, const winrt::hstring& full)
     {
         block.IsTextTrimmedChanged(Guarded([full](const WUXC::TextBlock& sender, auto&&) {
-            Tip(sender, sender.IsTextTrimmed() ? full : winrt::hstring{});
+            Tip(sender, !sender.IsTextTrimmed() ? winrt::hstring{} : HasHidden(sender) ? winrt::Microsoft::Terminal::UI::HiddenText::Of(full) : full);
         }));
     }
 

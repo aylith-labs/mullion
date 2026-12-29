@@ -7972,6 +7972,10 @@ namespace winrt::TerminalApp::implementation
         // Stash if we're activated. Use that when we reload
         // the settings, change active panes, etc.
         _activated = activated;
+        if (_outside)
+        {
+            _outside->Active(activated);
+        }
         _updateThemeColors();
 
         _adjustProcessPriorityThrottled->Run();

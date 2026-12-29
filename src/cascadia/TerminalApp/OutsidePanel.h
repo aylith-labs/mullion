@@ -107,6 +107,8 @@ namespace OutsidePanel
         // The tab the question on screen is about, or 0.
         uint64_t TabAsked() const noexcept { return _tabAsked; }
         void Close();
+        // Whether this is the window somebody works in.
+        void Active(bool active);
 
     private:
         struct Result
@@ -133,12 +135,15 @@ namespace OutsidePanel
         void _start();
 
         int64_t _now() const { return _control.Now(); }
-        bool _isResting() const { return _now() < _restsUntil; }
+        bool _isResting() const { return !_active || _now() < std::max(_restsUntil, _askedUntil); }
         // How many of the requests a yes covers: those that were on screen long
         // enough. All of them, while none was.
         uint32_t _readyOf(const MTSM::OutsideQuestion& question) const;
         bool _mayAllow(int64_t pressed, bool byPointer);
         void _rest();
+        void _restOnceSeen(int64_t& until);
+        void _dim();
+        WUX::FrameworkElement _hideSecrets(const WUX::FrameworkElement& content, const WUXC::Panel& notes, bool isShown, std::wstring key, std::function<void(Panel&)> toggle);
         void _onTimer();
         void _later(std::function<void()> action);
 
@@ -222,6 +227,14 @@ namespace OutsidePanel
         std::map<uint64_t, bool> _picks;
 
         int64_t _restsUntil{ 0 };
+        // The same, as the engine counts it.
+        int64_t _askedUntil{ 0 };
+        uint32_t _restTurn{ 0 };
+        bool _active{ true };
+        // What streamer mode hides and somebody asked to see: which question in
+        // which version, and whether it is that of the open row.
+        std::wstring _unhidden;
+        bool _rowUnhidden{ false };
         // The buttons stand somewhere else since the person last looked.
         int64_t _movedUntil{ 0 };
         // The person's own last answer: a double click is one answer.

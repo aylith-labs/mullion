@@ -105,6 +105,7 @@ namespace winrt::TerminalApp::implementation
         host.changed = onPage([](TerminalPage& page) { page._outsideDrawn(); });
 
         _outside = OutsidePanel::Panel::Make(control, std::move(host));
+        _outside->Active(_activated);
         std::erase_if(_outsidePages, [](const auto& weak) { return !weak.get(); });
         _outsidePages.push_back(weakThis);
 
@@ -419,7 +420,7 @@ namespace winrt::TerminalApp::implementation
         const auto runs = connection && connection.State() == winrt::Microsoft::Terminal::TerminalConnection::ConnectionState::Connected;
         if (runs)
         {
-            control.SendInput(text);
+            control.WriteInputStringWithoutBroadcast(text, winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
         }
         ticket.Completed(runs, runs ? L"ok" : L"disconnected");
     }

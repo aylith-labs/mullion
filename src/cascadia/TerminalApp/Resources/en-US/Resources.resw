@@ -2390,4 +2390,22 @@ For all available options, run 'wt new-tab --help'.</value>
   <data name="OutsideControl_TiedUnknown" xml:space="preserve">
     <value>Nothing. Windows can’t tell which program this is, so it asks each time.</value>
   </data>
+  <data name="OutsideControl_SecretsHidden" xml:space="preserve">
+    <value>Streamer mode hides part of this</value>
+  </data>
+  <data name="OutsideControl_SecretsShown" xml:space="preserve">
+    <value>Shown despite streamer mode</value>
+  </data>
+  <data name="OutsideControl_ShowSecrets" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="OutsideControl_HideSecrets" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="OutsideControl_ShowSecretsName" xml:space="preserve">
+    <value>Show what streamer mode hides</value>
+  </data>
+  <data name="OutsideControl_HideSecretsName" xml:space="preserve">
+    <value>Hide it again</value>
+  </data>
 </root>

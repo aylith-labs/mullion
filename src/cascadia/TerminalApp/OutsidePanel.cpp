@@ -15,11 +15,13 @@ using winrt::hstring;
 using winrt::Windows::System::VirtualKey;
 using Kind = MTSM::OutsideKind;
 using MTSM::OutsideAnswer;
+using winrt::Microsoft::Terminal::UI::HiddenText;
 
 namespace OutsidePanel
 {
     // As long as the engine's own.
     static constexpr int64_t RestTime = 700;
+    static constexpr int64_t NotSeen = std::numeric_limits<int64_t>::max();
     static constexpr int64_t Minute = 60'000;
     static constexpr double Gap = 8;
     static constexpr size_t RowsAtOnce = 40;
@@ -216,6 +218,7 @@ namespace OutsidePanel
     {
         static constexpr size_t MaxChars = 200;
         const auto oneLine = [](std::wstring text) {
+            text = HiddenText::Of(hstring{ text });
             std::replace(text.begin(), text.end(), L'\n', L' ');
             if (text.size() > MaxChars)
             {
@@ -250,7 +253,7 @@ namespace OutsidePanel
         }
         const auto name = NameOf(question);
         return {
-            _titleText(question),
+            HiddenText::Of(_titleText(question)),
             oneLine(std::move(what)),
             why.empty() ? Plain(RS_(L"OutsideParts_GivesNoReason"), { name }) : Plain(RS_(L"OutsideControl_NoticeWhy"), { name, oneLine(std::move(why)) }),
         };
@@ -446,14 +449,58 @@ namespace OutsidePanel
         }
     }
 
-    void Panel::_rest()
+    void Panel::Active(bool active)
     {
-        _restsUntil = _now() + RestTime;
+        if (std::exchange(_active, active) != active && _root.Visibility() == Visibility::Visible)
+        {
+            // Whoever comes to the window presses where it was a moment ago.
+            _rest();
+        }
+    }
+
+    void Panel::_dim()
+    {
         for (const auto& element : _resting)
         {
             element.Opacity(0.5);
         }
+    }
+
+    void Panel::_rest()
+    {
+        _dim();
+        _restOnceSeen(_restsUntil);
+    }
+
+    // Counts from when it stands on the screen, not from when it was made: a click
+    // that waits for a busy thread comes before this, and was meant for what was
+    // there before. In a window that is behind others it counts from when that comes
+    // forward.
+    void Panel::_restOnceSeen(int64_t& until)
+    {
+        until = NotSeen;
         _timer.Start();
+        const auto dispatcher = _root.Dispatcher();
+        if (!_active || !dispatcher)
+        {
+            return;
+        }
+        const auto turn = ++_restTurn;
+        dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, Guarded([weak = weak_from_this(), turn]() {
+                                const auto self = weak.lock();
+                                if (!self || self->_closed || !self->_active || self->_restTurn != turn)
+                                {
+                                    return;
+                                }
+                                for (const auto each : { &self->_restsUntil, &self->_movedUntil })
+                                {
+                                    if (*each == NotSeen)
+                                    {
+                                        *each = self->_now() + RestTime;
+                                    }
+                                }
+                                self->_timer.Start();
+                            }));
     }
 
     void Panel::_onTimer()
@@ -477,7 +524,7 @@ namespace OutsidePanel
             _draw(false);
             return;
         }
-        if (now >= _restsUntil)
+        if (!_isResting())
         {
             for (const auto& element : _resting)
             {
@@ -520,7 +567,7 @@ namespace OutsidePanel
     // Whether a yes counts that was pressed at that time.
     bool Panel::_mayAllow(int64_t pressed, bool byPointer)
     {
-        if (pressed < _restsUntil || _isResting() || (byPointer && pressed < _movedUntil))
+        if (pressed < std::max(_restsUntil, _askedUntil) || _isResting() || (byPointer && pressed < _movedUntil))
         {
             return false;
         }
@@ -610,7 +657,7 @@ namespace OutsidePanel
     WUXC::MenuFlyoutItem Panel::_item(const hstring& text, const hstring& right, bool rests, std::function<void(Panel&)> action)
     {
         WUXC::MenuFlyoutItem item;
-        item.Text(text);
+        item.Text(HiddenText::Of(text));
         if (!right.empty())
         {
             item.KeyboardAcceleratorTextOverride(right);
@@ -732,6 +779,7 @@ namespace OutsidePanel
         {
             text.append(L". ").append(RS_fmt(L"OutsideControl_AnnounceKeys", std::wstring_view{ keys }));
         }
+        text = HiddenText::Of(hstring{ text });
         if (const auto peer = Peers::FrameworkElementAutomationPeer::CreatePeerForElement(_frame))
         {
             peer.RaiseNotificationEvent(Peers::AutomationNotificationKind::Other, Peers::AutomationNotificationProcessing::All, hstring{ text }, L"OutsideControlQuestion");
@@ -909,8 +957,14 @@ namespace OutsidePanel
 
         // Everything above the rows, to leave it alone when nothing of it changed: the
         // list goes on for as long as programs ask.
-        const auto shape = _shape();
-        const auto parts = _parts();
+        const auto shape = _shape() + L" " + std::to_wstring(static_cast<int>(what));
+        const auto isHiding = HiddenText::On();
+        if (!isHiding)
+        {
+            _unhidden.clear();
+            _rowUnhidden = false;
+        }
+        const auto parts = _parts() + (isHiding ? L"*" : L"") + _unhidden;
         _ready = question ? _readyOf(*question) : 0;
         auto top = shape + parts + std::to_wstring(_ready) + L" " + std::to_wstring(static_cast<int>(what)) + L" " + std::to_wstring(_details);
         for (const auto& entry : _refused)
@@ -944,19 +998,16 @@ namespace OutsidePanel
             if (shape != _lastShape)
             {
                 _lastShape = shape;
-                _restsUntil = _now() + RestTime;
+                _restOnceSeen(_restsUntil);
             }
             else if (parts != _lastParts)
             {
                 // More rows move the buttons. A press that was meant for what stood
                 // there before allows nothing.
-                _movedUntil = _now() + RestTime;
+                _restOnceSeen(_movedUntil);
             }
             _lastParts = parts;
-            if (question)
-            {
-                _restsUntil = std::max(_restsUntil, question->RestsUntil());
-            }
+            _askedUntil = question ? question->RestsUntil() : 0;
             _clocks.clear();
             _resting.clear();
             _answers.clear();
@@ -1084,11 +1135,11 @@ namespace OutsidePanel
             clip.CornerRadius(CornerRadiusHelper::FromUniformRadius(7));
             clip.Children().Append(content);
             _frame.Content(clip);
-            Name(_frame, what == What::List     ? RS_(L"OutsideControl_Title") :
+            Name(_frame, HiddenText::Of(what == What::List     ? RS_(L"OutsideControl_Title") :
                          what == What::First    ? RS_(L"OutsideControl_FirstTitle") :
                          what == What::Away     ? RS_(L"OutsideControl_AwayName") :
                          what == What::Question ? Plain(RS_(L"OutsideControl_QuestionName"), { _titleText(*question) }) :
-                                                  _resultText());
+                                                  _resultText()));
             _root.Visibility(Visibility::Visible);
             _layOut();
             if (rows && what == What::List)
@@ -1662,6 +1713,36 @@ namespace OutsidePanel
         return line;
     }
 
+    // With streamer mode on, dots for what looks like a secret, as in a pane. Who
+    // has to decide about it can have it shown. The line about it stays where it
+    // is then, or the buttons would move under the pointer.
+    WUX::FrameworkElement Panel::_hideSecrets(const FrameworkElement& content, const WUXC::Panel& notes, bool isShown, std::wstring key, std::function<void(Panel&)> toggle)
+    {
+        if (!HiddenText::On())
+        {
+            return content;
+        }
+        if (!isShown)
+        {
+            HiddenText::Apply(content);
+            if (!HasHidden(content))
+            {
+                return content;
+            }
+        }
+        const auto line = Columns({ 16, 0, 0 }, 7);
+        At(line, 0, _kit->Icon(Mark::Eye, Tone::Quiet, 16));
+        At(line, 1, _kit->Text(isShown ? RS_(L"OutsideControl_SecretsShown") : RS_(L"OutsideControl_SecretsHidden"), Tone::Quiet, 13));
+        const auto button = _button(L"OutsideSubtle", isShown ? RS_(L"OutsideControl_HideSecrets") : RS_(L"OutsideControl_ShowSecrets"), {}, std::move(key), false, std::move(toggle));
+        button.Content().as<WUXC::TextBlock>().Foreground(_kit->Brush(Tone::Accent));
+        Name(button, isShown ? RS_(L"OutsideControl_HideSecretsName") : RS_(L"OutsideControl_ShowSecretsName"));
+        button.Height(24);
+        button.Padding(Sides(4, 0, 4, 0));
+        At(line, 2, button);
+        notes.Children().Append(line);
+        return content;
+    }
+
     WUX::FrameworkElement Panel::_question(const MTSM::OutsideQuestion& question)
     {
         const auto client = question.Client();
@@ -1714,9 +1795,17 @@ namespace OutsidePanel
         {
             card.Children().Append(_detailsOf(question));
         }
+        // Shown for this question as it is now: what joins it is hidden again.
+        const auto key = std::to_wstring(question.Id()) + L"." + std::to_wstring(question.Revision());
+        _hideSecrets(card, body, _unhidden == key, L"unhide", [key](Panel& self) {
+            self._unhidden = self._unhidden == key ? std::wstring{} : key;
+            self._draw(false);
+        });
         if (_questions.size() > 1)
         {
-            card.Children().Append(_othersOf(question));
+            const auto others = _othersOf(question);
+            HiddenText::Apply(others);
+            card.Children().Append(others);
         }
         return card;
     }
@@ -1753,6 +1842,7 @@ namespace OutsidePanel
                self._result.reset();
                self._draw(false);
            }));
+        HiddenText::Apply(line);
         return line;
     }
 
@@ -1854,7 +1944,11 @@ namespace OutsidePanel
             rows.Children().Append(more);
         }
         card.Children().Append(rows);
-        return card;
+        const auto key = L"away" + std::to_wstring(count);
+        return _hideSecrets(card, rows, _unhidden == key, L"unhide", [key](Panel& self) {
+            self._unhidden = self._unhidden == key ? std::wstring{} : key;
+            self._draw(false);
+        });
     }
 
     WUX::FrameworkElement Panel::_firstStart()
@@ -1950,6 +2044,15 @@ namespace OutsidePanel
             }
         }
         card.Children().Append(_scrolled(rows, 400));
+        {
+            const auto notes = Column();
+            notes.Padding(Sides(46, 6, 14, 0));
+            card.Children().Append(notes);
+            _hideSecrets(rows, notes, _unhidden == L"first", L"unhide", [](Panel& self) {
+                self._unhidden = self._unhidden.empty() ? L"first" : L"";
+                self._draw(false);
+            });
+        }
 
         const auto answers = Row(8);
         answers.Padding(Sides(44, 12, 14, 14));
@@ -2202,8 +2305,13 @@ namespace OutsidePanel
         _guard(button, L"row:" + row.key, false, [key = row.key](Panel& self) {
             self._openRow = self._openRow == key ? std::wstring{} : key;
             self._rowReasonOpen = false;
+            self._rowUnhidden = false;
             self._drawRows();
         });
+        if (!isOpen || !_rowUnhidden)
+        {
+            HiddenText::Apply(button);
+        }
         if (!isOpen)
         {
             return button;
@@ -2288,6 +2396,10 @@ namespace OutsidePanel
         add(RS_(L"OutsideControl_ShowInActivity"), L"activity", [name = SearchFor(client.Host(), client.Path(), entry.Name())](Panel& self) {
             self.CloseList();
             self._host.openActivity(name);
+        });
+        _hideSecrets(column, column, _rowUnhidden, L"row:unhide", [](Panel& self) {
+            self._rowUnhidden = !self._rowUnhidden;
+            self._drawRows();
         });
         column.Children().Append(buttons);
         return column;
