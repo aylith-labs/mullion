@@ -37,6 +37,19 @@ full card.
 - **Edit fields** chooses rows of fields under the title, for every link of that kind.
 - `Ctrl+Shift+L` moves the keyboard to the open card. `Space` opens and folds it, `Esc` leaves it.
 
+## The preview pane
+
+**Show in pane** puts the full card into a pane beside your output. It has the same tabs, fields
+and buttons, and only its text scrolls. The next link you send there takes its place. Two buttons
+at the end of its title belong to the pane:
+
+- **Follow the links you point at** shows each link the pointer rests on. No cards open in that
+  tab until you turn it off or close the pane.
+- **Keep this link** lets other links show only while you point at them.
+
+`F5` in the pane asks again, or reads the file again. **Refresh** and **Close pane** are also
+under **⋯**.
+
 ## Opening a link from the keyboard
 
 `Ctrl+Shift+O` puts a letter on every link on screen. Type the letter to open that link, or
@@ -62,8 +75,8 @@ have no keys until you give them some on the **Shortcuts** page. Choose the lett
 
 The built-in buttons are **Open**, **Copy link**, **Copy path**, **Show in Explorer** and
 **Show in pane**. Which of them apply depends on the link: *Copy path* and *Show in
-Explorer* appear for links that resolve to a file. An integration can add **Show *name* page**
-(**Show Stith page**), which shows its service's own page for the link inside the card.
+Explorer* appear for links that resolve to a file. An integration can add a **Page** tab
+to the full card, which shows its service's own page for the link.
 
 ## Rules
 
