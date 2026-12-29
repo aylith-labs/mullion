@@ -449,7 +449,8 @@ The first four need no window, so a program that is blocked or sends too much do
 | `focus-pane` | Bring a tab to the front | ask |
 | `ping`, `skill` | none | never asked about |
 
-A `multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
+`run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`. A
+`multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
 action with exactly those arguments, because `newTab` with a command line is not `newTab`.
 
 The question names an action with every argument it was sent, each with its whole value. What the
@@ -550,8 +551,9 @@ run as you: Windows doesn't separate those, and one of them can
 - write lines into the activity log, and so be offered as a program you have used before when asking
   is turned on. The list says what each would be allowed;
 - read a key another program keeps in a file or its environment, and use it;
-- load itself into an allowed program, or start one that does what it is told: an allowed editor
-  or launcher acts for whoever controls it;
+- load itself into an allowed program, change a library that lies beside it (the exe of a .NET
+  program is only a starter for one), or start one that does what it is told: an allowed editor or
+  launcher acts for whoever controls it;
 - start from a file and change what is in the file afterwards, which takes calls that no ordinary
   program makes. Windows still says it runs that file. For a program in a folder that only an
   administrator can write to, nobody can do that;
