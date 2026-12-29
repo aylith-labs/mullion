@@ -582,6 +582,38 @@ window.FEATURE_DETAILS = {
     ],
   },
 
+  "cell-size": {
+    problem:
+      "To draw a picture, a program works out how many rows and columns it needs, and for that it asks the terminal how large a cell is. Upstream always answers 10 by 20 pixels, whatever the font, its size, the line height and the display scaling. With any other shape of cell the picture gets a box that does not match it, and is shown with empty bands beside or above it.",
+    how:
+      "Mullion answers with the size of a cell on your screen. The question is answered by ConPTY, the part of Windows between the program and the terminal, which knows nothing about fonts. A new signal tells it the size when a session starts, and again when the font, the line height or the display scaling changes. It covers the three ways programs ask: <code>CSI 16 t</code>, <code>CSI 14 t</code> and iTerm2's <code>ReportCellSize</code>. Sixel, kitty and iTerm2 pictures are laid out with the same size.",
+    steps: [
+      "In a pane, run <code>printf '\\e[16t'; read -rs -t 1 -d t a; echo \"${a#*[}\"</code> in bash. It prints 6, then the height and the width of a cell in pixels.",
+      "Set the line height of the profile to 2 (Settings, the profile, Appearance) and run it again: the height has changed.",
+      "Show a picture with a program that draws them. It fills its box.",
+    ],
+    media: [
+      {
+        kind: "evidence",
+        caption: "What a program is told when it asks for the size of a cell, width by height in pixels. Upstream's answer never changes; Mullion's is the size on the screen.",
+        source: "CSI 16 t, asked in a pane at 150% display scaling",
+        columns: ["Font and line height", "Answer"],
+        before: { label: "Windows Terminal (upstream's main branch, 23 December 2026)", rows: [["10 pt", "10 × 20"], ["10 pt, line height 2", "10 × 20"], ["16 pt", "10 × 20"]], mark: [1, 2] },
+        after: { label: "Mullion (Test slot)", rows: [["10 pt", "12 × 26"], ["10 pt, line height 2", "12 × 40"], ["16 pt", "19 × 38"]], mark: [1, 2] },
+        note: "Mullion's answers were read in a pane. Upstream's is a fixed value in its code: <code>SixelParser::CellSizeForLevel</code>.",
+      },
+    ],
+    notes: [
+      "A program that asked before you changed the font keeps drawing with the old size until it asks again.",
+      "A picture already on the screen is not laid out again.",
+      "Every session has <code>COLORTERM=truecolor</code>, also in WSL, unless it is set already. Programs that look for it use all colors instead of 256.",
+      "<code>MULLION_SESSION</code> holds the same id as <code>WT_SESSION</code>, which stays set.",
+      "On Linux, a program that asks the kernel instead (<code>TIOCGWINSZ</code>) still gets no pixel size: WSL does not pass it on.",
+    ],
+    upstream:
+      "Reported in #8581 (2020), still open. COLORTERM is #11057 (2021), also open; a pull request for it, #20420, was closed without being merged.",
+  },
+
   "kitty-graphics": {
     problem:
       "Upstream's Terminal can draw Sixel images and nothing else. Many newer programs send pictures with the kitty graphics protocol instead: full color, transparency, and images that move with the text around them. In the Terminal those pictures were dropped, or showed as a block of stray characters where the image should be. Claude Code draws its image thumbnails this way.",
