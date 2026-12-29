@@ -489,14 +489,19 @@ request of another process that gives the same name is marked: any yes allows th
 
 It never takes the keyboard. Typing goes on in the shell and a key that is held down presses nothing.
 A button that allows something works only after what it stands for has been on screen for 0.7
-seconds; refusing and blocking work at once. A request that joins a question rests alone: it is
+seconds in the window somebody works in: coming back to Mullion starts that time again. Refusing and
+blocking work at once. A request that joins a question rests alone: it is
 drawn faint, and until then a yes covers only the others, with the number on the button. `Ctrl+Shift+Y`
 (`openOutsideControl`) puts the keyboard on the question, not on a button; Tab and the arrows go on
 from there, Esc goes back. A screen reader hears a question arrive.
 
-With Mullion behind another window a notification says who asks and why. It has no buttons: pressing
-it brings Mullion forward and answers nothing. In Settings it can be a flashing taskbar button, or
-nothing.
+With Mullion behind another window its taskbar button flashes until it comes forward. In Settings it
+can be a notification instead that says who asks and why, or nothing. The notification has no buttons:
+pressing it brings Mullion forward and answers nothing. A window without a taskbar button always
+sends one, unless it is to do nothing.
+
+Streamer mode puts dots over what looks like a secret here too, in the text, the reason and the list.
+A line says so, and shows it with a press.
 
 The badge appears with the first request and opens a list of the latest ones. The first time
 Mullion asks, it offers the programs the activity log knows, so that the ones in daily use can be
