@@ -21,7 +21,7 @@ window.FEATURES = [
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     after: "b86e596",
     dateAdded: "2026-12-29",
-    commits: ["cd0510593"], files: 31, ins: 2797, del: 5,
+    commits: ["cd0510593","1d1b8141b"], files: 31, ins: 2798, del: 6,
     desc: "A program sends the shape of an icon and prints it like a character. It is sharp in every size, takes the color of the text or brings its own, and needs no special font. This is the glyph protocol, version 1.22.",
   },
   {
@@ -29,7 +29,7 @@ window.FEATURES = [
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     after: "b86e596",
     dateAdded: "2026-12-29",
-    commits: ["f1a525373","bf6a68fa4"], files: 56, ins: 4229, del: 1388,
+    commits: ["f1a525373","bf6a68fa4","88f063fac","cdf1788d7","b4481da4a"], files: 56, ins: 4345, del: 1408,
     desc: "Start tmux with tmux -CC, here or on a server, and work with its windows and panes as with any tab: scroll, select, search, split and drag borders. Close the window and the session goes on. Attach again and the tabs are back.",
   },
   {
