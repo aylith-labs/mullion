@@ -143,6 +143,11 @@ namespace Microsoft::Terminal::ActivityLog
         AppendField(line, "sessions", entry.sessions);
         AppendField(line, "connectionState", entry.connectionState);
         AppendField(line, "content", entry.content);
+        AppendField(line, "answer", entry.answer);
+        AppendField(line, "answeredBy", entry.answeredBy);
+        // 0 is left out: nobody was waited for, and there is no such date.
+        AppendField(line, "answerAfterMs", entry.answerAfterMs > 0 ? std::optional{ entry.answerAfterMs } : std::nullopt);
+        AppendField(line, "answerSince", entry.answerSince > 0 ? std::optional{ entry.answerSince } : std::nullopt);
 
         // Which Terminal wrote this. With two slots registered and several
         // windows open, "which process was this" is half the question.

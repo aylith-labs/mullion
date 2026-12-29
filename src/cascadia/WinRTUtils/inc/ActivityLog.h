@@ -166,6 +166,17 @@ namespace Microsoft::Terminal::ActivityLog
         // "settings", ...).
         std::wstring connectionState;
         std::wstring content;
+
+        // controlPipe, when Mullion asks before a program may act: how it was
+        // decided ("allowed", "refused", "blocked", "noAnswer"), by whom or
+        // what ("person", "saved", "setting", "allowAll", "nextTime",
+        // "textBefore", "timeout", "away", "hungUp", "limit", "noReason"),
+        // after how long, and since when or until when that answer holds, in
+        // milliseconds since 1970.
+        std::wstring answer;
+        std::wstring answeredBy;
+        int64_t answerAfterMs{ 0 };
+        int64_t answerSince{ 0 };
     };
 
     // FormatLine, the JSON line Record() writes for an entry, is in

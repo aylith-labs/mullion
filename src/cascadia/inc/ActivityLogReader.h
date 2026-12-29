@@ -52,6 +52,12 @@ namespace Microsoft::Terminal::ActivityLog
         std::wstring outcome;
         std::wstring caller;
         std::wstring ancestry;
+        // controlPipe only, once Mullion asks: how it was decided, by whom or
+        // what, after how long, and since or until when it holds.
+        std::wstring answer;
+        std::wstring answeredBy;
+        std::wstring answerAfterMs;
+        std::wstring answerSince;
 
         // The pane, tab and window lifecycle (paneOpen ... appExit): which
         // session, what caused it, which action, and how a process ended.
@@ -118,6 +124,10 @@ namespace Microsoft::Terminal::ActivityLog
         out.outcome = details::StringField(obj, L"outcome");
         out.caller = details::StringField(obj, L"caller");
         out.ancestry = details::StringField(obj, L"ancestry");
+        out.answer = details::StringField(obj, L"answer");
+        out.answeredBy = details::StringField(obj, L"answeredBy");
+        out.answerAfterMs = details::StringField(obj, L"answerAfterMs");
+        out.answerSince = details::StringField(obj, L"answerSince");
         out.sessionId = details::StringField(obj, L"sessionId");
         out.cause = details::StringField(obj, L"cause");
         out.action = details::StringField(obj, L"action");
@@ -141,7 +151,7 @@ namespace Microsoft::Terminal::ActivityLog
         out.exeName = slash == std::wstring::npos ? out.exe : out.exe.substr(slash + 1);
 
         out.searchText.clear();
-        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
+        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.answer, &out.answeredBy, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
         {
             out.searchText.append(*part);
             out.searchText.push_back(L' ');

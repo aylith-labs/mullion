@@ -33,6 +33,7 @@ namespace ControlUnitTests
         TEST_METHOD(EscapesWhatJsonNeedsEscaped);
         TEST_METHOD(ReaderReadsTheNewFieldsBack);
         TEST_METHOD(ReaderStillReadsAnOldLine);
+        TEST_METHOD(HowARequestWasDecidedComesLast);
         TEST_METHOD(CauseIsUnknownWithNothingInScope);
         TEST_METHOD(InnermostScopeWinsPerField);
         TEST_METHOD(AnActionAloneReadsAsAction);
@@ -155,6 +156,35 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"wscript.exe" }, read.exeName);
         VERIFY_IS_TRUE(read.cause.empty());
         VERIFY_IS_TRUE(read.exitCode.empty());
+    }
+
+    void ActivityLogTests::HowARequestWasDecidedComesLast()
+    {
+        AL::Entry entry;
+        entry.kind = AL::Kind::ControlPipe;
+        entry.op = L"send-input";
+        entry.target = L"1.0.3";
+        entry.result = L"ok";
+        entry.answer = L"allowed";
+        entry.answeredBy = L"person";
+        entry.answerAfterMs = 4200;
+        auto line = AL::FormatLine(entry, "T", 5);
+        VERIFY_ARE_EQUAL(std::string{ R"x({"ts":"T","kind":"controlPipe","op":"send-input","target":"1.0.3","result":"ok",)x"
+                                      R"x("answer":"allowed","answeredBy":"person","answerAfterMs":4200,"loggerPid":5})x"
+                                      "\n" },
+                         line);
+
+        entry.answeredBy = L"saved";
+        entry.answerAfterMs = 0;
+        entry.answerSince = 1800000000000;
+        line = AL::FormatLine(entry, "T", 5);
+        line.pop_back();
+        AL::ReadEntry read;
+        VERIFY_IS_TRUE(AL::ParseLine(line, read));
+        VERIFY_ARE_EQUAL(std::wstring{ L"allowed" }, read.answer);
+        VERIFY_ARE_EQUAL(std::wstring{ L"saved" }, read.answeredBy);
+        VERIFY_IS_TRUE(read.answerAfterMs.empty());
+        VERIFY_ARE_EQUAL(std::wstring{ L"1800000000000" }, read.answerSince);
     }
 
     void ActivityLogTests::CauseIsUnknownWithNothingInScope()
