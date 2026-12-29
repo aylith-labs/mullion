@@ -90,7 +90,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
         bool FocusLinkCard();
         void RestoreFromPath(winrt::hstring path, bool showRestoredLine);
-        void PersistTo(int64_t handle) const;
+        void ContinueFromPath(winrt::hstring path);
+        bool KeepRunning(const winrt::hstring& path, const winrt::hstring& description);
+        void PersistToPath(const winrt::hstring& path, bool elevated);
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
         static int64_t TakePersistMicroseconds() noexcept;
         void OpenCWD();
@@ -359,10 +361,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         winrt::Windows::UI::Xaml::Controls::SwapChainPanel::LayoutUpdated_revoker _layoutUpdatedRevoker;
         winrt::hstring _restorePath;
         bool _showRestoredLine{ true };
+        bool _continues{ false };
         // Guards against a second periodic capture starting while the last one
         // is still writing this pane's file. Both would be writing the same
         // path, and the loser would leave a half-serialized buffer behind.
         std::atomic<bool> _persistInFlight{ false };
+        // While it is, the buffer has only a part of what the file has.
+        std::atomic<bool> _restoring{ false };
+        bool _canPersist() const noexcept;
         // Process-wide, because the cost worth reporting is what a whole
         // persistence pass took across every pane, not what one of them did.
         static inline std::atomic<int64_t> _persistMicroseconds{ 0 };

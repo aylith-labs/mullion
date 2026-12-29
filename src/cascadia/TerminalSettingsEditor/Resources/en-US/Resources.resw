@@ -751,6 +751,34 @@
     <value>Which programs are started again in the panes they were in. Needs a layout to put them back into, so this is off entirely under "Open a tab with the default profile".</value>
     <comment>Additional text presented near "SessionRestore_ResumePrograms.Header".</comment>
   </data>
+  <data name="SessionRestore_KeptPrograms.Header" xml:space="preserve">
+    <value>Running without a window</value>
+    <comment>Header for a list of programs that kept running when their window was closed.</comment>
+  </data>
+  <data name="SessionRestore_KeptPrograms.Description" xml:space="preserve">
+    <value>Programs that went on when their window was closed. To keep one running, turn on "Keep running when the window is closed" on the Advanced page of its profile.</value>
+    <comment>Additional text presented near "SessionRestore_KeptPrograms.Header". The text in quotes is "Profile_KeepRunning.Header".</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramsNone" xml:space="preserve">
+    <value>None</value>
+    <comment>Shown next to "SessionRestore_KeptPrograms.Header" when the list is empty.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramSince" xml:space="preserve">
+    <value>Since {0}</value>
+    <comment>Shown for a program in the list. {0} is replaced with a date and time.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramEnded" xml:space="preserve">
+    <value>Finished, window closed {0}</value>
+    <comment>Shown for a program in the list that is no longer running, but whose output can still be looked at. {0} is replaced with the date and time when its window was closed.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramOpen.Content" xml:space="preserve">
+    <value>Open</value>
+    <comment>Button. Opens a tab with the program.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramEnd.Content" xml:space="preserve">
+    <value>End</value>
+    <comment>Button. Ends the program, like closing its tab.</comment>
+  </data>
   <data name="SessionRestore_SavePaneContents.Header" xml:space="preserve">
     <value>Saving pane contents</value>
     <comment>Header for a collapsible group of settings about writing each pane's scrollback to disk so it can be restored.</comment>
@@ -1845,6 +1873,18 @@
     <value>A tab shows the icon of the agent that runs in it, instead of the icon of its profile.</value>
     <comment>Additional text presented near "Agents_AgentIcons.Header".</comment>
   </data>
+  <data name="Agents_MoreAgents.Header" xml:space="preserve">
+    <value>Other agents</value>
+    <comment>Header for a control to name programs that also get the icon of an agent on their tab.</comment>
+  </data>
+  <data name="Agents_MoreAgents.Description" xml:space="preserve">
+    <value>Programs that also get an agent's icon, separated by commas. To choose the icon, add an emoji or the path of an image after an equals sign.</value>
+    <comment>Additional text presented near "Agents_MoreAgents.Header".</comment>
+  </data>
+  <data name="Agents_MoreAgentsBox.PlaceholderText" xml:space="preserve">
+    <value>my-agent, other=🤖</value>
+    <comment>An example of what can be typed. "my-agent" and "other" are names of programs, and the emoji is the icon of the second one.</comment>
+  </data>
   <data name="Agents_AgentIconsColor.Content" xml:space="preserve">
     <value>Brand colors</value>
     <comment>An option for "Agent icons": in the colors of the maker of the agent.</comment>
@@ -2315,8 +2355,8 @@
     <comment>Header for a group of settings about shaders, which are small programs that change how the terminal is drawn.</comment>
   </data>
   <data name="Profile_Shaders.Description" xml:space="preserve">
-    <value>Effects from files in GLSL or HLSL, one after the other.</value>
-    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages. {Locked="GLSL","HLSL"}</comment>
+    <value>Effects from files in GLSL or HLSL, or RetroArch presets, one after the other.</value>
+    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages, and "RetroArch" is a program. {Locked="GLSL","HLSL","RetroArch"}</comment>
   </data>
   <data name="Profile_ShaderAdd.Content" xml:space="preserve">
     <value>Add a shader</value>
@@ -3096,6 +3136,14 @@
   <data name="Profile_ShellIntegration.Description" xml:space="preserve">
     <value>Tells the terminal where each command starts and ends, how it ended, and which folder you are in. Works with PowerShell, cmd, Git Bash, and bash, zsh and fish in WSL. None of your files are changed. Applies to new tabs.</value>
     <comment>A description for what the "Set up shell integration" setting does. Presented near "Profile_ShellIntegration.Header". {Locked="PowerShell","cmd","Git Bash","bash","zsh","fish","WSL"}</comment>
+  </data>
+  <data name="Profile_KeepRunning.Header" xml:space="preserve">
+    <value>Keep running when the window is closed</value>
+    <comment>Header for a switch. The program in a tab goes on without a window, and is there again when the window comes back.</comment>
+  </data>
+  <data name="Profile_KeepRunning.Description" xml:space="preserve">
+    <value>Closing the window, updating or quitting the terminal leaves the program running. It is there again when the window is restored. Closing its tab ends it. Applies to new tabs, but not in windows opened as administrator.</value>
+    <comment>A description for what the "Keep running when the window is closed" setting does. Presented near "Profile_KeepRunning.Header".</comment>
   </data>
   <data name="Profile_ReloadEnvVars.Header" xml:space="preserve">
     <value>Launch this application with a new environment block</value>

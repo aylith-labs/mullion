@@ -89,6 +89,7 @@ namespace Microsoft::Console::VirtualTerminal
 
         void OnCsiComplete(const std::function<void()> callback);
         void ResetState() noexcept;
+        std::wstring TakeUnfinishedSequence();
         bool FlushToTerminal();
 
         const IStateMachineEngine& Engine() const noexcept;

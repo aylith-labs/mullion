@@ -76,6 +76,475 @@ window.FEATURE_DETAILS = {
       "Open since January 2020 as #4240, marked as waiting for the tab control it comes from. The fix here is in the Terminal's own tab title, not in that control.",
   },
 
+  "agents-page": {
+    problem:
+      "With several coding agents open, every tab has the icon of the shell it was started from. You can't tell Claude Code from Codex without opening the tab, and every busy tab has the same turning ring.",
+    how:
+      "Mullion knows an agent by its program, also in WSL, or by the name it gives when it reports a status. It only looks when something in the pane changes. The icon goes away when the agent ends.",
+    steps: [
+      "Start an agent, for example <code>claude</code> or <code>codex</code>. Its tab gets its icon.",
+      "Open Settings → <em>Agents</em> to choose brand colors, one color, or no icons.",
+      "Choose <em>Animated</em> or <em>Static</em> for the time it works, and which animation.",
+    ],
+    settings: [
+      { key: "agentIcons", def: "\"color\"", note: "<code>color</code>, <code>monochrome</code> or <code>off</code>." },
+      { key: "moreAgents", def: "[]", note: "Names of other programs that count as an agent, each with an icon if you like: <code>\"my-agent=🤖\"</code>." },
+      { key: "workingIndicator", def: "\"animated\"", note: "<code>animated</code> or <code>static</code>." },
+      { key: "workingAnimation", def: "\"ring\"", note: "<code>ring</code>, <code>dots</code>, <code>bars</code>, <code>pulse</code>, <code>orbit</code> or <code>braille</code>." },
+    ],
+    media: [
+      { base: "agents-tabs", caption: "Five agents and what each is doing: working, waiting for an answer, 40% done, and finished." },
+      { base: "agents-page", caption: "The Agents page." },
+    ],
+    notes: [
+      "The <a href=\"docs/?t=agents\">documentation</a> shows how your own program can report what it is doing.",
+      "An agent inside tmux or another multiplexer is only seen when it reports a status itself.",
+      "If you turned animations off, nothing moves.",
+    ],
+    upstream:
+      "There is no request for it in Windows Terminal.",
+  },
+
+  "keep-running": {
+    problem:
+      "A program ends with its window. Close the wrong one, or update the terminal, and an hour of work is gone. Session restore brings back the text and can start the program again, but it can't bring back the one that was running.",
+    how:
+      "When the window closes, a small program takes over the connection to your programs and reads what they print. When the window is restored, it gives them back: first the history, then the screen exactly as it was, then everything since. The programs notice nothing.",
+    steps: [
+      "Open a profile in Settings, go to <em>Advanced</em> and turn on <em>Keep running when the window is closed</em>.",
+      "Open a tab with it, start something that takes a while, and close the window.",
+      "Reopen the window from <em>Recently closed windows</em>, or start Mullion again.",
+      "<em>Settings → Session restore → Running without a window</em> lists what is running, with a button to open each and one to end it.",
+    ],
+    settings: [
+      { key: "keepRunning", def: "false", note: "Per profile. Applies to new tabs." },
+    ],
+    media: [
+      { base: "keep-running", caption: "Programs that are running without a window." },
+    ],
+    notes: [
+      "Closing a tab still ends its program.",
+      "Signing out of Windows ends everything. After that, session restore can start agents and multiplexers again.",
+      "The last 32 MB of what a program prints without a window are kept.",
+      "It doesn't work in windows opened as administrator.",
+    ],
+    upstream:
+      "Declined for Windows Terminal in #20077.",
+  },
+
+  "shaders": {
+    problem:
+      "Windows Terminal runs one shader per pane, written in HLSL. Most terminal shaders are written in GLSL for Ghostty or Shadertoy, and one that follows the cursor couldn't be made at all.",
+    how:
+      "GLSL files are translated when they are loaded. Each shader gets the picture the one before it has drawn. A RetroArch preset, a <code>.slangp</code> file, is several shaders in a row with their pictures and settings, and counts as one. If a file has a mistake, Mullion shows what is wrong and in which line, and leaves it out.",
+    steps: [
+      "Open a profile in Settings, go to <em>Appearance → Shaders</em> and select <em>Add a shader</em>.",
+      "Pick a <code>.glsl</code>, <code>.hlsl</code> or <code>.slangp</code> file, and put several in order with the arrows.",
+      "Run <em>Toggle terminal visual effects</em> to turn all of them off and on.",
+    ],
+    settings: [
+      { key: "shaders", def: "[]", note: "The files, in order. They run after <code>experimental.pixelShaderPath</code>." },
+      { key: "shaderAnimation", def: "\"focused\"", note: "<code>focused</code>, <code>always</code> or <code>never</code>." },
+    ],
+    media: [
+      { base: "shaders", caption: "A cursor trail, from the samples that come with Mullion." },
+      { base: "shaders-retroarch", caption: "A preset from RetroArch that imitates a tube television." },
+    ],
+    notes: [
+      "A shader that moves keeps the graphics card busy.",
+      "The <a href=\"docs/?t=shaders\">documentation</a> shows how to write one.",
+    ],
+    upstream:
+      "Several shaders are asked for in #13568, and the cursor in #20704. Both are open.",
+  },
+
+  "gradients": {
+    problem:
+      "A background is one color, or a picture you have to find and save first.",
+    how:
+      "Up to 12 soft spots of color are drawn behind the text by the graphics card. The background color of your color scheme shows between them, and a background image goes on top.",
+    steps: [
+      "Open a profile in Settings and go to <em>Appearance → Background gradient</em>.",
+      "Under <em>Start from</em>, choose one that comes close.",
+      "Move the sliders and choose a motion. The preview follows.",
+    ],
+    settings: [
+      { key: "backgroundGradient", def: "[]", note: "One line per color, such as <code>\"#7a3cff66 15% 20% 60%\"</code>: color, from the left, from the top, size." },
+      { key: "backgroundGradientMotion", def: "\"none\"", note: "<code>none</code>, <code>drift</code>, <code>breathe</code> or <code>orbit</code>." },
+    ],
+    media: [
+      { base: "gradients", caption: "One of the gradients to start from." },
+    ],
+    notes: [
+      "In a high contrast theme there is no gradient.",
+      "With animation effects off in Windows, it stands still.",
+    ],
+    upstream:
+      "Asked for in #4679. Microsoft decided not to do it.",
+  },
+
+  "streamer-mode": {
+    problem:
+      "One <code>cat .env</code> while you share your screen, and a password is on everybody's screen and in the recording.",
+    how:
+      "Mullion looks for tokens that start in a known way and for values with a telling name, such as <code>password</code>, and draws dots over them. The text itself doesn't change.",
+    steps: [
+      "Turn on Settings → Interaction → <em>Streamer mode</em>, or run <em>Turn streamer mode on or off</em>.",
+      "Work as usual. <em>Streamer mode</em> shows in the tab row.",
+      "Click that to turn it off again.",
+    ],
+    settings: [
+      { key: "streamerMode", def: "false", note: "For every window, also after a restart." },
+      { key: "streamerModeHide", def: "[]", note: "Regular expressions for what else to hide." },
+      { key: "streamerModeShowKeys", def: "false", note: "Writes the keys you press at the bottom of the pane." },
+    ],
+    media: [
+      { base: "streamer-mode", caption: "A file with settings. The names stay readable, the secrets don't." },
+    ],
+    notes: [
+      "It can't catch everything. A secret without a usual form or a telling name looks like any other word.",
+      "Tab titles, pictures and notifications aren't covered.",
+    ],
+    upstream:
+      "Asked for in #16421, which is still open.",
+  },
+
+  "read-aloud": {
+    problem:
+      "You start a long command and look at something else. To know what it said, you have to come back and read.",
+    how:
+      "With shell integration on, Mullion knows where the output of a command begins. Frames, rules and icons are left out, and lines that belong together are read as one sentence.",
+    steps: [
+      "Select text, or nothing for the whole output of the last command.",
+      "Right-click and choose <em>Read aloud</em>, or run <em>Read aloud, or stop reading</em>.",
+      "Click <em>Stop reading</em> in the corner of the pane when you've heard enough.",
+    ],
+    settings: [
+      { key: "readAloudVoice", def: "\"\"", note: "The name of a voice. Empty for the one chosen in Windows." },
+      { key: "readAloudSpeed", def: "1", note: "From 0.5 to 6." },
+    ],
+    media: [
+      { base: "read-aloud", caption: "The button that stops it, while the output is read." },
+    ],
+    notes: [
+      "It has no key until you give it one.",
+      "You don't need this with a screen reader. Those work with Mullion as they are.",
+    ],
+    upstream:
+      "There is no request for it in Windows Terminal.",
+  },
+
+  "font-styles": {
+    problem:
+      "One font draws everything. If its italics are hard to read or it has no icons, you have to choose another font for all of your text.",
+    how:
+      "Each kind of text falls back to the usual font for what you leave empty. The size of a cell never changes, so columns stay in line.",
+    steps: [
+      "Open a profile in Settings and go to <em>Appearance → Bold and italic fonts</em>.",
+      "For symbols, write a line such as <code>U+E000-U+F8FF=Symbols Nerd Font Mono</code> under <em>Fonts for certain characters</em>.",
+    ],
+    settings: [
+      { key: "font.boldFace", def: "none", note: "Also <code>italicFace</code> and <code>boldItalicFace</code>." },
+      { key: "font.boldWeight", def: "0", note: "0 is the usual weight, 700 for bold. Also <code>italicWeight</code> and <code>boldItalicWeight</code>." },
+      { key: "font.ranges", def: "[]", note: "One line per font, the first match counts." },
+    ],
+    media: [
+      { base: "font-styles", caption: "Italic text in a font of its own, and symbols from another one." },
+    ],
+    notes: [
+      "To turn slanted text off, choose an italic font that has no italics.",
+    ],
+    upstream:
+      "Part of #1790, the collection of wishes about fonts, which is still open.",
+  },
+
+  "pane-starting": {
+    problem:
+      "A shell in WSL or with a big profile can take seconds to start. Until then the pane is empty, and it looks as if nothing happens.",
+    how:
+      "Shell integration tells Mullion when the prompt is there. Without it, the light goes when the first output has come to a rest, and after eight seconds at the latest.",
+    steps: [
+      "Turn on Settings → Appearance → <em>Show that a new pane is starting</em>.",
+      "Open a tab with a shell that takes a moment.",
+    ],
+    settings: [
+      { key: "showPaneStarting", def: "false", note: "Off by default." },
+    ],
+    media: [
+      { base: "pane-starting", caption: "A light in Windows' accent color runs along the edge of the pane." },
+    ],
+    notes: [
+      "With animations off, the edge is lit without moving.",
+      "You won't see it with a shell that starts in an instant.",
+    ],
+    upstream:
+      "#3991 asks for a ring on the tab instead. It is still open.",
+  },
+
+  "vi-keys": {
+    problem:
+      "Mark mode moves with the arrow keys and selects with Shift. To copy a path from forty lines up you press Up forty times, or reach for the mouse.",
+    how:
+      "In mark mode a cursor of its own moves over the text and the history, with the motions of vi. What it selects is an ordinary selection, so copying works as always. A letter without a meaning does nothing, and never reaches the shell.",
+    steps: [
+      "Turn on Settings → Interaction → <em>Vi keys in mark mode</em>.",
+      "Press <kbd>Ctrl+Shift+M</kbd> in a pane. <em>VI</em> shows in its corner.",
+      "Move with <kbd>k</kbd>, <kbd>w</kbd> or <kbd>[[</kbd>, select with <kbd>v</kbd>, and copy with <kbd>y</kbd>. <kbd>Esc</kbd> brings you back.",
+    ],
+    settings: [
+      { key: "viMode", def: "false", note: "Mark mode works as in Windows Terminal while this is off." },
+      { key: "viModeKeys", def: "[]", note: "Your own keys, such as <code>\"H lineStart\"</code>. They win over the ones that are there." },
+    ],
+    media: [
+      { base: "vi-keys", caption: "Four lines selected with <kbd>V</kbd> and <kbd>3k</kbd>. The badge says what is being selected." },
+    ],
+    notes: [
+      "The <a href=\"docs/?t=vi-keys\">documentation</a> lists all the keys and the names of the actions.",
+      "Marks, macros and registers are not there.",
+    ],
+    upstream:
+      "Asked for in #11868, which is still open.",
+  },
+
+  "iterm-images": {
+    problem:
+      "There are three common ways to send a picture to a terminal. Windows Terminal understands Sixel, and a tool that only knows iTerm2's way showed nothing.",
+    how:
+      "The picture takes the same path as a kitty one, so it scrolls with the text and you can enlarge, copy and save it. Photos are turned the right way up.",
+    steps: [
+      "Run a program that sends images this way, for example iTerm2's own <code>imgcat</code> script in WSL.",
+      "If a program lets you pick the format, pick <em>iTerm2</em>.",
+    ],
+    media: [
+      { base: "iterm-images", caption: "A PNG, a JPEG and a GIF, sent by a small script." },
+    ],
+    notes: [
+      "Of an animated GIF you see the first picture.",
+      "An image that is wider than the space it has is made smaller.",
+    ],
+    upstream:
+      "There is no request for it in Windows Terminal.",
+  },
+
+  "shell-integration": {
+    problem:
+      "A terminal sees one stream of text. It can't tell your command from its output, so it can't jump between commands, select an output, or say that one failed. A shell can tell it, but only after you paste a script into its startup file, and each shell needs a different one.",
+    how:
+      "When a profile starts a known shell and nothing else, Mullion adds a small script to it. The script marks each prompt, command and output, and reports the exit code and the folder. It runs after your own startup files, and does nothing if they already set such marks.",
+    steps: [
+      "Open a tab with PowerShell, cmd, Git Bash or a WSL distribution. There is nothing to set up.",
+      "Press the keys you gave <code>scrollToMark</code> to jump from one command to the next.",
+      "Duplicate the tab: the new one is in the same folder.",
+    ],
+    settings: [
+      { key: "shellIntegration", def: "true", note: "Per profile. Turn it off to start the shell exactly as its command line says." },
+    ],
+    media: [
+      { base: "shell-integration", caption: "Three commands in PowerShell. The scroll bar has a mark for each, and the one that failed is red." },
+    ],
+    notes: [
+      "cmd can say where its prompts are and which folder it is in, but not whether a command failed.",
+      "A command line with a command or script of its own is never changed.",
+      "The shell at the other end of an SSH connection is not set up.",
+    ],
+    upstream:
+      "Windows Terminal understands the same marks, and its documentation has a script to paste into the startup file of each shell.",
+  },
+
+  "text-alerts": {
+    problem:
+      "You start something slow, go to another tab, and keep coming back to see whether it said <em>failed</em> yet.",
+    how:
+      "Mullion looks at each line as it is finished. When the text comes up in a pane you are not looking at, its tab shows an eye with a count. In the pane you are in, nothing happens.",
+    steps: [
+      "Select some text, right-click it and pick the entry that watches for it. That lasts as long as the pane.",
+      "For every tab of a profile, open Settings → the profile → Advanced → <em>Watch for text</em> and write one regular expression per line.",
+      "Go to another tab. When the text comes up, the tab counts it. Click the notification to go to the line.",
+    ],
+    settings: [
+      { key: "watchFor", def: "[]", note: "Regular expressions to watch for, per profile." },
+      { key: "watchForAction", def: "all", note: "How to tell you: <code>tab</code>, <code>taskbar</code> and <code>notification</code>, or several of them." },
+    ],
+    media: [
+      { base: "text-alerts", caption: "The build log is in another tab. Its tab shows that the text came up three times." },
+    ],
+    notes: [
+      "The actions are <code>watchText</code> and <code>stopWatchingText</code>, so you can give them keys.",
+      "The settings page says so when an expression isn't valid.",
+    ],
+    upstream:
+      "Asked for in #5916 since 2020, which is still open. A design for it (#15700) was closed.",
+  },
+
+  "pop-out-pane": {
+    problem:
+      "You want to keep an eye on a build or a log while you work in the browser, and a whole terminal window is too much for that.",
+    how:
+      "The pane moves to a small window without a tab row, and its program doesn't notice. The place it came from is remembered, so it goes back there.",
+    steps: [
+      "Right-click in a pane, or open its tab's menu, and pop it out.",
+      "Drag the small window where you want it. Mullion remembers the spot.",
+      "Close the small window to put the pane back.",
+    ],
+    media: [
+      { base: "pop-out-pane", caption: "A build log in a small window, in front of the window it came from." },
+    ],
+    notes: [
+      "The action is <code>popOutPane</code>, so you can give it a key.",
+    ],
+    upstream:
+      "Windows Terminal can keep a whole window on top, but not a single pane.",
+  },
+
+  "mullion-links": {
+    problem:
+      "A setup guide says: open a terminal, go to this folder, run this. A link can do the first two for you and prepare the third.",
+    how:
+      "Windows hands the link to Mullion, which reads it strictly: a part it doesn't know, a hidden character or a folder on another computer, and nothing opens. A link that runs a command shows the whole command first, and starts nothing until you say so.",
+    steps: [
+      "Turn on Settings → Interaction → <em>Open mullion:// links</em>.",
+      "Write a link such as <code>mullion://open?folder=C:/work/site</code>.",
+      "Click it, or run it with <code>start</code>.",
+    ],
+    settings: [
+      { key: "mullionLinks", def: "false", note: "While it is off, Mullion only says so when you click a link." },
+    ],
+    media: [
+      { base: "mullion-links", caption: "A link that runs a command. Nothing runs until you agree." },
+    ],
+    notes: [
+      "There are four kinds: <code>open</code>, <code>run</code>, <code>workspace</code> and <code>session</code>. The <a href=\"docs/?t=links\">documentation</a> has them all.",
+    ],
+    upstream:
+      "Asked for in #4842 since 2020, which is still open. Windows Terminal has no links of its own.",
+  },
+
+  "dim-panes": {
+    problem:
+      "With four panes in a tab, a thin line around one of them is all that says where your typing goes.",
+    how:
+      "A layer over each pane you are not in fades its text and images. It takes the background color of that pane, so a light pane doesn't turn grey.",
+    steps: [
+      "Open Settings → Appearance → <em>Dim inactive panes</em>.",
+      "Pick how strong it should be. Around 40 is a good start.",
+      "Pick a color, if you want every pane to fade into the same one.",
+    ],
+    settings: [
+      { key: "inactivePaneDim", def: "0", note: "In percent, up to 80. 0 turns it off." },
+      { key: "inactivePaneDimColor", def: "\"\"", note: "Empty means the background of each pane." },
+    ],
+    media: [
+      { base: "dim-panes", caption: "Three panes. The one at the bottom left is the one you type in." },
+    ],
+    notes: [
+      "A pane that receives what you type in another one isn't dimmed.",
+      "Nothing is dimmed while Windows uses a contrast theme.",
+    ],
+    upstream:
+      "Windows Terminal can give an unfocused pane other colors, one profile at a time, but can't dim it.",
+  },
+
+  "tab-groups": {
+    problem:
+      "Twenty tabs in one row are twenty titles to read. Which of them belong to the same project is something only you know, and you have to work it out again every time you look.",
+    how:
+      "The first tab of a group carries its name, and the others a bar in its color. The tabs of a group always sit next to each other: dropping a tab between two of them adds it, and dragging it away takes it out. A collapsed group is only its name and the number of tabs in it, plus the tab you are in. When a hidden tab rings the bell or its program is waiting for you, the name shows a question mark.",
+    steps: [
+      "Right-click a tab, open <code>Tab group</code> and pick <code>New group...</code> Give it a name and a color.",
+      "Right-click another tab and pick the group from the same menu, or drag the tab between two tabs of the group.",
+      "Click the name to collapse the group, and again to expand it.",
+      "Pick <code>Name and color...</code> in the menu to move, ungroup or close the whole group, or to open a new tab in it.",
+    ],
+    settings: [
+      { key: "newTabGroup", def: "\"none\"", note: "<code>currentTab</code> puts a new tab in the group of the tab you were in. <code>folder</code> makes a group for each folder that two or more tabs start in." },
+    ],
+    media: [
+      { base: "tab-groups", caption: "Two groups in one row: the first is open, the second is collapsed to its name and the number of its tabs." },
+      { base: "tab-groups-panel", caption: "The panel of a group, with everything you can do with it." },
+    ],
+    notes: [
+      "The actions are <code>groupTab</code>, <code>ungroupTab</code>, <code>toggleTabGroup</code>, <code>focusTabGroup</code>, <code>moveTabGroup</code> and <code>closeTabGroup</code>, so you can give them keys.",
+      "A pinned tab is never in a group.",
+      "Two groups with the same name become one.",
+    ],
+    upstream:
+      "Asked for in #8267, which is still open. Windows Terminal has no tab groups.",
+  },
+
+  "pinned-tabs": {
+    problem:
+      "Some tabs stay open all day, such as a log or a server. They drift through the row as others come and go, and one <em>Close other tabs</em> takes them along.",
+    how:
+      "Pinned tabs sit in front of all others, and new or dragged tabs always end up behind them. Each is as small as its icon. A program that is waiting for you, or a bell, still shows beside the icon, and the tab grows to make room for it.",
+    steps: [
+      "Right-click a tab and pick <code>Pin tab</code>.",
+      "Drag pinned tabs to change their order among themselves.",
+      "Pick <code>Unpin tab</code> to put it back with the others.",
+    ],
+    settings: [
+      { key: "pinnedTabsShowIconOnly", def: "true", note: "Turn it off to keep the titles. With the tabs on the left or right, pinned tabs always have one." },
+    ],
+    media: [
+      { base: "pinned-tabs", caption: "A pinned tab in front of three others." },
+    ],
+    notes: [
+      "A pinned tab has no close button. <em>Close other tabs</em>, <em>Close tabs after this</em> and a middle click leave it alone; <em>Close tab</em> in its menu still closes it.",
+      "It stays pinned when the window is restored and when you move it to another window.",
+      "The action is <code>toggleTabPinned</code>, so you can give it a key.",
+    ],
+    upstream:
+      "Asked for in #5969 since 2020, which is still open. A pull request for it (#20776) was closed without being merged.",
+  },
+
+  "key-sequences": {
+    problem:
+      "Every shortcut takes a key press away from the programs in the terminal, and the good ones are gone quickly. Editors solved this long ago with shortcuts of two keys, one after the other.",
+    how:
+      "A shortcut can be any number of key presses in a row, written with spaces between them. After the first one the corner of the window shows what you pressed and waits for the next. If what follows is not a shortcut, it says so and nothing happens.",
+    steps: [
+      "Open Settings → Shortcuts and add a shortcut to an action.",
+      "Press the first keys, then the <code>+</code> beside the box, then the next key.",
+      "Or write it in <code>settings.json</code>: <code>{ \"keys\": \"ctrl+k s\", \"id\": \"Terminal.DuplicatePaneAuto\" }</code>",
+    ],
+    settings: [
+      { key: "keySequenceTimeout", def: "3000", note: "How long Mullion waits for the next key, in milliseconds." },
+    ],
+    media: [
+      { base: "key-sequences", caption: "After Ctrl+K, the corner of the window says which keys were pressed and that it is waiting for the next one." },
+    ],
+    notes: [
+      "A shortcut that begins with the keys of another one can't be reached, because the shorter one always wins. The settings page says so and offers to remove the one in the way.",
+      "Global shortcuts, such as the one that summons a window, can only be a single key press.",
+    ],
+    upstream:
+      "Asked for in #1334 since 2019, which is still open. Windows Terminal takes single key presses only.",
+  },
+
+  "tab-picture": {
+    problem:
+      "To see whether the build in another tab is done, you have to go there and come back.",
+    how:
+      "The picture is not a screenshot: it shows the same surface the pane itself draws on, in small, so it moves as the pane does. All panes of the tab are in it, where they are in the tab.",
+    steps: [
+      "Rest the pointer on a tab you are not in.",
+      "Click the picture to switch to that tab, or move away and it closes.",
+    ],
+    settings: [
+      { key: "tabPicture", def: "true", note: "Turn it off for the plain tooltip." },
+      { key: "tabPictureDelay", def: "400", note: "How long the pointer has to rest on the tab, in milliseconds." },
+      { key: "tabPictureWidth", def: "500", note: "How wide the picture is, in pixels." },
+    ],
+    media: [
+      { base: "tab-picture", caption: "The pointer on a tab with two panes: a build that is running, and notes beside it." },
+    ],
+    notes: [
+      "It works with the tabs on any side of the window.",
+      "On a tab with an agent session, the picture is part of the <a href=\"feature.html?id=tab-session-card\">session card</a>.",
+    ],
+    upstream:
+      "Asked for in #7093 since 2020, which is still open. Windows Terminal shows a tooltip with the tab's title.",
+  },
+
   "reopen-windows": {
     problem:
       "Windows Terminal saves the tabs of the last window to close, and only that one. With a full window and a forgotten empty one open, closing the full one first loses every tab in it: the next launch restores the empty one. A tab or a pane closed by mistake can be brought back, but a window cannot.",
@@ -796,7 +1265,7 @@ window.FEATURE_DETAILS = {
       "The first hover on a WSL tab can take a little longer, because Mullion has to ask WSL which session is running.",
     ],
     upstream:
-      "Windows Terminal shows a tooltip with the tab's title. A picture of the tab on hover has been asked for since 2020 (#7093); this card shows details, not a picture.",
+      "Windows Terminal shows a tooltip with the tab's title. A picture of the tab on hover has been asked for since 2020 (#7093); Mullion has <a href=\"feature.html?id=tab-picture\">that too</a>, and this card adds the details.",
   },
 
   "move-to-shefrd": {
@@ -890,7 +1359,7 @@ window.FEATURE_DETAILS = {
     notes: [
       "A pane that is already open keeps the history size it started with.",
       "With a million lines, resizing the window or searching can pause the pane for up to a second.",
-      "Restoring a session brings back the last 32,767 lines of each pane, because a pane has to wait while its text is saved.",
+      "Restoring a session brings back all of it. A history of more than 32,767 lines is saved compressed: a million lines of build output take about 14 MB on disk.",
     ],
     upstream:
       "Infinite scrollback was asked for in #1410 in 2019. Pull request #18290, merged in November 2026, raised the limit to about a billion lines, and #20889 made <code>cls</code> give memory back.",

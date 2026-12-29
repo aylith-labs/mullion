@@ -14,7 +14,11 @@
         "cmark",
         "yaml-cpp",
         "glslang",
-        "spirv-cross"
+        "spirv-cross",
+        {
+          "name": "librashader",
+          "platform": "windows & (x64 | arm64)"
+        }
       ]
     }
   },

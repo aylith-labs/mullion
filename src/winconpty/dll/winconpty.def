@@ -2,6 +2,7 @@ EXPORTS
     ; Plain old normal aliases
     ConptyCreatePseudoConsole
     ConptyCreatePseudoConsoleAsUser
+    ConptyCreatePseudoConsoleWithHost
     ConptyResizePseudoConsole
     ConptyClosePseudoConsole
     ConptyClearPseudoConsole
@@ -10,6 +11,7 @@ EXPORTS
     ConptySetPseudoConsoleCellSize
     ConptyReleasePseudoConsole
     ConptyPackPseudoConsole
+    ConptyUnpackPseudoConsole
 
     ; Compatibility aliases for P/Invoke; only required for compatibility
     ; with the ConPTY surface exported from kernel32.

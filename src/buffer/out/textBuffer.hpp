@@ -292,7 +292,13 @@ public:
                        const bool isIntenseBold,
                        std::function<std::tuple<COLORREF, COLORREF, COLORREF>(const TextAttribute&)> GetAttributeColors) const noexcept;
 
-    void SerializeTo(HANDLE handle, til::CoordType maxRows = til::CoordTypeMax) const;
+    // Where SerializeRows() has got to.
+    struct SerializationState
+    {
+        std::optional<TextAttribute> previousTextAttr;
+        bool delayedLineBreak = false;
+    };
+    til::CoordType SerializeRows(til::CoordType firstRow, til::CoordType lastRow, size_t maxLength, SerializationState& state, std::wstring& buffer) const;
 
     struct PositionInformation
     {

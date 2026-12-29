@@ -2816,6 +2816,11 @@ namespace winrt::TerminalApp::implementation
                 valueSet.Insert(L"shellIntegration", Windows::Foundation::PropertyValue::CreateBoolean(true));
             }
 
+            if (profile.KeepRunning())
+            {
+                valueSet.Insert(L"keepRunning", Windows::Foundation::PropertyValue::CreateBoolean(true));
+            }
+
             if (inheritCursor)
             {
                 valueSet.Insert(L"inheritCursor", Windows::Foundation::PropertyValue::CreateBoolean(true));
@@ -4452,7 +4457,7 @@ namespace winrt::TerminalApp::implementation
             return {};
         }
 
-        const auto& source{ tab->IconPath() };
+        const winrt::hstring source{ ::Mullion::Agents::PlainIcon(tab->IconPath()) };
         if (source == _taskbarIconSource)
         {
             return _taskbarIconPath;
@@ -5683,6 +5688,18 @@ namespace winrt::TerminalApp::implementation
         const auto sessionId = controlSettings.DefaultSettings()->SessionId();
         const auto hasSessionId = sessionId != winrt::guid{};
 
+        // A program that kept running after its window was closed. The profile's setting doesn't
+        // matter, it may have been changed since.
+        auto keptRunning = false;
+        if (hasSessionId && !existingConnection)
+        {
+            if (const auto kept = TerminalConnection::ConptyConnection::FindKept(sessionId))
+            {
+                existingConnection = kept;
+                keptRunning = true;
+            }
+        }
+
         auto connection = existingConnection ? existingConnection : _CreateConnectionFromSettings(profile, *controlSettings.DefaultSettings(), hasSessionId);
         if (existingConnection)
         {
@@ -5708,7 +5725,7 @@ namespace winrt::TerminalApp::implementation
         // What this pane was running when it was persisted, if anything. Read
         // only while the feature is on, so switching it off stops layouts
         // written earlier from still replaying their commands.
-        const auto resumeCommand = (newTerminalArgs && _resumeEnabled()) ? newTerminalArgs.ResumeCommand() : hstring{};
+        const auto resumeCommand = (newTerminalArgs && !keptRunning && _resumeEnabled()) ? newTerminalArgs.ResumeCommand() : hstring{};
         // An agent that reopens a conversation repaints that conversation
         // itself. Replaying the saved scrollback underneath it would leave the
         // pane showing the same transcript twice -- once as dead text, once
@@ -5725,7 +5742,14 @@ namespace winrt::TerminalApp::implementation
             const auto admin = IsRunningElevated();
             const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
             const auto path = fmt::format(FMT_COMPILE(L"{}\\{}{}.txt"), settingsDir, filenamePrefix, sessionId);
-            control.RestoreFromPath(path, _settings.GlobalSettings().ShowRestoredLine());
+            if (keptRunning)
+            {
+                control.ContinueFromPath(path);
+            }
+            else
+            {
+                control.RestoreFromPath(path, _settings.GlobalSettings().ShowRestoredLine());
+            }
         }
 
         if (!resumeCommand.empty())

@@ -41,6 +41,7 @@ Author(s):
     X(int32_t, CiPollIntervalMinutes, "ciPollIntervalMinutes", 15)                                                                 \
     X(Model::AgentIconStyle, AgentIcons, "agentIcons", Model::AgentIconStyle::Color)                                               \
     X(Model::WorkingIndicatorStyle, WorkingIndicator, "workingIndicator", Model::WorkingIndicatorStyle::Animated)                  \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, MoreAgents, "moreAgents", nullptr)                         \
     X(Model::WorkingAnimation, WorkingAnimation, "workingAnimation", Model::WorkingAnimation::Ring)                                \
     X(bool, ResumeAgents, "resumeAgents", true)                                                                                    \
     X(bool, ResumeMultiplexers, "resumeMultiplexers", true)                                                                        \
@@ -197,6 +198,7 @@ Author(s):
     X(Windows::Foundation::Collections::IVector<IMediaResource>, BellSound, "bellSound", nullptr)                                                              \
     X(bool, Elevate, "elevate", false)                                                                                                                         \
     X(bool, ShellIntegration, "shellIntegration", true)                                                                                                        \
+    X(bool, KeepRunning, "keepRunning", false)                                                                                                                 \
     X(bool, AutoMarkPrompts, "autoMarkPrompts", true)                                                                                                          \
     X(bool, ShowMarks, "showMarksOnScrollbar", false)                                                                                                          \
     X(bool, RepositionCursorWithMouse, "experimental.repositionCursorWithMouse", false)                                                                        \

@@ -6,6 +6,10 @@ on:
         description: Successful main Build run to package
         required: true
         type: string
+      arm64_run:
+        description: Successful ARM64 run of the same commit, to add its ZIP
+        required: false
+        type: string
 permissions:
   contents: read
   actions: read
@@ -34,6 +38,23 @@ jobs:
           $tests = @($jobs.jobs.steps | Where-Object { $_.name -eq 'Unit tests' -and $_.conclusion -eq 'success' })
           if ($tests.Count -ne 1) { throw 'Native unit suites did not pass' }
           "sha=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+      - name: Verify the ARM64 build
+        if: inputs.arm64_run != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARM64_RUN: ${{ inputs.arm64_run }}
+          BUILD_SHA: ${{ steps.build.outputs.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:ARM64_RUN -notmatch '^[0-9]+$') { throw 'Invalid ARM64 run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:ARM64_RUN" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read ARM64 run' }
+          # Its tests and a start on a real ARM64 machine are part of that run.
+          if ($run.name -ne 'ARM64' -or $run.status -ne 'completed' -or $run.conclusion -ne 'success' -or $run.repository.full_name -ne $env:GITHUB_REPOSITORY) { throw 'Not a successful ARM64 run' }
+          if ($run.head_sha -ne $env:BUILD_SHA) { throw "The ARM64 run is of $($run.head_sha), the build of $env:BUILD_SHA" }
+          gh run download $env:ARM64_RUN --repo $env:GITHUB_REPOSITORY --name portable-arm64 --dir "$env:RUNNER_TEMP/arm64"
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 artifact download failed' }
       - uses: actions/checkout@v7
         with:
           ref: ${{ steps.build.outputs.sha }}
@@ -51,6 +72,7 @@ jobs:
         env:
           BUILD_SHA: ${{ steps.build.outputs.sha }}
           BUILD_RUN: ${{ inputs.build_run }}
+          ARM64_RUN: ${{ inputs.arm64_run }}
         run: |
           $ErrorActionPreference = 'Stop'
           $artifact = Join-Path $env:RUNNER_TEMP 'native-artifact'
@@ -99,9 +121,16 @@ jobs:
             if (-not $process.HasExited) { $null = $process.CloseMainWindow(); if (-not $process.WaitForExit(5000)) { Stop-Process -Id $process.Id } }
           }
           $proof = @{source=$env:BUILD_SHA; run=$env:BUILD_RUN; xamlVersion=$version; xamlPackageSHA256=(Get-FileHash $package).Hash.ToLower(); zipSHA256=(Get-FileHash $zip).Hash.ToLower(); nativeWindow=$true; portableSettings=$true; terminalShell=$true}
+          $sums = @("$($proof.zipSHA256)  mullion-windows-x64-portable.zip")
+          if ($env:ARM64_RUN) {
+            $arm64 = Copy-Item "$env:RUNNER_TEMP/arm64/mullion-windows-arm64-portable.zip" $output -PassThru
+            $proof.arm64Run = $env:ARM64_RUN
+            $proof.arm64ZipSHA256 = (Get-FileHash $arm64).Hash.ToLower()
+            $sums += "$($proof.arm64ZipSHA256)  $($arm64.Name)"
+          }
           $proof | ConvertTo-Json | Set-Content "$output/PROVENANCE.json" -Encoding utf8
           @(Get-ChildItem $portable -File -Recurse -Force | Sort-Object FullName | ForEach-Object { @{path=[IO.Path]::GetRelativePath($portable,$_.FullName); size=$_.Length; sha256=(Get-FileHash $_.FullName).Hash.ToLower()} }) | ConvertTo-Json -Depth 5 | Set-Content "$output/PAYLOAD.json" -Encoding utf8
-          "$($proof.zipSHA256)  mullion-windows-x64-portable.zip" | Set-Content "$output/SHA256SUMS" -Encoding utf8
+          $sums | Set-Content "$output/SHA256SUMS" -Encoding utf8
       - uses: actions/upload-artifact@v7
         with:
           name: portable-customer-verified

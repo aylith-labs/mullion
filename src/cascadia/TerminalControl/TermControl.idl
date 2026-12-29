@@ -149,7 +149,9 @@ namespace Microsoft.Terminal.Control
         Boolean FocusLinkCard();
         void ClearBuffer(ClearBufferType clearType);
         void RestoreFromPath(String path, Boolean showRestoredLine);
-        void PersistTo(Int64 handle);
+        void ContinueFromPath(String path);
+        Boolean KeepRunning(String path, String description);
+        void PersistToPath(String path, Boolean elevated);
         void PersistToPathInBackground(String path, Boolean elevated);
         static Int64 TakePersistMicroseconds();
         void OpenCWD();

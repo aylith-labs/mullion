@@ -158,6 +158,15 @@ jobs:
             Write-Host "$payload has the shell integration"
           }
 
+      # Loaded only once somebody uses a RetroArch preset, so nothing else would notice.
+      - name: Packaged librashader
+        shell: pwsh
+        run: |
+          foreach ($payload in 'C:\TerminalSlots\dev-staged', 'C:\TerminalSlots\test-staged') {
+            if (-not (Test-Path (Join-Path $payload 'librashader.dll'))) { throw "$payload has no librashader.dll" }
+            Write-Host "$payload has librashader.dll"
+          }
+
       # Builds happen here now, so this is the only thing that runs the tests at
       # all -- without it "CI green" means nothing more than "it compiled".
       #

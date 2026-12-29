@@ -157,7 +157,23 @@ public:
 
     std::wstring CurrentCommand() const;
 
-    void SerializeMainBuffer(HANDLE handle) const;
+    enum class SerializationResult
+    {
+        More,
+        Done,
+        Restart,
+    };
+    struct SerializationProgress
+    {
+        bool started = false;
+        uint64_t bufferId = 0;
+        uint64_t nextRow = 0; // counts those that have left the buffer
+        TextBuffer::SerializationState state;
+    };
+    uint64_t MainBufferMutationId() const noexcept;
+    til::CoordType MainBufferUsedRows() const;
+    SerializationResult SerializeMainBuffer(SerializationProgress& progress, size_t maxLength, std::wstring& buffer) const;
+    std::wstring SerializeScreen();
 
 #pragma region ITerminalApi
     // These methods are defined in TerminalApi.cpp

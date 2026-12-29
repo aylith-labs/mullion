@@ -109,6 +109,9 @@
     <ProjectReference Include="$(OpenConsoleDir)src\cascadia\ElevateShim\elevate-shim.vcxproj" >
       <Project>{416fd703-baa7-4f6e-9361-64f550ec8fca}</Project>
     </ProjectReference>
+    <ProjectReference Include="$(OpenConsoleDir)src\cascadia\SessionKeeper\mullion-keeper.vcxproj" >
+      <Project>{5b0f8f0e-6b1c-4d0e-9a53-2f6d1c7e4a91}</Project>
+    </ProjectReference>
     <ProjectReference Include="$(OpenConsoleDir)src\host\proxy\Host.Proxy.vcxproj">
       <Project>{71CC9D78-BA29-4D93-946F-BEF5D9A3A6EF}</Project>
     </ProjectReference>

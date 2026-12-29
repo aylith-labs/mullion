@@ -28,9 +28,6 @@ using namespace Microsoft::Console::VirtualTerminal;
 using PointTree = interval_tree::IntervalTree<til::point, size_t>;
 
 constexpr til::CoordType MaxScrollback = til::CoordTypeMax / 2;
-// The most rows that are saved for restoring a session. The terminal is locked while
-// it's being saved, so this can't grow with the buffer.
-constexpr til::CoordType MaxSerializedRows = SHRT_MAX;
 
 #pragma warning(suppress : 26455) // default constructor is throwing, too much effort to rearrange at this time.
 Terminal::Terminal()
@@ -1939,9 +1936,55 @@ std::wstring Terminal::CurrentCommand() const
     return _activeBuffer().CurrentCommand();
 }
 
-void Terminal::SerializeMainBuffer(HANDLE handle) const
+// Changes whenever the text does.
+uint64_t Terminal::MainBufferMutationId() const noexcept
 {
-    _mainBuffer->SerializeTo(handle, MaxSerializedRows);
+    return _mainBuffer->GetLastMutationId();
+}
+
+// How many rows SerializeMainBuffer() would give.
+til::CoordType Terminal::MainBufferUsedRows() const
+{
+    return _mainBuffer->GetLastNonSpaceCharacter(nullptr).y + 1;
+}
+
+// Method Description:
+// - Appends a piece of the main buffer's text, with escape sequences for how it looks. A
+//   history can have millions of rows, and between two pieces the terminal can be unlocked:
+//   what is above the viewport doesn't change anymore, and so the pieces still fit together.
+// Arguments:
+// - progress: Where the last piece ended.
+// - maxLength: About how long the piece should be. The last one has the entire viewport.
+// - buffer: What to append it to.
+// Return Value:
+// - Whether there is more, or that the buffer is now another one, because the window was
+//   resized for instance. Then the pieces so far are of no use.
+Terminal::SerializationResult Terminal::SerializeMainBuffer(SerializationProgress& progress, const size_t maxLength, std::wstring& buffer) const
+{
+    // See the constructor of TextBuffer.
+    const auto bufferId = _mainBuffer->GetLastMutationId() >> 32;
+    const auto dropped = _mainBuffer->RowsDropped();
+    if (!progress.started)
+    {
+        progress = { .started = true, .bufferId = bufferId, .nextRow = dropped };
+    }
+    else if (progress.bufferId != bufferId)
+    {
+        return SerializationResult::Restart;
+    }
+
+    // Rows that have left the buffer in the meantime are gone.
+    const auto firstRow = gsl::narrow_cast<til::CoordType>(std::max(progress.nextRow, dropped) - dropped);
+    const auto lastRow = _mainBuffer->GetLastNonSpaceCharacter(nullptr).y;
+
+    auto nextRow = _mainBuffer->SerializeRows(firstRow, lastRow, buffer.size() + maxLength, progress.state, buffer);
+    if (nextRow > _mutableViewport.Top())
+    {
+        nextRow = _mainBuffer->SerializeRows(nextRow, lastRow, SIZE_MAX, progress.state, buffer);
+    }
+
+    progress.nextRow = dropped + nextRow;
+    return nextRow > lastRow ? SerializationResult::Done : SerializationResult::More;
 }
 
 void Terminal::UnknownSequence() noexcept
