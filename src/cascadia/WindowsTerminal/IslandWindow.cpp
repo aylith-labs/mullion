@@ -540,8 +540,10 @@ void IslandWindow::_OnGetMinMaxInfo(const WPARAM /*wParam*/, const LPARAM lParam
     }
     case WM_ACTIVATE:
     {
-        // wparam = 0 indicates the window was deactivated
-        const bool activated = LOWORD(wparam) != 0;
+        // wparam = 0 indicates the window was deactivated. Not when the one that
+        // is active instead is a part of this one: UI Automation, and with it a
+        // screen reader, activates the window of the XAML island to press a button.
+        const bool activated = LOWORD(wparam) != 0 || IsChild(GetHandle(), reinterpret_cast<HWND>(lparam));
         WindowActivated.raise(activated);
 
         if (_autoHideWindow && !activated)
