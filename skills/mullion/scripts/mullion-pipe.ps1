@@ -19,7 +19,8 @@
 # stderr as "key: mk_...@...". Keep all of it: behind the @ is the Mullion it is for. It is yours
 # alone. This script never stores it, and neither should anything beside it: every agent runs this
 # same file. Any program can open a pipe with Mullion's name on it, so the key is only sent after
-# Windows has said that the other end is the Mullion it is for.
+# Windows has said that the other end is the Mullion it is for. `send` and `focus` send nothing at
+# all to anything but a Mullion.
 #
 # The WSL front end (mullion-pipe) passes its arguments as `--args-file <path>`: one base64 line
 # each for reason, caller and every argument, so no quoting survives a trip through wsl.exe. The
@@ -66,7 +67,7 @@ function New-Request([string]$op, [hashtable]$fields, [string]$why) {
 
 # Which Mullion is on the other end of this connection: its package, or the path of its exe if it
 # has none. Nothing if that can't be told, or if it isn't Mullion.
-function Get-Issuer($client, [int]$terminal) {
+function Get-Issuer($client, [long]$terminal) {
     if (-not ('MullionPipe.Server' -as [type])) {
         Add-Type -Namespace MullionPipe -Name Server -UsingNamespace System.Text -MemberDefinition @'
 [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint pid);
@@ -113,6 +114,14 @@ function Assert-Reason {
     }
 }
 
+# Before any pipe is opened: without a process in front, a pane goes to every Mullion there is.
+function Assert-Pane([string]$pane) {
+    if ($pane -notmatch '^\d+\.\d+\.\d+$') {
+        [Console]::Error.WriteLine("Not a pane: '$pane'. It is <window>.<tab>.<pane>, or <terminal>:<window>.<tab>.<pane>.")
+        exit 2
+    }
+}
+
 function Get-Failure($response) {
     $text = if ($response.message) { "$($response.error): $($response.message)" } else { "$($response.error)" }
     if ($response.keyKept) { $text += ' (Your key is not for this Mullion, so it was not sent.)' }
@@ -121,20 +130,21 @@ function Get-Failure($response) {
 
 function Get-Pipes {
     $names = [System.IO.Directory]::GetFiles('\\.\pipe\') | ForEach-Object { $_.Substring($_.LastIndexOf('\') + 1) } |
-        Where-Object { $_ -like 'wt-control-*' }
+        Where-Object { $_ -match '^wt-control-[0-9]{1,10}$' }
     if ($onlyPipe) { $names = $names | Where-Object { $_ -eq $onlyPipe } }
     return @($names)
 }
 
 # Sends the requests in order on one connection and returns one parsed response per request.
 # With -StopUnlessOk, a request that is not answered ok ends the conversation, so Enter is never
-# sent after a text write that was refused.
-function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk) {
+# sent after a text write that was refused. With -OnlyMullion, nothing is sent to another program.
+function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk, [switch]$OnlyMullion) {
     $responses = @()
-    $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut)
+    $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
     try {
         $client.Connect(2000)
-        $issuer = if ($keepsKey) { Get-Issuer $client (Get-Terminal $name) } else { $null }
+        $issuer = if ($keepsKey -or $OnlyMullion) { Get-Issuer $client (Get-Terminal $name) } else { $null }
+        if ($OnlyMullion -and -not $issuer) { throw 'The program behind this pipe is not Mullion, so nothing was sent to it.' }
         $itsKey = $issuer -and $ownKey -and $ownKey.EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)
         $encoding = New-Object System.Text.UTF8Encoding($false)
         $writer = New-Object System.IO.StreamWriter($client, $encoding)
@@ -144,9 +154,13 @@ function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk) 
             $line = [ordered]@{}
             foreach ($field in $request.Keys) { $line[$field] = $request[$field] }
             if ($itsKey) { $line['key'] = $ownKey }
-            if ($issuer) { $line['canKeepKey'] = $true }
+            if ($issuer -and $keepsKey) { $line['canKeepKey'] = $true }
             $writer.WriteLine(($line | ConvertTo-Json -Compress))
-            $response = $reader.ReadLine() | ConvertFrom-Json
+            # A person has up to 5 minutes to answer. Whoever says nothing for longer isn't going to.
+            $answer = $reader.ReadLineAsync()
+            if (-not $answer.Wait(330000)) { throw 'No answer came.' }
+            if ($null -eq $answer.Result) { throw 'The pipe was closed without an answer.' }
+            $response = $answer.Result | ConvertFrom-Json
             if ($ownKey -and -not $itsKey) { $response | Add-Member -NotePropertyName keyKept -NotePropertyValue $true -Force }
             $responses += $response
             if ($issuer -and "$($response.key)".EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)) { [Console]::Error.WriteLine("key: $($response.key)") }
@@ -160,7 +174,7 @@ function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk) 
     return $responses
 }
 
-function Get-Terminal([string]$name) { return [int]$name.Substring('wt-control-'.Length) }
+function Get-Terminal([string]$name) { return [long]$name.Substring('wt-control-'.Length) }
 
 $pipes = Get-Pipes
 if ($pipes.Count -eq 0) {
@@ -185,6 +199,7 @@ switch ($command) {
     }
     'read' {
         if ($rest.Count -lt 1) { Write-Usage }
+        Assert-Pane $rest[0]
         $lines = if ($rest.Count -gt 1) { [int]$rest[1] } else { 40 }
         $request = New-Request 'capture-pane' @{ pane = $rest[0]; lines = $lines } "read pane $($rest[0])"
         $found = $false
@@ -201,12 +216,13 @@ switch ($command) {
     }
     'send' {
         if ($rest.Count -lt 3 -or -not $rest[1]) { Write-Usage }
+        Assert-Pane $rest[0]
         Assert-Reason
         $text = New-Request 'send-input' @{ pane = $rest[0]; text = $rest[2]; requireContains = $rest[1] } ''
         $enter = New-Request 'send-input' @{ pane = $rest[0]; text = "`r"; requireContains = $rest[1] } ''
         $sent = $false
         foreach ($name in $pipes) {
-            $responses = @(Invoke-Pipe $name @($text, $enter) -StopUnlessOk)
+            $responses = @(Invoke-Pipe $name @($text, $enter) -StopUnlessOk -OnlyMullion)
             if ($responses.Count -eq 2 -and $responses[1].ok) {
                 "sent to terminal $(Get-Terminal $name) pane $($rest[0])"
                 $sent = $true
@@ -220,12 +236,12 @@ switch ($command) {
         if ($rest.Count -lt 1) { Write-Usage }
         Assert-Reason
         $target = $rest[0]
-        $fields = if ($target -match '^\{?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}?$') { @{ session = $target } } else { @{ pane = $target } }
+        $fields = if ($target -match '^\{?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}?$') { @{ session = $target } } else { Assert-Pane $target; @{ pane = $target } }
         $request = New-Request 'focus-pane' $fields ''
         $focused = $false
         $failure = "No pane $target."
         foreach ($name in $pipes) {
-            $response = @(Invoke-Pipe $name @($request))[0]
+            $response = @(Invoke-Pipe $name @($request) -OnlyMullion)[0]
             if ($response.ok) { "focused terminal $(Get-Terminal $name) pane $($response.id)"; $focused = $true; break }
             if ($response.error -ne 'no-such-pane') { $failure = Get-Failure $response }
         }
