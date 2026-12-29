@@ -69,7 +69,8 @@ HRESULT _CreatePseudoConsole(const HANDLE hToken,
                              const HANDLE hInput,
                              const HANDLE hOutput,
                              const DWORD dwFlags,
-                             _Inout_ PseudoConsole* pPty);
+                             _Inout_ PseudoConsole* pPty,
+                             const PCWSTR hostPath = nullptr);
 
 HRESULT _ResizePseudoConsole(_In_ const PseudoConsole* const pPty, _In_ const COORD size);
 HRESULT _ShowHidePseudoConsole(_In_ const PseudoConsole* const pPty, const bool show);

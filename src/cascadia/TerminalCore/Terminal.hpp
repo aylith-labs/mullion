@@ -86,6 +86,17 @@ public:
     {
     };
 
+    struct HyperlinkInfo
+    {
+        // The OSC 8 hyperlink ID, or 0 if there's none.
+        uint16_t id = 0;
+        // The auto-detected URL, if any. It's viewport-relative, half-open and may span multiple rows.
+        std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> interval;
+        // The cells covered by the hyperlink on the requested row (.height == 1).
+        // Viewport-relative. Empty if there's no hyperlink.
+        til::rect rect;
+    };
+
     static constexpr bool IsInputKey(WORD vkey)
     {
         return vkey != VK_CONTROL &&
@@ -157,7 +168,23 @@ public:
 
     std::wstring CurrentCommand() const;
 
-    void SerializeMainBuffer(HANDLE handle) const;
+    enum class SerializationResult
+    {
+        More,
+        Done,
+        Restart,
+    };
+    struct SerializationProgress
+    {
+        bool started = false;
+        uint64_t bufferId = 0;
+        uint64_t nextRow = 0; // counts those that have left the buffer
+        TextBuffer::SerializationState state;
+    };
+    uint64_t MainBufferMutationId() const noexcept;
+    til::CoordType MainBufferUsedRows() const;
+    SerializationResult SerializeMainBuffer(SerializationProgress& progress, size_t maxLength, std::wstring& buffer) const;
+    std::wstring SerializeScreen();
 
 #pragma region ITerminalApi
     // These methods are defined in TerminalApi.cpp
@@ -173,7 +200,7 @@ public:
     void ReturnAnswerback() override;
     void WarningBell() override;
     void SetWindowTitle(const std::wstring_view title) override;
-    CursorType GetUserDefaultCursorStyle() const noexcept override;
+    std::pair<CursorType, bool> GetUserDefaultCursorStyle() const noexcept override;
     bool ResizeWindow(const til::CoordType width, const til::CoordType height) override;
     void SetCodePage(const unsigned int codepage) noexcept override;
     void ResetCodePage() noexcept override;
@@ -223,10 +250,9 @@ public:
 
     std::wstring GetHyperlinkAtViewportPosition(const til::point viewportPos, HyperlinkSource* source = nullptr);
     std::wstring GetHyperlinkAtBufferPosition(const til::point bufferPos, HyperlinkSource* source = nullptr);
-    uint16_t GetHyperlinkIdAtViewportPosition(const til::point viewportPos);
     std::vector<VisibleLink> GetVisibleLinksUnderLock();
     std::shared_ptr<const GraphicsImage> GetImageAtViewportPosition(const til::point viewportPos) const;
-    std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> GetHyperlinkIntervalFromViewportPosition(const til::point viewportPos);
+    HyperlinkInfo GetHyperlinkInfoAtViewportPosition(const til::point viewportPos);
 #pragma endregion
 
 #pragma region IRenderData
@@ -446,6 +472,7 @@ private:
     mutable til::generation_t _lastSelectionGeneration{};
 
     CursorType _defaultCursorShape = CursorType::Legacy;
+    bool _defaultCursorBlinking = true;
     std::optional<Microsoft::Console::Render::TimerDuration> _cursorBlinkInterval;
 
     til::enumset<Mode> _systemMode{ Mode::AutoWrap };
@@ -486,9 +513,7 @@ private:
     std::wstring _workingDirectoryHost;
     bool _highContrastMode = false;
 
-    // This default fake font value is only used to check if the font is a raster font.
-    // Otherwise, the font is changed to a real value with the renderer via TriggerFontChange.
-    FontInfo _fontInfo{ DEFAULT_FONT_FACE, TMPF_TRUETYPE, 10, { 0, DEFAULT_FONT_SIZE }, CP_UTF8, false };
+    FontInfo _fontInfo;
     // In pixels. Until the font has been measured this is the size of the VT340, the same as in ConPTY.
     til::size _cellSize{ 10, 20 };
 #pragma region Text Selection

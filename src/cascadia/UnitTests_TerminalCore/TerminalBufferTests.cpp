@@ -768,7 +768,7 @@ void TerminalBufferTests::TestURLPatternDetection()
         const auto visStart = term->_VisibleStartIndex();
         const auto viewportRow = vpUrlRow - visStart;
 
-        auto interval = term->GetHyperlinkIntervalFromViewportPosition(til::point{ 0, viewportRow });
+        auto interval = term->GetHyperlinkInfoAtViewportPosition(til::point{ 0, viewportRow }).interval;
         VERIFY_IS_TRUE(interval.has_value(), L"Interval is found via viewport position.");
         VERIFY_ARE_EQUAL(interval->start.y, viewportRow, L"Interval start row is viewport-relative.");
         VERIFY_ARE_EQUAL(interval->start.x, 0, L"Interval starts at column 0.");
@@ -814,7 +814,7 @@ void TerminalBufferTests::TestDelimitedURLPatternDetection()
 
         Log::Comment(L"The hover interval spans the whole construct, brackets included");
         const auto visStart = term->_VisibleStartIndex();
-        const auto interval = term->GetHyperlinkIntervalFromViewportPosition(til::point{ 0, row - visStart });
+        const auto interval = term->GetHyperlinkInfoAtViewportPosition(til::point{ 0, row - visStart }).interval;
         VERIFY_IS_TRUE(interval.has_value(), L"An interval is found at the opening bracket.");
         VERIFY_ARE_EQUAL(interval->start.x, 0, L"The interval starts at the opening bracket.");
         // The tree stores half-open ranges, so stop is one past the closing bracket.

@@ -107,7 +107,8 @@ private:
     static bool _shouldPersistPeriodically(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
     void _setupSessionPersistence(bool enabled);
     void _persistState(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
-    void _finalizeSessionPersistence() const;
+    void _finalizeSessionPersistence(bool signingOut = false) const;
+    void _keepProgramsRunning(AppHost& host) const;
     void _rememberClosedWindow(AppHost& host);
     void _restoreWindowsClosedOnTheWayOut(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
     std::vector<std::wstring> _writePaneBuffers(AppHost& host) const;

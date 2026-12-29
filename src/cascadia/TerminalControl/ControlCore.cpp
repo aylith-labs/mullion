@@ -13,6 +13,7 @@
 
 #include "EventArgs.h"
 #include "../inc/FontRanges.h"
+#include "HistoryFile.h"
 #include "LinkCardLayout.h"
 #include "RestoredLine.h"
 #include "../../renderer/atlas/AtlasEngine.h"
@@ -73,8 +74,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                              Control::IControlAppearance unfocusedAppearance,
                              TerminalConnection::ITerminalConnection connection,
                              Windows::System::DispatcherQueue dispatcher) :
-        _desiredFont{ DEFAULT_FONT_FACE, 0, DEFAULT_FONT_WEIGHT, DEFAULT_FONT_SIZE, CP_UTF8 },
-        _actualFont{ DEFAULT_FONT_FACE, 0, DEFAULT_FONT_WEIGHT, { 0, DEFAULT_FONT_SIZE }, CP_UTF8, false },
         _dispatcher{ dispatcher }
     {
         static const auto textMeasurementInit = [&]() {
@@ -280,7 +279,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             });
 
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
-        shared->updateScrollBar = std::make_shared<ThrottledFunc<Control::ScrollPositionChangedArgs>>(
+        shared->updateScrollBar = std::make_shared<ThrottledFunc<CoreScrollPositionUpdate>>(
             _dispatcher,
             til::throttled_func_options{
                 .delay = std::chrono::milliseconds{ 8 },
@@ -291,7 +290,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
                     core->_refreshHoveredCell();
-                    core->ScrollPositionChanged.raise(*core, update);
+                    if (core->ScrollPositionChanged) [[likely]]
+                    {
+                        core->ScrollPositionChanged(update);
+                    }
                 }
             });
     }
@@ -329,10 +331,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Clear out any throttled funcs that we had wired up to run on this UI
         // thread. These will be recreated in _setupDispatcherAndCallbacks, when
         // we're re-attached to a new control (on a possibly new UI thread).
-        const auto shared = _shared.lock();
-        shared->outputIdle.reset();
-        shared->findWatchedText.reset();
-        shared->updateScrollBar.reset();
+        SharedState oldShared;
+        {
+            const auto shared = _shared.lock();
+            // outputIdle may be waiting on the console lock when we tear it down,
+            // while the VT output thread is waiting for the shared lock while
+            // holding the shared lock. Whoops. Destruct all shared state outside
+            // of the shared lock.
+            oldShared = std::move(*shared);
+        }
+
+        oldShared.outputIdle.reset();
+        oldShared.findWatchedText.reset();
+        oldShared.updateScrollBar.reset();
     }
 
     void ControlCore::AttachToNewControl()
@@ -516,6 +527,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return true;
     }
 
+    bool ControlCore::InitializeWithHwnd(const float actualWidth,
+                                         const float actualHeight,
+                                         const float compositionScale,
+                                         const uint64_t hwnd)
+    {
+        _owningHwnd = hwnd;
+
+        auto i = Initialize(actualWidth, actualHeight, compositionScale);
+        if (i)
+        {
+            auto lock = _terminal->LockForWriting();
+            (void)_renderEngine->SetHwnd(reinterpret_cast<HWND>(hwnd));
+        }
+        return i;
+    }
+
     // Method Description:
     // - Tell the renderer to start painting.
     // - !! IMPORTANT !! Make sure that we've attached our swap chain to an
@@ -555,7 +582,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - wstr: the string of characters to write to the terminal connection.
     // Return Value:
     // - <none>
-    void ControlCore::SendInput(const std::wstring_view wstr)
+    void ControlCore::_sendInput(const std::wstring_view wstr)
     {
         if (wstr.empty())
         {
@@ -607,11 +634,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalInput::OutputType out;
         {
             const auto lock = _terminal->LockForReading();
+            _renderer->ResetCursorBlinkTimeout();
             out = _terminal->SendCharEvent(ch, scanCode, modifiers);
         }
         if (out)
         {
-            SendInput(*out);
+            _sendInput(*out);
             return true;
         }
         return false;
@@ -652,6 +680,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                             const ::Microsoft::Terminal::Core::ControlKeyStates mods)
     {
         auto lock = _terminal->LockForWriting();
+        _renderer->ResetCursorBlinkTimeout();
 
         if (_shouldTryUpdateSelection(vkey) && _terminal->SelectionMode() == ::Terminal::SelectionInteractionMode::Mark)
         {
@@ -741,6 +770,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalInput::OutputType out;
         {
             const auto lock = _terminal->LockForWriting();
+            _renderer->ResetCursorBlinkTimeout();
 
             if (keyDown)
             {
@@ -784,7 +814,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (out)
         {
-            SendInput(*out);
+            _sendInput(*out);
             return true;
         }
         return false;
@@ -803,20 +833,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (out)
         {
-            SendInput(*out);
+            _sendInput(*out);
             return true;
         }
         return false;
     }
 
-    void ControlCore::UserScrollViewport(const int viewTop)
+    void ControlCore::UserScrollViewport(const int requestedViewTop, bool fromScrollBar)
     {
-        {
-            // This is a scroll event that wasn't initiated by the terminal
-            //      itself - it was initiated by the mouse wheel, or the scrollbar.
-            const auto lock = _terminal->LockForWriting();
-            _terminal->UserScrollViewport(viewTop);
-        }
+        // This is a scroll event that wasn't initiated by the terminal
+        //      itself - it was initiated by the mouse wheel, or the scrollbar.
+        const auto lock = _terminal->LockForWriting();
+        const auto previousScrollOffset = _terminal->GetScrollOffset();
+
+        _renderer->ResetCursorBlinkTimeout();
+        _terminal->UserScrollViewport(requestedViewTop);
 
         // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
         _refreshHoveredCell();
@@ -826,6 +857,38 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             (*shared->outputIdle)();
         }
+
+        // Checking viewTop against ScrollOffset would exclude cases where the
+        // terminal itself elected not to scroll (i.e. in the alt buffer).
+        const auto finalScrollOffset = _terminal->GetScrollOffset();
+
+        if (previousScrollOffset == finalScrollOffset)
+        {
+            // Scrolling alone cannot change the buffer or viewport height, so
+            // if the viewport top hasn't changed there is nothing to notify
+            // consumers about.
+            return;
+        }
+
+        const auto viewHeight = _terminal->GetViewport().Dimensions().height;
+        const auto bufferSize = _terminal->GetBufferHeight();
+        CoreScrollPositionUpdate update{
+            .applyViewportTop = !fromScrollBar,
+            .viewportTop = finalScrollOffset,
+            .viewportHeight = viewHeight,
+            .bufferHeight = bufferSize,
+        };
+
+        // Produce the scroll update under both the console lock and the shared
+        // lock to reduce the incidence of torn state in the buffer/viewport
+        // sizes from the VT parser.
+        _emitScrollUpdate(*shared, update);
+    }
+
+    void ControlCore::ResetCursorBlinkTimeout()
+    {
+        const auto lock = _terminal->LockForWriting();
+        _renderer->ResetCursorBlinkTimeout();
     }
 
     void ControlCore::AdjustOpacity(const float adjustment)
@@ -937,20 +1000,33 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // to update something, then lock again to write the terminal.
 
         _lastHoveredCell = terminalPosition;
-        uint16_t newId{ 0u };
-        // we can't use auto here because we're pre-declaring newInterval.
-        decltype(_terminal->GetHyperlinkIntervalFromViewportPosition({})) newInterval{ std::nullopt };
+        ::Microsoft::Terminal::Core::Terminal::HyperlinkInfo newLink;
+
         if (terminalPosition.has_value())
         {
             const auto lock = _terminal->LockForReading();
-            newId = _terminal->GetHyperlinkIdAtViewportPosition(*terminalPosition);
-            newInterval = _terminal->GetHyperlinkIntervalFromViewportPosition(*terminalPosition);
+            const til::rect viewport{ _terminal->GetViewport().Dimensions() };
+
+            if (viewport.contains(*terminalPosition))
+            {
+                newLink = _terminal->GetHyperlinkInfoAtViewportPosition(*terminalPosition);
+            }
+            else
+            {
+                // Clicks in the padding shouldn't open links at the edges.
+            }
         }
 
         // If the hyperlink ID changed or the interval changed, trigger a redraw all
         // (so this will happen both when we move onto a link and when we move off a link)
-        if (newId != _lastHoveredId ||
-            (newInterval != _lastHoveredInterval))
+        const auto linkChanged = newLink.id != _lastHoveredLink.id || newLink.interval != _lastHoveredLink.interval;
+        // GH#11735: The hyperlink tooltip needs to cover the hovered part of the link,
+        // which changes when moving between rows of a link that spans multiple rows.
+        const auto rectChanged = newLink.rect != _lastHoveredLink.rect;
+
+        _lastHoveredLink = newLink;
+
+        if (linkChanged)
         {
             // Introduce scope for lock - we don't want to raise the
             // HoveredHyperlinkChanged event under lock, because then handlers
@@ -959,13 +1035,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 const auto lock = _terminal->LockForWriting();
 
-                _lastHoveredId = newId;
-                _lastHoveredInterval = newInterval;
-                _renderer->UpdateHyperlinkHoveredId(newId);
-                _renderer->UpdateLastHoveredInterval(newInterval);
+                _renderer->UpdateHyperlinkHoveredId(newLink.id);
+                _renderer->UpdateLastHoveredInterval(newLink.interval);
                 _renderer->TriggerRedrawAll();
             }
+        }
 
+        if (linkChanged || rectChanged)
+        {
             HoveredHyperlinkChanged.raise(*this, nullptr);
         }
     }
@@ -973,6 +1050,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     winrt::hstring ControlCore::GetHyperlink(const Core::Point pos, ::Microsoft::Terminal::Core::HyperlinkSource* source) const
     {
         const auto lock = _terminal->LockForReading();
+        const til::rect viewport{ _terminal->GetViewport().Dimensions() };
+        // Clicks in the padding shouldn't open links at the edges.
+        if (!viewport.contains(til::point{ pos }))
+        {
+            return {};
+        }
         const auto uri = _terminal->GetHyperlinkAtViewportPosition(til::point{ pos }, source);
         // Clicks go through here, and the restored line has nowhere to go. Hovering
         // asks HoveredUriText, which does report it.
@@ -1057,6 +1140,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     Windows::Foundation::IReference<Core::Point> ControlCore::HoveredCell() const
     {
         return _lastHoveredCell.has_value() ? Windows::Foundation::IReference<Core::Point>{ _lastHoveredCell.value().to_core_point() } : nullptr;
+    }
+
+    til::rect ControlCore::HoveredHyperlinkRect() const noexcept
+    {
+        return _lastHoveredLink.rect;
     }
 
     static FontVariants _readFontVariants(const IControlSettings& settings)
@@ -1225,13 +1313,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _fontVariants = _readFontVariants(_settings);
             _cellWidth = CSSLengthPercentage::FromString(_settings.CellWidth().c_str());
             _cellHeight = CSSLengthPercentage::FromString(_settings.CellHeight().c_str());
+            _desiredFont.SetFaceName(std::wstring{ std::wstring_view{ _settings.FontFace() } });
+            _desiredFont.SetWeight(_settings.FontWeight().Weight);
+            _desiredFont.SetCodePage(CP_UTF8);
+            _desiredFont.SetCellWidth(_cellWidth);
+            _desiredFont.SetCellHeight(_cellHeight);
+            _desiredFont.SetEnableBuiltinGlyphs(_builtinGlyphs);
+            _desiredFont.SetEnableColorGlyphs(_colorGlyphs);
+            _desiredFont.SetVariants(_fontVariants);
             _runtimeOpacity = std::nullopt;
             _runtimeFocusedOpacity = std::nullopt;
 
             // Manually turn off acrylic if they turn off transparency.
             _runtimeUseAcrylic = _settings.Opacity() < 1.0 && _settings.UseAcrylic();
 
-            const auto sizeChanged = _setFontSizeUnderLock(_settings.FontSize() + _accumulatedFontSizeDelta);
+            const auto sizeChanged = _setFontSizeUnderLock();
 
             // Update the terminal core with its new Core settings
             _terminal->UpdateSettings(_settings);
@@ -1410,8 +1506,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto newDpi = static_cast<int>(lrint(_compositionScale * USER_DEFAULT_SCREEN_DPI));
 
-        _terminal->SetFontInfo(_actualFont);
-
         if (_renderEngine)
         {
             static constexpr auto cloneMap = [](const auto& map) {
@@ -1437,9 +1531,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             LOG_IF_FAILED(_renderEngine->UpdateDpi(newDpi));
             LOG_IF_FAILED(_renderEngine->UpdateFont(_desiredFont, _actualFont, featureMap, axesMap));
 
-            _terminal->SetCellSize(_actualFont.GetSize());
+            _terminal->SetCellSize(_actualFont.GetCellSizeInPhysicalPx());
             _updateConnectionCellSize();
         }
+
+        _terminal->SetFontInfo(_actualFont);
     }
 
     // Applications ask for the size of a cell to scale their images. ConPTY answers
@@ -1456,33 +1552,44 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlCore::_raiseFontSizeChanged()
     {
-        const auto actualNewSize = _actualFont.GetSize();
+        const auto actualNewSize = _actualFont.GetCellSizeInPhysicalPx();
         FontSizeChanged.raise(*this, winrt::make<FontSizeChangedArgs>(actualNewSize.width, actualNewSize.height));
     }
 
     // Method Description:
     // - Set the font size of the terminal control.
-    // Arguments:
-    // - fontSize: The size of the font.
     // Return Value:
     // - Returns true if you need to call _refreshSizeUnderLock().
-    bool ControlCore::_setFontSizeUnderLock(float fontSize)
+    bool ControlCore::_setFontSizeUnderLock()
     {
-        // Make sure we have a non-zero font size
-        const auto newSize = std::max(fontSize, 1.0f);
-        const auto fontFace = _settings.FontFace();
-        const auto fontWeight = _settings.FontWeight();
-        _desiredFont = { fontFace, 0, fontWeight.Weight, newSize, CP_UTF8 };
-        _actualFont = { fontFace, 0, fontWeight.Weight, _desiredFont.GetEngineSize(), CP_UTF8, false };
+        const auto before = _actualFont.GetCellSizeInPhysicalPx();
+        auto fontSize = _settings.FontSize();
+        auto cellHeight = _cellHeight;
 
-        _desiredFont.SetEnableBuiltinGlyphs(_builtinGlyphs);
-        _desiredFont.SetEnableColorGlyphs(_colorGlyphs);
-        _desiredFont.SetVariants(_fontVariants);
-        _desiredFont.SetCellSize(_cellWidth, _cellHeight);
+        if (_accumulatedFontSizeDelta != 0)
+        {
+            if (fontSize <= 0 && cellHeight.Reference() != CSSLengthPercentage::ReferenceFrame::None)
+            {
+                // No font-size & some cell-height = we can scale the cell height.
+                const auto height = cellHeight.Resolve(0, 72.0f, 16.0f, 8.0f) * (96.0f / 72.0f);
+                cellHeight = CSSLengthPercentage::FromPixel(std::max(height + _accumulatedFontSizeDelta, 1.0f));
+            }
+            else
+            {
+                // Otherwise, we can only scale by font-size (which may also be undefined).
+                if (fontSize <= 0)
+                {
+                    fontSize = DEFAULT_FONT_SIZE;
+                }
+                fontSize = std::max(fontSize + _accumulatedFontSizeDelta, 1.0f);
+            }
+        }
 
-        const auto before = _actualFont.GetSize();
+        _desiredFont.SetFontSizeInPt(fontSize);
+        _desiredFont.SetCellHeight(cellHeight);
+
         _updateFont();
-        const auto after = _actualFont.GetSize();
+        const auto after = _actualFont.GetCellSizeInPhysicalPx();
         return before != after;
     }
 
@@ -1510,7 +1617,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto lock = _terminal->LockForWriting();
 
-            if (_setFontSizeUnderLock(_settings.FontSize() + _accumulatedFontSizeDelta))
+            if (_setFontSizeUnderLock())
             {
                 _refreshSizeUnderLock();
             }
@@ -1545,7 +1652,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Don't resize below the visible minimum. A 1-cell viewport can hang
         // TextBuffer::Reflow on a wide glyph (GH#19996). The buffer also
         // doesn't like being size 0.
-        const auto cell = _actualFont.GetSize();
+        const auto cell = _actualFont.GetCellSizeInPhysicalPx();
         cx = std::max(cx, cell.width * MINIMUM_VISIBLE_CELLS);
         cy = std::max(cy, cell.height * MINIMUM_VISIBLE_CELLS);
 
@@ -1796,24 +1903,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // Method Description:
     // - Pre-process text pasted (presumably from the clipboard)
     //   before sending it over the terminal's connection.
-    void ControlCore::PasteText(const winrt::hstring& hstr)
+    void ControlCore::WriteInputString(const std::wstring_view& str, WriteInputStringType type)
     {
-        using namespace ::Microsoft::Console::Utils;
-
-        auto filtered = FilterStringForPaste(hstr, CarriageReturnNewline | ControlCodes);
-        if (BracketedPasteEnabled())
+        switch (type)
         {
-            filtered.insert(0, L"\x1b[200~");
-            filtered.append(L"\x1b[201~");
+        case WriteInputStringType::Clipboard:
+        {
+            using namespace ::Microsoft::Console::Utils;
+
+            auto filtered = FilterStringForPaste(str, CarriageReturnNewline | ControlCodes);
+            if (BracketedPasteEnabled())
+            {
+                filtered.insert(0, L"\x1b[200~");
+                filtered.append(L"\x1b[201~");
+            }
+
+            // It's important to not hold the terminal lock while calling this function as sending the data may take a long time.
+            _sendInput(filtered);
+
+            const auto lock = _terminal->LockForWriting();
+            _terminal->ClearSelection();
+            _updateSelectionUI();
+            _terminal->TrySnapOnInput();
+            return;
         }
-
-        // It's important to not hold the terminal lock while calling this function as sending the data may take a long time.
-        SendInput(filtered);
-
-        const auto lock = _terminal->LockForWriting();
-        _terminal->ClearSelection();
-        _updateSelectionUI();
-        _terminal->TrySnapOnInput();
+        case WriteInputStringType::Raw:
+            _sendInput(str);
+            return;
+        }
     }
 
     FontInfo ControlCore::GetFont() const
@@ -1823,7 +1940,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     winrt::Windows::Foundation::Size ControlCore::FontSize() const noexcept
     {
-        const auto fontSize = _actualFont.GetSize();
+        const auto fontSize = _actualFont.GetCellSizeInPhysicalPx();
         return {
             static_cast<float>(fontSize.width),
             static_cast<float>(fontSize.height)
@@ -1837,7 +1954,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     winrt::Windows::Foundation::Size ControlCore::FontSizeInDips() const
     {
-        const auto fontSize = _actualFont.GetSize();
+        const auto fontSize = _actualFont.GetCellSizeInPhysicalPx();
         const auto scale = 1.0f / _compositionScale;
         return {
             fontSize.width * scale,
@@ -2025,26 +2142,36 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                      const int viewHeight,
                                                      const int bufferSize)
     {
+        // Start the throttled update of our scrollbar.
+        auto shared = _shared.lock_shared();
+        _emitScrollUpdate(*shared,
+                          {
+                              .applyViewportTop = true,
+                              .viewportTop = viewTop,
+                              .viewportHeight = viewHeight,
+                              .bufferHeight = bufferSize,
+                          });
+    }
+
+    void ControlCore::_emitScrollUpdate(const SharedState& shared, const CoreScrollPositionUpdate& update)
+    {
         if (!_initializedTerminal.load(std::memory_order_relaxed))
         {
             return;
         }
 
-        // Start the throttled update of our scrollbar.
-        auto update{ winrt::make<ScrollPositionChangedArgs>(viewTop,
-                                                            viewHeight,
-                                                            bufferSize) };
-
         if (_inUnitTests) [[unlikely]]
         {
-            ScrollPositionChanged.raise(*this, update);
+            if (ScrollPositionChanged) [[unlikely]]
+            {
+                ScrollPositionChanged(update);
+            }
         }
         else
         {
-            const auto shared = _shared.lock_shared();
-            if (shared->updateScrollBar)
+            if (shared.updateScrollBar)
             {
-                shared->updateScrollBar->Run(update);
+                shared.updateScrollBar->Run(update);
             }
         }
     }
@@ -2333,13 +2460,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closeConnection();
     }
 
-    void ControlCore::PersistTo(HANDLE handle) const
-    {
-        const auto lock = _terminal->LockForReading();
-        _terminal->SerializeMainBuffer(handle);
-    }
-
-    void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine) const
+    // The program goes on where it was if "continues" is set: then what comes next is the text of
+    // SerializeScreen, and that starts at the last row of the text.
+    void ControlCore::RestoreFromPath(const wchar_t* path, const bool showRestoredLine, const bool continues) const
     {
         wil::unique_handle file{ CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
 
@@ -2387,38 +2510,39 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
 
-        wchar_t buffer[32 * 1024];
-        DWORD read = 0;
-
-        // Ensure the text file starts with a UTF-16 BOM.
-        if (!ReadFile(file.get(), &buffer[0], 2, &read, nullptr) || read < 2 || buffer[0] != L'\uFEFF')
+        // The line break that may be the last one.
+        std::wstring lineBreak;
+        const auto isHistory = ::Microsoft::Terminal::HistoryFile::Read(file.get(), [&](std::wstring_view text) {
+            const auto lock = _terminal->LockForWriting();
+            if (continues && !text.empty())
+            {
+                _terminal->Write(lineBreak);
+                const auto end = text.find_last_not_of(L"\r\n") + 1;
+                const auto keep = std::max(end, text.size() - std::min<size_t>(text.size(), 2));
+                lineBreak = text.substr(keep);
+                text = text.substr(0, keep);
+            }
+            _terminal->Write(text);
+        });
+        if (!isHistory)
         {
             return;
         }
 
-        for (;;)
+        const auto lock = _terminal->LockForWriting();
+        if (continues)
         {
-            if (!ReadFile(file.get(), &buffer[0], sizeof(buffer), &read, nullptr))
-            {
-                break;
-            }
-
-            const auto lock = _terminal->LockForWriting();
-            _terminal->Write({ &buffer[0], read / 2 });
-
-            if (read < sizeof(buffer))
-            {
-                // Normally the cursor should already be at the start of the line, but let's be absolutely sure it is.
-                if (_terminal->GetTextBuffer().GetCursor().GetPosition().x != 0)
-                {
-                    _terminal->Write(L"\r\n");
-                }
-                _terminal->Write(message);
-                // What was here before the restart is no news.
-                _terminal->SetWatchedText(_watchedPatterns);
-                break;
-            }
+            _terminal->SetWatchedText(_watchedPatterns);
+            return;
         }
+        // Normally the cursor should already be at the start of the line, but let's be absolutely sure it is.
+        if (_terminal->GetTextBuffer().GetCursor().GetPosition().x != 0)
+        {
+            _terminal->Write(L"\r\n");
+        }
+        _terminal->Write(message);
+        // What was here before the restart is no news.
+        _terminal->SetWatchedText(_watchedPatterns);
     }
 
     void ControlCore::_rendererWarning(const HRESULT hr, wil::zwstring_view parameter)
@@ -2586,12 +2710,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // outside mouse mode, AND the user has RepositionCursorWithMouse turned
         // on, let's try to move the cursor.
         //
-        // We'll only move the cursor if the user has clicked after the last
-        // mark, if there is one. That means the user also needs to set up
-        // shell integration to enable this feature.
+        // We'll only move the cursor while editing a command, and only if the
+        // user has clicked after the last mark. That means the user also needs
+        // to set up shell integration to enable this feature.
         //
         // As noted in GH #8573, there's plenty of edge cases with this
         // approach, but it's good enough to bring value to 90% of use cases.
+
+        const auto& buffer = _terminal->GetTextBuffer();
+        if (buffer.GetCurrentAttributes().GetMarkAttributes() != MarkKind::Command)
+        {
+            return;
+        }
 
         // Does the current buffer line have a mark on it?
         const auto& marks{ _terminal->GetMarkExtents() };
@@ -2599,7 +2729,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto& last{ marks.back() };
             const auto [start, end] = last.GetExtent();
-            const auto& buffer = _terminal->GetTextBuffer();
             const auto cursorPos = buffer.GetCursor().GetPosition();
             const auto bufferSize = buffer.GetSize();
             auto lastNonSpace = buffer.GetLastNonSpaceCharacter();
@@ -2667,7 +2796,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     // Sending input requires that we're unlocked, because
                     // writing the input pipe may block indefinitely.
                     const auto suspension = _terminal->SuspendLock();
-                    SendInput(buffer);
+                    _sendInput(buffer);
                 }
             }
         }
@@ -3060,6 +3189,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - <none>
     void ControlCore::WindowVisibilityChanged(const bool showOrHide)
     {
+        // There's no point in rendering while minimized. The renderer exists from the
+        // constructor onward, so this doesn't need to wait for initialization.
+        _windowVisible = showOrHide;
+        _renderer->AllowPainting(Render::InhibitionSource::Host, _windowVisible && _contentVisible);
+
         if (_initializedTerminal.load(std::memory_order_relaxed))
         {
             // show is true, hide is false
@@ -3068,6 +3202,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 conpty.ShowHide(showOrHide);
             }
         }
+    }
+
+    // Call this when the control becomes visible/hidden (= added/removed from the UI).
+    void ControlCore::ContentVisibilityChanged(const bool visible)
+    {
+        _contentVisible = visible;
+        // TODO: Alternatively we could design it such that:
+        // - We have a 2nd "Host" type to differentiate between window and content visibility
+        // - Claims aren't flags, but actually return a handle that you use to unclaim them
+        // The latter is probably more flexible at the cost of debuggability.
+        _renderer->AllowPainting(Render::InhibitionSource::Host, _windowVisible && _contentVisible);
     }
 
     // Method Description:
@@ -3267,27 +3412,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         }
 
-        const auto viewHeight = ViewportSize().Height;
-        const auto bufferSize = BufferHeight();
-
-        // UserScrollViewport, to update the Terminal about where the viewport should be
-        // then raise a _terminalScrollPositionChanged to inform the control to update the scrollbar.
+        // Update the Terminal about where the viewport should be.
         if (tgt.has_value())
         {
             UserScrollViewport(tgt->start.y);
-            _terminalScrollPositionChanged(tgt->start.y, viewHeight, bufferSize);
         }
         else
         {
             if (direction == ScrollToMarkDirection::Last || direction == ScrollToMarkDirection::Next)
             {
                 UserScrollViewport(BufferHeight());
-                _terminalScrollPositionChanged(BufferHeight(), viewHeight, bufferSize);
             }
             else if (direction == ScrollToMarkDirection::First || direction == ScrollToMarkDirection::Previous)
             {
                 UserScrollViewport(0);
-                _terminalScrollPositionChanged(0, viewHeight, bufferSize);
             }
         }
     }
@@ -3545,6 +3683,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     ControlCore::TimerHandle ControlCore::RegisterRenderTimer(const char* name, std::function<void()> callback)
     {
+        const auto lock = _terminal->LockForWriting();
         return _renderer->RegisterTimer(name, [cb = std::move(callback)](auto&&, auto&&) {
             cb();
         });
@@ -3552,16 +3691,39 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     bool ControlCore::IsRenderTimerRunning(TimerHandle h)
     {
+        const auto lock = _terminal->LockForReading();
         return _renderer->IsTimerRunning(h);
     }
 
     void ControlCore::StartRepeatingRenderTimer(TimerHandle h, uint64_t micros)
     {
+        const auto lock = _terminal->LockForWriting();
         _renderer->StartRepeatingTimer(h, std::chrono::microseconds(micros));
     }
 
     void ControlCore::StopRenderTimer(TimerHandle h)
     {
+        const auto lock = _terminal->LockForWriting();
         _renderer->StopTimer(h);
+    }
+
+    winrt::Windows::Foundation::Size ControlCore::RenderedSize()
+    {
+        return { _panelWidth, _panelHeight };
+    }
+
+    void ControlCore::ResizeToDimensions(uint32_t width, uint32_t height, winrt::Windows::Foundation::Size& newSizeInPixels)
+    {
+        if (!_renderEngine)
+        {
+            throw winrt::hresult_error(E_INVALIDARG);
+        }
+        auto pixelSize = _renderEngine->GetViewportInPixels(Viewport::FromDimensions({ 0, 0 }, til::size{ static_cast<til::CoordType>(width), static_cast<til::CoordType>(height) }));
+        SizeOrScaleChanged(static_cast<float>(pixelSize.Width()) / _compositionScale, static_cast<float>(pixelSize.Height()) / _compositionScale, _compositionScale);
+        auto newSize = RenderedSize();
+        newSizeInPixels = {
+            newSize.Width * _compositionScale,
+            newSize.Height * _compositionScale,
+        };
     }
 }

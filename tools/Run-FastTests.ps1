@@ -61,10 +61,6 @@ function Find-Package([string]$Filter) {
     return $package.FullName
 }
 
-$wilHeader = Get-ChildItem (Find-Package 'Microsoft.Windows.ImplementationLibrary.*') -Recurse -File -Filter resource.h |
-    Where-Object { $_.Directory.Name -eq 'wil' } | Select-Object -First 1
-if (-not $wilHeader) { throw 'WIL headers were not found in the package' }
-$wil = $wilHeader.Directory.Parent.FullName
 $taef = Join-Path (Find-Package 'Microsoft.Taef.*') 'build'
 
 # The same manifest, triplet and feature as Deploy-TerminalSlots.ps1, so the
@@ -79,6 +75,7 @@ $vcpkgInstalled = Join-Path $WorkDir 'vcpkg'
 & $vcpkg install --x-wait-for-lock --triplet x64-windows-static "--vcpkg-root=$(Split-Path -Parent $vcpkg)" "--x-manifest-root=$Root" "--x-install-root=$vcpkgInstalled" --x-feature=terminal | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed ($LASTEXITCODE)" }
 $vcpkgTriplet = Join-Path $vcpkgInstalled 'x64-windows-static'
+if (-not (Test-Path "$vcpkgTriplet\include\wil\resource.h")) { throw 'WIL headers were not installed by vcpkg' }
 
 function Start-Compile([string]$Name, [string[]]$ClArgs) {
     $obj = Join-Path $WorkDir "$Name.obj"
@@ -86,7 +83,7 @@ function Start-Compile([string]$Name, [string[]]$ClArgs) {
     $psi = [System.Diagnostics.ProcessStartInfo]::new('cl.exe')
     $psi.UseShellExecute = $false
     # ArgumentList, so a path with a space in it is escaped for us.
-    foreach ($a in @('/nologo', '/EHsc', '/std:c++20', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DUNICODE', '/D_UNICODE', "/Fo:$obj\", "/I$wil") + $ClArgs) {
+    foreach ($a in @('/nologo', '/EHsc', '/std:c++20', '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/DUNICODE', '/D_UNICODE', "/Fo:$obj\", "/I$vcpkgTriplet\include") + $ClArgs) {
         $psi.ArgumentList.Add($a)
     }
     return @{ Name = $Name; Process = [System.Diagnostics.Process]::Start($psi) }

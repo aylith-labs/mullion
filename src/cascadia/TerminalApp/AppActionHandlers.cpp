@@ -62,7 +62,7 @@ namespace winrt::TerminalApp::implementation
         args.Handled(true);
     }
 
-    void TerminalPage::_HandleDuplicateTab(const IInspectable& /*sender*/,
+    void TerminalPage::_HandleDuplicateTab(const IInspectable& sender,
                                            const ActionEventArgs& args)
     {
         // A small window is for the one pane it was made for.
@@ -70,7 +70,10 @@ namespace winrt::TerminalApp::implementation
         {
             return;
         }
-        _DuplicateFocusedTab();
+        if (const auto tab{ _senderOrFocusedTab(sender) })
+        {
+            _DuplicateTab(*tab);
+        }
         args.Handled(true);
     }
 
@@ -226,7 +229,7 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto termControl{ _senderOrActiveControl(sender) })
             {
-                termControl.SendInput(realArgs.Input());
+                termControl.WriteInputString(realArgs.Input(), WriteInputStringType::Raw);
                 args.Handled(true);
             }
         }
@@ -548,8 +551,11 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_HandlePasteText(const IInspectable& /*sender*/,
                                         const ActionEventArgs& args)
     {
-        _PasteText();
-        args.Handled(true);
+        if (const auto& control{ _GetActiveControl() })
+        {
+            _PasteFromClipboardHandler(control, nullptr);
+            args.Handled(true);
+        }
     }
 
     void TerminalPage::_HandleNewTab(const IInspectable& /*sender*/,

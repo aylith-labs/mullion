@@ -30,9 +30,12 @@
   <!-- ========================= Headers ======================== -->
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="HwndTerminal.h" />
+    <ClInclude Include="HwndTerminalAutomationPeer.h" />
     <ClInclude Include="ControlCore.h" />
     <ClInclude Include="ControlInteractivity.h" />
     <ClInclude Include="LinkLabels.h" />
+    <ClInclude Include="HistoryFile.h" />
     <ClInclude Include="LinkCard.h">
       <DependentUpon>LinkCard.xaml</DependentUpon>
     </ClInclude>
@@ -74,14 +77,14 @@
     </ClInclude>
     <ClInclude Include="TermControlAutomationPeer.h" />
     <ClInclude Include="XamlUiaTextRange.h" />
-    <ClInclude Include="HwndTerminal.hpp" />
-    <ClInclude Include="HwndTerminalAutomationPeer.hpp" />
   </ItemGroup>
   <!-- ========================= Cpp Files ======================== -->
   <ItemGroup>
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="HwndTerminal.cpp" />
+    <ClCompile Include="HwndTerminalAutomationPeer.cpp" />
     <ClCompile Include="ControlCore.cpp" />
     <ClCompile Include="ControlCore.ViMode.cpp" />
     <ClCompile Include="ControlInteractivity.cpp" />
@@ -133,7 +136,9 @@
     <ClCompile Include="TermControl.ReadAloud.cpp" />
     <ClCompile Include="TermControl.Streamer.cpp" />
     <ClCompile Include="TermControl.Gradient.cpp" />
+    <ClCompile Include="ControlCore.Persistence.cpp" />
     <ClCompile Include="ControlCore.Shaders.cpp" />
+    <ClCompile Include="HistoryFile.cpp" />
     <!-- Apart from everything else, because of the headers of the libraries it uses. -->
     <ClCompile Include="GlslShader.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -141,8 +146,6 @@
     <ClCompile Include="ImageEncoding.cpp" />
     <ClCompile Include="TermControlAutomationPeer.cpp" />
     <ClCompile Include="XamlUiaTextRange.cpp" />
-    <ClCompile Include="HwndTerminal.cpp" />
-    <ClCompile Include="HwndTerminalAutomationPeer.cpp" />
   </ItemGroup>
   <!-- ========================= idl Files ======================== -->
   <ItemGroup>

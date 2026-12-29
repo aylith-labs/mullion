@@ -37,6 +37,12 @@ try
         _recreateAdapter();
     }
 
+    // The first RetroArch preset can come at any time, and it needs another kind of device.
+    if (_b && _needsFreeThreadedDevice() && WI_IsFlagSet(_p.device->GetCreationFlags(), D3D11_CREATE_DEVICE_SINGLETHREADED))
+    {
+        _b.reset();
+    }
+
     if (!_b)
     {
         _recreateBackend();
@@ -168,6 +174,12 @@ void AtlasEngine::_recreateAdapter()
     }
 }
 
+// RetroArch presets are compiled on another thread.
+bool AtlasEngine::_needsFreeThreadedDevice() const noexcept
+{
+    return std::ranges::any_of(_p.s->misc->customShaders, [](const auto& shader) { return RetroArchPreset::IsPreset(shader.path); });
+}
+
 void AtlasEngine::_recreateBackend()
 {
     // D3D11 defers the destruction of objects and only one swap chain can be associated with a
@@ -188,6 +200,11 @@ void AtlasEngine::_recreateBackend()
         | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS
         // Direct2D support.
         | D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+
+    if (_needsFreeThreadedDevice())
+    {
+        WI_ClearFlag(deviceFlags, D3D11_CREATE_DEVICE_SINGLETHREADED);
+    }
 
     if (WI_IsFlagSet(_p.dxgi.adapterFlags, DXGI_ADAPTER_FLAG_SOFTWARE))
     {

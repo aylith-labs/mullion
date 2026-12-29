@@ -655,7 +655,7 @@ namespace winrt::TerminalApp::implementation
         // caller sends exactly the characters it wants the shell to receive,
         // and sends the Enter as its own call - a lot of TUIs treat one write
         // containing both text and \r as a bulk paste and never submit it.
-        control.SendInput(text);
+        control.WriteInputString(text, WriteInputStringType::Raw);
         return TerminalApp::ControlPipeStatus::Ok;
     }
 

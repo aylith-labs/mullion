@@ -367,6 +367,20 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  KeepRunning  -->
+            <local:SettingsCard x:Name="KeepRunning"
+                                x:Uid="Profile_KeepRunning"
+                                IsForkFeature="True"
+                                Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.KeepRunning, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="KeepRunning"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  AutoMarkPrompts  -->
             <local:SettingsCard x:Name="AutoMarkPrompts"
                                 x:Uid="Profile_AutoMarkPrompts"
