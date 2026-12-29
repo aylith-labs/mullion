@@ -31,6 +31,7 @@ class AdapterTest;
 namespace Microsoft::Console::VirtualTerminal
 {
     class ITermImages;
+    class GlyphProtocol;
     class KittyGraphics;
 
     class AdaptDispatch : public ITermDispatch
@@ -202,6 +203,7 @@ namespace Microsoft::Console::VirtualTerminal
         void PlaySounds(const VTParameters parameters) override; // DECPS
 
         StringHandler KittyGraphicsCommand() override; // APC G
+        StringHandler GlyphProtocolCommand() override; // APC 25a1
 
         void SetOptionalFeatures(const til::enumset<OptionalFeature> features) noexcept override;
 
@@ -328,6 +330,8 @@ namespace Microsoft::Console::VirtualTerminal
         std::shared_ptr<SixelParser> _sixelParser;
         friend class KittyGraphics;
         std::shared_ptr<KittyGraphics> _kittyGraphics;
+        std::shared_ptr<GlyphProtocol> _glyphProtocol;
+        void _executeGlyphProtocol(std::string_view command, bool cut);
         friend class ITermImages;
         std::shared_ptr<ITermImages> _itermImages;
         KittyGraphics& _graphics();

@@ -8,6 +8,7 @@
 
 #include "Backend.h"
 #include "BuiltinGlyphs.h"
+#include "CustomGlyphs.h"
 #include "DWriteTextAnalysis.h"
 #include "../../interactivity/win32/CustomWindowMessages.h"
 
@@ -81,6 +82,8 @@ try
         _api.invalidatedRows = invalidatedRowsAll;
         _api.scrollOffset = 0;
     }
+
+    _p.customGlyphs = _api.customGlyphs;
 
     // Clamp invalidation rects into valid value ranges.
     {
@@ -267,6 +270,7 @@ CATCH_RETURN()
 try
 {
     _flushBufferLine();
+    _api.customGlyphSpread.reset();
 
     for (const auto r : _p.rows)
     {
@@ -893,6 +897,15 @@ void AtlasEngine::_flushBufferLine()
     // This would seriously blow us up otherwise.
     Expects(_api.bufferLineColumn.size() == _api.bufferLine.size() + 1);
 
+    // Now that the text after it is known, the glyph may have to make do with one cell.
+    if (const auto spread = std::exchange(_api.customGlyphSpread, std::nullopt))
+    {
+        if (spread->first == _api.bufferLineColumn.front() && _api.bufferLine.front() != L' ')
+        {
+            _p.rows[_api.lastPaintBufferLineCoord.y]->glyphIndices[spread->second] -= CustomGlyphWideSurrogate;
+        }
+    }
+
     const auto builtinGlyphs = _p.s->font->builtinGlyphs;
     const auto beg = _api.bufferLine.data();
     const auto len = _api.bufferLine.size();
@@ -912,7 +925,7 @@ void AtlasEngine::_flushBufferLine()
                 codepoint = til::combine_surrogates(codepoint, beg[i++]);
             }
 
-            const auto c = (builtinGlyphs && BuiltinGlyphs::IsBuiltinGlyph(codepoint) && !_findFontRange(codepoint)) || BuiltinGlyphs::IsSoftFontChar(codepoint);
+            const auto c = (builtinGlyphs && BuiltinGlyphs::IsBuiltinGlyph(codepoint) && !_findFontRange(codepoint)) || BuiltinGlyphs::IsSoftFontChar(codepoint) || (_p.customGlyphs && _p.customGlyphs->Find(codepoint));
             if (custom != c)
             {
                 break;
@@ -1059,7 +1072,52 @@ void AtlasEngine::_mapBuiltinGlyphs(size_t offBeg, size_t offEnd)
         row.colors.emplace_back(colors[static_cast<size_t>(col) << shift]);
     }
 
+    if (_p.customGlyphs)
+    {
+        for (size_t i = offBeg; i + 1 < offEnd; ++i)
+        {
+            if (til::is_leading_surrogate(_api.bufferLine[i]))
+            {
+                if (const auto glyph = _p.customGlyphs->Find(til::combine_surrogates(_api.bufferLine[i], _api.bufferLine[i + 1])))
+                {
+                    _mapCustomGlyph(*glyph, i, initialIndicesCount + i - offBeg, row);
+                }
+                ++i;
+            }
+        }
+    }
+
     row.mappings.emplace_back(nullptr, gsl::narrow_cast<u32>(initialIndicesCount), gsl::narrow_cast<u32>(row.glyphIndices.size()));
+}
+
+// Decides how many cells a glyph gets that a program drew itself.
+void AtlasEngine::_mapCustomGlyph(const CustomGlyph& glyph, const size_t offset, const size_t index, ShapedRow& row)
+{
+    const auto column = _api.bufferLineColumn[offset];
+    const auto next = _api.bufferLineColumn[offset + 2];
+    auto wide = next - column > 1;
+    if (wide)
+    {
+        // Its character has two columns already.
+        row.glyphAdvances[index] *= 2.0f;
+    }
+    else if (glyph.cells > 1)
+    {
+        const auto shift = gsl::narrow_cast<u8>(row.lineRendition != LineRendition::SingleWidth);
+        if (offset + 2 < _api.bufferLine.size())
+        {
+            wide = _api.bufferLine[offset + 2] == L' ';
+        }
+        else if (next < (_p.s->viewportCellCount.x >> shift))
+        {
+            wide = true;
+            _api.customGlyphSpread.emplace(next, index);
+        }
+    }
+    if (wide)
+    {
+        row.glyphIndices[index] += CustomGlyphWideSurrogate;
+    }
 }
 
 const FontRange* AtlasEngine::_findFontRange(const size_t offset, const size_t offEnd) const noexcept

@@ -200,6 +200,7 @@ public:
     virtual void PlaySounds(const VTParameters parameters) = 0; // DECPS
 
     virtual StringHandler KittyGraphicsCommand() = 0; // APC G
+    virtual StringHandler GlyphProtocolCommand() = 0; // APC 25a1
 
     virtual void SetOptionalFeatures(const til::enumset<OptionalFeature> features) = 0;
 

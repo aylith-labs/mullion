@@ -641,6 +641,8 @@ namespace Microsoft::Console::Render::Atlas
         std::wstring userLocaleName;
 
         //// Parameters which change every frame.
+        // The glyphs that programs drew themselves. Null if there are none.
+        std::shared_ptr<const CustomGlyphs> customGlyphs;
         // This is the backing buffer for `rows`.
         Buffer<ShapedRow> unorderedRows;
         // This is used as a scratch buffer during scrolling.

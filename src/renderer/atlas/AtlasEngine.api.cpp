@@ -5,6 +5,7 @@
 #include "AtlasEngine.h"
 
 #include "Backend.h"
+#include "BuiltinGlyphs.h"
 #include "../../buffer/out/textBuffer.hpp"
 #include "../base/FontCache.h"
 
@@ -185,6 +186,53 @@ void AtlasEngine::_invalidateSpans(std::span<const til::point_span> spans, const
     softFont->softFontCellSize.height = std::max(0, cellSize.height);
     return S_OK;
 }
+
+[[nodiscard]] HRESULT AtlasEngine::UpdateCustomGlyphs(const std::shared_ptr<const CustomGlyphs>& glyphs) noexcept
+{
+    _api.customGlyphs = glyphs;
+    return S_OK;
+}
+
+[[nodiscard]] HRESULT AtlasEngine::IsGlyphInFont(const char32_t ch, _Out_ bool* const pResult) noexcept
+try
+{
+    RETURN_HR_IF_NULL(E_INVALIDARG, pResult);
+    *pResult = false;
+
+    // The fonts are only there once something has been painted.
+    if (!_p.s->font->fontFallback)
+    {
+        return S_FALSE;
+    }
+    if (_p.s->font->builtinGlyphs && BuiltinGlyphs::IsBuiltinGlyph(ch))
+    {
+        *pResult = true;
+        return S_OK;
+    }
+
+    const auto attributes = std::exchange(_api.attributes, FontRelevantAttributes::None);
+    const auto restore = wil::scope_exit([&]() noexcept {
+        _api.attributes = attributes;
+    });
+
+    const auto isPair = ch > 0xffff;
+    const std::array<wchar_t, 2> text{
+        static_cast<wchar_t>(isPair ? 0xd7c0 + (ch >> 10) : ch),
+        static_cast<wchar_t>(isPair ? 0xdc00 + (ch & 0x3ff) : 0),
+    };
+    u32 mappedLength = 0;
+    wil::com_ptr<IDWriteFontFace2> fontFace;
+    _mapCharacters(_findFontRange(ch), text.data(), isPair ? 2u : 1u, &mappedLength, fontFace.addressof());
+    if (fontFace)
+    {
+        const u32 codepoint = ch;
+        u16 glyphIndex = 0;
+        RETURN_IF_FAILED(fontFace->GetGlyphIndicesW(&codepoint, 1, &glyphIndex));
+        *pResult = glyphIndex != 0;
+    }
+    return S_OK;
+}
+CATCH_RETURN()
 
 [[nodiscard]] HRESULT AtlasEngine::UpdateDpi(const int dpi) noexcept
 {

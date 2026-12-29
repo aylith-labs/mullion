@@ -37,6 +37,7 @@ SOURCES= \
     ..\PageManager.cpp \
     ..\ImageDecoder.cpp \
     ..\ITermImages.cpp \
+    ..\GlyphProtocol.cpp \
     ..\KittyGraphics.cpp \
     ..\SixelParser.cpp \
     ..\adaptDispatchGraphics.cpp \

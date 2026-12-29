@@ -772,6 +772,9 @@ IStateMachineEngine::StringHandler OutputStateMachineEngine::ActionApcDispatch(c
     case L'G':
         handler = _dispatch->KittyGraphicsCommand();
         break;
+    case L'2':
+        handler = _dispatch->GlyphProtocolCommand();
+        break;
     default:
         break;
     }
