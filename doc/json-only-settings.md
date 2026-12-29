@@ -88,8 +88,7 @@ thing. Three options, in preference order:
 | Setting | Notes |
 |---|---|
 | `disabledProfileSources` | Array. Needs a list editor. |
-| `compatibility.controlPipe` | Fork feature. |
-| `experimental.controlPipeAsks` | Fork feature. Goes away when the question and its Settings page exist: asking is then how the pipe works. |
+| `experimental.controlPipeAsks` | Fork feature, on by default. Settings → Outside control says what is asked about; this turns asking off altogether. |
 | `experimental.useBackgroundImageForWindow` | bool |
 | `experimental.enableShellCompletionMenu` | bool |
 | `startupActions` | Free-form action string; a text box is honest but unhelpful. |
