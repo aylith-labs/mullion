@@ -16,8 +16,10 @@
 #
 # $env:MULLION_KEY is your key, if Mullion gave you one. Without one, set $env:MULLION_KEEP_KEY=1
 # if you can keep a key for later: the answer to a request can then come with one, printed on
-# stderr as "key: mk_...". It is yours alone. This script never stores it, and neither should
-# anything beside it: every agent runs this same file.
+# stderr as "key: mk_...@...". Keep all of it: behind the @ is the Mullion it is for. It is yours
+# alone. This script never stores it, and neither should anything beside it: every agent runs this
+# same file. Any program can open a pipe with Mullion's name on it, so the key is only sent after
+# Windows has said that the other end is the Mullion it is for.
 #
 # The WSL front end (mullion-pipe) passes its arguments as `--args-file <path>`: one base64 line
 # each for reason, caller and every argument, so no quoting survives a trip through wsl.exe. The
@@ -59,9 +61,48 @@ function New-Request([string]$op, [hashtable]$fields, [string]$why) {
     foreach ($field in $fields.Keys) { $request[$field] = $fields[$field] }
     $request['reason'] = if ($reason) { $reason } else { $why }
     $request['caller'] = $caller
-    if ($ownKey) { $request['key'] = $ownKey }
-    if ($keepsKey) { $request['canKeepKey'] = $true }
-    return ($request | ConvertTo-Json -Compress)
+    return $request
+}
+
+# Which Mullion is on the other end of this connection: its package, or the path of its exe if it
+# has none. Nothing if that can't be told, or if it isn't Mullion.
+function Get-Issuer($client, [int]$terminal) {
+    if (-not ('MullionPipe.Server' -as [type])) {
+        Add-Type -Namespace MullionPipe -Name Server -UsingNamespace System.Text -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint pid);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder path, ref uint length);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetPackageFamilyName(IntPtr process, ref uint length, StringBuilder name);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetPackageFullName(IntPtr process, ref uint length, StringBuilder name);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetPackagePathByFullName(string name, ref uint length, StringBuilder path);
+'@
+    }
+    [uint32]$server = 0
+    if (-not [MullionPipe.Server]::GetNamedPipeServerProcessId($client.SafePipeHandle.DangerousGetHandle(), [ref]$server) -or $server -ne $terminal) { return $null }
+    $process = [MullionPipe.Server]::OpenProcess(0x1000, $false, $server)
+    if ($process -eq [IntPtr]::Zero) { return $null }
+    try {
+        $text = New-Object System.Text.StringBuilder 32768
+        [uint32]$length = $text.Capacity
+        if (-not [MullionPipe.Server]::QueryFullProcessImageNameW($process, 0, $text, [ref]$length)) { return $null }
+        $path = $text.ToString()
+        if ([IO.Path]::GetFileName($path) -notin 'mullion.exe', 'WindowsTerminal.exe') { return $null }
+        $length = $text.Capacity
+        $code = [MullionPipe.Server]::GetPackageFullName($process, [ref]$length, $text)
+        if ($code -eq 15700) { return $path } # APPMODEL_ERROR_NO_PACKAGE
+        if ($code -ne 0) { return $null }
+        # A program can be started inside somebody else's package. Its exe is not in there.
+        $package = $text.ToString()
+        $length = $text.Capacity
+        if ([MullionPipe.Server]::GetPackagePathByFullName($package, [ref]$length, $text) -ne 0) { return $null }
+        if ([IO.Path]::GetDirectoryName($path) -ne $text.ToString().TrimEnd('\')) { return $null }
+        $length = $text.Capacity
+        if ([MullionPipe.Server]::GetPackageFamilyName($process, [ref]$length, $text) -ne 0) { return $null }
+        return $text.ToString()
+    } finally {
+        [void][MullionPipe.Server]::CloseHandle($process)
+    }
 }
 
 # The person who is asked reads the reason. "type into pane 1.0.3" would tell them nothing.
@@ -73,8 +114,9 @@ function Assert-Reason {
 }
 
 function Get-Failure($response) {
-    if ($response.message) { return "$($response.error): $($response.message)" }
-    return "$($response.error)"
+    $text = if ($response.message) { "$($response.error): $($response.message)" } else { "$($response.error)" }
+    if ($response.keyKept) { $text += ' (Your key is not for this Mullion, so it was not sent.)' }
+    return $text
 }
 
 function Get-Pipes {
@@ -87,20 +129,27 @@ function Get-Pipes {
 # Sends the requests in order on one connection and returns one parsed response per request.
 # With -StopUnlessOk, a request that is not answered ok ends the conversation, so Enter is never
 # sent after a text write that was refused.
-function Invoke-Pipe([string]$name, [string[]]$requests, [switch]$StopUnlessOk) {
+function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk) {
     $responses = @()
     $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut)
     try {
         $client.Connect(2000)
+        $issuer = if ($keepsKey) { Get-Issuer $client (Get-Terminal $name) } else { $null }
+        $itsKey = $issuer -and $ownKey -and $ownKey.EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)
         $encoding = New-Object System.Text.UTF8Encoding($false)
         $writer = New-Object System.IO.StreamWriter($client, $encoding)
         $writer.AutoFlush = $true
         $reader = New-Object System.IO.StreamReader($client, $encoding)
         foreach ($request in $requests) {
-            $writer.WriteLine($request)
+            $line = [ordered]@{}
+            foreach ($field in $request.Keys) { $line[$field] = $request[$field] }
+            if ($itsKey) { $line['key'] = $ownKey }
+            if ($issuer) { $line['canKeepKey'] = $true }
+            $writer.WriteLine(($line | ConvertTo-Json -Compress))
             $response = $reader.ReadLine() | ConvertFrom-Json
+            if ($ownKey -and -not $itsKey) { $response | Add-Member -NotePropertyName keyKept -NotePropertyValue $true -Force }
             $responses += $response
-            if ($response.key) { [Console]::Error.WriteLine("key: $($response.key)") }
+            if ($issuer -and "$($response.key)".EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)) { [Console]::Error.WriteLine("key: $($response.key)") }
             if ($StopUnlessOk -and -not $response.ok) { break }
         }
     } catch {

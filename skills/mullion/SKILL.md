@@ -67,7 +67,8 @@ to 300 in Mullion's settings). Give the command that long. Reading is normally n
 
 **Keys.** Windows can't tell one script from another, so an "always" for a script comes as a key.
 Set `MULLION_KEEP_KEY=1` only if you can keep one for later requests; the answer may then print
-`key: mk_...` on stderr. From then on set `MULLION_KEY` to it for each call. Keep it where only you
+`key: mk_...@...` on stderr. From then on set `MULLION_KEY` to all of that for each call. The part
+behind the `@` says which Mullion it is for; the scripts send it to no other. Keep it where only you
 use it. Never put it in this skill's folder, a repository, a log or a message, and never use a key
 another program was given: whoever has it may do what you may.
 
