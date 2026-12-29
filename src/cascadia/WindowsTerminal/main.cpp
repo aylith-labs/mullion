@@ -84,6 +84,11 @@ static void EnsureNativeArchitecture()
 
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int nCmdShow)
 {
+    // A process inherits its error mode, and node, among others, starts everything with
+    // SEM_NOGPFAULTERRORBOX. With it a crash leaves nothing at all: no event, no report and
+    // no dump. Mullion's crashes are always recorded, whoever started it.
+    SetErrorMode(GetErrorMode() & ~SEM_NOGPFAULTERRORBOX);
+
     TraceLoggingRegister(g_hWindowsTerminalProvider);
     ::Microsoft::Console::ErrorReporting::EnableFallbackFailureReporting(g_hWindowsTerminalProvider);
 
