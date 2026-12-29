@@ -688,6 +688,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker coreOpenHyperlink;
             til::event_revoker TitleChanged;
             til::event_revoker WriteToClipboard;
+            til::event_revoker EnterTmuxControl;
             til::event_revoker TabColorChanged;
             til::event_revoker TaskbarProgressChanged;
             til::event_revoker ConnectionStateChanged;
