@@ -447,6 +447,23 @@ namespace winrt::TerminalApp::implementation
             _outside->ToggleList();
             _drawOutsideBadge();
         }
+        // The menu this came from gives the keyboard back to the tab as it closes.
+        const auto menu = _newTabButton ? _newTabButton.Flyout() : nullptr;
+        _outsideAfterMenuWanted = menu && menu.IsOpen();
         args.Handled(_outside->TakeFocus());
+    }
+
+    void TerminalPage::_outsideAfterMenu()
+    {
+        if (!std::exchange(_outsideAfterMenuWanted, false))
+        {
+            return;
+        }
+        Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, [weakThis = get_weak()]() {
+            if (const auto page = weakThis.get(); page && page->_outside)
+            {
+                page->_outside->TakeFocus();
+            }
+        });
     }
 }

@@ -997,7 +997,7 @@ namespace winrt::TerminalApp::implementation
         {
             Grid::SetRow(footer, 1);
             footer.HorizontalAlignment(HorizontalAlignment::Stretch);
-            footer.ClearValue(FrameworkElement::MinWidthProperty());
+            _tabView.ClearValue(FrameworkElement::MarginProperty());
             _tabStripPanel.Children().Append(footer);
         }
     }
@@ -2353,6 +2353,12 @@ namespace winrt::TerminalApp::implementation
                     TraceLoggingValue(page->NumberOfTabs(), "TabCount", "The Count of tabs currently opened in this window"),
                     TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
                     TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+            }
+        });
+        newTabFlyout.Closed([weakThis{ get_weak() }](auto&&, auto&&) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_outsideAfterMenu();
             }
         });
         _newTabButton.Flyout(newTabFlyout);

@@ -648,6 +648,8 @@ namespace winrt::TerminalApp::implementation
         safe_void_coroutine _outsideTest();
         void _placeOutside();
         void _drawOutsideBadge();
+        void _outsideAfterMenu();
+        bool _outsideAfterMenuWanted{ false };
         void _outsideTabAsked(uint64_t id);
         void _markTypedTabs(const Microsoft::Terminal::Settings::Model::OutsideControl& control);
 

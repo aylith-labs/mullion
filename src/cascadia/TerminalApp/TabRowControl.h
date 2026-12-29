@@ -71,6 +71,9 @@ namespace winrt::TerminalApp::implementation
         // every few seconds still groups into one row instead of filling the list.
         static constexpr size_t MaxKeptPipeCalls = 500;
 
+        void _makeRoomForBadges();
+        bool _footerQueued{ false };
+
         void _setUnseenPipeCalls(uint32_t count);
         void _rebuildPipeActivityList(const winrt::Windows::UI::Xaml::Controls::Flyout& flyout);
 

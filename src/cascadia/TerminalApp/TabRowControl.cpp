@@ -24,6 +24,24 @@ namespace winrt
 
 namespace
 {
+    WUX::FrameworkElement FindByName(const WUX::DependencyObject& root, const std::wstring_view name)
+    {
+        const auto count = WUX::Media::VisualTreeHelper::GetChildrenCount(root);
+        for (auto i = 0; i < count; ++i)
+        {
+            const auto child = WUX::Media::VisualTreeHelper::GetChild(root, i);
+            if (const auto element = child.try_as<WUX::FrameworkElement>(); element && element.Name() == name)
+            {
+                return element;
+            }
+            if (const auto found = FindByName(child, name))
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
     // "12 seconds ago" - pipe requests come seconds apart, so under a minute
     // is worth counting - and BuildInfo's words from a minute up, so this and
     // the About dialog describe an age the same way.
@@ -442,17 +460,49 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - A badge came, went or got a longer text. The TabView shares out the width
-    //   of the row only when the window or a tab changes, so a badge that grew was
-    //   cut off, or pushed the last one out. It does so again when the MinWidth of
-    //   the footer changes (TabView::OnFooterSizeChanged), and leaves it that much.
+    // - A badge came, went or got a longer text. The TabView of WinUI 2.8.4 shares
+    //   out the width of the row only when its own width or a tab changes, and
+    //   leaves the footer what it was given the last time, so a badge that grew was
+    //   cut off, or pushed the last one out.
     void TabRowControl::OnTabRowBadgesSizeChanged(const winrt::Windows::Foundation::IInspectable&, const winrt::Windows::UI::Xaml::SizeChangedEventArgs&)
     {
-        // The strip at the side has borrowed the footer, and stretches it.
-        if (TabView().TabStripFooter())
+        if (std::exchange(_footerQueued, true))
         {
-            TabRowFooter().MinWidth(std::ceil(NewTabButton().DesiredSize().Width + TabRowBadges().DesiredSize().Width));
+            return;
         }
+        // Later: a tab that changes in the same layout makes the TabView set the old width again.
+        Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weakThis = get_weak()]() {
+            const auto self = weakThis.get();
+            if (!self)
+            {
+                return;
+            }
+            self->_footerQueued = false;
+            try
+            {
+                self->_makeRoomForBadges();
+            }
+            CATCH_LOG();
+        });
+    }
+
+    void TabRowControl::_makeRoomForBadges()
+    {
+        const auto tabView = TabView();
+        const auto container = FindByName(tabView, L"TabContainerGrid").try_as<WUX::Controls::Grid>();
+        // The strip at the side has borrowed the footer, and stretches it.
+        if (!tabView.TabStripFooter() || !container || container.ColumnDefinitions().Size() < 4)
+        {
+            return;
+        }
+        // It takes the width of what is in the column, which is never more than the
+        // column has. So the column gets it first, and with a width of its own that
+        // is another by one it shares out the rest anew.
+        container.ColumnDefinitions().GetAt(3).MinWidth(std::ceil(NewTabButton().DesiredSize().Width + TabRowBadges().DesiredSize().Width));
+        tabView.UpdateLayout();
+        auto margin = tabView.Margin();
+        margin.Right = margin.Right == 0 ? 1 : 0;
+        tabView.Margin(margin);
     }
 
     // Method Description:

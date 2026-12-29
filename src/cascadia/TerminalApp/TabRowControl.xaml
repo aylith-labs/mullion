@@ -78,7 +78,7 @@
         </mux:TabView.TabStripHeader>
 
         <mux:TabView.TabStripFooter>
-            <Grid x:Name="TabRowFooter">
+            <Grid>
                 <!--
                     Two columns, because a single cell is what made the badge
                     invisible for as long as it existed. TabStripFooter is sized to
