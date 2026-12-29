@@ -241,6 +241,13 @@ window.FEATURES = [
     desc: "Ctrl+Shift+O puts a letter on every link on screen; type the letter and the link opens. Two more actions copy the link or show its card instead. It covers everything Mullion treats as a link: web addresses, file paths, links a program marked, and matches from your own rules.",
   },
   {
+    id: "keep-unsent-text", title: "Text you typed into an agent and did not send comes back",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    dateAdded: "2026-12-29",
+    commits: ["e1360ec1d","66195e6ba"], files: 20, ins: 4384, del: 8,
+    desc: "Coding agents don't save what is in their prompt until you send it, so a restart or a crash loses it. With this setting on, Mullion keeps that text and puts it back in the prompt when the agent's conversation is reopened. It never sends it. Works for twelve agents, with nothing to install in them. Off by default.",
+  },
+  {
     id: "cell-size", title: "Pictures fit their box: programs are told the real size of a cell",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-12-28",
