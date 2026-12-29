@@ -22,6 +22,60 @@
 //   upstream  what Microsoft did about it, where that is known
 window.FEATURE_DETAILS = {
 
+  "one-line-card": {
+    problem:
+      "Most of the time you point at a link to learn one thing: has this pull request merged, is this ticket mine. The card answered with a large box over the text you were reading, a row of buttons and a list of fields, and the state was somewhere in the middle of it. And whatever you wanted to do about it, such as moving a ticket on, still took a form or the browser.",
+    how:
+      "Pointing at a link now opens a card that is one line high: the service, the state, the title, the number, how long ago it changed, and <strong>For you</strong> when it waits for you. The arrow at its start opens the full card in the same place, with the description, the comments and all details in tabs, and folds it again. Files and pictures always open as the full card, and <code>Open links as</code> makes every link do that. A Jira ticket's status is a menu on the card: choose the new one and the badge changes. What it was stands beside it with <strong>Undo</strong>, as long as the workflow has a way back. Each kind of link can show rows of fields you choose, such as priority and type, under its line. <strong>Edit fields</strong> in the ⋯ menu sets them on the card itself, and the integration's page in Settings has the same editor. Drag the corner to resize a card: the size is kept for each kind, so tickets, chat messages, files and pictures each have their own, and a double-click goes back to the default. The pin keeps a card open. Drag it anywhere in the pane, and the next link opens a card of its own beside it. A plain web link shows the page's title, description and picture, read without cookies or sign-in.",
+    steps: [
+      "Set up GitHub or Jira under Settings → Integrations, print a link to a pull request or a ticket, and point at it. One line opens under the link.",
+      "Press the arrow at its start. The line opens into the full card, and the arrow is still under the pointer to fold it again.",
+      "On a Jira ticket, press the status and choose another one. <strong>Undo</strong> puts it back.",
+      "Open the ⋯ menu and choose <code>Edit fields</code>. Add a row, press <code>Add a field</code>, type a few letters and pick one. After <code>Save</code> every ticket has that row.",
+      "Press the pin, then point at another link. Both cards stay open; press the pin again to close the first.",
+      "Without a mouse: <kbd>Ctrl+Shift+L</kbd> puts the keyboard on the card that is open. There <kbd>Space</kbd> opens and folds it, <kbd>Tab</kbd> goes from part to part and <kbd>Esc</kbd> leaves.",
+    ],
+    settings: [
+      { key: "hyperlink.openAs", def: "\"oneLine\"", note: "oneLine or fullCard: what you see first when you point at a link. Files and pictures open as the full card either way." },
+      { key: "hyperlink.webDetails", def: "\"always\"", note: "always, ask or never: whether a plain web page is asked for its title, description and picture. An address on your own network always asks first, and one that looks like it holds a key is never read." },
+      { key: "hyperlink.webDetailsSites", def: "[]", note: "Sites that load without asking while hyperlink.webDetails is ask. You add one from its card." },
+      { key: "hyperlink.fieldRows", def: "{}", note: "The rows of fields on file cards. Those of a service are in <code>integrations.&lt;id&gt;.rows</code>." },
+    ],
+    media: [
+      { kind: "compare", before: "one-line-card-issue-upstream", after: "one-line-card-issue", caption: "The same link under the pointer. Upstream repeats the address; Mullion says that the issue is open, what it is about and when it last changed." },
+      { base: "one-line-card-full", caption: "A ticket after pressing the arrow: the state, the way to its parent, who wrote it, and tabs for the description, the comments and the details." },
+      { base: "one-line-card-status", caption: "Right after choosing another status: the badge shows the new one, and Undo goes back to the old one." },
+      { base: "one-line-card-fields", caption: "Choosing the fields for all Jira tickets, on the card itself." },
+      { base: "one-line-card-rows", caption: "The line with the row that was just saved." },
+      { base: "one-line-card-pinned", caption: "A pinned ticket stays while the next link opens its own card." },
+      { base: "one-line-card-picture", caption: "The path of a picture: the picture itself, its size in pixels, and how large and how old the file is." },
+    ],
+    notes: [
+      "When a service gives no answer, the card says why in words, for example that it needs a new token or that the ticket was not found, and the link still opens.",
+      "A file on another computer is never opened, previewed or asked for because its path was printed. Its card says so and only copies the path. A file that Windows would run is shown in Explorer, never started.",
+      "Sizes of cards are kept in <code>state.json</code>, not in your settings.",
+      "Two old settings no longer do anything, because the new card has one place for each: <code>hyperlink.tooltipHint</code> and <code>hyperlink.integrationDisplayMode</code>. They are still read, so an old settings file loads as before.",
+      "Details of web pages need Windows 10 21H1 or newer.",
+    ],
+  },
+
+  "tab-title-dots": {
+    problem:
+      "A tab title longer than its tab simply stopped where the tab did, often through the middle of a letter. <em>logs: tail</em> could be the whole title or the start of a longer one, and nothing told you which.",
+    how:
+      "The title sits in the tab after its icon and status marks. All of them were in a row that gives each part the width it asks for, so the title was laid out at its full length and the tab cut it off. The title now gets the width the marks leave, and ends in “…” when that is not enough. With the tabs at the left or right side there was a second cause: at every change of size, the tab control turned sideways scrolling back on, and the tabs were laid out wider than the strip. That stays off while the strip is vertical.",
+    steps: [
+      "Open enough tabs with long titles that they no longer fit. Each title ends in “…”.",
+      "Set <code>Tab position</code> to Left and make the strip narrow. The same happens there, and the close buttons stay in view.",
+      "Point at a tab to read its whole title.",
+    ],
+    media: [
+      { kind: "compare", before: "tab-title-dots-upstream", after: "tab-title-dots", caption: "Four tabs with the same titles. Upstream stops in the middle of a word, or of a letter; Mullion ends each title in “…”." },
+    ],
+    upstream:
+      "Open since January 2020 as #4240, marked as waiting for the tab control it comes from. The fix here is in the Terminal's own tab title, not in that control.",
+  },
+
   "agents-page": {
     problem:
       "With several coding agents open, every tab has the icon of the shell it was started from. You can't tell Claude Code from Codex without opening the tab, and every busy tab has the same turning ring.",
@@ -567,6 +621,7 @@ window.FEATURE_DETAILS = {
       },
     ],
     notes: [
+      "A window with a name comes back with all its split panes. They used to be lost.",
       "A window whose last tab closed on its own is not in the list. Neither is one you gave a name: it is in the same menu, under its name.",
       "What was on screen comes back only with <code>persistedLayoutAndContent</code>.",
       "A program on the control pipe cannot use <code>restoreLastClosed</code> to open a window.",
@@ -915,6 +970,7 @@ window.FEATURE_DETAILS = {
     notes: [
       "A pane that reopens an agent conversation deliberately does <em>not</em> repaint its saved scrollback — the agent redraws its own history, and doing both would show the same transcript twice.",
       "Multiplexer-owned processes are skipped on purpose. shefrd, tmux, screen and zellij mark the processes they run, and those belong to the daemon, which restores them itself; resuming them here too would start a second copy of everything inside.",
+      "Claude Code never comes back in a conversation that may belong to another pane. Mullion opens the one Claude Code recorded for that pane, or the one on its command line, or the only one in its folder that was written since it started and that no other pane has open. When none of these is certain, it starts Claude Code without a conversation, and leaves out <code>--continue</code> and the opening prompt too: the first would open the newest conversation in the folder, the second would be sent again.",
       "Only agents whose resume syntax is actually known are in the table. Guessing a flag produces a command that fails at restore, which is worse than getting a shell — anything unlisted can still be named in <code>resumeExtraPrograms</code>.",
     ],
     upstream:
@@ -1041,6 +1097,7 @@ window.FEATURE_DETAILS = {
       { kind: "compare", aligned: true, before: "link-card-hover-upstream", after: "link-card-hover", caption: "Hovering an OSC 8 link to a file in WSL: upstream's tooltip shows the raw file:/// URI and asks for Ctrl+Click; Mullion's card shows the path it will really open, previews the file, and carries the actions that were previously buried in a right-click menu." },
     ],
     notes: [
+      "The next card is a page of its own: <a href=\"feature.html?id=one-line-card\">Links answer in one line, and open into a full card</a>.",
       "Links already on screen keep their card after a settings reload: a theme switch, a save from the Settings tab, an edit to settings.json, or focus moving to a pane with an unfocused appearance. Each of these re-applies the colour scheme, which also asked the scrollbar to redraw its marks. That request threw away every link found on screen, and only new output, a resize or a scroll found them again. Upstream has the same code, so there an on-screen URL loses its underline and Ctrl+Click the same way.",
     ],
   },
@@ -1513,21 +1570,21 @@ window.FEATURE_DETAILS = {
     problem:
       "A link in terminal output is a URL and nothing more. To find out whether the pull request a build printed has merged, or what <code>ACME-8209</code> is about, you open a browser, wait, read and come back — for every link, every time. A bare identifier is worse: an issue key in a commit message is not a link at all.",
     how:
-      "Each integration is an <code>integration.json</code> manifest: matchers that claim a link or a run of text (ICU patterns whose named groups become template variables), the settings and credentials it needs, fetch steps — HTTP, or a local command whose output is JSON — chained through <code>{{step:/json/pointer}}</code> templates, and the fields, field groups, tabs and actions the card draws. GitHub, Jira, Slack, Stith, shefrd and Unblocked Code ship built in, and a manifest under <code>%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\Integrations</code> with the same id replaces a built-in. The card shows a loading state, then the fields; an integration missing a required setting says <em>not configured</em> and contacts nothing, and a failed fetch shows its error inline without taking the card down. A result is cached per match for the manifest's <code>cacheSeconds</code> — 300 for GitHub, Jira and Slack, 30 for Stith — and no tab is built until it is opened; Jira's comments are not even requested until then. Markdown and Jira's ADF render as formatted text, tables and code blocks included. Credentials live in the Windows credential vault under <code>WindowsTerminal/Integrations/&lt;id&gt;</code>, and a link matcher can require the hovered host to equal a configured setting, so a look-alike link never starts a fetch and never sees a token. GitHub runs <code>gh auth token</code> first and only falls back to a stored token, so a signed-in CLI needs no setup. A card can also act: Jira's offers the issue's transitions, Apply changes the status badge in place, and Undo appears only when the workflow has a way back.",
+      "Each integration is an <code>integration.json</code> manifest: matchers that claim a link or a run of text (ICU patterns whose named groups become template variables), the settings and credentials it needs, fetch steps — HTTP, or a local command whose output is JSON — chained through <code>{{step:/json/pointer}}</code> templates, and the fields, field groups, tabs and actions the card draws. GitHub, Jira, Slack, Stith, shefrd and Unblocked Code ship built in, and a manifest under <code>%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\Integrations</code> with the same id replaces a built-in. The card shows a loading state, then the fields; an integration missing a required setting says <em>not configured</em> and contacts nothing, and a failed fetch shows its error inline without taking the card down. A result is cached per match for the manifest's <code>cacheSeconds</code> — 300 for GitHub, Jira and Slack, 30 for Stith — and no tab is built until it is opened; Jira's comments are not even requested until then. Markdown and Jira's ADF render as formatted text, tables and code blocks included. Credentials live in the Windows credential vault under <code>WindowsTerminal/Integrations/&lt;id&gt;</code>, and a link matcher can require the hovered host to equal a configured setting, so a look-alike link never starts a fetch and never sees a token. GitHub runs <code>gh auth token</code> first and only falls back to a stored token, so a signed-in CLI needs no setup. A card can also act: Jira's offers the issue's transitions, choosing one changes the status badge in place, and Undo appears only when the workflow has a way back.",
     steps: [
       "Open Settings → Integrations and open <code>GitHub</code>. With the GitHub CLI signed in there is nothing to fill in; the page shows which account it connected as, with a <code>Refresh</code> button.",
-      "In a pane, run <code>echo https://github.com/microsoft/terminal/issues/8849</code> and hover the link. The card shows a loading state, then the issue's title, state and details, with its description behind a tab. A Comments tab is one tick away under <code>Show as tabs</code>.",
+      "In a pane, run <code>echo https://github.com/microsoft/terminal/issues/8849</code> and hover the link. One line shows the issue's title and state. Press the arrow at its start for the description and the details. Comments are a switch away, under <code>Tabs</code> on GitHub's page.",
       "Open <code>Jira</code> on the Integrations page and fill in <code>Site host</code>, <code>Account email</code> and <code>API token</code> (id.atlassian.com → Security → API tokens). Until all three are set it says <em>Not configured</em> and is never contacted.",
       "Under <code>Detect in output</code>, press <code>Add as rule</code> beside the issue-key pattern. Print a key from your site and hover it: the ticket's summary, status, type and assignee, with its parent in a breadcrumb above the title.",
-      "Pick a transition in the card's <code>Change status</code> box and press <code>Apply</code>. The badge changes without a second hover.",
-      "Back on the integration's page, clear boxes under <code>Show in tooltip</code> to trim the card. Only what you changed is stored.",
+      "Press the status on the card and choose another. The badge changes without a second hover, and <code>Undo</code> puts it back.",
+      "Back on the integration's page, clear boxes under <code>Fields in Details</code> to trim the card's Details tab, or add rows of fields under the title. Only what you changed is stored.",
     ],
     settings: [
-      { key: "integrations", def: "{}", note: "Per integration id: <code>enabled</code>, <code>settings</code>, and <code>fields</code> / <code>tabs</code> as overrides — a key not mentioned takes the manifest's default. Never credentials." },
-      { key: "hyperlink.integrationDisplayMode", def: "\"above\"", note: "Where the integration's logo sits on the card: <code>none</code>, <code>above</code> or <code>left</code>." },
+      { key: "integrations", def: "{}", note: "Per integration id: <code>enabled</code>, <code>settings</code>, <code>rows</code> with the fields under the title, and <code>fields</code> / <code>tabs</code> as overrides — a key not mentioned takes the manifest's default. Never credentials." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "integration-previews-github-upstream", after: "integration-previews-github-card", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s title, state and comment count, with its description and comments behind tabs." },
+      { kind: "compare", before: "one-line-card-issue-upstream", after: "one-line-card-issue", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s state, title and number, and opens into its description and details." },
+      { base: "integration-previews-message", caption: "A chat message opened as the full card, with the replies under it." },
       { base: "integration-previews-settings", caption: "Part of an integration’s page: credentials kept in Windows Credential Manager, never in settings.json, and which fields the card shows." },
     ],
     notes: [
@@ -1561,22 +1618,22 @@ window.FEATURE_DETAILS = {
     problem:
       "A path in output was something to click and hand to whatever app Windows associates with the extension. Checking what a log, a config file, a screenshot or a generated report actually contains meant leaving the terminal to open it, even when one glance would have answered the question.",
     how:
-      "A file link previews by itself, independent of the rules, and leaves the card's <em>No rule matched</em> line alone. The footer names the file type with its icon and a readable size. Text is decoded as UTF-8 or BOM-marked UTF-16; source files get syntax colours, and Markdown has <em>Formatted</em> and <em>Raw</em> buttons, with YAML frontmatter shown as metadata. PNG, JPEG, GIF, BMP and TIFF show their first frame, PDFs render through Windows' own PDF API, and DOCX, XLSX and PPTX are unpacked and read in-process — paragraphs and tables, cells with their cached formula values, slide text — with no Office, no macros, no recalculation and no external relationships followed. The card shows up to 200 lines; <em>Show in pane</em> adds selectable text with line numbers, zoom for images and PDF pages with <em>Fit</em>, 50%, 100% and 200%, a PDF page picker, and a sheet or slide selector. Limits are labelled when they are hit: 50 MiB of input, 1 MiB of extracted text, 32 MiB of Office XML, 16 megapixels per image, 200 rows by 50 columns per sheet, 10,000 PDF pages. Legacy Office formats and other binaries show the type and size with an explanation instead. Each hover and each pane Refresh rereads the file; nothing is cached on disk.",
+      "A file link previews by itself, independent of the rules, and leaves the card's <em>No rule matched</em> line alone. The top line has the file's icon, its size and its age. Text is decoded as UTF-8 or BOM-marked UTF-16; source files get syntax colours, and Markdown has <em>Formatted</em> and <em>Raw</em> buttons, with YAML frontmatter shown as metadata. PNG, JPEG, GIF, BMP and TIFF show their first frame, PDFs render through Windows' own PDF API, and DOCX, XLSX and PPTX are unpacked and read in-process — paragraphs and tables, cells with their cached formula values, slide text — with no Office, no macros, no recalculation and no external relationships followed. The card shows up to 200 lines; <em>Show in pane</em> adds selectable text with line numbers, zoom for images and PDF pages with <em>Fit</em>, 50%, 100% and 200%, a PDF page picker, and a sheet or slide selector. Limits are labelled when they are hit: 50 MiB of input, 1 MiB of extracted text, 32 MiB of Office XML, 16 megapixels per image, 200 rows by 50 columns per sheet, 10,000 PDF pages. Legacy Office formats and other binaries show the type and size with an explanation instead. Each hover and each pane Refresh rereads the file; nothing is cached on disk.",
     steps: [
       "In a PowerShell pane, run <code>echo C:\\Windows\\System32\\drivers\\etc\\hosts</code> and hover the path. The card shows the file's first lines, its type and its size.",
-      "Print the path of a Markdown file and hover it. Switch between <code>Formatted</code> and <code>Raw</code>.",
+      "Print the path of a Markdown file and hover it. Switch between <code>Formatted</code> and <code>Raw text</code>.",
       "Hover the path of a PDF or an image and press <code>Show in pane</code>. Use <code>Fit</code> and the zoom buttons, and the page picker for a PDF.",
       "In a WSL pane, run <code>realpath ~/.bashrc</code> and hover the result. The file inside the distro previews the same way.",
       "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card counts its folders and files and lists them, folders first.",
       "In an Ubuntu pane, run <code>echo /etc/os-release</code> and hover it. It is a symlink to <code>/usr/lib/os-release</code>: the card previews that file, and its arrow line names it.",
     ],
     media: [
-      { kind: "compare", aligned: true, before: "file-previews-markdown-upstream", after: "file-previews-markdown", caption: "A Markdown file's path under the pointer: upstream does not detect the path, so nothing appears; Mullion renders the file, with its frontmatter as metadata and the Formatted / Raw switch." },
+      { kind: "compare", aligned: true, before: "file-previews-markdown-upstream", after: "file-previews-card", caption: "A Markdown file's path under the pointer: upstream does not detect the path, so nothing appears; Mullion renders the file, with its frontmatter as metadata and tabs for the formatted and the raw text." },
       { base: "file-previews-folder", caption: "A folder's path: the card counts what is in it and lists it, folders first." },
       { base: "file-previews-pane", caption: "A PDF in the pane: page picker, Fit and fixed zoom levels." },
     ],
     notes: [
-      "Paths on other computers aren’t opened or previewed from printed text, and Markdown previews load no pictures from the web.",
+      "Paths on other computers aren’t opened or previewed from printed text, and neither is a path here that leads there through a link. The card says so and copies the path. Markdown previews load no pictures from the web.",
       "A link previews what it points to. Windows follows its own symbolic links and junctions. It cannot follow a Linux symlink seen through <code>\\\\wsl.localhost</code>, or a path that passes through one, such as <code>/lib/os-release</code> where <code>/lib</code> links to <code>usr/lib</code>. For those the distribution is asked once, with <code>readlink -f</code>, and only after Windows has failed on a path that has a link in it. A link into <code>/mnt/c</code> previews the Windows file. A link to nothing says so: <em>This link points to /nowhere, which does not exist.</em>",
       "A rule's own preview switches still apply: a rule with <code>Show preview</code> off, or naming an integration, decides for the files it matches.",
       "A bare POSIX path printed in a non-WSL pane is looked for in each registered distribution, off the UI thread, and accepted only when exactly one has it. Otherwise the card says it was not found, or that it exists in several and the path should name the distribution.",
@@ -1650,10 +1707,20 @@ window.FEATURE_DETAILS = {
     ],
     media: [
       { kind: "compare", before: "tab-edges-left-upstream", after: "tab-edges-left", caption: "The strip on the left: six tabs named after what they run, every title readable in full, and the active tab’s title up in the title bar." },
+      {
+        kind: "evidence",
+        caption: "What a screen reader can reach after the strip moves in an open window. Before the fix, the text of the pane was gone after the first move, and the tabs too after the second; now everything is still there.",
+        source: "every element of the window, read with UI Automation after each change of tabPosition",
+        columns: ["Tab position", "Elements", "Tabs", "Pane"],
+        before: { label: "Mullion before the fix (commit f7cf7f55a)", rows: [["Started at the left","28","3 of 3","found"],["Top, while it runs","20","3 of 3","not found"],["Back to Left, while it runs","3","none","not found"]], mark: [1, 2] },
+        after: { label: "Mullion with the fix (commit fbcc09859)", rows: [["Started at the left","28","3 of 3","found"],["Top, while it runs","27","3 of 3","found"],["Back to Left, while it runs","28","3 of 3","found"]], mark: [1, 2] },
+        note: "Three tabs, one pane each. Upstream has no such setting. No input was sent.",
+      },
       { base: "tab-edges-settings", caption: "The Tab strip group under Personalization. With the tabs on the left, Tab width mode is greyed out, because a column has no width to divide." },
     ],
     notes: [
       "The sidebar width is not saved. Every new window starts at 200 px.",
+      "The strip and its drag handle have the colors of Mullion's own theme, also when Windows is set to the other one.",
       "<code>toggleVerticalTabs</code> has no default key and only changes the in-memory setting, like <code>toggleAlwaysOnTop</code>. The next settings reload puts back whatever settings.json says, so use the Settings UI to make a position stick.",
       "This is a window setting, not a theme one, even though it sits beside <code>useMica</code> and <code>frame</code> in spirit. Built-in themes are never written back to settings.json, so a value the Settings UI stored on one would work for the session and then disappear on the next reload.",
     ],
