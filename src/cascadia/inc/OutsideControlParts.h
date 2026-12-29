@@ -297,7 +297,8 @@ namespace OutsideParts
 
         bool IsDark() const noexcept { return _dark; }
 
-        // For the resources of the outermost element that buttons are put in.
+        // For the resources of the outermost element that buttons are put in,
+        // and of no other: XAML refuses to share them.
         const WUX::ResourceDictionary& Resources() const noexcept { return _resources; }
 
         WUX::Media::Brush Brush(Tone tone) const

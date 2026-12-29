@@ -186,6 +186,9 @@ try
         record.answerAfterMs = static_cast<int64_t>(outcome.waited);
         record.answerSince = outcome.decision->at;
     }
+    record.looksLike = outcome.looksLike;
+    record.tabTitle = outcome.tabTitle;
+    record.actionName = outcome.actionName;
 
     _observer(record);
 }
@@ -719,6 +722,8 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
             outcome.error = ControlPipe::Error::NoSuchPane;
             return ControlPipe::ErrorResponse(*outcome.error);
         }
+        outcome.tabTitle = facts.tabTitle;
+        outcome.actionName = facts.actionName;
         // Never possible, whoever asks: not an action, or one that is refused
         // from outside.
         if (look.error)
@@ -735,6 +740,8 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         const auto& client = connection.client;
         connection.identity = _gate->Identify(client.process.get(), client.pid, connection.connectedAt, client.ancestry);
     }
+
+    outcome.looksLike = _gate->LooksLike(connection.identity);
 
     const auto started = GetTickCount64();
     const auto pending = _gate->Submit(connection.identity, facts);

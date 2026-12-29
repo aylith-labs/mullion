@@ -70,6 +70,14 @@ namespace Microsoft.Terminal.Settings.Editor
         Boolean HasLogPath { get; };
         Boolean HasEntries { get; };
 
+        // True while the list is of requests from programs outside, which has a
+        // look and a row of filters of its own (OutsideActivity.h). The other
+        // filters then wait behind a button.
+        Boolean ShowsRequests { get; };
+        Boolean ShowsOtherEvents { get; };
+        Boolean ShowsFilters { get; };
+        Boolean ShowsStatus { get; };
+
         String ResourceStatus { get; };
         Boolean HasResourceRows { get; };
         Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.ActivityResourceRow> ResourceRows { get; };

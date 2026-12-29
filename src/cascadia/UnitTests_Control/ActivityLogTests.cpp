@@ -177,6 +177,7 @@ namespace ControlUnitTests
         entry.answeredBy = L"saved";
         entry.answerAfterMs = 0;
         entry.answerSince = 1800000000000;
+        entry.looksLike = L"pwsh.exe running deploy.ps1, started by Code.exe";
         line = AL::FormatLine(entry, "T", 5);
         line.pop_back();
         AL::ReadEntry read;
@@ -185,6 +186,9 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"saved" }, read.answeredBy);
         VERIFY_IS_TRUE(read.answerAfterMs.empty());
         VERIFY_ARE_EQUAL(std::wstring{ L"1800000000000" }, read.answerSince);
+        VERIFY_ARE_EQUAL(std::wstring{ L"pwsh.exe running deploy.ps1, started by Code.exe" }, read.looksLike);
+        // Half of what is searched for is the name of the script.
+        VERIFY_IS_TRUE(read.searchText.find(L"deploy.ps1") != std::wstring::npos);
     }
 
     void ActivityLogTests::CauseIsUnknownWithNothingInScope()

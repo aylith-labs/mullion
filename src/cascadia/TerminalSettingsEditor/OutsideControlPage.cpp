@@ -163,12 +163,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
         _rulesDrawn.assign(now.begin(), now.end());
 
-        const OutsideParts::Kit kit{ ActualTheme() };
         const std::array rows{ OutsideSeeRule(), OutsideTypeRule(), OutsideActRule(), OutsideFrontRule() };
         const std::array names{ RS_(L"OutsideControlPage_KindSee"), RS_(L"OutsideControlPage_KindType"), RS_(L"OutsideControlPage_KindAct"), RS_(L"OutsideControlPage_KindFront") };
         const std::vector words{ RS_(L"OutsideControlPage_Allow"), RS_(L"OutsideControlPage_Ask"), RS_(L"OutsideControlPage_Block") };
         for (size_t i = 0; i < Kinds.size(); ++i)
         {
+            // One for each: its resources can belong to one element only.
+            const OutsideParts::Kit kit{ ActualTheme() };
             rows[i].Resources(kit.Resources());
             rows[i].Child(OutsideParts::Choices(kit, names[i], words, _indexOf(Rules, now[i]), 30, [weakThis = get_weak(), i](int32_t which) {
                 if (const auto page = weakThis.get())

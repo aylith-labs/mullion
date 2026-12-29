@@ -80,6 +80,7 @@
     <ClInclude Include="OutsideControlPage.h">
       <DependentUpon>OutsideControlPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="OutsideActivity.h" />
     <ClInclude Include="OutsidePrograms.h" />
     <ClInclude Include="Compatibility.h">
       <DependentUpon>Compatibility.xaml</DependentUpon>
@@ -381,6 +382,7 @@
     <ClCompile Include="OutsideControlPage.cpp">
       <DependentUpon>OutsideControlPage.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="OutsideActivity.cpp" />
     <ClCompile Include="OutsidePrograms.cpp" />
     <ClCompile Include="Compatibility.cpp">
       <DependentUpon>Compatibility.xaml</DependentUpon>

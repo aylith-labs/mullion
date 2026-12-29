@@ -1090,7 +1090,7 @@
     <comment>Column header: CPU use in minutes when a tab was printing.</comment>
   </data>
   <data name="Activity_EventFilterControlPipe.Content" xml:space="preserve">
-    <value>Control pipe requests</value>
+    <value>Outside control</value>
     <comment>Event-type filter option for requests another program made through the control pipe: listing, reading, typing into or focusing a pane.</comment>
   </data>
   <data name="Activity_GroupBy.Header" xml:space="preserve">
@@ -1318,12 +1318,12 @@
     <comment>Tooltip explaining the "elevation" event kind.</comment>
   </data>
   <data name="Activity_KindControlPipe.Text" xml:space="preserve">
-    <value>control pipe</value>
+    <value>outside control</value>
     <comment>Badge naming an event where another program made a request through the control pipe.</comment>
   </data>
   <data name="Activity_KindControlPipeTip.Text" xml:space="preserve">
     <value>Another program used the control pipe to list panes, read one, type into one or focus one. The program is the one that asked; the command shows what it asked for, including any text it typed, and the reason shows how it was answered.</value>
-    <comment>Tooltip explaining the "control pipe" event kind.</comment>
+    <comment>Tooltip explaining the "outside control" event kind.</comment>
   </data>
   <data name="Activity_KindUnknown.Text" xml:space="preserve">
     <value>unknown event</value>
@@ -6167,5 +6167,109 @@ This action is applied immediately and cannot be undone.</value>
   </data>
   <data name="OutsideControlPage_Close" xml:space="preserve">
     <value>Close</value>
+  </data>
+  <data name="OutsideActivity_Find" xml:space="preserve">
+    <value>Filter activity</value>
+  </data>
+  <data name="OutsideActivity_Kinds" xml:space="preserve">
+    <value>Event type</value>
+  </data>
+  <data name="OutsideActivity_Filters" xml:space="preserve">
+    <value>More filters</value>
+  </data>
+  <data name="OutsideActivity_List" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="OutsideActivity_Answers" xml:space="preserve">
+    <value>Show requests</value>
+  </data>
+  <data name="OutsideActivity_All" xml:space="preserve">
+    <value>All {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_Allowed" xml:space="preserve">
+    <value>Allowed {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_Refused" xml:space="preserve">
+    <value>Refused {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_NoAnswer" xml:space="preserve">
+    <value>No answer {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_ColumnTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="OutsideActivity_ColumnProgram" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="OutsideActivity_ColumnRequest" xml:space="preserve">
+    <value>Request</value>
+  </data>
+  <data name="OutsideActivity_ColumnAnswer" xml:space="preserve">
+    <value>Answer</value>
+  </data>
+  <data name="OutsideActivity_NothingFound" xml:space="preserve">
+    <value>No request matches.</value>
+  </data>
+  <data name="OutsideActivity_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="OutsideActivity_Several" xml:space="preserve">
+    <value>Several programs</value>
+  </data>
+  <data name="OutsideActivity_SeveralRequests" xml:space="preserve">
+    <value>Different requests</value>
+  </data>
+  <data name="OutsideActivity_Before" xml:space="preserve">
+    <value>Before the update</value>
+    <comment>Instead of an answer: the request is from before Mullion asked.</comment>
+  </data>
+  <data name="OutsideActivity_BeforeMore" xml:space="preserve">
+    <value>No question was asked then</value>
+  </data>
+  <data name="OutsideActivity_NotAsked" xml:space="preserve">
+    <value>Not asked</value>
+  </data>
+  <data name="OutsideActivity_Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="OutsideActivity_LooksLike" xml:space="preserve">
+    <value>Looks like</value>
+  </data>
+  <data name="OutsideActivity_Processes" xml:space="preserve">
+    <value>Processes</value>
+  </data>
+  <data name="OutsideActivity_Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="OutsideActivity_First" xml:space="preserve">
+    <value>First</value>
+  </data>
+  <data name="OutsideActivity_StartedBy" xml:space="preserve">
+    <value>{0}, started by {1}</value>
+    <comment>Both are programs.</comment>
+  </data>
+  <data name="OutsideActivity_Since" xml:space="preserve">
+    <value>{0}. Since {1}</value>
+    <comment>{0} is an answer like “Blocked”, {1} a day.</comment>
+  </data>
+  <data name="OutsideActivity_AnswerAfter" xml:space="preserve">
+    <value>{0}. {1}</value>
+    <comment>{0} is an answer, {1} is like “After 4 seconds”.</comment>
+  </data>
+  <data name="OutsideActivity_AfterSecond" xml:space="preserve">
+    <value>After 1 second</value>
+  </data>
+  <data name="OutsideActivity_AfterSeconds" xml:space="preserve">
+    <value>After {0} seconds</value>
+  </data>
+  <data name="OutsideActivity_AfterMinutes" xml:space="preserve">
+    <value>After {0} minutes</value>
+  </data>
+  <data name="OutsideActivity_AfterMinute" xml:space="preserve">
+    <value>After 1 minute</value>
   </data>
 </root>

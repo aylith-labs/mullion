@@ -177,6 +177,10 @@ namespace Microsoft::Terminal::ActivityLog
         std::wstring answeredBy;
         int64_t answerAfterMs{ 0 };
         int64_t answerSince{ 0 };
+        // controlPipe: what the program looked like when it asked, with the
+        // script it ran. `title` is then its tab, `detail` what the action is
+        // called.
+        std::wstring looksLike;
     };
 
     // FormatLine, the JSON line Record() writes for an entry, is in

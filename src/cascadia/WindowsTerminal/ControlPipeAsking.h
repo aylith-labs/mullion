@@ -61,6 +61,11 @@ public:
         return std::make_shared<OutsideClient>(_control.Identify(reinterpret_cast<uint64_t>(process), pid, connectedAt, ancestry));
     }
 
+    std::wstring LooksLike(const Identity& client) const override
+    {
+        return std::wstring{ _clientOf(client).LooksLike() };
+    }
+
     std::unique_ptr<Pending> Submit(const Identity& client, OutsideGate::Request request) override
     {
         return std::make_unique<Asked>(_control.Submit(_clientOf(client), _requestOf(request)));

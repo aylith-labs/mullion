@@ -58,6 +58,9 @@ namespace Microsoft::Terminal::ActivityLog
         std::wstring answeredBy;
         std::wstring answerAfterMs;
         std::wstring answerSince;
+        // controlPipe only: the program and the script it ran, as the question
+        // showed them. `title` is the tab and `detail` what the action is called.
+        std::wstring looksLike;
 
         // The pane, tab and window lifecycle (paneOpen ... appExit): which
         // session, what caused it, which action, and how a process ended.
@@ -128,6 +131,7 @@ namespace Microsoft::Terminal::ActivityLog
         out.answeredBy = details::StringField(obj, L"answeredBy");
         out.answerAfterMs = details::StringField(obj, L"answerAfterMs");
         out.answerSince = details::StringField(obj, L"answerSince");
+        out.looksLike = details::StringField(obj, L"looksLike");
         out.sessionId = details::StringField(obj, L"sessionId");
         out.cause = details::StringField(obj, L"cause");
         out.action = details::StringField(obj, L"action");
@@ -151,7 +155,7 @@ namespace Microsoft::Terminal::ActivityLog
         out.exeName = slash == std::wstring::npos ? out.exe : out.exe.substr(slash + 1);
 
         out.searchText.clear();
-        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.answer, &out.answeredBy, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
+        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.answer, &out.answeredBy, &out.looksLike, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
         {
             out.searchText.append(*part);
             out.searchText.push_back(L' ');

@@ -551,6 +551,9 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
         entry.answeredBy = record.answeredBy;
         entry.answerAfterMs = record.answerAfterMs;
         entry.answerSince = record.answerSince;
+        entry.looksLike = record.looksLike;
+        entry.title = record.tabTitle;
+        entry.detail = record.actionName;
         AL::Record(entry);
 
         auto copy = std::make_unique<ControlPipeCallRecord>(record);

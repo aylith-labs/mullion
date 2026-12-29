@@ -22,6 +22,7 @@
 #include "Utils.h"
 
 #include "../inc/ActivityLogReader.h"
+#include "OutsideActivity.h"
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
@@ -61,6 +62,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool sameParent{ true };
         bool sameReason{ true };
         bool sameCaller{ true };
+        bool sameAnswer{ true };
     };
 
     // The two display choices the rows are built against. Both change what the
@@ -186,6 +188,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         bool HasLogPath() const noexcept { return !_logPath.empty(); }
         bool HasEntries() const noexcept { return _entries.Size() != 0; }
 
+        bool ShowsRequests() const noexcept;
+        bool ShowsOtherEvents() const noexcept { return !ShowsRequests(); }
+        bool ShowsFilters() const noexcept { return !ShowsRequests() || _requests.filters; }
+        bool ShowsStatus() const noexcept { return !ShowsRequests() || _requests.filters || _all.empty(); }
+        // Everything there is to draw while ShowsRequests.
+        const OutsideSettings::Shown& Requests() const noexcept { return _requests; }
+        void RequestAnswers(OutsideSettings::Answers value);
+        void RequestFilters(bool value);
+
         winrt::hstring ResourceStatus() const noexcept { return _resourceStatus; }
         bool HasResourceRows() const noexcept { return _resourceRows.Size() != 0; }
         winrt::Windows::Foundation::Collections::IObservableVector<Editor::ActivityResourceRow> ResourceRows() const noexcept { return _resourceRows; }
@@ -222,6 +233,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         // is half rebuilt.
         bool _rebuildingChoices{ false };
 
+        OutsideSettings::Shown _requests;
+
         void _rebuildChoices();
         void _applyFilter();
         void _reloadResources();
@@ -235,9 +248,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void RefreshButton_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void RevealButton_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void OnNavigatedFrom(const winrt::Windows::UI::Xaml::Navigation::NavigationEventArgs& e);
 
         til::property_changed_event PropertyChanged;
         WINRT_OBSERVABLE_PROPERTY(Editor::ActivityViewModel, ViewModel, PropertyChanged.raise, nullptr);
+
+    private:
+        std::shared_ptr<OutsideSettings::Requests> _requests;
+        Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _entriesRevoker;
+        void _showRequests();
     };
 }
 
