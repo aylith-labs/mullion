@@ -40,6 +40,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         winrt::weak_ref<winrt::Windows::UI::Xaml::Controls::StackPanel> _repoOwnerHost;
         Editor::IntegrationSettingViewModel _repoOwnerSetting{ nullptr };
         uint64_t _accountGeneration{};
+        void _showIntegration();
+        Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _viewModelChangedRevoker;
 
         WINRT_CALLBACK(PropertyChanged, Windows::UI::Xaml::Data::PropertyChangedEventHandler);
         WINRT_OBSERVABLE_PROPERTY(Editor::IntegrationsViewModel, ViewModel, _PropertyChangedHandlers, nullptr);

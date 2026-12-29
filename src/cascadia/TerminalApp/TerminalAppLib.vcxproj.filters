@@ -37,6 +37,8 @@
     <ClCompile Include="ActivityRecord.cpp" />
     <ClCompile Include="ProcessCapture.cpp" />
     <ClCompile Include="HyperlinkPreviewService.cpp" />
+    <ClCompile Include="TmuxConnection.cpp" />
+    <ClCompile Include="TmuxControl.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -71,6 +73,9 @@
     <ClInclude Include="ActivityRecord.h" />
     <ClInclude Include="ProcessCapture.h" />
     <ClInclude Include="HyperlinkPreviewService.h" />
+    <ClInclude Include="TmuxConnection.h" />
+    <ClInclude Include="TmuxControl.h" />
+    <ClInclude Include="TmuxProtocol.h" />
   </ItemGroup>
   <ItemGroup>
     <Midl Include="AppLogic.idl">
@@ -129,7 +134,7 @@
     <Page Include="SnippetsPaneContent.xaml" />
     <Page Include="ActivityPaneContent.xaml" />
     <Page Include="MarkdownPaneContent.xaml" />
-    <Page Include="LinkPreviewPaneContent.xaml" />
+    <Page Include="LinkPreviewView.xaml" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="app">

@@ -21,6 +21,9 @@
     <ClInclude Include="Converters.h">
       <DependentUpon>Converters.idl</DependentUpon>
     </ClInclude>
+    <ClInclude Include="HiddenText.h">
+      <DependentUpon>HiddenText.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="IconPathConverter.h">
       <DependentUpon>IconPathConverter.idl</DependentUpon>
     </ClInclude>
@@ -42,6 +45,9 @@
     <ClCompile Include="Converters.cpp">
       <DependentUpon>Converters.idl</DependentUpon>
     </ClCompile>
+    <ClCompile Include="HiddenText.cpp">
+      <DependentUpon>HiddenText.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="IconPathConverter.cpp">
       <DependentUpon>IconPathConverter.idl</DependentUpon>
     </ClCompile>
@@ -58,6 +64,7 @@
   </ItemGroup>
   <ItemGroup>
     <Midl Include="Converters.idl" />
+    <Midl Include="HiddenText.idl" />
     <Midl Include="IconPathConverter.idl" />
     <Midl Include="IDirectKeyListener.idl" />
     <Midl Include="ResourceString.idl" />

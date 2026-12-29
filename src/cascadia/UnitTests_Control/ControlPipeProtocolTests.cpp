@@ -32,6 +32,8 @@ namespace ControlUnitTests
         TEST_METHOD(RecordedTextIsCapped);
         TEST_METHOD(DescribesUnparsedLines);
         TEST_METHOD(RequiresReasonAndCaller);
+        TEST_METHOD(HoverCellNamesACellOrLeaves);
+        TEST_METHOD(HoverCellSaysWhatIsShown);
     };
 
     void ControlPipeProtocolTests::PaneAddressRoundTrips()
@@ -324,6 +326,11 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(list.find(R"("windowFocused":false)") != std::string::npos);
         VERIFY_IS_TRUE(list.find(R"("alive":true)") != std::string::npos);
         VERIFY_IS_TRUE(list.find(R"("process":"wsl.exe")") != std::string::npos);
+        VERIFY_IS_TRUE(list.find(R"("status")") == std::string::npos, L"Its program said nothing");
+
+        pane.status = ControlPipe::PaneStatus{ .state = L"idle", .detail = L"scheduled", .until = 1796901900000ull, .count = 0u };
+        const auto statusList = ControlPipe::ListPanesResponse({ pane });
+        VERIFY_IS_TRUE(statusList.find(R"("status":{"count":0,"detail":"scheduled","state":"idle","until":1796901900000})") != std::string::npos, NoThrowString().Format(L"%hs", statusList.c_str()));
 
         // A dead pane is still listed - its last screen is often the thing you
         // wanted - but says so, rather than making a client discover it by
@@ -467,5 +474,77 @@ namespace ControlUnitTests
         const auto refusal = ControlPipe::ErrorResponse(ControlPipe::Error::MissingReason);
         VERIFY_IS_TRUE(refusal.find(R"("error":"missing-reason")") != std::string::npos, NoThrowString().Format(L"%hs", refusal.c_str()));
         VERIFY_IS_TRUE(refusal.find(R"("message":)") != std::string::npos);
+    }
+
+    void ControlPipeProtocolTests::HoverCellNamesACellOrLeaves()
+    {
+        {
+            const auto request = ControlPipe::ParseRequest(R"({"op":"hover-cell","pane":"1.0.3","row":4,"column":12})");
+            VERIFY_IS_TRUE(request.has_value());
+            VERIFY_IS_TRUE(request->op == ControlPipe::Op::HoverCell);
+            VERIFY_ARE_EQUAL(4, request->row);
+            VERIFY_ARE_EQUAL(12, request->column);
+            VERIFY_IS_FALSE(request->leave);
+            VERIFY_ARE_EQUAL(ControlPipe::DefaultDwellMs, request->dwellMs);
+            VERIFY_ARE_EQUAL(std::wstring{ L"hover-cell 1.0.3 row 4 column 12 dwellMs 1000" }, ControlPipe::SummarizeCall(ControlPipe::DescribeRequest(*request)));
+        }
+        {
+            // The top left cell, looked at right away.
+            const auto request = ControlPipe::ParseRequest(R"({"op":"hover-cell","pane":"1.0.3","row":0,"column":0,"dwellMs":0,"requireContains":"$ "})");
+            VERIFY_IS_TRUE(request.has_value());
+            VERIFY_ARE_EQUAL(0u, request->dwellMs);
+            VERIFY_ARE_EQUAL(std::wstring{ LR"(hover-cell 1.0.3 row 0 column 0 dwellMs 0 requireContains "$ ")" }, ControlPipe::SummarizeCall(ControlPipe::DescribeRequest(*request)));
+        }
+        {
+            const auto request = ControlPipe::ParseRequest(R"({"op":"hover-cell","pane":"1.0.3","leave":true,"dwellMs":300})");
+            VERIFY_IS_TRUE(request.has_value());
+            VERIFY_IS_TRUE(request->leave);
+            VERIFY_ARE_EQUAL(std::wstring{ L"hover-cell 1.0.3 leave dwellMs 300" }, ControlPipe::SummarizeCall(ControlPipe::DescribeRequest(*request)));
+        }
+        {
+            // Every other op ignores its fields, like any unknown member.
+            VERIFY_IS_TRUE(ControlPipe::ParseRequest(R"({"op":"ping","row":"x","dwellMs":-1,"leave":5})").has_value());
+        }
+
+        for (const auto& text : {
+                 R"({"op":"hover-cell","row":4,"column":12})",
+                 R"({"op":"hover-cell","session":"{6f1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8}","row":4,"column":12})",
+                 R"({"op":"hover-cell","pane":"1.0.3"})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":4})",
+                 R"({"op":"hover-cell","pane":"1.0.3","column":12})",
+                 R"({"op":"hover-cell","pane":"1.0.3","leave":false})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":-1,"column":12})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":"4","column":12})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":4.5,"column":12})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":true,"column":12})",
+                 R"({"op":"hover-cell","pane":"1.0.3","leave":1})",
+                 // A cell to hover and an end to the hover are two requests.
+                 R"({"op":"hover-cell","pane":"1.0.3","leave":true,"row":4,"column":12})",
+                 // A wait that is refused rather than quietly cut to the longest one.
+                 R"({"op":"hover-cell","pane":"1.0.3","row":4,"column":12,"dwellMs":-1})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":4,"column":12,"dwellMs":10001})",
+                 R"({"op":"hover-cell","pane":"1.0.3","row":4,"column":12,"dwellMs":"1000"})",
+             })
+        {
+            VERIFY_IS_FALSE(ControlPipe::ParseRequest(text).has_value(), NoThrowString().Format(L"parsing %hs", text));
+        }
+    }
+
+    void ControlPipeProtocolTests::HoverCellSaysWhatIsShown()
+    {
+        // Nothing (yet), on a link and off one.
+        ControlPipe::HoverShown shown;
+        VERIFY_ARE_EQUAL(std::string{ R"({"id":"1.0.3","kind":"none","link":"","ok":true})" }, ControlPipe::HoverCellResponse({ 1, 0, 3 }, shown));
+        shown.link = L"https://example.com/a";
+        VERIFY_ARE_EQUAL(std::string{ R"({"id":"1.0.3","kind":"none","link":"https://example.com/a","ok":true})" }, ControlPipe::HoverCellResponse({ 1, 0, 3 }, shown));
+
+        // On a screen to the left of the main one the place is negative.
+        shown.kind = L"line";
+        shown.bounds = RECT{ -1200, 340, -780, 376 };
+        VERIFY_ARE_EQUAL(std::string{ R"({"bounds":{"height":36,"left":-1200,"top":340,"width":420},"id":"1.0.3","kind":"line","link":"https://example.com/a","ok":true})" },
+                         ControlPipe::HoverCellResponse({ 1, 0, 3 }, shown));
+
+        VERIFY_ARE_EQUAL(std::string{ R"({"error":"no-such-cell","ok":false})" }, ControlPipe::ErrorResponse(ControlPipe::Error::NoSuchCell));
+        VERIFY_ARE_EQUAL(std::string{ R"({"error":"not-visible","ok":false})" }, ControlPipe::ErrorResponse(ControlPipe::Error::NotVisible));
     }
 }

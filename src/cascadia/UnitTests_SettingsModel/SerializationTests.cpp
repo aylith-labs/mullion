@@ -157,6 +157,17 @@ namespace SettingsModelUnitTests
 
         RoundtripTest<implementation::GlobalAppSettings>(globalsString);
         RoundtripTest<implementation::GlobalAppSettings>(smallGlobalsString);
+        RoundtripTest<implementation::GlobalAppSettings>(R"(
+            {
+                "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "hyperlink.openAs": "fullCard",
+                "hyperlink.webDetails": "ask",
+                "hyperlink.webDetailsSites": [ "example.com" ],
+                "hyperlink.fieldRows": { "media": [ [ "type", "size" ], [ "folder" ] ] },
+                "integrations": { "github": { "enabled": true, "rows": { "pullRequest": [ [ "checks" ] ] } } },
+                "actions": [],
+                "keybindings": []
+            })");
     }
 
     void SerializationTests::Profile()
@@ -1658,3 +1669,13 @@ namespace SettingsModelUnitTests
         }
     }
 }
+
+BEGIN_MODULE()
+    // This test module requires that the root directory contain a resources.pri,
+    // which we cannot generally guarantee without some contortions. Running as a
+    // "packaged win32 app," however, fixes the issue in a tidy manner without
+    // further skulduggery.
+    MODULE_PROPERTY(L"RunAs", L"UAP")
+    MODULE_PROPERTY(L"UAP:RuntimeBehavior", L"win32App")
+    MODULE_PROPERTY(L"UAP:TrustLevel", L"mediumIL")
+END_MODULE()

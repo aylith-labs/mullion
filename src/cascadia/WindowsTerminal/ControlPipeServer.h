@@ -56,6 +56,9 @@ struct ControlPipeExchange
 {
     // In.
     const ControlPipe::Request* request{ nullptr };
+    // hover-cell crosses twice, with its wait on the pipe thread in between:
+    // first to hover, then with this set to look at what is shown.
+    bool readHover{};
 
     // Out. When set, everything else is ignored and this becomes the response.
     std::optional<ControlPipe::Error> error;
@@ -73,6 +76,8 @@ struct ControlPipeExchange
     // its connection session as list-panes spells it.
     std::optional<ControlPipe::PaneAddress> opened;
     std::wstring openedSession;
+    // hover-cell, second crossing
+    ControlPipe::HoverShown hover;
 };
 
 class ControlPipeServer
@@ -119,6 +124,7 @@ private:
     wil::unique_hfile _createInstance(bool first) const noexcept;
     void _serve(HANDLE pipe) noexcept;
     std::string _dispatch(const ControlPipe::Request& request, Outcome& outcome) const;
+    bool _askWindow(ControlPipeExchange& exchange, Outcome& outcome) const noexcept;
     std::string _agentSkill(const ControlPipe::Request& request, Outcome& outcome) const;
     static Client _identifyClient(HANDLE pipe) noexcept;
     void _report(const Client& client, ControlPipe::CallDescription description, const Outcome& outcome) const noexcept;

@@ -32,7 +32,14 @@ offenders=''
 
 # Only files modified in place can flip; added and deleted files have no
 # previous version to differ from.
-for path in $(git diff --cached --name-only --diff-filter=M); do
+#
+# In a merge, a file that is now exactly what the other side has was not
+# rewritten here, so only the ones that differ from both sides are looked at.
+changed=$(git diff --cached --name-only --diff-filter=M)
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+    changed=$(git diff --cached --name-only --diff-filter=M MERGE_HEAD -- $changed)
+fi
+for path in $changed; do
     # Skip anything git considers binary.
     if git diff --cached --numstat -- "$path" | head -1 | grep -q '^-'; then
         continue

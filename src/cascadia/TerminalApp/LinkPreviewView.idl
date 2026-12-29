@@ -1,0 +1,13 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace TerminalApp
+{
+    // What an integration says about a link, small and without a frame: the preview of a
+    // link inside another preview, and the agent session on the card of a tab. The card of a
+    // link in the terminal and the preview pane are Microsoft.Terminal.Control.LinkCard.
+    [default_interface] runtimeclass LinkPreviewView : Windows.UI.Xaml.Controls.UserControl
+    {
+        LinkPreviewView();
+    }
+}

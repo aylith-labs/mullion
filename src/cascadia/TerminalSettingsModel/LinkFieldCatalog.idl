@@ -1,0 +1,25 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "Integrations.idl";
+import "GlobalAppSettings.idl";
+
+namespace Microsoft.Terminal.Settings.Model
+{
+    // Every kind of link that has fields, and the rows the user put under its
+    // title. The one place that knows an integration keeps its rows in
+    // "integrations.<service>.rows" and the rest in "hyperlink.fieldRows".
+    static runtimeclass LinkFieldCatalog
+    {
+        // The kinds of one integration, or web pages and files for "".
+        static Windows.Foundation.Collections.IVector<LinkFieldKind> Kinds(String service);
+        // Null when there is no such kind.
+        static LinkFieldKind Find(String service, String kind);
+
+        // Never null; empty when the user has set no rows, which is the default.
+        static Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > Rows(GlobalAppSettings settings, String service, String kind);
+        // An empty list goes back to the default and takes the entry out of the file.
+        // Does not write the file.
+        static void SetRows(GlobalAppSettings settings, String service, String kind, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > rows);
+    }
+}

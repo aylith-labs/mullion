@@ -67,6 +67,18 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  Allow Cursor Blinking  -->
+            <local:SettingsCard x:Name="AllowVtCursorBlinking"
+                                x:Uid="Profile_AllowVtCursorBlinking">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.AllowVtCursorBlinking, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="AllowVtCursorBlinking"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  Allow VT Checksum Report  -->
             <local:SettingsCard x:Name="AllowVtChecksumReport"
                                 x:Uid="Profile_AllowVtChecksumReport">
@@ -136,6 +148,19 @@
                     <TextBox Style="{StaticResource TextBoxSettingStyle}"
                              Text="{x:Bind Profile.AnswerbackMessage, Mode=TwoWay}" />
                     <local:SettingResetButton SettingName="AnswerbackMessage"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
+            <!--  Show tmux Sessions As Tabs  -->
+            <local:SettingsCard x:Name="AllowTmuxControl"
+                                x:Uid="Profile_AllowTmuxControl"
+                                IsForkFeature="True">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.AllowTmuxControl, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="AllowTmuxControl"
                                               Target="{x:Bind Profile}" />
                 </StackPanel>
             </local:SettingsCard>

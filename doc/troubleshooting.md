@@ -228,6 +228,9 @@ argument has its localized name; every key named in the Settings Model exists in
 the resw) and runs in CI **before** the build. Nothing later can catch this: the
 offending commit compiled, packaged and passed both test suites.
 
+An empty event log does not rule a crash out: see "The window vanished and there is no
+crash record" in `.claude/skills/terminal-fork-diagnostics/SKILL.md`.
+
 ### What found it, with no build and no running Terminal
 
 Windows was already writing full dumps to `%LOCALAPPDATA%\CrashDumps`, and the
@@ -466,19 +469,30 @@ each project. On this 32-core machine a full rebuild died at both `/m` and
 
 ## Verifying without taking the keyboard
 
-A startup check has to launch a GUI app, which normally steals focus. To test
-while the machine is in use, launch onto a **separate desktop**: `CreateDesktop`,
-then `CreateProcess` with `STARTUPINFO.lpDesktop` set to it. Windows created
-there cannot take focus, and `EnumDesktopWindows` still tells you whether one
-appeared (`Process.MainWindowHandle` will not — it only enumerates the calling
-thread's desktop). Read the exit code from the process handle you own via
-`GetExitCodeProcess`; `Process.ExitCode` on a process .NET did not start throws
-and is easily mistaken for a crash code.
+A test that opens a window takes the focus of whoever is at the PC, also when it uses
+no mouse and no keyboard. So it runs on a **desktop of its own**, with
+`Invoke-OnOwnDesktop.ps1` from the windows-control repo. What works there, what does
+not, and its exit codes are in that repo's `agent-driver/README.md`, "No focus at all:
+a desktop of its own".
 
-Note the limitation that made this insufficient on its own here: a
-separate-desktop launch is still an *unpackaged* launch, so it hits the
-identity trap above. It is a good way to smoke-test a binary, not a substitute
-for starting the registered slot.
+```powershell
+pwsh tools/New-PortableTestCopy.ps1 -From C:\TerminalSlots\test-staged-ci -To C:\MullionTest
+pwsh -File ~/projects/windows-control/agent-driver/scripts/Invoke-OnOwnDesktop.ps1 C:\tests\cards.ps1 -AppFolder C:\MullionTest -UserHome C:\MullionTest\home
+```
+
+For Mullion this means:
+
+- **Use the portable copy.** A packaged Mullion (`mult`) is started by Windows, which
+  puts it on the real desktop whoever asks. Its payload exe started directly has no
+  package identity and stops with `REGDB_E_CLASSNOTREG`.
+- **Two tests at the same time need two copies.** One copy is one instance on every
+  desktop.
+- UI Automation (menus, flyouts, Settings), the control pipe, `PrintWindow`, several
+  windows, `-w`, `--pos`, `--size` and `nt -p` all work there. Dragging a tab or an
+  edge does not: that takes the real mouse, through AgentDriver.
+- No window is ever in front there, so the title bar can be drawn as not active.
+- Don't press what opens a browser or Explorer, or copies: the first two open on the
+  real desktop, and the clipboard is shared with it.
 
 ## Local build traps, retained for reference
 

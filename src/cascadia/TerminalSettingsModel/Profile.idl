@@ -86,6 +86,7 @@ namespace Microsoft.Terminal.Settings.Model
 
         INHERITABLE_PROFILE_SETTING(Microsoft.Terminal.Control.TextAntialiasingMode, AntialiasingMode);
 
+        INHERITABLE_PROFILE_SETTING(Boolean, CursorBlinking);
         INHERITABLE_PROFILE_SETTING(Int32, HistorySize);
         INHERITABLE_PROFILE_SETTING(Boolean, SnapOnInput);
         INHERITABLE_PROFILE_SETTING(Boolean, AltGrAliasing);
@@ -98,6 +99,7 @@ namespace Microsoft.Terminal.Settings.Model
 
         INHERITABLE_PROFILE_SETTING(Boolean, Elevate);
         INHERITABLE_PROFILE_SETTING(Boolean, ShellIntegration);
+        INHERITABLE_PROFILE_SETTING(Boolean, KeepRunning);
         INHERITABLE_PROFILE_SETTING(Boolean, AutoMarkPrompts);
         INHERITABLE_PROFILE_SETTING(Boolean, ShowMarks);
 
@@ -109,6 +111,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_PROFILE_SETTING(Boolean, ForceVTInput);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowKittyKeyboardMode);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowVtChecksumReport);
+        INHERITABLE_PROFILE_SETTING(Boolean, AllowVtCursorBlinking);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowKeypadMode);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowVtClipboardWrite);
         INHERITABLE_PROFILE_SETTING(Boolean, AllowOscNotifications);
@@ -119,6 +122,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_PROFILE_SETTING(CommandFinishAction, NotifyOnCommandFinishAction);
         INHERITABLE_PROFILE_SETTING(Windows.Foundation.Collections.IVector<String>, WatchFor);
         INHERITABLE_PROFILE_SETTING(CommandFinishAction, WatchForAction);
+        INHERITABLE_PROFILE_SETTING(Boolean, AllowTmuxControl);
 
         INHERITABLE_PROFILE_SETTING(Microsoft.Terminal.Control.PathTranslationStyle, PathTranslationStyle);
         INHERITABLE_PROFILE_SETTING(String, DragDropDelimiter);

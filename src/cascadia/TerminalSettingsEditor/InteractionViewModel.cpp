@@ -15,6 +15,8 @@
 // Last: it brings in icu.h, whose macros the headers above don't expect.
 #include <til/regex.h>
 
+#include "../../types/inc/utils.hpp"
+
 using namespace winrt::Windows::UI::Xaml::Navigation;
 using namespace winrt::Windows::Foundation;
 using namespace winrt::Windows::Foundation::Collections;
@@ -245,5 +247,29 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
         _voicePlayer.Source(winrt::Windows::Media::Core::MediaSource::CreateFromStream(stream, stream.ContentType()));
         _voicePlayer.Play();
+    }
+
+    bool InteractionViewModel::EnableTabDragDrop() const
+    {
+        return CanEnableTabDragDrop() && _GlobalSettings.EnableTabDragDrop();
+    }
+
+    void InteractionViewModel::EnableTabDragDrop(bool value)
+    {
+        _GlobalSettings.EnableTabDragDrop(value);
+    }
+
+    bool InteractionViewModel::CanEnableTabDragDrop() const noexcept
+    {
+        return ::Microsoft::Console::Utils::CanUwpDragDrop();
+    }
+
+    winrt::hstring InteractionViewModel::TabDragDropDescription() const
+    {
+        if (!::Microsoft::Console::Utils::CanUwpDragDrop())
+        {
+            return RS_(L"Globals_EnableTabDragDrop_Unavailable");
+        }
+        return RS_(L"Globals_EnableTabDragDrop_Description");
     }
 }

@@ -1,0 +1,776 @@
+<!--
+    Copyright (c) Microsoft Corporation. All rights reserved. Licensed under
+    the MIT License. See LICENSE in the project root for license information.
+-->
+<UserControl x:Class="Microsoft.Terminal.Control.LinkCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             HorizontalAlignment="Left"
+             VerticalAlignment="Top"
+             TabNavigation="Local">
+
+    <!--
+        Colours and templates only. The card is a dozen shapes of the same few parts,
+        so LinkCard.*.cpp build the parts and this says how each of them looks.
+    -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="LinkCardText"
+                                     Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardQuiet"
+                                     Color="#B8FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardSurface"
+                                     Color="#2C2C2C" />
+                    <SolidColorBrush x:Key="LinkCardBand"
+                                     Color="#222222" />
+                    <SolidColorBrush x:Key="LinkCardEdge"
+                                     Color="#4A4A4A" />
+                    <SolidColorBrush x:Key="LinkCardDivider"
+                                     Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardControl"
+                                     Color="#383838" />
+                    <SolidColorBrush x:Key="LinkCardControlHover"
+                                     Color="#404040" />
+                    <SolidColorBrush x:Key="LinkCardControlEdge"
+                                     Color="#454545" />
+                    <SolidColorBrush x:Key="LinkCardControlHoverEdge"
+                                     Color="#454545" />
+                    <SolidColorBrush x:Key="LinkCardFieldEdge"
+                                     Color="#454545" />
+                    <SolidColorBrush x:Key="LinkCardHover"
+                                     Color="#12FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardPress"
+                                     Color="#1FFFFFFF" />
+                    <StaticResource x:Key="LinkCardAccent"
+                                    ResourceKey="AccentFillColorDefaultBrush" />
+                    <SolidColorBrush x:Key="LinkCardOnAccent"
+                                     Color="#000000" />
+                    <SolidColorBrush x:Key="LinkCardPlaceholder"
+                                     Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardNeed"
+                                     Color="#FFAB70" />
+                    <SolidColorBrush x:Key="LinkCardGrayBack"
+                                     Color="#404245" />
+                    <SolidColorBrush x:Key="LinkCardGrayText"
+                                     Color="#D9DBDE" />
+                    <SolidColorBrush x:Key="LinkCardGreenBack"
+                                     Color="#1D3F29" />
+                    <SolidColorBrush x:Key="LinkCardGreenText"
+                                     Color="#8CE5A9" />
+                    <SolidColorBrush x:Key="LinkCardPurpleBack"
+                                     Color="#3B2B5E" />
+                    <SolidColorBrush x:Key="LinkCardPurpleText"
+                                     Color="#D2BCFF" />
+                    <SolidColorBrush x:Key="LinkCardYellowBack"
+                                     Color="#453710" />
+                    <SolidColorBrush x:Key="LinkCardYellowText"
+                                     Color="#F6D67A" />
+                    <SolidColorBrush x:Key="LinkCardBlueBack"
+                                     Color="#1F3A5A" />
+                    <SolidColorBrush x:Key="LinkCardBlueText"
+                                     Color="#A9D0FF" />
+                    <SolidColorBrush x:Key="LinkCardRedBack"
+                                     Color="#542524" />
+                    <SolidColorBrush x:Key="LinkCardRedText"
+                                     Color="#FFB4AE" />
+                    <SolidColorBrush x:Key="LinkCardShadow"
+                                     Color="#0F000000" />
+                    <SolidColorBrush x:Key="LinkCardBadgeBack"
+                                     Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardBadgeText"
+                                     Color="#2C2C2C" />
+                    <SolidColorBrush x:Key="LinkCardHoverEdge"
+                                     Color="#00FFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="LinkCardText"
+                                     Color="#E4000000" />
+                    <SolidColorBrush x:Key="LinkCardQuiet"
+                                     Color="#A6000000" />
+                    <SolidColorBrush x:Key="LinkCardSurface"
+                                     Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardBand"
+                                     Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="LinkCardEdge"
+                                     Color="#6B757575" />
+                    <SolidColorBrush x:Key="LinkCardDivider"
+                                     Color="#17000000" />
+                    <SolidColorBrush x:Key="LinkCardControl"
+                                     Color="#FDFDFD" />
+                    <SolidColorBrush x:Key="LinkCardControlHover"
+                                     Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="LinkCardControlEdge"
+                                     Color="#21000000" />
+                    <SolidColorBrush x:Key="LinkCardControlHoverEdge"
+                                     Color="#21000000" />
+                    <SolidColorBrush x:Key="LinkCardFieldEdge"
+                                     Color="#3D000000" />
+                    <SolidColorBrush x:Key="LinkCardHover"
+                                     Color="#0D000000" />
+                    <SolidColorBrush x:Key="LinkCardPress"
+                                     Color="#17000000" />
+                    <StaticResource x:Key="LinkCardAccent"
+                                    ResourceKey="AccentFillColorDefaultBrush" />
+                    <SolidColorBrush x:Key="LinkCardOnAccent"
+                                     Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardPlaceholder"
+                                     Color="#1A000000" />
+                    <SolidColorBrush x:Key="LinkCardNeed"
+                                     Color="#B3470A" />
+                    <SolidColorBrush x:Key="LinkCardGrayBack"
+                                     Color="#E9EAEC" />
+                    <SolidColorBrush x:Key="LinkCardGrayText"
+                                     Color="#45484E" />
+                    <SolidColorBrush x:Key="LinkCardGreenBack"
+                                     Color="#DCF2E2" />
+                    <SolidColorBrush x:Key="LinkCardGreenText"
+                                     Color="#0E5A28" />
+                    <SolidColorBrush x:Key="LinkCardPurpleBack"
+                                     Color="#EBE2FB" />
+                    <SolidColorBrush x:Key="LinkCardPurpleText"
+                                     Color="#5A2CA8" />
+                    <SolidColorBrush x:Key="LinkCardYellowBack"
+                                     Color="#FBEFCC" />
+                    <SolidColorBrush x:Key="LinkCardYellowText"
+                                     Color="#6B4A00" />
+                    <SolidColorBrush x:Key="LinkCardBlueBack"
+                                     Color="#DBE9FB" />
+                    <SolidColorBrush x:Key="LinkCardBlueText"
+                                     Color="#0F4B92" />
+                    <SolidColorBrush x:Key="LinkCardRedBack"
+                                     Color="#FBE0DE" />
+                    <SolidColorBrush x:Key="LinkCardRedText"
+                                     Color="#97231D" />
+                    <SolidColorBrush x:Key="LinkCardShadow"
+                                     Color="#05000000" />
+                    <SolidColorBrush x:Key="LinkCardBadgeBack"
+                                     Color="#1F1F1F" />
+                    <SolidColorBrush x:Key="LinkCardBadgeText"
+                                     Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardHoverEdge"
+                                     Color="#00FFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="LinkCardText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardQuiet"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardSurface"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <StaticResource x:Key="LinkCardBand"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardEdge"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardDivider"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardControl"
+                                     Color="{ThemeResource SystemColorButtonFaceColor}" />
+                    <SolidColorBrush x:Key="LinkCardControlHover"
+                                     Color="{ThemeResource SystemColorButtonFaceColor}" />
+                    <SolidColorBrush x:Key="LinkCardControlEdge"
+                                     Color="{ThemeResource SystemColorButtonTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardControlHoverEdge"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="LinkCardFieldEdge"
+                                     Color="{ThemeResource SystemColorButtonTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardHover"
+                                     Color="#00FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardPress"
+                                     Color="#00FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardAccent"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="LinkCardOnAccent"
+                                     Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardPlaceholder"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardNeed"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardGrayBack"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardGrayText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardGreenBack"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardGreenText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardPurpleBack"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardPurpleText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardYellowBack"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardYellowText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardBlueBack"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardBlueText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardRedBack"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardRedText"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="LinkCardShadow"
+                                     Color="#00FFFFFF" />
+                    <SolidColorBrush x:Key="LinkCardBadgeBack"
+                                     Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <StaticResource x:Key="LinkCardBadgeText"
+                                    ResourceKey="SystemColorWindowColorBrush" />
+                    <SolidColorBrush x:Key="LinkCardHoverEdge"
+                                     Color="{ThemeResource SystemColorHighlightColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!--  Quiet until pointed at: the arrow, the icons, the footer.  -->
+            <Style x:Key="LinkCardSubtle"
+                   TargetType="Button">
+                <Setter Property="Foreground" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="MinWidth" Value="32" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="-1" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="{TemplateBinding Background}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardHover}" />
+                                            <Setter Target="Wash.BorderBrush" Value="{ThemeResource LinkCardHoverEdge}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardPress}" />
+                                            <Setter Target="Wash.BorderBrush" Value="{ThemeResource LinkCardHoverEdge}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Inner.Opacity" Value="0.6" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Wash"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <ContentPresenter x:Name="Inner"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  A button with a face and an edge.  -->
+            <Style x:Key="LinkCardButton"
+                   TargetType="Button"
+                   BasedOn="{StaticResource LinkCardSubtle}">
+                <Setter Property="Background" Value="{ThemeResource LinkCardControl}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource LinkCardControlEdge}" />
+                <Setter Property="Padding" Value="11,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="{TemplateBinding Background}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardControlHover}" />
+                                            <Setter Target="Wash.BorderBrush" Value="{ThemeResource LinkCardControlHoverEdge}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardPress}" />
+                                            <Setter Target="Wash.BorderBrush" Value="{ThemeResource LinkCardControlHoverEdge}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Inner.Opacity" Value="0.6" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Wash"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <ContentPresenter x:Name="Inner"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  Save.  -->
+            <Style x:Key="LinkCardAccentButton"
+                   TargetType="Button"
+                   BasedOn="{StaticResource LinkCardSubtle}">
+                <Setter Property="Background" Value="{ThemeResource LinkCardAccent}" />
+                <Setter Property="Foreground" Value="{ThemeResource LinkCardOnAccent}" />
+                <Setter Property="Padding" Value="11,0" />
+            </Style>
+            <!--  A field in the editor. The selected one gets a wider edge from code.  -->
+            <Style x:Key="LinkCardFieldButton"
+                   TargetType="Button"
+                   BasedOn="{StaticResource LinkCardButton}">
+                <Setter Property="BorderBrush" Value="{ThemeResource LinkCardFieldEdge}" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MaxWidth" Value="240" />
+                <Setter Property="Padding" Value="9,0" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <!--  The state, when it can be changed: its own colours, set from code.  -->
+            <Style x:Key="LinkCardStateButton"
+                   TargetType="Button"
+                   BasedOn="{StaticResource LinkCardSubtle}">
+                <Setter Property="Height" Value="24" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="6,0,8,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="{TemplateBinding Background}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Ring.Opacity" Value="1" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Ring.Opacity" Value="1" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Inner.Opacity" Value="0.6" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Ring"
+                                        BorderBrush="{TemplateBinding Foreground}"
+                                        BorderThickness="1"
+                                        CornerRadius="{TemplateBinding CornerRadius}"
+                                        Opacity="0" />
+                                <ContentPresenter x:Name="Inner"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  Pin.  -->
+            <Style x:Key="LinkCardToggle"
+                   TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="MinWidth" Value="32" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="-1" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Grid Background="{TemplateBinding Background}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardHover}" />
+                                            <Setter Target="Wash.BorderBrush" Value="{ThemeResource LinkCardHoverEdge}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardPress}" />
+                                            <Setter Target="Wash.BorderBrush" Value="{ThemeResource LinkCardHoverEdge}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardAccent}" />
+                                            <Setter Target="Inner.Foreground" Value="{ThemeResource LinkCardOnAccent}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardAccent}" />
+                                            <Setter Target="Inner.Foreground" Value="{ThemeResource LinkCardOnAccent}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Wash.Background" Value="{ThemeResource LinkCardAccent}" />
+                                            <Setter Target="Inner.Foreground" Value="{ThemeResource LinkCardOnAccent}" />
+                                            <Setter Target="Inner.Opacity" Value="0.8" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Inner.Opacity" Value="0.6" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Wash"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <ContentPresenter x:Name="Inner"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  A small on/off switch, for the head of a list.  -->
+            <Style x:Key="LinkCardSwitch"
+                   TargetType="ToggleButton"
+                   BasedOn="{StaticResource LinkCardToggle}">
+                <Setter Property="Height" Value="36" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="CornerRadius" Value="0" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FocusVisualMargin" Value="2" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <StackPanel Padding="{TemplateBinding Padding}"
+                                        Background="Transparent"
+                                        Orientation="Horizontal"
+                                        Spacing="8">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver" />
+                                        <VisualState x:Name="Pressed" />
+                                        <VisualState x:Name="Disabled" />
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Track.Background" Value="{ThemeResource LinkCardAccent}" />
+                                                <Setter Target="Track.BorderBrush" Value="{ThemeResource LinkCardAccent}" />
+                                                <Setter Target="Knob.Background" Value="{ThemeResource LinkCardOnAccent}" />
+                                                <Setter Target="Knob.HorizontalAlignment" Value="Right" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Track.Background" Value="{ThemeResource LinkCardAccent}" />
+                                                <Setter Target="Track.BorderBrush" Value="{ThemeResource LinkCardAccent}" />
+                                                <Setter Target="Knob.Background" Value="{ThemeResource LinkCardOnAccent}" />
+                                                <Setter Target="Knob.HorizontalAlignment" Value="Right" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Track.Background" Value="{ThemeResource LinkCardAccent}" />
+                                                <Setter Target="Track.BorderBrush" Value="{ThemeResource LinkCardAccent}" />
+                                                <Setter Target="Knob.Background" Value="{ThemeResource LinkCardOnAccent}" />
+                                                <Setter Target="Knob.HorizontalAlignment" Value="Right" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" />
+                                <Border x:Name="Track"
+                                        Width="28"
+                                        Height="16"
+                                        VerticalAlignment="Center"
+                                        BorderBrush="{ThemeResource LinkCardQuiet}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                    <Border x:Name="Knob"
+                                            Width="8"
+                                            Height="8"
+                                            Margin="3,0"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Background="{ThemeResource LinkCardQuiet}"
+                                            CornerRadius="4" />
+                                </Border>
+                            </StackPanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  One tab. The text gets bold and the bar appears from code.  -->
+            <Style x:Key="LinkCardTab"
+                   TargetType="RadioButton">
+                <Setter Property="Foreground" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Height" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="-1" />
+                <Setter Property="Height" Value="35" />
+                <Setter Property="Padding" Value="9,0" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Grid Background="Transparent">
+                                <ContentPresenter Padding="{TemplateBinding Padding}"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}" />
+                                <Border x:Name="Bar"
+                                        Height="3"
+                                        Margin="9,0"
+                                        VerticalAlignment="Bottom"
+                                        Background="{ThemeResource LinkCardAccent}"
+                                        CornerRadius="1.5"
+                                        Opacity="0" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CheckStates">
+                                        <VisualState x:Name="Unchecked" />
+                                        <VisualState x:Name="Indeterminate" />
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Bar.Opacity" Value="1" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  A title, a number, a time or a name that opens something. No face, no
+                  padding: it looks like the text it holds, underlined when pointed at.  -->
+            <Style x:Key="LinkCardLink"
+                   TargetType="HyperlinkButton">
+                <Setter Property="Foreground" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Height" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource LinkCardText}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="-1" />
+                <Setter Property="Height" Value="Auto" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="-2" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="HyperlinkButton">
+                            <ContentPresenter Background="Transparent"
+                                              Content="{TemplateBinding Content}" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--  A row of a list in a flyout.  -->
+            <Style x:Key="LinkCardListItem"
+                   TargetType="Button"
+                   BasedOn="{StaticResource LinkCardSubtle}">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="AllowFocusOnInteraction" Value="True" />
+                <Setter Property="Padding" Value="11,0" />
+                <Setter Property="FocusVisualMargin" Value="1" />
+            </Style>
+            <Style x:Key="LinkCardFlyout"
+                   TargetType="FlyoutPresenter">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="MinWidth" Value="320" />
+                <Setter Property="MaxWidth" Value="340" />
+                <Setter Property="MaxHeight" Value="300" />
+                <Setter Property="Background" Value="{ThemeResource LinkCardSurface}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource LinkCardEdge}" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid x:Name="Root">
+        <!--  Every colour once, so that code can ask for the one of the theme in use.
+              In the order of the Tone enum in LinkCard.h.  -->
+        <StackPanel x:Name="Tones"
+                    Visibility="Collapsed">
+            <Border Background="{ThemeResource LinkCardText}" />
+            <Border Background="{ThemeResource LinkCardQuiet}" />
+            <Border Background="{ThemeResource LinkCardSurface}" />
+            <Border Background="{ThemeResource LinkCardBand}" />
+            <Border Background="{ThemeResource LinkCardEdge}" />
+            <Border Background="{ThemeResource LinkCardDivider}" />
+            <Border Background="{ThemeResource LinkCardControl}" />
+            <Border Background="{ThemeResource LinkCardControlHover}" />
+            <Border Background="{ThemeResource LinkCardControlEdge}" />
+            <Border Background="{ThemeResource LinkCardFieldEdge}" />
+            <Border Background="{ThemeResource LinkCardHover}" />
+            <Border Background="{ThemeResource LinkCardPress}" />
+            <Border Background="{ThemeResource LinkCardAccent}" />
+            <Border Background="{ThemeResource LinkCardOnAccent}" />
+            <Border Background="{ThemeResource LinkCardPlaceholder}" />
+            <Border Background="{ThemeResource LinkCardNeed}" />
+            <Border Background="{ThemeResource LinkCardGrayBack}" />
+            <Border Background="{ThemeResource LinkCardGrayText}" />
+            <Border Background="{ThemeResource LinkCardGreenBack}" />
+            <Border Background="{ThemeResource LinkCardGreenText}" />
+            <Border Background="{ThemeResource LinkCardPurpleBack}" />
+            <Border Background="{ThemeResource LinkCardPurpleText}" />
+            <Border Background="{ThemeResource LinkCardYellowBack}" />
+            <Border Background="{ThemeResource LinkCardYellowText}" />
+            <Border Background="{ThemeResource LinkCardBlueBack}" />
+            <Border Background="{ThemeResource LinkCardBlueText}" />
+            <Border Background="{ThemeResource LinkCardRedBack}" />
+            <Border Background="{ThemeResource LinkCardRedText}" />
+            <Border Background="{ThemeResource LinkCardShadow}" />
+            <Border Background="{ThemeResource LinkCardBadgeBack}" />
+            <Border Background="{ThemeResource LinkCardBadgeText}" />
+        </StackPanel>
+
+        <!--  A shadow 8 down and 16 soft. ThemeShadow only falls on receivers, and the
+              pane under the card is its ancestor, which cannot be one.  -->
+        <Grid x:Name="Shadow"
+              IsHitTestVisible="False">
+            <Border Margin="-12,-4,-12,-20"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="20" />
+            <Border Margin="-7,1,-7,-15"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="15" />
+            <Border Margin="-4,4,-4,-12"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="12" />
+            <Border Margin="-1,7,-1,-9"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="9" />
+            <Border Margin="2,10,2,-6"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="6" />
+            <Border Margin="4,12,4,-4"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="4" />
+        </Grid>
+
+        <Border x:Name="Frame"
+                Margin="-1"
+                Background="{ThemeResource LinkCardSurface}"
+                BackgroundSizing="OuterBorderEdge"
+                BorderBrush="{ThemeResource LinkCardEdge}"
+                BorderThickness="1"
+                CornerRadius="8">
+            <Grid x:Name="Plate"
+                  CornerRadius="7">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="FirstRow"
+                                   Height="Auto" />
+                    <RowDefinition x:Name="SecondRow"
+                                   Height="*" />
+                </Grid.RowDefinitions>
+                <!--  The first line, at the side of the link.  -->
+                <ContentControl x:Name="LineHost"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Top"
+                                FocusVisualMargin="2"
+                                FocusVisualPrimaryBrush="{ThemeResource LinkCardText}"
+                                FocusVisualSecondaryThickness="0"
+                                IsTabStop="False"
+                                UseSystemFocusVisuals="True" />
+                <!--  What unfolds: rows of fields or their editor, or the full card.  -->
+                <Border x:Name="RestHost" />
+            </Grid>
+        </Border>
+
+        <Canvas x:Name="Grips" />
+        <!--  Changes a screen reader should hear: copied, saved, moved.  -->
+        <TextBlock x:Name="Announcer"
+                   Width="1"
+                   Height="1"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top"
+                   AutomationProperties.LiveSetting="Polite"
+                   IsHitTestVisible="False"
+                   Opacity="0" />
+    </Grid>
+</UserControl>

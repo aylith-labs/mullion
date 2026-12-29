@@ -22,6 +22,579 @@
 //   upstream  what Microsoft did about it, where that is known
 window.FEATURE_DETAILS = {
 
+  "one-line-card": {
+    problem:
+      "Most of the time you point at a link to learn one thing: has this pull request merged, is this ticket mine. The card answered with a large box over the text you were reading, a row of buttons and a list of fields, and the state was somewhere in the middle of it. And whatever you wanted to do about it, such as moving a ticket on, still took a form or the browser.",
+    how:
+      "Pointing at a link now opens a card that is one line high: the service, the state, the title, the number, how long ago it changed, and <strong>For you</strong> when it waits for you. The arrow at its start opens the full card in the same place, with the description, the comments and all details in tabs, and folds it again. Files and pictures always open as the full card, and <code>Open links as</code> makes every link do that. A Jira ticket's status is a menu on the card: choose the new one and the badge changes. What it was stands beside it with <strong>Undo</strong>, as long as the workflow has a way back. Each kind of link can show rows of fields you choose, such as priority and type, under its line. <strong>Edit fields</strong> in the ⋯ menu sets them on the card itself, and the integration's page in Settings has the same editor. Drag the corner to resize a card: the size is kept for each kind, so tickets, chat messages, files and pictures each have their own, and a double-click goes back to the default. The pin keeps a card open. Drag it anywhere in the pane, and the next link opens a card of its own beside it. A plain web link shows the page's title, description and picture, read without cookies or sign-in.",
+    steps: [
+      "Set up GitHub or Jira under Settings → Integrations, print a link to a pull request or a ticket, and point at it. One line opens under the link.",
+      "Press the arrow at its start. The line opens into the full card, and the arrow is still under the pointer to fold it again.",
+      "On a Jira ticket, press the status and choose another one. <strong>Undo</strong> puts it back.",
+      "Open the ⋯ menu and choose <code>Edit fields</code>. Add a row, press <code>Add a field</code>, type a few letters and pick one. After <code>Save</code> every ticket has that row.",
+      "Press the pin, then point at another link. Both cards stay open; press the pin again to close the first.",
+      "Without a mouse: <kbd>Ctrl+Shift+L</kbd> puts the keyboard on the card that is open. There <kbd>Space</kbd> opens and folds it, <kbd>Tab</kbd> goes from part to part and <kbd>Esc</kbd> leaves.",
+    ],
+    settings: [
+      { key: "hyperlink.openAs", def: "\"oneLine\"", note: "oneLine or fullCard: what you see first when you point at a link. Files and pictures open as the full card either way." },
+      { key: "hyperlink.webDetails", def: "\"always\"", note: "always, ask or never: whether a plain web page is asked for its title, description and picture. An address on your own network always asks first, and one that looks like it holds a key is never read." },
+      { key: "hyperlink.webDetailsSites", def: "[]", note: "Sites that load without asking while hyperlink.webDetails is ask. You add one from its card." },
+      { key: "hyperlink.fieldRows", def: "{}", note: "The rows of fields on file cards. Those of a service are in <code>integrations.&lt;id&gt;.rows</code>." },
+    ],
+    media: [
+      { kind: "compare", before: "one-line-card-issue-upstream", after: "one-line-card-issue", caption: "The same link under the pointer. Upstream repeats the address; Mullion says that the issue is open, what it is about and when it last changed." },
+      { base: "one-line-card-full", caption: "A ticket after pressing the arrow: the state, the way to its parent, who wrote it, and tabs for the description, the comments and the details." },
+      { base: "one-line-card-status", caption: "Right after choosing another status: the badge shows the new one, and Undo goes back to the old one." },
+      { base: "one-line-card-fields", caption: "Choosing the fields for all Jira tickets, on the card itself." },
+      { base: "one-line-card-rows", caption: "The line with the row that was just saved." },
+      { base: "one-line-card-pinned", caption: "A pinned ticket stays while the next link opens its own card." },
+      { base: "one-line-card-picture", caption: "The path of a picture: the picture itself, its size in pixels, and how large and how old the file is." },
+    ],
+    notes: [
+      "When a service gives no answer, the card says why in words, for example that it needs a new token or that the ticket was not found, and the link still opens.",
+      "A file on another computer is never opened, previewed or asked for because its path was printed. Its card says so and only copies the path. A file that Windows would run is shown in Explorer, never started.",
+      "Sizes of cards are kept in <code>state.json</code>, not in your settings.",
+      "Two old settings no longer do anything, because the new card has one place for each: <code>hyperlink.tooltipHint</code> and <code>hyperlink.integrationDisplayMode</code>. They are still read, so an old settings file loads as before.",
+      "Details of web pages need Windows 10 21H1 or newer.",
+    ],
+  },
+
+  "tab-title-dots": {
+    problem:
+      "A tab title longer than its tab simply stopped where the tab did, often through the middle of a letter. <em>logs: tail</em> could be the whole title or the start of a longer one, and nothing told you which.",
+    how:
+      "The title sits in the tab after its icon and status marks. All of them were in a row that gives each part the width it asks for, so the title was laid out at its full length and the tab cut it off. The title now gets the width the marks leave, and ends in “…” when that is not enough. With the tabs at the left or right side there was a second cause: at every change of size, the tab control turned sideways scrolling back on, and the tabs were laid out wider than the strip. That stays off while the strip is vertical.",
+    steps: [
+      "Open enough tabs with long titles that they no longer fit. Each title ends in “…”.",
+      "Set <code>Tab position</code> to Left and make the strip narrow. The same happens there, and the close buttons stay in view.",
+      "Point at a tab to read its whole title.",
+    ],
+    media: [
+      { kind: "compare", before: "tab-title-dots-upstream", after: "tab-title-dots", caption: "Four tabs with the same titles. Upstream stops in the middle of a word, or of a letter; Mullion ends each title in “…”." },
+    ],
+    upstream:
+      "Open since January 2020 as #4240, marked as waiting for the tab control it comes from. The fix here is in the Terminal's own tab title, not in that control.",
+  },
+
+  "agents-page": {
+    problem:
+      "With several coding agents open, every tab has the icon of the shell it was started from. You can't tell Claude Code from Codex without opening the tab, and every busy tab has the same turning ring.",
+    how:
+      "Mullion knows an agent by its program, also in WSL, or by the name it gives when it reports a status. It only looks when something in the pane changes. The icon goes away when the agent ends.",
+    steps: [
+      "Start an agent, for example <code>claude</code> or <code>codex</code>. Its tab gets its icon.",
+      "Open Settings → <em>Agents</em> to choose brand colors, one color, or no icons.",
+      "Choose <em>Animated</em> or <em>Static</em> for the time it works, and which animation.",
+    ],
+    settings: [
+      { key: "agentIcons", def: "\"color\"", note: "<code>color</code>, <code>monochrome</code> or <code>off</code>." },
+      { key: "moreAgents", def: "[]", note: "Names of other programs that count as an agent, each with an icon if you like: <code>\"my-agent=🤖\"</code>." },
+      { key: "workingIndicator", def: "\"animated\"", note: "<code>animated</code> or <code>static</code>." },
+      { key: "workingAnimation", def: "\"ring\"", note: "<code>ring</code>, <code>dots</code>, <code>bars</code>, <code>pulse</code>, <code>orbit</code> or <code>braille</code>." },
+    ],
+    media: [
+      { base: "agents-tabs", caption: "Five agents and what each is doing: working, waiting for an answer, 40% done, and finished." },
+      { base: "agents-page", caption: "The Agents page." },
+    ],
+    notes: [
+      "The <a href=\"docs/?t=agents\">documentation</a> shows how your own program can report what it is doing.",
+      "An agent can say why it is idle: scheduled, listening for something, or waiting on other agents. Its tab then has a small clock, and the tooltip says until when.",
+      "An agent inside tmux or another multiplexer is only seen when it reports a status itself.",
+      "If you turned animations off, nothing moves.",
+    ],
+    upstream:
+      "There is no request for it in Windows Terminal.",
+  },
+
+  "glyphs": {
+    problem:
+      "Icons in a terminal come from a font. A program that shows them asks you to install a patched font first, and where it's missing you see boxes. It can't have an icon that no font has.",
+    how:
+      "The program sends the outline once, as the path of an SVG file or as a glyph of a font, and prints it as a character from then on. Mullion draws it in the size of your text, with gradients and colors if it has any. An icon can spread over two cells.",
+    steps: [
+      "Paste this into PowerShell 7. It sends a check mark, and prints it in green:<br><code>\"`e_25a1;r;cp=100000;fmt=vg;vb=0,0,24,24;reply=0;stroke=2,fg:M20 6 9 17l-5-5`e\\`e[32m`u{100000}`e[0m done\"</code>",
+      "Change the font size. The check mark stays sharp.",
+    ],
+    settings: [],
+    media: [
+      { base: "glyphs", caption: "Every icon here was sent by the program. No font has them." },
+    ],
+    notes: [
+      "Only the 1,024 characters from U+100000 to U+1003FF can be drawn this way, so a program can't change letters or the icons of your font.",
+      "Outlines can be sent as <code>vg</code> or <code>glyf</code>. <code>colrv0</code> and <code>colrv1</code> aren't supported, and a program can ask which are.",
+      "A new outline for the same character also changes the text that is already on the screen.",
+      "The <a href=\"https://github.com/raphamorim/rio/blob/main/specs/glyph-protocol.md\">specification</a> comes from the Rio terminal.",
+    ],
+    upstream:
+      "Asked for in #20920, and declined.",
+  },
+
+  "tmux": {
+    problem:
+      "tmux keeps programs running on a server, but it draws its windows and panes itself, inside one tab. The mouse, scrolling, search and selecting work its way or not at all, and every shortcut starts with a prefix.",
+    how:
+      "tmux has a mode in which it leaves the drawing to the terminal. Mullion opens a tab for each window and a pane for each pane, and tells tmux what you do to them. They change when tmux says so, so another client of the session, or a script, can change them too.",
+    steps: [
+      "Open a profile in Settings, go to <em>Terminal Emulation</em> and turn on <em>Show tmux windows as tabs</em>.",
+      "Run <code>tmux -CC</code> in it, or <code>ssh server -t tmux -CC new -A -s work</code>.",
+      "Open tabs and split panes with the shortcuts you know. They are windows and panes of tmux.",
+      "Press <kbd>Q</kbd> in the first tab to detach. <code>tmux -CC attach</code> brings everything back.",
+    ],
+    settings: [
+      { key: "tmuxControl", def: "false", note: "Per profile. A program in the terminal can open tabs this way." },
+    ],
+    media: [
+      { base: "tmux", caption: "A tmux session with three windows. The selected one has three panes." },
+    ],
+    notes: [
+      "Closing a tab or a pane ends what runs in it. Closing the window doesn't.",
+      "The tabs of tmux can't be dragged to another window.",
+      "The <a href=\"docs/?t=tmux\">documentation</a> says what each action does in tmux.",
+    ],
+    upstream:
+      "Asked for in #3656. The part that talks to tmux started as #18928, which is still open there.",
+  },
+
+  "keep-running": {
+    problem:
+      "A program ends with its window. Close the wrong one, or update the terminal, and an hour of work is gone. Session restore brings back the text and can start the program again, but it can't bring back the one that was running.",
+    how:
+      "When the window closes, a small program takes over the connection to your programs and reads what they print. When the window is restored, it gives them back: first the history, then the screen exactly as it was, then everything since. The programs notice nothing.",
+    steps: [
+      "Open a profile in Settings, go to <em>Advanced</em> and turn on <em>Keep running when the window is closed</em>.",
+      "Open a tab with it, start something that takes a while, and close the window.",
+      "Reopen the window from <em>Recently closed windows</em>, or start Mullion again.",
+      "<em>Settings → Session restore → Running without a window</em> lists what is running, with a button to open each and one to end it.",
+    ],
+    settings: [
+      { key: "keepRunning", def: "false", note: "Per profile. Applies to new tabs." },
+    ],
+    media: [
+      { base: "keep-running", caption: "Programs that are running without a window." },
+    ],
+    notes: [
+      "Closing a tab still ends its program.",
+      "Signing out of Windows ends everything. After that, session restore can start agents and multiplexers again.",
+      "The last 32 MB of what a program prints without a window are kept.",
+      "It doesn't work in windows opened as administrator.",
+    ],
+    upstream:
+      "Declined for Windows Terminal in #20077.",
+  },
+
+  "shaders": {
+    problem:
+      "Windows Terminal runs one shader per pane, written in HLSL. Most terminal shaders are written in GLSL for Ghostty or Shadertoy, and one that follows the cursor couldn't be made at all.",
+    how:
+      "GLSL files are translated when they are loaded. Each shader gets the picture the one before it has drawn. A RetroArch preset, a <code>.slangp</code> file, is several shaders in a row with their pictures and settings, and counts as one. If a file has a mistake, Mullion shows what is wrong and in which line, and leaves it out.",
+    steps: [
+      "Open a profile in Settings, go to <em>Appearance → Shaders</em> and select <em>Add a shader</em>.",
+      "Pick a <code>.glsl</code>, <code>.hlsl</code> or <code>.slangp</code> file, and put several in order with the arrows.",
+      "Run <em>Toggle terminal visual effects</em> to turn all of them off and on.",
+    ],
+    settings: [
+      { key: "shaders", def: "[]", note: "The files, in order. They run after <code>experimental.pixelShaderPath</code>." },
+      { key: "shaderAnimation", def: "\"focused\"", note: "<code>focused</code>, <code>always</code> or <code>never</code>." },
+    ],
+    media: [
+      { base: "shaders", caption: "A cursor trail, from the samples that come with Mullion." },
+      { base: "shaders-retroarch", caption: "A preset from RetroArch that imitates a tube television." },
+    ],
+    notes: [
+      "A shader that moves keeps the graphics card busy.",
+      "The <a href=\"docs/?t=shaders\">documentation</a> shows how to write one.",
+    ],
+    upstream:
+      "Several shaders are asked for in #13568, and the cursor in #20704. Both are open.",
+  },
+
+  "gradients": {
+    problem:
+      "A background is one color, or a picture you have to find and save first.",
+    how:
+      "Up to 12 soft spots of color are drawn behind the text by the graphics card. The background color of your color scheme shows between them, and a background image goes on top.",
+    steps: [
+      "Open a profile in Settings and go to <em>Appearance → Background gradient</em>.",
+      "Under <em>Start from</em>, choose one that comes close.",
+      "Move the sliders and choose a motion. The preview follows.",
+    ],
+    settings: [
+      { key: "backgroundGradient", def: "[]", note: "One line per color, such as <code>\"#7a3cff66 15% 20% 60%\"</code>: color, from the left, from the top, size." },
+      { key: "backgroundGradientMotion", def: "\"none\"", note: "<code>none</code>, <code>drift</code>, <code>breathe</code> or <code>orbit</code>." },
+    ],
+    media: [
+      { base: "gradients", caption: "One of the gradients to start from." },
+    ],
+    notes: [
+      "In a high contrast theme there is no gradient.",
+      "With animation effects off in Windows, it stands still.",
+    ],
+    upstream:
+      "Asked for in #4679. Microsoft decided not to do it.",
+  },
+
+  "streamer-mode": {
+    problem:
+      "One <code>cat .env</code> while you share your screen, and a password is on everybody's screen and in the recording.",
+    how:
+      "Mullion looks for tokens that start in a known way and for values with a telling name, such as <code>password</code>, and draws dots over them. The text itself doesn't change.",
+    steps: [
+      "Turn on Settings → Interaction → <em>Streamer mode</em>, or run <em>Turn streamer mode on or off</em>.",
+      "Work as usual. <em>Streamer mode</em> shows in the tab row.",
+      "Click that to turn it off again.",
+    ],
+    settings: [
+      { key: "streamerMode", def: "false", note: "For every window, also after a restart." },
+      { key: "streamerModeHide", def: "[]", note: "Regular expressions for what else to hide." },
+      { key: "streamerModeShowKeys", def: "false", note: "Writes the keys you press at the bottom of the pane." },
+    ],
+    media: [
+      { base: "streamer-mode", caption: "A file with settings. The names stay readable, the secrets don't." },
+    ],
+    notes: [
+      "It can't catch everything. A secret without a usual form or a telling name looks like any other word.",
+      "Tab titles, pictures and notifications aren't covered.",
+    ],
+    upstream:
+      "Asked for in #16421, which is still open.",
+  },
+
+  "read-aloud": {
+    problem:
+      "You start a long command and look at something else. To know what it said, you have to come back and read.",
+    how:
+      "With shell integration on, Mullion knows where the output of a command begins. Frames, rules and icons are left out, and lines that belong together are read as one sentence.",
+    steps: [
+      "Select text, or nothing for the whole output of the last command.",
+      "Right-click and choose <em>Read aloud</em>, or run <em>Read aloud, or stop reading</em>.",
+      "Click <em>Stop reading</em> in the corner of the pane when you've heard enough.",
+    ],
+    settings: [
+      { key: "readAloudVoice", def: "\"\"", note: "The name of a voice. Empty for the one chosen in Windows." },
+      { key: "readAloudSpeed", def: "1", note: "From 0.5 to 6." },
+    ],
+    media: [
+      { base: "read-aloud", caption: "The button that stops it, while the output is read." },
+    ],
+    notes: [
+      "It has no key until you give it one.",
+      "You don't need this with a screen reader. Those work with Mullion as they are.",
+    ],
+    upstream:
+      "There is no request for it in Windows Terminal.",
+  },
+
+  "font-styles": {
+    problem:
+      "One font draws everything. If its italics are hard to read or it has no icons, you have to choose another font for all of your text.",
+    how:
+      "Each kind of text falls back to the usual font for what you leave empty. The size of a cell never changes, so columns stay in line.",
+    steps: [
+      "Open a profile in Settings and go to <em>Appearance → Bold and italic fonts</em>.",
+      "For symbols, write a line such as <code>U+E000-U+F8FF=Symbols Nerd Font Mono</code> under <em>Fonts for certain characters</em>.",
+    ],
+    settings: [
+      { key: "font.boldFace", def: "none", note: "Also <code>italicFace</code> and <code>boldItalicFace</code>." },
+      { key: "font.boldWeight", def: "0", note: "0 is the usual weight, 700 for bold. Also <code>italicWeight</code> and <code>boldItalicWeight</code>." },
+      { key: "font.ranges", def: "[]", note: "One line per font, the first match counts." },
+    ],
+    media: [
+      { base: "font-styles", caption: "Italic text in a font of its own, and symbols from another one." },
+    ],
+    notes: [
+      "To turn slanted text off, choose an italic font that has no italics.",
+    ],
+    upstream:
+      "Part of #1790, the collection of wishes about fonts, which is still open.",
+  },
+
+  "pane-starting": {
+    problem:
+      "A shell in WSL or with a big profile can take seconds to start. Until then the pane is empty, and it looks as if nothing happens.",
+    how:
+      "Shell integration tells Mullion when the prompt is there. Without it, the light goes when the first output has come to a rest, and after eight seconds at the latest.",
+    steps: [
+      "Turn on Settings → Appearance → <em>Show that a new pane is starting</em>.",
+      "Open a tab with a shell that takes a moment.",
+    ],
+    settings: [
+      { key: "showPaneStarting", def: "false", note: "Off by default." },
+    ],
+    media: [
+      { base: "pane-starting", caption: "A light in Windows' accent color runs along the edge of the pane." },
+    ],
+    notes: [
+      "With animations off, the edge is lit without moving.",
+      "You won't see it with a shell that starts in an instant.",
+    ],
+    upstream:
+      "#3991 asks for a ring on the tab instead. It is still open.",
+  },
+
+  "vi-keys": {
+    problem:
+      "Mark mode moves with the arrow keys and selects with Shift. To copy a path from forty lines up you press Up forty times, or reach for the mouse.",
+    how:
+      "In mark mode a cursor of its own moves over the text and the history, with the motions of vi. What it selects is an ordinary selection, so copying works as always. A letter without a meaning does nothing, and never reaches the shell.",
+    steps: [
+      "Turn on Settings → Interaction → <em>Vi keys in mark mode</em>.",
+      "Press <kbd>Ctrl+Shift+M</kbd> in a pane. <em>VI</em> shows in its corner.",
+      "Move with <kbd>k</kbd>, <kbd>w</kbd> or <kbd>[[</kbd>, select with <kbd>v</kbd>, and copy with <kbd>y</kbd>. <kbd>Esc</kbd> brings you back.",
+    ],
+    settings: [
+      { key: "viMode", def: "false", note: "Mark mode works as in Windows Terminal while this is off." },
+      { key: "viModeKeys", def: "[]", note: "Your own keys, such as <code>\"H lineStart\"</code>. They win over the ones that are there." },
+    ],
+    media: [
+      { base: "vi-keys", caption: "Four lines selected with <kbd>V</kbd> and <kbd>3k</kbd>. The badge says what is being selected." },
+    ],
+    notes: [
+      "The <a href=\"docs/?t=vi-keys\">documentation</a> lists all the keys and the names of the actions.",
+      "Marks, macros and registers are not there.",
+    ],
+    upstream:
+      "Asked for in #11868, which is still open.",
+  },
+
+  "iterm-images": {
+    problem:
+      "There are three common ways to send a picture to a terminal. Windows Terminal understands Sixel, and a tool that only knows iTerm2's way showed nothing.",
+    how:
+      "The picture takes the same path as a kitty one, so it scrolls with the text and you can enlarge, copy and save it. Photos are turned the right way up.",
+    steps: [
+      "Run a program that sends images this way, for example iTerm2's own <code>imgcat</code> script in WSL.",
+      "If a program lets you pick the format, pick <em>iTerm2</em>.",
+    ],
+    media: [
+      { base: "iterm-images", caption: "A PNG, a JPEG and a GIF, sent by a small script." },
+    ],
+    notes: [
+      "Of an animated GIF you see the first picture.",
+      "An image that is wider than the space it has is made smaller.",
+    ],
+    upstream:
+      "There is no request for it in Windows Terminal.",
+  },
+
+  "shell-integration": {
+    problem:
+      "A terminal sees one stream of text. It can't tell your command from its output, so it can't jump between commands, select an output, or say that one failed. A shell can tell it, but only after you paste a script into its startup file, and each shell needs a different one.",
+    how:
+      "When a profile starts a known shell and nothing else, Mullion adds a small script to it. The script marks each prompt, command and output, and reports the exit code and the folder. It runs after your own startup files, and does nothing if they already set such marks.",
+    steps: [
+      "Open a tab with PowerShell, cmd, Git Bash or a WSL distribution. There is nothing to set up.",
+      "Press the keys you gave <code>scrollToMark</code> to jump from one command to the next.",
+      "Duplicate the tab: the new one is in the same folder.",
+    ],
+    settings: [
+      { key: "shellIntegration", def: "true", note: "Per profile. Turn it off to start the shell exactly as its command line says." },
+    ],
+    media: [
+      { base: "shell-integration", caption: "Three commands in PowerShell. The scroll bar has a mark for each, and the one that failed is red." },
+    ],
+    notes: [
+      "cmd can say where its prompts are and which folder it is in, but not whether a command failed.",
+      "A command line with a command or script of its own is never changed.",
+      "The shell at the other end of an SSH connection is not set up.",
+    ],
+    upstream:
+      "Windows Terminal understands the same marks, and its documentation has a script to paste into the startup file of each shell.",
+  },
+
+  "text-alerts": {
+    problem:
+      "You start something slow, go to another tab, and keep coming back to see whether it said <em>failed</em> yet.",
+    how:
+      "Mullion looks at each line as it is finished. When the text comes up in a pane you are not looking at, its tab shows an eye with a count. In the pane you are in, nothing happens.",
+    steps: [
+      "Select some text, right-click it and pick the entry that watches for it. That lasts as long as the pane.",
+      "For every tab of a profile, open Settings → the profile → Advanced → <em>Watch for text</em> and write one regular expression per line.",
+      "Go to another tab. When the text comes up, the tab counts it. Click the notification to go to the line.",
+    ],
+    settings: [
+      { key: "watchFor", def: "[]", note: "Regular expressions to watch for, per profile." },
+      { key: "watchForAction", def: "all", note: "How to tell you: <code>tab</code>, <code>taskbar</code> and <code>notification</code>, or several of them." },
+    ],
+    media: [
+      { base: "text-alerts", caption: "The build log is in another tab. Its tab shows that the text came up three times." },
+    ],
+    notes: [
+      "The actions are <code>watchText</code> and <code>stopWatchingText</code>, so you can give them keys.",
+      "The settings page says so when an expression isn't valid.",
+    ],
+    upstream:
+      "Asked for in #5916 since 2020, which is still open. A design for it (#15700) was closed.",
+  },
+
+  "pop-out-pane": {
+    problem:
+      "You want to keep an eye on a build or a log while you work in the browser, and a whole terminal window is too much for that.",
+    how:
+      "The pane moves to a small window without a tab row, and its program doesn't notice. The place it came from is remembered, so it goes back there.",
+    steps: [
+      "Right-click in a pane, or open its tab's menu, and pop it out.",
+      "Drag the small window where you want it. Mullion remembers the spot.",
+      "Close the small window to put the pane back.",
+    ],
+    media: [
+      { base: "pop-out-pane", caption: "A build log in a small window, in front of the window it came from." },
+    ],
+    notes: [
+      "The action is <code>popOutPane</code>, so you can give it a key.",
+    ],
+    upstream:
+      "Windows Terminal can keep a whole window on top, but not a single pane.",
+  },
+
+  "mullion-links": {
+    problem:
+      "A setup guide says: open a terminal, go to this folder, run this. A link can do the first two for you and prepare the third.",
+    how:
+      "Windows hands the link to Mullion, which reads it strictly: a part it doesn't know, a hidden character or a folder on another computer, and nothing opens. A link that runs a command shows the whole command first, and starts nothing until you say so.",
+    steps: [
+      "Turn on Settings → Interaction → <em>Open mullion:// links</em>.",
+      "Write a link such as <code>mullion://open?folder=C:/work/site</code>.",
+      "Click it, or run it with <code>start</code>.",
+    ],
+    settings: [
+      { key: "mullionLinks", def: "false", note: "While it is off, Mullion only says so when you click a link." },
+    ],
+    media: [
+      { base: "mullion-links", caption: "A link that runs a command. Nothing runs until you agree." },
+    ],
+    notes: [
+      "There are four kinds: <code>open</code>, <code>run</code>, <code>workspace</code> and <code>session</code>. The <a href=\"docs/?t=links\">documentation</a> has them all.",
+    ],
+    upstream:
+      "Asked for in #4842 since 2020, which is still open. Windows Terminal has no links of its own.",
+  },
+
+  "dim-panes": {
+    problem:
+      "With four panes in a tab, a thin line around one of them is all that says where your typing goes.",
+    how:
+      "A layer over each pane you are not in fades its text and images. It takes the background color of that pane, so a light pane doesn't turn grey.",
+    steps: [
+      "Open Settings → Appearance → <em>Dim inactive panes</em>.",
+      "Pick how strong it should be. Around 40 is a good start.",
+      "Pick a color, if you want every pane to fade into the same one.",
+    ],
+    settings: [
+      { key: "inactivePaneDim", def: "0", note: "In percent, up to 80. 0 turns it off." },
+      { key: "inactivePaneDimColor", def: "\"\"", note: "Empty means the background of each pane." },
+    ],
+    media: [
+      { base: "dim-panes", caption: "Three panes. The one at the bottom left is the one you type in." },
+    ],
+    notes: [
+      "A pane that receives what you type in another one isn't dimmed.",
+      "Nothing is dimmed while Windows uses a contrast theme.",
+    ],
+    upstream:
+      "Windows Terminal can give an unfocused pane other colors, one profile at a time, but can't dim it.",
+  },
+
+  "tab-groups": {
+    problem:
+      "Twenty tabs in one row are twenty titles to read. Which of them belong to the same project is something only you know, and you have to work it out again every time you look.",
+    how:
+      "The first tab of a group carries its name, and the others a bar in its color. The tabs of a group always sit next to each other: dropping a tab between two of them adds it, and dragging it away takes it out. A collapsed group is only its name and the number of tabs in it, plus the tab you are in. When a hidden tab rings the bell or its program is waiting for you, the name shows a question mark.",
+    steps: [
+      "Right-click a tab, open <code>Tab group</code> and pick <code>New group...</code> Give it a name and a color.",
+      "Right-click another tab and pick the group from the same menu, or drag the tab between two tabs of the group.",
+      "Click the name to collapse the group, and again to expand it.",
+      "Pick <code>Name and color...</code> in the menu to move, ungroup or close the whole group, or to open a new tab in it.",
+    ],
+    settings: [
+      { key: "newTabGroup", def: "\"none\"", note: "<code>currentTab</code> puts a new tab in the group of the tab you were in. <code>folder</code> makes a group for each folder that two or more tabs start in." },
+    ],
+    media: [
+      { base: "tab-groups", caption: "Two groups in one row: the first is open, the second is collapsed to its name and the number of its tabs." },
+      { base: "tab-groups-panel", caption: "The panel of a group, with everything you can do with it." },
+    ],
+    notes: [
+      "The actions are <code>groupTab</code>, <code>ungroupTab</code>, <code>toggleTabGroup</code>, <code>focusTabGroup</code>, <code>moveTabGroup</code> and <code>closeTabGroup</code>, so you can give them keys.",
+      "A pinned tab is never in a group.",
+      "Two groups with the same name become one.",
+    ],
+    upstream:
+      "Asked for in #8267, which is still open. Windows Terminal has no tab groups.",
+  },
+
+  "pinned-tabs": {
+    problem:
+      "Some tabs stay open all day, such as a log or a server. They drift through the row as others come and go, and one <em>Close other tabs</em> takes them along.",
+    how:
+      "Pinned tabs sit in front of all others, and new or dragged tabs always end up behind them. Each is as small as its icon. A program that is waiting for you, or a bell, still shows beside the icon, and the tab grows to make room for it.",
+    steps: [
+      "Right-click a tab and pick <code>Pin tab</code>.",
+      "Drag pinned tabs to change their order among themselves.",
+      "Pick <code>Unpin tab</code> to put it back with the others.",
+    ],
+    settings: [
+      { key: "pinnedTabsShowIconOnly", def: "true", note: "Turn it off to keep the titles. With the tabs on the left or right, pinned tabs always have one." },
+    ],
+    media: [
+      { base: "pinned-tabs", caption: "A pinned tab in front of three others." },
+    ],
+    notes: [
+      "A pinned tab has no close button. <em>Close other tabs</em>, <em>Close tabs after this</em> and a middle click leave it alone; <em>Close tab</em> in its menu still closes it.",
+      "It stays pinned when the window is restored and when you move it to another window.",
+      "The action is <code>toggleTabPinned</code>, so you can give it a key.",
+    ],
+    upstream:
+      "Asked for in #5969 since 2020, which is still open. A pull request for it (#20776) was closed without being merged.",
+  },
+
+  "key-sequences": {
+    problem:
+      "Every shortcut takes a key press away from the programs in the terminal, and the good ones are gone quickly. Editors solved this long ago with shortcuts of two keys, one after the other.",
+    how:
+      "A shortcut can be any number of key presses in a row, written with spaces between them. After the first one the corner of the window shows what you pressed and waits for the next. If what follows is not a shortcut, it says so and nothing happens.",
+    steps: [
+      "Open Settings → Shortcuts and add a shortcut to an action.",
+      "Press the first keys, then the <code>+</code> beside the box, then the next key.",
+      "Or write it in <code>settings.json</code>: <code>{ \"keys\": \"ctrl+k s\", \"id\": \"Terminal.DuplicatePaneAuto\" }</code>",
+    ],
+    settings: [
+      { key: "keySequenceTimeout", def: "3000", note: "How long Mullion waits for the next key, in milliseconds." },
+    ],
+    media: [
+      { base: "key-sequences", caption: "After Ctrl+K, the corner of the window says which keys were pressed and that it is waiting for the next one." },
+    ],
+    notes: [
+      "A shortcut that begins with the keys of another one can't be reached, because the shorter one always wins. The settings page says so and offers to remove the one in the way.",
+      "Global shortcuts, such as the one that summons a window, can only be a single key press.",
+    ],
+    upstream:
+      "Asked for in #1334 since 2019, which is still open. Windows Terminal takes single key presses only.",
+  },
+
+  "tab-picture": {
+    problem:
+      "To see whether the build in another tab is done, you have to go there and come back.",
+    how:
+      "The picture is not a screenshot: it shows the same surface the pane itself draws on, in small, so it moves as the pane does. All panes of the tab are in it, where they are in the tab.",
+    steps: [
+      "Rest the pointer on a tab you are not in.",
+      "Click the picture to switch to that tab, or move away and it closes.",
+    ],
+    settings: [
+      { key: "tabPicture", def: "true", note: "Turn it off for the plain tooltip." },
+      { key: "tabPictureDelay", def: "400", note: "How long the pointer has to rest on the tab, in milliseconds." },
+      { key: "tabPictureWidth", def: "500", note: "How wide the picture is, in pixels." },
+    ],
+    media: [
+      { base: "tab-picture", caption: "The pointer on a tab with two panes: a build that is running, and notes beside it." },
+    ],
+    notes: [
+      "It works with the tabs on any side of the window.",
+      "On a tab with an agent session, the picture is part of the <a href=\"feature.html?id=tab-session-card\">session card</a>.",
+    ],
+    upstream:
+      "Asked for in #7093 since 2020, which is still open. Windows Terminal shows a tooltip with the tab's title.",
+  },
+
   "reopen-windows": {
     problem:
       "Windows Terminal saves the tabs of the last window to close, and only that one. With a full window and a forgotten empty one open, closing the full one first loses every tab in it: the next launch restores the empty one. A tab or a pane closed by mistake can be brought back, but a window cannot.",
@@ -48,6 +621,7 @@ window.FEATURE_DETAILS = {
       },
     ],
     notes: [
+      "A window with a name comes back with all its split panes. They used to be lost.",
       "A window whose last tab closed on its own is not in the list. Neither is one you gave a name: it is in the same menu, under its name.",
       "What was on screen comes back only with <code>persistedLayoutAndContent</code>.",
       "A program on the control pipe cannot use <code>restoreLastClosed</code> to open a window.",
@@ -111,6 +685,69 @@ window.FEATURE_DETAILS = {
       "Only changes whose review has settled are taken from upstream, with one exception: the kitty graphics pull request, whose review is still open. Any other pull request still being argued over is left to finish.",
       "A fix written here goes no further: Mullion opens nothing against microsoft/terminal.",
     ],
+  },
+
+  "keep-unsent-text": {
+    problem:
+      "Mullion can reopen an agent's conversation after a restart, but not the message you were still writing. Agents save a message once you send it, not before. Close the window, sign out, or lose power, and a half-written page of instructions is gone.",
+    how:
+      "Every two seconds Mullion reads the agent's prompt off the screen and saves the text in a file next to your settings. When the pane is restored and the agent has its conversation open again, Mullion pastes the text into the prompt, without Enter. Each agent draws its prompt differently, so Mullion knows the frame, the marks and the wrapping of each one. An agent it doesn't know is left alone. Long pastes, which agents show only as a short stand-in, come back in full if you pasted them in this pane.",
+    steps: [
+      "Under Settings → Session Restore, set <code>When Terminal starts</code> to restore the layout.",
+      "Open <code>Resume programs</code> and turn on <code>Keep text you have not sent</code>.",
+      "Start Claude Code or another agent from the list below, send it one message, then type another and don't send it.",
+      "Close Mullion and open it again. The conversation is back, with your text in the prompt.",
+    ],
+    settings: [
+      { key: "keepUnsentText", def: "false", note: "Keep text typed into an agent and not sent. Turning it off deletes the saved text." },
+    ],
+    media: [
+      { kind: "compare", before: "keep-unsent-text-off", after: "keep-unsent-text", caption: "Claude Code after Mullion was killed and started again. With the setting off, the prompt is empty; with it on, the two lines that were never sent are back." },
+      { base: "keep-unsent-text-settings", caption: "The setting, under Session Restore, Resume programs." },
+    ],
+    notes: [
+      "Works for Claude Code, Cline, Codex, Copilot, Gemini, Kilo, Kimi, Mastra Code, omp, OpenCode, pi and Qwen Code.",
+      "After a crash, the last two seconds of typing can be missing.",
+      "Text too long for the prompt to show at once comes back as the last version that did fit.",
+      "Pictures attached to a prompt are not kept.",
+      "An agent opened without sending anything has no conversation to go back to, so its text is not put back either.",
+      "Until you send it, the text is in a plain file that any program running as you can read. It is deleted when you send or clear the text, and when you turn the setting off.",
+      "An agent that changes how its prompt looks needs an update of Mullion before its text is kept again.",
+    ],
+    upstream:
+      "Upstream restores windows and text output, not running programs, so there is no agent to give the text back to.",
+  },
+
+  "cell-size": {
+    problem:
+      "To draw a picture, a program works out how many rows and columns it needs, and for that it asks the terminal how large a cell is. Upstream always answers 10 by 20 pixels, whatever the font, its size, the line height and the display scaling. With any other shape of cell the picture gets a box that does not match it, and is shown with empty bands beside or above it.",
+    how:
+      "Mullion answers with the size of a cell on your screen. The question is answered by ConPTY, the part of Windows between the program and the terminal, which knows nothing about fonts. A new signal tells it the size when a session starts, and again when the font, the line height or the display scaling changes. It covers the three ways programs ask: <code>CSI 16 t</code>, <code>CSI 14 t</code> and iTerm2's <code>ReportCellSize</code>. Sixel, kitty and iTerm2 pictures are laid out with the same size.",
+    steps: [
+      "In a pane, run <code>printf '\\e[16t'; read -rs -t 1 -d t a; echo \"${a#*[}\"</code> in bash. It prints 6, then the height and the width of a cell in pixels.",
+      "Set the line height of the profile to 2 (Settings, the profile, Appearance) and run it again: the height has changed.",
+      "Show a picture with a program that draws them. It fills its box.",
+    ],
+    media: [
+      {
+        kind: "evidence",
+        caption: "What a program is told when it asks for the size of a cell, width by height in pixels. Upstream's answer never changes; Mullion's is the size on the screen.",
+        source: "CSI 16 t, asked in a pane at 150% display scaling",
+        columns: ["Font and line height", "Answer"],
+        before: { label: "Windows Terminal (upstream's main branch, 23 December 2026)", rows: [["10 pt", "10 × 20"], ["10 pt, line height 2", "10 × 20"], ["16 pt", "10 × 20"]], mark: [1, 2] },
+        after: { label: "Mullion (Test slot)", rows: [["10 pt", "12 × 26"], ["10 pt, line height 2", "12 × 40"], ["16 pt", "19 × 38"]], mark: [1, 2] },
+        note: "Mullion's answers were read in a pane. Upstream's is a fixed value in its code: <code>SixelParser::CellSizeForLevel</code>.",
+      },
+    ],
+    notes: [
+      "A program that asked before you changed the font keeps drawing with the old size until it asks again.",
+      "A picture already on the screen is not laid out again.",
+      "Every session has <code>COLORTERM=truecolor</code>, also in WSL, unless it is set already. Programs that look for it use all colors instead of 256.",
+      "<code>MULLION_SESSION</code> holds the same id as <code>WT_SESSION</code>, which stays set.",
+      "On Linux, a program that asks the kernel instead (<code>TIOCGWINSZ</code>) still gets no pixel size: WSL does not pass it on.",
+    ],
+    upstream:
+      "Reported in #8581 (2020), still open. COLORTERM is #11057 (2021), also open; a pull request for it, #20420, was closed without being merged.",
   },
 
   "kitty-graphics": {
@@ -364,6 +1001,7 @@ window.FEATURE_DETAILS = {
     notes: [
       "A pane that reopens an agent conversation deliberately does <em>not</em> repaint its saved scrollback — the agent redraws its own history, and doing both would show the same transcript twice.",
       "Multiplexer-owned processes are skipped on purpose. shefrd, tmux, screen and zellij mark the processes they run, and those belong to the daemon, which restores them itself; resuming them here too would start a second copy of everything inside.",
+      "Claude Code never comes back in a conversation that may belong to another pane. Mullion opens the one Claude Code recorded for that pane, or the one on its command line, or the only one in its folder that was written since it started and that no other pane has open. When none of these is certain, it starts Claude Code without a conversation, and leaves out <code>--continue</code> and the opening prompt too: the first would open the newest conversation in the folder, the second would be sent again.",
       "Only agents whose resume syntax is actually known are in the table. Guessing a flag produces a command that fails at restore, which is worse than getting a shell — anything unlisted can still be named in <code>resumeExtraPrograms</code>.",
     ],
     upstream:
@@ -490,6 +1128,7 @@ window.FEATURE_DETAILS = {
       { kind: "compare", aligned: true, before: "link-card-hover-upstream", after: "link-card-hover", caption: "Hovering an OSC 8 link to a file in WSL: upstream's tooltip shows the raw file:/// URI and asks for Ctrl+Click; Mullion's card shows the path it will really open, previews the file, and carries the actions that were previously buried in a right-click menu." },
     ],
     notes: [
+      "The next card is a page of its own: <a href=\"feature.html?id=one-line-card\">Links answer in one line, and open into a full card</a>.",
       "Links already on screen keep their card after a settings reload: a theme switch, a save from the Settings tab, an edit to settings.json, or focus moving to a pane with an unfocused appearance. Each of these re-applies the colour scheme, which also asked the scrollbar to redraw its marks. That request threw away every link found on screen, and only new output, a resize or a scroll found them again. Upstream has the same code, so there an on-screen URL loses its underline and Ctrl+Click the same way.",
     ],
   },
@@ -707,7 +1346,7 @@ window.FEATURE_DETAILS = {
       "The first hover on a WSL tab can take a little longer, because Mullion has to ask WSL which session is running.",
     ],
     upstream:
-      "Windows Terminal shows a tooltip with the tab's title. A picture of the tab on hover has been asked for since 2020 (#7093); this card shows details, not a picture.",
+      "Windows Terminal shows a tooltip with the tab's title. A picture of the tab on hover has been asked for since 2020 (#7093); Mullion has <a href=\"feature.html?id=tab-picture\">that too</a>, and this card adds the details.",
   },
 
   "move-to-shefrd": {
@@ -801,7 +1440,7 @@ window.FEATURE_DETAILS = {
     notes: [
       "A pane that is already open keeps the history size it started with.",
       "With a million lines, resizing the window or searching can pause the pane for up to a second.",
-      "Restoring a session brings back the last 32,767 lines of each pane, because a pane has to wait while its text is saved.",
+      "Restoring a session brings back all of it. A history of more than 32,767 lines is saved compressed: a million lines of build output take about 14 MB on disk.",
     ],
     upstream:
       "Infinite scrollback was asked for in #1410 in 2019. Pull request #18290, merged in November 2026, raised the limit to about a billion lines, and #20889 made <code>cls</code> give memory back.",
@@ -962,22 +1601,22 @@ window.FEATURE_DETAILS = {
     problem:
       "A link in terminal output is a URL and nothing more. To find out whether the pull request a build printed has merged, or what <code>ACME-8209</code> is about, you open a browser, wait, read and come back — for every link, every time. A bare identifier is worse: an issue key in a commit message is not a link at all.",
     how:
-      "Each integration is an <code>integration.json</code> manifest: matchers that claim a link or a run of text (ICU patterns whose named groups become template variables), the settings and credentials it needs, fetch steps — HTTP, or a local command whose output is JSON — chained through <code>{{step:/json/pointer}}</code> templates, and the fields, field groups, tabs and actions the card draws. GitHub, Jira, Slack, Stith, shefrd and Unblocked Code ship built in, and a manifest under <code>%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\Integrations</code> with the same id replaces a built-in. The card shows a loading state, then the fields; an integration missing a required setting says <em>not configured</em> and contacts nothing, and a failed fetch shows its error inline without taking the card down. A result is cached per match for the manifest's <code>cacheSeconds</code> — 300 for GitHub, Jira and Slack, 30 for Stith — and no tab is built until it is opened; Jira's comments are not even requested until then. Markdown and Jira's ADF render as formatted text, tables and code blocks included. Credentials live in the Windows credential vault under <code>WindowsTerminal/Integrations/&lt;id&gt;</code>, and a link matcher can require the hovered host to equal a configured setting, so a look-alike link never starts a fetch and never sees a token. GitHub runs <code>gh auth token</code> first and only falls back to a stored token, so a signed-in CLI needs no setup. A card can also act: Jira's offers the issue's transitions, Apply changes the status badge in place, and Undo appears only when the workflow has a way back.",
+      "Each integration is an <code>integration.json</code> manifest: matchers that claim a link or a run of text (ICU patterns whose named groups become template variables), the settings and credentials it needs, fetch steps — HTTP, or a local command whose output is JSON — chained through <code>{{step:/json/pointer}}</code> templates, and the fields, field groups, tabs and actions the card draws. GitHub, Jira, Slack, Stith, shefrd and Unblocked Code ship built in, and a manifest under <code>%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\Integrations</code> with the same id replaces a built-in. The card shows a loading state, then the fields; an integration missing a required setting says <em>not configured</em> and contacts nothing, and a failed fetch shows its error inline without taking the card down. A result is cached per match for the manifest's <code>cacheSeconds</code> — 300 for GitHub, Jira and Slack, 30 for Stith — and no tab is built until it is opened; Jira's comments are not even requested until then. Markdown and Jira's ADF render as formatted text, tables and code blocks included. Credentials live in the Windows credential vault under <code>WindowsTerminal/Integrations/&lt;id&gt;</code>, and a link matcher can require the hovered host to equal a configured setting, so a look-alike link never starts a fetch and never sees a token. GitHub runs <code>gh auth token</code> first and only falls back to a stored token, so a signed-in CLI needs no setup. A card can also act: Jira's offers the issue's transitions, choosing one changes the status badge in place, and Undo appears only when the workflow has a way back.",
     steps: [
       "Open Settings → Integrations and open <code>GitHub</code>. With the GitHub CLI signed in there is nothing to fill in; the page shows which account it connected as, with a <code>Refresh</code> button.",
-      "In a pane, run <code>echo https://github.com/microsoft/terminal/issues/8849</code> and hover the link. The card shows a loading state, then the issue's title, state and details, with its description behind a tab. A Comments tab is one tick away under <code>Show as tabs</code>.",
+      "In a pane, run <code>echo https://github.com/microsoft/terminal/issues/8849</code> and hover the link. One line shows the issue's title and state. Press the arrow at its start for the description and the details. Comments are a switch away, under <code>Tabs</code> on GitHub's page.",
       "Open <code>Jira</code> on the Integrations page and fill in <code>Site host</code>, <code>Account email</code> and <code>API token</code> (id.atlassian.com → Security → API tokens). Until all three are set it says <em>Not configured</em> and is never contacted.",
       "Under <code>Detect in output</code>, press <code>Add as rule</code> beside the issue-key pattern. Print a key from your site and hover it: the ticket's summary, status, type and assignee, with its parent in a breadcrumb above the title.",
-      "Pick a transition in the card's <code>Change status</code> box and press <code>Apply</code>. The badge changes without a second hover.",
-      "Back on the integration's page, clear boxes under <code>Show in tooltip</code> to trim the card. Only what you changed is stored.",
+      "Press the status on the card and choose another. The badge changes without a second hover, and <code>Undo</code> puts it back.",
+      "Back on the integration's page, clear boxes under <code>Fields in Details</code> to trim the card's Details tab, or add rows of fields under the title. Only what you changed is stored.",
     ],
     settings: [
-      { key: "integrations", def: "{}", note: "Per integration id: <code>enabled</code>, <code>settings</code>, and <code>fields</code> / <code>tabs</code> as overrides — a key not mentioned takes the manifest's default. Never credentials." },
-      { key: "hyperlink.integrationDisplayMode", def: "\"above\"", note: "Where the integration's logo sits on the card: <code>none</code>, <code>above</code> or <code>left</code>." },
+      { key: "integrations", def: "{}", note: "Per integration id: <code>enabled</code>, <code>settings</code>, <code>rows</code> with the fields under the title, and <code>fields</code> / <code>tabs</code> as overrides — a key not mentioned takes the manifest's default. Never credentials." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "integration-previews-github-upstream", after: "integration-previews-github-card", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s title, state and comment count, with its description and comments behind tabs." },
-      { base: "integration-previews-settings", caption: "Part of an integration’s page: credentials kept in Windows Credential Manager, never in settings.json, and which fields the card shows." },
+      { kind: "compare", before: "one-line-card-issue-upstream", after: "one-line-card-issue", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s state, title and number, and opens into its description and details." },
+      { base: "integration-previews-message", caption: "A chat message opened as the full card, with the replies under it." },
+      { base: "integration-previews-settings", caption: "Part of the page for Jira: credentials kept in Windows Credential Manager, never in settings.json, and the fields of its card, on a sample ticket." },
     ],
     notes: [
       "Field choices are stored as overrides, not as the list of fields to show. A list could not tell \"I turned that off\" from \"that did not exist when I chose\", so every field a manifest gained later stayed hidden from anyone who had ever ticked a box. The older list form is still read.",
@@ -988,17 +1627,17 @@ window.FEATURE_DETAILS = {
 
   "integration-pages": {
     media: [
-      { kind: "compare", pending: true, before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, after Show Stith page." },
+      { kind: "compare", pending: true, before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, on its Page tab." },
     ],
     problem:
       "Some services already have a better view of a thing than any card could rebuild. Stith's session view has tabs, grouped sections and live state; the card had a dozen flat fields, and the real page meant leaving the terminal for a browser.",
     how:
-      "A manifest's <code>embed</code> key is a URL template, expanded with the same values as a matcher's link; Stith's is <code>{{settings.baseUrl}}/embed/s/{{id}}?host=mullion</code>, its chromeless session view. When it is set, the card and the link preview pane show <em>Show Stith page</em>, and the page is loaded with <code>theme=dark</code> or <code>theme=light</code> appended to match the app. It is hosted by a WebView2 composition controller whose visual is a child of a XAML element, so it clips, scrolls and layers with the card; the first version parented a WebView2 window to the Terminal's top-level window, where the page loaded and was never drawn. Navigation within the page's origin is allowed, so its own tabs work; any other origin, and anything that asks for a new window, is cancelled and opened through the terminal's normal link handling. A certificate error is accepted only for the page's own origin. In the card the page grows the card to the pane and keeps it up while you read; <em>Esc</em>, a click on the terminal, <em>Hide Stith page</em>, a pane resize or switching tabs puts it away. In the pane the button swaps the summary and tab strip for the page and stays on, so each link shown there opens on its page.",
+      "A manifest's <code>embed</code> key is a URL template, expanded with the same values as a matcher's link; Stith's is <code>{{settings.baseUrl}}/embed/s/{{id}}?host=mullion</code>, its chromeless session view. When it is set, the full card and the preview pane have a <em>Page</em> tab, and the page is loaded with <code>theme=dark</code> or <code>theme=light</code> appended to match the app. It is hosted by a WebView2 composition controller whose visual is a child of a XAML element, so it clips, scrolls and layers with the card; the first version parented a WebView2 window to the Terminal's top-level window, where the page loaded and was never drawn. Navigation within the page's origin is allowed, so its own tabs work; any other origin, and anything that asks for a new window, is cancelled and opened through the terminal's normal link handling. A certificate error is accepted only for the page's own origin. In the card the page grows the card to the pane and keeps it up while you read; <em>Esc</em>, a click on the terminal, another tab of the card, a pane resize or switching tabs puts it away. In the pane the page takes the place of the text, and stays chosen, so each link shown there opens on its page.",
     steps: [
       "Open Settings → Integrations → <code>Stith</code> and check <code>Server</code> points at a running stith dashboard (it defaults to <code>https://stith.lvh.me</code>).",
       "In a pane, print a session link — <code>echo stith://session/&lt;id&gt;</code> with a real session id — and hover it. A bare <code>stith://</code> link is hoverable without OSC 8.",
-      "Press <code>Show Stith page</code>. The card grows and shows the session's own page, tabs and all, and stays open while the pointer is inside it.",
-      "Press <em>Esc</em> to put it away. Then press <code>Show in pane</code>, and in the pane press <code>Show Stith page</code>: every session link shown there now opens straight onto its page.",
+      "Open the full card with the arrow at its start and press its <code>Page</code> tab. The card grows and shows the session's own page, tabs and all, and stays open while the pointer is inside it.",
+      "Press <em>Esc</em> to put it away. Then press <code>Show in pane</code>, and in the pane press <code>Page</code>: every session link shown there now opens straight onto its page.",
     ],
     notes: [
       "Of the built-in integrations only Stith declares a page. A user manifest adds one with a single <code>embed</code> key.",
@@ -1010,22 +1649,22 @@ window.FEATURE_DETAILS = {
     problem:
       "A path in output was something to click and hand to whatever app Windows associates with the extension. Checking what a log, a config file, a screenshot or a generated report actually contains meant leaving the terminal to open it, even when one glance would have answered the question.",
     how:
-      "A file link previews by itself, independent of the rules, and leaves the card's <em>No rule matched</em> line alone. The footer names the file type with its icon and a readable size. Text is decoded as UTF-8 or BOM-marked UTF-16; source files get syntax colours, and Markdown has <em>Formatted</em> and <em>Raw</em> buttons, with YAML frontmatter shown as metadata. PNG, JPEG, GIF, BMP and TIFF show their first frame, PDFs render through Windows' own PDF API, and DOCX, XLSX and PPTX are unpacked and read in-process — paragraphs and tables, cells with their cached formula values, slide text — with no Office, no macros, no recalculation and no external relationships followed. The card shows up to 200 lines; <em>Show in pane</em> adds selectable text with line numbers, zoom for images and PDF pages with <em>Fit</em>, 50%, 100% and 200%, a PDF page picker, and a sheet or slide selector. Limits are labelled when they are hit: 50 MiB of input, 1 MiB of extracted text, 32 MiB of Office XML, 16 megapixels per image, 200 rows by 50 columns per sheet, 10,000 PDF pages. Legacy Office formats and other binaries show the type and size with an explanation instead. Each hover and each pane Refresh rereads the file; nothing is cached on disk.",
+      "A file link previews by itself, independent of the rules, and leaves the card's <em>No rule matched</em> line alone. The top line has the file's icon, its size and its age. Text is decoded as UTF-8 or BOM-marked UTF-16; source files get syntax colours, and Markdown has <em>Formatted</em> and <em>Raw</em> buttons, with YAML frontmatter shown as metadata. PNG, JPEG, GIF, BMP and TIFF show their first frame, PDFs render through Windows' own PDF API, and DOCX, XLSX and PPTX are unpacked and read in-process — paragraphs and tables, cells with their cached formula values, slide text — with no Office, no macros, no recalculation and no external relationships followed. The card shows up to 200 lines; <em>Show in pane</em> adds selectable text with line numbers, zoom for images and PDF pages with <em>Fit</em>, 50%, 100% and 200%, a PDF page picker, and a sheet or slide selector. Limits are labelled when they are hit: 50 MiB of input, 1 MiB of extracted text, 32 MiB of Office XML, 16 megapixels per image, 200 rows by 50 columns per sheet, 10,000 PDF pages. Legacy Office formats and other binaries show the type and size with an explanation instead. Each hover and each pane Refresh rereads the file; nothing is cached on disk.",
     steps: [
       "In a PowerShell pane, run <code>echo C:\\Windows\\System32\\drivers\\etc\\hosts</code> and hover the path. The card shows the file's first lines, its type and its size.",
-      "Print the path of a Markdown file and hover it. Switch between <code>Formatted</code> and <code>Raw</code>.",
+      "Print the path of a Markdown file and hover it. Switch between <code>Formatted</code> and <code>Raw text</code>.",
       "Hover the path of a PDF or an image and press <code>Show in pane</code>. Use <code>Fit</code> and the zoom buttons, and the page picker for a PDF.",
       "In a WSL pane, run <code>realpath ~/.bashrc</code> and hover the result. The file inside the distro previews the same way.",
-      "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card counts its folders and files and lists them, folders first.",
+      "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card lists what is in it, folders first.",
       "In an Ubuntu pane, run <code>echo /etc/os-release</code> and hover it. It is a symlink to <code>/usr/lib/os-release</code>: the card previews that file, and its arrow line names it.",
     ],
     media: [
-      { kind: "compare", aligned: true, before: "file-previews-markdown-upstream", after: "file-previews-markdown", caption: "A Markdown file's path under the pointer: upstream does not detect the path, so nothing appears; Mullion renders the file, with its frontmatter as metadata and the Formatted / Raw switch." },
-      { base: "file-previews-folder", caption: "A folder's path: the card counts what is in it and lists it, folders first." },
-      { base: "file-previews-pane", caption: "A PDF in the pane: page picker, Fit and fixed zoom levels." },
+      { kind: "compare", aligned: true, before: "file-previews-markdown-upstream", after: "file-previews-card", caption: "A Markdown file's path under the pointer: upstream does not detect the path, so nothing appears; Mullion renders the file, with its frontmatter as metadata and tabs for the formatted and the raw text." },
+      { base: "file-previews-folder", caption: "A folder's path: the card lists what is in it, folders first." },
+      { base: "file-previews-pane", caption: "A PDF in the pane, with its pages in a list, Fit and three sizes." },
     ],
     notes: [
-      "Paths on other computers aren’t opened or previewed from printed text, and Markdown previews load no pictures from the web.",
+      "Paths on other computers aren’t opened or previewed from printed text, and neither is a path here that leads there through a link. The card says so and copies the path. Markdown previews load no pictures from the web.",
       "A link previews what it points to. Windows follows its own symbolic links and junctions. It cannot follow a Linux symlink seen through <code>\\\\wsl.localhost</code>, or a path that passes through one, such as <code>/lib/os-release</code> where <code>/lib</code> links to <code>usr/lib</code>. For those the distribution is asked once, with <code>readlink -f</code>, and only after Windows has failed on a path that has a link in it. A link into <code>/mnt/c</code> previews the Windows file. A link to nothing says so: <em>This link points to /nowhere, which does not exist.</em>",
       "A rule's own preview switches still apply: a rule with <code>Show preview</code> off, or naming an integration, decides for the files it matches.",
       "A bare POSIX path printed in a non-WSL pane is looked for in each registered distribution, off the UI thread, and accepted only when exactly one has it. Otherwise the card says it was not found, or that it exists in several and the path should name the distribution.",
@@ -1035,24 +1674,29 @@ window.FEATURE_DETAILS = {
 
   "preview-pane": {
     problem:
-      "A hover card is the wrong place for a long Jira description or a comment thread: it is small, it goes when the pointer leaves, and reading three links in a row means three cards opening and closing over your output. Once previews contained links of their own, three cards could also pile up on screen at once, overlapping, with nothing able to close them until the pointer left the terminal.",
+      "A card over the terminal is the wrong place for a long description or a comment thread: it is small, it goes when the pointer leaves, and reading three links in a row means three cards opening and closing over your output. The first version of the pane had room, but a look of its own: a large logo, the address three times, and its switches loose at the bottom.",
     how:
-      "<em>Show in pane</em> on the card opens a pane holding the same preview — header, tabs, field groups, actions — and pressing it on a second link retargets that pane rather than splitting again. <em>Pane only — follow hovered links here</em> makes the pane follow: each link the pointer crosses replaces what it shows, and hover cards are suppressed in that tab until the pane closes. <em>Pin link</em> is separate: with a link pinned, hovering another shows it for as long as you are on it, and moving off restores the pinned one with the tab it was on; without a pin the last hovered link stays. Choosing <em>Show in pane</em> explicitly clears the pin. Links inside a preview's text are hoverable through the same rules and integrations as links in the buffer — always in the pane, and inside a hover card only with <code>hyperlink.tooltipNested</code> on — to at most four levels. Open previews are tracked in one registry rather than a counter, so opening one at a given depth closes every other at that depth or deeper, and closing one closes everything below it. In <em>Fit</em> mode an image or PDF page sizes to the pane's visible height, not just its width.",
+      "<em>Show in pane</em> opens a pane with the same card the link has over the terminal: status, tabs, fields and buttons are in the same places and do the same, only as large as the pane. The title and the buttons stay in view and only the text scrolls, and in a wide pane the lines stop at a width that is easy to read. In a narrow one a ticket keeps its number, and other parts make way. A second link takes the place of the first in the same pane. Two buttons at the end of the title belong to the pane. <em>Follow the links you point at</em> shows each link the pointer rests on, and no cards open in that tab until you turn it off or close the pane. <em>Keep this link</em> lets another link show only while you point at it; then the kept one is back, on the tab it was on. Choosing <em>Show in pane</em> lets go of a kept link. Links inside the text have previews of their own, to at most four levels.",
     steps: [
-      "Hover a link that has a preview — <code>echo https://github.com/microsoft/terminal/issues/8849</code> — and press <code>Show in pane</code>.",
-      "Turn on <code>Pane only — follow hovered links here</code> at the bottom of the pane. Move the pointer across other links: the pane follows, and no cards open.",
-      "Press <code>Pin link</code>, hover a different link, then move away. The pinned one comes back.",
-      "Hover a link inside the description in the pane: it gets a card of its own. To get the same inside hover cards, turn on <code>Link tooltips inside popovers</code> on the Link Tooltip page.",
+      "Point at a link that has a preview, such as <code>echo https://github.com/microsoft/terminal/issues/8849</code>, and press <code>Show in pane</code>.",
+      "Press the arrow at the end of the title, <code>Follow the links you point at</code>. Move the pointer over other links: the pane shows each one, and no cards open.",
+      "Press the pin, <code>Keep this link</code>, point at another link, then move away. The kept one comes back.",
+      "Point at a link inside the text in the pane: it gets a card of its own. To get the same inside the cards over the terminal, turn on <code>Link tooltips inside popovers</code> on the Link Tooltip page.",
+      "Press <code>F5</code> in the pane to ask again, or to read a file again. <code>Refresh</code> and <code>Close pane</code> are also under <code>…</code>.",
     ],
     settings: [
       { key: "hyperlink.previewInPane", def: "false", note: "Send a hovered link's details to a pane instead of a card. A rule can override it with <code>showInPane</code>." },
       { key: "hyperlink.tooltipNested", def: "false", note: "Preview links found inside a hover card's own content. In the pane they always are." },
     ],
     media: [
-      { base: "preview-pane-follow", caption: "A link’s details in a pane beside the output it came from, with Pin link and the follow switch at the bottom." },
+      { kind: "compare", before: "one-line-card-issue-upstream", after: "preview-pane-issue", caption: "The same link. Upstream has a tooltip with the address; Mullion opens the issue in a pane beside the output, with room to read it." },
+      { base: "preview-pane-follow", caption: "Following: the pane shows the pull request under the pointer, and says that no cards open meanwhile." },
+      { base: "preview-pane-comments", caption: "A ticket in the pane, with its comments." },
+      { base: "preview-pane-narrow", caption: "The same ticket in a narrow pane. Its number stays, and the buttons still fit." },
     ],
     notes: [
-      "The pane has a <code>Refresh</code> button, which refetches and, for a local file, rereads it.",
+      "A pane that comes back with its window starts empty, and says how to fill it.",
+      "A service's own page is a tab in the pane. It stays open for the next link that has one.",
     ],
   },
 
@@ -1099,10 +1743,20 @@ window.FEATURE_DETAILS = {
     ],
     media: [
       { kind: "compare", before: "tab-edges-left-upstream", after: "tab-edges-left", caption: "The strip on the left: six tabs named after what they run, every title readable in full, and the active tab’s title up in the title bar." },
+      {
+        kind: "evidence",
+        caption: "What a screen reader can reach after the strip moves in an open window. Before the fix, the text of the pane was gone after the first move, and the tabs too after the second; now everything is still there.",
+        source: "every element of the window, read with UI Automation after each change of tabPosition",
+        columns: ["Tab position", "Elements", "Tabs", "Pane"],
+        before: { label: "Mullion before the fix (commit f7cf7f55a)", rows: [["Started at the left","28","3 of 3","found"],["Top, while it runs","20","3 of 3","not found"],["Back to Left, while it runs","3","none","not found"]], mark: [1, 2] },
+        after: { label: "Mullion with the fix (commit fbcc09859)", rows: [["Started at the left","28","3 of 3","found"],["Top, while it runs","27","3 of 3","found"],["Back to Left, while it runs","28","3 of 3","found"]], mark: [1, 2] },
+        note: "Three tabs, one pane each. Upstream has no such setting. No input was sent.",
+      },
       { base: "tab-edges-settings", caption: "The Tab strip group under Personalization. With the tabs on the left, Tab width mode is greyed out, because a column has no width to divide." },
     ],
     notes: [
       "The sidebar width is not saved. Every new window starts at 200 px.",
+      "The strip and its drag handle have the colors of Mullion's own theme, also when Windows is set to the other one.",
       "<code>toggleVerticalTabs</code> has no default key and only changes the in-memory setting, like <code>toggleAlwaysOnTop</code>. The next settings reload puts back whatever settings.json says, so use the Settings UI to make a position stick.",
       "This is a window setting, not a theme one, even though it sits beside <code>useMica</code> and <code>frame</code> in spirit. Built-in themes are never written back to settings.json, so a value the Settings UI stored on one would work for the session and then disappear on the next reload.",
     ],

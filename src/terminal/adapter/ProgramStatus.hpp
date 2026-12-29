@@ -6,10 +6,15 @@
 // https://www.superlogical.com/rex/docs/build/program-status (revision 0.4)
 //
 //   OSC 7501 ; state=working:app=claude-code:progress=40 ST
+//
+// Three more fields say why it is in that state, until when, and how many it is about:
+//
+//   OSC 7501 ; state=idle:detail=scheduled:until=1796901900000:count=2 ST
 
 #pragma once
 
 #include <algorithm>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,6 +55,11 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
         std::wstring app;
         std::wstring title;
         std::wstring message;
+        // Why it is in this state, such as "scheduled". Any name is allowed; see ReasonOf.
+        std::wstring detail;
+        // When that ends, in milliseconds since 1970.
+        std::optional<uint64_t> until;
+        std::optional<uint32_t> count;
     };
 
     struct Report
@@ -73,6 +83,7 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
         inline constexpr size_t MaxSegment = 32;
         inline constexpr size_t MaxDepth = 8;
         inline constexpr size_t MaxRecords = 256;
+        inline constexpr size_t MaxDetail = 32;
 
         constexpr bool IsNameChar(const wchar_t ch) noexcept
         {
@@ -131,6 +142,43 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
                    (ch >= 0x2028 && ch <= 0x202E) || (ch >= 0x2060 && ch <= 0x206F) || ch == 0xFEFF;
         }
 
+        // Empty unless the text is a name such as "waiting_on_agents".
+        constexpr std::wstring_view AsDetail(const std::wstring_view text) noexcept
+        {
+            const auto isStart = [](const wchar_t ch) { return (ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9'); };
+            if (text.empty() || text.size() > MaxDetail || !isStart(text.front()) ||
+                !std::all_of(text.begin(), text.end(), [&](const auto ch) { return isStart(ch) || ch == L'_' || ch == L'-'; }))
+            {
+                return {};
+            }
+            return text;
+        }
+
+        // Empty unless the text is a whole number of that type.
+        template<typename T>
+        constexpr std::optional<T> AsNumber(const std::wstring_view text) noexcept
+        {
+            if (text.empty())
+            {
+                return std::nullopt;
+            }
+            T value = 0;
+            for (const auto ch : text)
+            {
+                if (ch < L'0' || ch > L'9')
+                {
+                    return std::nullopt;
+                }
+                const auto digit = static_cast<T>(ch - L'0');
+                if (value > (std::numeric_limits<T>::max() - digit) / 10)
+                {
+                    return std::nullopt;
+                }
+                value = value * 10 + digit;
+            }
+            return value;
+        }
+
         // False when the report that carries this text has to be thrown away.
         inline bool DecodeText(const std::wstring_view encoded, const size_t maxBytes, std::wstring& text)
         {
@@ -155,6 +203,25 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
         }
     }
 
+    // Method Description:
+    // - Why the program is in the state it is in: its detail, unless that is a known one that
+    //   belongs to other states. "scheduled" says nothing about a program that is working.
+    //   A name that isn't known is passed on as the program wrote it.
+    inline std::wstring_view ReasonOf(const Record& record) noexcept
+    {
+        static constexpr std::wstring_view atRest[]{ L"asleep", L"held", L"exited", L"errored", L"scheduled", L"listening", L"waiting_on_agents", L"waiting_for_you" };
+        static constexpr std::wstring_view blocked[]{ L"permission", L"question", L"auth", L"blocked" };
+        static constexpr std::wstring_view working[]{ L"working", L"starting", L"backgrounded" };
+        static constexpr std::wstring_view unknown[]{ L"unknown", L"not_read" };
+
+        const auto isOneOf = [&](const auto& names) { return std::find(std::begin(names), std::end(names), record.detail) != std::end(names); };
+        const auto fits = isOneOf(atRest)  ? record.state == State::Idle || record.state == State::Done || record.state == State::Error :
+                          isOneOf(blocked) ? record.state == State::Blocked :
+                          isOneOf(working) ? record.state == State::Working :
+                                             !isOneOf(unknown);
+        return fits ? std::wstring_view{ record.detail } : std::wstring_view{};
+    }
+
     // Reads what follows "7501;". Empty when the report is to be ignored.
     inline std::optional<Report> Parse(const std::wstring_view body)
     {
@@ -165,7 +232,7 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
             return std::nullopt;
         }
 
-        std::wstring_view state, kind, progress, id, app, title, message;
+        std::wstring_view state, kind, progress, id, app, title, message, detail, until, count;
         for (auto rest = body; !rest.empty();)
         {
             const auto end = rest.find(L':');
@@ -192,6 +259,22 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
                     return std::nullopt;
                 }
                 id = value;
+                continue;
+            }
+            // Of these, the last one counts even when it can't be read.
+            if (key == L"detail")
+            {
+                detail = value;
+                continue;
+            }
+            if (key == L"until")
+            {
+                until = value;
+                continue;
+            }
+            if (key == L"count")
+            {
+                count = value;
                 continue;
             }
             if (!std::all_of(value.begin(), value.end(), IsValueChar))
@@ -273,8 +356,15 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
         {
             record.app = app;
         }
+        record.detail = AsDetail(detail);
+        record.until = AsNumber<uint64_t>(until);
+        record.count = AsNumber<uint32_t>(count);
         if (record.state == State::Blocked)
         {
+            if (kind != L"permission" && kind != L"question" && kind != L"auth")
+            {
+                kind = record.detail;
+            }
             record.need = kind == L"permission" ? Need::Permission :
                           kind == L"question"   ? Need::Question :
                           kind == L"auth"       ? Need::Auth :
@@ -326,9 +416,18 @@ namespace Microsoft::Console::VirtualTerminal::ProgramStatus
         // stays, for the user to find.
         bool EndProgram()
         {
-            return std::erase_if(_records, [](const auto& record) {
-                       return record.state != State::Done && record.state != State::Error;
-                   }) > 0;
+            auto changed = std::erase_if(_records, [](const auto& record) {
+                               return record.state != State::Done && record.state != State::Error;
+                           }) > 0;
+            for (auto& record : _records)
+            {
+                // It isn't there anymore to wait for anything.
+                changed = changed || !record.detail.empty();
+                record.detail.clear();
+                record.until.reset();
+                record.count.reset();
+            }
+            return changed;
         }
 
         // The user has seen what finished.

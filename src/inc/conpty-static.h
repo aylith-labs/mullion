@@ -40,6 +40,9 @@
 CONPTY_EXPORT HRESULT WINAPI ConptyCreatePseudoConsole(COORD size, HANDLE hInput, HANDLE hOutput, DWORD dwFlags, HPCON* phPC);
 CONPTY_EXPORT HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(HANDLE hToken, COORD size, HANDLE hInput, HANDLE hOutput, DWORD dwFlags, HPCON* phPC);
 
+// Like ConptyCreatePseudoConsole, but with this OpenConsole.exe instead of the one next to us.
+CONPTY_EXPORT HRESULT WINAPI ConptyCreatePseudoConsoleWithHost(PCWSTR hostPath, COORD size, HANDLE hInput, HANDLE hOutput, DWORD dwFlags, HPCON* phPC);
+
 CONPTY_EXPORT HRESULT WINAPI ConptyResizePseudoConsole(HPCON hPC, COORD size);
 CONPTY_EXPORT HRESULT WINAPI ConptyClearPseudoConsole(HPCON hPC, BOOL keepCursorRow);
 CONPTY_EXPORT HRESULT WINAPI ConptyShowHidePseudoConsole(HPCON hPC, BOOL show);
@@ -50,3 +53,8 @@ CONPTY_EXPORT HRESULT WINAPI ConptyReleasePseudoConsole(HPCON hPC);
 CONPTY_EXPORT VOID WINAPI ConptyClosePseudoConsole(HPCON hPC);
 
 CONPTY_EXPORT HRESULT WINAPI ConptyPackPseudoConsole(HANDLE hServerProcess, HANDLE hRef, HANDLE hSignal, HPCON* phPC);
+// The opposite. The handles still belong to the HPCON.
+CONPTY_EXPORT HRESULT WINAPI ConptyUnpackPseudoConsole(HPCON hPC, HANDLE* phServerProcess, HANDLE* phSignal);
+
+// Returns an owned host process handle with the requested access rights.
+CONPTY_EXPORT HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, DWORD desiredAccess, HANDLE* hostProcess);

@@ -135,6 +135,7 @@ void ConhostInternalGetSet::SetSystemMode(const Mode mode, const bool enabled)
         break;
     case Mode::LineFeed:
         WI_UpdateFlag(_io.GetActiveOutputBuffer().OutputMode, DISABLE_NEWLINE_AUTO_RETURN, !enabled);
+        GetStateMachine().InjectSequence(InjectionType::LNM);
         break;
     case Mode::BracketedPaste:
         ServiceLocator::LocateGlobals().getConsoleInformation().SetBracketedPasteMode(enabled);
@@ -224,11 +225,11 @@ void ConhostInternalGetSet::UseMainScreenBuffer()
 // Arguments:
 // - <none>
 // Return Value:
-// - the default cursor style.
-CursorType ConhostInternalGetSet::GetUserDefaultCursorStyle() const
+// - the default cursor shape and blinking state.
+std::pair<CursorType, bool> ConhostInternalGetSet::GetUserDefaultCursorStyle() const
 {
     const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
-    return gci.GetCursorType();
+    return { gci.GetCursorType(), true };
 }
 
 // Routine Description:
@@ -478,11 +479,19 @@ void ConhostInternalGetSet::InvokeCompletions(std::wstring_view /*menuJson*/, un
 {
     // Not implemented for conhost.
 }
+
 void ConhostInternalGetSet::SearchMissingCommand(std::wstring_view /*missingCommand*/)
 {
     // Not implemented for conhost.
 }
+
 void ConhostInternalGetSet::ShowNotification(std::wstring_view /*title*/, std::wstring_view /*body*/)
 {
     // Not implemented for conhost.
+}
+
+std::function<bool(wchar_t)> ConhostInternalGetSet::EnterTmuxControl()
+{
+    // Not implemented for conhost.
+    return {};
 }

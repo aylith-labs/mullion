@@ -35,6 +35,8 @@ namespace Microsoft::Console::Render
         [[nodiscard]] HRESULT UpdateSoftFont(const std::span<const uint16_t> bitPattern,
                                              const til::size cellSize,
                                              const size_t centeringHint) noexcept override;
+        [[nodiscard]] HRESULT UpdateCustomGlyphs(const std::shared_ptr<const CustomGlyphs>& glyphs) noexcept override;
+        [[nodiscard]] HRESULT IsGlyphInFont(char32_t ch, _Out_ bool* pResult) noexcept override;
 
         [[nodiscard]] HRESULT PrepareRenderInfo(RenderFrameInfo info) noexcept override;
 

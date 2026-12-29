@@ -14,12 +14,15 @@
 //   the focused pane and it never raises the window. Listing, capturing and
 //   writing never focus, activate, summon or switch anything: a control client
 //   has to be able to read and write a pane in a background tab of a minimised
-//   window without the user's focus moving a pixel.
+//   window without the user's focus moving a pixel. hover-cell doesn't either,
+//   but it shows a card, so it answers not-visible for a pane that is not on
+//   screen rather than bringing it there.
 // * Input goes to the connection, never through the keyboard. We call the same
 //   TermControl::SendInput the sendInput action uses.
 
 #include "pch.h"
 #include "TerminalPage.h"
+#include "LinkPreviewPaneContent.h"
 
 using namespace winrt;
 using namespace winrt::Microsoft::Terminal::Control;
@@ -173,6 +176,41 @@ namespace winrt::TerminalApp::implementation
         return rootPane->FindPane(paneId);
     }
 
+    // The words of OSC 7501, which is where a client may know them from.
+    static winrt::hstring _nameOfState(const ProgramState state)
+    {
+        switch (state)
+        {
+        case ProgramState::Idle:
+            return L"idle";
+        case ProgramState::Working:
+            return L"working";
+        case ProgramState::Done:
+            return L"done";
+        case ProgramState::Error:
+            return L"error";
+        case ProgramState::Blocked:
+            return L"blocked";
+        default:
+            return {};
+        }
+    }
+
+    static winrt::hstring _nameOfNeed(const ProgramNeed need)
+    {
+        switch (need)
+        {
+        case ProgramNeed::Permission:
+            return L"permission";
+        case ProgramNeed::Question:
+            return L"question";
+        case ProgramNeed::Auth:
+            return L"auth";
+        default:
+            return {};
+        }
+    }
+
     IVector<TerminalApp::ControlPipePaneInfo> TerminalPage::ControlPipeListPanes(hstring containing)
     {
         auto results = single_threaded_vector<TerminalApp::ControlPipePaneInfo>();
@@ -247,6 +285,32 @@ namespace winrt::TerminalApp::implementation
                     }
                 }
 
+                info.Count = -1;
+                info.Progress = -1;
+                if (const auto status = control.GetProgramStatus())
+                {
+                    info.State = _nameOfState(status.State());
+                    info.Reason = status.Reason();
+                    if (info.Reason.empty() && status.State() == ProgramState::Blocked)
+                    {
+                        info.Reason = _nameOfNeed(status.Need());
+                    }
+                    info.Message = status.Message();
+                    info.App = status.App();
+                    if (const auto until = status.Until())
+                    {
+                        info.Until = until.Value();
+                    }
+                    if (const auto count = status.Count())
+                    {
+                        info.Count = count.Value();
+                    }
+                    if (const auto progress = status.Progress())
+                    {
+                        info.Progress = gsl::narrow_cast<int32_t>(progress.Value());
+                    }
+                }
+
                 results.Append(info);
             });
         }
@@ -312,7 +376,9 @@ namespace winrt::TerminalApp::implementation
         // caller sends exactly the characters it wants the shell to receive,
         // and sends the Enter as its own call - a lot of TUIs treat one write
         // containing both text and \r as a bulk paste and never submit it.
-        control.SendInput(text);
+        // Only into this one, also while what is typed goes to all panes of the tab: only this one
+        // was looked at.
+        control.WriteInputStringWithoutBroadcast(text, WriteInputStringType::Raw);
         return TerminalApp::ControlPipeStatus::Ok;
     }
 
@@ -477,6 +543,111 @@ namespace winrt::TerminalApp::implementation
             });
         }
         return result;
+    }
+
+    // Hovers one cell of a pane without the mouse. It joins the pointer's own path
+    // at TermControl::HoverCell, where a position has just become a cell, so which
+    // link is there, what it shows and after how long are decided by the same code.
+    // Showing is all it does: the pane is not focused and no link is followed.
+    TerminalApp::ControlPipeStatus TerminalPage::ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, hstring requireContains, hstring caller, hstring reason)
+    {
+        const auto pane = _controlPipeFindPane(tabIndex, paneId);
+        const auto control = pane ? pane->GetTerminalControl() : nullptr;
+        if (!control)
+        {
+            return TerminalApp::ControlPipeStatus::NoSuchPane;
+        }
+        if (!_controlPipePaneIsShown(tabIndex, pane))
+        {
+            return TerminalApp::ControlPipeStatus::NotVisible;
+        }
+        if (!requireContains.empty() && !control.ViewportContains(requireContains))
+        {
+            return TerminalApp::ControlPipeStatus::NeedleGone;
+        }
+        if (const auto size = control.ViewportSize(); row < 0 || column < 0 || row >= size.Height || column >= size.Width)
+        {
+            return TerminalApp::ControlPipeStatus::NoSuchCell;
+        }
+
+        // With "show in a pane" as the preferred surface a hover opens one, and
+        // that is then recorded as this request's doing.
+        ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"controlPipe",
+                                                             .detail = fmt::format(FMT_COMPILE(L"hover-cell on pane {}.{}"), tabIndex, paneId),
+                                                             .caller = std::wstring{ caller },
+                                                             .reason = std::wstring{ reason } } };
+        control.HoverCell({ column, row });
+        return TerminalApp::ControlPipeStatus::Ok;
+    }
+
+    // The pointer leaving the pane. Allowed for a pane that is no longer shown, so
+    // a hover never has to be left behind.
+    TerminalApp::ControlPipeStatus TerminalPage::ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, hstring requireContains)
+    {
+        const auto pane = _controlPipeFindPane(tabIndex, paneId);
+        const auto control = pane ? pane->GetTerminalControl() : nullptr;
+        if (!control)
+        {
+            return TerminalApp::ControlPipeStatus::NoSuchPane;
+        }
+        if (!requireContains.empty() && !control.ViewportContains(requireContains))
+        {
+            return TerminalApp::ControlPipeStatus::NeedleGone;
+        }
+        control.EndHoverCell();
+        return TerminalApp::ControlPipeStatus::Ok;
+    }
+
+    TerminalApp::ControlPipeHoverResult TerminalPage::ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId)
+    {
+        TerminalApp::ControlPipeHoverResult result{};
+        result.Status = TerminalApp::ControlPipeStatus::NoSuchPane;
+        result.Kind = L"none";
+
+        const auto pane = _controlPipeFindPane(tabIndex, paneId);
+        const auto control = pane ? pane->GetTerminalControl() : nullptr;
+        if (!control)
+        {
+            return result;
+        }
+        result.Status = TerminalApp::ControlPipeStatus::Ok;
+        result.Link = control.HoveredLink();
+        if (!_controlPipePaneIsShown(tabIndex, pane))
+        {
+            return result;
+        }
+
+        auto shown = control.HoverElement();
+        auto kind = control.HoverKind();
+        if (kind == L"pane")
+        {
+            // The control only knows that it asked for one. There is one per tab.
+            _GetTabImpl(_tabs.GetAt(tabIndex))->GetRootPane()->WalkTree([&](const auto& other) {
+                if (const auto content = other->GetContent().template try_as<LinkPreviewPaneContent>())
+                {
+                    shown = content->GetRoot();
+                }
+            });
+        }
+        if (shown && shown.ActualWidth() > 0 && shown.ActualHeight() > 0)
+        {
+            result.Kind = kind;
+            result.Bounds = shown.TransformToVisual(nullptr).TransformBounds(
+                { 0, 0, static_cast<float>(shown.ActualWidth()), static_cast<float>(shown.ActualHeight()) });
+        }
+        return result;
+    }
+
+    // Whether the pane is one of those on screen in this window: its tab is the
+    // selected one, and no other pane is zoomed over it.
+    bool TerminalPage::_controlPipePaneIsShown(uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const
+    {
+        if (const auto focusedTab = _GetFocusedTabIndex(); !focusedTab || *focusedTab != tabIndex)
+        {
+            return false;
+        }
+        const auto tabImpl = _GetTabImpl(_tabs.GetAt(tabIndex));
+        return tabImpl && (!tabImpl->IsZoomed() || tabImpl->GetActivePane() == pane);
     }
 
     // Every terminal pane in this window that has a connection: its tab index,

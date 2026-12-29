@@ -37,6 +37,7 @@
     <ClInclude Include="Frontmatter.h" />
     <ClInclude Include="SyntaxHighlight.h" />
     <ClInclude Include="MarkdownBlocks.h" />
+    <ClInclude Include="TaskLists.h" />
     <ClInclude Include="AdfMarkdown.h" />
     <ClInclude Include="CodeBlock.h">
       <DependentUpon>CodeBlock.xaml</DependentUpon>

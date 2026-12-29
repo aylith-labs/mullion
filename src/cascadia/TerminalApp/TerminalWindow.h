@@ -166,6 +166,9 @@ namespace winrt::TerminalApp::implementation
         void OpenLink(const winrt::hstring& link);
         winrt::TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
         winrt::TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason);
+        winrt::TerminalApp::ControlPipeStatus ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason);
+        winrt::TerminalApp::ControlPipeStatus ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, winrt::hstring requireContains);
+        winrt::TerminalApp::ControlPipeHoverResult ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId);
         void ControlPipeCallRecorded(const winrt::TerminalApp::ControlPipeCall& call);
 
         // -------------------------------- WinRT Events ---------------------------------

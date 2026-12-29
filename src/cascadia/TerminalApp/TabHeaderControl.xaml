@@ -14,160 +14,182 @@
              MinHeight="16"
              mc:Ignorable="d">
 
-    <StackPanel x:Name="HeaderStackPanel"
-                Orientation="Horizontal">
-        <!--
-            The tab's position in the row. Leads the status glyphs so the
-            numbers line up down a vertical strip, where they are most useful,
-            instead of jittering left and right as bells and progress rings come
-            and go.
-        -->
-        <TextBlock x:Name="HeaderIndexTextBlock"
-                   Margin="0,0,6,0"
-                   VerticalAlignment="Center"
-                   AutomationProperties.AccessibilityView="Raw"
-                   Opacity="0.6"
-                   Text="{x:Bind IndexLabel, Mode=OneWay}"
-                   Visibility="{x:Bind ShowIndex, Mode=OneWay}" />
-        <!--
-            The name of the group this tab is the first of. A Button, because it
-            keeps the press to itself: the tab is neither selected nor dragged.
-        -->
-        <Button x:Name="GroupChip"
-                Margin="0,0,8,0"
-                Padding="0"
-                VerticalAlignment="Center"
-                Background="Transparent"
-                BorderThickness="0"
-                Click="GroupChipClickHandler"
-                CornerRadius="4"
-                IsTabStop="False"
-                Visibility="Collapsed">
-            <Border x:Name="GroupChipSurface"
-                    MinWidth="12"
-                    MinHeight="16"
-                    Padding="6,0,6,1"
-                    CornerRadius="4">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="4">
-                    <FontIcon x:Name="GroupChipAttention"
-                              FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                              FontSize="10"
-                              Glyph="&#xE897;"
-                              Visibility="Collapsed" />
-                    <TextBlock x:Name="GroupChipText"
-                               MaxWidth="140"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </Border>
-        </Button>
-        <!--  Marks the other tabs of the group  -->
-        <Border x:Name="GroupBar"
-                Width="3"
-                Height="16"
-                Margin="0,0,8,0"
-                VerticalAlignment="Center"
-                CornerRadius="1.5"
-                Visibility="Collapsed" />
-        <!--  The icon of a tab in a group, so that the group comes first  -->
-        <Viewbox x:Name="GroupedIcon"
-                 Width="16"
-                 Height="16"
-                 Margin="0,0,8,0"
-                 Visibility="Collapsed" />
-        <FontIcon x:Name="HeaderPinIcon"
-                  Margin="0,0,8,0"
-                  AutomationProperties.AccessibilityView="Raw"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xE718;"
-                  Opacity="0.6"
-                  Visibility="{x:Bind ShowPin, Mode=OneWay}" />
-        <mux:ProgressRing x:Name="HeaderProgressRing"
-                          Width="15"
-                          Height="15"
-                          MinWidth="0"
-                          MinHeight="0"
-                          Margin="3,0,8,0"
-                          IsActive="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
-                          IsIndeterminate="False"
-                          Visibility="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
-                          Value="{x:Bind TabStatus.ProgressValue, Mode=OneWay}" />
-        <mtu:WorkingIndicator x:Name="HeaderWorkingIndicator"
-                              Margin="2,0,8,0"
-                              IsActive="{x:Bind TabStatus.IsWorking, Mode=OneWay}"
-                              Look="{x:Bind TabStatus.Look, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderProgramBlockedIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xE897;"
-                  Visibility="{x:Bind TabStatus.IsProgramBlocked, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderProgramDoneIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xE73E;"
-                  Visibility="{x:Bind TabStatus.IsProgramDone, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderProgramFailedIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xE783;"
-                  Visibility="{x:Bind TabStatus.IsProgramFailed, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderBellIndicator"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xEA8F;"
-                  Visibility="{x:Bind TabStatus.BellIndicator, Mode=OneWay}" />
-        <StackPanel x:Name="HeaderWatch"
+    <!--
+        The title gets what the glyphs before it leave of the tab. In a
+        horizontal StackPanel it would be as wide as its text, and the tab would
+        cut it off in the middle of a letter instead of ending it in dots.
+    -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel x:Name="HeaderStackPanel"
+                    Orientation="Horizontal">
+            <!--
+                The tab's position in the row. Leads the status glyphs so the
+                numbers line up down a vertical strip, where they are most useful,
+                instead of jittering left and right as bells and progress rings come
+                and go.
+            -->
+            <TextBlock x:Name="HeaderIndexTextBlock"
+                       Margin="0,0,6,0"
+                       VerticalAlignment="Center"
+                       AutomationProperties.AccessibilityView="Raw"
+                       Opacity="0.6"
+                       Text="{x:Bind IndexLabel, Mode=OneWay}"
+                       Visibility="{x:Bind ShowIndex, Mode=OneWay}" />
+            <!--
+                The name of the group this tab is the first of. A Button, because it
+                keeps the press to itself: the tab is neither selected nor dragged.
+            -->
+            <Button x:Name="GroupChip"
                     Margin="0,0,8,0"
-                    Orientation="Horizontal"
-                    Spacing="4"
-                    Visibility="{x:Bind TabStatus.ShowsWatch, Mode=OneWay}">
-            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="GroupChipClickHandler"
+                    CornerRadius="4"
+                    IsTabStop="False"
+                    Visibility="Collapsed">
+                <Border x:Name="GroupChipSurface"
+                        MinWidth="12"
+                        MinHeight="16"
+                        Padding="6,0,6,1"
+                        CornerRadius="4">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="4">
+                        <FontIcon x:Name="GroupChipAttention"
+                                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  FontSize="10"
+                                  Glyph="&#xE897;"
+                                  Visibility="Collapsed" />
+                        <TextBlock x:Name="GroupChipText"
+                                   MaxWidth="140"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+            </Button>
+            <!--  Marks the other tabs of the group  -->
+            <Border x:Name="GroupBar"
+                    Width="3"
+                    Height="16"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    CornerRadius="1.5"
+                    Visibility="Collapsed" />
+            <!--  The icon of a tab in a group, so that the group comes first  -->
+            <Viewbox x:Name="GroupedIcon"
+                     Width="16"
+                     Height="16"
+                     Margin="0,0,8,0"
+                     Visibility="Collapsed" />
+            <FontIcon x:Name="HeaderPinIcon"
+                      Margin="0,0,8,0"
+                      AutomationProperties.AccessibilityView="Raw"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
-                      Glyph="&#xE7B3;" />
-            <TextBlock VerticalAlignment="Center"
-                       FontSize="12"
-                       FontWeight="SemiBold"
-                       Text="{x:Bind TabStatus.WatchCount, Mode=OneWay}" />
+                      Glyph="&#xE718;"
+                      Opacity="0.6"
+                      Visibility="{x:Bind ShowPin, Mode=OneWay}" />
+            <mux:ProgressRing x:Name="HeaderProgressRing"
+                              Width="15"
+                              Height="15"
+                              MinWidth="0"
+                              MinHeight="0"
+                              Margin="3,0,8,0"
+                              IsActive="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
+                              IsIndeterminate="False"
+                              Visibility="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
+                              Value="{x:Bind TabStatus.ProgressValue, Mode=OneWay}" />
+            <mtu:WorkingIndicator x:Name="HeaderWorkingIndicator"
+                                  Margin="2,0,8,0"
+                                  IsActive="{x:Bind TabStatus.IsWorking, Mode=OneWay}"
+                                  Look="{x:Bind TabStatus.Look, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderProgramBlockedIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE897;"
+                      Visibility="{x:Bind TabStatus.IsProgramBlocked, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderProgramDoneIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE73E;"
+                      Visibility="{x:Bind TabStatus.IsProgramDone, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderProgramFailedIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE783;"
+                      Visibility="{x:Bind TabStatus.IsProgramFailed, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderProgramRestingIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE823;"
+                      Opacity="0.6"
+                      Visibility="{x:Bind TabStatus.IsProgramResting, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderBellIndicator"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xEA8F;"
+                      Visibility="{x:Bind TabStatus.BellIndicator, Mode=OneWay}" />
+            <StackPanel x:Name="HeaderWatch"
+                        Margin="0,0,8,0"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        Visibility="{x:Bind TabStatus.ShowsWatch, Mode=OneWay}">
+                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                          FontSize="12"
+                          Glyph="&#xE7B3;" />
+                <TextBlock VerticalAlignment="Center"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Text="{x:Bind TabStatus.WatchCount, Mode=OneWay}" />
+            </StackPanel>
+            <FontIcon x:Name="HeaderZoomIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE8A3;"
+                      Visibility="{x:Bind TabStatus.IsPaneZoomed, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderLockIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE72E;"
+                      Visibility="{x:Bind TabStatus.IsReadOnlyActive, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderClosedIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xEA39;"
+                      Visibility="{x:Bind TabStatus.IsConnectionClosed, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderBroadcastIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xEC05;"
+                      Visibility="{x:Bind TabStatus.IsInputBroadcastActive, Mode=OneWay}" />
         </StackPanel>
-        <FontIcon x:Name="HeaderZoomIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xE8A3;"
-                  Visibility="{x:Bind TabStatus.IsPaneZoomed, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderLockIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xE72E;"
-                  Visibility="{x:Bind TabStatus.IsReadOnlyActive, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderClosedIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xEA39;"
-                  Visibility="{x:Bind TabStatus.IsConnectionClosed, Mode=OneWay}" />
-        <FontIcon x:Name="HeaderBroadcastIcon"
-                  Margin="0,0,8,0"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="12"
-                  Glyph="&#xEC05;"
-                  Visibility="{x:Bind TabStatus.IsInputBroadcastActive, Mode=OneWay}" />
         <TextBlock x:Name="HeaderTextBlock"
+                   Grid.Column="1"
                    Text="{x:Bind Title, Mode=OneWay}"
+                   TextTrimming="CharacterEllipsis"
                    Visibility="Visible" />
         <TextBox x:Name="HeaderRenamerTextBox"
+                 Grid.Column="1"
                  Height="24"
                  MinHeight="0"
                  MaxWidth="{x:Bind RenamerMaxWidth, Mode=OneWay}"
                  Padding="4,4,4,3"
+                 HorizontalAlignment="Left"
                  FontSize="12"
                  IsSpellCheckEnabled="False"
                  LostFocus="RenameBoxLostFocusHandler"
@@ -177,5 +199,5 @@
                 <mtu:TextMenuFlyout />
             </TextBox.ContextFlyout>
         </TextBox>
-    </StackPanel>
+    </Grid>
 </UserControl>

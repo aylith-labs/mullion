@@ -33,8 +33,10 @@ SOURCES = \
     BackendD2D.cpp \
     BackendD3D.cpp \
     BuiltinGlyphs.cpp \
+    CustomGlyphs.cpp \
     dwrite_helpers.cpp \
     DWriteTextAnalysis.cpp \
+    RetroArchPreset.cpp \
     stb_rect_pack.cpp \
     wic.cpp \
 

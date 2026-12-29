@@ -14,6 +14,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         SessionRestore();
 
         void OnNavigatedTo(const winrt::Windows::UI::Xaml::Navigation::NavigationEventArgs& e);
+        void KeptProgram_Open(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
+        void KeptProgram_End(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
 
         WINRT_CALLBACK(PropertyChanged, Windows::UI::Xaml::Data::PropertyChangedEventHandler);
         WINRT_OBSERVABLE_PROPERTY(Editor::SessionRestoreViewModel, ViewModel, _PropertyChangedHandlers, nullptr);

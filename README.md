@@ -15,11 +15,11 @@ ever take them. Named for the upright bar between window panes.
 
 ## Try it
 
-Download `mullion-windows-x64-portable.zip` from the
+Download `mullion-windows-x64-portable.zip` (or `mullion-windows-arm64-portable.zip`) from the
 [latest release](https://github.com/aylith-labs/mullion/releases/latest), extract the whole
 archive into a writable folder, and run `mullion.exe`. Settings stay beside the application,
 and nothing is installed or registered: no MSIX, no Developer Mode. Windows 10 version 2004
-or newer, x64.
+or newer. The ARM64 ZIP is new: tested on an ARM64 machine, but not yet used day to day.
 
 ## What it adds
 
@@ -137,6 +137,14 @@ resolve in favour of this fork's behaviour, and divergence is the point.
 
 For the Terminal itself, its documentation and its history, see
 [microsoft/terminal](https://github.com/microsoft/terminal).
+
+## Privacy and code signing policy
+
+Mullion sends no usage reports and does not check for updates. What it does send, such as the
+request behind a link card, is listed on the [privacy page](https://mullion.aylith.com/privacy.html).
+
+Downloads are not signed yet. The [code signing policy](https://mullion.aylith.com/code-signing.html)
+says how they will be, who approves a release, and how to check a download today.
 
 ## License
 

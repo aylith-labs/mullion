@@ -123,6 +123,18 @@ winrt::com_ptr<GlobalAppSettings> GlobalAppSettings::Copy() const
             globals->_Integrations->Insert(id, get_self<IntegrationSettings>(settings)->Copy());
         }
     }
+    if (_HyperlinkWebDetailsSites && *_HyperlinkWebDetailsSites)
+    {
+        globals->_HyperlinkWebDetailsSites = winrt::single_threaded_vector<hstring>();
+        for (const auto& site : *_HyperlinkWebDetailsSites)
+        {
+            globals->_HyperlinkWebDetailsSites->Append(site);
+        }
+    }
+    if (_HyperlinkFieldRows)
+    {
+        globals->_HyperlinkFieldRows = CopyLinkFieldRows(*_HyperlinkFieldRows);
+    }
     if (_DisabledProfileSources)
     {
         globals->_DisabledProfileSources = winrt::single_threaded_vector<hstring>();

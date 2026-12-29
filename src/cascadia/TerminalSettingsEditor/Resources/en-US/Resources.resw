@@ -476,14 +476,6 @@
     <value>Which built-in buttons the tooltip shows. Buttons left off are still in its ⋯ menu. For a path, Copy link copies it as written and Copy path copies the Windows path it opens. A rule can override this for the links it matches.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipButtons.Header".</comment>
   </data>
-  <data name="Globals_HyperlinkTooltipHint.Header" xml:space="preserve">
-    <value>Show the "Click to follow link" hint</value>
-    <comment>{Locked="Click to follow link"} Header for a control to toggle the hint line at the bottom of the link tooltip.</comment>
-  </data>
-  <data name="Globals_HyperlinkTooltipHint.Description" xml:space="preserve">
-    <value>The line at the bottom of the tooltip explaining how to open the link.</value>
-    <comment>Additional text presented near "Globals_HyperlinkTooltipHint.Header".</comment>
-  </data>
   <data name="Globals_HyperlinkLabelLetters.Header" xml:space="preserve">
     <value>Letters for link labels</value>
     <comment>Header for a control to choose the letters that label links on screen, so that a link can be opened from the keyboard.</comment>
@@ -517,7 +509,7 @@
     <comment>Header for a control to toggle whether the link tooltip carries action buttons.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipActions.Description" xml:space="preserve">
-    <value>Turns the whole row of buttons off. Which buttons the row carries, and where it sits, are chosen inside.</value>
+    <value>Turns the whole row of buttons off. Which buttons the row carries is chosen inside.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipActions.Header".</comment>
   </data>
   <data name="Globals_SafeUriSchemes.Header" xml:space="preserve">
@@ -712,6 +704,13 @@
   <data name="Globals_ResumeAgents.Description" xml:space="preserve">
     <value>A pane running Claude Code, Codex, Copilot or another known agent reopens the same conversation, keeping the flags it was started with.</value>
   </data>
+  <data name="Globals_KeepUnsentText.Header" xml:space="preserve">
+    <value>Keep text you have not sent</value>
+    <comment>Header for a control to toggle saving what is typed into a coding agent's prompt and not sent yet.</comment>
+  </data>
+  <data name="Globals_KeepUnsentText.Description" xml:space="preserve">
+    <value>What you typed into an agent is in its prompt again after a restart or a crash. Until you send it, it is saved in a file beside your settings.</value>
+  </data>
   <data name="Globals_ResumeMultiplexers.Header" xml:space="preserve">
     <value>Resume session multiplexers</value>
     <comment>Header for a control to toggle bringing back terminal multiplexers (shefrd, herdr, tmux, screen, zellij) that were running when Terminal last closed.</comment>
@@ -758,6 +757,34 @@
   <data name="SessionRestore_ResumePrograms.Description" xml:space="preserve">
     <value>Which programs are started again in the panes they were in. Needs a layout to put them back into, so this is off entirely under "Open a tab with the default profile".</value>
     <comment>Additional text presented near "SessionRestore_ResumePrograms.Header".</comment>
+  </data>
+  <data name="SessionRestore_KeptPrograms.Header" xml:space="preserve">
+    <value>Running without a window</value>
+    <comment>Header for a list of programs that kept running when their window was closed.</comment>
+  </data>
+  <data name="SessionRestore_KeptPrograms.Description" xml:space="preserve">
+    <value>Programs that went on when their window was closed. To keep one running, turn on "Keep running when the window is closed" on the Advanced page of its profile.</value>
+    <comment>Additional text presented near "SessionRestore_KeptPrograms.Header". The text in quotes is "Profile_KeepRunning.Header".</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramsNone" xml:space="preserve">
+    <value>None</value>
+    <comment>Shown next to "SessionRestore_KeptPrograms.Header" when the list is empty.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramSince" xml:space="preserve">
+    <value>Since {0}</value>
+    <comment>Shown for a program in the list. {0} is replaced with a date and time.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramEnded" xml:space="preserve">
+    <value>Finished, window closed {0}</value>
+    <comment>Shown for a program in the list that is no longer running, but whose output can still be looked at. {0} is replaced with the date and time when its window was closed.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramOpen.Content" xml:space="preserve">
+    <value>Open</value>
+    <comment>Button. Opens a tab with the program.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramEnd.Content" xml:space="preserve">
+    <value>End</value>
+    <comment>Button. Ends the program, like closing its tab.</comment>
   </data>
   <data name="SessionRestore_SavePaneContents.Header" xml:space="preserve">
     <value>Saving pane contents</value>
@@ -873,6 +900,18 @@
     <value>Use active terminal title as application title</value>
     <comment>Header for a control to toggle whether the terminal's title is shown as the application title, or not.</comment>
   </data>
+  <data name="Globals_EnableTabDragDrop.Header" xml:space="preserve">
+    <value>Reorder and tear out tabs by dragging</value>
+    <comment>Header for a control to toggle whether tabs can be dragged to reorder them or tear them out into a new window.</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Description" xml:space="preserve">
+    <value>When disabled, tabs can still be moved with the "move tab" actions.</value>
+    <comment>A description for what the "reorder and tear out tabs by dragging" setting does. Presented near "Globals_EnableTabDragDrop.Header".</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Unavailable" xml:space="preserve">
+    <value>Dragging tabs is unavailable because Terminal is running as administrator. Use the "move tab" actions instead.</value>
+    <comment>Shown in place of the description when the "reorder and tear out tabs by dragging" setting is disabled because the operating system would not allow tab dragging in this session.</comment>
+  </data>
   <data name="Globals_SnapToGridOnResize.Header" xml:space="preserve">
     <value>Snap window resizing to character grid</value>
     <comment>Header for a control to toggle whether the terminal snaps the window to the character grid when resizing, or not.</comment>
@@ -917,6 +956,14 @@
     <value>Always on top</value>
     <comment>Header for a control to toggle if the app will always be presented on top of other windows, or is treated normally (when disabled).</comment>
   </data>
+  <data name="Profile_AllowTmuxControl.Header" xml:space="preserve">
+    <value>Show tmux windows as tabs</value>
+    <comment>Header for a control to toggle whether tmux may use tabs and panes of this window for its own. {Locked="tmux"}</comment>
+  </data>
+  <data name="Profile_AllowTmuxControl.HelpText" xml:space="preserve">
+    <value>Start tmux with "tmux -CC", and its windows become tabs and its panes become panes. A program in the terminal can open tabs this way.</value>
+    <comment>A description for what the "Show tmux windows as tabs" setting does. {Locked="tmux -CC"}</comment>
+  </data>
   <data name="Profile_ForceVTInput.Header" xml:space="preserve">
     <value>Use the legacy input encoding</value>
     <comment>Header for a control to toggle legacy input encoding for the terminal.</comment>
@@ -924,6 +971,14 @@
   <data name="Profile_AllowKittyKeyboardMode.Header" xml:space="preserve">
     <value>Allow Kitty Keyboard Protocol</value>
     <comment>{Locked="Kitty"}Kitty is a moniker and its Keyboard Protocol is a protocol specification.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Header" xml:space="preserve">
+    <value>Allow applications to change cursor blinking</value>
+    <comment>Header for a toggle controlling whether applications can change cursor blinking.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Description" xml:space="preserve">
+    <value>When enabled, applications can use SM/RM ?12 or DECSCUSR to control whether the cursor blinks.</value>
+    <comment>{Locked="SM/RM ?12"}{Locked="DECSCUSR"}Description for the cursor blinking compatibility toggle.</comment>
   </data>
   <data name="Profile_AllowVtChecksumReport.Header" xml:space="preserve">
     <value>Allow DECRQCRA (Request Checksum of Rectangular Area)</value>
@@ -1853,6 +1908,18 @@
     <value>A tab shows the icon of the agent that runs in it, instead of the icon of its profile.</value>
     <comment>Additional text presented near "Agents_AgentIcons.Header".</comment>
   </data>
+  <data name="Agents_MoreAgents.Header" xml:space="preserve">
+    <value>Other agents</value>
+    <comment>Header for a control to name programs that also get the icon of an agent on their tab.</comment>
+  </data>
+  <data name="Agents_MoreAgents.Description" xml:space="preserve">
+    <value>Programs that also get an agent's icon, separated by commas. To choose the icon, add an emoji or the path of an image after an equals sign.</value>
+    <comment>Additional text presented near "Agents_MoreAgents.Header".</comment>
+  </data>
+  <data name="Agents_MoreAgentsBox.PlaceholderText" xml:space="preserve">
+    <value>my-agent, other=🤖</value>
+    <comment>An example of what can be typed. "my-agent" and "other" are names of programs, and the emoji is the icon of the second one.</comment>
+  </data>
   <data name="Agents_AgentIconsColor.Content" xml:space="preserve">
     <value>Brand colors</value>
     <comment>An option for "Agent icons": in the colors of the maker of the agent.</comment>
@@ -2323,8 +2390,8 @@
     <comment>Header for a group of settings about shaders, which are small programs that change how the terminal is drawn.</comment>
   </data>
   <data name="Profile_Shaders.Description" xml:space="preserve">
-    <value>Effects from files in GLSL or HLSL, one after the other.</value>
-    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages. {Locked="GLSL","HLSL"}</comment>
+    <value>Effects from files in GLSL or HLSL, or RetroArch presets, one after the other.</value>
+    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages, and "RetroArch" is a program. {Locked="GLSL","HLSL","RetroArch"}</comment>
   </data>
   <data name="Profile_ShaderAdd.Content" xml:space="preserve">
     <value>Add a shader</value>
@@ -2478,6 +2545,14 @@
     <value>Browse...</value>
     <comment>Button label that opens a file picker in a new window. The "..." is standard to mean it will open a new window.</comment>
   </data>
+  <data name="Profile_CursorBlinking.Header" xml:space="preserve">
+    <value>Blink by default</value>
+    <comment>Header for a toggle in the Cursor section that sets the default cursor blinking state.</comment>
+  </data>
+  <data name="Profile_CursorBlinking.Description" xml:space="preserve">
+    <value>Set the default cursor blinking state. Applications can change if the cursor blinks at runtime.</value>
+    <comment>Description for the default cursor blinking toggle.</comment>
+  </data>
   <data name="Profile_CursorHeight.Header" xml:space="preserve">
     <value>Cursor height</value>
     <comment>Header for a control to determine the height of the text cursor.</comment>
@@ -2535,11 +2610,11 @@
     <comment>{Locked="‗"} An option to choose from for the "cursor shape" setting. When selected, the cursor will look like a stacked set of two underscores. The character in the parentheses is used to show what it looks like.</comment>
   </data>
   <data name="Profile_FontFace.Header" xml:space="preserve">
-    <value>Font face</value>
+    <value>Font family</value>
     <comment>Header for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFaceBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Font face</value>
+    <value>Font family</value>
     <comment>Name for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFace.Description" xml:space="preserve">
@@ -2556,6 +2631,15 @@
   <data name="Profile_FontSize.Description" xml:space="preserve">
     <value>Size of the font in points.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
+  </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Line height in pixels.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Use Windows Console font sizing</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Instead of setting a font scale in points, the classic Windows Console scales the font to fit a target line height in pixels. Pairing this with ClearType antialiasing is recommended.</value>
   </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Line height</value>
@@ -3104,6 +3188,14 @@
   <data name="Profile_ShellIntegration.Description" xml:space="preserve">
     <value>Tells the terminal where each command starts and ends, how it ended, and which folder you are in. Works with PowerShell, cmd, Git Bash, and bash, zsh and fish in WSL. None of your files are changed. Applies to new tabs.</value>
     <comment>A description for what the "Set up shell integration" setting does. Presented near "Profile_ShellIntegration.Header". {Locked="PowerShell","cmd","Git Bash","bash","zsh","fish","WSL"}</comment>
+  </data>
+  <data name="Profile_KeepRunning.Header" xml:space="preserve">
+    <value>Keep running when the window is closed</value>
+    <comment>Header for a switch. The program in a tab goes on without a window, and is there again when the window comes back.</comment>
+  </data>
+  <data name="Profile_KeepRunning.Description" xml:space="preserve">
+    <value>Closing the window, updating or quitting the terminal leaves the program running. It is there again when the window is restored. Closing its tab ends it. Applies to new tabs, but not in windows opened as administrator.</value>
+    <comment>A description for what the "Keep running when the window is closed" setting does. Presented near "Profile_KeepRunning.Header".</comment>
   </data>
   <data name="Profile_ReloadEnvVars.Header" xml:space="preserve">
     <value>Launch this application with a new environment block</value>
@@ -4108,6 +4200,10 @@
   <data name="Globals_AutoHideWindow.Description" xml:space="preserve">
     <value>If enabled, the terminal will be hidden as soon as you switch to another window.</value>
     <comment>A description for what the "Automatically hide window" setting does.</comment>
+  </data>
+  <data name="Globals_ShowResizeOverlay.Header" xml:space="preserve">
+    <value>Show terminal size when resizing</value>
+    <comment>Header for a control to toggle whether the terminal shows its size (columns × rows) while it is being resized.</comment>
   </data>
   <data name="ColorScheme_DefaultTag.Text" xml:space="preserve">
     <value>default</value>
@@ -5198,41 +5294,96 @@ This action is applied immediately and cannot be undone.</value>
     <value>None</value>
     <comment>An option to choose from for a rule's "integration" setting. No integration previews the match.</comment>
   </data>
-  <data name="LinkTooltip_IntegrationDisplayModeNone.Content" xml:space="preserve">
-    <value>None</value>
+  <data name="LinkTooltip_PreviewAppearance.Text" xml:space="preserve">
+    <value>Preview Appearance</value>
+    <comment>Header above an example of the card that opens at a link.</comment>
   </data>
-  <data name="LinkTooltip_IntegrationDisplayModeAbove.Content" xml:space="preserve">
-    <value>Above link (header)</value>
+  <data name="Globals_HyperlinkOpenAs.Header" xml:space="preserve">
+    <value>Open links as</value>
+    <comment>Header for a control to choose whether a link opens as one line or as the full card. The choices are "One line" and "Full card".</comment>
   </data>
-  <data name="LinkTooltip_IntegrationDisplayModeLeft.Content" xml:space="preserve">
-    <value>Left of link (compact)</value>
+  <data name="Globals_HyperlinkOpenAs.Description" xml:space="preserve">
+    <value>What you see first when you point at a link. The arrow on it switches between the two. Files and pictures always open as the full card.</value>
+    <comment>Additional text presented near "Globals_HyperlinkOpenAs.Header".</comment>
   </data>
-  <data name="LinkTooltip_ActionPlacementFarFromLink.Content" xml:space="preserve">
-    <value>Far edge</value>
-    <comment>One choice for which edge of the link tooltip its buttons sit on: the edge furthest from the link being pointed at.</comment>
+  <data name="LinkTooltip_OpenAsOneLine.Content" xml:space="preserve">
+    <value>One line</value>
+    <comment>An option to choose from for the "open links as" setting. A link opens as a card of one line.</comment>
   </data>
-  <data name="LinkTooltip_ActionPlacementNearLink.Content" xml:space="preserve">
-    <value>Next to the link</value>
-    <comment>One choice for which edge of the link tooltip its buttons sit on: the edge closest to the link being pointed at.</comment>
+  <data name="LinkTooltip_OpenAsFullCard.Content" xml:space="preserve">
+    <value>Full card</value>
+    <comment>An option to choose from for the "open links as" setting. A link opens as the whole card.</comment>
   </data>
-  <data name="Globals_HyperlinkIntegrationDisplayMode.Header" xml:space="preserve">
-    <value>Integration logo display</value>
+  <data name="Globals_HyperlinkWebDetails.Header" xml:space="preserve">
+    <value>Details of web pages</value>
+    <comment>Header for a control to choose whether the title, description and picture of a web page are read from it when the user points at a link to it.</comment>
   </data>
-  <data name="Globals_HyperlinkIntegrationDisplayMode.Description" xml:space="preserve">
-    <value>Choose where the integration's logo is shown in the tooltip</value>
+  <data name="Globals_HyperlinkWebDetails.Description" xml:space="preserve">
+    <value>Title, description and picture of a plain web link. Ask: the card has a button for them. Always: they load when you point at the link. No cookies are sent. Addresses on your network always ask, and addresses that look like they hold a key are not asked.</value>
+    <comment>Additional text presented near "Globals_HyperlinkWebDetails.Header". "Ask" and "Always" are the choices LinkTooltip_WebDetailsAsk and LinkTooltip_WebDetailsAlways.</comment>
   </data>
-  <data name="Globals_HyperlinkActionPlacement.Header" xml:space="preserve">
-    <value>Button row position</value>
+  <data name="LinkTooltip_WebDetailsAlways.Content" xml:space="preserve">
+    <value>Always</value>
+    <comment>An option to choose from for the "details of web pages" setting. They load when the user points at a link.</comment>
   </data>
-  <data name="Globals_HyperlinkActionPlacement.Description" xml:space="preserve">
-    <value>The tooltip opens below the link, or above it when there is no room. This picks which edge of it the buttons sit on: the one next to the link, or the far one. Rule details always sit on the far edge.</value>
+  <data name="LinkTooltip_WebDetailsAsk.Content" xml:space="preserve">
+    <value>Ask</value>
+    <comment>An option to choose from for the "details of web pages" setting. The card has a button that loads them.</comment>
+  </data>
+  <data name="LinkTooltip_WebDetailsNever.Content" xml:space="preserve">
+    <value>Never</value>
+    <comment>An option to choose from for the "details of web pages" setting. They are never loaded.</comment>
+  </data>
+  <data name="Globals_HyperlinkWebDetailsSites.Header" xml:space="preserve">
+    <value>Sites that are always allowed</value>
+    <comment>Header for the list of web sites whose details are loaded without asking.</comment>
+  </data>
+  <data name="Globals_HyperlinkWebDetailsSites.Description" xml:space="preserve">
+    <value>Used when the setting above is Ask. You add a site on its card, with "Always for" and its name.</value>
+    <comment>Additional text presented near "Globals_HyperlinkWebDetailsSites.Header". "Ask" is LinkTooltip_WebDetailsAsk.</comment>
+  </data>
+  <data name="LinkTooltip_NoWebDetailsSites.Text" xml:space="preserve">
+    <value>No sites yet</value>
+    <comment>Shown instead of the list of always allowed web sites while it is empty.</comment>
+  </data>
+  <data name="LinkTooltip_RemoveWebDetailsSite.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove this site</value>
+    <comment>The accessible name of a button that takes one web site out of the list of always allowed sites.</comment>
+  </data>
+  <data name="LinkTooltip_RemoveWebDetailsSite.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove this site</value>
+    <comment>The tooltip of a button that takes one web site out of the list of always allowed sites.</comment>
+  </data>
+  <data name="LinkTooltip_FileCards.Header" xml:space="preserve">
+    <value>File cards</value>
+    <comment>Header for a button that opens the page where the fields on the cards of files are chosen. Also the title of that page.</comment>
+  </data>
+  <data name="LinkTooltip_FileCards.Description" xml:space="preserve">
+    <value>The rows of fields under the name of a picture, a video, a document or another file.</value>
+    <comment>Additional text presented near "LinkTooltip_FileCards.Header".</comment>
+  </data>
+  <data name="LinkTooltip_EditFileCards.Content" xml:space="preserve">
+    <value>Edit fields…</value>
+    <comment>A button that opens the page where the fields on the cards of files are chosen.</comment>
+  </data>
+  <data name="LinkCardFields_UnderTitle.Header" xml:space="preserve">
+    <value>Fields under the title</value>
+    <comment>Header for the editor of the rows of fields a card shows under its title.</comment>
+  </data>
+  <data name="LinkCardFields_UnderTitle.Description" xml:space="preserve">
+    <value>Shown on the one-line view of a link. The same editor opens on a card: More, Edit fields. Each kind of link has its own rows.</value>
+    <comment>Additional text presented near "LinkCardFields_UnderTitle.Header". "More" and "Edit fields" are a menu and a command on the card.</comment>
+  </data>
+  <data name="LinkCardFields_KindBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Kind of link</value>
+    <comment>The accessible name of a list that chooses which kind of link the fields below are for: pull requests, issues, commits.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipShowRule.Header" xml:space="preserve">
     <value>Show which rule matched</value>
-    <comment>Header for a control to toggle whether the link tooltip names the rule that produced it.</comment>
+    <comment>Header for a control to toggle whether the link card names the rule that applies to its link.</comment>
   </data>
   <data name="Globals_HyperlinkTooltipShowRule.Description" xml:space="preserve">
-    <value>Names the rule the tooltip came from, on its far edge, and says so when no rule matched. Click the name to open that rule here.</value>
+    <value>Puts the rule's name beside "Edit the rule for this link" in the card's More menu, and says so when no rule matched.</value>
     <comment>Additional text presented near "Globals_HyperlinkTooltipShowRule.Header".</comment>
   </data>
   <data name="Nav_Integrations.Content" xml:space="preserve">
@@ -5315,21 +5466,33 @@ This action is applied immediately and cannot be undone.</value>
     <value>Built in</value>
     <comment>A short tag drawn beside an integration's name, marking it as one that ships with the Terminal rather than one loaded from a file.</comment>
   </data>
-  <data name="Integrations_FieldsHeader.Text" xml:space="preserve">
-    <value>Show in tooltip</value>
-    <comment>Header for the group of check boxes choosing which of an integration's fields appear on the link tooltip.</comment>
+  <data name="Integrations_LinkCardHeader.Text" xml:space="preserve">
+    <value>Link card</value>
+    <comment>Header for the settings of the card that opens at a link of this integration.</comment>
+  </data>
+  <data name="Integrations_FieldsInDetails.Header" xml:space="preserve">
+    <value>Fields in Details</value>
+    <comment>Header for a collapsible list of check boxes choosing which fields the "Details" tab of the card lists.</comment>
+  </data>
+  <data name="Integrations_FieldsInDetails.Description" xml:space="preserve">
+    <value>Which facts the full card lists, in the same groups.</value>
+    <comment>Additional text presented near "Integrations_FieldsInDetails.Header".</comment>
+  </data>
+  <data name="Integrations_TabComments" xml:space="preserve">
+    <value>One more request for each link.</value>
+    <comment>Shown near a switch for the comments or replies on the card of a link: turning it on costs one more request to the service.</comment>
+  </data>
+  <data name="Integrations_TabGitHubText" xml:space="preserve">
+    <value>The text of the pull request, issue or commit.</value>
+    <comment>Shown near a switch for the "Description" tab on the card of a GitHub link.</comment>
+  </data>
+  <data name="Integrations_TabJiraText" xml:space="preserve">
+    <value>The text of the ticket.</value>
+    <comment>Shown near a switch for the "Description" tab on the card of a Jira link.</comment>
   </data>
   <data name="Integrations_DefaultFieldGroup" xml:space="preserve">
     <value>Details</value>
     <comment>The name given to the group of an integration's fields that its definition puts in no group of its own.</comment>
-  </data>
-  <data name="Integrations_TabsHeader.Text" xml:space="preserve">
-    <value>Show as tabs</value>
-    <comment>Header for the group of check boxes choosing which extra panels of content appear on the link tooltip.</comment>
-  </data>
-  <data name="Integrations_TabsDescription.Text" xml:space="preserve">
-    <value>Longer content this integration can fetch, shown beside the fields rather than among them.</value>
-    <comment>A description of the extra content panels listed below it.</comment>
   </data>
   <data name="Integrations_MatchersHeader.Text" xml:space="preserve">
     <value>Detect in output</value>
@@ -5567,6 +5730,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicSessionRestore.Description" xml:space="preserve">
     <value>Which windows, panes and programs come back when the terminal starts, and what saving pane contents costs.</value>
     <comment>Additional text presented near "Documentation_TopicSessionRestore.Header".</comment>
+  </data>
+  <data name="Documentation_TopicTmux.Header" xml:space="preserve">
+    <value>tmux</value>
+    <comment>{Locked} Header for a documentation topic about showing the windows of tmux as tabs.</comment>
+  </data>
+  <data name="Documentation_TopicTmux.Description" xml:space="preserve">
+    <value>Showing the windows of a tmux session as tabs, what your shortcuts do in them, and how to leave.</value>
+    <comment>Additional text presented near "Documentation_TopicTmux.Header". {Locked="tmux"}</comment>
   </data>
   <data name="Documentation_TopicActivityLog.Header" xml:space="preserve">
     <value>Activity log</value>

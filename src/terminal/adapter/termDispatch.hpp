@@ -189,8 +189,11 @@ public:
     void PlaySounds(const VTParameters /*parameters*/) override {}; // DECPS
 
     StringHandler KittyGraphicsCommand() override { return nullptr; } // APC G
+    StringHandler GlyphProtocolCommand() override { return nullptr; } // APC 25a1
 
     void SetOptionalFeatures(const til::enumset<OptionalFeature> /*features*/) override {};
+
+    StringHandler EnterTmuxControl(const VTParameters /*parameters*/) override { return nullptr; }; // tmux -CC
 };
 
 #pragma warning(default : 26440) // Restore "can be declared noexcept" warning

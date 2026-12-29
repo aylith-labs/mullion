@@ -17,8 +17,9 @@ on, **Streamer mode** shows in the tab row; click that to turn it off.
   settings, in JSON, or as an option of a command
 - `Authorization` headers, passwords in addresses, and private keys
 
-Only what a pane shows is hidden. Copying gives you the real text. Not covered: tab titles, pictures,
-web previews, link cards and notifications, and a secret that a program cuts in two to fit its own frame.
+It hides them in what a pane shows, and in link cards and the preview pane. Copying gives you the real
+text. Not covered: tab titles, pictures, web pages in a preview, what you type into a field, notifications,
+and a secret that a program cuts in two to fit its own frame.
 
 ## Your own patterns
 

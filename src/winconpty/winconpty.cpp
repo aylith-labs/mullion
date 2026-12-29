@@ -131,7 +131,8 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
                              const HANDLE hInput,
                              const HANDLE hOutput,
                              const DWORD dwFlags,
-                             _Inout_ PseudoConsole* pPty)
+                             _Inout_ PseudoConsole* pPty,
+                             const PCWSTR hostPath)
 {
     if (pPty == nullptr)
     {
@@ -196,7 +197,7 @@ HRESULT _CreatePseudoConsole(HANDLE hToken,
         break;
     }
 
-    const auto conhostPath = _ConsoleHostPath();
+    const auto conhostPath = hostPath ? hostPath : _ConsoleHostPath();
 
     // GH4061: Ensure that the path to executable in the format is escaped so C:\Program.exe cannot collide with C:\Program Files
     // This is plenty of space to hold the formatted string
@@ -508,12 +509,13 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsole(_In_ COORD size,
     return ConptyCreatePseudoConsoleAsUser(INVALID_HANDLE_VALUE, size, hInput, hOutput, dwFlags, phPC);
 }
 
-extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
-                                                          _In_ COORD size,
-                                                          _In_ HANDLE hInput,
-                                                          _In_ HANDLE hOutput,
-                                                          _In_ DWORD dwFlags,
-                                                          _Out_ HPCON* phPC)
+static HRESULT _CreatePackedPseudoConsole(_In_ HANDLE hToken,
+                                          _In_ COORD size,
+                                          _In_ HANDLE hInput,
+                                          _In_ HANDLE hOutput,
+                                          _In_ DWORD dwFlags,
+                                          _In_opt_ PCWSTR hostPath,
+                                          _Out_ HPCON* phPC)
 {
     if (phPC == nullptr)
     {
@@ -536,12 +538,35 @@ extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
     RETURN_IF_WIN32_BOOL_FALSE(DuplicateHandle(GetCurrentProcess(), hInput, GetCurrentProcess(), duplicatedInput.addressof(), 0, TRUE, DUPLICATE_SAME_ACCESS));
     RETURN_IF_WIN32_BOOL_FALSE(DuplicateHandle(GetCurrentProcess(), hOutput, GetCurrentProcess(), duplicatedOutput.addressof(), 0, TRUE, DUPLICATE_SAME_ACCESS));
 
-    RETURN_IF_FAILED(_CreatePseudoConsole(hToken, size, duplicatedInput.get(), duplicatedOutput.get(), dwFlags, pPty));
+    RETURN_IF_FAILED(_CreatePseudoConsole(hToken, size, duplicatedInput.get(), duplicatedOutput.get(), dwFlags, pPty, hostPath));
 
     *phPC = (HPCON)pPty;
     cleanupPty.release();
 
     return S_OK;
+}
+
+extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleAsUser(_In_ HANDLE hToken,
+                                                          _In_ COORD size,
+                                                          _In_ HANDLE hInput,
+                                                          _In_ HANDLE hOutput,
+                                                          _In_ DWORD dwFlags,
+                                                          _Out_ HPCON* phPC)
+{
+    return _CreatePackedPseudoConsole(hToken, size, hInput, hOutput, dwFlags, nullptr, phPC);
+}
+
+// Function Description:
+// - Like ConptyCreatePseudoConsole, but with the given OpenConsole.exe instead of the one next
+//   to us. For sessions that outlive the process they were started from.
+extern "C" HRESULT WINAPI ConptyCreatePseudoConsoleWithHost(_In_ PCWSTR hostPath,
+                                                            _In_ COORD size,
+                                                            _In_ HANDLE hInput,
+                                                            _In_ HANDLE hOutput,
+                                                            _In_ DWORD dwFlags,
+                                                            _Out_ HPCON* phPC)
+{
+    return _CreatePackedPseudoConsole(INVALID_HANDLE_VALUE, size, hInput, hOutput, dwFlags, hostPath, phPC);
 }
 
 // Function Description:
@@ -603,6 +628,16 @@ extern "C" HRESULT WINAPI ConptySetPseudoConsoleCellSize(_In_ HPCON hPC, COORD s
     return _SetPseudoConsoleCellSize((PseudoConsole*)hPC, size);
 }
 
+extern "C" HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, DWORD desiredAccess, HANDLE* hostProcess)
+{
+    RETURN_HR_IF(E_INVALIDARG, !hostProcess);
+    *hostProcess = nullptr;
+    RETURN_HR_IF(E_INVALIDARG, !hPC);
+    const auto pty = static_cast<const PseudoConsole*>(hPC);
+    RETURN_IF_WIN32_BOOL_FALSE(DuplicateHandle(GetCurrentProcess(), pty->hConPtyProcess, GetCurrentProcess(), hostProcess, desiredAccess, FALSE, 0));
+    return S_OK;
+}
+
 // The \Reference handle ensures that conhost keeps running by keeping the ConDrv server pipe open.
 // After you've finished setting up your PTY via PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, this method may be called
 // to release that handle, allowing conhost to shut down automatically once the last client has disconnected.
@@ -653,7 +688,7 @@ extern "C" HRESULT WINAPI ConptyPackPseudoConsole(_In_ HANDLE hProcess,
     RETURN_HR_IF(E_INVALIDARG, nullptr == phPC);
     *phPC = nullptr;
     RETURN_HR_IF(E_INVALIDARG, !_HandleIsValid(hProcess));
-    RETURN_HR_IF(E_INVALIDARG, !_HandleIsValid(hRef));
+    // hRef may be null, if ConptyReleasePseudoConsole was already called for this session.
     RETURN_HR_IF(E_INVALIDARG, !_HandleIsValid(hSignal));
 
     auto pPty = (PseudoConsole*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(PseudoConsole));
@@ -664,6 +699,20 @@ extern "C" HRESULT WINAPI ConptyPackPseudoConsole(_In_ HANDLE hProcess,
     pPty->hSignal = hSignal;
 
     *phPC = (HPCON)pPty;
+    return S_OK;
+}
+
+// Function Description:
+// - The opposite of ConptyPackPseudoConsole: what another process needs to go on with this
+//   session, after ConptyReleasePseudoConsole. The handles still belong to the HPCON.
+extern "C" HRESULT WINAPI ConptyUnpackPseudoConsole(_In_ HPCON hPC,
+                                                    _Out_ HANDLE* phProcess,
+                                                    _Out_ HANDLE* phSignal)
+{
+    const auto pPty = (PseudoConsole*)hPC;
+    RETURN_HR_IF(E_INVALIDARG, pPty == nullptr || phProcess == nullptr || phSignal == nullptr);
+    *phProcess = pPty->hConPtyProcess;
+    *phSignal = pPty->hSignal;
     return S_OK;
 }
 

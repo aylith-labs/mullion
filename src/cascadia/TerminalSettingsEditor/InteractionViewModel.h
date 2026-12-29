@@ -35,6 +35,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TrimBlockSelection);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, TrimPaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, SnapToGridOnResize);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, ShowResizeOverlay);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, FocusFollowMouse);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, PaneResizeStep);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_WindowSettings, KeySequenceTimeout);
@@ -65,6 +66,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, EnableColorSelection);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, MullionLinks);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(_GlobalSettings, ConfirmOnCloseTabThreshold);
+
+        bool EnableTabDragDrop() const;
+        void EnableTabDragDrop(bool value);
+        bool CanEnableTabDragDrop() const noexcept;
+        winrt::hstring TabDragDropDescription() const;
 
     private:
         Model::GlobalAppSettings _GlobalSettings;

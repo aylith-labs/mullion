@@ -55,6 +55,9 @@ namespace IntegrationAccounts
             }
             H::Filters::HttpBaseProtocolFilter filter;
             filter.AllowAutoRedirect(false);
+            // Windows would hand out its own copy of the last answer, and Refresh would show the old one.
+            filter.CacheControl().ReadBehavior(H::Filters::HttpCacheReadBehavior::NoCache);
+            filter.CacheControl().WriteBehavior(H::Filters::HttpCacheWriteBehavior::NoCache);
             H::HttpClient client{ filter };
             const auto get = [&](const std::wstring& url) -> J::IJsonValue {
                 H::HttpRequestMessage request{ H::HttpMethod::Get(), winrt::Windows::Foundation::Uri{ url } };

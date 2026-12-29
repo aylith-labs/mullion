@@ -25,6 +25,14 @@ namespace Microsoft.Terminal.Control
         Shown
     };
 
+    enum WriteInputStringType
+    {
+        // Text which is to be passed through unmodified.
+        Raw,
+        // Text which is to be treated as clipboard input, stripped and formatted according to the application's wishes.
+        Clipboard,
+    };
+
     interface IContentHandle
     {
         UInt64 Id { get; };
@@ -82,7 +90,7 @@ namespace Microsoft.Terminal.Control
 
         event Windows.Foundation.TypedEventHandler<Object, TitleChangedEventArgs> TitleChanged;
         event Windows.Foundation.TypedEventHandler<Object, WriteToClipboardEventArgs> WriteToClipboard;
-        event Windows.Foundation.TypedEventHandler<Object, PasteFromClipboardEventArgs> PasteFromClipboard;
+        event Windows.Foundation.TypedEventHandler<Object, Object> PasteFromClipboard;
         event Windows.Foundation.TypedEventHandler<Object, OpenHyperlinkEventArgs> OpenHyperlink;
         event Windows.Foundation.TypedEventHandler<Object, HyperlinkTooltipActionInvokedEventArgs> HyperlinkTooltipActionInvoked;
         event Windows.Foundation.TypedEventHandler<Object, ShowHyperlinkPreviewRequestedEventArgs> ShowHyperlinkPreviewRequested;
@@ -96,6 +104,7 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<Object, Object> ReadOnlyChanged;
         event Windows.Foundation.TypedEventHandler<Object, Object> FocusFollowMouseRequested;
         event Windows.Foundation.TypedEventHandler<Object, WindowSizeChangedEventArgs> WindowSizeChanged;
+        event Windows.Foundation.TypedEventHandler<Object, EnterTmuxControlEventArgs> EnterTmuxControl;
 
         event Windows.Foundation.TypedEventHandler<Object, CompletionsChangedEventArgs> CompletionsChanged;
 
@@ -145,9 +154,13 @@ namespace Microsoft.Terminal.Control
         Boolean SwitchSelectionEndpoint();
         Boolean ExpandSelectionToWord();
         void LabelLinks(LinkLabelAction action, String letters);
+        // Moves the keyboard into the link card on screen. False when there is none.
+        Boolean FocusLinkCard();
         void ClearBuffer(ClearBufferType clearType);
         void RestoreFromPath(String path, Boolean showRestoredLine);
-        void PersistTo(Int64 handle);
+        void ContinueFromPath(String path);
+        Boolean KeepRunning(String path, String description);
+        void PersistToPath(String path, Boolean elevated);
         void PersistToPathInBackground(String path, Boolean elevated);
         static Int64 TakePersistMicroseconds();
         void OpenCWD();
@@ -173,10 +186,18 @@ namespace Microsoft.Terminal.Control
         void ResetFontSize();
 
         void ToggleShaderEffects();
-        void SendInput(String input);
         Boolean RawWriteKeyEvent(UInt16 vkey, UInt16 scanCode, Microsoft.Terminal.Core.ControlKeyStates modifiers, Boolean keyDown);
         Boolean RawWriteChar(Char character, UInt16 scanCode, Microsoft.Terminal.Core.ControlKeyStates modifiers);
-        void RawWriteString(String text);
+        void WriteInputString(String text, WriteInputStringType type);
+        // This is a stopgap until GH#20164 removes StringSent
+        // It prevents us from entering an infinite broadcast loop
+        void WriteInputStringWithoutBroadcast(String text, WriteInputStringType type);
+        // Prints text as if the program did.
+        void InjectTextAtCursor(String text);
+        // For the tmux that runs in here in control mode. False if there is none.
+        Boolean SendTmuxCommand(String command);
+        // For a program whose screen has a size of its own, such as a pane of tmux.
+        void SetFixedSize(Int32 columns, Int32 rows);
 
         void BellLightOn();
 
@@ -187,6 +208,14 @@ namespace Microsoft.Terminal.Control
         String ReadEntireBuffer();
         String ReadViewportText(Int32 maxRows);
         Boolean ViewportContains(String needle);
+
+        // A hover without the mouse, for the control pipe; see TermControl.HoverCell.cpp.
+        void HoverCell(Microsoft.Terminal.Core.Point cell);
+        void EndHoverCell();
+        String HoveredLink { get; };
+        String HoverKind { get; };
+        Windows.UI.Xaml.FrameworkElement HoverElement { get; };
+
         CommandHistoryContext CommandHistory();
         void UpdateWinGetSuggestions(Windows.Foundation.Collections.IVector<String> suggestions);
 

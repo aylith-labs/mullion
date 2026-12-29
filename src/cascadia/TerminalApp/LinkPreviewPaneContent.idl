@@ -5,13 +5,10 @@ import "IPaneContent.idl";
 
 namespace TerminalApp
 {
-    // The hyperlink card, given room: the same HyperlinkPreview the tooltip
-    // renders, but with grouped fields, a rendered markdown body and somewhere
-    // for a comment list to go. TerminalPage opens one when the card's
-    // "Show in pane" button is pressed, or on hover when the user has said the
-    // pane is where previews belong.
-    [default_interface] runtimeclass LinkPreviewPaneContent : Windows.UI.Xaml.Controls.UserControl,
-                                                             IPaneContent
+    // The card of a link, given a pane of its own: one Microsoft.Terminal.Control.LinkCard
+    // as large as the pane. TerminalPage opens one when "Show in pane" is chosen on a card,
+    // or on hover when the user has said the pane is where previews belong.
+    [default_interface] runtimeclass LinkPreviewPaneContent : IPaneContent
     {
         LinkPreviewPaneContent();
 
@@ -22,7 +19,7 @@ namespace TerminalApp
         // pane is reused rather than replaced.
         void ShowLink(String text, String integrationHint, String resolvedFilePath);
 
-        // The "Pane only" switch. True means the page should stop the terminals
+        // The pane follows the pointer. True means the page should stop the terminals
         // showing hover cards at all while this pane is open.
         Boolean HideTooltips { get; };
         event Windows.Foundation.TypedEventHandler<Object, Object> HideTooltipsChanged;

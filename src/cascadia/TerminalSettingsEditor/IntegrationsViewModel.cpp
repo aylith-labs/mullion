@@ -88,6 +88,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
+        if (const auto rows = entry.Rows(); rows && rows.Size() > 0)
+        {
+            return;
+        }
 
         map.Remove(id);
         // Same inheritable-setting trap as _ensureEntry: the map has to be the
@@ -438,6 +442,23 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return label.empty() ? _Tab.Key() : label;
     }
 
+    hstring IntegrationTabViewModel::Description() const
+    {
+        if (_Tab.Kind() == Model::IntegrationTabKind::List)
+        {
+            return RS_(L"Integrations_TabComments");
+        }
+        if (_IntegrationId == L"github")
+        {
+            return RS_(L"Integrations_TabGitHubText");
+        }
+        if (_IntegrationId == L"jira")
+        {
+            return RS_(L"Integrations_TabJiraText");
+        }
+        return {};
+    }
+
     // Same shape as IntegrationDisplayFieldViewModel::Visible, against the
     // "tabs" list instead of the "fields" one.
     bool IntegrationTabViewModel::Visible() const
@@ -661,6 +682,12 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     {
         const auto icon = _Manifest.Icon();
         return icon.empty() ? hstring{ DefaultIntegrationGlyph } : icon;
+    }
+
+    bool IntegrationViewModel::HasLinkCard() const
+    {
+        const auto kinds = _Manifest.LinkKinds();
+        return HasFields() || _Tabs.Size() > 0 || (kinds && kinds.Size() > 0);
     }
 
     hstring IntegrationViewModel::Trait() const

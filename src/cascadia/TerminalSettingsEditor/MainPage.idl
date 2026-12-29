@@ -43,6 +43,7 @@ namespace Microsoft.Terminal.Settings.Editor
         NewTabMenu_Folder,
         Extensions_Extension,
         LinkTooltip_Rule,
+        LinkTooltip_FileCards,
         Integrations_Integration
     };
 
@@ -79,6 +80,11 @@ namespace Microsoft.Terminal.Settings.Editor
         // than taking a page and an item. Pass -1 to land on the rules list, which
         // is also what happens when the rule can no longer be found.
         void NavigateToLinkTooltipRule(Int32 ruleIndex, String ruleName);
+
+        // Opens the page a link card links to: "links" (Link Tooltip), "fileCards"
+        // (the fields of file cards) or an integration's id. Anything else lands on
+        // Link Tooltip.
+        void NavigateToLinkCardSettings(String page);
 
         // Opens the Documentation page on one topic. The three "Learn more" links in
         // this editor -- on Shortcuts, Extensions and the Dropdown Menu -- use it, and

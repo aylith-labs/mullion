@@ -68,6 +68,13 @@
                                       Style="{StaticResource ToggleSwitchInExpanderStyle}" />
                     </local:SettingsCard>
 
+                    <local:SettingsCard x:Name="KeepUnsentText"
+                                        x:Uid="Globals_KeepUnsentText"
+                                        IsEnabled="{x:Bind ViewModel.RestoreEnabled, Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.KeepUnsentText, Mode=TwoWay}"
+                                      Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    </local:SettingsCard>
+
                     <local:SettingsCard x:Name="ResumeMultiplexers"
                                         x:Uid="Globals_ResumeMultiplexers"
                                         IsEnabled="{x:Bind ViewModel.RestoreEnabled, Mode=OneWay}">
@@ -99,6 +106,50 @@
                                   Style="{StaticResource ComboBoxSettingStyle}" />
                     </local:SettingsCard>
                 </local:SettingsExpander.Items>
+            </local:SettingsExpander>
+
+            <!--  Not a setting. It's here because this is where people look for what comes back.  -->
+            <local:SettingsExpander x:Name="KeptPrograms"
+                                    x:Uid="SessionRestore_KeptPrograms"
+                                    IsForkFeature="True">
+                <TextBlock VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="{x:Bind ViewModel.KeptProgramsSummary, Mode=OneWay}" />
+                <local:SettingsExpander.ItemsHeader>
+                    <ItemsControl IsTabStop="False"
+                                  ItemsSource="{x:Bind ViewModel.KeptPrograms}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:KeptProgram">
+                                <Grid Padding="58,8,44,8"
+                                      ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center"
+                                               Text="{x:Bind Title}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{x:Bind Title}" />
+                                    <TextBlock Grid.Column="1"
+                                               Margin="8,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Text="{x:Bind Detail}" />
+                                    <Button x:Uid="SessionRestore_KeptProgramOpen"
+                                            Grid.Column="2"
+                                            Click="KeptProgram_Open"
+                                            Tag="{x:Bind}" />
+                                    <Button x:Uid="SessionRestore_KeptProgramEnd"
+                                            Grid.Column="3"
+                                            Click="KeptProgram_End"
+                                            Tag="{x:Bind}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </local:SettingsExpander.ItemsHeader>
             </local:SettingsExpander>
 
             <!--

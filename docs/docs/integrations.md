@@ -43,14 +43,16 @@ saved.
 Until every required setting and credential is filled in, the integration shows **Not
 configured** and is never contacted at all.
 
-**Show in tooltip** — a checkbox per field, choosing which ones appear on the card and in
-what order. Leave them all clear to use the integration's own defaults. When an integration
+**Fields under the title** — rows of fields under the title of a card, such as priority and type.
+Each kind of link has its own rows, and **Edit fields** in a card's **⋯** menu opens the same editor.
+
+**Fields in Details** — a checkbox per field, choosing which ones the card's Details tab lists.
+What you leave alone keeps the integration's own default. When an integration
 groups its fields ("Details", "Development"), each group gets a tri-state header checkbox
 that selects or clears the whole group at once.
 
-**Show as tabs** — longer content the integration can fetch, shown behind a small tab strip
-rather than among the fields: a description, a list of comments. With no tab enabled the
-card shows no tab strip.
+**Tabs** — longer content the integration can fetch, shown behind a small tab strip
+rather than among the fields: a description, a list of comments. Each has a switch.
 
 **Detect in output** — patterns this integration can recognise in plain terminal output,
 each with an **Add as rule** button. Pressing it creates a matching rule on the
@@ -62,18 +64,20 @@ the opt-in step that makes a bare `ACME-8209` in your build log hoverable.
 ## What a card can do
 
 Beyond showing fields, an integration can declare **actions** — something the card does to
-the thing behind the link. Jira's status transitions are the worked example: pick one,
-press Apply, and the badge on the card changes.
+the thing behind the link. Jira's status transitions are the worked example: press the
+status on the card, choose another one, and the badge changes. **Undo** puts it back, when the
+workflow allows it.
 
-Any preview can also be sent to a pane instead of a hover card, with **Show in pane**, which
-is the better surface for a long description or a comment thread.
+Any card can also go into a pane, with **Show in pane**: the same card, with room for a long
+description or a comment thread. [The preview pane](link-tooltips.md#the-preview-pane) says how
+it follows the pointer and keeps a link.
 
-An integration whose service has a page of its own for the thing can offer it with a
-**Show *name* page** button, for example **Show Stith page**. In the card, pressing it grows
-the card and shows that page inside it, with all of its tabs and sections; the card stays
-open while you read, and **Esc**, a click on the terminal, or **Hide Stith page** puts it
-away. In the pane, the same button replaces the summary with the page and fills the pane;
-while it is on, every link you show there opens straight onto its page. Links that lead off
+An integration whose service has a page of its own for the thing can offer it on a **Page**
+tab, as Stith does. In the full card, pressing it grows the card and shows that page inside
+it, with all of its tabs and sections; the card stays open while you read, and **Esc**, a
+click on the terminal, or another tab of the card puts it away. In the pane, the page takes
+the place of the text, and every link you show there opens straight onto its page until you
+choose another tab. Links that lead off
 the page open in your browser. It needs the WebView2 runtime, which Windows 11 already
 includes.
 

@@ -27,6 +27,7 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, TrimBlockSelection);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, TrimPaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, SnapToGridOnResize);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ShowResizeOverlay);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, FocusFollowMouse);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(UInt32, PaneResizeStep);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Int32, KeySequenceTimeout);
@@ -60,5 +61,9 @@ namespace Microsoft.Terminal.Settings.Editor
 
         Boolean ConfirmOnCloseThresholdEnabled { get; };
         void ConfirmOnCloseChanged(IInspectable sender, Windows.UI.Xaml.Controls.SelectionChangedEventArgs args);
+
+        Boolean EnableTabDragDrop;
+        Boolean CanEnableTabDragDrop { get; };
+        String TabDragDropDescription { get; };
     }
 }

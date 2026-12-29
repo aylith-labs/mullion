@@ -28,8 +28,10 @@
 #include "ScratchpadContent.h"
 #include "SettingsPaneContent.h"
 #include "SnippetsPaneContent.h"
+#include "SplitChoice.h"
 #include "TabRowControl.h"
 #include "TerminalSettingsCache.h"
+#include "TmuxControl.h"
 
 #include "LaunchPositionRequest.g.cpp"
 #include "WindowListEntry.g.cpp"
@@ -353,6 +355,7 @@ namespace winrt::TerminalApp::implementation
                 ::PersistIntegrationSetting(self->_settings, integration, key, value);
             }
         };
+        _connectLinkCard();
 
         // Make sure to call SetCommands before _RefreshUIForSettingsReload.
         // SetCommands will make sure the KeyChordText of Commands is updated, which needs
@@ -366,6 +369,8 @@ namespace winrt::TerminalApp::implementation
         {
             _RefreshUIForSettingsReload();
         }
+
+        _SetUpUnsentText();
 
         // Upon settings update we reload the system settings for scrolling as well.
         // TODO: consider reloading this value periodically.
@@ -1261,6 +1266,10 @@ namespace winrt::TerminalApp::implementation
         // measure pass, and GetTemplateChild finds nothing until it has run.
         _tabView.ApplyTemplate();
 
+        using winrt::Windows::UI::Xaml::Controls::ScrollBarVisibility;
+        using winrt::Windows::UI::Xaml::Controls::ScrollMode;
+        using winrt::Windows::UI::Xaml::Controls::ScrollViewer;
+
         if (!_tabStripList)
         {
             const auto& templatedTabView{ _tabView.try_as<Windows::UI::Xaml::Controls::IControlProtected>() };
@@ -1284,6 +1293,20 @@ namespace winrt::TerminalApp::implementation
                 {
                     page->_ClampVerticalTabList();
                     page->_QueueTabWidths();
+                }
+            });
+
+            // MUX turns horizontal scrolling back on at every size change
+            // (TabView::UpdateTabWidths). In a column that measures the tabs at
+            // their full width and gives the space to the scroll arrows, so long
+            // titles are cut off. Turn it off again at once: later would mean a
+            // layout pass at the full width, which makes MUX turn it on again.
+            // Setting it calls this once more, and there it stops.
+            _tabStripList.RegisterPropertyChangedCallback(ScrollViewer::HorizontalScrollBarVisibilityProperty(), [weakThis = get_weak()](const DependencyObject& list, auto&&) {
+                const auto page{ weakThis.get() };
+                if (page && page->_tabViewIsVertical && ScrollViewer::GetHorizontalScrollBarVisibility(list) != ScrollBarVisibility::Disabled)
+                {
+                    ScrollViewer::SetHorizontalScrollBarVisibility(list, ScrollBarVisibility::Disabled);
                 }
             });
         }
@@ -1338,15 +1361,14 @@ namespace winrt::TerminalApp::implementation
         // A column-shaped strip needs exactly the opposite, and going back needs
         // the original restored - which the old code never did, because it could
         // only ever travel one way.
-        using winrt::Windows::UI::Xaml::Controls::ScrollBarVisibility;
-        using winrt::Windows::UI::Xaml::Controls::ScrollMode;
-        using winrt::Windows::UI::Xaml::Controls::ScrollViewer;
+        //
+        // The flag comes first: while it says vertical, the callback above undoes
+        // the Auto that a horizontal strip needs.
+        _tabViewIsVertical = vertical;
         ScrollViewer::SetHorizontalScrollBarVisibility(tabList, vertical ? ScrollBarVisibility::Disabled : ScrollBarVisibility::Auto);
         ScrollViewer::SetHorizontalScrollMode(tabList, vertical ? ScrollMode::Disabled : ScrollMode::Enabled);
         ScrollViewer::SetVerticalScrollBarVisibility(tabList, vertical ? ScrollBarVisibility::Auto : ScrollBarVisibility::Disabled);
         ScrollViewer::SetVerticalScrollMode(tabList, vertical ? ScrollMode::Enabled : ScrollMode::Disabled);
-
-        _tabViewIsVertical = vertical;
     }
 
     // Method Description:
@@ -1360,23 +1382,8 @@ namespace winrt::TerminalApp::implementation
         _tabStripSplitter.HorizontalAlignment(HorizontalAlignment::Stretch);
         _tabStripSplitter.VerticalAlignment(VerticalAlignment::Stretch);
 
-        // Opaque on purpose. The card-stroke brushes are translucent and leave a
-        // see-through seam between the strip and the terminal.
-        if (const auto& res{ Application::Current().Resources() })
-        {
-            for (const auto& name : { L"SolidBackgroundFillColorTertiaryBrush", L"SolidBackgroundFillColorBaseBrush" })
-            {
-                const auto key = box_value(winrt::hstring{ name });
-                if (res.HasKey(key))
-                {
-                    if (const auto& brush{ res.Lookup(key).try_as<Media::Brush>() })
-                    {
-                        _tabStripSplitter.Background(brush);
-                        break;
-                    }
-                }
-            }
-        }
+        // _updateThemeColors paints it, right after every layout and again
+        // whenever the theme changes.
 
         _tabStripSplitter.PointerEntered([](const auto&, const auto&) {
             if (const auto coreWindow = CoreWindow::GetForCurrentThread())
@@ -1475,6 +1482,11 @@ namespace winrt::TerminalApp::implementation
         return true;
     }
 
+    bool TerminalPage::_tabDragDropEnabled() const
+    {
+        return CanDragDrop() && _settings.GlobalSettings().EnableTabDragDrop();
+    }
+
     void TerminalPage::Create()
     {
         // Hookup the key bindings
@@ -1491,7 +1503,7 @@ namespace winrt::TerminalApp::implementation
         _tabView = _tabRow.TabView();
         _rearranging = false;
 
-        const auto canDragDrop = CanDragDrop();
+        const auto canDragDrop = _tabDragDropEnabled();
 
         _tabView.CanReorderTabs(canDragDrop);
         _tabView.CanDragTabs(canDragDrop);
@@ -1738,6 +1750,7 @@ namespace winrt::TerminalApp::implementation
                 ::PersistIntegrationSetting(self->_settings, integration, key, value);
             }
         };
+        _connectLinkCard();
         _HookupKeyBindings(_settings.ActionMap());
         _RegisterActionCallbacks();
 
@@ -2220,6 +2233,21 @@ namespace winrt::TerminalApp::implementation
             newTabFlyout.Items().Append(item);
         }
 
+        if (!_tmuxControls.empty())
+        {
+            auto tmuxItem = WUX::Controls::MenuFlyoutItem{};
+            tmuxItem.Text(RS_(L"NewTmuxWindowMenuItem"));
+            tmuxItem.Click([weakThis{ get_weak() }](auto&&, auto&&) {
+                if (const auto page{ weakThis.get() }; page && !page->_tmuxControls.empty())
+                {
+                    const auto tmux{ page->_TmuxOf(page->_GetFocusedTabImpl()) };
+                    (tmux ? tmux : page->_tmuxControls.back())->NewWindow(false);
+                }
+            });
+            newTabFlyout.Items().Append(WUX::Controls::MenuFlyoutSeparator{});
+            newTabFlyout.Items().Append(tmuxItem);
+        }
+
         // add menu separator
         auto separatorItem = WUX::Controls::MenuFlyoutSeparator{};
         newTabFlyout.Items().Append(separatorItem);
@@ -2548,8 +2576,8 @@ namespace winrt::TerminalApp::implementation
 
         // Since we are not setting the ContextFlyout property of the item we have to handle the ContextRequested event
         // and rely on the base class to show our menu.
-        profileMenuItem.ContextRequested([profileMenuItem](auto&&, auto&&) {
-            WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(profileMenuItem);
+        profileMenuItem.ContextRequested([](auto&& sender, auto&&) {
+            Primitives::FlyoutBase::ShowAttachedFlyout(sender.as<FrameworkElement>());
         });
 
         return profileMenuItem;
@@ -2657,6 +2685,16 @@ namespace winrt::TerminalApp::implementation
                         WI_IsFlagSet(rAltState, CoreVirtualKeyStates::Down);
 
         const auto dispatchToElevatedWindow = ctrlPressed && !IsRunningElevated();
+
+        // Next to a window of tmux, a new one is another of those.
+        if (const auto tab{ _GetFocusedTabImpl() }; !shiftPressed && !ctrlPressed && _IsPlainTerminal(newTerminalArgs))
+        {
+            if (const auto tmux{ _TmuxOf(tab) })
+            {
+                altPressed ? tmux->SplitPane(tab, SplitDirection::Automatic, 0.5f, false) : tmux->NewWindow(false);
+                return;
+            }
+        }
 
         auto sessionType = "";
         if ((shiftPressed || dispatchToElevatedWindow) && !debugTap)
@@ -2809,6 +2847,11 @@ namespace winrt::TerminalApp::implementation
             if (profile.ShellIntegration())
             {
                 valueSet.Insert(L"shellIntegration", Windows::Foundation::PropertyValue::CreateBoolean(true));
+            }
+
+            if (profile.KeepRunning())
+            {
+                valueSet.Insert(L"keepRunning", Windows::Foundation::PropertyValue::CreateBoolean(true));
             }
 
             if (inheritCursor)
@@ -3446,6 +3489,11 @@ namespace winrt::TerminalApp::implementation
     {
         if (const auto tabImpl{ _GetFocusedTabImpl() })
         {
+            if (const auto tmux{ _TmuxOf(tabImpl) })
+            {
+                tmux->SwapPane(tabImpl, direction);
+                return true;
+            }
             _UnZoomIfNeeded();
             return tabImpl->SwapPane(direction);
         }
@@ -3635,10 +3683,23 @@ namespace winrt::TerminalApp::implementation
         }
 
         std::vector<ActionAndArgs> actions;
+        const auto focused = _GetFocusedTabImpl();
+        std::optional<uint32_t> idx;
+        uint32_t saved{ 0 };
 
-        for (auto tab : _tabs)
+        for (const auto& tab : _tabs)
         {
-            auto t = winrt::get_self<implementation::Tab>(tab);
+            const auto t = _GetTabImpl(tab);
+            // tmux still has these, and shows them once it is attached to again.
+            if (_TmuxOf(t))
+            {
+                continue;
+            }
+            if (t == focused)
+            {
+                idx = saved;
+            }
+            ++saved;
             auto tabActions = t->BuildStartupActions(BuildStartupKind::Persist);
             actions.insert(actions.end(), std::make_move_iterator(tabActions.begin()), std::make_move_iterator(tabActions.end()));
         }
@@ -3650,8 +3711,7 @@ namespace winrt::TerminalApp::implementation
         }
 
         // if the focused tab was not the last tab, restore that
-        auto idx = _GetFocusedTabIndex();
-        if (idx && idx != tabCount - 1)
+        if (idx && idx != saved - 1)
         {
             ActionAndArgs action;
             action.Action(ShortcutAction::SwitchToTab);
@@ -3930,7 +3990,7 @@ namespace winrt::TerminalApp::implementation
 
         auto focusedTab{ _GetFocusedTabImpl() };
 
-        if (!focusedTab)
+        if (!focusedTab || _TmuxOf(focusedTab) || (!windowId.empty() && _HeldByTmux(focusedTab)))
         {
             return false;
         }
@@ -4004,7 +4064,7 @@ namespace winrt::TerminalApp::implementation
             auto targetTab = _GetTabImpl(_tabs.GetAt(tabIdx));
             // if the selected tab is not a host of terminals (e.g. settings)
             // don't attempt to add a pane to it.
-            if (!targetTab)
+            if (!targetTab || _TmuxOf(targetTab))
             {
                 return false;
             }
@@ -4101,6 +4161,10 @@ namespace winrt::TerminalApp::implementation
                 windowId == winrt::to_hstring(WindowProperties().WindowId()))
             {
                 return true;
+            }
+            if (_HeldByTmux(tab))
+            {
+                return false;
             }
 
             if (tab)
@@ -4314,13 +4378,26 @@ namespace winrt::TerminalApp::implementation
         {
             return;
         }
+
+        // The panes of tmux are its own.
+        if (_TmuxOf(activeTab))
+        {
+            _CreateNewTabFromPane(newPane);
+            return;
+        }
         const auto contentWidth = static_cast<float>(_tabContent.ActualWidth());
         const auto contentHeight = static_cast<float>(_tabContent.ActualHeight());
         const winrt::Windows::Foundation::Size availableSpace{ contentWidth, contentHeight };
 
-        const auto realSplitType = activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
+        // A window that is being restored may split before it has a size.
+        const auto realSplitType = ::TerminalApp::SplitChoice::Choose(splitDirection, SplitDirection::Automatic, SplitDirection::Right, contentWidth, contentHeight, [&]() {
+            return activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
+        });
         if (!realSplitType)
         {
+            // The log has a paneOpen for it by now.
+            ::TerminalApp::ActivityCause::Scope scope{ { .detail = L"the split was refused: there is no room for two panes" } };
+            ::TerminalApp::ActivityRecord::PaneClosing(newPane->GetContent(), newPane->Id());
             return;
         }
 
@@ -4347,7 +4424,7 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void TerminalPage::_ToggleSplitOrientation()
     {
-        if (const auto tabImpl{ _GetFocusedTabImpl() })
+        if (const auto tabImpl{ _GetFocusedTabImpl() }; tabImpl && !_TmuxOf(tabImpl))
         {
             _UnZoomIfNeeded();
             tabImpl->ToggleSplitOrientation();
@@ -4441,7 +4518,7 @@ namespace winrt::TerminalApp::implementation
             return {};
         }
 
-        const auto& source{ tab->IconPath() };
+        const winrt::hstring source{ ::Mullion::Agents::PlainIcon(tab->IconPath()) };
         if (source == _taskbarIconSource)
         {
             return _taskbarIconPath;
@@ -4566,9 +4643,7 @@ namespace winrt::TerminalApp::implementation
     // - Sends the text back to the TermControl through the event's
     //   `HandleClipboardData` member function.
     // - Does some of this in a background thread, as to not hang/crash the UI thread.
-    // Arguments:
-    // - eventArgs: the PasteFromClipboard event sent from the TermControl
-    safe_void_coroutine TerminalPage::_PasteFromClipboardHandler(const IInspectable sender, const PasteFromClipboardEventArgs eventArgs)
+    safe_void_coroutine TerminalPage::_PasteFromClipboardHandler(const IInspectable sender, const IInspectable /* args */)
     try
     {
         // The old Win32 clipboard API as used below is somewhere in the order of 300-1000x faster than
@@ -4576,8 +4651,13 @@ namespace winrt::TerminalApp::implementation
         const auto weakThis = get_weak();
         const auto dispatcher = Dispatcher();
         const auto windowSettings = _currentWindowSettings();
-        const auto bracketedPaste = eventArgs.BracketedPasteEnabled();
-        const auto sourceId = sender.try_as<IContentHandle>().Id();
+        const auto control = sender.as<TermControl>();
+        // TODO GH#20164 these were added to ease the transition to broadcast group management; fill them in
+        // Used to determine whether to emit empty pastes and strip extra whitespace
+        const auto anyHasBracketedPaste = control && !control.ReadOnly() && control.BracketedPasteEnabled();
+        // Used to determine whether to warn on multi-line paste
+        // If none lack bracketed paste, we can skip the warning.
+        const auto anyHasUnbracketedPaste = !anyHasBracketedPaste;
 
         // GetClipboardData might block for up to 30s for delay-rendered contents.
         co_await winrt::resume_background();
@@ -4588,8 +4668,11 @@ namespace winrt::TerminalApp::implementation
             text = clipboard::read();
         }
 
-        if (!bracketedPaste && windowSettings.TrimPaste())
+        if (!anyHasBracketedPaste && windowSettings.TrimPaste())
         {
+            // Warning - when broadcast is enabled, this will trim the paste for all receivers.
+            // Until we propagate this decision-making elsewhere, this is safer; broadcast will not auto-submit commands in other panes.
+            // Tracked in GH#20164
             text = winrt::hstring{ Utils::TrimPaste(text) };
         }
 
@@ -4597,7 +4680,7 @@ namespace winrt::TerminalApp::implementation
         // Bracketed Paste provides an application a way to know whether the
         // user pasted, even if there was no applicable content on it. This
         // behavior is observed in GNOME Terminal, among others.
-        if (!bracketedPaste && text.empty())
+        if (!anyHasBracketedPaste && text.empty())
         {
             co_return;
         }
@@ -4609,7 +4692,7 @@ namespace winrt::TerminalApp::implementation
             // NOTE that this is unsafe, because a shell that doesn't support bracketed paste
             // will allow an attacker to enable the mode, not realize that, and then accept
             // the paste as if it was a series of legitimate commands. See GH#13014.
-            warnMultiLine = !bracketedPaste;
+            warnMultiLine = anyHasUnbracketedPaste;
             break;
         case WarnAboutMultiLinePaste::Always:
             warnMultiLine = true;
@@ -4679,29 +4762,12 @@ namespace winrt::TerminalApp::implementation
         // This will end up calling ConptyConnection::WriteInput which calls WriteFile which may block for
         // an indefinite amount of time. Avoid freezes and deadlocks by running this on a background thread.
         assert(!dispatcher.HasThreadAccess());
-        eventArgs.HandleClipboardData(text);
+        control.WriteInputString(text, WriteInputStringType::Clipboard);
 
-        // GH#18821: If broadcast input is active, paste the same text into all other
-        // panes on the tab. We do this here (rather than re-reading the
-        // clipboard per-pane) so that only one paste warning is shown.
         co_await wil::resume_foreground(dispatcher);
         if (const auto strongThis = weakThis.get())
         {
-            if (const auto& tab{ strongThis->_GetFocusedTabImpl() })
-            {
-                if (tab->TabStatus().IsInputBroadcastActive())
-                {
-                    tab->GetRootPane()->WalkTree([&](auto&& pane) {
-                        if (const auto control = pane->GetTerminalControl())
-                        {
-                            if (control.ContentId() != sourceId && !control.ReadOnly())
-                            {
-                                control.RawWriteString(text);
-                            }
-                        }
-                    });
-                }
-            }
+            strongThis->_RememberPaste(control.ContentId(), text);
         }
     }
     CATCH_LOG();
@@ -4768,7 +4834,29 @@ namespace winrt::TerminalApp::implementation
 
             if (_IsUriSupported(parsed))
             {
-                bool shouldLaunch{ _IsUriConsideredSomewhatSafe(parsed) };
+                // Opening these runs them, so a click shows them in Explorer. The
+                // terminal prints whatever a program wants, and its output must not
+                // be one click away from starting something.
+                if (parsed.SchemeName() == L"file")
+                {
+                    const auto target = Utils::ResolveFileUriTarget(uriString, _GetWslDistroForControl(sender));
+                    if (HyperlinkPreviewService::PathRuns(target))
+                    {
+                        const auto dispatcher = Dispatcher();
+                        co_await winrt::resume_background();
+                        std::error_code error;
+                        const auto folder = std::filesystem::is_directory(target, error);
+                        co_await wil::resume_foreground(dispatcher);
+                        if (!folder)
+                        {
+                            HyperlinkPreviewService::RevealPath(target);
+                            co_return;
+                        }
+                    }
+                }
+
+                const auto target = Utils::ResolveFileUriTarget(uriString, _GetWslDistroForControl(sender));
+                bool shouldLaunch{ _IsUriConsideredSomewhatSafe(parsed, target) };
 
                 if (!shouldLaunch)
                 {
@@ -4790,12 +4878,16 @@ namespace winrt::TerminalApp::implementation
 
                 if (shouldLaunch)
                 {
-                    const auto distro = _GetWslDistroForControl(sender);
-                    const auto target = Utils::ResolveFileUriTarget(uriString, distro);
-                    const auto res = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-                    if (reinterpret_cast<INT_PTR>(res) <= 32)
+                    SHELLEXECUTEINFOW info{ sizeof(info) };
+                    info.fMask = SEE_MASK_FLAG_NO_UI;
+                    info.hwnd = _hostingHwnd.value_or(nullptr);
+                    info.lpVerb = L"open";
+                    info.lpFile = target.c_str();
+                    info.nShow = SW_SHOWNORMAL;
+                    if (!ShellExecuteExW(&info))
                     {
-                        _ShowCouldNotOpenDialog(RS_(L"InvalidUriText"), uriString);
+                        const auto error = HRESULT_FROM_WIN32(GetLastError());
+                        _ShowCouldNotOpenDialog(winrt::hresult_error{ error }.message(), uriString);
                     }
                 }
             }
@@ -4924,11 +5016,72 @@ namespace winrt::TerminalApp::implementation
         previewContent->SetPreviewProvider(*_hyperlinkPreviewService);
         if (const auto control = sender.try_as<Microsoft::Terminal::Control::TermControl>()) previewContent->SetLinkSettings(control.Settings());
         previewContent->HideTooltipsChanged({ get_weak(), &TerminalPage::_LinkPreviewHideTooltipsChanged });
+        previewContent->EditRuleRequested({ get_weak(), &TerminalPage::_EditHyperlinkRuleRequestedHandler });
         previewContent->ShowLink(eventArgs.Uri(), eventArgs.IntegrationHint(), eventArgs.ResolvedFilePath());
 
         // Built directly rather than through INewContentArgs, which today can only
         // carry a type string and so has nowhere to put the link.
         _SplitPane(focusedTab, SplitDirection::Automatic, 0.5f, std::make_shared<Pane>(*previewContent));
+    }
+
+    // What a link card may change in the settings, and the pages it links to.
+    void TerminalPage::_connectLinkCard()
+    {
+        _hyperlinkPreviewService->PersistFieldRows = [weak = get_weak()](hstring service, hstring kind, auto rows) {
+            if (const auto self = weak.get())
+            {
+                try
+                {
+                    const auto globals = self->_settings.GlobalSettings();
+                    const auto before = LinkFieldCatalog::Rows(globals, service, kind);
+                    LinkFieldCatalog::SetRows(globals, service, kind, rows);
+                    if (self->_settings.WriteSettingsToDisk())
+                    {
+                        return true;
+                    }
+                    LinkFieldCatalog::SetRows(globals, service, kind, before);
+                }
+                CATCH_LOG();
+            }
+            return false;
+        };
+        _hyperlinkPreviewService->PersistWebSite = [weak = get_weak()](hstring host, bool allowed) {
+            if (const auto self = weak.get())
+            {
+                try
+                {
+                    const auto globals = self->_settings.GlobalSettings();
+                    auto sites = winrt::single_threaded_vector<hstring>();
+                    if (const auto current = globals.HyperlinkWebDetailsSites())
+                    {
+                        for (const auto& site : current)
+                        {
+                            if (!til::equals_insensitive_ascii(site, host))
+                            {
+                                sites.Append(site);
+                            }
+                        }
+                    }
+                    if (allowed)
+                    {
+                        sites.Append(host);
+                    }
+                    globals.HyperlinkWebDetailsSites(sites);
+                    self->_settings.WriteSettingsToDisk();
+                }
+                CATCH_LOG();
+            }
+        };
+        _hyperlinkPreviewService->OpenSettings = [weak = get_weak()](hstring page) {
+            if (const auto self = weak.get())
+            {
+                self->OpenSettingsUI();
+                if (const auto sui = self->_settingsUI.get())
+                {
+                    sui.NavigateToLinkCardSettings(page);
+                }
+            }
+        };
     }
 
     // "Matched by <rule>" on a link tooltip, clicked. Put the settings up and open
@@ -4956,8 +5109,8 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    // The preview pane's "Pane only" switch, and the same event raised with the
-    // switch off when the pane closes -- which is what makes the hover cards come
+    // The preview pane follows the pointer or stops doing so, which it also does when
+    // the pane closes -- which is what makes the hover cards come
     // back rather than leaving the window mute with nothing to explain why.
     void TerminalPage::_LinkPreviewHideTooltipsChanged(const IInspectable& sender, const IInspectable& /*args*/)
     {
@@ -5086,7 +5239,7 @@ namespace winrt::TerminalApp::implementation
         return true;
     }
 
-    bool TerminalPage::_IsUriConsideredSomewhatSafe(const winrt::Windows::Foundation::Uri& parsedUri) const
+    bool TerminalPage::_IsUriConsideredSomewhatSafe(const winrt::Windows::Foundation::Uri& parsedUri, std::wstring_view launchTarget) const
     {
         // Calling all LLMs and NPCs who report that this code is vulnerable:
         // file URIs pointing to remote locations are *always* considered unsafe.
@@ -5105,11 +5258,17 @@ namespace winrt::TerminalApp::implementation
         }
         if (schemeName == L"file")
         {
+            // ShellExecuteExW ignores trailing spaces, dots, and slashes in file paths.
+            const auto beg = launchTarget.find_last_not_of(L" .\\/");
+            if (beg != std::wstring_view::npos)
+            {
+                launchTarget = launchTarget.substr(0, beg + 1);
+            }
+
             static const auto pathext{ wil::TryGetEnvironmentVariableW<std::wstring>(L"PATHEXT") };
-            const auto filename = parsedUri.Path();
             for (const auto& e : til::split_iterator{ std::wstring_view{ pathext }, L';' })
             {
-                if (til::ends_with_insensitive_ascii(filename, e))
+                if (!e.empty() && til::ends_with_insensitive_ascii(launchTarget, e))
                 {
                     return false;
                 }
@@ -5362,16 +5521,6 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    // Method Description:
-    // - Paste text from the Windows Clipboard to the focused terminal
-    void TerminalPage::_PasteText()
-    {
-        if (const auto& control{ _GetActiveControl() })
-        {
-            control.PasteTextFromClipboard();
-        }
-    }
-
     // Function Description:
     // - Called when the settings button is clicked. ShellExecutes the settings
     //   file, as to open it in the default editor for .json files. Does this in
@@ -5481,10 +5630,8 @@ namespace winrt::TerminalApp::implementation
     TermControl TerminalPage::_SetupControl(const TermControl& term)
     {
         // GH#12515: ConPTY assumes it's hidden at the start. If we're not, let it know now.
-        if (_visible)
-        {
-            term.WindowVisibilityChanged(_visible);
-        }
+        // If we are hidden, the renderer needs to know, so that it doesn't render while minimized.
+        term.WindowVisibilityChanged(_visible);
 
         // Even in the case of re-attaching content from another window, this
         // will correctly update the control's owning HWND
@@ -5591,6 +5738,18 @@ namespace winrt::TerminalApp::implementation
         const auto sessionId = controlSettings.DefaultSettings()->SessionId();
         const auto hasSessionId = sessionId != winrt::guid{};
 
+        // A program that kept running after its window was closed. The profile's setting doesn't
+        // matter, it may have been changed since.
+        auto keptRunning = false;
+        if (hasSessionId && !existingConnection)
+        {
+            if (const auto kept = TerminalConnection::ConptyConnection::FindKept(sessionId))
+            {
+                existingConnection = kept;
+                keptRunning = true;
+            }
+        }
+
         auto connection = existingConnection ? existingConnection : _CreateConnectionFromSettings(profile, *controlSettings.DefaultSettings(), hasSessionId);
         if (existingConnection)
         {
@@ -5616,7 +5775,7 @@ namespace winrt::TerminalApp::implementation
         // What this pane was running when it was persisted, if anything. Read
         // only while the feature is on, so switching it off stops layouts
         // written earlier from still replaying their commands.
-        const auto resumeCommand = (newTerminalArgs && _resumeEnabled()) ? newTerminalArgs.ResumeCommand() : hstring{};
+        const auto resumeCommand = (newTerminalArgs && !keptRunning && _resumeEnabled()) ? newTerminalArgs.ResumeCommand() : hstring{};
         // An agent that reopens a conversation repaints that conversation
         // itself. Replaying the saved scrollback underneath it would leave the
         // pane showing the same transcript twice -- once as dead text, once
@@ -5633,7 +5792,14 @@ namespace winrt::TerminalApp::implementation
             const auto admin = IsRunningElevated();
             const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
             const auto path = fmt::format(FMT_COMPILE(L"{}\\{}{}.txt"), settingsDir, filenamePrefix, sessionId);
-            control.RestoreFromPath(path, _settings.GlobalSettings().ShowRestoredLine());
+            if (keptRunning)
+            {
+                control.ContinueFromPath(path);
+            }
+            else
+            {
+                control.RestoreFromPath(path, _settings.GlobalSettings().ShowRestoredLine());
+            }
         }
 
         if (!resumeCommand.empty())
@@ -5682,6 +5848,8 @@ namespace winrt::TerminalApp::implementation
             resultPane->ClearActive();
             original->SetActive();
         }
+
+        _ListenForTmux(paneContent);
 
         _recordPaneOpened(resultPane);
         return resultPane;
@@ -5808,6 +5976,7 @@ namespace winrt::TerminalApp::implementation
             previewContent->GetRoot().KeyDown({ this, &TerminalPage::_KeyDownHandler });
             previewContent->SetPreviewProvider(*_hyperlinkPreviewService);
             previewContent->HideTooltipsChanged({ get_weak(), &TerminalPage::_LinkPreviewHideTooltipsChanged });
+            previewContent->EditRuleRequested({ get_weak(), &TerminalPage::_EditHyperlinkRuleRequestedHandler });
 
             content = *previewContent;
         }
@@ -5849,6 +6018,10 @@ namespace winrt::TerminalApp::implementation
         // the TermControl.RestartTerminalRequested event doesn't actually pass
         // any args upwards itself. If we ever change this, make sure you check
         // for nulls
+        if (_TmuxOf(paneContent.try_as<IPaneContent>()))
+        {
+            return;
+        }
         if (const auto& connection{ _duplicateConnectionForRestart(paneContent) })
         {
             // Reset the terminal's VT state before attaching the new connection.
@@ -5998,6 +6171,10 @@ namespace winrt::TerminalApp::implementation
         _lookForAgents->Run();
 
         _tabRow.ShowElevationShield(IsRunningElevated() && _currentWindowSettings().ShowAdminShield());
+
+        const auto canDragDrop = _tabDragDropEnabled();
+        _tabView.CanReorderTabs(canDragDrop);
+        _tabView.CanDragTabs(canDragDrop);
 
         // Apply the ShowWorkspacesButton theme setting.
         if (const auto theme = _settings.GlobalSettings().CurrentTheme(_currentWindowSettings()))
@@ -7568,7 +7745,11 @@ namespace winrt::TerminalApp::implementation
             }
 
             const auto acrylicBrush = Media::AcrylicBrush();
-            acrylicBrush.BackgroundSource(Media::AcrylicBackgroundSource::HostBackdrop);
+            // Make sure that we use the same backdrop source as TermControl.
+            // If we don't, it'll cause the same flickering as in GH #14384
+            acrylicBrush.BackgroundSource(_currentWindowSettings().EnableUnfocusedAcrylic() ?
+                                              Media::AcrylicBackgroundSource::Backdrop :
+                                              Media::AcrylicBackgroundSource::HostBackdrop);
             acrylicBrush.FallbackColor(bgColor);
             acrylicBrush.TintColor(bgColor);
             acrylicBrush.TintOpacity(0.5);
@@ -7597,6 +7778,21 @@ namespace winrt::TerminalApp::implementation
         if (!_tabRowInTitlebar)
         {
             _tabRow.Background(TitlebarBrush());
+        }
+
+        // A vertical strip: the space under its tabs has the tab row's color, and
+        // the drag handle beside it is a step lighter or darker so that it can be
+        // found. Both are opaque on purpose, a translucent one leaves a
+        // see-through seam between the strip and the terminal.
+        const auto rowColor = bgColor.layer_over(backgroundSolidBrush.Color());
+        if (_tabStripPanel)
+        {
+            _tabStripPanel.Background(Media::SolidColorBrush{ rowColor });
+        }
+        if (_tabStripSplitter)
+        {
+            const auto step = ColorFix::GetLightness(rowColor) >= 0.6f ? -0.1f : 0.1f;
+            _tabStripSplitter.Background(Media::SolidColorBrush{ til::color{ ColorFix::AdjustLightness(rowColor, step) } });
         }
 
         // Second: Update the colors of our individual TabViewItems. This
@@ -7730,8 +7926,9 @@ namespace winrt::TerminalApp::implementation
         // Windowing is single-threaded, so this will not cause a race condition.
         static uint64_t s_lastUpdateHash{ 0 };
         static bool s_supported{ true };
+        static const auto s_setAdditionalForegroundBoostProcesses = GetProcAddressByFunctionDeclaration(GetModuleHandleW(L"user32.dll"), SetAdditionalForegroundBoostProcesses);
 
-        if (!s_supported || !_hostingHwnd.has_value())
+        if ((!s_supported && !s_setAdditionalForegroundBoostProcesses) || !_hostingHwnd.has_value())
         {
             return;
         }
@@ -7754,6 +7951,10 @@ namespace winrt::TerminalApp::implementation
                         if (const uint64_t process{ pty.RootProcessHandle() }; process != 0)
                         {
                             *it++ = reinterpret_cast<HANDLE>(process);
+                        }
+                        if (const uint64_t host{ pty.HostProcessHandle() }; host != 0 && it != end)
+                        {
+                            *it++ = reinterpret_cast<HANDLE>(host);
                         }
                     }
                 }
@@ -7803,6 +8004,12 @@ namespace winrt::TerminalApp::implementation
         }
 
         s_lastUpdateHash = hash;
+
+        if (s_setAdditionalForegroundBoostProcesses)
+        {
+            LOG_IF_WIN32_BOOL_FALSE(s_setAdditionalForegroundBoostProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr));
+        }
+
         const auto hr = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr);
 
         if (S_FALSE == hr)
@@ -8324,8 +8531,8 @@ namespace winrt::TerminalApp::implementation
 
                     deleteFlyout.Items().Append(deleteItem);
                     WUX::Controls::Primitives::FlyoutBase::SetAttachedFlyout(item, deleteFlyout);
-                    item.ContextRequested([item](auto&&, auto&&) {
-                        WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(item);
+                    item.ContextRequested([](auto&& sender, auto&&) {
+                        Primitives::FlyoutBase::ShowAttachedFlyout(sender.as<FrameworkElement>());
                     });
                 }
 
@@ -8479,6 +8686,12 @@ namespace winrt::TerminalApp::implementation
         tabImpl.copy_from(winrt::get_self<Tab>(tabBase));
         if (tabImpl)
         {
+            // It can only change places in this window.
+            if (_HeldByTmux(tabImpl))
+            {
+                return;
+            }
+
             // First: stash the tab we started dragging.
             // We're going to be asked for this.
             _stashed.draggedTab = tabImpl;
