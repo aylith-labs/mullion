@@ -7,6 +7,8 @@
 #include "pch.h"
 #include "TerminalPage.h"
 
+#include "OutsidePanel.h"
+
 using namespace winrt::Microsoft::Terminal::Settings::Model;
 using StreamerMode = winrt::Microsoft::Terminal::Control::StreamerMode;
 
@@ -30,6 +32,10 @@ namespace winrt::TerminalApp::implementation
                 if (const auto page = weakThis.get())
                 {
                     page->_tabRow.ShowStreamerMode(StreamerMode::On());
+                    if (page->_outside)
+                    {
+                        page->_outside->Refresh();
+                    }
                 }
             });
         });
