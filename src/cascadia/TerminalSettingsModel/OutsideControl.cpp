@@ -453,7 +453,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         std::vector<Gate::Service::UsedBefore> used;
         for (const auto& one : before)
         {
-            used.push_back({ one.When, std::wstring{ one.Path }, std::wstring{ one.Caller }, std::wstring{ one.Ancestry }, _kind(one.Kind), std::wstring{ one.Action } });
+            used.push_back({ one.When, std::wstring{ one.Path }, std::wstring{ one.Caller }, std::wstring{ one.Ancestry }, _kind(one.Kind), std::wstring{ one.Action }, std::wstring{ one.ActionName } });
         }
         _service->OfferFirstStart(used);
     }

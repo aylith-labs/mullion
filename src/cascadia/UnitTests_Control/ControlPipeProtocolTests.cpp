@@ -34,6 +34,7 @@ namespace ControlUnitTests
         TEST_METHOD(RequiresReasonAndCaller);
         TEST_METHOD(CarriesAKeyAndNeverRecordsIt);
         TEST_METHOD(ComparesActions);
+        TEST_METHOD(ReadsAnActionBackFromTheLog);
     };
 
     void ControlPipeProtocolTests::PaneAddressRoundTrips()
@@ -505,6 +506,27 @@ namespace ControlUnitTests
 
         VERIFY_ARE_EQUAL(R"({"key":")" + key + R"(","ok":true})", ControlPipe::WithKey(ControlPipe::OkResponse(), key));
         VERIFY_ARE_EQUAL(ControlPipe::OkResponse(), ControlPipe::WithKey(ControlPipe::OkResponse(), {}));
+    }
+
+    void ControlPipeProtocolTests::ReadsAnActionBackFromTheLog()
+    {
+        const auto roundTrip = [](const std::string& action, const std::string& needle) {
+            const auto request = ControlPipe::ParseRequest(R"({"op":"run-action","pane":"1.0.3","reason":"r","caller":"c","requireContains":")" + needle + R"(","action":)" + action + "}");
+            VERIFY_IS_TRUE(request.has_value());
+            return ControlPipe::RecordedAction(ControlPipe::SummarizeCall(ControlPipe::DescribeRequest(*request)));
+        };
+        VERIFY_ARE_EQUAL(std::wstring{ LR"("closePane")" }, *roundTrip(R"({"action":"closePane"})", "$"));
+        // Neither the action nor the text to look for can pass for the seam.
+        const auto tricky = roundTrip(R"({"action":"sendInput","input":"a requireContains \"b\" c"})", R"(x requireContains \"closePane\")");
+        VERIFY_IS_TRUE(tricky.has_value());
+        VERIFY_IS_TRUE(tricky->find(L"a requireContains \\\"b\\\" c") != std::wstring::npos, tricky->c_str());
+        VERIFY_IS_TRUE(ControlPipe::IsSendInput(*tricky));
+        VERIFY_IS_FALSE(ControlPipe::IsSendInput(LR"("closePane")"));
+        VERIFY_IS_FALSE(ControlPipe::IsSendInput(LR"({"action":"multipleActions","actions":[{"action":"sendInput","input":"x"}]})"));
+        // Cut short in the log, so nobody knows what it was.
+        VERIFY_IS_FALSE(roundTrip(R"({"action":"newTab","commandline":")" + std::string(9000, 'x') + R"("})", "$").has_value());
+        VERIFY_IS_FALSE(ControlPipe::RecordedAction(L"send-input 1.0.3 \"x\"").has_value());
+        VERIFY_IS_FALSE(ControlPipe::RecordedAction({}).has_value());
     }
 
     void ControlPipeProtocolTests::ComparesActions()

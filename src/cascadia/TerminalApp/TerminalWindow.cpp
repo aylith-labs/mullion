@@ -1485,6 +1485,17 @@ namespace winrt::TerminalApp::implementation
         return _root->ControlPipeListPanes(std::move(containing));
     }
 
+    winrt::TerminalApp::ControlPipeInspection TerminalWindow::ControlPipeInspect(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, bool writes)
+    {
+        if (!_root)
+        {
+            winrt::TerminalApp::ControlPipeInspection nothing{};
+            nothing.Status = winrt::TerminalApp::ControlPipeStatus::NoSuchPane;
+            return nothing;
+        }
+        return _root->ControlPipeInspect(tabIndex, paneId, std::move(action), std::move(requireContains), writes);
+    }
+
     winrt::TerminalApp::ControlPipeCaptureResult TerminalWindow::ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines)
     {
         if (!_root)

@@ -171,6 +171,7 @@ namespace Microsoft.Terminal.Settings.Model
         String Ancestry;
         OutsideKind Kind;
         String Action;
+        String ActionName;
     };
 
     [default_interface] runtimeclass OutsideReasonBlock

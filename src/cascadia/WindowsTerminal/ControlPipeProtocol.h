@@ -637,6 +637,44 @@ namespace ControlPipe
         return details::Widen(details::Serialize(root["action"])).value_or(action);
     }
 
+    // The action of a run-action, read back from what SummarizeCall wrote in
+    // the activity log. Nothing if it was too long to be kept whole.
+    inline std::optional<std::wstring> RecordedAction(std::wstring_view summary)
+    {
+        // A quote inside the action or the needle has a backslash before it, so
+        // the last one like this is the one between the two.
+        static constexpr std::wstring_view before{ L"run-action " };
+        const auto end = summary.rfind(L" requireContains \"");
+        if (!summary.starts_with(before) || end == std::wstring_view::npos)
+        {
+            return std::nullopt;
+        }
+        const auto start = summary.find(L' ', before.size());
+        if (start == std::wstring_view::npos || start >= end)
+        {
+            return std::nullopt;
+        }
+
+        const std::wstring action{ summary.substr(start + 1, end - start - 1) };
+        Json::Value root;
+        Json::CharReaderBuilder builder;
+        builder["failIfExtra"] = true;
+        builder["allowTrailingCommas"] = false;
+        const std::unique_ptr<Json::CharReader> reader{ builder.newCharReader() };
+        const auto narrow = details::Narrow(action);
+        if (!reader->parse(narrow.data(), narrow.data() + narrow.size(), &root, nullptr) || !(root.isObject() || root.isString()))
+        {
+            return std::nullopt;
+        }
+        return CanonicalAction(action);
+    }
+
+    // Whether this action types a text and does nothing else.
+    inline bool IsSendInput(const std::wstring& action)
+    {
+        return action.starts_with(L"{") && action.find(L"\"action\":\"sendInput\"") != std::wstring::npos && action.find(L"\"actions\"") == std::wstring::npos;
+    }
+
     inline std::string ErrorResponse(Error error, std::string_view message = {})
     {
         Json::Value root{ Json::objectValue };

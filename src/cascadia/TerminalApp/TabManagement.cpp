@@ -794,6 +794,15 @@ namespace winrt::TerminalApp::implementation
         // but it doesn't always do so. The UI tree may still be holding the control and preventing its destruction.
         tab.Shutdown();
 
+        // What a program was allowed in this tab only ends with it.
+        if (_settings.GlobalSettings().ControlPipeAsks())
+        {
+            if (const auto tabImpl{ _GetTabImpl(tab) })
+            {
+                winrt::Microsoft::Terminal::Settings::Model::OutsideControl::SharedInstance().TabClosed(tabImpl->OutsideId());
+            }
+        }
+
         uint32_t mruIndex{};
         if (_mruTabs.IndexOf(tab, mruIndex))
         {

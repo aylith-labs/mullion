@@ -452,6 +452,7 @@ namespace OutsideGate
         Client client;
         Kind kind{ Kind::Type };
         std::wstring action;
+        std::wstring actionName;
     };
 
     struct Candidate
@@ -460,7 +461,8 @@ namespace OutsideGate
         std::wstring name;
         Client client;
         std::array<bool, KindCount> kinds{};
-        std::vector<std::wstring> actions;
+        // Each with its name in words.
+        std::vector<std::pair<std::wstring, std::wstring>> actions;
         Time last{ 0 };
         uint32_t requests{ 0 };
         // Its own program, so it can be kept. Hosts ask once and get a key.
@@ -1251,9 +1253,9 @@ namespace OutsideGate
                 {
                     found->kinds[Index(one.kind)] = true;
                 }
-                else if (!one.action.empty() && std::find(found->actions.begin(), found->actions.end(), one.action) == found->actions.end())
+                else if (!one.action.empty() && std::none_of(found->actions.begin(), found->actions.end(), [&](const auto& action) { return action.first == one.action; }))
                 {
-                    found->actions.push_back(one.action);
+                    found->actions.emplace_back(one.action, one.actionName);
                 }
                 found->ticked = found->canKeep && !found->client.publisher.empty() && now - found->last <= FirstStartTicked;
             }
@@ -1291,9 +1293,9 @@ namespace OutsideGate
                 {
                     rule.kinds[i] = candidate.kinds[i] ? Rule::Allow : Rule::Unset;
                 }
-                for (const auto& action : candidate.actions)
+                for (const auto& [action, actionName] : candidate.actions)
                 {
-                    rule.grants.push_back({ Kind::Act, action, {}, 0, {} });
+                    rule.grants.push_back({ Kind::Act, action, actionName, 0, {} });
                 }
                 if (!rule.IsEmpty())
                 {

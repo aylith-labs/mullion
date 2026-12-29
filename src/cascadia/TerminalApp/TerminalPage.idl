@@ -140,6 +140,25 @@ namespace TerminalApp
         String Text;
     };
 
+    // What a person has to know to decide about a request, looked up before it
+    // is asked. Nothing is done.
+    struct ControlPipeInspection
+    {
+        // What doing it would answer as things stand, except ActionFailed.
+        ControlPipeStatus Status;
+        // The pane's tab, by a number no other tab ever gets, and its title.
+        UInt64 Tab;
+        String TabTitle;
+        Guid SessionId;
+        // run-action: the action in words.
+        String ActionName;
+        // run-action: the text it types, and whether that is all it does.
+        String Types;
+        Boolean OnlyTypes;
+        // run-action: the command line of a running program it would end.
+        String Ends;
+    };
+
     // One control pipe request, as the tab row's pipe badge lists it. Built by
     // WindowEmperor from what the pipe thread recorded; the full record, text
     // and all, is the activity log's controlPipe event.

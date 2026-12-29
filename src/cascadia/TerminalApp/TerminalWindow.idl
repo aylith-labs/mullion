@@ -175,6 +175,7 @@ namespace TerminalApp
         // window: a control client must be able to drive a minimised window in
         // a background tab without the user noticing.
         Windows.Foundation.Collections.IVector<ControlPipePaneInfo> ControlPipeListPanes(String containing);
+        ControlPipeInspection ControlPipeInspect(UInt32 tabIndex, UInt32 paneId, String action, String requireContains, Boolean writes);
         ControlPipeCaptureResult ControlPipeCapturePane(UInt32 tabIndex, UInt32 paneId, Int32 lines);
         ControlPipeStatus ControlPipeSendInput(UInt32 tabIndex, UInt32 paneId, String text, String requireContains);
         ControlPipeStatus ControlPipeFocusPane(UInt32 tabIndex, UInt32 paneId);

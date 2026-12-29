@@ -217,4 +217,11 @@ namespace TerminalApp::SessionResume
     // is backing off (see ProbeGate.h). `urgent` (the shutdown capture) skips
     // the healthy-probe spacing, never the backoff.
     CaptureOutput Capture(const std::vector<PaneProbe>& panes, bool urgent = false);
+
+    // The command line of the first program running in one of these panes,
+    // given by their root processes: what somebody would miss if the pane was
+    // closed. A bare shell is none, and what runs inside WSL can't be seen from
+    // here. One process snapshot, so it may be called on the UI thread for
+    // something that happens once in a while.
+    std::wstring RunningIn(const std::vector<unsigned long>& rootPids);
 }

@@ -20,6 +20,8 @@
 
 #include "pch.h"
 #include "TerminalPage.h"
+#include "PaneSessionCapture.h"
+#include "../inc/OutsideControlText.h"
 
 using namespace winrt;
 using namespace winrt::Microsoft::Terminal::Control;
@@ -57,6 +59,9 @@ namespace
     // anything is done. Everything else a key binding can do, the pipe can
     // do. This is the only place the list lives; doc/control-pipe.md mirrors
     // it.
+    //
+    // This looks at one action. The ones inside multipleActions and wt are
+    // TerminalPage::_controlPipeRefuses' part.
     bool IsRefusedOverPipe(const MTSM::ActionAndArgs& action, const MTSM::CascadiaSettings& settings, const MTSM::SettingsUIHost settingsUIHost)
     {
         const auto args{ action.Args() };
@@ -144,6 +149,56 @@ namespace
         default:
             return false;
         }
+    }
+
+    // One action as settings.json would hold it under "command", or null.
+    // Deserialize reads an "actions" array of exactly that. Invalid is what the
+    // model makes of an unknown name, of "unbound", and of arguments its parser
+    // refused.
+    MTSM::ActionAndArgs ParseAction(const std::wstring_view action)
+    try
+    {
+        const auto list = MTSM::ActionAndArgs::Deserialize(hstring{ L"{\"actions\":[" + std::wstring{ action } + L"]}" });
+        if (list && list.Size() == 1 && list.GetAt(0).Action() != MTSM::ShortcutAction::Invalid)
+        {
+            return list.GetAt(0);
+        }
+        return nullptr;
+    }
+    catch (...)
+    {
+        // A client's malformed action is the client's error, answered as
+        // bad-action; it is not worth an app error in the log.
+        return nullptr;
+    }
+
+    // An action's name and the text it types, with those of the actions in it:
+    // a person who allows a multipleActions has to see all of them.
+    void DescribeAction(const MTSM::ActionAndArgs& action, std::wstring& name, std::wstring& types)
+    {
+        if (const auto args{ action.Args() })
+        {
+            if (const auto many{ args.try_as<MTSM::MultipleActionsArgs>() })
+            {
+                if (const auto actions{ many.Actions() })
+                {
+                    for (const auto& one : actions)
+                    {
+                        DescribeAction(one, name, types);
+                    }
+                }
+                return;
+            }
+            if (const auto input{ args.try_as<MTSM::SendInputArgs>() })
+            {
+                types.append(input.Input());
+            }
+        }
+        if (!name.empty())
+        {
+            name.append(L", ");
+        }
+        name.append(action.GenerateName());
     }
 }
 
@@ -252,6 +307,223 @@ namespace winrt::TerminalApp::implementation
         }
 
         return results;
+    }
+
+    // Whether the pipe refuses this action, or one inside it. `nested` is on
+    // when the pipe asks: a question must be about everything that would
+    // happen. Without it only the action itself is looked at, as it was before
+    // there were questions.
+    bool TerminalPage::_controlPipeRefuses(const MTSM::ActionAndArgs& action, bool nested) const
+    {
+        if (!action)
+        {
+            return false;
+        }
+
+        // With no closed tab or pane left in this window, restoreLastClosed opens
+        // the last closed window instead, and the pipe never opens a window.
+        if ((action.Action() == MTSM::ShortcutAction::RestoreLastClosed && _previouslyClosedPanesAndTabs.empty()) ||
+            IsRefusedOverPipe(action, _settings, _currentWindowSettings().SettingsUIHost()))
+        {
+            return true;
+        }
+
+        const auto args{ action.Args() };
+        if (!nested || !args)
+        {
+            return false;
+        }
+        if (const auto many{ args.try_as<MTSM::MultipleActionsArgs>() })
+        {
+            if (const auto actions{ many.Actions() })
+            {
+                for (const auto& one : actions)
+                {
+                    if (_controlPipeRefuses(one, nested))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        else if (const auto commandline{ args.try_as<MTSM::ExecuteCommandlineArgs>() })
+        {
+            for (const auto& one : ConvertExecuteCommandlineToActions(commandline))
+            {
+                if (_controlPipeRefuses(one, nested))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // The root processes of the panes this action would close or restart, the
+    // pane it runs in first.
+    std::vector<unsigned long> TerminalPage::_controlPipeWouldEnd(const MTSM::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const
+    {
+        std::vector<unsigned long> roots;
+        const auto add = [&](const std::shared_ptr<Pane>& one) {
+            const auto control = one ? one->GetTerminalControl() : nullptr;
+            const auto connection = control ? control.Connection() : nullptr;
+            const auto conpty = connection ? connection.try_as<ConptyConnection>() : nullptr;
+            const auto handle = conpty ? conpty.RootProcessHandle() : 0;
+            const auto pid = handle ? ::GetProcessId(reinterpret_cast<HANDLE>(handle)) : 0;
+            if (pid)
+            {
+                roots.push_back(pid);
+            }
+        };
+        const auto addTab = [&](uint32_t index, const std::shared_ptr<Pane>& except = nullptr) {
+            const auto tabImpl = index < _tabs.Size() ? _GetTabImpl(_tabs.GetAt(index)) : nullptr;
+            if (const auto root = tabImpl ? tabImpl->GetRootPane() : nullptr)
+            {
+                root->WalkTree([&](const auto& one) {
+                    if (one != except)
+                    {
+                        add(one);
+                    }
+                });
+            }
+        };
+        const auto indexOr = [&](const Windows::Foundation::IReference<uint32_t>& index) {
+            return index ? index.Value() : tabIndex;
+        };
+
+        const auto args{ action.Args() };
+        switch (action.Action())
+        {
+        case MTSM::ShortcutAction::ClosePane:
+        case MTSM::ShortcutAction::RestartConnection:
+            add(pane);
+            break;
+        case MTSM::ShortcutAction::CloseOtherPanes:
+            addTab(tabIndex, pane);
+            break;
+        case MTSM::ShortcutAction::CloseTab:
+        {
+            const auto closeArgs{ args ? args.try_as<MTSM::CloseTabArgs>() : nullptr };
+            const auto index = closeArgs ? indexOr(closeArgs.Index()) : tabIndex;
+            if (index == tabIndex)
+            {
+                add(pane);
+            }
+            addTab(index);
+            break;
+        }
+        case MTSM::ShortcutAction::CloseOtherTabs:
+        case MTSM::ShortcutAction::CloseTabsAfter:
+        {
+            const auto after = action.Action() == MTSM::ShortcutAction::CloseTabsAfter;
+            auto index = tabIndex;
+            if (const auto others{ args ? args.try_as<MTSM::CloseOtherTabsArgs>() : nullptr })
+            {
+                index = indexOr(others.Index());
+            }
+            else if (const auto later{ args ? args.try_as<MTSM::CloseTabsAfterArgs>() : nullptr })
+            {
+                index = indexOr(later.Index());
+            }
+            for (uint32_t i = 0; i < _tabs.Size(); i++)
+            {
+                // Neither closes a pinned tab.
+                if ((after ? i > index : i != index) && !_tabs.GetAt(i).IsPinned())
+                {
+                    addTab(i);
+                }
+            }
+            break;
+        }
+        case MTSM::ShortcutAction::CloseWindow:
+        case MTSM::ShortcutAction::Quit:
+            add(pane);
+            for (uint32_t i = 0; i < _tabs.Size(); i++)
+            {
+                addTab(i);
+            }
+            break;
+        case MTSM::ShortcutAction::MultipleActions:
+            if (const auto many{ args ? args.try_as<MTSM::MultipleActionsArgs>() : nullptr })
+            {
+                if (const auto actions{ many.Actions() })
+                {
+                    for (const auto& one : actions)
+                    {
+                        const auto more = _controlPipeWouldEnd(one, tabIndex, pane);
+                        roots.insert(roots.end(), more.begin(), more.end());
+                    }
+                }
+            }
+            break;
+        default:
+            break;
+        }
+        return roots;
+    }
+
+    // Looks a request up for the question about it (doc/control-pipe.md,
+    // "Asking first") and does nothing. An action that can't be, or that the
+    // pipe refuses, is said first: no answer changes that. The pane is found
+    // and its screen checked again when the request is done.
+    TerminalApp::ControlPipeInspection TerminalPage::ControlPipeInspect(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, bool writes)
+    {
+        TerminalApp::ControlPipeInspection result{};
+        const auto as = [&](const TerminalApp::ControlPipeStatus status) {
+            result.Status = status;
+            return result;
+        };
+
+        MTSM::ActionAndArgs parsed{ nullptr };
+        if (!action.empty())
+        {
+            parsed = ParseAction(action);
+            if (!parsed)
+            {
+                return as(TerminalApp::ControlPipeStatus::BadAction);
+            }
+
+            std::wstring name;
+            std::wstring types;
+            DescribeAction(parsed, name, types);
+            result.ActionName = hstring{ ::OutsideGate::CleanLine(name, 300) };
+            result.Types = hstring{ types };
+            result.OnlyTypes = parsed.Action() == MTSM::ShortcutAction::SendInput;
+            if (_controlPipeRefuses(parsed, true))
+            {
+                return as(TerminalApp::ControlPipeStatus::ActionNotAllowed);
+            }
+        }
+
+        const auto pane = _controlPipeFindPane(tabIndex, paneId);
+        const auto control = pane ? pane->GetTerminalControl() : nullptr;
+        if (!control)
+        {
+            return as(TerminalApp::ControlPipeStatus::NoSuchPane);
+        }
+
+        // _controlPipeFindPane already proved the tab exists.
+        const auto tabImpl = _GetTabImpl(_tabs.GetAt(tabIndex));
+        result.Tab = tabImpl->OutsideId();
+        result.TabTitle = tabImpl->Title();
+        const auto connection = control.Connection();
+        if (connection)
+        {
+            result.SessionId = connection.SessionId();
+        }
+        if (writes && (!connection || connection.State() != ConnectionState::Connected))
+        {
+            return as(TerminalApp::ControlPipeStatus::Disconnected);
+        }
+        if (parsed)
+        {
+            result.Ends = hstring{ ::OutsideGate::CleanLine(::OutsideGate::RedactKeys(::TerminalApp::SessionResume::RunningIn(_controlPipeWouldEnd(parsed, tabIndex, pane))), 300) };
+        }
+        if (!requireContains.empty() && !control.ViewportContains(requireContains))
+        {
+            return as(TerminalApp::ControlPipeStatus::NeedleGone);
+        }
+        return as(TerminalApp::ControlPipeStatus::Ok);
     }
 
     TerminalApp::ControlPipeCaptureResult TerminalPage::ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines)
@@ -381,37 +653,14 @@ namespace winrt::TerminalApp::implementation
             return result;
         }
 
-        winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs parsed{ nullptr };
-        try
-        {
-            // Deserialize reads an "actions" array of exactly what settings.json
-            // holds under "command", which is what the client sent.
-            const auto list = winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs::Deserialize(
-                hstring{ L"{\"actions\":[" + std::wstring{ action } + L"]}" });
-            if (list && list.Size() == 1)
-            {
-                parsed = list.GetAt(0);
-            }
-        }
-        catch (...)
-        {
-            // A client's malformed action is the client's error, answered as
-            // bad-action below; it is not worth an app error in the log.
-        }
-
-        // Invalid is what the model makes of an unknown name, of "unbound", and
-        // of arguments its parser refused.
-        if (!parsed || parsed.Action() == winrt::Microsoft::Terminal::Settings::Model::ShortcutAction::Invalid)
+        const auto parsed = ParseAction(action);
+        if (!parsed)
         {
             result.Status = TerminalApp::ControlPipeStatus::BadAction;
             return result;
         }
 
-        // With no closed tab or pane left in this window, restoreLastClosed opens
-        // the last closed window instead, and the pipe never opens a window.
-        const auto reopensWindow = parsed.Action() == winrt::Microsoft::Terminal::Settings::Model::ShortcutAction::RestoreLastClosed &&
-                                   _previouslyClosedPanesAndTabs.empty();
-        if (reopensWindow || IsRefusedOverPipe(parsed, _settings, _currentWindowSettings().SettingsUIHost()))
+        if (_controlPipeRefuses(parsed, _settings.GlobalSettings().ControlPipeAsks()))
         {
             result.Status = TerminalApp::ControlPipeStatus::ActionNotAllowed;
             return result;

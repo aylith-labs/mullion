@@ -387,6 +387,7 @@ namespace OutsideGate
             std::wstring ancestry;
             Kind kind{ Kind::Type };
             std::wstring action;
+            std::wstring actionName;
         };
 
         bool WantsFirstStart()
@@ -411,7 +412,7 @@ namespace OutsideGate
                 {
                     client.host = Host::Wsl;
                 }
-                used.push_back({ one.when, ShownName(client, one.caller), client, one.kind, one.action });
+                used.push_back({ one.when, ShownName(client, one.caller), client, one.kind, one.action, one.actionName });
             }
             _change([&]() { _gate.OfferFirstStart(used, _world.now()); });
         }

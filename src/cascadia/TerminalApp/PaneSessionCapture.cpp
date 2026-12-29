@@ -1242,6 +1242,37 @@ exit 0
         return ResumePlan{ JoinArgv(rebuilt), true, captured.Cwd };
     }
 
+    std::wstring RunningIn(const std::vector<unsigned long>& rootPids)
+    {
+        if (rootPids.empty())
+        {
+            return {};
+        }
+        const auto all = SnapshotProcesses();
+        for (const auto root : rootPids)
+        {
+            auto pid = FirstWorkerBelow(root, all);
+            if (!pid)
+            {
+                // A profile can start its program without a shell, like `ssh host`.
+                const auto self = std::find_if(all.begin(), all.end(), [&](const auto& process) { return process.Pid == root; });
+                if (self == all.end() || NameIn(BaseName(self->Name), ShellNames, std::size(ShellNames)))
+                {
+                    continue;
+                }
+                pid = root;
+            }
+            auto commandLine = CommandLineOf(*pid);
+            if (commandLine.empty())
+            {
+                const auto process = std::find_if(all.begin(), all.end(), [&](const auto& one) { return one.Pid == *pid; });
+                commandLine = process == all.end() ? std::wstring{} : process->Name;
+            }
+            return commandLine;
+        }
+        return {};
+    }
+
     CaptureOutput Capture(const std::vector<PaneProbe>& panes, bool urgent)
     {
         CaptureOutput out;

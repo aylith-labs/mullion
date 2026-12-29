@@ -27,6 +27,8 @@ namespace Microsoft.Terminal.Settings.Model
 
         static String Serialize(IVector<ActionAndArgs> args);
         static IVector<ActionAndArgs> Deserialize(String content);
+        // What the action does, in words.
+        String GenerateName();
 
         IActionArgs Args;
         ShortcutAction Action;

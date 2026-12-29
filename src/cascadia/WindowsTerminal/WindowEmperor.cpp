@@ -4,6 +4,8 @@
 #include "pch.h"
 #include "WindowEmperor.h"
 
+#include "ControlPipeHistory.h"
+
 #include <CoreWindow.h>
 #include <ActivityLog.h>
 #include <MullionLink.h>
@@ -467,14 +469,30 @@ AppHost* WindowEmperor::_mostRecentWindow() const noexcept
 // setting. Called at startup and again on every settings reload, so turning the
 // pipe off takes effect without a restart - the point of a kill switch is that
 // you can reach it in a hurry.
-void WindowEmperor::_setupControlPipe(bool enabled)
+void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings& settings)
 {
     _assertIsMainThread();
 
-    if (!enabled)
+    if (!settings.ControlPipeEnabled())
     {
         _controlPipe.reset();
         return;
+    }
+
+    // Whether a person is asked first. Before the pipe opens, so that nothing
+    // slips in ahead of it.
+    const auto asked = _controlPipeAsking->IsOn();
+    _controlPipeAsking->TurnOn(settings.ControlPipeAsks());
+    if (!asked && _controlPipeAsking->IsOn() && _controlPipeAsking->Control().WantsFirstStart())
+    {
+        [](winrt::Microsoft::Terminal::Settings::Model::OutsideControl control) -> winrt::fire_and_forget {
+            try
+            {
+                co_await winrt::resume_background();
+                ControlPipe::OfferFirstStart(control);
+            }
+            CATCH_LOG();
+        }(_controlPipeAsking->Control());
     }
 
     if (_controlPipe)
@@ -502,6 +520,10 @@ void WindowEmperor::_setupControlPipe(bool enabled)
         entry.target = record.description.target;
         entry.result = record.result;
         entry.outcome = record.note.empty() ? record.result : record.result + L", " + record.note;
+        entry.answer = record.answer;
+        entry.answeredBy = record.answeredBy;
+        entry.answerAfterMs = record.answerAfterMs;
+        entry.answerSince = record.answerSince;
         AL::Record(entry);
 
         auto copy = std::make_unique<ControlPipeCallRecord>(record);
@@ -512,7 +534,7 @@ void WindowEmperor::_setupControlPipe(bool enabled)
         }
     };
 
-    auto server = std::make_unique<ControlPipeServer>(_window.get(), WM_CONTROL_PIPE_REQUEST, std::move(observer));
+    auto server = std::make_unique<ControlPipeServer>(_window.get(), WM_CONTROL_PIPE_REQUEST, std::move(observer), _controlPipeAsking);
     if (server->Start())
     {
         _controlPipe = std::move(server);
@@ -528,6 +550,7 @@ void WindowEmperor::_broadcastControlPipeCall(const ControlPipeCallRecord& recor
     // The flyout is a glance, not the record: keep its rows short. The Activity
     // page has the whole text.
     static constexpr size_t MaxFlyoutDetail = 160;
+    static constexpr size_t MaxFlyoutReason = 300;
 
     std::wstring client;
     std::wstring program;
@@ -562,13 +585,90 @@ void WindowEmperor::_broadcastControlPipeCall(const ControlPipeCallRecord& recor
     call.Result = winrt::hstring{ record.note.empty() ? record.result : record.result + L", " + record.note };
     call.Ok = record.ok;
     call.Program = winrt::hstring{ program };
-    call.Reason = winrt::hstring{ record.description.reason };
+    call.Reason = winrt::hstring{ OutsideGate::CleanLine(record.description.reason, MaxFlyoutReason) };
     call.Caller = winrt::hstring{ record.description.caller };
     call.Ancestry = winrt::hstring{ record.clientAncestry };
 
     for (const auto& host : _windows)
     {
         host->Logic().ControlPipeCallRecorded(call);
+    }
+}
+
+// Fills in what a person has to know to decide about a request, and whether it
+// could be done at all. Does nothing.
+void WindowEmperor::_inspectControlPipeRequest(ControlPipeExchange& exchange, AppHost* target, const ControlPipe::PaneAddress& address) const
+{
+    using winrt::TerminalApp::ControlPipeStatus;
+
+    const auto& request = *exchange.request;
+    auto& facts = *exchange.facts;
+    const auto failsWith = [&](const ControlPipe::Error error) {
+        facts.failsWith = ControlPipe::ErrorCode(error);
+    };
+
+    // An action that can't be is one in every window, so any of them can say so
+    // when the one asked for is gone.
+    const auto runsAction = request.op == ControlPipe::Op::RunAction;
+    const auto host = target ? target : runsAction && !_windows.empty() ? _windows.front().get() : nullptr;
+    if (!host)
+    {
+        failsWith(ControlPipe::Error::NoSuchPane);
+        return;
+    }
+
+    const auto found = host->Logic().ControlPipeInspect(target ? address.tab : UINT32_MAX,
+                                                        address.pane,
+                                                        winrt::hstring{ runsAction ? request.action : std::wstring{} },
+                                                        winrt::hstring{ request.requireContains },
+                                                        request.op == ControlPipe::Op::SendInput);
+    facts.actionName = found.ActionName;
+    facts.tab = found.Tab;
+    // A program chooses its tab's title too.
+    facts.tabTitle = OutsideGate::CleanLine(found.TabTitle, OutsideGate::MaxTitleChars);
+    facts.ends = found.Ends;
+    if (found.SessionId != winrt::guid{})
+    {
+        facts.session = ::Microsoft::Console::Utils::GuidToString(found.SessionId);
+    }
+    if (runsAction && !found.Types.empty())
+    {
+        facts.text = found.Types;
+        if (found.OnlyTypes)
+        {
+            facts.kind = OutsideGate::Kind::Type;
+        }
+        else
+        {
+            facts.alsoTypes = true;
+        }
+    }
+
+    switch (found.Status)
+    {
+    case ControlPipeStatus::Ok:
+        // Without a session it couldn't be told from another pane later.
+        if (facts.session.empty() && request.op != ControlPipe::Op::CapturePane)
+        {
+            failsWith(ControlPipe::Error::NoSuchPane);
+        }
+        return;
+    case ControlPipeStatus::BadAction:
+        exchange.error = ControlPipe::Error::BadAction;
+        return;
+    case ControlPipeStatus::ActionNotAllowed:
+        exchange.error = ControlPipe::Error::ActionNotAllowed;
+        return;
+    case ControlPipeStatus::NeedleGone:
+        failsWith(ControlPipe::Error::NeedleGone);
+        return;
+    case ControlPipeStatus::Disconnected:
+        failsWith(ControlPipe::Error::Disconnected);
+        return;
+    case ControlPipeStatus::NoSuchPane:
+    default:
+        failsWith(ControlPipe::Error::NoSuchPane);
+        return;
     }
 }
 
@@ -585,11 +685,20 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
     // A session id is looked up by the same walk list-panes does, so the ops
     // can never disagree about which pane carries it; nothing yields between
     // this lookup and what the op then does to the pane.
+    //
+    // A pane that was looked at for a question goes by its session from then
+    // on, whatever the request called it: while a person thought, its tab may
+    // have moved and another one may have its address.
     const auto resolvePane = [&](AppHost*& target, ControlPipe::PaneAddress& address) {
         target = nullptr;
-        if (request.session)
+        auto named = request.session ? std::optional<winrt::guid>{ *request.session } : std::nullopt;
+        if (exchange.facts && !exchange.inspect && !exchange.facts->session.empty())
         {
-            const winrt::guid session{ *request.session };
+            named = winrt::guid{ ::Microsoft::Console::Utils::GuidFromString(exchange.facts->session.c_str()) };
+        }
+        if (named)
+        {
+            const auto session = *named;
             for (const auto& host : _windows)
             {
                 const auto logic = host->Logic();
@@ -610,6 +719,15 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
             target = GetWindowById(address.window);
         }
     };
+
+    if (exchange.inspect)
+    {
+        AppHost* target = nullptr;
+        ControlPipe::PaneAddress address{};
+        resolvePane(target, address);
+        _inspectControlPipeRequest(exchange, target, address);
+        return;
+    }
 
     switch (request.op)
     {
@@ -652,14 +770,16 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
 
     case ControlPipe::Op::CapturePane:
     {
-        const auto host = GetWindowById(request.pane->window);
+        AppHost* host = nullptr;
+        ControlPipe::PaneAddress address{};
+        resolvePane(host, address);
         if (!host)
         {
             exchange.error = ControlPipe::Error::NoSuchPane;
             return;
         }
 
-        const auto result = host->Logic().ControlPipeCapturePane(request.pane->tab, request.pane->pane, request.lines);
+        const auto result = host->Logic().ControlPipeCapturePane(address.tab, address.pane, request.lines);
         if (result.Status != winrt::TerminalApp::ControlPipeStatus::Ok)
         {
             exchange.error = ControlPipe::Error::NoSuchPane;
@@ -672,15 +792,17 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
 
     case ControlPipe::Op::SendInput:
     {
-        const auto host = GetWindowById(request.pane->window);
+        AppHost* host = nullptr;
+        ControlPipe::PaneAddress address{};
+        resolvePane(host, address);
         if (!host)
         {
             exchange.error = ControlPipe::Error::NoSuchPane;
             return;
         }
 
-        const auto status = host->Logic().ControlPipeSendInput(request.pane->tab,
-                                                               request.pane->pane,
+        const auto status = host->Logic().ControlPipeSendInput(address.tab,
+                                                               address.pane,
                                                                winrt::hstring{ request.text },
                                                                winrt::hstring{ request.requireContains });
         switch (status)
@@ -990,7 +1112,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     _setupGlobalHotkeys();
     _checkWindowsForNotificationIcon();
     _setupSessionPersistence(_shouldPersistPeriodically(_app.Logic().Settings()));
-    _setupControlPipe(_app.Logic().Settings().GlobalSettings().ControlPipeEnabled());
+    _setupControlPipe(_app.Logic().Settings().GlobalSettings());
     _registerLinks(_app.Logic().Settings().GlobalSettings().MullionLinks());
 
     // When the settings change, we'll want to update our global hotkeys
@@ -1002,7 +1124,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
             _setupGlobalHotkeys();
             _checkWindowsForNotificationIcon();
             _setupSessionPersistence(_shouldPersistPeriodically(args.NewSettings()));
-            _setupControlPipe(args.NewSettings().GlobalSettings().ControlPipeEnabled());
+            _setupControlPipe(args.NewSettings().GlobalSettings());
             _registerLinks(args.NewSettings().GlobalSettings().MullionLinks());
         }
     });
@@ -1178,6 +1300,14 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     _finalizeSessionPersistence();
     // TerminateProcess below drops whatever is still queued, in every module.
     _flushActivityLog();
+    if (const auto& control = _controlPipeAsking->Control())
+    {
+        try
+        {
+            control.Flush();
+        }
+        CATCH_LOG();
+    }
 
     if (_notificationIconShown)
     {

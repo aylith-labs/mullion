@@ -17,6 +17,7 @@ Abstract:
 
 #pragma once
 
+#include "ControlPipeAsking.h"
 #include "ControlPipeServer.h"
 #include "ResourceSampler.h"
 
@@ -113,8 +114,9 @@ private:
     void _checkWindowsForNotificationIcon();
     bool _focusWaitingProgram() const;
     void _setupAumid(const std::wstring& aumid);
-    void _setupControlPipe(bool enabled);
+    void _setupControlPipe(const winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings& settings);
     void _handleControlPipeRequest(ControlPipeExchange& exchange) const;
+    void _inspectControlPipeRequest(ControlPipeExchange& exchange, AppHost* target, const ControlPipe::PaneAddress& address) const;
     void _broadcastControlPipeCall(const ControlPipeCallRecord& record) const;
 
     wil::unique_hwnd _window;
@@ -152,6 +154,7 @@ private:
     int32_t _messageBoxCount = 0;
     std::wstring _pendingAumidLnkPath;
     std::wstring _pendingAumid;
+    std::shared_ptr<ControlPipeAsking> _controlPipeAsking = std::make_shared<ControlPipeAsking>();
     std::unique_ptr<ControlPipeServer> _controlPipe;
     std::unique_ptr<ResourceSampler> _resourceSampler;
 

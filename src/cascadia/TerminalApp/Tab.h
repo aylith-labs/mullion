@@ -141,6 +141,10 @@ namespace winrt::TerminalApp::implementation
         std::vector<std::shared_ptr<Pane>> PanesWaitingForUser() const;
 
         std::shared_ptr<Pane> GetRootPane() const { return _rootPane; }
+        // A number no other tab ever gets, in any window of this process. What
+        // "always, but only in this tab" is tied to (see OutsideControl.idl); a
+        // tab torn out into another window is a new tab to it.
+        uint64_t OutsideId() const noexcept { return _outsideId; }
         // What the program in the tab says it is doing, as the tooltip words it.
         winrt::hstring ProgramStatusText() const { return _programStatusText; }
         // Takes the tooltip down while the tab's card is shown in its place.
@@ -240,6 +244,9 @@ namespace winrt::TerminalApp::implementation
         // number every time the row is reshuffled, and it is not handed the
         // window settings.
         bool _showTabIndex{ false };
+
+        static inline std::atomic<uint64_t> _lastOutsideId{ 0 };
+        const uint64_t _outsideId{ ++_lastOutsideId };
 
         std::shared_ptr<Pane> _rootPane{ nullptr };
         std::shared_ptr<Pane> _activePane{ nullptr };
