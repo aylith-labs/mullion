@@ -1,0 +1,1813 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+//
+// Who may do what over the control pipe, and what has to be asked first
+// (doc/control-pipe.md, "Asking first"). This is the rules and nothing else: no
+// pipe, no window, no file, no clock. Whoever calls it says what time it is,
+// whether anybody is at the PC and what Windows confirms about the program, so
+// every rule can be tested on its own. OutsideControlService.h puts the rest
+// around it.
+//
+// What holds everywhere in here:
+//
+// * What isn't known is asked about. No path ends in "allowed" because
+//   something was missing, unreadable or new.
+// * A saved "allow" is tied to something its holder has: a file with its
+//   publisher, the hash of a file, or a key. Never to a name, a command line or
+//   a parent process, which anybody can make up. A name can only be blocked.
+// * An answer covers what was shown when it was given, and the kind of request
+//   it was given for.
+
+#pragma once
+
+#include "OutsideControlKeys.h"
+#include "OutsideControlText.h"
+
+#include <deque>
+#include <functional>
+
+namespace OutsideGate
+{
+    // In milliseconds since 1970.
+    using Time = int64_t;
+
+    inline constexpr Time Second = 1000;
+    inline constexpr Time Hour = 60 * 60 * Second;
+    inline constexpr Time Day = 24 * Hour;
+
+    inline constexpr size_t MaxWaitingPerProgram = 8;
+    inline constexpr size_t MaxWaiting = 20;
+    inline constexpr size_t MaxActivity = 500;
+    // How long a question rests after it appears or changes, so that a click
+    // meant for something else can't answer it.
+    inline constexpr Time RestTime = 700;
+    inline constexpr Time EnterTime = 10 * Second;
+    inline constexpr Time FirstStartTicked = 7 * Day;
+    inline constexpr Time FirstStartShown = 30 * Day;
+    // A question shows the text to type whole. More than this nobody reads, and
+    // the end of it is where something would be hidden.
+    inline constexpr size_t MaxAskedText = 16 * 1024;
+    // The list keeps the start of a text; the activity log has as much of it.
+    inline constexpr size_t MaxListedText = 4096;
+
+    enum class Kind : uint8_t
+    {
+        See,
+        Type,
+        Act,
+        Front,
+    };
+    inline constexpr size_t KindCount = 4;
+
+    enum class Rule : uint8_t
+    {
+        Unset,
+        Allow,
+        Ask,
+        Block,
+    };
+
+    // A program that runs other people's scripts, so that knowing its file says
+    // nothing about who is asking.
+    enum class Host : uint8_t
+    {
+        // Its own program.
+        None,
+        PowerShell,
+        CommandPrompt,
+        Python,
+        Node,
+        WindowsScript,
+        VSCode,
+        Wsl,
+        Other,
+        // Windows could not say which file this is. Never allowed for longer
+        // than once without a key.
+        Unknown,
+    };
+
+    enum class Tie : uint8_t
+    {
+        // A file path and the publisher that signed the file.
+        Publisher,
+        // The hash of a file without a signature.
+        File,
+        Key,
+        // Only ever to block.
+        Name,
+        // Every program of one host, in one tab, for an hour: what is left for
+        // a script that can't keep a key. Never saved.
+        HostInTab,
+    };
+
+    enum class Behind : uint8_t
+    {
+        Flash,
+        Notify,
+        Nothing,
+    };
+
+    // What Windows says about the program on the pipe. `looksLike` and
+    // `ancestry` are for show: a program chooses its own command line, and can
+    // choose its parent.
+    struct Client
+    {
+        Host host{ Host::Unknown };
+        std::wstring path;
+        std::wstring publisher;
+        // Hex SHA-256, for a file without a publisher.
+        std::string hash;
+        std::wstring product;
+        std::wstring looksLike;
+        std::wstring ancestry;
+        uint32_t pid{ 0 };
+        uint64_t started{ 0 };
+
+        bool IsOwnProgram() const noexcept
+        {
+            return host == Host::None && !path.empty() && (!publisher.empty() || !hash.empty());
+        }
+
+        bool SameProcess(const Client& other) const noexcept
+        {
+            return pid != 0 && pid == other.pid && started != 0 && started == other.started;
+        }
+    };
+
+    struct Request
+    {
+        Kind kind{ Kind::Type };
+        // The op and target as sent, for the record.
+        std::wstring op;
+        std::wstring target;
+        // Type: the text, exactly.
+        std::wstring text;
+        // Act: the action as settings.json would write it, with its arguments,
+        // and its name in words. One that also types (multipleActions can)
+        // needs a yes to both; `text` is what it types.
+        std::wstring action;
+        std::wstring actionName;
+        bool alsoTypes{ false };
+        // Act: the running program it would end, if it does.
+        std::wstring ends;
+        std::wstring needle;
+        int32_t lines{ 0 };
+        // The pane's session, its tab (a number no other tab ever gets) and
+        // that tab's title.
+        std::wstring session;
+        uint64_t tab{ 0 };
+        std::wstring tabTitle;
+        std::wstring reason;
+        bool reasonCut{ false };
+        std::wstring caller;
+        std::string key;
+        bool canKeepKey{ false };
+        // The error this would end in whatever anybody answers (the pane is
+        // gone, the text to look for isn't there), so nobody is asked.
+        std::string failsWith;
+        // The test question from Settings: always asked.
+        bool test{ false };
+    };
+
+    // Something a program may do beyond its four rules: one action, or
+    // something in one tab.
+    struct Grant
+    {
+        Kind kind{ Kind::Type };
+        // Empty: any.
+        std::wstring action;
+        std::wstring actionName;
+        // 0: any.
+        uint64_t tab{ 0 };
+        std::wstring tabTitle;
+
+        bool operator==(const Grant&) const = default;
+    };
+
+    struct Program
+    {
+        uint64_t id{ 0 };
+        Tie tie{ Tie::Name };
+        Host host{ Host::None };
+        std::wstring name;
+        std::wstring path;
+        std::wstring publisher;
+        std::string hash;
+        Hash keyHash{};
+        std::array<Rule, KindCount> kinds{};
+        std::vector<Grant> grants;
+        Time since{ 0 };
+        Time lastRequest{ 0 };
+        uint64_t requests{ 0 };
+        // Gone when Mullion closes. `until` 0: no end but that one.
+        bool temporary{ false };
+        Time until{ 0 };
+
+        bool IsBlocked() const noexcept
+        {
+            return std::all_of(kinds.begin(), kinds.end(), [](Rule rule) { return rule == Rule::Block; });
+        }
+
+        bool IsEmpty() const noexcept
+        {
+            return grants.empty() && std::all_of(kinds.begin(), kinds.end(), [](Rule rule) { return rule == Rule::Unset; });
+        }
+    };
+
+    struct Settings
+    {
+        std::array<Rule, KindCount> kinds{ Rule::Allow, Rule::Ask, Rule::Ask, Rule::Ask };
+        uint32_t noAnswerSeconds{ 60 };
+        Behind behind{ Behind::Flash };
+        bool firstStartDone{ false };
+    };
+
+    inline bool IsNoAnswerTime(uint32_t seconds) noexcept
+    {
+        return seconds == 30 || seconds == 60 || seconds == 120 || seconds == 300;
+    }
+
+    // What outlives this process.
+    struct Saved
+    {
+        Settings settings;
+        std::vector<Program> programs;
+    };
+
+    enum class Verdict : uint8_t
+    {
+        Allowed,
+        Refused,
+        Waiting,
+    };
+
+    // How a request was decided, as the list and the log tell it.
+    enum class Outcome : uint8_t
+    {
+        AllowedByYou,
+        // A saved answer, since `at`.
+        AlwaysAllowed,
+        // A saved answer that ends, at `at` or with a tab (0).
+        AllowedForNow,
+        AllowedBySetting,
+        // Every program, until `at`.
+        AllAllowed,
+        // "Allow next time" on a request that was refused while away.
+        AllowedNextTime,
+        // The Enter after a text that was allowed.
+        EnterFollowed,
+        Blocked,
+        RefusedBySetting,
+        RefusedByYou,
+        NoAnswer,
+        Away,
+        HungUp,
+        Busy,
+        TooLong,
+        NoReason,
+        // Never got as far as a rule: see `result`.
+        NotAsked,
+    };
+
+    // For the activity log, which is read by scripts and outlives the names
+    // in this file.
+    struct OutcomeWords
+    {
+        std::wstring_view answer;
+        std::wstring_view by;
+    };
+
+    inline OutcomeWords WordsOf(Outcome outcome, bool asked) noexcept
+    {
+        switch (outcome)
+        {
+        case Outcome::AllowedByYou:
+            return { L"allowed", L"person" };
+        case Outcome::AlwaysAllowed:
+        case Outcome::AllowedForNow:
+            return { L"allowed", L"saved" };
+        case Outcome::AllowedBySetting:
+            return { L"allowed", L"setting" };
+        case Outcome::AllAllowed:
+            return { L"allowed", L"allowAll" };
+        case Outcome::AllowedNextTime:
+            return { L"allowed", L"nextTime" };
+        case Outcome::EnterFollowed:
+            return { L"allowed", L"textBefore" };
+        case Outcome::Blocked:
+            return { L"blocked", asked ? L"person" : L"saved" };
+        case Outcome::RefusedBySetting:
+            return { L"blocked", L"setting" };
+        case Outcome::RefusedByYou:
+            return { L"refused", L"person" };
+        case Outcome::NoAnswer:
+            return { L"noAnswer", L"timeout" };
+        case Outcome::Away:
+            return { L"noAnswer", L"away" };
+        case Outcome::HungUp:
+            return { L"noAnswer", L"hungUp" };
+        case Outcome::Busy:
+        case Outcome::TooLong:
+            return { L"refused", L"limit" };
+        case Outcome::NoReason:
+            return { L"refused", L"noReason" };
+        case Outcome::NotAsked:
+        default:
+            return {};
+        }
+    }
+
+    struct Decision
+    {
+        Verdict verdict{ Verdict::Refused };
+        Outcome outcome{ Outcome::NotAsked };
+        // Set while the request waits, and afterwards the name it is known by.
+        uint64_t ask{ 0 };
+        // Since when, or until when; see Outcome.
+        Time at{ 0 };
+        // The saved answer behind it, if there is one.
+        uint64_t program{ 0 };
+        // To hand over in the answer. Mullion has already forgotten it.
+        std::string key;
+        // NotAsked: the error to answer.
+        std::string error;
+    };
+
+    struct Ask
+    {
+        uint64_t id{ 0 };
+        // The question's revision that first showed it.
+        uint32_t revision{ 0 };
+        Time at{ 0 };
+        Client client;
+        Request request;
+    };
+
+    enum class Answer : uint8_t
+    {
+        AllowOnce,
+        // A host gets a key, and has to be able to keep it.
+        Always,
+        AlwaysInThisTab,
+        // For a host without a key: every program of that host, in this tab.
+        OneHour,
+        EverythingOneHour,
+        RefuseOnce,
+        Block,
+    };
+
+    struct Question
+    {
+        uint64_t id{ 0 };
+        uint32_t revision{ 0 };
+        Time changedAt{ 0 };
+        Time deadline{ 0 };
+        std::wstring who;
+        std::wstring name;
+        // The program whose key came with it. 0: none.
+        uint64_t keyed{ 0 };
+        std::vector<Ask> asks;
+
+        const Client& Asker() const noexcept { return asks.front().client; }
+
+        // Whether it can be given a key: only the program that asked first is,
+        // so only that one has to be able to keep it.
+        bool CanKeepKey() const noexcept
+        {
+            return std::any_of(asks.begin(), asks.end(), [&](const Ask& ask) {
+                return ask.client.SameProcess(Asker()) && (ask.request.canKeepKey || !ask.request.key.empty());
+            });
+        }
+
+        // Whether an answer can be given at all, for the buttons and for Give.
+        bool Offers(Answer answer) const noexcept;
+
+        // Requests with the same name from another process. The name is all
+        // that says they belong together.
+        bool SeveralProcesses() const noexcept
+        {
+            return std::any_of(asks.begin(), asks.end(), [&](const Ask& ask) { return !ask.client.SameProcess(Asker()); });
+        }
+    };
+
+    inline bool Question::Offers(Answer answer) const noexcept
+    {
+        const auto& client = Asker();
+        const auto known = client.IsOwnProgram() || keyed != 0 || CanKeepKey();
+        const auto inATab = std::any_of(asks.begin(), asks.end(), [](const Ask& ask) { return ask.request.tab != 0; });
+        switch (answer)
+        {
+        case Answer::Always:
+            return known;
+        case Answer::AlwaysInThisTab:
+            return known && inATab;
+        case Answer::OneHour:
+            return known || (inATab && client.host != Host::Unknown);
+        case Answer::Block:
+            // Without a file, a key or a name there is nothing to block.
+            return client.IsOwnProgram() || keyed != 0 || !name.empty();
+        default:
+            return true;
+        }
+    }
+
+    struct Answered
+    {
+        // False: nothing happened. The question had just changed, is gone, or
+        // doesn't offer this answer.
+        bool done{ false };
+        uint32_t requests{ 0 };
+        // For the line that follows.
+        uint64_t program{ 0 };
+        bool keyGiven{ false };
+        Time until{ 0 };
+        // For Undo. 0: nothing to undo.
+        uint64_t undo{ 0 };
+    };
+
+    // One request as the list shows it. Keys are already out of it.
+    struct Entry
+    {
+        uint64_t id{ 0 };
+        Time when{ 0 };
+        Request request;
+        Client client;
+        std::wstring name;
+        Decision decision;
+        // How long it waited for an answer.
+        Time waited{ 0 };
+        bool ok{ false };
+        // "ok", or the error, with what came back.
+        std::wstring result;
+        bool nextTime{ false };
+        // What makes two requests the same one, for "Allow next time".
+        std::wstring same;
+    };
+
+    // Somebody who used the pipe before Mullion asked, from the activity log.
+    struct Used
+    {
+        Time when{ 0 };
+        std::wstring name;
+        Client client;
+        Kind kind{ Kind::Type };
+        std::wstring action;
+    };
+
+    struct Candidate
+    {
+        uint64_t id{ 0 };
+        std::wstring name;
+        Client client;
+        std::array<bool, KindCount> kinds{};
+        std::vector<std::wstring> actions;
+        Time last{ 0 };
+        uint32_t requests{ 0 };
+        // Its own program, so it can be kept. Hosts ask once and get a key.
+        bool canKeep{ false };
+        bool ticked{ false };
+    };
+
+    enum Changed : uint32_t
+    {
+        ChangedQuestions = 1,
+        ChangedPrograms = 2,
+        ChangedSettings = 4,
+        ChangedActivity = 8,
+        ChangedAllowAll = 16,
+        ChangedFirstStart = 32,
+    };
+
+    namespace details
+    {
+        inline std::wstring LowerInvariant(std::wstring_view text)
+        {
+            std::wstring out{ text };
+            if (!text.empty())
+            {
+                LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, text.data(), static_cast<int>(text.size()), out.data(), static_cast<int>(out.size()), nullptr, nullptr, 0);
+            }
+            return out;
+        }
+
+        inline bool SameNoCase(std::wstring_view a, std::wstring_view b) noexcept
+        {
+            return a.size() == b.size() && CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
+        }
+
+        inline std::wstring_view Leaf(std::wstring_view path) noexcept
+        {
+            const auto slash = path.find_last_of(L"\\/");
+            return slash == std::wstring_view::npos ? path : path.substr(slash + 1);
+        }
+    }
+
+    // The name to show. For its own program, what Windows confirms; otherwise
+    // what it calls itself, which goes in quotes.
+    inline std::wstring ShownName(const Client& client, std::wstring_view caller)
+    {
+        if (client.IsOwnProgram())
+        {
+            auto name = client.publisher.empty() ? std::wstring{} : CleanLine(client.product, MaxNameChars);
+            return name.empty() ? CleanLine(details::Leaf(client.path), MaxNameChars) : name;
+        }
+        return NameFromCaller(caller);
+    }
+
+    class Gate
+    {
+    public:
+        // Called for a waiting request once it is decided, on the way out of
+        // whichever call decided it.
+        using DecidedCallback = std::function<void(const Decision&)>;
+
+        explicit Gate(DecidedCallback decided = {}, std::function<std::string()> makeKey = MakeKey) :
+            _decided{ std::move(decided) }, _makeKey{ std::move(makeKey) } {}
+
+        // What changed since the last call; a combination of Changed.
+        uint32_t TakeChanges() noexcept
+        {
+            return std::exchange(_changes, 0);
+        }
+
+        // ---- what is saved ---------------------------------------------------
+
+        // Replaces what was loaded before, and leaves alone what only this
+        // process knows.
+        void Load(Saved saved)
+        {
+            _settings = saved.settings;
+            std::erase_if(_programs, [](const Program& program) { return !program.temporary; });
+            for (auto& program : saved.programs)
+            {
+                program.temporary = false;
+                _nextProgram = std::max(_nextProgram, program.id + 1);
+                _programs.push_back(std::move(program));
+            }
+            _refuseBlocked();
+            _changes |= ChangedPrograms | ChangedSettings;
+        }
+
+        // The file was there and could not be read. Everything asks, reading
+        // included, and nobody is offered "allow what you used before".
+        void LoadBroken()
+        {
+            Saved saved;
+            saved.settings.kinds.fill(Rule::Ask);
+            saved.settings.firstStartDone = true;
+            Load(std::move(saved));
+            _candidates.clear();
+        }
+
+        Saved Export() const
+        {
+            Saved out;
+            out.settings = _settings;
+            for (const auto& program : _programs)
+            {
+                if (!program.temporary)
+                {
+                    out.programs.push_back(program);
+                }
+            }
+            return out;
+        }
+
+        const Settings& GetSettings() const noexcept { return _settings; }
+
+        void SetKind(Kind kind, Rule rule)
+        {
+            if (rule != Rule::Unset)
+            {
+                _settings.kinds[Index(kind)] = rule;
+                _changes |= ChangedSettings;
+            }
+        }
+
+        void SetNoAnswerSeconds(uint32_t seconds)
+        {
+            if (IsNoAnswerTime(seconds))
+            {
+                _settings.noAnswerSeconds = seconds;
+                _changes |= ChangedSettings;
+            }
+        }
+
+        void SetBehind(Behind behind)
+        {
+            _settings.behind = behind;
+            _changes |= ChangedSettings;
+        }
+
+        // ---- a request -------------------------------------------------------
+
+        // The rules in their order. `away`: nobody is at the PC.
+        Decision Submit(const Client& client, Request request, Time now, bool away)
+        {
+            Tick(now);
+            const auto name = ShownName(client, request.caller);
+            if (request.test)
+            {
+                return _ask(client, std::move(request), name, 0, now);
+            }
+
+            const auto keyHash = _keyOf(request);
+            const auto matches = _matching(client, name, keyHash);
+            for (const auto program : matches)
+            {
+                program->lastRequest = now;
+                program->requests++;
+            }
+
+            Decision decision;
+            const auto say = [&](Verdict verdict, Outcome outcome, const Program* program = nullptr, Time at = 0) {
+                decision.verdict = verdict;
+                decision.outcome = outcome;
+                decision.program = program ? program->id : 0;
+                decision.at = at;
+                return decision;
+            };
+
+            for (const auto program : matches)
+            {
+                if (program->IsBlocked())
+                {
+                    return say(Verdict::Refused, Outcome::Blocked, program, program->since);
+                }
+            }
+
+            if (_allowAllUntil > now)
+            {
+                return say(Verdict::Allowed, Outcome::AllAllowed, nullptr, _allowAllUntil);
+            }
+
+            // A saved answer, or else the setting for that kind.
+            const Program* answer = nullptr;
+            auto exact = false;
+            auto rule = _saved(matches, request.kind, request, answer, &exact);
+            rule = rule == Rule::Unset ? _settings.kinds[Index(request.kind)] : rule;
+            if (request.kind == Kind::Act && request.alsoTypes)
+            {
+                // Whichever is stricter. A yes to exactly this action was a yes
+                // to the text in it.
+                const Program* typing = nullptr;
+                auto type = _saved(matches, Kind::Type, request, typing);
+                type = type == Rule::Unset ? _settings.kinds[Index(Kind::Type)] : type;
+                if ((type == Rule::Block && rule != Rule::Block) || (type == Rule::Ask && rule == Rule::Allow && !exact))
+                {
+                    rule = type;
+                    answer = typing;
+                }
+            }
+            if (rule == Rule::Block)
+            {
+                return answer ? say(Verdict::Refused, Outcome::Blocked, answer, answer->since) :
+                                say(Verdict::Refused, Outcome::RefusedBySetting);
+            }
+            if (rule == Rule::Allow)
+            {
+                return !answer           ? say(Verdict::Allowed, Outcome::AllowedBySetting) :
+                       answer->temporary ? say(Verdict::Allowed, Outcome::AllowedForNow, answer, answer->until) :
+                                           say(Verdict::Allowed, Outcome::AlwaysAllowed, answer, answer->since);
+            }
+
+            const auto who = _who(client, name, matches, keyHash);
+            // Both are used up by this, so not on a request that fails anyway.
+            if (request.failsWith.empty())
+            {
+                if (_takeNextTime(_sameAs(client, name, request), now))
+                {
+                    return say(Verdict::Allowed, Outcome::AllowedNextTime);
+                }
+                if (_takeEnter(client, who, request, now))
+                {
+                    return say(Verdict::Allowed, Outcome::EnterFollowed);
+                }
+            }
+
+            if (!request.failsWith.empty())
+            {
+                // "That text isn't on the screen" is an answer about the
+                // screen, so only somebody who may read it gets it for free.
+                // The rest are asked, and find out after a yes.
+                auto tell = true;
+                if (request.failsWith == "needle-gone")
+                {
+                    const Program* seeing = nullptr;
+                    const auto see = _saved(matches, Kind::See, request, seeing);
+                    tell = see == Rule::Allow || (see == Rule::Unset && _settings.kinds[Index(Kind::See)] == Rule::Allow);
+                }
+                if (tell)
+                {
+                    decision.error = request.failsWith;
+                    return say(Verdict::Refused, Outcome::NotAsked);
+                }
+            }
+            if (request.text.size() > MaxAskedText || request.action.size() > MaxAskedText)
+            {
+                return say(Verdict::Refused, Outcome::TooLong);
+            }
+            if (away)
+            {
+                return say(Verdict::Refused, Outcome::Away);
+            }
+            const auto keyed = _programWithKey(keyHash);
+            return _ask(client, std::move(request), name, keyed ? keyed->id : 0, now, who);
+        }
+
+        // The program let go of the pipe while it waited.
+        void HangUp(uint64_t ask)
+        {
+            _decide(ask, Outcome::HungUp);
+        }
+
+        // Refuses every question whose time is over, and forgets what has
+        // ended. Every other call does this first.
+        void Tick(Time now)
+        {
+            for (size_t i = 0; i < _questions.size();)
+            {
+                if (_questions[i].deadline > now)
+                {
+                    i++;
+                    continue;
+                }
+                const auto question = std::move(_questions[i]);
+                _questions.erase(_questions.begin() + i);
+                _changes |= ChangedQuestions;
+                for (const auto& ask : question.asks)
+                {
+                    _tell(ask.id, Outcome::NoAnswer);
+                }
+            }
+            if (std::erase_if(_programs, [&](const Program& program) { return program.temporary && program.until != 0 && program.until <= now; }))
+            {
+                _changes |= ChangedPrograms;
+            }
+            if (_allowAllUntil != 0 && _allowAllUntil <= now)
+            {
+                _allowAllUntil = 0;
+                _changes |= ChangedAllowAll;
+            }
+            std::erase_if(_enters, [&](const Enter& enter) { return enter.until <= now; });
+            std::erase_if(_nextTime, [&](const NextTime& next) { return next.until <= now; });
+        }
+
+        // How long until the next question runs out, or -1.
+        Time UntilNextTick(Time now) const noexcept
+        {
+            Time next = -1;
+            for (const auto& question : _questions)
+            {
+                const auto left = std::max<Time>(0, question.deadline - now);
+                next = next < 0 ? left : std::min(next, left);
+            }
+            return next;
+        }
+
+        const std::vector<Question>& Questions() const noexcept { return _questions; }
+
+        // ---- an answer -------------------------------------------------------
+
+        // `revision` is the question as it was on screen. What joined later
+        // stays unanswered.
+        Answered Give(uint64_t id, uint32_t revision, Answer answer, Time now)
+        {
+            Tick(now);
+            Answered out;
+            const auto question = _find(id);
+            if (!question || revision > question->revision || now - question->changedAt < RestTime)
+            {
+                return out;
+            }
+            std::vector<Ask> asks;
+            std::copy_if(question->asks.begin(), question->asks.end(), std::back_inserter(asks), [&](const Ask& ask) { return ask.revision <= revision; });
+            if (asks.empty())
+            {
+                return out;
+            }
+
+            const auto client = question->Asker();
+            const auto own = client.IsOwnProgram();
+            const auto name = question->name;
+            const auto keyed = _byId(question->keyed);
+            // The test question shows every button and saves nothing.
+            if (asks.front().request.test)
+            {
+                answer = answer == Answer::Block || answer == Answer::RefuseOnce ? Answer::RefuseOnce : Answer::AllowOnce;
+            }
+            if (!question->Offers(answer))
+            {
+                return out;
+            }
+            std::string key;
+            Undo undo;
+            undo.allowAll = _allowAllUntil;
+
+            switch (answer)
+            {
+            case Answer::AllowOnce:
+            case Answer::RefuseOnce:
+                break;
+
+            case Answer::Always:
+            case Answer::AlwaysInThisTab:
+            case Answer::OneHour:
+            {
+                Program rule;
+                rule.since = now;
+                rule.lastRequest = now;
+                rule.requests = asks.size();
+                rule.name = name;
+                rule.host = client.host;
+                rule.path = client.path;
+                if (own)
+                {
+                    rule.tie = client.publisher.empty() ? Tie::File : Tie::Publisher;
+                    rule.publisher = client.publisher;
+                    rule.hash = client.hash;
+                }
+                else if (keyed)
+                {
+                    rule.tie = Tie::Key;
+                    rule.keyHash = keyed->keyHash;
+                }
+                else if (question->CanKeepKey())
+                {
+                    key = _makeKey();
+                    const auto hash = key.empty() ? std::nullopt : HashKey(key);
+                    if (!hash)
+                    {
+                        return out;
+                    }
+                    rule.tie = Tie::Key;
+                    rule.keyHash = *hash;
+                    out.keyGiven = true;
+                }
+                else if (answer == Answer::OneHour)
+                {
+                    rule.tie = Tie::HostInTab;
+                    rule.path.clear();
+                }
+                else
+                {
+                    return out;
+                }
+
+                rule.temporary = answer != Answer::Always;
+                rule.until = answer == Answer::OneHour ? now + Hour : 0;
+                const auto inTab = answer == Answer::AlwaysInThisTab || rule.tie == Tie::HostInTab;
+                for (const auto& ask : asks)
+                {
+                    const auto& request = ask.request;
+                    if (inTab && request.tab == 0)
+                    {
+                        // Listing the tabs is not something one tab can allow.
+                        continue;
+                    }
+                    if (!inTab && request.kind != Kind::Act)
+                    {
+                        rule.kinds[Index(request.kind)] = Rule::Allow;
+                        continue;
+                    }
+                    Grant grant;
+                    grant.kind = request.kind;
+                    grant.action = request.action;
+                    grant.actionName = request.actionName;
+                    grant.tab = inTab ? request.tab : 0;
+                    grant.tabTitle = inTab ? request.tabTitle : std::wstring{};
+                    if (std::find(rule.grants.begin(), rule.grants.end(), grant) == rule.grants.end())
+                    {
+                        rule.grants.push_back(std::move(grant));
+                    }
+                }
+                if (rule.IsEmpty())
+                {
+                    return out;
+                }
+                out.until = rule.until;
+                out.program = _merge(std::move(rule), undo);
+                break;
+            }
+
+            case Answer::EverythingOneHour:
+                _allowAllUntil = now + Hour;
+                out.until = _allowAllUntil;
+                _changes |= ChangedAllowAll;
+                break;
+
+            case Answer::Block:
+            {
+                Program rule;
+                rule.since = now;
+                rule.lastRequest = now;
+                rule.requests = asks.size();
+                rule.name = name;
+                rule.host = client.host;
+                rule.path = client.path;
+                rule.kinds.fill(Rule::Block);
+                if (own)
+                {
+                    rule.tie = client.publisher.empty() ? Tie::File : Tie::Publisher;
+                    rule.publisher = client.publisher;
+                    rule.hash = client.hash;
+                    out.program = _merge(std::move(rule), undo);
+                }
+                else
+                {
+                    if (name.empty())
+                    {
+                        if (!keyed)
+                        {
+                            // Its key was taken back while it waited.
+                            return out;
+                        }
+                        rule.tie = Tie::Key;
+                        rule.keyHash = keyed->keyHash;
+                    }
+                    else if (keyed)
+                    {
+                        // Its key goes too, or it would only need a new name.
+                        const auto hash = keyed->keyHash;
+                        std::erase_if(_programs, [&](const Program& program) {
+                            const auto same = program.tie == Tie::Key && SameHash(program.keyHash, hash);
+                            if (same)
+                            {
+                                undo.programs.emplace_back(program.id, program);
+                            }
+                            return same;
+                        });
+                    }
+                    out.program = _merge(std::move(rule), undo);
+                }
+                break;
+            }
+            }
+
+            if (!undo.programs.empty() || answer == Answer::EverythingOneHour)
+            {
+                undo.id = ++_nextUndo;
+                out.undo = undo.id;
+                _undo = std::move(undo);
+            }
+            out.done = true;
+            out.requests = static_cast<uint32_t>(asks.size());
+
+            const auto outcome = answer == Answer::Block      ? Outcome::Blocked :
+                                 answer == Answer::RefuseOnce ? Outcome::RefusedByYou :
+                                                                Outcome::AllowedByYou;
+            // The key goes to the program that asked first, once. Another one
+            // that used the same name is allowed this time and has none.
+            auto giveKey = !key.empty();
+            for (const auto& ask : asks)
+            {
+                const auto takesKey = giveKey && ask.client.SameProcess(client);
+                giveKey = giveKey && !takesKey;
+                _decide(ask.id, outcome, out.program, takesKey ? key : std::string{}, now);
+            }
+            if (answer == Answer::Block)
+            {
+                _refuseBlocked();
+            }
+            else if (answer == Answer::EverythingOneHour)
+            {
+                while (!_questions.empty())
+                {
+                    _decide(_questions.front().asks.front().id, Outcome::AllAllowed);
+                }
+            }
+            return out;
+        }
+
+        // × on one of several requests.
+        bool LeaveOut(uint64_t id, uint64_t ask, Time now)
+        {
+            Tick(now);
+            const auto question = _find(id);
+            if (!question || now - question->changedAt < RestTime ||
+                std::none_of(question->asks.begin(), question->asks.end(), [&](const Ask& a) { return a.id == ask; }))
+            {
+                return false;
+            }
+            _decide(ask, Outcome::RefusedByYou, 0, {}, now);
+            return true;
+        }
+
+        // Takes back what the last answer saved. What was already done with it
+        // stays done.
+        bool TakeBack(uint64_t undo)
+        {
+            if (undo == 0 || _undo.id != undo)
+            {
+                return false;
+            }
+            for (auto& [id, before] : _undo.programs)
+            {
+                std::erase_if(_programs, [&](const Program& program) { return program.id == id; });
+                if (before)
+                {
+                    _programs.push_back(std::move(*before));
+                }
+            }
+            if (_allowAllUntil != _undo.allowAll)
+            {
+                _allowAllUntil = _undo.allowAll;
+                _changes |= ChangedAllowAll;
+            }
+            _undo = {};
+            _changes |= ChangedPrograms;
+            return true;
+        }
+
+        // ---- everything, for a while -----------------------------------------
+
+        void AllowAll(Time duration, Time now)
+        {
+            if (duration <= 0 || duration > 12 * Hour)
+            {
+                return;
+            }
+            Tick(now);
+            _allowAllUntil = now + duration;
+            _changes |= ChangedAllowAll;
+            while (!_questions.empty())
+            {
+                _decide(_questions.front().asks.front().id, Outcome::AllAllowed);
+            }
+        }
+
+        void StopAllowAll()
+        {
+            if (_allowAllUntil != 0)
+            {
+                _allowAllUntil = 0;
+                _changes |= ChangedAllowAll;
+            }
+        }
+
+        Time AllowAllUntil() const noexcept { return _allowAllUntil; }
+
+        // ---- programs --------------------------------------------------------
+
+        const std::vector<Program>& Programs() const noexcept { return _programs; }
+
+        // One of the four rows of a program. A program known only by a name
+        // can't be allowed anything: anybody can use that name.
+        bool SetProgramKind(uint64_t id, Kind kind, Rule rule)
+        {
+            const auto program = _byId(id);
+            if (!program || program->tie == Tie::HostInTab || (program->tie == Tie::Name && rule != Rule::Block && rule != Rule::Unset))
+            {
+                return false;
+            }
+            program->kinds[Index(kind)] = rule;
+            if (rule != Rule::Unset)
+            {
+                // The row speaks for the whole kind now.
+                std::erase_if(program->grants, [&](const Grant& grant) { return grant.kind == kind; });
+            }
+            if (program->IsEmpty())
+            {
+                return Forget(id);
+            }
+            _refuseBlocked();
+            _changes |= ChangedPrograms;
+            return true;
+        }
+
+        // Stop allowing, Unblock, or Take the key back.
+        bool Forget(uint64_t id)
+        {
+            const auto program = _byId(id);
+            if (!program)
+            {
+                return false;
+            }
+            const auto tie = program->tie;
+            const auto keyHash = program->keyHash;
+            std::erase_if(_programs, [&](const Program& other) {
+                return other.id == id || (tie == Tie::Key && other.tie == Tie::Key && SameHash(other.keyHash, keyHash));
+            });
+            _changes |= ChangedPrograms;
+            return true;
+        }
+
+        // A program somebody chose in Settings, or "Always allow" and "Block"
+        // on a past request. Returns 0 for a host: it needs a key, and a past
+        // request can't be given one.
+        uint64_t AddProgram(const Client& client, std::optional<Kind> allow, const std::wstring& action, const std::wstring& actionName, Time now)
+        {
+            if (!client.IsOwnProgram())
+            {
+                return 0;
+            }
+            if (!allow)
+            {
+                for (const auto program : _matching(client, {}, std::nullopt))
+                {
+                    if (!program->temporary)
+                    {
+                        return program->id;
+                    }
+                }
+            }
+            Program rule;
+            rule.tie = client.publisher.empty() ? Tie::File : Tie::Publisher;
+            rule.name = ShownName(client, {});
+            rule.path = client.path;
+            rule.publisher = client.publisher;
+            rule.hash = client.hash;
+            rule.since = now;
+            if (allow && *allow == Kind::Act && !action.empty())
+            {
+                rule.grants.push_back({ Kind::Act, action, actionName, 0, {} });
+            }
+            else if (allow)
+            {
+                rule.kinds[Index(*allow)] = Rule::Allow;
+            }
+            else
+            {
+                rule.kinds.fill(Rule::Ask);
+                rule.kinds[Index(Kind::See)] = Rule::Unset;
+            }
+            Undo undo;
+            return _merge(std::move(rule), undo);
+        }
+
+        uint64_t BlockProgram(const Client& client, std::wstring_view caller, Time now)
+        {
+            Program rule;
+            rule.name = ShownName(client, caller);
+            rule.host = client.host;
+            rule.path = client.path;
+            rule.since = now;
+            rule.kinds.fill(Rule::Block);
+            if (client.IsOwnProgram())
+            {
+                rule.tie = client.publisher.empty() ? Tie::File : Tie::Publisher;
+                rule.publisher = client.publisher;
+                rule.hash = client.hash;
+            }
+            else if (rule.name.empty())
+            {
+                return 0;
+            }
+            Undo undo;
+            const auto id = _merge(std::move(rule), undo);
+            _refuseBlocked();
+            return id;
+        }
+
+        // "Make a key for a script": everything asks until its rows are set.
+        std::string AddKey(std::wstring_view name, Time now, uint64_t& id)
+        {
+            id = 0;
+            auto key = _makeKey();
+            const auto hash = key.empty() ? std::nullopt : HashKey(key);
+            if (!hash)
+            {
+                return {};
+            }
+            Program rule;
+            rule.tie = Tie::Key;
+            rule.host = Host::Other;
+            rule.name = NameFromCaller(name);
+            rule.keyHash = *hash;
+            rule.since = now;
+            rule.kinds[Index(Kind::Type)] = Rule::Ask;
+            Undo undo;
+            id = _merge(std::move(rule), undo);
+            return key;
+        }
+
+        // "Only in this tab" ends with the tab, and so does a question about it.
+        void TabClosed(uint64_t tab)
+        {
+            if (tab == 0)
+            {
+                return;
+            }
+            for (auto& program : _programs)
+            {
+                if (std::erase_if(program.grants, [&](const Grant& grant) { return grant.tab == tab; }))
+                {
+                    _changes |= ChangedPrograms;
+                }
+            }
+            std::erase_if(_programs, [](const Program& program) { return program.temporary && program.IsEmpty(); });
+
+            std::vector<uint64_t> gone;
+            for (const auto& question : _questions)
+            {
+                for (const auto& ask : question.asks)
+                {
+                    if (ask.request.tab == tab)
+                    {
+                        gone.push_back(ask.id);
+                    }
+                }
+            }
+            for (const auto ask : gone)
+            {
+                _decide(ask, Outcome::NotAsked, 0, {}, 0, "no-such-pane");
+            }
+        }
+
+        // ---- the first start after the update --------------------------------
+
+        // Who used the pipe lately, for one question about all of them. Called
+        // with what the log knows; nobody is allowed anything by this.
+        void OfferFirstStart(const std::vector<Used>& used, Time now)
+        {
+            if (_settings.firstStartDone)
+            {
+                return;
+            }
+            _candidates.clear();
+            for (const auto& one : used)
+            {
+                if (one.when > now || now - one.when > FirstStartShown || one.kind == Kind::See)
+                {
+                    continue;
+                }
+                auto found = std::find_if(_candidates.begin(), _candidates.end(), [&](const Candidate& candidate) {
+                    return one.client.IsOwnProgram() ? candidate.canKeep && details::SameNoCase(candidate.client.path, one.client.path) :
+                                                       !candidate.canKeep && candidate.client.host == one.client.host && details::SameNoCase(candidate.name, one.name);
+                });
+                if (found == _candidates.end())
+                {
+                    Candidate candidate;
+                    candidate.id = _candidates.size() + 1;
+                    candidate.name = one.name;
+                    candidate.client = one.client;
+                    candidate.canKeep = one.client.IsOwnProgram();
+                    _candidates.push_back(std::move(candidate));
+                    found = std::prev(_candidates.end());
+                }
+                found->requests++;
+                found->last = std::max(found->last, one.when);
+                if (one.kind != Kind::Act)
+                {
+                    found->kinds[Index(one.kind)] = true;
+                }
+                else if (!one.action.empty() && std::find(found->actions.begin(), found->actions.end(), one.action) == found->actions.end())
+                {
+                    found->actions.push_back(one.action);
+                }
+                found->ticked = found->canKeep && !found->client.publisher.empty() && now - found->last <= FirstStartTicked;
+            }
+            std::sort(_candidates.begin(), _candidates.end(), [](const Candidate& a, const Candidate& b) { return a.last > b.last; });
+            if (_candidates.empty())
+            {
+                _settings.firstStartDone = true;
+                _changes |= ChangedSettings;
+            }
+            _changes |= ChangedFirstStart;
+        }
+
+        const std::vector<Candidate>& FirstStart() const noexcept { return _candidates; }
+
+        // "Keep n allowed", or none of them for "Ask for all" and ×. Each is
+        // allowed what it did before, and no more.
+        void AnswerFirstStart(const std::vector<uint64_t>& keep, Time now)
+        {
+            for (const auto& candidate : _candidates)
+            {
+                if (!candidate.canKeep || std::find(keep.begin(), keep.end(), candidate.id) == keep.end())
+                {
+                    continue;
+                }
+                Program rule;
+                rule.tie = candidate.client.publisher.empty() ? Tie::File : Tie::Publisher;
+                rule.name = ShownName(candidate.client, {});
+                rule.path = candidate.client.path;
+                rule.publisher = candidate.client.publisher;
+                rule.hash = candidate.client.hash;
+                rule.since = now;
+                rule.lastRequest = candidate.last;
+                rule.requests = candidate.requests;
+                for (size_t i = 0; i < KindCount; i++)
+                {
+                    rule.kinds[i] = candidate.kinds[i] ? Rule::Allow : Rule::Unset;
+                }
+                for (const auto& action : candidate.actions)
+                {
+                    rule.grants.push_back({ Kind::Act, action, {}, 0, {} });
+                }
+                if (!rule.IsEmpty())
+                {
+                    Undo undo;
+                    _merge(std::move(rule), undo);
+                }
+            }
+            _candidates.clear();
+            _settings.firstStartDone = true;
+            _changes |= ChangedFirstStart | ChangedSettings;
+        }
+
+        // ---- the list --------------------------------------------------------
+
+        // A request is over: what became of it, for the list. A text that was
+        // typed because somebody just said yes covers the Enter behind it.
+        void Finished(const Client& client, const Request& request, const Decision& decision, bool ok, std::wstring result, Time started, Time now)
+        {
+            const auto name = ShownName(client, request.caller);
+            if (ok && request.op == L"send-input" && !IsEnter(request.text) &&
+                (decision.outcome == Outcome::AllowedByYou || decision.outcome == Outcome::AllowedNextTime))
+            {
+                const auto keyHash = _keyOf(request);
+                _enters.push_back({ client, _who(client, name, _matching(client, name, keyHash), keyHash), request.session, now + EnterTime });
+            }
+
+            Entry entry;
+            entry.id = ++_nextEntry;
+            entry.when = now;
+            entry.request = request;
+            entry.client = client;
+            entry.name = name;
+            entry.decision = decision;
+            entry.waited = decision.ask != 0 ? now - started : 0;
+            entry.ok = ok;
+            entry.result = std::move(result);
+            entry.same = decision.outcome == Outcome::Away ? _sameAs(client, name, request) : std::wstring{};
+            // No key leaves here, whichever field it was put in.
+            entry.request.key.clear();
+            entry.decision.key.clear();
+            CutTo(entry.request.text, MaxListedText);
+            CutTo(entry.request.action, MaxListedText);
+            for (auto* field : { &entry.request.text, &entry.request.action, &entry.request.actionName, &entry.request.needle, &entry.request.reason, &entry.request.caller, &entry.request.tabTitle, &entry.client.looksLike, &entry.name })
+            {
+                *field = RedactKeys(*field);
+            }
+            _activity.push_front(std::move(entry));
+            if (_activity.size() > MaxActivity)
+            {
+                _activity.pop_back();
+            }
+            _unseen = std::min(_unseen + 1, MaxActivity);
+            _changes |= ChangedActivity;
+        }
+
+        // Newest first.
+        const std::deque<Entry>& Activity() const noexcept { return _activity; }
+        size_t Unseen() const noexcept { return _unseen; }
+        void MarkSeen() noexcept
+        {
+            if (_unseen != 0)
+            {
+                _unseen = 0;
+                _changes |= ChangedActivity;
+            }
+        }
+
+        // Refused because nobody was there, since this was last closed.
+        std::vector<const Entry*> RefusedWhileAway() const
+        {
+            std::vector<const Entry*> out;
+            for (const auto& entry : _activity)
+            {
+                if (entry.id > _awaySeen && entry.decision.outcome == Outcome::Away)
+                {
+                    out.push_back(&entry);
+                }
+            }
+            return out;
+        }
+
+        void ForgetRefusedWhileAway() noexcept
+        {
+            _awaySeen = _nextEntry;
+            _changes |= ChangedActivity;
+        }
+
+        // The same request again goes through once, until midnight.
+        bool AllowNextTime(uint64_t entry, bool allow, Time midnight)
+        {
+            for (auto& one : _activity)
+            {
+                if (one.id == entry && !one.same.empty())
+                {
+                    std::erase_if(_nextTime, [&](const NextTime& next) { return next.entry == entry; });
+                    if (allow)
+                    {
+                        _nextTime.push_back({ entry, one.same, midnight });
+                    }
+                    one.nextTime = allow;
+                    _changes |= ChangedActivity;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static constexpr size_t Index(Kind kind) noexcept { return static_cast<size_t>(kind); }
+
+    private:
+        struct Undo
+        {
+            uint64_t id{ 0 };
+            Time allowAll{ 0 };
+            std::vector<std::pair<uint64_t, std::optional<Program>>> programs;
+        };
+
+        struct Enter
+        {
+            Client client;
+            std::wstring who;
+            std::wstring session;
+            Time until;
+        };
+
+        struct NextTime
+        {
+            uint64_t entry;
+            std::wstring same;
+            Time until;
+        };
+
+        static std::optional<Hash> _keyOf(const Request& request) noexcept
+        {
+            return LooksLikeKey(request.key) ? HashKey(request.key) : std::nullopt;
+        }
+
+        // Every saved answer that is about this program.
+        std::vector<Program*> _matching(const Client& client, const std::wstring& name, const std::optional<Hash>& keyHash)
+        {
+            const auto own = client.IsOwnProgram();
+            std::vector<Program*> out;
+            for (auto& program : _programs)
+            {
+                auto same = false;
+                switch (program.tie)
+                {
+                case Tie::Publisher:
+                    same = own && !client.publisher.empty() && client.publisher == program.publisher && details::SameNoCase(client.path, program.path);
+                    break;
+                case Tie::File:
+                    same = own && client.publisher.empty() && !client.hash.empty() && client.hash == program.hash;
+                    break;
+                case Tie::Key:
+                    same = keyHash && SameHash(*keyHash, program.keyHash);
+                    break;
+                case Tie::Name:
+                    same = !own && !name.empty() && details::SameNoCase(name, program.name);
+                    break;
+                case Tie::HostInTab:
+                    same = !own && client.host == program.host && client.host != Host::Unknown && client.host != Host::None;
+                    break;
+                }
+                if (same)
+                {
+                    out.push_back(&program);
+                }
+            }
+            return out;
+        }
+
+        Program* _programWithKey(const std::optional<Hash>& keyHash)
+        {
+            Program* found = nullptr;
+            for (auto& program : _programs)
+            {
+                if (keyHash && program.tie == Tie::Key && SameHash(*keyHash, program.keyHash) && (!found || found->temporary))
+                {
+                    found = &program;
+                }
+            }
+            return found;
+        }
+
+        // What the saved answers say about one kind. A refusal wins over a
+        // permission, and a permission over "ask".
+        // `exact`: the permission is for this action and no other.
+        static Rule _saved(const std::vector<Program*>& matches, Kind kind, const Request& request, const Program*& by, bool* exact = nullptr)
+        {
+            auto out = Rule::Unset;
+            for (const auto program : matches)
+            {
+                auto rule = program->kinds[Index(kind)];
+                if (rule != Rule::Block)
+                {
+                    for (const auto& grant : program->grants)
+                    {
+                        if (grant.kind == kind && (grant.tab == 0 || grant.tab == request.tab) && (kind != Kind::Act || grant.action == request.action))
+                        {
+                            rule = Rule::Allow;
+                            if (exact)
+                            {
+                                *exact = kind == Kind::Act;
+                            }
+                        }
+                    }
+                }
+                const auto stronger = rule == Rule::Block || (rule == Rule::Allow && out != Rule::Block && out != Rule::Allow) || (rule == Rule::Ask && out == Rule::Unset);
+                if (stronger)
+                {
+                    out = rule;
+                    by = program;
+                }
+            }
+            return out;
+        }
+
+        // What makes two requests come from "one program".
+        static std::wstring _who(const Client& client, const std::wstring& name, const std::vector<Program*>& matches, const std::optional<Hash>& keyHash)
+        {
+            if (keyHash)
+            {
+                for (const auto program : matches)
+                {
+                    if (program->tie == Tie::Key)
+                    {
+                        const auto hex = ToHex(program->keyHash);
+                        return L"key|" + std::wstring{ hex.begin(), hex.end() };
+                    }
+                }
+            }
+            if (client.IsOwnProgram())
+            {
+                return L"file|" + details::LowerInvariant(client.path) + L"|" + client.publisher + L"|" + std::wstring{ client.hash.begin(), client.hash.end() };
+            }
+            auto who = L"name|" + std::to_wstring(static_cast<int>(client.host)) + L"|" + details::LowerInvariant(client.path) + L"|" + details::LowerInvariant(name);
+            if (client.host == Host::Unknown || name.empty())
+            {
+                who += L"|" + std::to_wstring(client.pid) + L"|" + std::to_wstring(client.started);
+            }
+            return who;
+        }
+
+        static std::wstring _sameAs(const Client& client, const std::wstring& name, const Request& request)
+        {
+            if (client.host == Host::Unknown)
+            {
+                return {};
+            }
+            auto out = _who(client, name, {}, std::nullopt);
+            // Lengths in front, so that no text can pose as the next field.
+            for (const auto* field : { &request.op, &request.session, &request.target, &request.text, &request.action, &request.needle })
+            {
+                // The pane is the session. Its address may have changed.
+                if (field == &request.target && !request.session.empty())
+                {
+                    continue;
+                }
+                out += L"|" + std::to_wstring(field->size()) + L":" + *field;
+            }
+            return out;
+        }
+
+        bool _takeNextTime(const std::wstring& same, Time now)
+        {
+            const auto found = same.empty() ? _nextTime.end() : std::find_if(_nextTime.begin(), _nextTime.end(), [&](const NextTime& next) { return next.same == same && next.until > now; });
+            if (found == _nextTime.end())
+            {
+                return false;
+            }
+            for (auto& entry : _activity)
+            {
+                if (entry.id == found->entry)
+                {
+                    entry.nextTime = false;
+                }
+            }
+            _nextTime.erase(found);
+            return true;
+        }
+
+        // One Enter, in the pane the text went to, from the program that typed
+        // it: the same process, or one that shows it is the same program.
+        bool _takeEnter(const Client& client, const std::wstring& who, const Request& request, Time now)
+        {
+            if (request.op != L"send-input" || !IsEnter(request.text) || request.session.empty())
+            {
+                return false;
+            }
+            const auto found = std::find_if(_enters.begin(), _enters.end(), [&](const Enter& enter) {
+                return enter.until > now && enter.session == request.session &&
+                       (client.SameProcess(enter.client) || (enter.who == who && !who.starts_with(L"name|")));
+            });
+            if (found == _enters.end())
+            {
+                return false;
+            }
+            _enters.erase(found);
+            return true;
+        }
+
+        Decision _ask(const Client& client, Request request, const std::wstring& name, uint64_t keyed, Time now, std::wstring who = L"test")
+        {
+            Decision decision;
+            size_t waiting = 0;
+            for (const auto& question : _questions)
+            {
+                waiting += question.asks.size();
+            }
+            auto question = std::find_if(_questions.begin(), _questions.end(), [&](const Question& other) { return other.who == who; });
+            if (waiting >= MaxWaiting || (question != _questions.end() && question->asks.size() >= MaxWaitingPerProgram))
+            {
+                decision.outcome = Outcome::Busy;
+                return decision;
+            }
+            if (question == _questions.end())
+            {
+                Question fresh;
+                fresh.id = ++_nextQuestion;
+                fresh.who = std::move(who);
+                fresh.name = name;
+                fresh.keyed = keyed;
+                fresh.deadline = now + static_cast<Time>(_settings.noAnswerSeconds) * Second;
+                _questions.push_back(std::move(fresh));
+                question = std::prev(_questions.end());
+            }
+            question->revision++;
+            question->changedAt = now;
+
+            Ask ask;
+            ask.id = ++_nextAsk;
+            ask.revision = question->revision;
+            ask.at = now;
+            ask.client = client;
+            ask.request = std::move(request);
+            decision.verdict = Verdict::Waiting;
+            decision.ask = ask.id;
+            question->asks.push_back(std::move(ask));
+            _changes |= ChangedQuestions;
+            return decision;
+        }
+
+        Question* _find(uint64_t id)
+        {
+            const auto found = std::find_if(_questions.begin(), _questions.end(), [&](const Question& question) { return question.id == id; });
+            return found == _questions.end() ? nullptr : &*found;
+        }
+
+        Program* _byId(uint64_t id)
+        {
+            const auto found = id == 0 ? _programs.end() : std::find_if(_programs.begin(), _programs.end(), [&](const Program& program) { return program.id == id; });
+            return found == _programs.end() ? nullptr : &*found;
+        }
+
+        // Takes a request off its question and tells whoever waits.
+        void _decide(uint64_t ask, Outcome outcome, uint64_t program = 0, std::string key = {}, Time now = 0, std::string error = {})
+        {
+            for (auto question = _questions.begin(); question != _questions.end(); ++question)
+            {
+                const auto found = std::find_if(question->asks.begin(), question->asks.end(), [&](const Ask& one) { return one.id == ask; });
+                if (found == question->asks.end())
+                {
+                    continue;
+                }
+                question->asks.erase(found);
+                if (question->asks.empty())
+                {
+                    _questions.erase(question);
+                }
+                else
+                {
+                    // What is left is a new question to read, but it was asked
+                    // when it was asked.
+                    question->revision++;
+                    question->changedAt = now != 0 ? now : question->changedAt;
+                    question->deadline = std::max(question->deadline, question->asks.front().at + static_cast<Time>(_settings.noAnswerSeconds) * Second);
+                }
+                _changes |= ChangedQuestions;
+                _tell(ask, outcome, program, std::move(key), std::move(error));
+                return;
+            }
+        }
+
+        void _tell(uint64_t ask, Outcome outcome, uint64_t program = 0, std::string key = {}, std::string error = {})
+        {
+            Decision decision;
+            decision.verdict = outcome == Outcome::AllowedByYou || outcome == Outcome::AllAllowed ? Verdict::Allowed : Verdict::Refused;
+            decision.outcome = outcome;
+            decision.ask = ask;
+            decision.program = program;
+            decision.key = std::move(key);
+            decision.error = std::move(error);
+            decision.at = outcome == Outcome::AllAllowed ? _allowAllUntil : 0;
+            if (_decided)
+            {
+                _decided(decision);
+            }
+        }
+
+        // Whoever has just been blocked is not kept waiting.
+        void _refuseBlocked()
+        {
+            std::vector<uint64_t> blocked;
+            for (const auto& question : _questions)
+            {
+                for (const auto& ask : question.asks)
+                {
+                    const auto name = ShownName(ask.client, ask.request.caller);
+                    const auto matches = ask.request.test ? std::vector<Program*>{} : _matching(ask.client, name, _keyOf(ask.request));
+                    const Program* by = nullptr;
+                    if (_saved(matches, ask.request.kind, ask.request, by) == Rule::Block ||
+                        (ask.request.alsoTypes && _saved(matches, Kind::Type, ask.request, by) == Rule::Block))
+                    {
+                        blocked.push_back(ask.id);
+                    }
+                }
+            }
+            for (const auto ask : blocked)
+            {
+                _decide(ask, Outcome::Blocked);
+            }
+        }
+
+        // Adds to the saved answer for the same program, or starts one.
+        uint64_t _merge(Program rule, Undo& undo)
+        {
+            _changes |= ChangedPrograms;
+            for (auto& program : _programs)
+            {
+                if (program.tie != rule.tie || program.temporary != rule.temporary || program.until != rule.until)
+                {
+                    continue;
+                }
+                auto same = false;
+                switch (rule.tie)
+                {
+                case Tie::Publisher:
+                    same = program.publisher == rule.publisher && details::SameNoCase(program.path, rule.path);
+                    break;
+                case Tie::File:
+                    same = program.hash == rule.hash;
+                    break;
+                case Tie::Key:
+                    same = SameHash(program.keyHash, rule.keyHash);
+                    break;
+                case Tie::Name:
+                    same = details::SameNoCase(program.name, rule.name);
+                    break;
+                case Tie::HostInTab:
+                    same = program.host == rule.host;
+                    break;
+                }
+                if (!same)
+                {
+                    continue;
+                }
+                undo.programs.emplace_back(program.id, program);
+                const auto wasBlocked = program.IsBlocked();
+                for (size_t i = 0; i < KindCount; i++)
+                {
+                    if (rule.kinds[i] != Rule::Unset)
+                    {
+                        program.kinds[i] = rule.kinds[i];
+                    }
+                }
+                if (rule.IsBlocked())
+                {
+                    program.grants.clear();
+                }
+                for (auto& grant : rule.grants)
+                {
+                    if (std::find(program.grants.begin(), program.grants.end(), grant) == program.grants.end())
+                    {
+                        program.grants.push_back(std::move(grant));
+                    }
+                }
+                if (wasBlocked != program.IsBlocked())
+                {
+                    program.since = rule.since;
+                }
+                program.lastRequest = std::max(program.lastRequest, rule.lastRequest);
+                return program.id;
+            }
+
+            rule.id = rule.temporary ? FirstTemporary + ++_nextTemporary : _nextProgram++;
+            undo.programs.emplace_back(rule.id, std::nullopt);
+            const auto id = rule.id;
+            _programs.push_back(std::move(rule));
+            return id;
+        }
+
+        // Far from the saved ones: another Mullion may have saved more of those
+        // by the next time the file is read.
+        static constexpr uint64_t FirstTemporary = uint64_t{ 1 } << 48;
+
+        DecidedCallback _decided;
+        std::function<std::string()> _makeKey;
+        Settings _settings;
+        std::vector<Program> _programs;
+        std::vector<Question> _questions;
+        std::vector<Enter> _enters;
+        std::vector<NextTime> _nextTime;
+        std::vector<Candidate> _candidates;
+        std::deque<Entry> _activity;
+        Undo _undo;
+        Time _allowAllUntil{ 0 };
+        size_t _unseen{ 0 };
+        uint64_t _awaySeen{ 0 };
+        uint32_t _changes{ 0 };
+        uint64_t _nextProgram{ 1 };
+        uint64_t _nextTemporary{ 0 };
+        uint64_t _nextQuestion{ 0 };
+        uint64_t _nextAsk{ 0 };
+        uint64_t _nextEntry{ 0 };
+        uint64_t _nextUndo{ 0 };
+    };
+}

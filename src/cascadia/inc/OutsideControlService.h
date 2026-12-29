@@ -1,0 +1,548 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+//
+// The rules of OutsideControlGate.h with a file, a clock and threads around
+// them (doc/control-pipe.md, "Asking first"). The pipe's threads hand requests
+// in and wait on an event; windows read what is there and answer. Every call
+// may come from any thread, takes a lock for as long as it computes, and never
+// waits for a person.
+
+#pragma once
+
+#include "OutsideControlIdentity.h"
+#include "OutsideControlStore.h"
+
+#include <map>
+#include <memory>
+
+namespace OutsideGate
+{
+    // One request on its way through. The pipe's thread waits for `Event`.
+    class Ticket
+    {
+    public:
+        Ticket() :
+            _event{ CreateEventW(nullptr, TRUE, FALSE, nullptr) } {}
+
+        // Signalled once it is decided, from the start if nobody is asked.
+        HANDLE Event() const noexcept { return _event.Get(); }
+
+        bool IsDecided() const noexcept { return WaitForSingleObject(_event.Get(), 0) == WAIT_OBJECT_0; }
+
+        // Only once it is decided.
+        const Decision& Result() const noexcept { return _decision; }
+
+        const Request& Asked() const noexcept { return _request; }
+
+    private:
+        friend class Service;
+
+        details::Handle _event;
+        Client _client;
+        Request _request;
+        Decision _decision;
+        Time _started{ 0 };
+        uint32_t _seconds{ 0 };
+    };
+
+    struct Reply
+    {
+        std::string error;
+        std::string message;
+    };
+
+    class Service
+    {
+    public:
+        // What a test puts in place of the clock and the person.
+        struct World
+        {
+            std::function<Time()> now;
+            std::function<bool()> away{ IsAway };
+            std::function<Time()> untilMidnight;
+        };
+
+        // `changed` is told what changed, on whichever thread changed it, and
+        // may call back in here.
+        Service(std::filesystem::path file, std::function<void(uint32_t)> changed, World world = {}) :
+            _file{ std::move(file) },
+            _changed{ std::move(changed) },
+            _world{ std::move(world) },
+            _gate{ [this](const Decision& decision) { _decided(decision); } }
+        {
+            if (!_world.now)
+            {
+                // Time that only goes forward, so that setting the clock back
+                // can't make an hour longer.
+                FILETIME started{};
+                GetSystemTimePreciseAsFileTime(&started);
+                const auto wall = static_cast<Time>(((static_cast<uint64_t>(started.dwHighDateTime) << 32) | started.dwLowDateTime) / 10000) - 11'644'473'600'000;
+                _world.now = [wall, from = GetTickCount64()]() { return wall + static_cast<Time>(GetTickCount64() - from); };
+            }
+            if (!_world.untilMidnight)
+            {
+                _world.untilMidnight = []() {
+                    SYSTEMTIME time{};
+                    GetLocalTime(&time);
+                    return Day - (time.wHour * Hour + time.wMinute * 60 * Second + time.wSecond * Second + time.wMilliseconds);
+                };
+            }
+            _mutexName = L"Local\\mullion-outside-control-";
+            const auto path = details::LowerInvariant(_file.Path().native());
+            if (const auto hash = HashKey({ reinterpret_cast<const char*>(path.data()), path.size() * sizeof(wchar_t) }))
+            {
+                const auto hex = ToHex(*hash);
+                _mutexName.append(hex.begin(), hex.end());
+            }
+            const std::scoped_lock lock{ _lock };
+            _sync();
+            _savedAt = _world.now();
+            _gate.TakeChanges();
+        }
+
+        ~Service()
+        {
+            const std::scoped_lock lock{ _lock };
+            _locked([&]() {
+                _sync();
+                _save();
+            });
+        }
+
+        Service(const Service&) = delete;
+        Service& operator=(const Service&) = delete;
+
+        // ---- the pipe --------------------------------------------------------
+
+        // Reads and may hash a file, so not under the lock.
+        Client Identify(HANDLE process, uint32_t pid, uint64_t connectedAt, std::wstring_view ancestry)
+        {
+            return _files.IdentifyProcess(process, pid, connectedAt, ancestry);
+        }
+
+        std::shared_ptr<Ticket> Submit(Client client, Request request)
+        {
+            auto ticket = std::make_shared<Ticket>();
+            ticket->_client = client;
+            ticket->_request = request;
+            const auto away = _world.away();
+            _do([&]() {
+                _sync();
+                const auto now = _world.now();
+                ticket->_started = now;
+                ticket->_seconds = _gate.GetSettings().noAnswerSeconds;
+                auto decision = ticket->Event() ? _gate.Submit(client, std::move(request), now, away) : Decision{};
+                if (decision.verdict == Verdict::Waiting)
+                {
+                    _waiting.emplace(decision.ask, ticket);
+                    return;
+                }
+                ticket->_decision = std::move(decision);
+                SetEvent(ticket->Event());
+            });
+            return ticket;
+        }
+
+        // Refuses what has waited too long. Returns the milliseconds until
+        // there is more of that, or -1.
+        Time Tick()
+        {
+            Time next = -1;
+            _do([&]() {
+                const auto now = _world.now();
+                _gate.Tick(now);
+                next = _gate.UntilNextTick(now);
+            });
+            return next;
+        }
+
+        void HangUp(const std::shared_ptr<Ticket>& ticket)
+        {
+            _do([&]() {
+                for (const auto& [ask, waiting] : _waiting)
+                {
+                    if (waiting == ticket)
+                    {
+                        _gate.HangUp(ask);
+                        break;
+                    }
+                }
+            });
+        }
+
+        // What to answer a program whose request was not allowed.
+        static Reply ReplyTo(const Ticket& ticket)
+        {
+            const auto& decision = ticket.Result();
+            switch (decision.outcome)
+            {
+            case Outcome::Blocked:
+                return { "blocked", "This program is blocked in Mullion." };
+            case Outcome::RefusedBySetting:
+                return { "blocked", "This kind of request is blocked in Mullion." };
+            case Outcome::NoAnswer:
+                return { "no-answer", "Nobody answered within " + std::to_string(ticket._seconds) + " seconds." };
+            case Outcome::Away:
+                return { "no-answer", "Nobody is at the PC." };
+            case Outcome::HungUp:
+                return { "no-answer", "The program hung up." };
+            case Outcome::Busy:
+                return { "busy", "Too many requests are waiting." };
+            case Outcome::TooLong:
+                return { "denied", "This is too long to show in a question. Send at most " + std::to_string(MaxAskedText) + " characters at a time." };
+            case Outcome::NotAsked:
+                return { decision.error.empty() ? "failed" : decision.error, {} };
+            default:
+                return { "denied", "The person said no this time." };
+            }
+        }
+
+        // How it ended, for the list.
+        void Completed(const Ticket& ticket, bool ok, std::wstring result)
+        {
+            _do([&]() {
+                _gate.Finished(ticket._client, ticket._request, ticket._decision, ok, std::move(result), ticket._started, _world.now());
+            });
+        }
+
+        // A request that was refused before any rule was looked at.
+        void Refused(Client client, Request request, Outcome outcome, std::wstring result)
+        {
+            _do([&]() {
+                Decision decision;
+                decision.outcome = outcome;
+                const auto now = _world.now();
+                _gate.Finished(client, request, decision, false, std::move(result), now, now);
+            });
+        }
+
+        void TabClosed(uint64_t tab)
+        {
+            _do([&]() { _gate.TabClosed(tab); });
+        }
+
+        // ---- what a window shows ---------------------------------------------
+
+        template<typename F>
+        auto Look(F&& look)
+        {
+            const std::scoped_lock lock{ _lock };
+            return look(static_cast<const Gate&>(_gate));
+        }
+
+        Time Now() const { return _world.now(); }
+
+        // The file that could not be read and where it is now, for the page.
+        std::filesystem::path BrokenFile()
+        {
+            const std::scoped_lock lock{ _lock };
+            return _broken;
+        }
+
+        // ---- what a person does ----------------------------------------------
+
+        Answered Give(uint64_t question, uint32_t revision, Answer answer)
+        {
+            Answered out;
+            _change([&]() { out = _gate.Give(question, revision, answer, _world.now()); });
+            return out;
+        }
+
+        bool LeaveOut(uint64_t question, uint64_t ask)
+        {
+            auto out = false;
+            _do([&]() { out = _gate.LeaveOut(question, ask, _world.now()); });
+            return out;
+        }
+
+        bool TakeBack(uint64_t undo)
+        {
+            auto out = false;
+            _change([&]() { out = _gate.TakeBack(undo); });
+            return out;
+        }
+
+        void AllowAll(uint32_t minutes)
+        {
+            _do([&]() { _gate.AllowAll(static_cast<Time>(minutes) * 60 * Second, _world.now()); });
+        }
+
+        void StopAllowAll()
+        {
+            _do([&]() { _gate.StopAllowAll(); });
+        }
+
+        void SetKind(Kind kind, Rule rule)
+        {
+            _change([&]() { _gate.SetKind(kind, rule); });
+        }
+
+        void SetNoAnswerSeconds(uint32_t seconds)
+        {
+            _change([&]() { _gate.SetNoAnswerSeconds(seconds); });
+        }
+
+        void SetBehind(Behind behind)
+        {
+            _change([&]() { _gate.SetBehind(behind); });
+        }
+
+        bool SetProgramKind(uint64_t program, Kind kind, Rule rule)
+        {
+            auto out = false;
+            _change([&]() { out = _gate.SetProgramKind(program, kind, rule); });
+            return out;
+        }
+
+        bool Forget(uint64_t program)
+        {
+            auto out = false;
+            _change([&]() { out = _gate.Forget(program); });
+            return out;
+        }
+
+        // 0 for a host or a file that can't be read.
+        uint64_t AddProgram(const std::wstring& path)
+        {
+            const auto client = _files.IdentifyFile(path);
+            uint64_t out = 0;
+            _change([&]() { out = _gate.AddProgram(client, std::nullopt, {}, {}, _world.now()); });
+            return out;
+        }
+
+        std::string AddKey(std::wstring_view name, uint64_t& program)
+        {
+            std::string out;
+            _change([&]() { out = _gate.AddKey(name, _world.now(), program); });
+            return out;
+        }
+
+        // "Always allow" and "Block" on a request in the list.
+        uint64_t AllowLike(uint64_t entry)
+        {
+            uint64_t out = 0;
+            _change([&]() {
+                if (const auto found = _entry(entry); found && !found->client.path.empty())
+                {
+                    out = _gate.AddProgram(found->client, found->request.kind, found->request.action, found->request.actionName, _world.now());
+                }
+            });
+            return out;
+        }
+
+        uint64_t BlockLike(uint64_t entry)
+        {
+            uint64_t out = 0;
+            _change([&]() {
+                if (const auto found = _entry(entry))
+                {
+                    // The caller as sent gives the name; the list may have cut it.
+                    out = _gate.BlockProgram(found->client, found->request.caller, _world.now());
+                }
+            });
+            return out;
+        }
+
+        bool AllowNextTime(uint64_t entry, bool allow)
+        {
+            auto out = false;
+            _do([&]() { out = _gate.AllowNextTime(entry, allow, _world.now() + _world.untilMidnight()); });
+            return out;
+        }
+
+        void ForgetRefusedWhileAway()
+        {
+            _do([&]() { _gate.ForgetRefusedWhileAway(); });
+        }
+
+        void MarkSeen()
+        {
+            _do([&]() { _gate.MarkSeen(); });
+        }
+
+        // Who used the pipe before, from the log. `path` instead of a client:
+        // the file is looked at as it is today.
+        struct UsedBefore
+        {
+            Time when{ 0 };
+            std::wstring path;
+            std::wstring caller;
+            std::wstring ancestry;
+            Kind kind{ Kind::Type };
+            std::wstring action;
+        };
+
+        bool WantsFirstStart()
+        {
+            const std::scoped_lock lock{ _lock };
+            return !_gate.GetSettings().firstStartDone;
+        }
+
+        void OfferFirstStart(const std::vector<UsedBefore>& before)
+        {
+            std::map<std::wstring, Client> known;
+            std::vector<Used> used;
+            for (const auto& one : before)
+            {
+                auto found = known.find(one.path);
+                if (found == known.end())
+                {
+                    found = known.emplace(one.path, _files.IdentifyFile(one.path)).first;
+                }
+                auto client = found->second;
+                if (IsUnderWsl(one.ancestry))
+                {
+                    client.host = Host::Wsl;
+                }
+                used.push_back({ one.when, ShownName(client, one.caller), client, one.kind, one.action });
+            }
+            _change([&]() { _gate.OfferFirstStart(used, _world.now()); });
+        }
+
+        void AnswerFirstStart(const std::vector<uint64_t>& keep)
+        {
+            _change([&]() { _gate.AnswerFirstStart(keep, _world.now()); });
+        }
+
+    private:
+        static constexpr Time SaveUseEvery = 5 * 60 * Second;
+
+        // Runs it under the lock, and tells about it afterwards.
+        template<typename F>
+        void _do(F&& what)
+        {
+            uint32_t changes = 0;
+            {
+                const std::scoped_lock lock{ _lock };
+                what();
+                const auto now = _world.now();
+                if (now - _savedAt > SaveUseEvery)
+                {
+                    _savedAt = now;
+                    _locked([&]() {
+                        _sync();
+                        _save();
+                    });
+                }
+                changes = _gate.TakeChanges();
+            }
+            if (changes != 0 && _changed)
+            {
+                _changed(changes);
+            }
+        }
+
+        // The same for what is to be kept: with the newest file, and saved.
+        template<typename F>
+        void _change(F&& what)
+        {
+            _do([&]() {
+                _locked([&]() {
+                    _sync();
+                    what();
+                    _save();
+                });
+            });
+        }
+
+        // One Mullion at a time between reading the file and writing it. A
+        // Mullion that hangs with it doesn't stop this one.
+        template<typename F>
+        void _locked(F&& what)
+        {
+            const details::Handle mutex{ CreateMutexW(nullptr, FALSE, _mutexName.c_str()) };
+            const auto wait = mutex ? WaitForSingleObject(mutex.Get(), 500) : WAIT_FAILED;
+            what();
+            if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED)
+            {
+                ReleaseMutex(mutex.Get());
+            }
+        }
+
+        // Another Mullion or a person may have written the file.
+        void _sync()
+        {
+            Saved saved;
+            switch (_file.Read(saved))
+            {
+            case SavedFile::State::Read:
+                _gate.Load(std::move(saved));
+                _known = true;
+                break;
+            case SavedFile::State::Missing:
+                // Gone while this runs: what it said still holds, or deleting
+                // it would be a way out of being blocked.
+                if (_known)
+                {
+                    _written.clear();
+                    _save();
+                }
+                _known = true;
+                break;
+            case SavedFile::State::Broken:
+                _gate.LoadBroken();
+                _known = _file.KeepAside();
+                _broken = _known ? _file.Aside() : _file.Path();
+                // So that the next start asks for everything too.
+                _written.clear();
+                _save();
+                break;
+            case SavedFile::State::Busy:
+                if (!_known)
+                {
+                    _gate.LoadBroken();
+                }
+                break;
+            case SavedFile::State::Same:
+            default:
+                break;
+            }
+        }
+
+        // Never over a file that hasn't been read.
+        void _save()
+        {
+            if (!_known)
+            {
+                return;
+            }
+            const auto saved = _gate.Export();
+            auto text = WriteSaved(saved);
+            if (text != _written && _file.Write(saved))
+            {
+                _written = std::move(text);
+            }
+        }
+
+        void _decided(const Decision& decision)
+        {
+            if (const auto found = _waiting.find(decision.ask); found != _waiting.end())
+            {
+                found->second->_decision = decision;
+                SetEvent(found->second->Event());
+                _waiting.erase(found);
+            }
+        }
+
+        const Entry* _entry(uint64_t id) const
+        {
+            const auto& entries = _gate.Activity();
+            const auto found = std::find_if(entries.begin(), entries.end(), [&](const Entry& entry) { return entry.id == id; });
+            return found == entries.end() ? nullptr : &*found;
+        }
+
+        std::mutex _lock;
+        SavedFile _file;
+        FileReader _files;
+        std::function<void(uint32_t)> _changed;
+        World _world;
+        Gate _gate;
+        std::map<uint64_t, std::shared_ptr<Ticket>> _waiting;
+        std::wstring _mutexName;
+        std::filesystem::path _broken;
+        std::string _written;
+        Time _savedAt{ 0 };
+        // Whether what is in the file, or that there is none, is known.
+        bool _known{ false };
+    };
+}

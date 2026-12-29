@@ -25,6 +25,11 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Tests = "$Root\src\cascadia\UnitTests_Control"
 $TaefSources = @(
     "$Tests\ControlPipeProtocolTests.cpp"
+    "$Tests\OutsideControlTextTests.cpp"
+    "$Tests\OutsideControlGateTests.cpp"
+    "$Tests\OutsideControlStoreTests.cpp"
+    "$Tests\OutsideControlIdentityTests.cpp"
+    "$Tests\OutsideControlServiceTests.cpp"
     "$Tests\AgentSkillTests.cpp"
     "$Tests\ActivityLogTests.cpp"
     "$Tests\ResourceLogTests.cpp"
