@@ -938,10 +938,16 @@ namespace OutsideParts
             for (const auto& span : spans)
             {
                 std::wstring text{ span.Text };
-                if (!isCodeBlock && isNewLine)
+                if (!isCodeBlock)
                 {
-                    // Where a picture was left out nothing stands in its line.
-                    text.erase(0, std::min(text.find_first_not_of(L'\n'), text.size()));
+                    // Where a picture was left out nothing stands in its line. An
+                    // empty line never means anything here: it ends the block.
+                    if (isNewLine)
+                    {
+                        text.erase(0, std::min(text.find_first_not_of(L'\n'), text.size()));
+                    }
+                    const auto [first, last] = std::ranges::unique(text, [](const auto a, const auto b) { return a == L'\n' && b == L'\n'; });
+                    text.erase(first, last);
                 }
                 if (text.empty())
                 {

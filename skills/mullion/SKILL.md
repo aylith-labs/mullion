@@ -55,7 +55,7 @@ and its tab-row badge.
 
 ## When Mullion asks first
 
-With asking turned on, `send` and `focus` wait until the person answers, for up to 60 seconds (30
+Asking is on by default. Then `send` and `focus` wait until the person answers, for up to 60 seconds (30
 to 300 in Mullion's settings). Give the command that long. Reading is normally not asked about.
 
 | Answer | What to do |
