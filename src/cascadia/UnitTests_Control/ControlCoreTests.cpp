@@ -40,6 +40,7 @@ namespace ControlUnitTests
         TEST_METHOD(TestClearScreen);
         TEST_METHOD(TestClearAll);
         TEST_METHOD(TestReadEntireBuffer);
+        TEST_METHOD(TestReadViewportBeforeInitialize);
 
         TEST_METHOD(TestSelectCommandSimple);
         TEST_METHOD(TestSelectOutputSimple);
@@ -70,9 +71,14 @@ namespace ControlUnitTests
         TEST_METHOD(TestProgramStatus);
         TEST_METHOD(TestLongHistory);
         TEST_METHOD(TestFullHistoryKeepsPlaceWhenResized);
+        TEST_METHOD(TestHistorySurvivesRestart);
+        TEST_METHOD(TestProgramGoesOnInNewTerminal);
 
         TEST_METHOD(TestVisibleLinks);
         TEST_METHOD(TestLinkLabels);
+
+        TEST_METHOD(TestScrollPositionChangedIsThrottled);
+        TEST_METHOD(TestScrollToMarkRaisesVisibleViewport);
 
         TEST_CLASS_SETUP(ModuleSetup)
         {
@@ -262,7 +268,7 @@ namespace ControlUnitTests
         auto core = createCore(*settings, *conn);
         VERIFY_IS_NOT_NULL(core);
 
-        VERIFY_ARE_EQUAL(L"Impact", std::wstring_view{ core->_actualFont.GetFaceName() });
+        VERIFY_ARE_EQUAL(L"Impact", std::wstring_view{ core->_desiredFont.GetFaceName() });
     }
 
     void ControlCoreTests::TestClearScrollback()
@@ -393,6 +399,22 @@ namespace ControlUnitTests
         Log::Comment(L"Check the buffer contents");
         VERIFY_ARE_EQUAL(L"This is some text\r\nwith varying amounts\r\nof whitespace\r\n",
                          core->ReadEntireBuffer());
+    }
+
+    // The control pipe can ask for the text of a pane that was never drawn.
+    void ControlCoreTests::TestReadViewportBeforeInitialize()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+
+        VERIFY_ARE_EQUAL(L"", core->ReadViewportText(0));
+        VERIFY_IS_FALSE(core->ViewportContains(L"Foo"));
+
+        _standardInit(core);
+        conn->WriteInput(winrt_wstring_to_array_view(L"Foo"));
+        VERIFY_ARE_EQUAL(L"Foo", core->ReadViewportText(0));
+        VERIFY_IS_TRUE(core->ViewportContains(L"Foo"));
     }
 
     static void _writePrompt(const winrt::com_ptr<MockConnection>& conn, const std::wstring_view& path)
@@ -968,6 +990,37 @@ namespace ControlUnitTests
         report = Parse(L"state=idle:msg=YeKArmI=");
         VERIFY_IS_TRUE(report.has_value());
         VERIFY_ARE_EQUAL(L"ab", report->record.message);
+
+        Log::Comment(L"Why, until when and how many");
+        report = Parse(L"state=idle:detail=scheduled:until=1796901900000:count=2");
+        VERIFY_IS_TRUE(report.has_value());
+        VERIFY_ARE_EQUAL(L"scheduled", report->record.detail);
+        VERIFY_ARE_EQUAL(1796901900000ull, report->record.until.value_or(0));
+        VERIFY_ARE_EQUAL(2u, report->record.count.value_or(0));
+        VERIFY_IS_TRUE(ReasonOf(report->record) == L"scheduled");
+
+        Log::Comment(L"What can't be read is left out, and the report still counts");
+        for (const auto detail : { L"Scheduled", L"-scheduled", L"a;b", L"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" })
+        {
+            report = Parse(fmt::format(L"state=idle:detail=listening:detail={}:until=-5:count=4294967296", detail));
+            VERIFY_IS_TRUE(report.has_value());
+            VERIFY_ARE_EQUAL(L"", report->record.detail);
+            VERIFY_IS_FALSE(report->record.until.has_value());
+            VERIFY_IS_FALSE(report->record.count.has_value());
+        }
+        report = Parse(L"state=idle:detail=x-vendor-12345678901234567890123:until=18446744073709551615:count=4294967295");
+        VERIFY_ARE_EQUAL(L"x-vendor-12345678901234567890123", report->record.detail);
+        VERIFY_ARE_EQUAL(UINT64_MAX, report->record.until.value_or(0));
+        VERIFY_ARE_EQUAL(UINT32_MAX, report->record.count.value_or(0));
+        VERIFY_IS_FALSE(Parse(L"state=idle:until=18446744073709551616")->record.until.has_value());
+
+        Log::Comment(L"A known reason counts for its own states only, any other for all of them");
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=working:detail=scheduled")->record).empty());
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=idle:detail=starting")->record).empty());
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=done:detail=listening")->record) == L"listening");
+        VERIFY_IS_TRUE(ReasonOf(Parse(L"state=working:detail=indexing_repo")->record) == L"indexing_repo");
+        VERIFY_IS_TRUE(Parse(L"state=blocked:detail=question")->record.need == Need::Question);
+        VERIFY_IS_TRUE(Parse(L"state=blocked:kind=auth:detail=x-acme-policy")->record.need == Need::Auth);
     }
 
     void ControlCoreTests::TestProgramStatusRecords()
@@ -1003,6 +1056,14 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(records.MarkSeen());
         VERIFY_IS_FALSE(records.MarkSeen());
         VERIFY_IS_TRUE(records.Current()->state == State::Idle);
+
+        Log::Comment(L"A program that has ended waits for nothing");
+        VERIFY_IS_TRUE(say(L"state=done:detail=scheduled:until=5:count=2"));
+        VERIFY_IS_TRUE(records.EndProgram());
+        VERIFY_ARE_EQUAL(L"", records.Current()->detail);
+        VERIFY_IS_FALSE(records.Current()->until.has_value());
+        VERIFY_IS_FALSE(records.EndProgram());
+        VERIFY_IS_TRUE(say(L"state=clear"));
 
         Log::Comment(L"The latest of equals, and a report replaces the one before it whole");
         VERIFY_IS_TRUE(say(L"state=working:id=a:progress=10"));
@@ -1090,6 +1151,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(core->GetProgramStatus().Need() == Control::ProgramNeed::Question);
         VERIFY_IS_NULL(core->GetProgramStatus().Progress());
         VERIFY_ARE_EQUAL(L"Tests: Run tests?", core->GetProgramStatus().Message());
+        VERIFY_ARE_EQUAL(L"", core->GetProgramStatus().Reason());
 
         Log::Comment(L"Looking at it doesn't answer the question");
         core->MarkProgramStatusSeen();
@@ -1518,6 +1580,140 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(L"old output\r\n", core->ReadEntireBuffer());
     }
 
+    void ControlCoreTests::TestProgramGoesOnInNewTerminal()
+    {
+        const auto path = std::filesystem::temp_directory_path() / L"mullion-keep-running-test.txt";
+        const auto cleanup = wil::scope_exit([&]() noexcept {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        });
+
+        std::wstring lines;
+        for (auto i = 0; i < 100; ++i)
+        {
+            fmt::format_to(std::back_inserter(lines), FMT_COMPILE(L"\x1b[3{}mline {}\x1b[m\r\n"), i % 8, i);
+        }
+
+        struct Case
+        {
+            const wchar_t* name;
+            std::wstring before; // what the program printed while there was a window
+            std::wstring after; // ...and what comes next
+        };
+        const Case cases[]{
+            { L"A few lines", L"one\r\ntwo\r\n> ", L"echo hello" },
+            { L"Nothing at all", L"", L"hello" },
+            { L"A long history", lines + L"> ", L"echo hello\r\nhello\r\n> " },
+            { L"Text in the last column of the last row", lines + std::wstring(30, L'x'), L"next row" },
+            { L"The screen was cleared", lines + L"\x1b[2J\x1b[H> ", L"after\r\n> " },
+            { L"In the middle of the screen", lines + L"\x1b[5;7H\x1b[1;44mhere", L"and on\x1b[m" },
+            { L"Margins, colors and modes", lines + L"\x1b[3;9r\x1b[?1h\x1b[?1003h\x1b[?1006h\x1b[?2004h\x1b[?25l\x1b[?7l\x1b[5 q\x1b]4;1;#123456\x1b\\\x1b]11;#101010\x1b\\\x1b[9;1H\x1b(0", L"\r\nqqq\x1b(B" },
+            { L"A full-screen program", lines + L"> vim\x1b[?1049h\x1b[2J\x1b[H\x1b[7mtitle\x1b[m\x1b[10;3Htext", L"more\x1b[?1049l\r\n> " },
+            { L"In the middle of a sequence", lines + L"\x1b[38;2;1", L"0;20;30mcolored\x1b[m" },
+            { L"In the middle of a title", lines + L"\x1b]2;half a", L" title\x07text" },
+        };
+
+        for (const auto& test : cases)
+        {
+            Log::Comment(test.name);
+            auto [settings, conn] = _createSettingsAndConnection();
+            settings->HistorySize(1000);
+            auto core = createCore(*settings, *conn);
+            _standardInit(core);
+            conn->WriteInput(winrt_wstring_to_array_view(test.before));
+            core->PersistToPath(path.native(), false);
+            const auto screen = core->SerializeScreen();
+
+            auto [newSettings, newConn] = _createSettingsAndConnection();
+            newSettings->HistorySize(1000);
+            auto newCore = createCore(*newSettings, *newConn);
+            _standardInit(newCore);
+            newCore->RestoreFromPath(path.c_str(), false, true);
+            newConn->WriteInput(winrt_wstring_to_array_view(screen));
+
+            const auto compare = [&]() {
+                VERIFY_ARE_EQUAL(std::wstring{ core->ReadEntireBuffer() }, std::wstring{ newCore->ReadEntireBuffer() });
+                VERIFY_ARE_EQUAL(core->_terminal->GetViewport().Top(), newCore->_terminal->GetViewport().Top());
+                VERIFY_ARE_EQUAL(core->_terminal->GetTextBuffer().GetCursor().GetPosition(), newCore->_terminal->GetTextBuffer().GetCursor().GetPosition());
+                // This has everything else.
+                VERIFY_ARE_EQUAL(core->SerializeScreen(), newCore->SerializeScreen());
+            };
+
+            // The first one gave away the sequence that wasn't complete.
+            const auto unfinished = newCore->_terminal->GetStateMachine().TakeUnfinishedSequence();
+            compare();
+
+            Log::Comment(L"...and after more output");
+            for (const auto& c : { conn, newConn })
+            {
+                c->WriteInput(winrt_wstring_to_array_view(unfinished + test.after));
+            }
+            compare();
+        }
+    }
+
+    void ControlCoreTests::TestHistorySurvivesRestart()
+    {
+        const auto path = std::filesystem::temp_directory_path() / L"mullion-history-test.txt";
+        const auto cleanup = wil::scope_exit([&]() noexcept {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        });
+        const auto firstBytes = [&]() {
+            std::array<char, 2> bytes{};
+            std::ifstream{ path, std::ios::binary }.read(bytes.data(), bytes.size());
+            return bytes;
+        };
+        const auto restored = [&]() {
+            auto [settings, conn] = _createSettingsAndConnection();
+            settings->HistorySize(100000);
+            auto core = createCore(*settings, *conn);
+            _standardInit(core);
+            core->RestoreFromPath(path.c_str(), false);
+            return std::wstring{ core->ReadEntireBuffer() };
+        };
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->HistorySize(100000);
+        auto core = createCore(*settings, *conn);
+        _standardInit(core);
+
+        Log::Comment(L"A short one is text that Windows Terminal can read, too");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b[31mred\x1b[m \x6f22\x5b57 \xD83D\xDE00\r\n"));
+        core->PersistToPath(path.native(), false);
+        VERIFY_IS_TRUE(firstBytes() == (std::array{ '\xff', '\xfe' }));
+        VERIFY_ARE_EQUAL(std::wstring{ core->ReadEntireBuffer() }, restored());
+
+        Log::Comment(L"A long one is compressed, and comes back whole");
+        std::wstring text;
+        for (auto i = 0; i < 40000; ++i)
+        {
+            fmt::format_to(std::back_inserter(text), FMT_COMPILE(L"\x1b[3{}mline {}\x1b[m \x6f22 \xD83D\xDE00\r\n"), i % 8, i);
+        }
+        conn->WriteInput(winrt_wstring_to_array_view(text));
+        core->PersistToPath(path.native(), false);
+        VERIFY_IS_TRUE(firstBytes() == (std::array{ '\x1f', '\x8b' }));
+        const std::wstring all{ core->ReadEntireBuffer() };
+        const auto again = restored();
+        VERIFY_IS_TRUE(all == again);
+        VERIFY_ARE_NOT_EQUAL(std::wstring::npos, again.find(L"line 0 "));
+        VERIFY_ARE_NOT_EQUAL(std::wstring::npos, again.find(L"line 39999 "));
+
+        Log::Comment(L"Without new text there is nothing to write");
+        std::filesystem::resize_file(path, 2);
+        core->PersistToPath(path.native(), false);
+        VERIFY_ARE_EQUAL(uintmax_t{ 2 }, std::filesystem::file_size(path));
+        conn->WriteInput(winrt_wstring_to_array_view(L"more\r\n"));
+        core->PersistToPath(path.native(), false);
+        VERIFY_IS_GREATER_THAN(std::filesystem::file_size(path), uintmax_t{ 2 });
+        VERIFY_IS_FALSE(std::filesystem::exists(path.native() + L".tmp"));
+
+        Log::Comment(L"What was cleared is not kept in the file");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b[3J"));
+        core->PersistToPath(path.native(), false);
+        VERIFY_ARE_EQUAL(std::wstring::npos, restored().find(L"line 0 "));
+    }
+
     void ControlCoreTests::TestCommandFinishWording()
     {
         using namespace ::TerminalApp::CommandFinish;
@@ -1531,5 +1727,117 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"abc\x2026" }, Shorten(L"abcdef", 3));
         Log::Comment(L"The cut never leaves half an emoji");
         VERIFY_ARE_EQUAL(std::wstring{ L"ab\x2026" }, Shorten(L"ab\xD83D\xDE00zz", 3));
+    }
+
+    void ControlCoreTests::TestScrollPositionChangedIsThrottled()
+    {
+        std::atomic<int> callbacks{ 0 };
+        std::atomic<bool> raisedOffDispatcher{ false };
+        std::atomic<int> lastViewTop{ -1 };
+        std::atomic<int> lastBufferSize{ -1 };
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        core->ScrollPositionChanged = [&, dispatcher = core->_dispatcher](const Control::implementation::CoreScrollPositionUpdate& args) {
+            ++callbacks;
+            if (!dispatcher.HasThreadAccess())
+            {
+                raisedOffDispatcher = true;
+            }
+            lastViewTop = args.viewportTop;
+            lastBufferSize = args.bufferHeight;
+            til::atomic_notify_one(lastBufferSize);
+        };
+
+        // _inUnitTests disables throttling. This test, puzzlingly, wants to test throttling.
+        core->_inUnitTests = false;
+        auto restore = wil::scope_exit([&]() {
+            // Prevent ~ControlCore from throwing since we're driving it from a background thread.
+            core->_inUnitTests = true;
+        });
+
+        Log::Comment(L"Print 100 lines in a single write. The last 81 line feeds scroll the viewport.");
+        std::wstring output;
+        for (auto i = 0; i < 100; ++i)
+        {
+            output.append(L"Foo\r\n");
+        }
+        conn->WriteInput(winrt_wstring_to_array_view(output));
+
+        const auto expectedViewTop = core->ScrollOffset();
+        const auto expectedBufferSize = core->BufferHeight();
+        VERIFY_ARE_EQUAL(81, expectedViewTop);
+        VERIFY_ARE_EQUAL(101, expectedBufferSize);
+
+        Log::Comment(L"Wait for the throttled update with the final position");
+        int lastReadBufferSize;
+        while ((lastReadBufferSize = lastBufferSize.load()) != expectedBufferSize)
+        {
+            VERIFY_IS_TRUE(til::atomic_wait(lastBufferSize, lastReadBufferSize, 5000));
+        }
+
+        VERIFY_ARE_EQUAL(expectedBufferSize, lastBufferSize.load());
+        VERIFY_ARE_EQUAL(expectedViewTop, lastViewTop.load());
+        VERIFY_IS_FALSE(raisedOffDispatcher.load(), L"ScrollPositionChanged must be raised on the core's dispatcher");
+
+        Log::Comment(NoThrowString().Format(L"81 scroll notifications resulted in %d ScrollPositionChanged events", callbacks.load()));
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(callbacks.load(), 1);
+        VERIFY_IS_LESS_THAN(callbacks.load(), 81);
+    }
+
+    void ControlCoreTests::TestScrollToMarkRaisesVisibleViewport()
+    {
+        // Declared before the core, so that they outlive it.
+        auto events = 0;
+        auto lastViewTop = -1.;
+        auto lastViewHeight = -1.;
+        auto lastBufferSize = -1.;
+
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        Log::Comment(L"Print 100 lines, with prompt marks on rows 10 and 95");
+        for (auto i = 0; i < 100; ++i)
+        {
+            if (i == 10 || i == 95)
+            {
+                conn->WriteInput(winrt_wstring_to_array_view(L"\x1b]133;A\x7"));
+            }
+            conn->WriteInput(winrt_wstring_to_array_view(L"Foo\r\n"));
+        }
+        VERIFY_ARE_EQUAL(81, core->ScrollOffset());
+        VERIFY_ARE_EQUAL(101, core->BufferHeight());
+
+        core->ScrollPositionChanged = [&, dispatcher = core->_dispatcher](const Control::implementation::CoreScrollPositionUpdate& args) {
+            ++events;
+            lastViewTop = args.viewportTop;
+            lastViewHeight = args.viewportHeight;
+            lastBufferSize = args.bufferHeight;
+        };
+
+        // Expect one ScrollPositionChanged per call, for the (possibly clamped) viewport it scrolled to.
+        const auto scrollToMark = [&](const Control::ScrollToMarkDirection direction, const int expectedTop) {
+            events = 0;
+            core->ScrollToMark(direction);
+            VERIFY_ARE_EQUAL(expectedTop, core->ScrollOffset());
+            VERIFY_ARE_EQUAL(1, events);
+            VERIFY_ARE_EQUAL(expectedTop, lastViewTop);
+            VERIFY_ARE_EQUAL(20, lastViewHeight);
+            VERIFY_ARE_EQUAL(101, lastBufferSize);
+        };
+
+        Log::Comment(L"Previous: from the bottom (row 81) to the mark on row 10");
+        scrollToMark(Control::ScrollToMarkDirection::Previous, 10);
+        Log::Comment(L"Previous: there's no mark above row 10, so scroll to the top");
+        scrollToMark(Control::ScrollToMarkDirection::Previous, 0);
+        Log::Comment(L"Next: back to the mark on row 10");
+        scrollToMark(Control::ScrollToMarkDirection::Next, 10);
+        Log::Comment(L"Next: the mark on row 95 is on the last page, so the viewport stops at row 81");
+        scrollToMark(Control::ScrollToMarkDirection::Next, 81);
     }
 }

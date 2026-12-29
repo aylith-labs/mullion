@@ -448,6 +448,7 @@ namespace winrt::Microsoft::Terminal::Settings
 
         _ScrollState = profile.ScrollState();
 
+        _CursorBlinking = profile.CursorBlinking();
         _AntialiasingMode = profile.AntialiasingMode();
 
         if (profile.TabColor())
@@ -481,12 +482,14 @@ namespace winrt::Microsoft::Terminal::Settings
         _ForceVTInput = profile.ForceVTInput();
         _AllowKittyKeyboardMode = profile.AllowKittyKeyboardMode();
         _AllowVtChecksumReport = profile.AllowVtChecksumReport();
+        _AllowVtCursorBlinking = profile.AllowVtCursorBlinking();
         _AllowVtClipboardWrite = profile.AllowVtClipboardWrite();
         _AllowOscNotifications = profile.AllowOscNotifications();
         _ShowProgramStatus = profile.ShowProgramStatus();
         _WatchFor = profile.WatchFor();
         _PathTranslationStyle = profile.PathTranslationStyle();
         _DragDropDelimiter = profile.DragDropDelimiter();
+        _AllowTmuxControl = profile.AllowTmuxControl();
     }
 
     // Method Description:
@@ -511,6 +514,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _ShowPressedKeys = windowSettings.StreamerModeShowKeys();
         _ViMode = windowSettings.ViMode();
         _ViModeKeys = windowSettings.ViModeKeys();
+        _ShowResizeOverlay = windowSettings.ShowResizeOverlay();
         _ScrollToZoom = windowSettings.ScrollToZoom();
         _ImageClickToEnlarge = windowSettings.ImageClickToEnlarge();
         _ImageContextMenu = windowSettings.ImageContextMenu();

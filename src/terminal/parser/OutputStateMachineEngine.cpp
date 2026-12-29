@@ -742,6 +742,9 @@ IStateMachineEngine::StringHandler OutputStateMachineEngine::ActionDcsDispatch(c
     case DcsActionCodes::DECRSPS_RestorePresentationState:
         handler = _dispatch->RestorePresentationState(parameters.at(0));
         break;
+    case DcsActionCodes::TMUX_ControlEnter:
+        handler = _dispatch->EnterTmuxControl(parameters);
+        break;
     default:
         _dispatch->UnknownSequence();
         break;
@@ -768,6 +771,9 @@ IStateMachineEngine::StringHandler OutputStateMachineEngine::ActionApcDispatch(c
     {
     case L'G':
         handler = _dispatch->KittyGraphicsCommand();
+        break;
+    case L'2':
+        handler = _dispatch->GlyphProtocolCommand();
         break;
     default:
         break;

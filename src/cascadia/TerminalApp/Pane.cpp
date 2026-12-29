@@ -2284,6 +2284,15 @@ void Pane::_PaneHeaderClicked()
 // - <none>
 // Return Value:
 // - <none>
+void Pane::SplitPosition(const float position)
+{
+    if (!_IsLeaf() && std::abs(position - _desiredSplitPosition) > 0.0001f)
+    {
+        _desiredSplitPosition = position;
+        _CreateRowColDefinitions();
+    }
+}
+
 void Pane::_CreateRowColDefinitions()
 {
     const auto first = _desiredSplitPosition * 100.0f;
@@ -4047,14 +4056,15 @@ void Pane::BroadcastChar(const winrt::Microsoft::Terminal::Control::TermControl&
 }
 
 void Pane::BroadcastString(const winrt::Microsoft::Terminal::Control::TermControl& sourceControl,
-                           const winrt::hstring& text)
+                           const winrt::hstring& text,
+                           const winrt::Microsoft::Terminal::Control::WriteInputStringType type)
 {
     WalkTree([&](const auto& pane) {
         if (const auto& termControl{ pane->GetTerminalControl() })
         {
             if (termControl != sourceControl && !termControl.ReadOnly())
             {
-                termControl.RawWriteString(text);
+                termControl.WriteInputStringWithoutBroadcast(text, type);
             }
         }
     });

@@ -191,8 +191,9 @@ namespace winrt::Microsoft::Terminal::UI::implementation
     // Return Value:
     // - An IconElement with its IconSource set, if possible.
     template<typename TIconSource>
-    TIconSource _getIconSource(const winrt::hstring& iconPath, bool monochrome)
+    TIconSource _getIconSource(const winrt::hstring& icon, bool monochrome)
     {
+        const winrt::hstring iconPath{ ::Mullion::Agents::PlainIcon(icon) };
         TIconSource iconSource{ nullptr };
 
         // Before the paths: "agent:claude" would pass for a URI.
@@ -215,7 +216,7 @@ namespace winrt::Microsoft::Terminal::UI::implementation
             {
                 try
                 {
-                    typename FontIconSource<TIconSource>::type icon;
+                    typename FontIconSource<TIconSource>::type glyph;
                     const auto ch = til::at(iconPath, 0);
 
                     // The range of MDL2 Icons isn't explicitly defined, but
@@ -224,16 +225,16 @@ namespace winrt::Microsoft::Terminal::UI::implementation
                     const auto isMDL2Icon = ch >= L'\uE700' && ch <= L'\uF8FF';
                     if (isMDL2Icon)
                     {
-                        icon.FontFamily(winrt::Windows::UI::Xaml::Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
+                        glyph.FontFamily(winrt::Windows::UI::Xaml::Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
                     }
                     else
                     {
                         // Note: you _do_ need to manually set the font here.
-                        icon.FontFamily(winrt::Windows::UI::Xaml::Media::FontFamily{ L"Segoe UI" });
+                        glyph.FontFamily(winrt::Windows::UI::Xaml::Media::FontFamily{ L"Segoe UI" });
                     }
-                    icon.FontSize(12);
-                    icon.Glyph(iconPath);
-                    iconSource = icon;
+                    glyph.FontSize(12);
+                    glyph.Glyph(iconPath);
+                    iconSource = glyph;
                 }
                 CATCH_LOG();
             }
@@ -246,9 +247,9 @@ namespace winrt::Microsoft::Terminal::UI::implementation
             // Swapping between nullptr IconSources and non-null IconSources causes a crash
             // to occur, but swapping between IconSources with a null source and non-null IconSources
             // work perfectly fine :shrug:.
-            typename BitmapIconSource<TIconSource>::type icon;
-            icon.UriSource(nullptr);
-            iconSource = icon;
+            typename BitmapIconSource<TIconSource>::type empty;
+            empty.UriSource(nullptr);
+            iconSource = empty;
         }
 
         return iconSource;
@@ -397,8 +398,9 @@ namespace winrt::Microsoft::Terminal::UI::implementation
         return imageIconSource;
     }
 
-    Windows::UI::Xaml::Controls::IconElement IconPathConverter::IconWUX(const winrt::hstring& iconPath)
+    Windows::UI::Xaml::Controls::IconElement IconPathConverter::IconWUX(const winrt::hstring& path)
     {
+        const winrt::hstring iconPath{ ::Mullion::Agents::PlainIcon(path) };
         std::wstring_view iconPathWithoutIndex;
         const auto indexOpt = _getIconIndex(iconPath, iconPathWithoutIndex);
         if (!indexOpt.has_value())

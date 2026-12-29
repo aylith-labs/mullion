@@ -7,6 +7,15 @@ namespace Microsoft.Terminal.TerminalConnection
 {
     delegate void NewConnectionHandler(ConptyConnection connection);
 
+    // A session that runs without a window.
+    struct KeptSession
+    {
+        Guid Id;
+        String Description; // As it was given to Keep.
+        Int64 Since; // Unix seconds
+        Boolean IsRunning;
+    };
+
     [default_interface] runtimeclass ConptyConnection : ITerminalConnection
     {
         ConptyConnection();
@@ -25,6 +34,19 @@ namespace Microsoft.Terminal.TerminalConnection
         void SetCellSize(UInt32 width, UInt32 height);
 
         UInt64 RootProcessHandle();
+        UInt64 HostProcessHandle();
+
+        // For "Keep running". The programs that outlive Mullion are copied to this folder.
+        static void SetKeeperDirectory(String directory);
+        // After this no more output arrives. False if the program has ended, or can't be kept.
+        Boolean StopReading();
+        // Hands the session to the keeper, or leaves it there if it was never started.
+        // "screen" is what to print before its next output.
+        Boolean Keep(String description, String screen);
+        // Null if there is none. It stays with the keeper until it's started.
+        static ConptyConnection FindKept(Guid sessionId);
+        static KeptSession[] KeptSessions();
+        static void EndKept(Guid sessionId);
 
         static event NewConnectionHandler NewConnection;
         static void StartInboundListener();

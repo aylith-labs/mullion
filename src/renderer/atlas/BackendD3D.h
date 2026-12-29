@@ -9,6 +9,7 @@
 #include <til/flat_set.h>
 
 #include "Backend.h"
+#include "RetroArchPreset.h"
 
 namespace Microsoft::Console::Render::Atlas
 {
@@ -254,6 +255,7 @@ namespace Microsoft::Console::Render::Atlas
         ATLAS_ATTR_COLD void _drawTextOverlapSplit(const RenderingPayload& p, u16 y);
         [[nodiscard]] ATLAS_ATTR_COLD AtlasGlyphEntry* _drawGlyph(const RenderingPayload& p, const ShapedRow& row, AtlasFontFaceEntry& fontFaceEntry, u32 glyphIndex);
         AtlasGlyphEntry* _drawBuiltinGlyph(const RenderingPayload& p, const ShapedRow& row, AtlasFontFaceEntry& fontFaceEntry, u32 glyphIndex);
+        AtlasGlyphEntry* _drawCustomGlyph(const RenderingPayload& p, const ShapedRow& row, char32_t ch, u32 color);
         ShadingType _drawSoftFontGlyph(const RenderingPayload& p, const D2D1_RECT_F& rect, u32 glyphIndex);
         void _drawGlyphAtlasAllocate(const RenderingPayload& p, stbrp_rect& rect);
         static AtlasGlyphEntry* _drawGlyphAllocateEntry(const ShapedRow& row, AtlasFontFaceEntry& fontFaceEntry, u32 glyphIndex);
@@ -276,6 +278,9 @@ namespace Microsoft::Console::Render::Atlas
         ATLAS_ATTR_COLD size_t _drawCursorForegroundSlowPath(const CursorRect& c, size_t offset);
         void _drawSelection(const RenderingPayload& p);
         void _executeCustomShader(RenderingPayload& p);
+        void _updatePresets(const RenderingPayload& p);
+        void _addBackground(const RenderingPayload& p, ID3D11ShaderResourceView* input) const;
+        void _makeOpaque(const RenderingPayload& p) const;
         void _updateShaderGlobals(const RenderingPayload& p);
         void _updateShaderCursor(const RenderingPayload& p, u64 now);
         bool _shaderMoves(ID3DBlob* blob) const;
@@ -285,6 +290,8 @@ namespace Microsoft::Console::Render::Atlas
             wil::com_ptr<ID3D11PixelShader> shader;
             // GLSL expects that what is beyond the edge looks like the edge.
             bool clamp = false;
+            // If there is one, it draws, and not the shader.
+            std::shared_ptr<RetroArchPreset> preset;
         };
         struct CustomShaderTarget
         {
@@ -335,6 +342,12 @@ namespace Microsoft::Console::Render::Atlas
         u64 _customShaderFocusChange = 0;
         bool _customShaderCursorSeen = false;
         bool _customShaderMoves = false;
+        // For RetroArch presets. See _addBackground() and _makeOpaque().
+        CustomShaderTarget _customFlatTarget;
+        wil::com_ptr<ID3D11PixelShader> _customCopyShader;
+        wil::com_ptr<ID3D11BlendState> _customCopyBlendState;
+        wil::com_ptr<ID3D11PixelShader> _customOpaqueShader;
+        wil::com_ptr<ID3D11BlendState> _customOpaqueBlendState;
         wil::com_ptr<ID3D11Buffer> _customShaderConstantBuffer;
         wil::com_ptr<ID3D11SamplerState> _customShaderSamplerState;
         wil::com_ptr<ID3D11Texture2D> _customShaderTexture;
@@ -355,6 +368,10 @@ namespace Microsoft::Console::Render::Atlas
         std::vector<std::pair<u16, const GraphicsDraw*>> _graphicsQueue;
         u64 _graphicsFrame = 0;
         AtlasFontFaceEntry _builtinGlyphs;
+        // Those that programs drew themselves. What identifies one of them doesn't fit into a glyph
+        // index, and so they are numbered in the order in which they were drawn.
+        AtlasFontFaceEntry _customGlyphs;
+        std::unordered_map<u64, u16> _customGlyphIndices;
         Buffer<stbrp_node> _rectPackerData;
         stbrp_context _rectPacker{};
         til::CoordType _ligatureOverhangTriggerLeft = 0;

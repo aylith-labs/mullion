@@ -20,6 +20,42 @@ namespace MarkdownPreview
         return std::wstring{ source.substr(token.start, token.length) };
     }
 
+    // The longest line a preview draws. XAML can't measure text that doesn't wrap and
+    // has a line of some hundred thousand characters, such as a minified JSON file.
+    // The error comes up in the middle of a layout and closes the app.
+    inline constexpr size_t LongestLine = 10000;
+
+    // Ends every line longer than that with dots, and says whether there was one.
+    inline bool CutLongLines(std::wstring& text, size_t longest = LongestLine)
+    {
+        std::wstring result;
+        size_t copied = 0;
+        for (size_t start = 0; start < text.size();)
+        {
+            const auto end = std::min(text.find(L'\n', start), text.size());
+            if (end - start > longest)
+            {
+                auto cut = start + longest;
+                if (cut > start && text[cut - 1] >= 0xD800 && text[cut - 1] <= 0xDBFF)
+                {
+                    // Not between the two halves of a character.
+                    --cut;
+                }
+                result.append(text, copied, cut - copied);
+                result += L'\u2026';
+                copied = end;
+            }
+            start = end + 1;
+        }
+        if (copied == 0)
+        {
+            return false;
+        }
+        result.append(text, copied, std::wstring::npos);
+        text = std::move(result);
+        return true;
+    }
+
     inline std::wstring Language(std::wstring_view info)
     {
         auto value = std::wstring{ info.substr(0, info.find_first_of(L" \t\r\n")) };

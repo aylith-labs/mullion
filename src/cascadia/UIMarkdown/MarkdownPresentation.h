@@ -11,8 +11,10 @@ namespace MarkdownPresentation
     namespace Xaml = winrt::Windows::UI::Xaml;
     namespace Controls = Xaml::Controls;
 
-    inline Controls::TextBlock Code(const winrt::hstring& source, const winrt::hstring& language)
+    inline Controls::TextBlock Code(const winrt::hstring& whole, const winrt::hstring& language)
     {
+        std::wstring lines{ whole };
+        const auto source = MarkdownPreview::CutLongLines(lines) ? winrt::hstring{ lines } : whole;
         Controls::TextBlock block;
         block.FontFamily(Xaml::Media::FontFamily{ L"Cascadia Mono, Consolas" });
         block.IsTextSelectionEnabled(true);

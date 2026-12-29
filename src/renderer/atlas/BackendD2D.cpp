@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "BackendD2D.h"
+#include "CustomGlyphs.h"
 
 #include <til/unicode.h>
 
@@ -364,6 +365,18 @@ f32 BackendD2D::_drawBuiltinGlyphs(const RenderingPayload& p, const ShapedRow* r
         {
             i += 1;
             ch = til::combine_surrogates(ch, row->glyphIndices[i]);
+
+            if (IsCustomGlyph(ch))
+            {
+                if (const auto glyph = FindCustomGlyph(p, ch))
+                {
+                    const auto width = IsWideCustomGlyph(ch) ? cellWidth * 2 : cellWidth;
+                    const D2D1_RECT_F rect{ baselineX, cellTop, baselineX + width, cellBottom };
+                    DrawCustomGlyph(p.d2dFactory.get(), _renderTarget.get(), *glyph, rect, p.s->font->baseline, colorFromU32(row->colors[i] | 0xff000000));
+                }
+                baselineX += row->glyphAdvances[i - 1];
+                continue;
+            }
         }
 
         // If we don't have support for ID2D1SpriteBatch we don't support builtin glyphs.

@@ -10,6 +10,7 @@
 #include <wil/win32_helpers.h>
 
 #include "CTerminalHandoff.h"
+#include "Keeper.h"
 #include "../../types/inc/utils.hpp"
 #include <ActivityLog.h>
 #include <ShellIntegration.h>
@@ -350,6 +351,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             _environment = settings.TryLookup(L"environment").try_as<Windows::Foundation::Collections::ValueSet>();
             _profileGuid = unbox_prop_or<winrt::guid>(settings, L"profileGuid", _profileGuid);
             _shellIntegration = unbox_prop_or<bool>(settings, L"shellIntegration", false);
+            _keepRunning = unbox_prop_or<bool>(settings, L"keepRunning", false);
 
             _flags = 0;
 
@@ -548,12 +550,23 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 
         const til::size dimensions{ gsl::narrow<til::CoordType>(_cols), gsl::narrow<til::CoordType>(_rows) };
 
+        if (_withKeeper && !_takeFromKeeper())
+        {
+            // Somebody ended it since the window was opened.
+            TerminalOutput.raise(winrt_wstring_to_array_view(RS_(L"KeptSessionGone")));
+            _transitionToState(ConnectionState::Failed);
+            return;
+        }
+
         // If we do not have pipes already, then this is a fresh connection... not an inbound one that is a received
         // handoff from an already-started PTY process.
         if (!_pipe)
         {
             auto pipe = Utils::CreateOverlappedPipe(PIPE_ACCESS_DUPLEX, 128 * 1024);
-            THROW_IF_FAILED(ConptyCreatePseudoConsole(til::unwrap_coord_size(dimensions), pipe.client.get(), pipe.client.get(), _flags, &_hPC));
+            // A session that may outlive us needs a console host that does, too.
+            const auto host = _keepRunning ? ::Mullion::Keeper::ConsoleHost() : std::wstring{};
+            _keepRunning = !host.empty();
+            THROW_IF_FAILED(ConptyCreatePseudoConsoleWithHost(host.empty() ? nullptr : host.c_str(), til::unwrap_coord_size(dimensions), pipe.client.get(), pipe.client.get(), _flags, &_hPC));
             _pipe = std::move(pipe.server);
 
             _sendCellSize();
@@ -570,6 +583,18 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             }
 
             _LaunchAttachedClient();
+        }
+        // One that was kept while there was no window. If its program has ended since, then none of
+        // this works anymore, but what it printed is still worth showing.
+        else if (_taken)
+        {
+            _sendCellSize();
+            LOG_IF_FAILED(ConptyResizePseudoConsole(_hPC.get(), til::unwrap_coord_size(dimensions)));
+            LOG_IF_FAILED(ConptyReparentPseudoConsole(_hPC.get(), reinterpret_cast<HWND>(_initialParentHwnd)));
+            if (_initialVisibility)
+            {
+                LOG_IF_FAILED(ConptyShowHidePseudoConsole(_hPC.get(), _initialVisibility));
+            }
         }
         // But if it was an inbound handoff... attempt to synchronize the size of it with what our connection
         // window is expecting it to be on the first layout.
@@ -595,6 +620,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             }
         }
 
+        LOG_IF_FAILED(ConptyDuplicateHostProcessHandle(_hPC.get(), PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, _hostProcess.addressof()));
         THROW_IF_FAILED(ConptyReleasePseudoConsole(_hPC.get()));
 
         _startTime = std::chrono::high_resolution_clock::now();
@@ -726,7 +752,9 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         // Signal the closing or failure of the process.
         // exitCode might be STILL_ACTIVE if a client has called FreeConsole() and
         // thus caused the tab to close, even though the CLI app is still running.
-        _transitionToState(exitCode == 0 || exitCode == STILL_ACTIVE ? ConnectionState::Closed : ConnectionState::Failed);
+        // Nobody has seen the end of a program that ran without a window. A pane only stays open
+        // by itself if it failed.
+        _transitionToState(!_endedWhileKept && (exitCode == 0 || exitCode == STILL_ACTIVE) ? ConnectionState::Closed : ConnectionState::Failed);
         _indicateExitWithStatus(exitCode);
     }
     CATCH_LOG()
@@ -740,9 +768,21 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             return;
         }
 
+        // A program's questions to the terminal ("Where is the cursor?") from while there was no
+        // window. It has long given up on them, and an answer would look like typed text.
+        if (_replayThread.load(std::memory_order_relaxed) == GetCurrentThreadId())
+        {
+            return;
+        }
+
         // Ensure a linear and predictable write order, even across multiple threads.
         // A ticket lock is the perfect fit for this as it acts as first-come-first-serve.
         std::lock_guard guard{ _writeLock };
+
+        if (_stopReading.load(std::memory_order_relaxed))
+        {
+            return;
+        }
 
         if (_writePending)
         {
@@ -870,10 +910,166 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         return reinterpret_cast<uint64_t>(_piClient.hProcess);
     }
 
+    void ConptyConnection::SetKeeperDirectory(const winrt::hstring& directory)
+    {
+        ::Mullion::Keeper::SetDirectory(std::filesystem::path{ std::wstring_view{ directory } });
+    }
+
+    bool ConptyConnection::StopReading()
+    {
+        if (_withKeeper)
+        {
+            return true;
+        }
+        if (!_keepRunning || !_isConnected() || !_hOutputThread)
+        {
+            return false;
+        }
+
+        {
+            std::lock_guard guard{ _writeLock };
+            _stopReading = true;
+            if (_writePending)
+            {
+                // It's canceled when we exit, and with it what was typed or pasted last.
+                // A program that doesn't read its input can't hold us up, though.
+                _writePending = false;
+                if (WaitForSingleObject(_writeOverlapped.hEvent, 1000) != WAIT_OBJECT_0)
+                {
+                    CancelIoEx(_pipe.get(), &_writeOverlapped);
+                }
+                DWORD written;
+                GetOverlappedResult(_pipe.get(), &_writeOverlapped, &written, TRUE);
+            }
+        }
+
+        // The same loop as in Close(), for the same reason.
+        do
+        {
+            CancelIoEx(_pipe.get(), nullptr);
+        } while (WaitForSingleObject(_hOutputThread.get(), 100) != WAIT_OBJECT_0);
+
+        return _stoppedReading;
+    }
+
+    bool ConptyConnection::Keep(const winrt::hstring& description, const winrt::hstring& screen)
+    {
+        if (_withKeeper)
+        {
+            _leaveWithKeeper = true;
+            return true;
+        }
+        if (!_stoppedReading)
+        {
+            return false;
+        }
+
+        HANDLE host = nullptr;
+        HANDLE signal = nullptr;
+        THROW_IF_FAILED(ConptyUnpackPseudoConsole(_hPC.get(), &host, &signal));
+        return ::Mullion::Keeper::Put(_sessionId, _pipe.get(), signal, host, _piClient.hProcess, description, til::u16u8(screen) + _unread);
+    }
+
+    TerminalConnection::ConptyConnection ConptyConnection::FindKept(const winrt::guid& sessionId)
+    {
+        for (const auto& session : ::Mullion::Keeper::List())
+        {
+            if (session.id == sessionId)
+            {
+                // A pane that nobody has looked at yet isn't started. Until then its program is
+                // better off with the keeper: we don't read what it prints, and so it would wait.
+                auto connection = winrt::make_self<ConptyConnection>();
+                connection->_sessionId = sessionId;
+                connection->_keepRunning = true;
+                connection->_withKeeper = true;
+                return *connection;
+            }
+        }
+        return nullptr;
+    }
+
+    bool ConptyConnection::_takeFromKeeper()
+    {
+        _withKeeper = false;
+        auto session = ::Mullion::Keeper::Take(_sessionId);
+        if (!session)
+        {
+            return false;
+        }
+
+        THROW_IF_FAILED(ConptyPackPseudoConsole(session->host.get(), nullptr, session->signal.get(), &_hPC));
+        session->host.release();
+        session->signal.release();
+        _taken = true;
+        _endedWhileKept = !session->running;
+        _keptOutput = std::move(session->output);
+        _pipe = std::move(session->pipe);
+        _piClient.hProcess = session->client.release();
+        if (session->running)
+        {
+            try
+            {
+                _commandline = _commandlineFromProcess(_piClient.hProcess);
+                _clientName = std::filesystem::path{ wil::QueryFullProcessImageNameW<std::wstring>(_piClient.hProcess) }.filename().wstring();
+            }
+            CATCH_LOG()
+        }
+        return true;
+    }
+
+    winrt::com_array<KeptSession> ConptyConnection::KeptSessions()
+    {
+        std::vector<KeptSession> sessions;
+        for (const auto& session : ::Mullion::Keeper::List())
+        {
+            sessions.push_back({ session.id, winrt::hstring{ session.text }, session.since, session.running });
+        }
+        return winrt::com_array<KeptSession>{ std::move(sessions) };
+    }
+
+    void ConptyConnection::EndKept(const winrt::guid& sessionId)
+    {
+        ::Mullion::Keeper::End(sessionId);
+    }
+
+    // What the program printed while there was no window.
+    void ConptyConnection::_replayKeptOutput(til::u8state& u8State)
+    {
+        _replayThread = GetCurrentThreadId();
+        const auto done = wil::scope_exit([this]() noexcept {
+            _replayThread = 0;
+            _keptOutput = {};
+        });
+
+        // In pieces, so that the window doesn't have to wait for all of it.
+        std::wstring wstr;
+        for (std::string_view rest{ _keptOutput }; !rest.empty() && !_isStateAtOrBeyond(ConnectionState::Closing);)
+        {
+            const auto piece = rest.substr(0, 128 * 1024);
+            rest.remove_prefix(piece.size());
+            if (!FAILED_LOG(til::u8u16(piece, wstr, u8State)) && !wstr.empty())
+            {
+                TerminalOutput.raise(winrt_wstring_to_array_view(wstr));
+            }
+        }
+    }
+
+    uint64_t ConptyConnection::HostProcessHandle() noexcept
+    {
+        return _isConnected() ? reinterpret_cast<uint64_t>(_hostProcess.get()) : 0;
+    }
+
     void ConptyConnection::Close() noexcept
     try
     {
         _transitionToState(ConnectionState::Closing);
+
+        // The user closed a tab that was never opened. If it was the window, we were told before.
+        if (_withKeeper && !_leaveWithKeeper)
+        {
+            ::Mullion::Keeper::End(_sessionId);
+        }
+        _withKeeper = false;
 
         // This will signal ConPTY to send out a CTRL_CLOSE_EVENT to all attached clients.
         // Once they're all disconnected it'll close its half of the pipes.
@@ -962,7 +1158,10 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         auto strongThis{ get_strong() };
 
         const auto cleanup = wil::scope_exit([this]() noexcept {
-            _LastConPtyClientDisconnected();
+            if (!_stoppedReading)
+            {
+                _LastConPtyClientDisconnected();
+            }
         });
 
         const wil::unique_event overlappedEvent{ CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS) };
@@ -974,6 +1173,12 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         til::u8state u8State;
         std::wstring wstr;
 
+        try
+        {
+            _replayKeptOutput(u8State);
+        }
+        CATCH_LOG()
+
         // If we use overlapped IO We want to queue ReadFile() calls before processing the
         // string, because TerminalOutput.raise() may take a while (relatively speaking).
         // That's why the loop looks a little weird as it starts a read, processes the
@@ -983,7 +1188,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             // When we have a `wstr` that's ready for processing we must do so without blocking.
             // Otherwise, whatever the user typed will be delayed until the next IO operation.
             // With overlapped IO that's not a problem because the ReadFile() calls won't block.
-            if (!ReadFile(_pipe.get(), &buffer[0], sizeof(buffer), &read, &overlapped))
+            const auto stop = _stopReading.load();
+            if (!stop && !ReadFile(_pipe.get(), &buffer[0], sizeof(buffer), &read, &overlapped))
             {
                 if (GetLastError() != ERROR_IO_PENDING)
                 {
@@ -1020,6 +1226,13 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 CATCH_LOG();
             }
 
+            if (stop)
+            {
+                _unread.assign(&u8State.partials[0], u8State.have);
+                _stoppedReading = true;
+                break;
+            }
+
             // Here's the counterpart to the start of the loop. We processed whatever was in `wstr`,
             // so blocking synchronously on the pipe is now possible.
             // If we used overlapped IO, we need to wait for the ReadFile() to complete.
@@ -1027,8 +1240,14 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             if (overlappedPending)
             {
                 overlappedPending = false;
-                if (FAILED(Utils::GetOverlappedResultSameThread(&overlapped, &read)))
+                if (const auto hr = Utils::GetOverlappedResultSameThread(&overlapped, &read); FAILED(hr))
                 {
+                    if (hr == HRESULT_FROM_NT(0xC0000120 /* STATUS_CANCELLED */) && _stopReading)
+                    {
+                        // By StopReading(). Whatever comes next stays in the pipe.
+                        wstr.clear();
+                        continue;
+                    }
                     break;
                 }
             }

@@ -36,10 +36,6 @@ using namespace winrt::Windows::System;
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
 using namespace winrt::Windows::Storage::Streams;
 
-// The minimum delay between updates to the scroll bar's values.
-// The updates are throttled to limit power usage.
-constexpr const auto ScrollBarUpdateInterval = std::chrono::milliseconds(8);
-
 // The minimum delay between updating the TSF input control.
 // This is already throttled primarily in the ControlCore, with a timeout of 100ms. We're adding another smaller one here, as the (potentially x-proc) call will come in off the UI thread
 constexpr const auto TsfRedrawInterval = std::chrono::milliseconds(8);
@@ -289,7 +285,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return;
         }
-        core->SendInput(text);
+        core->WriteInputString(text, WriteInputStringType::Raw);
     }
 
     ::Microsoft::Console::Render::Renderer* TsfDataProvider::GetRenderer()
@@ -382,7 +378,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.ViSearchRequested = _core->ViSearchRequested(winrt::auto_revoke, { get_weak(), &TermControl::_viSearchRequested });
         _revokers.coreOpenHyperlink = _core->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityOpenHyperlink = _interactivity->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
-        _revokers.interactivityScrollPositionChanged = _interactivity->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
         _revokers.ImageGestureMade = _interactivity->ImageGestureMade(winrt::auto_revoke, [weakThis = get_weak()](const auto gesture, const auto& image, const auto position) {
             if (const auto self{ weakThis.get() }; self && !self->_IsClosing())
             {
@@ -407,12 +402,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.ProgramStatusChanged = _core->ProgramStatusChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleProgramStatusChanged });
         _revokers.WindowSizeChanged = _core->WindowSizeChanged(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWindowSizeChanged });
         _revokers.WriteToClipboard = _core->WriteToClipboard(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleWriteToClipboard });
+        _revokers.EnterTmuxControl = _core->EnterTmuxControl(winrt::auto_revoke, { get_weak(), &TermControl::_bubbleEnterTmuxControl });
 
         _revokers.PasteFromClipboard = _interactivity->PasteFromClipboard(winrt::auto_revoke, { get_weak(), &TermControl::_bubblePasteFromClipboard });
 
         _revokers.RefreshQuickFixUI = _core->RefreshQuickFixUI(winrt::auto_revoke, [this](auto /*s*/, auto /*e*/) {
             RefreshQuickFixMenu();
         });
+
+        // Stop rendering while we're not in the UI, e.g. because we're in an inactive tab.
+        // NOTE: This has a limitation/flaw however that may be relatively annoying to users (time will tell):
+        // The Loaded event is only fired on the next tick, so for a split-second you may see stale terminal contents.
+        _revokers.Loaded = Loaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
+        _revokers.Unloaded = Unloaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
+        _updateMounted();
 
         // Initialize the terminal only once the swapchainpanel is loaded - that
         //      way, we'll be able to query the real pixel size it got on layout
@@ -448,27 +451,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
             });
 
-        _updateScrollBar = std::make_shared<ThrottledFunc<ScrollBarUpdate>>(
-            dispatcher,
-            til::throttled_func_options{
-                .delay = ScrollBarUpdateInterval,
-                .trailing = true,
-            },
-            [weakThis = get_weak()](const auto& update) {
-                if (auto control{ weakThis.get() }; control && !control->_IsClosing())
-                {
-                    control->_throttledUpdateScrollbar(update);
-                }
-            });
-
         // These events might all be triggered by the connection, but that
         // should be drained and closed before we complete destruction. So these
         // are safe.
         //
-        // NOTE: _ScrollPositionChanged has to be registered after we set up the
-        // _updateScrollBar func. Otherwise, we could get a callback from an
-        // attached content before we set up the throttled func, and that'll A/V
-        _revokers.coreScrollPositionChanged = _core->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
+        // NOTE: These have to be registered after we set up the throttled functions.
+        // Otherwise, we could get a callback from an attached content before we set
+        // them up, which will A/V
+        _core->ScrollPositionChanged = [weakThis = get_weak()](const CoreScrollPositionUpdate& update) {
+            if (auto control{ weakThis.get() }; control && !control->_IsClosing())
+            {
+                control->_ScrollPositionChanged(update);
+            }
+        };
         _revokers.WarningBell = _core->WarningBell(winrt::auto_revoke, { get_weak(), &TermControl::_coreWarningBell });
 
         Unloaded(Guarded([weakThis = get_weak()](auto&&, auto&&) {
@@ -617,7 +612,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _core->HardResetWithoutErase();
     }
 
-    void TermControl::_throttledUpdateScrollbar(const ScrollBarUpdate& update)
+    void TermControl::_applyScrollbarUpdate(const CoreScrollPositionUpdate& update)
     {
         if (!_initializedTerminal)
         {
@@ -631,120 +626,138 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _isInternalScrollBarUpdate = true;
 
         auto scrollBar = ScrollBar();
-        if (update.newValue)
+        if (update.applyViewportTop)
         {
-            scrollBar.Value(*update.newValue);
+            scrollBar.Value(gsl::narrow_cast<double>(update.viewportTop));
         }
-        scrollBar.Maximum(update.newMaximum);
-        scrollBar.Minimum(update.newMinimum);
-        scrollBar.ViewportSize(update.newViewportSize);
+        // The scrollbar addresses a specific row, not a region, and so its "maximum" value is
+        // naturally the top row in the viewport (not the bottom).
+        scrollBar.Maximum(gsl::narrow_cast<double>(update.bufferHeight - update.viewportHeight));
+        scrollBar.ViewportSize(gsl::narrow_cast<double>(update.viewportHeight));
         // scroll one full screen worth at a time when the scroll bar is clicked
-        scrollBar.LargeChange(std::max(update.newViewportSize - 1, 0.));
+        scrollBar.LargeChange(gsl::narrow_cast<double>(std::max(update.viewportHeight - 1, 0)));
 
         _isInternalScrollBarUpdate = false;
 
-        if (_showMarksInScrollbar)
+        _redrawScrollbarMarks();
+    }
+
+    void TermControl::_redrawScrollbarMarks()
+    {
+        if (!_showMarksInScrollbar)
         {
-            const auto scaleFactor = DisplayInformation::GetForCurrentView().RawPixelsPerViewPixel();
-            const auto scrollBarWidthInDIP = scrollBar.ActualWidth();
-            const auto scrollBarHeightInDIP = scrollBar.ActualHeight();
-            const auto scrollBarWidthInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarWidthInDIP * scaleFactor));
-            const auto scrollBarHeightInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarHeightInDIP * scaleFactor));
+            return;
+        }
 
-            const auto canvas = FindName(L"ScrollBarCanvas").as<Controls::Image>();
-            auto source = canvas.Source().try_as<Media::Imaging::WriteableBitmap>();
+        auto scrollBar = ScrollBar();
+        if (scrollBar.Visibility() != Visibility::Visible)
+        {
+            return;
+        }
 
-            if (!source || scrollBarWidthInPx != source.PixelWidth() || scrollBarHeightInPx != source.PixelHeight())
+        const auto scaleFactor = DisplayInformation::GetForCurrentView().RawPixelsPerViewPixel();
+        const auto scrollBarWidthInDIP = scrollBar.ActualWidth();
+        const auto scrollBarHeightInDIP = scrollBar.ActualHeight();
+        const auto scrollBarWidthInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarWidthInDIP * scaleFactor));
+        const auto scrollBarHeightInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarHeightInDIP * scaleFactor));
+        if (scrollBarWidthInPx <= 0 || scrollBarHeightInPx <= 0)
+        {
+            return;
+        }
+
+        const auto canvas = FindName(L"ScrollBarCanvas").as<Controls::Image>();
+        auto source = canvas.Source().try_as<Media::Imaging::WriteableBitmap>();
+
+        if (!source || scrollBarWidthInPx != source.PixelWidth() || scrollBarHeightInPx != source.PixelHeight())
+        {
+            source = Media::Imaging::WriteableBitmap{ scrollBarWidthInPx, scrollBarHeightInPx };
+            canvas.Source(source);
+            canvas.Width(scrollBarWidthInDIP);
+            canvas.Height(scrollBarHeightInDIP);
+        }
+
+        const auto buffer = source.PixelBuffer();
+        const auto data = buffer.data();
+        const auto stride = scrollBarWidthInPx * sizeof(til::color);
+
+        // The bitmap has the size of the entire scrollbar, but we want the marks to only show in the range that the "thumb"
+        // (the scroll indicator) can move. That's why we need to add an offset to the start of the drawable bitmap area
+        // (to offset the decrease button) and subtract twice that (to offset the increase button as well).
+        //
+        // The WinUI standard scrollbar defines a Margin="2,0,2,0" for the "VerticalPanningThumb" and a Padding="0,4,0,0"
+        // for the "VerticalDecrementTemplate" (and similar for the increment), but it seems neither of those is correct,
+        // because a padding for 3 DIPs seem to be the exact right amount to add.
+        const auto increaseDecreaseButtonHeight = scrollBarWidthInPx + lround(3 * scaleFactor);
+        const auto drawableDataStart = data + stride * increaseDecreaseButtonHeight;
+        const auto drawableRange = scrollBarHeightInPx - 2 * increaseDecreaseButtonHeight;
+
+        // Protect the remaining code against negative offsets. This normally can't happen
+        // and this code just exists so it doesn't crash if I'm ever wrong about this.
+        // (The window has a min. size that ensures that there's always a scrollbar thumb.)
+        if (drawableRange < 0)
+        {
+            return;
+        }
+
+        // The scrollbar bitmap is divided into 3 evenly sized stripes:
+        // Left: Regular marks
+        // Center: nothing
+        // Right: Search marks
+        const auto pipWidth = (scrollBarWidthInPx + 1) / 3;
+        const auto pipHeight = lround(1 * scaleFactor);
+
+        const auto maxOffsetY = drawableRange - pipHeight;
+        const auto offsetScale = maxOffsetY / gsl::narrow_cast<float>(scrollBar.Maximum() + scrollBar.ViewportSize());
+        // A helper to turn a TextBuffer row offset into a bitmap offset.
+        const auto dataAt = [&](til::CoordType row) [[msvc::forceinline]] {
+            const auto y = std::clamp<long>(lrintf(row * offsetScale), 0, maxOffsetY);
+            return drawableDataStart + stride * y;
+        };
+        // A helper to draw a single pip (mark) at the given location.
+        const auto drawPip = [&](uint8_t* beg, til::color color) [[msvc::forceinline]] {
+            const auto end = beg + pipHeight * stride;
+            for (; beg < end; beg += stride)
             {
-                source = Media::Imaging::WriteableBitmap{ scrollBarWidthInPx, scrollBarHeightInPx };
-                canvas.Source(source);
-                canvas.Width(scrollBarWidthInDIP);
-                canvas.Height(scrollBarHeightInDIP);
-            }
-
-            const auto buffer = source.PixelBuffer();
-            const auto data = buffer.data();
-            const auto stride = scrollBarWidthInPx * sizeof(til::color);
-
-            // The bitmap has the size of the entire scrollbar, but we want the marks to only show in the range that the "thumb"
-            // (the scroll indicator) can move. That's why we need to add an offset to the start of the drawable bitmap area
-            // (to offset the decrease button) and subtract twice that (to offset the increase button as well).
-            //
-            // The WinUI standard scrollbar defines a Margin="2,0,2,0" for the "VerticalPanningThumb" and a Padding="0,4,0,0"
-            // for the "VerticalDecrementTemplate" (and similar for the increment), but it seems neither of those is correct,
-            // because a padding for 3 DIPs seem to be the exact right amount to add.
-            const auto increaseDecreaseButtonHeight = scrollBarWidthInPx + lround(3 * scaleFactor);
-            const auto drawableDataStart = data + stride * increaseDecreaseButtonHeight;
-            const auto drawableRange = scrollBarHeightInPx - 2 * increaseDecreaseButtonHeight;
-
-            // Protect the remaining code against negative offsets. This normally can't happen
-            // and this code just exists so it doesn't crash if I'm ever wrong about this.
-            // (The window has a min. size that ensures that there's always a scrollbar thumb.)
-            if (drawableRange < 0)
-            {
-                return;
-            }
-
-            // The scrollbar bitmap is divided into 3 evenly sized stripes:
-            // Left: Regular marks
-            // Center: nothing
-            // Right: Search marks
-            const auto pipWidth = (scrollBarWidthInPx + 1) / 3;
-            const auto pipHeight = lround(1 * scaleFactor);
-
-            const auto maxOffsetY = drawableRange - pipHeight;
-            const auto offsetScale = maxOffsetY / gsl::narrow_cast<float>(update.newMaximum + update.newViewportSize);
-            // A helper to turn a TextBuffer row offset into a bitmap offset.
-            const auto dataAt = [&](til::CoordType row) [[msvc::forceinline]] {
-                const auto y = std::clamp<long>(lrintf(row * offsetScale), 0, maxOffsetY);
-                return drawableDataStart + stride * y;
-            };
-            // A helper to draw a single pip (mark) at the given location.
-            const auto drawPip = [&](uint8_t* beg, til::color color) [[msvc::forceinline]] {
-                const auto end = beg + pipHeight * stride;
-                for (; beg < end; beg += stride)
-                {
-                    // a til::color does NOT have the same RGBA format as the bitmap.
+                // a til::color does NOT have the same RGBA format as the bitmap.
 #pragma warning(suppress : 26490) // Don't use reinterpret_cast (type.1).
-                    const DWORD c = 0xff << 24 | color.r << 16 | color.g << 8 | color.b;
-                    std::fill_n(reinterpret_cast<DWORD*>(beg), pipWidth, c);
-                }
-            };
+                const DWORD c = 0xff << 24 | color.r << 16 | color.g << 8 | color.b;
+                std::fill_n(reinterpret_cast<DWORD*>(beg), pipWidth, c);
+            }
+        };
 
-            memset(data, 0, buffer.Length());
+        memset(data, 0, buffer.Length());
 
-            if (const auto marks = _core->ScrollMarks())
+        if (const auto marks = _core->ScrollMarks())
+        {
+            for (const auto& m : marks)
             {
-                for (const auto& m : marks)
+                const auto row = m.Row;
+                const til::color color{ m.Color.Color };
+                const auto base = dataAt(row);
+                drawPip(base, color);
+            }
+        }
+
+        if (_searchBox && _searchBox->IsOpen())
+        {
+            const auto& searchMatches = _core->SearchResultRows();
+            const auto color = _core->ForegroundColor();
+            const auto rightAlignedOffset = (scrollBarWidthInPx - pipWidth) * sizeof(til::color);
+            til::CoordType lastRow = til::CoordTypeMin;
+
+            for (const auto& span : searchMatches)
+            {
+                if (lastRow != span.start.y)
                 {
-                    const auto row = m.Row;
-                    const til::color color{ m.Color.Color };
-                    const auto base = dataAt(row);
+                    lastRow = span.start.y;
+                    const auto base = dataAt(lastRow) + rightAlignedOffset;
                     drawPip(base, color);
                 }
             }
-
-            if (_searchBox && _searchBox->IsOpen())
-            {
-                const auto& searchMatches = _core->SearchResultRows();
-                const auto color = _core->ForegroundColor();
-                const auto rightAlignedOffset = (scrollBarWidthInPx - pipWidth) * sizeof(til::color);
-                til::CoordType lastRow = til::CoordTypeMin;
-
-                for (const auto& span : searchMatches)
-                {
-                    if (lastRow != span.start.y)
-                    {
-                        lastRow = span.start.y;
-                        const auto base = dataAt(lastRow) + rightAlignedOffset;
-                        drawPip(base, color);
-                    }
-                }
-            }
-
-            source.Invalidate();
-            canvas.Visibility(Visibility::Visible);
         }
+
+        source.Invalidate();
+        canvas.Visibility(Visibility::Visible);
     }
 
     // Method Description:
@@ -898,18 +911,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _searchBox->Close();
         _core->ClearSearch();
 
-        // Clear search highlights scroll marks (by triggering an update after closing the search box)
-        if (_showMarksInScrollbar)
-        {
-            const auto scrollBar = ScrollBar();
-            ScrollBarUpdate update{
-                .newValue = scrollBar.Value(),
-                .newMaximum = scrollBar.Maximum(),
-                .newMinimum = scrollBar.Minimum(),
-                .newViewportSize = scrollBar.ViewportSize(),
-            };
-            _updateScrollBar->Run(update);
-        }
+        _redrawScrollbarMarks();
 
         // Set focus back to terminal control
         this->Focus(FocusState::Programmatic);
@@ -998,19 +1000,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - wstr: the string of characters to write to the terminal connection.
     // Return Value:
     // - <none>
-    void TermControl::SendInput(const winrt::hstring& wstr)
+    void TermControl::WriteInputString(const winrt::hstring& wstr, WriteInputStringType type)
     {
-        // Dismiss any previewed input.
-        PreviewInput(hstring{});
+        WriteInputStringWithoutBroadcast(wstr, type);
 
         // only broadcast if there's an actual listener. Saves the overhead of some object creation.
         if (StringSent)
         {
-            StringSent.raise(*this, winrt::make<StringSentEventArgs>(wstr));
+            // Consumers of this event assume that it is coming in on the UI thread for now
+            auto eventArgs{ winrt::make<StringSentEventArgs>(wstr, static_cast<uint32_t>(type)) };
+            Dispatcher().RunAsync(
+                CoreDispatcherPriority::Normal,
+                [weakThis = get_weak(), eventArgs = std::move(eventArgs)]() {
+                    if (const auto strong = weakThis.get())
+                    {
+                        strong->StringSent.raise(*strong, eventArgs);
+                    }
+                });
         }
-
-        RawWriteString(wstr);
     }
+
+    void TermControl::WriteInputStringWithoutBroadcast(const winrt::hstring& wstr, WriteInputStringType type)
+    {
+        // Dismiss any previewed input.
+        PreviewInput(hstring{});
+
+        _core->WriteInputString(wstr, type);
+    }
+
     void TermControl::ClearBuffer(Control::ClearBufferType clearType)
     {
         _core->ClearBuffer(clearType);
@@ -1414,6 +1431,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::erase_if(_pictures, [](const auto& weakPicture) { return !weakPicture.get(); });
         _pictures.emplace_back(surface);
 
+        // A terminal in a background tab isn't drawn, unless there is a picture of it to see.
+        surface.Loaded([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto self{ weakThis.get() })
+            {
+                self->_picturesShown++;
+                self->_updateMounted();
+            }
+        });
+        surface.Unloaded([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto self{ weakThis.get() })
+            {
+                self->_picturesShown--;
+                self->_updateMounted();
+            }
+        });
+
         // The swap chain itself is transparent wherever there is no text. What
         // is behind a translucent terminal has no place in a picture of it.
         const winrt::Windows::UI::Color background = _core->BackgroundColor().with_alpha(255);
@@ -1550,14 +1583,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _core->EnablePainting();
 
-        auto bufferHeight = _core->BufferHeight();
-
-        ScrollBar().Maximum(0);
-        ScrollBar().Minimum(0);
-        ScrollBar().Value(0);
-        ScrollBar().ViewportSize(bufferHeight);
-        ScrollBar().LargeChange(bufferHeight); // scroll one "screenful" at a time when the scroll bar is clicked
-
         // Now that the renderer is set up, update the appearance for initialization
         _UpdateAppearanceFromUIThread(_core->FocusedAppearance());
 
@@ -1568,6 +1593,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _watchStarting();
         }
 
+        _applyScrollbarUpdate({
+            .applyViewportTop = true,
+            .viewportTop = _core->ScrollOffset(),
+            .viewportHeight = _core->ViewportSize().Height,
+            .bufferHeight = _core->BufferHeight(),
+        });
+
         // Likewise, run the event handlers outside of lock (they could
         // be reentrant)
         Initialized.raise(*this, nullptr);
@@ -1576,6 +1608,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     safe_void_coroutine TermControl::_restoreInBackground()
     {
+        _restoring = true;
         const auto path = std::exchange(_restorePath, {});
         const auto weakSelf = get_weak();
         winrt::apartment_context uiThread;
@@ -1590,7 +1623,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 co_return;
             }
 
-            _core->RestoreFromPath(path.c_str(), self->_showRestoredLine);
+            const auto done = wil::scope_exit([&]() noexcept { self->_restoring = false; });
+            _core->RestoreFromPath(path.c_str(), self->_showRestoredLine, self->_continues);
         }
         CATCH_LOG();
 
@@ -1659,9 +1693,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return _core->SendCharEvent(character, scanCode, modifiers);
     }
 
-    void TermControl::RawWriteString(const winrt::hstring& text)
+    void TermControl::InjectTextAtCursor(const winrt::hstring& text)
     {
-        _core->SendInput(text);
+        _core->InjectTextAtCursor(text);
+    }
+
+    bool TermControl::SendTmuxCommand(const winrt::hstring& command)
+    {
+        return _core->SendTmuxCommand(command);
+    }
+
+    void TermControl::SetFixedSize(const int32_t columns, const int32_t rows)
+    {
+        _core->SetFixedSize({ columns, rows });
     }
 
     // Method Description:
@@ -1855,7 +1899,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 // If it encounters a string that isn't, cppwinrt will abort().
                 // It should already be null-terminated, but let's make sure to not crash.
                 buf[buf_len] = L'\0';
-                _core->SendInput(std::wstring_view{ &buf[0], buf_len });
+                _core->WriteInputString(std::wstring_view{ &buf[0], buf_len }, WriteInputStringType::Raw);
             }
 
             s = {};
@@ -2407,13 +2451,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto newValue = args.NewValue();
-        _interactivity->UpdateScrollbar(static_cast<float>(newValue));
-
-        // User input takes priority over terminal events so cancel
-        // any pending scroll bar update if the user scrolls.
-        _updateScrollBar->ModifyPending([](auto& update) {
-            update.newValue.reset();
-        });
+        _interactivity->ScrollToOffset(static_cast<float>(newValue), true /* scrollbar originated */);
     }
 
     // Method Description:
@@ -2585,6 +2623,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        if (!_core->Settings().ShowResizeOverlay())
+        {
+            return;
+        }
+
         ResizeOverlayText().Text(fmt::format(FMT_COMPILE(L"{} \u00D7 {}"), size.Width, size.Height));
         ResizeOverlay().Visibility(Visibility::Visible);
 
@@ -2649,20 +2692,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     //      of the buffer.
     // - viewHeight: the height of the viewport in rows.
     // - bufferSize: the length of the buffer, in rows
-    void TermControl::_ScrollPositionChanged(const IInspectable& /*sender*/,
-                                             const Control::ScrollPositionChangedArgs& args)
+    void TermControl::_ScrollPositionChanged(const CoreScrollPositionUpdate& update)
     {
-        ScrollBarUpdate update;
-        const auto hiddenContent = args.BufferSize() - args.ViewHeight();
-        update.newMaximum = hiddenContent;
-        update.newMinimum = 0;
-        update.newViewportSize = args.ViewHeight();
-        update.newValue = args.ViewTop();
-
-        _updateScrollBar->Run(update);
+        _applyScrollbarUpdate(update);
 
         // This is also raised for things that move nothing, such as a new mark.
-        if (args.ViewTop() != _linkLabelScrollOffset)
+        if (update.viewportTop != _linkLabelScrollOffset)
         {
             _dismissLinkLabels();
         }
@@ -2763,23 +2798,61 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _showRestoredLine = showRestoredLine;
     }
 
-    void TermControl::PersistTo(int64_t handle) const
+    // For a connection from ConptyConnection::FindKept. The program is still running, and prints
+    // its screen itself, so there must not be anything between it and the text from the file.
+    void TermControl::ContinueFromPath(winrt::hstring path)
     {
-        // Don't persist us if we weren't ever initialized. In that case, we
-        // never got an initial size, never instantiated a buffer, and didn't
-        // start the connection yet, so there's nothing for us to add here.
-        //
-        // If we were supposed to be restored from a path, then we don't need to
-        // do anything special here. We'll leave the original file untouched,
-        // and the next time we actually are initialized, we'll just use that
-        // file then.
-        if (_initializedTerminal)
+        _restorePath = std::move(path);
+        _continues = true;
+    }
+
+    // Method Description:
+    // - Lets the program go on when this control closes, if its profile says so.
+    // Arguments:
+    // - path: Where the text of the pane goes, for RestoreFromPath.
+    // - description: For the list of programs that run without a window.
+    // Return Value:
+    // - Whether it does. Then all that's left to do with this control is to close it.
+    bool TermControl::KeepRunning(const winrt::hstring& path, const winrt::hstring& description)
+    {
+        const auto connection = _core->Connection().try_as<TerminalConnection::ConptyConnection>();
+        if (!connection || !connection.StopReading())
         {
-            _core->PersistTo(reinterpret_cast<HANDLE>(handle));
+            return false;
+        }
+
+        std::wstring screen;
+        // Otherwise it's a pane that was never opened. Everything of it is still where it was.
+        if (_restorePath.empty() && !_restoring)
+        {
+            _core->PersistToPath(std::wstring{ path }, false);
+            screen = _core->SerializeScreen();
+        }
+        return connection.Keep(description, winrt::hstring{ screen });
+    }
+
+    // Don't persist us if we weren't ever initialized. In that case, we
+    // never got an initial size, never instantiated a buffer, and didn't
+    // start the connection yet, so there's nothing for us to add here.
+    //
+    // If we were supposed to be restored from a path, then we don't need to
+    // do anything special here. We'll leave the original file untouched,
+    // and the next time we actually are initialized, we'll just use that
+    // file then. The same goes for a pane that is still reading it.
+    bool TermControl::_canPersist() const noexcept
+    {
+        return _initializedTerminal && _restorePath.empty() && !_restoring;
+    }
+
+    void TermControl::PersistToPath(const winrt::hstring& path, const bool elevated)
+    {
+        if (_canPersist())
+        {
+            _core->PersistToPath(std::wstring{ path }, elevated);
         }
     }
 
-    // The periodic counterpart to PersistTo. Serializing a pane writes its
+    // The periodic counterpart to PersistToPath. Serializing a pane writes its
     // WHOLE scrollback -- uncapped, and megabytes for a busy pane -- so doing
     // it on a timer the way the exit path does it would be a visible hitch
     // every few minutes. This mirrors _restoreInBackground exactly: hop to a
@@ -2791,9 +2864,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // work that hasn't finished is work that never happens.
     safe_void_coroutine TermControl::PersistToPathInBackground(winrt::hstring path, bool elevated)
     {
-        // See PersistTo: a control that never got a size has no buffer worth
-        // writing, and one waiting to be restored still owns its old file.
-        if (!_initializedTerminal || !_restorePath.empty())
+        if (!_canPersist())
         {
             co_return;
         }
@@ -2813,23 +2884,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             co_await winrt::resume_background();
 
-            wil::unique_hlocal_security_descriptor sd;
-            SECURITY_ATTRIBUTES sa{};
-            if (elevated)
-            {
-                unsigned long cb;
-                THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
-                sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-                sa.lpSecurityDescriptor = sd.get();
-            }
-
-            if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
-            {
-                const auto started = std::chrono::steady_clock::now();
-                _core->PersistTo(file.get());
-                const auto spent = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count();
-                _persistMicroseconds.fetch_add(spent, std::memory_order_relaxed);
-            }
+            const auto started = std::chrono::steady_clock::now();
+            _core->PersistToPath(std::wstring{ path }, elevated);
+            const auto spent = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count();
+            _persistMicroseconds.fetch_add(spent, std::memory_order_relaxed);
         }
         CATCH_LOG();
     }
@@ -2887,9 +2945,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             if (!_detached)
             {
+                _core->ScrollPositionChanged = nullptr;
                 _interactivity->Close();
             }
         }
+    }
+
+    void TermControl::_updateMounted()
+    {
+        if (_IsClosing())
+        {
+            return;
+        }
+
+        // Unlike IsLoaded(), Parent() reliably reports whether we're in the live tree.
+        // See: https://github.com/microsoft/microsoft-ui-xaml/issues/1900
+        _core->ContentVisibilityChanged(Parent() != nullptr || _picturesShown > 0);
     }
 
     void TermControl::Detach()
@@ -2898,6 +2969,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         decltype(_interactivity) old{ nullptr };
         std::swap(old, _interactivity);
+        auto oldCore = old->Core();
+        oldCore->ScrollPositionChanged = nullptr;
         old->Detach();
 
         _detached = true;
@@ -2996,6 +3069,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto cellHeight = CSSLengthPercentage::FromString(settings.CellHeight().c_str());
         const auto scrollState = settings.ScrollState();
         const auto padding = settings.Padding();
+        FontInfoDesired desiredFont;
+        FontInfo actualFont;
 
         // Initialize our font information.
         // The font width doesn't terribly matter, we'll only be using the
@@ -3004,9 +3079,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         //      The family is only used to determine if the font is truetype or
         //      not, but DX doesn't use that info at all.
         //      The Codepage is additionally not actually used by the DX engine at all.
-        FontInfoDesired desiredFont{ fontFace, 0, fontWeight.Weight, fontSize, CP_UTF8 };
-        desiredFont.SetCellSize(cellWidth, cellHeight);
-        FontInfo actualFont{ fontFace, 0, fontWeight.Weight, desiredFont.GetEngineSize(), CP_UTF8, false };
+        desiredFont.SetFaceName(std::wstring{ std::wstring_view{ fontFace } });
+        desiredFont.SetWeight(fontWeight.Weight);
+        desiredFont.SetFontSizeInPt(fontSize);
+        desiredFont.SetCellWidth(cellWidth);
+        desiredFont.SetCellHeight(cellHeight);
 
         // Create a DX engine and initialize it with our font and DPI. We'll
         // then use it to measure how much space the requested rows and columns
@@ -3020,7 +3097,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LOG_IF_FAILED(engine->UpdateFont(desiredFont, actualFont));
 
         const auto scale = dpi / static_cast<float>(USER_DEFAULT_SCREEN_DPI);
-        const auto actualFontSize = actualFont.GetSize();
+        const auto actualFontSize = actualFont.GetCellSizeInPhysicalPx();
 
         // UWP XAML scrollbars aren't guaranteed to be the same size as the
         // ComCtl scrollbars, but it's certainly close enough.
@@ -3309,7 +3386,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 auto link{ co_await e.DataView().GetApplicationLinkAsync() };
                 if (const auto strong = weak.get())
                 {
-                    _pasteTextWithBroadcast(link.AbsoluteUri());
+                    WriteInputString(link.AbsoluteUri(), WriteInputStringType::Clipboard);
                 }
             }
             CATCH_LOG();
@@ -3321,7 +3398,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 auto link{ co_await e.DataView().GetWebLinkAsync() };
                 if (const auto strong = weak.get())
                 {
-                    _pasteTextWithBroadcast(link.AbsoluteUri());
+                    WriteInputString(link.AbsoluteUri(), WriteInputStringType::Clipboard);
                 }
             }
             CATCH_LOG();
@@ -3333,7 +3410,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 auto text{ co_await e.DataView().GetTextAsync() };
                 if (const auto strong = weak.get())
                 {
-                    _pasteTextWithBroadcast(text);
+                    WriteInputString(text, WriteInputStringType::Clipboard);
                 }
             }
             CATCH_LOG();
@@ -3431,25 +3508,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     }
                 }
 
-                _pasteTextWithBroadcast(winrt::hstring{ allPathsString });
+                WriteInputString(winrt::hstring{ allPathsString }, WriteInputStringType::Clipboard);
             }
         }
-    }
-
-    // Method Description:
-    // - Paste this text, and raise a StringSent, to potentially broadcast this
-    //   text to other controls in the app. For certain interactions, like
-    //   drag/dropping a file, we want to act like we "pasted" the text (even if
-    //   the text didn't come from the clipboard). This lets those interactions
-    //   broadcast as well.
-    void TermControl::_pasteTextWithBroadcast(const winrt::hstring& text)
-    {
-        // only broadcast if there's an actual listener. Saves the overhead of some object creation.
-        if (StringSent)
-        {
-            StringSent.raise(*this, winrt::make<StringSentEventArgs>(text));
-        }
-        _core->PasteText(text);
     }
 
     // Method Description:
@@ -4239,17 +4300,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (results.SearchInvalidated)
         {
-            if (_showMarksInScrollbar)
-            {
-                const auto scrollBar = ScrollBar();
-                ScrollBarUpdate update{
-                    .newValue = scrollBar.Value(),
-                    .newMaximum = scrollBar.Maximum(),
-                    .newMinimum = scrollBar.Minimum(),
-                    .newViewportSize = scrollBar.ViewportSize(),
-                };
-                _updateScrollBar->Run(update);
-            }
+            _redrawScrollbarMarks();
         }
 
         if (auto automationPeer{ FrameworkElementAutomationPeer::FromElement(*this) })
@@ -4505,6 +4556,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             WindowSizeChanged.raise(*this, winrt::make<implementation::WindowSizeChangedEventArgs>(static_cast<int32_t>(pixelSize.Width), static_cast<int32_t>(pixelSize.Height)));
         }
+    }
+
+    void TermControl::_bubbleEnterTmuxControl(const IInspectable&, Control::EnterTmuxControlEventArgs args)
+    {
+        EnterTmuxControl.raise(*this, std::move(args));
     }
 
     til::CoordType TermControl::_calculateSearchScrollOffset() const

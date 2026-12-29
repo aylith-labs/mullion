@@ -55,6 +55,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void CurrentWorkingAnimation(const Windows::Foundation::IInspectable& enumEntry);
 
         bool ShowsAgentIcons() const;
+        winrt::hstring MoreAgents() const;
+        void MoreAgents(const winrt::hstring& value);
         bool IsWorkingIndicatorAnimated() const;
         Microsoft::Terminal::UI::WorkingLook WorkingPreview() const;
         static Microsoft::Terminal::UI::WorkingLook LookOf(const Windows::Foundation::IInspectable& workingAnimation);

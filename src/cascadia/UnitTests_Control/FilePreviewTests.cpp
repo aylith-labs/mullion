@@ -97,6 +97,7 @@ namespace ControlUnitTests
         TEST_METHOD(PreviewFieldPresentation);
         TEST_METHOD(RemoteReadReplies);
         TEST_METHOD(LinkTargets);
+        TEST_METHOD(LongLines);
 #ifndef FILE_PREVIEW_STANDALONE
         TEST_METHOD(YamlFrontmatter);
         TEST_METHOD(OnlyLocalPictures);
@@ -509,6 +510,33 @@ void ControlUnitTests::FilePreviewTests::SharedPathResolution()
     VERIFY_ARE_EQUAL(std::wstring{ LR"(\\wsl.localhost\Debian\x)" }, rootHome.front().path);
 }
 
+void ControlUnitTests::FilePreviewTests::LongLines()
+{
+    using MarkdownPreview::CutLongLines;
+
+    // A minified file is one line.
+    std::wstring minified(700000, L'x');
+    VERIFY_IS_TRUE(CutLongLines(minified));
+    VERIFY_ARE_EQUAL(std::wstring(MarkdownPreview::LongestLine, L'x') + L"\u2026", minified);
+
+    // The lines around a long one stay as they are, and so do the ends of lines.
+    std::wstring mixed{ L"one\r\n123456789\n\n12345\n123456" };
+    VERIFY_IS_TRUE(CutLongLines(mixed, 5));
+    VERIFY_ARE_EQUAL(std::wstring{ L"one\r\n12345\u2026\n\n12345\n12345\u2026" }, mixed);
+
+    std::wstring fits{ L"12345\n12345\n" };
+    VERIFY_IS_FALSE(CutLongLines(fits, 5));
+    VERIFY_ARE_EQUAL(std::wstring{ L"12345\n12345\n" }, fits);
+
+    // An emoji is two characters long and is kept or left out as a whole.
+    std::wstring emoji{ L"1234\U0001F600 and more" };
+    VERIFY_IS_TRUE(CutLongLines(emoji, 5));
+    VERIFY_ARE_EQUAL(std::wstring{ L"1234\u2026" }, emoji);
+
+    std::wstring empty;
+    VERIFY_IS_FALSE(CutLongLines(empty));
+}
+
 #ifdef FILE_PREVIEW_STANDALONE
 int main()
 {
@@ -522,6 +550,7 @@ int main()
         tests.RejectDtd();
         tests.SourceLocations();
         tests.SyntaxTokens();
+        tests.LongLines();
         std::cerr << "SyntaxTokenWinRTText\n";
         tests.SyntaxTokenWinRTText();
         std::cerr << "RichMarkdownBlocks\n";
@@ -532,7 +561,7 @@ int main()
         tests.PreviewFieldPresentation();
         tests.RemoteReadReplies();
         tests.LinkTargets();
-        std::cout << "All 14 native file preview tests passed.\n";
+        std::cout << "All 15 native file preview tests passed.\n";
         return 0;
     }
     catch (const winrt::hresult_error& error)

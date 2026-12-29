@@ -326,6 +326,11 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(list.find(R"("windowFocused":false)") != std::string::npos);
         VERIFY_IS_TRUE(list.find(R"("alive":true)") != std::string::npos);
         VERIFY_IS_TRUE(list.find(R"("process":"wsl.exe")") != std::string::npos);
+        VERIFY_IS_TRUE(list.find(R"("status")") == std::string::npos, L"Its program said nothing");
+
+        pane.status = ControlPipe::PaneStatus{ .state = L"idle", .detail = L"scheduled", .until = 1796901900000ull, .count = 0u };
+        const auto statusList = ControlPipe::ListPanesResponse({ pane });
+        VERIFY_IS_TRUE(statusList.find(R"("status":{"count":0,"detail":"scheduled","state":"idle","until":1796901900000})") != std::string::npos, NoThrowString().Format(L"%hs", statusList.c_str()));
 
         // A dead pane is still listed - its last screen is often the thing you
         // wanted - but says so, rather than making a client discover it by

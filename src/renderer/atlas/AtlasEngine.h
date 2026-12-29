@@ -50,6 +50,8 @@ namespace Microsoft::Console::Render::Atlas
         [[nodiscard]] HRESULT UpdateDrawingBrushes(const TextAttribute& textAttributes, const RenderSettings& renderSettings, gsl::not_null<IRenderData*> pData, bool usingSoftFont, bool isSettingDefaultBrushes) noexcept override;
         [[nodiscard]] HRESULT UpdateFont(const FontInfoDesired& FontInfoDesired, _Out_ FontInfo& FontInfo) noexcept override;
         [[nodiscard]] HRESULT UpdateSoftFont(std::span<const uint16_t> bitPattern, til::size cellSize, size_t centeringHint) noexcept override;
+        [[nodiscard]] HRESULT UpdateCustomGlyphs(const std::shared_ptr<const CustomGlyphs>& glyphs) noexcept override;
+        [[nodiscard]] HRESULT IsGlyphInFont(char32_t ch, _Out_ bool* pResult) noexcept override;
         [[nodiscard]] HRESULT UpdateDpi(int iDpi) noexcept override;
         [[nodiscard]] HRESULT UpdateViewport(const til::inclusive_rect& srNewViewport) noexcept override;
         [[nodiscard]] HRESULT GetProposedFont(const FontInfoDesired& FontInfoDesired, _Out_ FontInfo& FontInfo, int iDpi) noexcept override;
@@ -91,6 +93,7 @@ namespace Microsoft::Console::Render::Atlas
         void _flushBufferLine();
         void _mapRegularText(size_t offBeg, size_t offEnd);
         void _mapBuiltinGlyphs(size_t offBeg, size_t offEnd);
+        void _mapCustomGlyph(const CustomGlyph& glyph, size_t offset, size_t index, ShapedRow& row);
         const FontRange* _findFontRange(size_t offset, size_t offEnd) const noexcept;
         const FontRange* _findFontRange(char32_t codepoint) const noexcept;
         void _mapCharacters(const FontRange* range, const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
@@ -109,6 +112,7 @@ namespace Microsoft::Console::Render::Atlas
 
         // AtlasEngine.r.cpp
         ATLAS_ATTR_COLD void _recreateAdapter();
+        bool _needsFreeThreadedDevice() const noexcept;
         ATLAS_ATTR_COLD void _recreateBackend();
         [[nodiscard]] ATLAS_ATTR_COLD bool _handleSwapChainUpdate(HANDLE shutdownEvent);
         [[nodiscard]] bool _createSwapChain(HANDLE shutdownEvent);
@@ -149,6 +153,11 @@ namespace Microsoft::Console::Render::Atlas
 
             std::vector<wchar_t> bufferLine;
             std::vector<u16> bufferLineColumn;
+            // UpdateCustomGlyphs()
+            std::shared_ptr<const CustomGlyphs> customGlyphs;
+            // The column that the last glyph in the row has spread into before its text was known,
+            // and where in the row that glyph is.
+            std::optional<std::pair<u16, size_t>> customGlyphSpread;
 
             std::array<Buffer<DWRITE_FONT_AXIS_VALUE>, 4> textFormatAxes;
             std::vector<TextAnalysisSinkResult> analysisResults;

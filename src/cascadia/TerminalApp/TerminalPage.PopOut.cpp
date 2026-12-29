@@ -106,7 +106,7 @@ namespace winrt::TerminalApp::implementation
         const auto control{ pane ? pane->GetTerminalControl() : nullptr };
         const auto program{ pane ? pane->GetContent().try_as<winrt::TerminalApp::TerminalPaneContent>() : nullptr };
         const auto handle{ control ? _manager.TryLookupCore(control.ContentId()) : nullptr };
-        if (_poppedOut || !program || !handle)
+        if (_poppedOut || !program || !handle || _HeldByTmux(tab))
         {
             return false;
         }

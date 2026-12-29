@@ -32,7 +32,7 @@ namespace winrt::TerminalApp::implementation
         Tab(std::shared_ptr<Pane> rootPane);
 
         // Called after construction to perform the necessary setup, which relies on weak_ptr
-        void Initialize();
+        void Initialize(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         winrt::Microsoft::Terminal::Control::TermControl GetActiveTerminalControl() const;
         winrt::Microsoft::Terminal::Settings::Model::Profile GetFocusedProfile() const noexcept;
@@ -86,6 +86,13 @@ namespace winrt::TerminalApp::implementation
         void Close();
         void Shutdown();
         void ClosePane();
+
+        // For a tab whose panes are those of tmux, see TmuxControl.
+        void ActivatePane(const std::shared_ptr<Pane>& pane);
+        void SplitPaneAt(const std::shared_ptr<Pane>& target, winrt::Microsoft::Terminal::Settings::Model::SplitDirection splitType, float splitSize, const std::shared_ptr<Pane>& pane);
+        void HidePaneTitlebars();
+        std::function<bool(const std::shared_ptr<Pane>&)> ClosePaneInstead;
+        til::event<winrt::delegate<winrt::hstring>> TabTextChanged;
 
         void SetTabText(winrt::hstring title);
         winrt::hstring GetTabText() const;
@@ -235,6 +242,8 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::PaneTitlebarVisibility _paneTitlebarVisibility{
             winrt::Microsoft::Terminal::Settings::Model::PaneTitlebarVisibility::MultiplePanes
         };
+
+        bool _paneTitlebarsHidden{ false };
 
         // Cached for the same reason: UpdateTabViewIndex has to redraw the
         // number every time the row is reshuffled, and it is not handed the

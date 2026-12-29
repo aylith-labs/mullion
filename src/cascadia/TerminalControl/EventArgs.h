@@ -7,7 +7,6 @@
 #include "TitleChangedEventArgs.g.h"
 #include "ContextMenuRequestedEventArgs.g.h"
 #include "WriteToClipboardEventArgs.g.h"
-#include "PasteFromClipboardEventArgs.g.h"
 #include "OpenHyperlinkEventArgs.g.h"
 #include "HyperlinkTooltipActionInvokedEventArgs.g.h"
 #include "ShowHyperlinkPreviewRequestedEventArgs.g.h"
@@ -28,6 +27,7 @@
 #include "TextMatchedEventArgs.g.h"
 #include "ProgramStatusInfo.g.h"
 #include "WindowSizeChangedEventArgs.g.h"
+#include "EnterTmuxControlEventArgs.g.h"
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
@@ -94,24 +94,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::string _rtf;
         std::string _png;
         std::string _dib;
-    };
-
-    struct PasteFromClipboardEventArgs : public PasteFromClipboardEventArgsT<PasteFromClipboardEventArgs>
-    {
-    public:
-        PasteFromClipboardEventArgs(std::function<void(const hstring&)> clipboardDataHandler, bool bracketedPasteEnabled) :
-            m_clipboardDataHandler(clipboardDataHandler),
-            _BracketedPasteEnabled{ bracketedPasteEnabled } {}
-
-        void HandleClipboardData(hstring value)
-        {
-            m_clipboardDataHandler(value);
-        };
-
-        WINRT_PROPERTY(bool, BracketedPasteEnabled, false);
-
-    private:
-        std::function<void(const hstring&)> m_clipboardDataHandler;
     };
 
     struct OpenHyperlinkEventArgs : public OpenHyperlinkEventArgsT<OpenHyperlinkEventArgs>
@@ -302,10 +284,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     struct StringSentEventArgs : public StringSentEventArgsT<StringSentEventArgs>
     {
     public:
-        StringSentEventArgs(const winrt::hstring& text) :
-            _Text(text) {}
+        StringSentEventArgs(const winrt::hstring& text, uint32_t type) :
+            _Text(text), _Type(type) {}
 
         WINRT_PROPERTY(winrt::hstring, Text);
+        WINRT_PROPERTY(uint32_t, Type);
     };
 
     struct SearchMissingCommandEventArgs : public SearchMissingCommandEventArgsT<SearchMissingCommandEventArgs>
@@ -333,18 +316,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     struct ProgramStatusInfo : public ProgramStatusInfoT<ProgramStatusInfo>
     {
     public:
-        ProgramStatusInfo(const Control::ProgramState state, const Control::ProgramNeed need, const Windows::Foundation::IReference<uint32_t>& progress, const winrt::hstring& app, const winrt::hstring& message) :
+        ProgramStatusInfo(const Control::ProgramState state, const Control::ProgramNeed need, const Windows::Foundation::IReference<uint32_t>& progress, const winrt::hstring& app, const winrt::hstring& message, const winrt::hstring& reason, const Windows::Foundation::IReference<uint64_t>& until, const Windows::Foundation::IReference<uint32_t>& count) :
             State(state),
             Need(need),
             Progress(progress),
             App(app),
-            Message(message) {}
+            Message(message),
+            Reason(reason),
+            Until(until),
+            Count(count) {}
 
         til::property<Control::ProgramState> State;
         til::property<Control::ProgramNeed> Need;
         til::property<Windows::Foundation::IReference<uint32_t>> Progress;
         til::property<winrt::hstring> App;
         til::property<winrt::hstring> Message;
+        til::property<winrt::hstring> Reason;
+        til::property<Windows::Foundation::IReference<uint64_t>> Until;
+        til::property<Windows::Foundation::IReference<uint32_t>> Count;
     };
 
     struct CommandFinishedEventArgs : public CommandFinishedEventArgsT<CommandFinishedEventArgs>
@@ -385,6 +374,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         WINRT_PROPERTY(int32_t, Width);
         WINRT_PROPERTY(int32_t, Height);
+    };
+
+    struct EnterTmuxControlEventArgs : public EnterTmuxControlEventArgsT<EnterTmuxControlEventArgs>
+    {
+        til::property<TmuxControlInputCallback> InputCallback;
     };
 }
 

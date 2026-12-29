@@ -31,6 +31,11 @@ namespace TerminalAppLocalTests
     class SettingsTests;
 }
 
+namespace Mullion::Agents
+{
+    struct Agent;
+}
+
 // Only named by reference here; the definition is in SlotPromotion.h, which
 // TerminalPage.SlotPromotion.cpp includes.
 namespace TerminalApp::SlotPromotion
@@ -58,7 +63,10 @@ namespace winrt::Microsoft::Terminal::Settings
 
 namespace winrt::TerminalApp::implementation
 {
+    struct TerminalPaneContent;
+
     struct TerminalSettingsCache;
+    struct TmuxControl;
 
     inline constexpr uint32_t DefaultRowsToScroll{ 3 };
 
@@ -504,6 +512,14 @@ namespace winrt::TerminalApp::implementation
 
         uint32_t _systemRowsToScroll{ DefaultRowsToScroll };
 
+        // One for each tmux -CC that runs in here. See TmuxControl.
+        std::vector<std::shared_ptr<TmuxControl>> _tmuxControls;
+        void _ListenForTmux(const winrt::TerminalApp::TerminalPaneContent& content);
+        std::shared_ptr<TmuxControl> _TmuxOf(const winrt::com_ptr<Tab>& tab) const;
+        std::shared_ptr<TmuxControl> _TmuxOf(const winrt::TerminalApp::IPaneContent& content) const;
+        bool _HeldByTmux(const winrt::com_ptr<Tab>& tab) const;
+        static bool _IsPlainTerminal(const Microsoft::Terminal::Settings::Model::INewContentArgs& args);
+
         // use a weak reference to prevent circular dependency with AppLogic
         winrt::weak_ref<winrt::TerminalApp::IDialogPresenter> _dialogPresenter;
 
@@ -613,6 +629,15 @@ namespace winrt::TerminalApp::implementation
         void _WatchForAgents(const Microsoft::Terminal::Control::TermControl& control);
         safe_void_coroutine _LookForAgents();
         void _UpdateAllTabIcons();
+
+        // Text typed into an agent and not sent. See TerminalPage.UnsentText.cpp.
+        SafeDispatcherTimer _unsentTextTimer;
+        void _SetUpUnsentText();
+        void _LookForUnsentText();
+        void _LookAtPrompt(const winrt::TerminalApp::TerminalPaneContent& content);
+        void _OweUnsentText(const Microsoft::Terminal::Control::TermControl& control);
+        void _RememberPaste(uint64_t contentId, std::wstring_view text);
+        winrt::com_ptr<TerminalPaneContent> _ContentOf(uint64_t contentId) const;
         winrt::hstring _AgentIcon(const winrt::TerminalApp::IPaneContent& content) const;
         winrt::Microsoft::Terminal::UI::WorkingLook _WorkingLook() const;
 
@@ -639,7 +664,6 @@ namespace winrt::TerminalApp::implementation
         bool _TabStripIsVertical() const noexcept;
         void _SetBackgroundImage(const winrt::Microsoft::Terminal::Settings::Model::IAppearanceConfig& newAppearance);
 
-        void _DuplicateFocusedTab();
         void _DuplicateTab(const Tab& tab);
 
         safe_void_coroutine _ExportTab(const Tab& tab, winrt::hstring filepath);
@@ -732,7 +756,7 @@ namespace winrt::TerminalApp::implementation
         void _SetAcceleratorForMenuItem(Windows::UI::Xaml::Controls::MenuFlyoutItem& menuItem, const winrt::Microsoft::Terminal::Control::KeyChord& keyChord);
 
         safe_void_coroutine _PasteFromClipboardHandler(const IInspectable sender,
-                                                       const Microsoft::Terminal::Control::PasteFromClipboardEventArgs eventArgs);
+                                                       const IInspectable eventArgs);
 
         safe_void_coroutine _OpenHyperlinkHandler(const IInspectable sender, const Microsoft::Terminal::Control::OpenHyperlinkEventArgs eventArgs);
         void _HyperlinkTooltipActionInvokedHandler(const IInspectable& sender, const Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs& eventArgs);
@@ -744,7 +768,7 @@ namespace winrt::TerminalApp::implementation
         static bool _IsUriSupported(const winrt::Windows::Foundation::Uri& parsedUri);
         static bool _IsLocalHostname(const std::wstring_view host) noexcept;
         std::wstring _GetWslDistroForControl(const IInspectable& sender) const;
-        bool _IsUriConsideredSomewhatSafe(const winrt::Windows::Foundation::Uri& parsedUri) const;
+        bool _IsUriConsideredSomewhatSafe(const winrt::Windows::Foundation::Uri& parsedUri, std::wstring_view launchTarget) const;
 
         void _ShowCouldNotOpenDialog(winrt::hstring reason, winrt::hstring uri);
         bool _CopyText(bool dismissSelection, bool singleLine, bool withControlSequences, Microsoft::Terminal::Control::CopyFormat formats);
@@ -752,13 +776,13 @@ namespace winrt::TerminalApp::implementation
         safe_void_coroutine _SetTaskbarProgressHandler(const IInspectable sender, const IInspectable eventArgs);
 
         safe_void_coroutine _copyToClipboard(IInspectable, Microsoft::Terminal::Control::WriteToClipboardEventArgs args) const;
-        void _PasteText();
 
         safe_void_coroutine _ControlNoticeRaisedHandler(const IInspectable sender, const Microsoft::Terminal::Control::NoticeEventArgs eventArgs);
         void _ShowControlNoticeDialog(const winrt::hstring& title, const winrt::hstring& message);
 
         safe_void_coroutine _LaunchSettings(const Microsoft::Terminal::Settings::Model::SettingsTarget target);
 
+        bool _tabDragDropEnabled() const;
         void _TabDragStarted(const IInspectable& sender, const IInspectable& eventArgs);
         void _TabDragCompleted(const IInspectable& sender, const IInspectable& eventArgs);
 
@@ -961,6 +985,7 @@ namespace winrt::TerminalApp::implementation
 
         friend class TerminalAppLocalTests::TabTests;
         friend class TerminalAppLocalTests::SettingsTests;
+        friend struct TmuxControl;
     };
 }
 

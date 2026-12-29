@@ -16,6 +16,7 @@
 #include <til/io.h>
 
 #include "TabRowControl.h"
+#include "TmuxControl.h"
 #include "SettingsPaneContent.h"
 #include "DebugTapConnection.h"
 #include "DesktopNotification.h"
@@ -104,13 +105,7 @@ namespace winrt::TerminalApp::implementation
     {
         const auto currentTab = _GetFocusedTabImpl();
 
-        newTabImpl->Initialize();
-
-        // Push the current settings into the tab on when it's initialized.
-        // _RefreshUIForSettingsReload will also do this when settings are hot
-        // reloaded, but we need this here to make sure we pass our current
-        // window settings to the tab too.
-        newTabImpl->UpdateSettings(_settings, _currentWindowSettings());
+        newTabImpl->Initialize(_currentWindowSettings());
 
         // If insert position is not passed, calculate it
         if (insertPosition == -1)
@@ -407,16 +402,6 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - Duplicates the current focused tab
-    void TerminalPage::_DuplicateFocusedTab()
-    {
-        if (const auto activeTab{ _GetFocusedTabImpl() })
-        {
-            _DuplicateTab(*activeTab);
-        }
-    }
-
-    // Method Description:
     // - Duplicates specified tab
     // Arguments:
     // - tab: tab to duplicate
@@ -612,6 +597,15 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        if (const auto tabImpl{ _GetTabImpl(tab) })
+        {
+            if (const auto tmux{ _TmuxOf(tabImpl) })
+            {
+                tmux->CloseWindow(tabImpl);
+                co_return;
+            }
+        }
+
         auto t = winrt::get_self<implementation::Tab>(tab);
         auto actions = t->BuildStartupActions(BuildStartupKind::None);
         _AddPreviouslyClosedPaneOrTab(std::move(actions));
@@ -782,6 +776,10 @@ namespace winrt::TerminalApp::implementation
 
         // Before Shutdown, while the panes still say what they were.
         _recordTabRemoved(tab, tabIndex);
+        for (const auto& tmux : _tmuxControls)
+        {
+            tmux->TabRemoved(_GetTabImpl(tab));
+        }
 
         // NOTE: Workspace persistence for named windows used to live here,
         // but by the time _RemoveTab runs the pane content may already be
@@ -1121,6 +1119,15 @@ namespace winrt::TerminalApp::implementation
     // - pane: the pane to close.
     void TerminalPage::_HandleClosePaneRequested(std::shared_ptr<Pane> pane)
     {
+        for (const auto& tmux : _tmuxControls)
+        {
+            // It says so once the pane is gone.
+            if (tmux->ClosePane(pane))
+            {
+                return;
+            }
+        }
+
         // Build the list of actions to recreate the closed pane,
         // BuildStartupActions returns the "first" pane and the rest of
         // its actions are assuming that first pane has been created first.
@@ -1251,6 +1258,12 @@ namespace winrt::TerminalApp::implementation
 
                 if (const auto pane{ strongTab->GetRootPane()->FindPane(id) })
                 {
+                    if (_TmuxOf(strongTab))
+                    {
+                        _HandleClosePaneRequested(pane);
+                        continue;
+                    }
+
                     // The next pane closes from this callback, later, once the
                     // parent has finished with this one; it carries the cause.
                     pane->ClosedByParent([ids{ std::move(paneIds) }, weakThis{ get_weak() }, weakTab, cause{ ::TerminalApp::ActivityCause::Current() }]() {
@@ -1755,7 +1768,7 @@ namespace winrt::TerminalApp::implementation
     {
         // Whatever ran here is gone, also when that can't be seen from outside, as in WSL.
         auto& foreground = winrt::get_self<TerminalPaneContent>(content)->Foreground;
-        foreground.Agent = nullptr;
+        foreground.Program.clear();
         foreground.Process.reset();
         foreground.NextLook = std::chrono::steady_clock::time_point{};
         _lookForAgents->Run();

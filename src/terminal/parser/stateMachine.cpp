@@ -332,8 +332,8 @@ static constexpr bool _isDcsIndicator(const wchar_t wch) noexcept
 // - True if it is. False if it isn't.
 static constexpr bool _isDcsPassThroughValid(const wchar_t wch) noexcept
 {
-    // 0x20 - 0x7E
-    return wch >= AsciiChars::SPC && wch < AsciiChars::DEL;
+    // 0x20 - 0x7E, and what isn't ASCII: tmux's control mode has the text of programs in it.
+    return (wch >= AsciiChars::SPC && wch < AsciiChars::DEL) || wch >= 0xA0;
 }
 
 // Routine Description:
@@ -2265,6 +2265,35 @@ void StateMachine::OnCsiComplete(const std::function<void()> callback)
 void StateMachine::ResetState() noexcept
 {
     _EnterGround();
+}
+
+// Routine Description:
+// - The start of a sequence that hasn't arrived whole yet. Another state machine that gets it, and
+//   then the rest, does the same as this one would have done. This one goes back to ground.
+// - The strings that are dealt with as they arrive, images above all, are gone. For those it's the
+//   start of a string that is ignored, or else the rest would be printed as text.
+// Return Value:
+// - The start of the sequence. Empty if there is none.
+std::wstring StateMachine::TakeUnfinishedSequence()
+{
+    std::wstring sequence;
+    switch (_state)
+    {
+    case VTStates::Ground:
+        break;
+    case VTStates::SosPmApcString:
+    case VTStates::ApcString:
+    case VTStates::ApcPassThrough:
+    case VTStates::DcsPassThrough:
+    case VTStates::DcsIgnore:
+        sequence = L"\x1bP:";
+        break;
+    default:
+        sequence = _cachedSequence.value_or(std::wstring{});
+        break;
+    }
+    _EnterGround();
+    return sequence;
 }
 
 // Routine Description:

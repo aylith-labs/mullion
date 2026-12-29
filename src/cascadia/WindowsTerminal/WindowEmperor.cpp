@@ -658,6 +658,26 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
                 entry.alive = pane.Alive;
                 entry.pid = pane.ProcessId;
                 entry.session = ::Microsoft::Console::Utils::GuidToString(pane.SessionId);
+                if (!pane.State.empty())
+                {
+                    auto& status = entry.status.emplace();
+                    status.state = std::wstring{ pane.State };
+                    status.detail = std::wstring{ pane.Reason };
+                    status.message = std::wstring{ pane.Message };
+                    status.app = std::wstring{ pane.App };
+                    if (pane.Until)
+                    {
+                        status.until = pane.Until;
+                    }
+                    if (pane.Count >= 0)
+                    {
+                        status.count = gsl::narrow_cast<uint32_t>(pane.Count);
+                    }
+                    if (pane.Progress >= 0)
+                    {
+                        status.progress = gsl::narrow_cast<uint32_t>(pane.Progress);
+                    }
+                }
                 exchange.panes.push_back(std::move(entry));
             }
         }
@@ -1107,6 +1127,14 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         const auto env = stringFromDoubleNullTerminated(envMem.get());
         const auto cwd = wil::GetCurrentDirectoryW<std::wstring>();
         const auto showCmd = gsl::narrow_cast<uint32_t>(nCmdShow);
+
+        // For profiles with "keepRunning". See _keepProgramsRunning for why not when elevated.
+        // Before the first pane is restored: its program may be one that is still running.
+        if (!Utils::IsRunningElevated())
+        {
+            const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+            TerminalConnection::ConptyConnection::SetKeeperDirectory(winrt::hstring{ (settingsDirectory / L"KeepRunning").native() });
+        }
 
         // Restore persisted windows.
         const auto state = ApplicationState::SharedInstance();
@@ -2141,7 +2169,8 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             return TRUE;
         case WM_ENDSESSION:
             _exitReason = L"Windows is shutting down or signing out (WM_ENDSESSION)";
-            _finalizeSessionPersistence();
+            // An update closes us the same way. After that the programs go on.
+            _finalizeSessionPersistence(WI_IsFlagClear(lParam, ENDSESSION_CLOSEAPP));
             _skipPersistence = true;
             PostQuitMessage(0);
             return 0;
@@ -2321,7 +2350,7 @@ void WindowEmperor::_recordAppExit() const
 // Each control does its own write on a background thread (see
 // TermControl::PersistToPathInBackground). Serializing a pane writes its whole
 // scrollback with no cap, so doing this inline every few minutes would be a
-// hitch the user can feel. Nothing waits for the results: whatever is still
+// hitch the user can feel. A pane without new text writes nothing. Nothing waits for the results: whatever is still
 // in flight when the next round comes is skipped by the control's own guard.
 void WindowEmperor::_persistBuffers() const
 {
@@ -2459,18 +2488,6 @@ std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
     const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
     std::vector<std::wstring> filenames;
 
-    // If the app is running elevated, we create files with a mandatory
-    // integrity label (ML) of "High" (HI) for reading and writing (NR, NW).
-    wil::unique_hlocal_security_descriptor sd;
-    SECURITY_ATTRIBUTES sa{};
-    if (admin)
-    {
-        unsigned long cb;
-        THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
-        sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-        sa.lpSecurityDescriptor = sd.get();
-    }
-
     for (const auto pane : host.Logic().Panes())
     {
         try
@@ -2499,16 +2516,48 @@ std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
             auto filename = fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId);
             const auto path = settingsDirectory / filename;
 
-            if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
-            {
-                control.PersistTo(reinterpret_cast<int64_t>(file.get()));
-                filenames.emplace_back(std::move(filename));
-            }
+            // Also if there's nothing new to write, because then the file from before is still good.
+            filenames.emplace_back(std::move(filename));
+            control.PersistToPath(winrt::hstring{ path.native() }, admin);
         }
         CATCH_LOG();
     }
 
     return filenames;
+}
+
+// For panes whose profile says that their program goes on when the window is closed. The
+// handover also writes the pane's text, whether or not windows are restored with their content:
+// it belongs to the program as much as its screen does.
+void WindowEmperor::_keepProgramsRunning(AppHost& host) const
+{
+    // Their console host would have to run from a folder that the user can write to without being
+    // an administrator.
+    if (_app.Logic().IsRunningElevated())
+    {
+        return;
+    }
+
+    const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+    for (const auto pane : host.Logic().Panes())
+    {
+        try
+        {
+            const auto term = pane.try_as<winrt::TerminalApp::ITerminalPaneContent>();
+            const auto control = term ? term.GetTermControl() : nullptr;
+            const auto connection = control ? control.Connection() : nullptr;
+            if (!connection)
+            {
+                continue;
+            }
+
+            const auto path = settingsDirectory / fmt::format(FMT_COMPILE(L"buffer_{}.txt"), connection.SessionId());
+            const auto profile = term.GetProfile();
+            const auto description = fmt::format(FMT_COMPILE(L"{}\n{}"), profile ? profile.Guid() : winrt::guid{}, control.Title());
+            control.KeepRunning(winrt::hstring{ path.native() }, winrt::hstring{ description });
+        }
+        CATCH_LOG();
+    }
 }
 
 // Called for a window that is closing while the app stays up, before its panes
@@ -2552,6 +2601,8 @@ try
     {
         return;
     }
+
+    _keepProgramsRunning(host);
 
     const auto state = ApplicationState::SharedInstance();
     if (_app.Logic().Settings().GlobalSettings().FirstWindowPreference() == FirstWindowPreference::PersistedLayoutAndContent)
@@ -2628,7 +2679,7 @@ try
 }
 CATCH_LOG()
 
-void WindowEmperor::_finalizeSessionPersistence() const
+void WindowEmperor::_finalizeSessionPersistence(const bool signingOut) const
 {
     using namespace std::string_view_literals;
 
@@ -2663,6 +2714,15 @@ void WindowEmperor::_finalizeSessionPersistence() const
         _restoreWindowsClosedOnTheWayOut(state);
     }
 
+    // Windows ends every program when the user signs out, so there is nothing to keep.
+    if (!signingOut)
+    {
+        for (const auto& w : _windows)
+        {
+            _keepProgramsRunning(*w);
+        }
+    }
+
     // If we neither need a cleanup nor want to persist, we can exit early.
     if (!_needsPersistenceCleanup && !wantsPersistence)
     {
@@ -2673,7 +2733,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
     const auto admin = _app.Logic().IsRunningElevated();
     const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
     const auto persistBuffers = firstWindowPreference == FirstWindowPreference::PersistedLayoutAndContent;
+    const auto unsentPrefix = admin ? L"unsent-elevated_"sv : L"unsent_"sv;
     std::unordered_set<std::wstring, til::transparent_hstring_hash, til::transparent_hstring_equal_to> bufferFilenames;
+    // Text typed into an agent and not sent (TerminalPage.UnsentText.cpp). Goes with the layout,
+    // whether or not what is on the screen is kept.
+    std::unordered_set<std::wstring, til::transparent_hstring_hash, til::transparent_hstring_equal_to> unsentFilenames;
 
     if (persistBuffers)
     {
@@ -2686,7 +2750,10 @@ void WindowEmperor::_finalizeSessionPersistence() const
                 bufferFilenames.emplace(std::move(filename));
             }
         }
+    }
 
+    if (wantsPersistence)
+    {
         // Windows that closed earlier wrote theirs then, and need them when they
         // are opened again: recently closed ones, saved workspaces, and those that
         // _restoreWindowsClosedOnTheWayOut just queued for the next launch.
@@ -2711,7 +2778,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
                 {
                     if (const auto sessionId = terminal.SessionId(); sessionId != winrt::guid{})
                     {
-                        bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId));
+                        if (persistBuffers)
+                        {
+                            bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId));
+                        }
+                        unsentFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), unsentPrefix, sessionId));
                     }
                 }
             }
@@ -2736,9 +2807,14 @@ void WindowEmperor::_finalizeSessionPersistence() const
     }
 
     // Now remove the "buffer_{guid}.txt" files that shouldn't be there.
-    if (_needsPersistenceCleanup)
+    for (const auto& session : winrt::Microsoft::Terminal::TerminalConnection::ConptyConnection::KeptSessions())
     {
-        const auto filter = fmt::format(FMT_COMPILE(L"{}\\{}*"), settingsDirectory.native(), filenamePrefix);
+        bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, session.Id));
+        unsentFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), unsentPrefix, session.Id));
+    }
+
+    const auto removeOthers = [&](const std::wstring_view prefix, const auto& filenames) {
+        const auto filter = fmt::format(FMT_COMPILE(L"{}\\{}*"), settingsDirectory.native(), prefix);
 
         // This could also use std::filesystem::directory_iterator.
         // I was just slightly bothered by how it doesn't have a O(1) .filename()
@@ -2755,12 +2831,18 @@ void WindowEmperor::_finalizeSessionPersistence() const
         {
             const auto nameLen = wcsnlen_s(&ffd.cFileName[0], ARRAYSIZE(ffd.cFileName));
             const std::wstring_view filename{ &ffd.cFileName[0], nameLen };
-            if (!bufferFilenames.contains(filename))
+            if (!filenames.contains(filename))
             {
                 std::filesystem::remove(settingsDirectory / filename);
             }
         } while (FindNextFileW(handle.get(), &ffd));
+    };
+    if (_needsPersistenceCleanup)
+    {
+        removeOthers(filenamePrefix, bufferFilenames);
     }
+    // What somebody typed is not left lying around for a pane that will not come back.
+    removeOthers(unsentPrefix, unsentFilenames);
 }
 
 void WindowEmperor::_notificationAreaMenuRequested(const WPARAM wParam)

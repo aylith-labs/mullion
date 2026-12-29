@@ -7,6 +7,7 @@
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include "../inc/LintelFileTypes.g.h"
+#include "../UIMarkdown/SyntaxHighlight.h"
 #include <winrt/Windows.Data.Pdf.h>
 #include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.Storage.h>
@@ -323,6 +324,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             text.IsTextSelectionEnabled(true);
             auto show = [weak = make_weak(text), view = make_weak(scroll), sections, compact, sheet = preview.FileKind() == L"sheet", numbered = preview.FileKind() == L"text", language = preview.FileKind() == L"folder" ? std::wstring{} : std::wstring{ Lintel::FindFileType(preview.FilePath()).language }](uint32_t index) {
                 std::wstring body{ sections.GetAt(index).Body() };
+                // The rows of a sheet are cut by cell, below.
+                auto more = !sheet && MarkdownPreview::CutLongLines(body, compact ? size_t{ 1000 } : MarkdownPreview::LongestLine);
                 std::wstring result;
                 size_t start = 0;
                 size_t line = 1;
@@ -331,7 +334,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 while (start < body.size())
                 {
                     const auto end = body.find(L'\n', start);
-                    if (compact && line > 200) { result += L"\n[Open in pane for more]"; break; }
+                    if (compact && line > 200) { more = true; break; }
                     if (numbered && !compact)
                     {
                         const auto number = std::to_wstring(line);
@@ -342,6 +345,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     start = end + 1;
                     ++line;
                 }
+                if (compact && more) result += L"\n[Open in pane for more]";
                 if (sheet)
                 {
                     Controls::Grid grid;
@@ -366,7 +370,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                 grid.ColumnDefinitions().Append(col);
                             }
                             Controls::TextBlock cell;
-                            cell.Text(lineText.substr(cellStart, cellEnd == std::wstring::npos ? lineText.size() - cellStart : cellEnd - cellStart));
+                            auto cellText = lineText.substr(cellStart, cellEnd == std::wstring::npos ? lineText.size() - cellStart : cellEnd - cellStart);
+                            MarkdownPreview::CutLongLines(cellText, 1000);
+                            cell.Text(cellText);
                             cell.Margin(Thickness{ 4, 2, 12, 2 });
                             cell.IsTextSelectionEnabled(true);
                             Controls::Grid::SetRow(cell, row);
