@@ -32,6 +32,8 @@ namespace ControlUnitTests
         TEST_METHOD(RecordedTextIsCapped);
         TEST_METHOD(DescribesUnparsedLines);
         TEST_METHOD(RequiresReasonAndCaller);
+        TEST_METHOD(CarriesAKeyAndNeverRecordsIt);
+        TEST_METHOD(ComparesActions);
     };
 
     void ControlPipeProtocolTests::PaneAddressRoundTrips()
@@ -306,7 +308,9 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(singleLine(ping));
         VERIFY_IS_TRUE(ping.find(R"("pid":24680)") != std::string::npos, NoThrowString().Format(L"%hs", ping.c_str()));
         VERIFY_IS_TRUE(ping.find(R"("windows":[1,2])") != std::string::npos);
-        VERIFY_IS_TRUE(ping.find(R"("version":2)") != std::string::npos);
+        VERIFY_IS_TRUE(ping.find(R"("version":3)") != std::string::npos);
+        VERIFY_IS_TRUE(ping.find(R"("asks":false)") != std::string::npos);
+        VERIFY_IS_TRUE(ControlPipe::PingResponse(1, {}, true).find(R"("asks":true)") != std::string::npos);
 
         ControlPipe::PaneEntry pane;
         pane.address = { 1, 0, 3 };
@@ -458,14 +462,57 @@ namespace ControlUnitTests
         // The wrong type is a malformed request, not a missing reason.
         VERIFY_IS_FALSE(ControlPipe::ParseRequest(R"({"op":"ping","reason":7,"caller":"x"})").has_value());
 
-        // A paragraph is kept to the cap.
-        const std::string longReason(1000, 'r');
+        // More than anybody would read is cut, and it is known that it was.
+        const std::string longReason(ControlPipe::MaxReasonChars + 1, 'r');
         const auto capped = ControlPipe::ParseRequest(R"({"op":"ping","caller":"x","reason":")" + longReason + R"("})");
         VERIFY_IS_TRUE(capped.has_value());
-        VERIFY_ARE_EQUAL(ControlPipe::MaxAttributionChars, capped->reason.size());
+        VERIFY_ARE_EQUAL(ControlPipe::MaxReasonChars, capped->reason.size());
+        VERIFY_IS_TRUE(capped->reasonCut);
+        VERIFY_IS_FALSE(full->reasonCut);
+        const auto longCaller = ControlPipe::ParseRequest(R"({"op":"ping","reason":"x","caller":")" + longReason + R"("})");
+        VERIFY_ARE_EQUAL(ControlPipe::MaxCallerChars, longCaller->caller.size());
 
         const auto refusal = ControlPipe::ErrorResponse(ControlPipe::Error::MissingReason);
         VERIFY_IS_TRUE(refusal.find(R"("error":"missing-reason")") != std::string::npos, NoThrowString().Format(L"%hs", refusal.c_str()));
         VERIFY_IS_TRUE(refusal.find(R"("message":)") != std::string::npos);
+        VERIFY_ARE_EQUAL(std::string{ R"({"error":"denied","message":"The person said no this time.","ok":false})" },
+                         ControlPipe::ErrorResponse(ControlPipe::Error::Denied, "The person said no this time."));
+        for (const auto error : { ControlPipe::Error::Denied, ControlPipe::Error::Blocked, ControlPipe::Error::NoAnswer, ControlPipe::Error::Busy, ControlPipe::Error::NeedleGone })
+        {
+            VERIFY_IS_TRUE(ControlPipe::ErrorFromCode(ControlPipe::ErrorCode(error)) == error);
+        }
+    }
+
+    void ControlPipeProtocolTests::CarriesAKeyAndNeverRecordsIt()
+    {
+        const std::string key{ "mk_abcdefghijklmnopqrstuvwxyz234567" };
+        const std::wstring wide{ key.begin(), key.end() };
+        const auto request = ControlPipe::ParseRequest(R"({"op":"send-input","pane":"1.0.3","text":"set MULLION_KEY=)" + key + R"(","reason":"with )" + key + R"(","caller":")" + key + R"(","key":")" + key + R"(","canKeepKey":true})");
+        VERIFY_IS_TRUE(request.has_value());
+        VERIFY_ARE_EQUAL(key, request->key);
+        VERIFY_IS_TRUE(request->canKeepKey);
+        // The text reaches the shell as it was sent.
+        VERIFY_ARE_EQUAL(L"set MULLION_KEY=" + wide, request->text);
+
+        const auto described = ControlPipe::DescribeRequest(*request);
+        for (const auto& text : { described.detail, described.reason, described.caller, ControlPipe::DescribeUnparsed(R"({"key":")" + key + R"(",})").detail })
+        {
+            VERIFY_IS_TRUE(text.find(wide.substr(3)) == std::wstring::npos, text.c_str());
+        }
+
+        VERIFY_IS_FALSE(ControlPipe::ParseRequest(R"({"op":"ping","key":7})").has_value());
+        VERIFY_IS_FALSE(ControlPipe::ParseRequest(R"({"op":"ping","canKeepKey":"yes"})").has_value());
+
+        VERIFY_ARE_EQUAL(R"({"key":")" + key + R"(","ok":true})", ControlPipe::WithKey(ControlPipe::OkResponse(), key));
+        VERIFY_ARE_EQUAL(ControlPipe::OkResponse(), ControlPipe::WithKey(ControlPipe::OkResponse(), {}));
+    }
+
+    void ControlPipeProtocolTests::ComparesActions()
+    {
+        VERIFY_ARE_EQUAL(std::wstring{ LR"("closePane")" }, ControlPipe::CanonicalAction(LR"({"action":"closePane"})"));
+        VERIFY_ARE_EQUAL(std::wstring{ LR"("closePane")" }, ControlPipe::CanonicalAction(LR"("closePane")"));
+        const std::wstring arguments{ LR"({"action":"newTab","commandline":"x"})" };
+        VERIFY_ARE_EQUAL(arguments, ControlPipe::CanonicalAction(arguments));
+        VERIFY_ARE_EQUAL(std::wstring{ LR"({"action":7})" }, ControlPipe::CanonicalAction(LR"({"action":7})"));
     }
 }

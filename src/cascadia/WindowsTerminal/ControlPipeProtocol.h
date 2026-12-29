@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "../inc/OutsideControlText.h"
+
 #include <json/json.h>
 
 #include <algorithm>
@@ -26,8 +28,10 @@ namespace ControlPipe
 {
     // Bumped when the shape of a response changes in a way an existing client
     // could not have coped with. Reported by `ping`. 2: every request must say
-    // why it was sent and who sent it (`reason`, `caller`).
-    inline constexpr uint32_t ProtocolVersion = 2;
+    // why it was sent and who sent it (`reason`, `caller`). 3: Mullion may ask
+    // the person first, so an answer can take minutes and can be `denied`,
+    // `blocked`, `no-answer` or `busy`, and a request may carry a `key`.
+    inline constexpr uint32_t ProtocolVersion = 3;
 
     // A client that sends us more than this on one line is not speaking the
     // protocol; there is nothing legitimate in it that comes close.
@@ -58,12 +62,26 @@ namespace ControlPipe
         ActionNotAllowed,
         ActionFailed,
         SkillMissing,
+        // The four ways of not being allowed: a person said no, the program or
+        // this kind of request is blocked, nobody answered, too many wait.
+        Denied,
+        Blocked,
+        NoAnswer,
+        Busy,
     };
 
     inline std::string_view ErrorCode(Error error) noexcept
     {
         switch (error)
         {
+        case Error::Denied:
+            return "denied";
+        case Error::Blocked:
+            return "blocked";
+        case Error::NoAnswer:
+            return "no-answer";
+        case Error::Busy:
+            return "busy";
         case Error::SkillMissing:
             return "skill-missing";
         case Error::MissingReason:
@@ -84,6 +102,19 @@ namespace ControlPipe
         default:
             return "bad-request";
         }
+    }
+
+    // The other way round, for a code that crossed a DLL as text.
+    inline Error ErrorFromCode(std::string_view code) noexcept
+    {
+        for (const auto error : { Error::NoSuchPane, Error::NeedleGone, Error::Disconnected, Error::MissingReason, Error::BadAction, Error::ActionNotAllowed, Error::ActionFailed, Error::SkillMissing, Error::Denied, Error::Blocked, Error::NoAnswer, Error::Busy })
+        {
+            if (ErrorCode(error) == code)
+            {
+                return error;
+            }
+        }
+        return Error::BadRequest;
     }
 
     // "<window>.<tabIndex>.<paneId>" - the id the client gets back from
@@ -311,11 +342,19 @@ namespace ControlPipe
         // recorded as the op it was.
         std::wstring reason;
         std::wstring caller;
+        // Whether the reason was longer than MaxReasonChars.
+        bool reasonCut{};
+
+        // What Mullion handed this program when it was allowed for longer than
+        // once, and whether it could keep such a thing. Never recorded.
+        std::string key;
+        bool canKeepKey{};
     };
 
-    // The longest reason or caller a request may carry. A paragraph is not a
-    // reason; it is also not something a record should have to hold.
-    inline constexpr size_t MaxAttributionChars = 300;
+    // The longest reason and caller a request may carry. The reason is Markdown
+    // that a person reads before answering; more than this nobody would.
+    inline constexpr size_t MaxReasonChars = OutsideGate::MaxReasonChars;
+    inline constexpr size_t MaxCallerChars = OutsideGate::MaxCallerChars;
 
     namespace details
     {
@@ -449,13 +488,30 @@ namespace ControlPipe
         {
             return std::nullopt;
         }
-        if (request.reason.size() > MaxAttributionChars)
+        // A key belongs in `key`. One that was put here would end up in a
+        // question, a list and a log.
+        request.reason = OutsideGate::RedactKeys(request.reason);
+        request.caller = OutsideGate::RedactKeys(request.caller);
+        request.reasonCut = OutsideGate::CutTo(request.reason, MaxReasonChars);
+        OutsideGate::CutTo(request.caller, MaxCallerChars);
+
+        if (root.isMember("key"))
         {
-            request.reason.resize(MaxAttributionChars);
+            const auto& value = root["key"];
+            if (!value.isString())
+            {
+                return std::nullopt;
+            }
+            request.key = value.asString();
         }
-        if (request.caller.size() > MaxAttributionChars)
+        if (root.isMember("canKeepKey"))
         {
-            request.caller.resize(MaxAttributionChars);
+            const auto& value = root["canKeepKey"];
+            if (!value.isBool())
+            {
+                return std::nullopt;
+            }
+            request.canKeepKey = value.asBool();
         }
 
         if (root.isMember("pane"))
@@ -564,12 +620,33 @@ namespace ControlPipe
         std::wstring session;
     };
 
-    inline std::string ErrorResponse(Error error)
+    // An action the way it is compared and kept: `{"action":"closePane"}` and
+    // `"closePane"` are the same one. With arguments it is another action for
+    // each of them, because newTab with a command line is not newTab.
+    inline std::wstring CanonicalAction(const std::wstring& action)
+    {
+        Json::Value root;
+        Json::CharReaderBuilder builder;
+        const std::unique_ptr<Json::CharReader> reader{ builder.newCharReader() };
+        const auto narrow = details::Narrow(action);
+        if (!reader->parse(narrow.data(), narrow.data() + narrow.size(), &root, nullptr) ||
+            !root.isObject() || root.size() != 1 || !root["action"].isString())
+        {
+            return action;
+        }
+        return details::Widen(details::Serialize(root["action"])).value_or(action);
+    }
+
+    inline std::string ErrorResponse(Error error, std::string_view message = {})
     {
         Json::Value root{ Json::objectValue };
         root["ok"] = false;
         root["error"] = std::string{ ErrorCode(error) };
-        if (error == Error::MissingReason)
+        if (!message.empty())
+        {
+            root["message"] = std::string{ message };
+        }
+        else if (error == Error::MissingReason)
         {
             // The one error a client author meets while writing the client, so it
             // carries its own fix.
@@ -579,7 +656,28 @@ namespace ControlPipe
         return details::Serialize(root);
     }
 
-    inline std::string PingResponse(uint32_t pid, const std::vector<uint64_t>& windows)
+    // The answer to a request a person allowed for longer than once, with the
+    // key that lets the next one through. Said once: Mullion keeps no copy.
+    inline std::string WithKey(const std::string& response, const std::string& key)
+    {
+        if (key.empty())
+        {
+            return response;
+        }
+        Json::Value root;
+        Json::CharReaderBuilder builder;
+        const std::unique_ptr<Json::CharReader> reader{ builder.newCharReader() };
+        if (!reader->parse(response.data(), response.data() + response.size(), &root, nullptr) || !root.isObject())
+        {
+            return response;
+        }
+        root["key"] = key;
+        return details::Serialize(root);
+    }
+
+    // `asks`: whether a person may be asked before a request is done, so a
+    // client knows to wait for more than a moment.
+    inline std::string PingResponse(uint32_t pid, const std::vector<uint64_t>& windows, bool asks = false)
     {
         Json::Value root{ Json::objectValue };
         root["ok"] = true;
@@ -592,6 +690,7 @@ namespace ControlPipe
             ids.append(Json::Value::UInt64{ id });
         }
         root["windows"] = std::move(ids);
+        root["asks"] = asks;
         // How an agent that has never heard of this pipe learns to drive it,
         // the way `shefrd --skill` is advertised in shefrd's help.
         root["skill"] = R"(send {"op":"skill"} for the agent skill that drives this pipe; skip it if you already have the mullion skill)";
@@ -930,6 +1029,7 @@ namespace ControlPipe
         default:
             break;
         }
+        description.detail = OutsideGate::RedactKeys(description.detail);
         return description;
     }
 
@@ -961,7 +1061,7 @@ namespace ControlPipe
             }
         }
 
-        description.detail = details::Quote(*widened, MaxRecordedRawBytes);
+        description.detail = details::Quote(OutsideGate::RedactKeys(*widened), MaxRecordedRawBytes);
         if (kept < line.size())
         {
             description.detail.append(L" ...+");

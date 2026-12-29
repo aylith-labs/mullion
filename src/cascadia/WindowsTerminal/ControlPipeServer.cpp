@@ -15,10 +15,11 @@
 // scrollback is asking the wrong tool.
 static constexpr DWORD PipeBufferSize = 64 * 1024;
 
-ControlPipeServer::ControlPipeServer(HWND messageWindow, UINT requestMessage, Observer observer) noexcept :
+ControlPipeServer::ControlPipeServer(HWND messageWindow, UINT requestMessage, Observer observer, std::shared_ptr<ControlPipeGate> gate) noexcept :
     _messageWindow{ messageWindow },
     _requestMessage{ requestMessage },
-    _observer{ std::move(observer) }
+    _observer{ std::move(observer) },
+    _gate{ std::move(gate) }
 {
 }
 
@@ -91,6 +92,7 @@ try
     }
 
     client.pid = pid;
+    client.process.reset(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
     client.exe = _imagePath(pid);
 
     std::unordered_map<DWORD, std::pair<DWORD, std::wstring>> table;
@@ -176,6 +178,14 @@ try
     record.clientParentPid = client.parentPid;
     record.clientParentExe = client.parentExe;
     record.clientAncestry = client.ancestry;
+    if (outcome.decision)
+    {
+        const auto words = OutsideGate::WordsOf(outcome.decision->outcome, outcome.decision->ask != 0);
+        record.answer = words.answer;
+        record.answeredBy = words.by;
+        record.answerAfterMs = static_cast<int64_t>(outcome.waited);
+        record.answerSince = outcome.decision->at;
+    }
 
     _observer(record);
 }
@@ -225,6 +235,7 @@ static wil::unique_hlocal_security_descriptor _buildSecurityDescriptor()
 bool ControlPipeServer::Start()
 try
 {
+    const std::scoped_lock lock{ _threadsLock };
     if (!_threads.empty())
     {
         return true;
@@ -244,10 +255,9 @@ try
     }
 
     // Worker 0 inherits the instance we just made; the rest create their own on
-    // their first time round, so all MaxInstances of them are listening at once
-    // and a second client never has to wait for the first to finish.
-    _threads.reserve(MaxInstances);
-    for (DWORD i = 0; i < MaxInstances; i++)
+    // their first time round, so all of them are listening at once and a second
+    // client never has to wait for the first to finish.
+    for (DWORD i = 0; i < Places; i++)
     {
         _threads.emplace_back([this, instance = std::move(first)]() mutable {
             _worker(std::move(instance));
@@ -267,28 +277,23 @@ try
 catch (...)
 {
     LOG_CAUGHT_EXCEPTION();
-    _threads.clear();
+    // Whatever did start is ended by Stop(), which the destructor calls.
+    _stop.SetEvent();
     return false;
 }
 
 void ControlPipeServer::Stop() noexcept
 {
-    if (_threads.empty())
+    std::vector<std::thread> threads;
+    {
+        const std::scoped_lock lock{ _threadsLock };
+        _stop.SetEvent();
+        threads.swap(_threads);
+        _finished.clear();
+    }
+    if (threads.empty())
     {
         return;
-    }
-
-    _stop.SetEvent();
-
-    // Cancel whatever every worker is blocked on - a ConnectNamedPipe waiting
-    // for a client that may never come, or a ReadFile waiting on a client that
-    // has gone quiet. Without this, joining below would wait for a stranger.
-    {
-        std::scoped_lock lock{ _activeLock };
-        for (const auto handle : _active)
-        {
-            CancelIoEx(handle, nullptr);
-        }
     }
 
     // A worker may be sitting inside SendMessage to the very thread that is
@@ -297,8 +302,8 @@ void ControlPipeServer::Stop() noexcept
     // PeekMessage dispatches pending *sent* messages, which is exactly the set
     // we're blocked behind, and PM_NOREMOVE leaves posted messages alone.
     std::vector<HANDLE> pending;
-    pending.reserve(_threads.size());
-    for (auto& thread : _threads)
+    pending.reserve(threads.size());
+    for (auto& thread : threads)
     {
         if (thread.joinable())
         {
@@ -308,7 +313,8 @@ void ControlPipeServer::Stop() noexcept
 
     while (!pending.empty())
     {
-        const auto count = static_cast<DWORD>(pending.size());
+        // As many as one wait can take, with the queue as the last.
+        const auto count = std::min<DWORD>(static_cast<DWORD>(pending.size()), MAXIMUM_WAIT_OBJECTS - 1);
         const auto result = MsgWaitForMultipleObjectsEx(count, pending.data(), INFINITE, QS_SENDMESSAGE, MWMO_INPUTAVAILABLE);
 
         if (result >= WAIT_OBJECT_0 && result < WAIT_OBJECT_0 + count)
@@ -327,14 +333,13 @@ void ControlPipeServer::Stop() noexcept
         }
     }
 
-    for (auto& thread : _threads)
+    for (auto& thread : threads)
     {
         if (thread.joinable())
         {
             thread.join();
         }
     }
-    _threads.clear();
     _securityDescriptor.reset();
 }
 
@@ -345,7 +350,7 @@ wil::unique_hfile ControlPipeServer::_createInstance(bool first) const noexcept
     attributes.lpSecurityDescriptor = _securityDescriptor.get();
     attributes.bInheritHandle = FALSE;
 
-    DWORD openMode = PIPE_ACCESS_DUPLEX;
+    DWORD openMode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED;
     WI_SetFlagIf(openMode, FILE_FLAG_FIRST_PIPE_INSTANCE, first);
 
     wil::unique_hfile pipe{ CreateNamedPipeW(
@@ -365,28 +370,73 @@ wil::unique_hfile ControlPipeServer::_createInstance(bool first) const noexcept
     return pipe;
 }
 
-bool ControlPipeServer::_track(HANDLE pipe) noexcept
+ControlPipeServer::Connection::Connection(HANDLE handle) :
+    pipe{ handle }
 {
-    std::scoped_lock lock{ _activeLock };
-    if (_stop.is_signaled())
-    {
-        return false;
-    }
-    _active.push_back(pipe);
-    return true;
 }
 
-void ControlPipeServer::_untrack(HANDLE pipe) noexcept
+ControlPipeServer::Connection::~Connection()
 {
-    std::scoped_lock lock{ _activeLock };
-    _active.erase(std::remove(_active.begin(), _active.end(), pipe), _active.end());
+    // A read still in flight writes into this object.
+    if (isReading)
+    {
+        CancelIoEx(pipe, &reading);
+        DWORD read = 0;
+        GetOverlappedResult(pipe, &reading, &read, TRUE);
+    }
+}
+
+static uint64_t _now() noexcept
+{
+    FILETIME time{};
+    GetSystemTimePreciseAsFileTime(&time);
+    return (static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+}
+
+// Wait for a client on this instance. False if there won't be one.
+bool ControlPipeServer::_connect(HANDLE pipe) const noexcept
+try
+{
+    const wil::unique_event connected{ wil::EventOptions::ManualReset };
+    OVERLAPPED overlapped{};
+    overlapped.hEvent = connected.get();
+    if (ConnectNamedPipe(pipe, &overlapped))
+    {
+        return true;
+    }
+    switch (GetLastError())
+    {
+    // A client that connected between CreateNamedPipe and here is success
+    // wearing a failure's clothes.
+    case ERROR_PIPE_CONNECTED:
+        return true;
+    case ERROR_IO_PENDING:
+        break;
+    default:
+        return false;
+    }
+
+    const std::array handles{ connected.get(), _stop.get() };
+    const auto result = WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(), FALSE, INFINITE);
+    if (result != WAIT_OBJECT_0)
+    {
+        CancelIoEx(pipe, &overlapped);
+    }
+    DWORD ignored = 0;
+    return GetOverlappedResult(pipe, &overlapped, &ignored, TRUE) && result == WAIT_OBJECT_0;
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
 }
 
 void ControlPipeServer::_worker(wil::unique_hfile firstInstance) noexcept
 {
     auto instance = std::move(firstInstance);
+    auto away = false;
 
-    while (!_stop.is_signaled())
+    while (!away && !_stop.is_signaled())
     {
         if (!instance)
         {
@@ -395,39 +445,116 @@ void ControlPipeServer::_worker(wil::unique_hfile firstInstance) noexcept
             {
                 // Out of instances or the name went away. Either way there is
                 // nothing useful to retry against.
-                return;
+                break;
             }
         }
 
-        if (!_track(instance.get()))
+        if (_connect(instance.get()))
         {
-            return;
+            _serve(instance.get(), _now(), away);
         }
 
-        // A client that connected between CreateNamedPipe and here shows up as
-        // ERROR_PIPE_CONNECTED, which is success wearing a failure's clothes.
-        const auto connected = ConnectNamedPipe(instance.get(), nullptr) ?
-                                   true :
-                                   GetLastError() == ERROR_PIPE_CONNECTED;
-
-        if (connected && !_stop.is_signaled())
-        {
-            _serve(instance.get());
-        }
-
-        // Untrack before the handle closes: Stop() may be cancelling I/O on
-        // whatever is in that list right now.
-        _untrack(instance.get());
-
-        FlushFileBuffers(instance.get());
         DisconnectNamedPipe(instance.get());
         instance.reset();
     }
+
+    const std::scoped_lock lock{ _threadsLock };
+    if (away)
+    {
+        _away--;
+    }
+    // Whoever starts the next thread joins this one. If _stop is set, Stop()
+    // has it.
+    if (!_stop.is_signaled())
+    {
+        try
+        {
+            _finished.push_back(std::this_thread::get_id());
+        }
+        CATCH_LOG();
+    }
+}
+
+// Lets another thread listen where this one did, because this one is going to
+// wait for a person. False if too many are away already.
+bool ControlPipeServer::_leavePlace(Connection& connection) noexcept
+try
+{
+    if (connection.away)
+    {
+        return true;
+    }
+
+    const std::scoped_lock lock{ _threadsLock };
+    if (_stop.is_signaled() || _away >= MaxAway)
+    {
+        return false;
+    }
+    std::erase_if(_threads, [&](std::thread& thread) {
+        const auto finished = std::find(_finished.begin(), _finished.end(), thread.get_id());
+        if (finished == _finished.end())
+        {
+            return false;
+        }
+        // It has let go of the lock and has nothing left to do.
+        _finished.erase(finished);
+        thread.join();
+        return true;
+    });
+    _threads.emplace_back([this]() { _worker({}); });
+    _away++;
+    connection.away = true;
+    return true;
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
+}
+
+// What the request says about itself, before anybody has looked at the pane.
+static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const ControlPipe::CallDescription& description)
+{
+    OutsideGate::Request facts;
+    facts.op = description.op;
+    facts.target = description.target;
+    facts.text = request.text;
+    facts.needle = request.requireContains;
+    facts.lines = request.lines;
+    facts.reason = request.reason;
+    facts.reasonCut = request.reasonCut;
+    facts.caller = request.caller;
+    facts.key = request.key;
+    facts.canKeepKey = request.canKeepKey;
+    switch (request.op)
+    {
+    case ControlPipe::Op::SendInput:
+        facts.kind = OutsideGate::Kind::Type;
+        break;
+    case ControlPipe::Op::FocusPane:
+        facts.kind = OutsideGate::Kind::Front;
+        break;
+    case ControlPipe::Op::RunAction:
+        facts.kind = OutsideGate::Kind::Act;
+        facts.action = ControlPipe::CanonicalAction(request.action);
+        break;
+    case ControlPipe::Op::InstallSkill:
+        // Not an action settings.json knows, and not quoted like one, so it
+        // can't be taken for one either.
+        facts.kind = OutsideGate::Kind::Act;
+        facts.action = L"install-skill";
+        facts.actionName = L"Install the Mullion skill";
+        break;
+    default:
+        facts.kind = OutsideGate::Kind::See;
+        break;
+    }
+    return facts;
 }
 
 // Read one request, answer it, repeat until the client goes away. A client may
 // keep the connection for many requests or open one per request; both are fine.
-void ControlPipeServer::_serve(HANDLE pipe) noexcept
+void ControlPipeServer::_serve(HANDLE pipe, uint64_t connectedAt, bool& away) noexcept
 try
 {
     TraceLoggingWrite(
@@ -437,13 +564,16 @@ try
         TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
         TelemetryPrivacyDataTag(PDT_ProductAndServicePerformance));
 
-    std::string buffer;
-    std::string line;
-    const auto client = _identifyClient(pipe);
+    Connection connection{ pipe };
+    const auto gone = wil::scope_exit([&]() { away = connection.away; });
+    connection.connectedAt = connectedAt;
+    connection.client = _identifyClient(pipe);
+    const auto& client = connection.client;
 
+    std::string line;
     while (!_stop.is_signaled())
     {
-        if (!_readLine(pipe, buffer, line))
+        if (!_readLine(connection, line))
         {
             return;
         }
@@ -463,18 +593,29 @@ try
         }
         else if (const auto request = ControlPipe::ParseRequest(line))
         {
+            description = ControlPipe::DescribeRequest(*request);
             // Refused before the UI thread sees it: nothing is done for a request
             // that will not say why it wants it done, or who wants it.
             if (ControlPipe::HasAttribution(*request))
             {
-                response = _dispatch(*request, outcome);
+                response = _ask(connection, *request, description, outcome);
+                if (response.empty())
+                {
+                    // It hung up, or we are stopping, while a person was asked.
+                    _report(client, std::move(description), outcome);
+                    return;
+                }
             }
             else
             {
                 outcome.error = ControlPipe::Error::MissingReason;
                 response = ControlPipe::ErrorResponse(*outcome.error);
+                if (_gate && _gate->IsOn())
+                {
+                    outcome.decision = OutsideGate::Decision{ .outcome = OutsideGate::Outcome::NoReason };
+                    _note(connection, _factsOf(*request, description), OutsideGate::Outcome::NoReason, L"missing-reason");
+                }
             }
-            description = ControlPipe::DescribeRequest(*request);
         }
         else
         {
@@ -482,9 +623,17 @@ try
             response = ControlPipe::ErrorResponse(*outcome.error);
             description = ControlPipe::DescribeUnparsed(line);
         }
+        if (outcome.error == ControlPipe::Error::BadRequest && _gate && _gate->IsOn())
+        {
+            OutsideGate::Request facts;
+            facts.kind = OutsideGate::Kind::See;
+            facts.op = description.op;
+            facts.text = description.detail;
+            _note(connection, std::move(facts), OutsideGate::Outcome::NotAsked, L"bad-request");
+        }
 
         response.push_back('\n');
-        const auto written = _write(pipe, response);
+        const auto written = _write(connection, response);
 
         // Recorded whether or not the client stayed to read the answer: what it
         // asked for has already happened.
@@ -497,17 +646,201 @@ try
 
         // An over-long line means we've lost sync with whatever the client
         // thinks it is sending; answering and hanging up beats guessing.
+        // Closing the pipe would take the answer away unread, so give it a
+        // moment to be read first.
         if (line.size() > ControlPipe::MaxRequestBytes)
         {
+            const auto until = GetTickCount64() + 2000;
+            while (_startRead(connection))
+            {
+                const auto now = GetTickCount64();
+                const std::array handles{ connection.readDone.get(), _stop.get() };
+                if (now >= until || WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(), FALSE, static_cast<DWORD>(until - now)) != WAIT_OBJECT_0)
+                {
+                    break;
+                }
+                connection.buffer.clear();
+                if (!_finishRead(connection))
+                {
+                    break;
+                }
+            }
             return;
         }
     }
 }
 CATCH_LOG()
 
+// Tells the gate's list about a request no rule was needed for.
+void ControlPipeServer::_note(Connection& connection, OutsideGate::Request facts, OutsideGate::Outcome outcome, const std::wstring& result) const noexcept
+try
+{
+    if (!connection.identity)
+    {
+        const auto& client = connection.client;
+        connection.identity = _gate->Identify(client.process.get(), client.pid, connection.connectedAt, client.ancestry);
+    }
+    _gate->Refused(connection.identity, std::move(facts), outcome, result);
+}
+CATCH_LOG()
+
+// Do the request if it may be done, after asking a person if it has to be.
+// Empty if there is nobody to answer any more.
+std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::Request& request, const ControlPipe::CallDescription& description, Outcome& outcome)
+{
+    // These two show nothing of this user's and change nothing.
+    const auto free = request.op == ControlPipe::Op::Ping || request.op == ControlPipe::Op::Skill;
+    if (free || !_gate || !_gate->IsOn())
+    {
+        return _dispatch(request, nullptr, outcome);
+    }
+
+    auto facts = _factsOf(request, description);
+    if (request.op != ControlPipe::Op::ListPanes && request.op != ControlPipe::Op::InstallSkill)
+    {
+        ControlPipeExchange look;
+        look.request = &request;
+        look.inspect = true;
+        look.facts = &facts;
+        if (!_send(look))
+        {
+            outcome.error = ControlPipe::Error::NoSuchPane;
+            return ControlPipe::ErrorResponse(*outcome.error);
+        }
+        // Never possible, whoever asks: not an action, or one that is refused
+        // from outside.
+        if (look.error)
+        {
+            outcome.error = look.error;
+            const auto code = ControlPipe::ErrorCode(*look.error);
+            _note(connection, std::move(facts), OutsideGate::Outcome::NotAsked, { code.begin(), code.end() });
+            return ControlPipe::ErrorResponse(*outcome.error);
+        }
+    }
+
+    if (!connection.identity)
+    {
+        const auto& client = connection.client;
+        connection.identity = _gate->Identify(client.process.get(), client.pid, connection.connectedAt, client.ancestry);
+    }
+
+    const auto started = GetTickCount64();
+    const auto pending = _gate->Submit(connection.identity, facts);
+    if (!pending->IsDecided())
+    {
+        auto there = false;
+        auto room = false;
+        try
+        {
+            room = _leavePlace(connection);
+            there = room && _wait(connection, *pending);
+        }
+        CATCH_LOG();
+        if (!there)
+        {
+            pending->HangUp();
+        }
+        outcome.waited = GetTickCount64() - started;
+        if (!there)
+        {
+            outcome.decision = pending->Result();
+            outcome.error = room ? ControlPipe::Error::NoAnswer : ControlPipe::Error::Busy;
+            const auto code = ControlPipe::ErrorCode(*outcome.error);
+            pending->Completed(false, { code.begin(), code.end() });
+            return room ? std::string{} : ControlPipe::ErrorResponse(*outcome.error, "Too many requests are waiting.");
+        }
+    }
+
+    outcome.decision = pending->Result();
+    if (outcome.decision->verdict != OutsideGate::Verdict::Allowed)
+    {
+        const auto [error, message] = pending->Refusal();
+        outcome.error = error;
+        const auto code = ControlPipe::ErrorCode(error);
+        pending->Completed(false, { code.begin(), code.end() });
+        return ControlPipe::ErrorResponse(error, message);
+    }
+
+    // The screen may have changed while a person thought about it, so the pane
+    // and requireContains are checked again where the request is done.
+    const auto response = _dispatch(request, &facts, outcome);
+    auto result = std::wstring{ L"ok" };
+    if (outcome.error)
+    {
+        const auto code = ControlPipe::ErrorCode(*outcome.error);
+        result.assign(code.begin(), code.end());
+    }
+    else if (!outcome.note.empty())
+    {
+        result += L", " + outcome.note;
+    }
+    pending->Completed(!outcome.error, result);
+    return ControlPipe::WithKey(response, std::exchange(outcome.decision->key, {}));
+}
+
+// Until a person has answered. False if the client left first, or we stop.
+bool ControlPipeServer::_wait(Connection& connection, ControlPipeGate::Pending& pending)
+{
+    for (;;)
+    {
+        const auto next = _gate->Tick();
+        if (pending.IsDecided())
+        {
+            return true;
+        }
+        // A client that sends its next request already is not in the way of
+        // this one. One that sends more than a request can be is.
+        if (connection.buffer.size() > ControlPipe::MaxRequestBytes || !_startRead(connection))
+        {
+            return false;
+        }
+
+        const std::array handles{ pending.Event(), connection.readDone.get(), _stop.get() };
+        const auto timeout = next < 0 ? 60'000 : static_cast<DWORD>(std::min<int64_t>(next + 1, 60'000));
+        switch (WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(), FALSE, timeout))
+        {
+        case WAIT_OBJECT_0:
+            return true;
+        case WAIT_OBJECT_0 + 1:
+            if (!_finishRead(connection))
+            {
+                return false;
+            }
+            break;
+        case WAIT_TIMEOUT:
+            break;
+        default:
+            return false;
+        }
+    }
+}
+
+// Hand an exchange to the UI thread. False if it is gone.
+bool ControlPipeServer::_send(ControlPipeExchange& exchange) const noexcept
+{
+    // Deliberately SendMessage and not SendMessageTimeout. A timeout here would
+    // be a lie in the one case that matters: the message stays queued after the
+    // timeout expires, so we'd tell the client nothing was written while the UI
+    // thread went on to write it - and it would be writing through a pointer to
+    // a stack frame we'd already left. Waiting is the honest answer; Stop()
+    // pumps, so this can't deadlock against our own shutdown, and the only way
+    // to wait forever is a UI thread that is already gone. Never for a person,
+    // though: that wait is in _wait, on this thread alone.
+    SetLastError(ERROR_SUCCESS);
+    SendMessageW(_messageWindow, _requestMessage, 0, reinterpret_cast<LPARAM>(&exchange));
+    if (const auto error = GetLastError(); error != ERROR_SUCCESS)
+    {
+        // An invalid window: we're shutting down. Nothing was done.
+        LOG_WIN32(error);
+        return false;
+    }
+    return true;
+}
+
 // Hand the request to the UI thread and turn what comes back into a response
 // line. Everything expensive - JSON, UTF-8, process names - stays out here.
-std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Outcome& outcome) const
+// `facts` is what was looked up for the gate, if there is one.
+std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome) const
 {
     // Files, not panes: served right here, so a slow WSL share never holds up
     // the UI thread.
@@ -519,19 +852,9 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
     ControlPipeExchange exchange;
     exchange.request = &request;
 
-    // Deliberately SendMessage and not SendMessageTimeout. A timeout here would
-    // be a lie in the one case that matters: the message stays queued after the
-    // timeout expires, so we'd tell the client nothing was written while the UI
-    // thread went on to write it - and it would be writing through a pointer to
-    // a stack frame we'd already left. Waiting is the honest answer; Stop()
-    // pumps, so this can't deadlock against our own shutdown, and the only way
-    // to wait forever is a UI thread that is already gone.
-    SetLastError(ERROR_SUCCESS);
-    SendMessageW(_messageWindow, _requestMessage, 0, reinterpret_cast<LPARAM>(&exchange));
-    if (const auto error = GetLastError(); error != ERROR_SUCCESS)
+    exchange.facts = facts;
+    if (!_send(exchange))
     {
-        // An invalid window: we're shutting down. Nothing was done.
-        LOG_WIN32(error);
         outcome.error = ControlPipe::Error::NoSuchPane;
         return ControlPipe::ErrorResponse(*outcome.error);
     }
@@ -545,7 +868,7 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
     switch (request.op)
     {
     case ControlPipe::Op::Ping:
-        return ControlPipe::PingResponse(GetCurrentProcessId(), exchange.windows);
+        return ControlPipe::PingResponse(GetCurrentProcessId(), exchange.windows, _gate && _gate->IsOn());
 
     case ControlPipe::Op::ListPanes:
     {
@@ -677,11 +1000,61 @@ std::string ControlPipeServer::_agentSkill(const ControlPipe::Request& request, 
     return ControlPipe::InstallSkillResponse(entries);
 }
 
-// Pull bytes until we have a whole line. Once a line is over the limit we stop
+// Starts reading unless a read is in flight. False if the client is gone.
+bool ControlPipeServer::_startRead(Connection& connection) const noexcept
+{
+    if (connection.isReading)
+    {
+        return true;
+    }
+    connection.readDone.ResetEvent();
+    connection.reading = {};
+    connection.reading.hEvent = connection.readDone.get();
+    if (!ReadFile(connection.pipe, connection.chunk.data(), static_cast<DWORD>(connection.chunk.size()), nullptr, &connection.reading) &&
+        GetLastError() != ERROR_IO_PENDING)
+    {
+        return false;
+    }
+    connection.isReading = true;
+    return true;
+}
+
+// Takes what a finished read brought. Once a line is over the limit we stop
 // accumulating and just drain to the newline, so a client can't make us hold a
 // gigabyte of its mistake in memory.
-bool ControlPipeServer::_readLine(HANDLE pipe, std::string& buffer, std::string& line) const
+bool ControlPipeServer::_finishRead(Connection& connection) const
 {
+    DWORD read = 0;
+    const auto good = GetOverlappedResult(connection.pipe, &connection.reading, &read, TRUE);
+    const auto error = good ? ERROR_SUCCESS : GetLastError();
+    connection.isReading = false;
+    if (!good || read == 0)
+    {
+        if (error != ERROR_SUCCESS && error != ERROR_BROKEN_PIPE && error != ERROR_PIPE_NOT_CONNECTED && error != ERROR_NO_DATA && error != ERROR_OPERATION_ABORTED)
+        {
+            LOG_WIN32(error);
+        }
+        return false;
+    }
+
+    auto& buffer = connection.buffer;
+    const std::string_view view{ connection.chunk.data(), read };
+    if (buffer.size() <= ControlPipe::MaxRequestBytes)
+    {
+        buffer.append(view);
+    }
+    else if (const auto newline = view.find('\n'); newline != std::string_view::npos)
+    {
+        // Already oversize: only the end of the line is of interest.
+        buffer.append(view.substr(0, newline + 1));
+    }
+    return true;
+}
+
+// Pull bytes until we have a whole line.
+bool ControlPipeServer::_readLine(Connection& connection, std::string& line) const
+{
+    auto& buffer = connection.buffer;
     for (;;)
     {
         if (const auto newline = buffer.find('\n'); newline != std::string::npos)
@@ -703,43 +1076,46 @@ bool ControlPipeServer::_readLine(HANDLE pipe, std::string& buffer, std::string&
             buffer.resize(ControlPipe::MaxRequestBytes + 1);
         }
 
-        char chunk[4096];
-        DWORD read = 0;
-        if (!ReadFile(pipe, chunk, ARRAYSIZE(chunk), &read, nullptr) || read == 0)
+        if (!_startRead(connection))
         {
-            const auto error = GetLastError();
-            if (error != ERROR_BROKEN_PIPE && error != ERROR_PIPE_NOT_CONNECTED && error != ERROR_NO_DATA && error != ERROR_OPERATION_ABORTED)
-            {
-                LOG_WIN32(error);
-            }
             return false;
         }
-
-        if (buffer.size() <= ControlPipe::MaxRequestBytes)
+        // Whoever has a place may keep it as long as they like, as ever. A
+        // connection beside them is there for one answer, not to stay.
+        const std::array handles{ connection.readDone.get(), _stop.get() };
+        if (WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(), FALSE, connection.away ? QuietTime : INFINITE) != WAIT_OBJECT_0 ||
+            !_finishRead(connection))
         {
-            buffer.append(chunk, read);
-        }
-        else
-        {
-            // Already oversize: only keep looking for the newline.
-            const std::string_view view{ chunk, read };
-            if (const auto newline = view.find('\n'); newline != std::string_view::npos)
-            {
-                buffer.append(chunk, newline + 1);
-            }
+            return false;
         }
     }
 }
 
-bool ControlPipeServer::_write(HANDLE pipe, std::string_view bytes) const noexcept
+bool ControlPipeServer::_write(Connection& connection, std::string_view bytes) const noexcept
 {
     while (!bytes.empty())
     {
-        DWORD written = 0;
-        if (!WriteFile(pipe, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) || written == 0)
+        connection.written.ResetEvent();
+        OVERLAPPED overlapped{};
+        overlapped.hEvent = connection.written.get();
+        const auto size = static_cast<DWORD>(std::min<size_t>(bytes.size(), PipeBufferSize));
+        if (!WriteFile(connection.pipe, bytes.data(), size, nullptr, &overlapped))
         {
-            // The client hung up mid-response. Perfectly normal; not our
-            // problem, and definitely not the Terminal's.
+            if (GetLastError() != ERROR_IO_PENDING)
+            {
+                // The client hung up mid-response. Perfectly normal; not our
+                // problem, and definitely not the Terminal's.
+                return false;
+            }
+            const std::array handles{ connection.written.get(), _stop.get() };
+            if (WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(), FALSE, WriteTime) != WAIT_OBJECT_0)
+            {
+                CancelIoEx(connection.pipe, &overlapped);
+            }
+        }
+        DWORD written = 0;
+        if (!GetOverlappedResult(connection.pipe, &overlapped, &written, TRUE) || written == 0)
+        {
             return false;
         }
         bytes.remove_prefix(written);
