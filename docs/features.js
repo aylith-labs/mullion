@@ -14,7 +14,7 @@
 // RELEASE, the home page and Compare say "In the next release" beside it, so a
 // new release is one edit here, and node tools/Build-DocsHome.mjs for Compare.
 // The marks may stay; node tools/check-site.mjs says when one is missing.
-window.RELEASE = "7d41405";
+window.RELEASE = "78ba52f";
 window.FEATURES = [
   {
     id: "glyphs", title: "Programs can draw their own icons",
