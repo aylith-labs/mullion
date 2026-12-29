@@ -527,7 +527,7 @@ static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const 
     facts.op = description.op;
     facts.target = description.target;
     facts.text = request.text;
-    facts.needle = request.requireContains;
+    facts.needle = request.op == ControlPipe::Op::ListPanes ? request.containing : request.requireContains;
     facts.lines = request.lines;
     facts.reason = request.reason;
     facts.reasonCut = request.reasonCut;

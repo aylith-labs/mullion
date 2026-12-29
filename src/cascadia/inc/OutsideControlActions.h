@@ -130,6 +130,11 @@ namespace OutsideGate
             const auto isTyping = known->key == "sendInput";
             if (!isList)
             {
+                if (!out.name.empty() && MustBeFirst(known->name))
+                {
+                    out.status = Status::Refused;
+                    return;
+                }
                 out.name += out.name.empty() ? L"" : L"; ";
                 out.name += known->label.empty() ? WordsOfKey(known->key) : std::wstring{ known->label };
             }

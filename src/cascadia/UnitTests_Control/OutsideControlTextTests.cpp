@@ -294,6 +294,11 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(28u, Clean(L"\x0E01" + std::wstring(30, L'\x0E49')).hidden);
         VERIFY_ARE_EQUAL(28u, Clean(L"\x05D0" + std::wstring(30, L'\x05B8')).hidden);
         VERIFY_ARE_EQUAL(28u, Clean(L"\x0628" + std::wstring(30, L'\x064B')).hidden);
+        // Some that Windows' own character table doesn't know as marks.
+        for (const auto mark : { L'\x065F', L'\x08D4', L'\x08E3', L'\x135D' })
+        {
+            VERIFY_ARE_EQUAL(28u, Clean(L"\x0628" + std::wstring(30, mark)).hidden);
+        }
         VERIFY_ARE_EQUAL(0u, Clean(L"Vi\x1EC7t Vie\x0323\x0302t \x0E1B\x0E31\x0E48 \x0921\x094D").hidden);
         VERIFY_IS_TRUE(ShownName({}, L"a" + std::wstring(30, L'\x0E49')).size() <= 3);
         VERIFY_ARE_EQUAL(0u, Clean(L"\x05D0\x05D1 \x0627\x0644 \x65E5\x672C").hidden);

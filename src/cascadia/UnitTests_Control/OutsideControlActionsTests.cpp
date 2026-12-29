@@ -34,12 +34,13 @@ namespace ControlUnitTests
         TEST_METHOD(ACommandHiddenInAnActionIsRefused);
         TEST_METHOD(NothingIsCut);
         TEST_METHOD(ListsAreReadToTheEnd);
+        TEST_METHOD(AListDoesNotActElsewhere);
         TEST_METHOD(ValuesCannotPoseAsSomethingElse);
 
     private:
-        static std::string _source(std::wstring_view name)
+        static std::string _source(std::wstring_view name, std::wstring_view project = L"TerminalSettingsModel")
         {
-            const auto file = std::filesystem::path{ __FILE__ }.parent_path().parent_path() / L"TerminalSettingsModel" / name;
+            const auto file = std::filesystem::path{ __FILE__ }.parent_path().parent_path() / project / name;
             std::ifstream in{ file, std::ios::binary };
             VERIFY_IS_TRUE(in.is_open(), file.c_str());
             std::string text{ std::istreambuf_iterator<char>{ in }, {} };
@@ -292,9 +293,9 @@ namespace ControlUnitTests
 
     void OutsideControlActionsTests::ListsAreReadToTheEnd()
     {
-        const auto list = ReadAction(LR"({"action":"multipleActions","actions":["newTab",{"action":"multipleActions","actions":[{"action":"sendInput","input":"dir\r"}]},{"action":"closeTab","index":0}]})");
+        const auto list = ReadAction(LR"({"action":"multipleActions","actions":[{"action":"multipleActions","actions":[{"action":"sendInput","input":"dir\r"}]},"newTab",{"action":"switchToTab","index":0}]})");
         VERIFY_IS_TRUE(list.status == ReadActionResult::Status::Ok);
-        VERIFY_ARE_EQUAL(std::wstring{ L"New tab; Send input; Close tab: index 0" }, list.name);
+        VERIFY_ARE_EQUAL(std::wstring{ L"Send input; New tab; Switch to tab: index 0" }, list.name);
         VERIFY_ARE_EQUAL(std::wstring{ L"dir\r" }, list.types);
         VERIFY_IS_FALSE(list.onlyTypes);
 
@@ -313,6 +314,28 @@ namespace ControlUnitTests
             deep = LR"({"action":"multipleActions","actions":[)" + deep + L"]}";
         }
         VERIFY_IS_FALSE(ReadAction(deep).status == ReadActionResult::Status::Ok);
+    }
+
+    void OutsideControlActionsTests::AListDoesNotActElsewhere()
+    {
+        // One text to look at, typed into two tabs: a comment, and a command.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"sendInput","input":"# "},{"action":"switchToTab","index":1},{"action":"sendInput","input":"del x\r"}]})"));
+        // The question would name what runs in the tab it is about.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"switchToTab","index":1},"closePane"]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["closePane","closePane"]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["restoreLastClosed",{"action":"multipleActions","actions":["restoreLastClosed"]}]})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"multipleActions","actions":["closePane","newTab"]})"));
+
+        // Whatever Mullion looks up the running programs for ends some.
+        const auto source = _source(L"TerminalPage.ControlPipe.cpp", L"TerminalApp");
+        const auto from = source.find("void TerminalPage::_controlPipeWouldEnd(");
+        VERIFY_IS_TRUE(from != std::string::npos);
+        const auto ending = _all(source.substr(from, source.find("\n    }\n", from) - from), R"(case MTSM::ShortcutAction::(\w+):)");
+        VERIFY_IS_TRUE(ending.size() > 8);
+        for (const auto& action : ending)
+        {
+            VERIFY_IS_TRUE(action == "MultipleActions" || MustBeFirst(action), _wide(action).c_str());
+        }
     }
 
     void OutsideControlActionsTests::ValuesCannotPoseAsSomethingElse()

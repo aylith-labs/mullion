@@ -20,6 +20,7 @@
 #pragma once
 
 #include <windows.h>
+#include <icu.h>
 
 #include <algorithm>
 #include <array>
@@ -28,6 +29,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#pragma comment(lib, "icu.lib")
 
 // IdnToAscii
 #pragma comment(lib, "normaliz.lib")
@@ -133,14 +136,9 @@ namespace OutsideGate
         {
             return true;
         }
-        if (ch > 0xFFFF)
-        {
-            return (ch >= 0x1D165 && ch <= 0x1D1AD) || (ch >= 0x1E8D0 && ch <= 0x1E8D6) || (ch >= 0x1E944 && ch <= 0x1E94A) ||
-                   (ch >= 0x10A01 && ch <= 0x10A3F) || (ch >= 0x11000 && ch <= 0x11046) || (ch >= 0x16AF0 && ch <= 0x16AF4);
-        }
-        const auto unit = static_cast<wchar_t>(ch);
-        WORD type = 0;
-        return GetStringTypeW(CT_CTYPE3, &unit, 1, &type) && (type & C3_NONSPACING) != 0;
+        // GetStringTypeW doesn't know half of them.
+        const auto type = u_charType(static_cast<UChar32>(ch));
+        return type == U_NON_SPACING_MARK || type == U_ENCLOSING_MARK;
     }
 
     // As many marks as a letter carries in the languages people write to each

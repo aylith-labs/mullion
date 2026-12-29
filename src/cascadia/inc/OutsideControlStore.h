@@ -396,7 +396,7 @@ namespace OutsideGate
             case Tie::Publisher:
                 return a.publisher == b.publisher && details::SameNoCase(a.path, b.path);
             case Tie::File:
-                return a.hash == b.hash;
+                return a.hash == b.hash && details::SameNoCase(a.path, b.path);
             case Tie::Key:
                 return SameHash(a.keyHash, b.keyHash);
             case Tie::Name:
@@ -427,9 +427,20 @@ namespace OutsideGate
             return mine == Rule::Block || theirs == Rule::Block ? Rule::Block : Rule::Ask;
         }
 
-        inline bool SameAnswer(const Program& a, const Program& b) noexcept
+        // What one side blocked while the other took the entry away: only that,
+        // and nothing it was allowed.
+        inline std::optional<Program> BlockedSince(const Program& before, const Program& now)
         {
-            return a.kinds == b.kinds && a.grants == b.grants;
+            auto out = now;
+            auto isNew = false;
+            for (size_t i = 0; i < KindCount; i++)
+            {
+                const auto isBlocked = now.kinds[i] == Rule::Block;
+                isNew |= isBlocked && before.kinds[i] != Rule::Block;
+                out.kinds[i] = isBlocked ? Rule::Block : Rule::Unset;
+            }
+            out.grants.clear();
+            return isNew ? std::optional{ std::move(out) } : std::nullopt;
         }
     }
 
@@ -464,10 +475,13 @@ namespace OutsideGate
             if (!my)
             {
                 // Taken away here, unless it was blocked there since.
-                const auto blockedSince = before && their.IsBlocked() && !before->IsBlocked();
-                if (!before || blockedSince)
+                if (!before)
                 {
                     out.programs.push_back(their);
+                }
+                else if (auto blocked = BlockedSince(*before, their))
+                {
+                    out.programs.push_back(std::move(*blocked));
                 }
                 continue;
             }
@@ -520,11 +534,12 @@ namespace OutsideGate
             // New here, or taken away there. What was taken away comes back
             // only as a block.
             const auto before = FindSame(base.programs, my);
-            if (before && (SameAnswer(*before, my) || !my.IsBlocked()))
+            auto blocked = before ? BlockedSince(*before, my) : std::nullopt;
+            if (before && !blocked)
             {
                 continue;
             }
-            auto one = my;
+            auto one = blocked ? std::move(*blocked) : my;
             if (std::any_of(out.programs.begin(), out.programs.end(), [&](const Program& other) { return other.id == one.id; }))
             {
                 one.id = next++;
