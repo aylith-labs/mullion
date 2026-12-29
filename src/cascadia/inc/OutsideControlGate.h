@@ -608,7 +608,7 @@ namespace OutsideGate
             const auto name = ShownName(client, request.caller);
             if (request.test)
             {
-                return _ask(client, std::move(request), name, 0, now);
+                return _ask(client, std::move(request), L"Mullion", 0, now);
             }
 
             const auto keyHash = _keyOf(request);

@@ -186,6 +186,7 @@ namespace Microsoft.Terminal.Settings.Model
         void ClearIntegrations();
         INHERITABLE_SETTING(Boolean, AllowHeadless);
         INHERITABLE_SETTING(Boolean, ControlPipeEnabled);
+        INHERITABLE_SETTING(Boolean, ControlPipeAsks);
         INHERITABLE_SETTING(Boolean, MullionLinks);
         INHERITABLE_SETTING(Boolean, AylithImprint);
         INHERITABLE_SETTING(Boolean, AylithImprintJsonOnly);

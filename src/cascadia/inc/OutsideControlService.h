@@ -102,6 +102,13 @@ namespace OutsideGate
 
         ~Service()
         {
+            Flush();
+        }
+
+        // Saves what isn't saved at once: when a program last asked, and how
+        // often.
+        void Flush()
+        {
             const std::scoped_lock lock{ _lock };
             _locked([&]() {
                 _sync();
@@ -118,6 +125,16 @@ namespace OutsideGate
         Client Identify(HANDLE process, uint32_t pid, uint64_t connectedAt, std::wstring_view ancestry)
         {
             return _files.IdentifyProcess(process, pid, connectedAt, ancestry);
+        }
+
+        // Mullion itself, for the test question.
+        Client IdentifyThis()
+        {
+            wchar_t path[MAX_PATH]{};
+            GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+            auto client = _files.IdentifyFile(path);
+            client.pid = GetCurrentProcessId();
+            return client;
         }
 
         std::shared_ptr<Ticket> Submit(Client client, Request request)

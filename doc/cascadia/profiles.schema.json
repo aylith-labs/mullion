@@ -2736,6 +2736,11 @@
           "description": "When set to true, the Terminal serves a local named pipe, \\\\.\\pipe\\wt-control-<pid>, that lets another process running as you enumerate this Terminal's panes, read what is on a pane's screen, and write text into a pane. Only your own user account can open it, and it can neither run commands nor change settings. Set to false to turn it off.",
           "type": "boolean"
         },
+        "experimental.controlPipeAsks": {
+          "default": false,
+          "description": "When set to true, the Terminal asks before a program outside may type into a tab, run an action or bring a tab to the front over the control pipe. The answers are kept in outside-control.json. This is an experimental feature, and its continued existence is not guaranteed.",
+          "type": "boolean"
+        },
         "copyOnSelect": {
           "default": false,
           "description": "When set to true, a selection is immediately copied to your clipboard upon creation. When set to false, the selection persists and awaits further action.",

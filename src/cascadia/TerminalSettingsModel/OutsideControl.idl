@@ -1,0 +1,412 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+//
+// Asking before a program outside may type into a tab or run an action
+// (doc/control-pipe.md, "Asking first"). The pipe hands requests in, windows
+// show what waits and answer. The rules are in ../inc/OutsideControlGate.h;
+// the enums here have its values in its order.
+//
+// Times are milliseconds since 1970 by OutsideControl.Now, which only goes
+// forward. Everything a program says about itself comes cleaned, except the
+// text it wants to type: OutsideRequest.Typed names what can't be seen in it.
+
+namespace Microsoft.Terminal.Settings.Model
+{
+    enum OutsideKind
+    {
+        See,
+        Type,
+        Act,
+        Front
+    };
+
+    enum OutsideRule
+    {
+        Unset,
+        Allow,
+        Ask,
+        Block
+    };
+
+    // What runs other people's scripts. None is a program of its own; Unknown
+    // is one Windows could not name.
+    enum OutsideHost
+    {
+        None,
+        PowerShell,
+        CommandPrompt,
+        Python,
+        Node,
+        WindowsScript,
+        VSCode,
+        Wsl,
+        Other,
+        Unknown
+    };
+
+    // What a saved answer is tied to.
+    enum OutsideTie
+    {
+        Publisher,
+        File,
+        Key,
+        Name,
+        HostInTab
+    };
+
+    enum OutsideBehind
+    {
+        Flash,
+        Notify,
+        Nothing
+    };
+
+    enum OutsideAnswer
+    {
+        AllowOnce,
+        Always,
+        AlwaysInThisTab,
+        OneHour,
+        EverythingOneHour,
+        RefuseOnce,
+        Block
+    };
+
+    enum OutsideOutcome
+    {
+        AllowedByYou,
+        AlwaysAllowed,
+        AllowedForNow,
+        AllowedBySetting,
+        AllAllowed,
+        AllowedNextTime,
+        EnterFollowed,
+        Blocked,
+        RefusedBySetting,
+        RefusedByYou,
+        NoAnswer,
+        Away,
+        HungUp,
+        Busy,
+        TooLong,
+        NoReason,
+        NotAsked
+    };
+
+    enum OutsideBlockKind
+    {
+        Paragraph,
+        Bullet,
+        Numbered,
+        Code
+    };
+
+    enum OutsideSpanRole
+    {
+        Text,
+        Address,
+        AddressHost
+    };
+
+    [flags]
+    enum OutsideChange
+    {
+        Questions = 1,
+        Programs = 2,
+        Settings = 4,
+        Activity = 8,
+        AllowAll = 16,
+        FirstStart = 32
+    };
+
+    // Text drawn one way. "\n" in it is a line break. An address is never
+    // something to press.
+    struct OutsideSpan
+    {
+        String Text;
+        Boolean Bold;
+        Boolean Italic;
+        Boolean Code;
+        OutsideSpanRole Role;
+    };
+
+    // A piece of the text to type: as it is, or the name of a key or a
+    // character that has no picture.
+    struct OutsideTypedRun
+    {
+        String Text;
+        Boolean Named;
+    };
+
+    struct OutsideGrant
+    {
+        OutsideKind Kind;
+        // Empty: any.
+        String Action;
+        String ActionName;
+        // 0: any.
+        UInt64 Tab;
+        String TabTitle;
+    };
+
+    struct OutsideAnswered
+    {
+        // False: nothing happened. The question had just changed, is gone, or
+        // doesn't offer this answer.
+        Boolean Done;
+        UInt32 Requests;
+        UInt64 Program;
+        Boolean KeyGiven;
+        Int64 Until;
+        // For TakeBack. 0: nothing to undo.
+        UInt64 Undo;
+    };
+
+    // A request from the time before Mullion asked, from the activity log.
+    struct OutsideUsedBefore
+    {
+        Int64 When;
+        String Path;
+        String Caller;
+        String Ancestry;
+        OutsideKind Kind;
+        String Action;
+    };
+
+    [default_interface] runtimeclass OutsideReasonBlock
+    {
+        OutsideBlockKind Kind { get; };
+        // Numbered: as the program wrote it.
+        UInt32 Number { get; };
+        Windows.Foundation.Collections.IVectorView<OutsideSpan> Spans { get; };
+    }
+
+    // A reason ready to draw. No blocks: nothing was left after cleaning.
+    [default_interface] runtimeclass OutsideReason
+    {
+        Windows.Foundation.Collections.IVectorView<OutsideReasonBlock> Blocks { get; };
+        UInt32 Pictures { get; };
+        UInt32 Hidden { get; };
+        // Links that were named after another address.
+        UInt32 Misnamed { get; };
+        Boolean Cut { get; };
+        // On one line and without looks, for a notification.
+        String Plain { get; };
+    }
+
+    // The program, as Windows tells it. LooksLike and Ancestry are what it
+    // could have made up.
+    [default_interface] runtimeclass OutsideClient
+    {
+        OutsideHost Host { get; };
+        Boolean IsOwnProgram { get; };
+        String Path { get; };
+        String Publisher { get; };
+        String Product { get; };
+        String LooksLike { get; };
+        String Ancestry { get; };
+        UInt32 ProcessId { get; };
+    }
+
+    [default_interface] runtimeclass OutsideRequest
+    {
+        OutsideRequest();
+
+        OutsideKind Kind;
+        String Op;
+        String Target;
+        // Exactly as sent; to show it, use Typed.
+        String Text;
+        String Action;
+        String ActionName;
+        Boolean AlsoTypes;
+        // The running program this action would end.
+        String Ends;
+        String Needle;
+        Int32 Lines;
+        String Session;
+        UInt64 Tab;
+        String TabTitle;
+        String ReasonText;
+        Boolean ReasonCut;
+        // Cleaned and on one line when read back.
+        String Caller;
+        Boolean CanKeepKey;
+        String FailsWith;
+        // There is no way to read it back.
+        void SetKey(String key);
+
+        Windows.Foundation.Collections.IVectorView<OutsideTypedRun> Typed { get; };
+        OutsideReason Reason { get; };
+    }
+
+    // One request on its way through; for whoever does it once it is allowed.
+    [default_interface] runtimeclass OutsideTicket
+    {
+        // A HANDLE to wait on, valid as long as this object. Signalled once it
+        // is decided; everything below is only then of use.
+        UInt64 Event { get; };
+        Boolean IsDecided { get; };
+        Boolean Allowed { get; };
+        OutsideOutcome Outcome { get; };
+        UInt64 Ask { get; };
+        Int64 At { get; };
+        String Error { get; };
+        String Message { get; };
+        // The key to hand over, the first time it is called. Empty after that.
+        String TakeKey();
+        void HangUp();
+        void Completed(Boolean ok, String result);
+    }
+
+    [default_interface] runtimeclass OutsideAsk
+    {
+        UInt64 Id { get; };
+        Int64 When { get; };
+        OutsideClient Client { get; };
+        OutsideRequest Request { get; };
+    }
+
+    // One program's question, as it was when it was asked for.
+    [default_interface] runtimeclass OutsideQuestion
+    {
+        UInt64 Id { get; };
+        // Goes up with every change. An answer names the one that was shown.
+        UInt32 Revision { get; };
+        // The buttons rest until then. GiveAnswer refuses before.
+        Int64 RestsUntil { get; };
+        Int64 Deadline { get; };
+        // In quotes unless Client.IsOwnProgram: then Windows confirms it.
+        String Name { get; };
+        OutsideClient Client { get; };
+        Boolean HasKey { get; };
+        Boolean CanKeepKey { get; };
+        // Requests under this name came from more than one process.
+        Boolean SeveralProcesses { get; };
+        // An Enter that follows within 10 seconds is covered by the answer.
+        Boolean CoversEnter { get; };
+        Boolean IsTest { get; };
+        Windows.Foundation.Collections.IVectorView<OutsideAsk> Asks { get; };
+        Boolean Offers(OutsideAnswer answer);
+    }
+
+    [default_interface] runtimeclass OutsideProgram
+    {
+        UInt64 Id { get; };
+        OutsideTie Tie { get; };
+        OutsideHost Host { get; };
+        String Name { get; };
+        String Path { get; };
+        String Publisher { get; };
+        Boolean IsBlocked { get; };
+        // Gone when Mullion closes, or at Until if that isn't 0.
+        Boolean IsTemporary { get; };
+        Int64 Until { get; };
+        Int64 Since { get; };
+        Int64 LastRequest { get; };
+        UInt64 Requests { get; };
+        Windows.Foundation.Collections.IVectorView<OutsideGrant> Grants { get; };
+        // Unset: whatever the setting for the kind says.
+        OutsideRule RuleFor(OutsideKind kind);
+    }
+
+    [default_interface] runtimeclass OutsideEntry
+    {
+        UInt64 Id { get; };
+        Int64 When { get; };
+        String Name { get; };
+        OutsideClient Client { get; };
+        OutsideRequest Request { get; };
+        OutsideOutcome Outcome { get; };
+        // Since when or until when, depending on Outcome.
+        Int64 At { get; };
+        Int64 WaitedMilliseconds { get; };
+        UInt64 Program { get; };
+        Boolean Ok { get; };
+        String Result { get; };
+        Boolean CanAllowNextTime { get; };
+        Boolean AllowedNextTime { get; };
+    }
+
+    [default_interface] runtimeclass OutsideCandidate
+    {
+        UInt64 Id { get; };
+        String Name { get; };
+        OutsideClient Client { get; };
+        Int64 LastRequest { get; };
+        UInt32 Requests { get; };
+        // It gets a box. The others ask once and get a key.
+        Boolean CanKeep { get; };
+        Boolean Ticked { get; };
+        Boolean Did(OutsideKind kind);
+    }
+
+    [default_interface] runtimeclass OutsideControl
+    {
+        static OutsideControl SharedInstance();
+
+        // On whichever thread changed something. What is read afterwards is a
+        // copy that doesn't change under its reader.
+        event Windows.Foundation.TypedEventHandler<OutsideControl, OutsideChange> Changed;
+        Int64 Now { get; };
+
+        // For the pipe.
+        OutsideClient Identify(UInt64 process, UInt32 processId, UInt64 connectedAt, String ancestry);
+        OutsideTicket Submit(OutsideClient client, OutsideRequest request);
+        void Refused(OutsideClient client, OutsideRequest request, OutsideOutcome outcome, String result);
+        Int64 Tick();
+        void TabClosed(UInt64 tab);
+        void Flush();
+
+        // Questions, the oldest first.
+        Windows.Foundation.Collections.IVectorView<OutsideQuestion> Questions();
+        OutsideAnswered GiveAnswer(UInt64 question, UInt32 revision, OutsideAnswer answer);
+        Boolean LeaveOut(UInt64 question, UInt64 ask);
+        Boolean TakeBack(UInt64 undo);
+        // The test question from Settings. The caller types it if it is allowed.
+        OutsideTicket AskTest(UInt64 tab, String session, String tabTitle, String text, String reason);
+
+        // 0: not on.
+        Int64 AllowAllUntil { get; };
+        void AllowAll(UInt32 minutes);
+        void StopAllowAll();
+
+        // Settings, saved at once in outside-control.json.
+        OutsideRule RuleFor(OutsideKind kind);
+        void SetRule(OutsideKind kind, OutsideRule rule);
+        UInt32 NoAnswerSeconds;
+        OutsideBehind Behind;
+        // Where the file went that could not be read, or empty.
+        String BrokenFile { get; };
+
+        Windows.Foundation.Collections.IVectorView<OutsideProgram> Programs();
+        // False if this program can't have that rule: one that is only known by
+        // its name can't be allowed anything.
+        Boolean SetProgramRule(UInt64 program, OutsideKind kind, OutsideRule rule);
+        // Stop allowing, unblock, or take the key back.
+        Boolean Forget(UInt64 program);
+        // 0: it runs other people's scripts, or can't be read. Reads the whole
+        // file, so not on the UI thread.
+        UInt64 AddProgram(String path);
+        // The key, to show once. Empty if none could be made.
+        String AddKey(String name);
+
+        // What was asked, newest first, of the last 500.
+        Windows.Foundation.Collections.IVectorView<OutsideEntry> Activity();
+        UInt32 Unseen { get; };
+        void MarkSeen();
+        Windows.Foundation.Collections.IVectorView<OutsideEntry> RefusedWhileAway();
+        void ForgetRefusedWhileAway();
+        Boolean AllowNextTime(UInt64 entry, Boolean allow);
+        // The program saved, or 0.
+        UInt64 AllowLike(UInt64 entry);
+        UInt64 BlockLike(UInt64 entry);
+
+        // The question at the first start. Nothing is allowed until it is
+        // answered, and nobody has to.
+        Boolean WantsFirstStart { get; };
+        void OfferFirstStart(Windows.Foundation.Collections.IVectorView<OutsideUsedBefore> before);
+        Windows.Foundation.Collections.IVectorView<OutsideCandidate> FirstStart();
+        void AnswerFirstStart(Windows.Foundation.Collections.IVectorView<UInt64> keep);
+    }
+}
