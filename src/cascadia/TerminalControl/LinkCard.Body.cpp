@@ -1378,10 +1378,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_full.facts)
         {
             // Its number stays, however little room there is. Before that goes where it
-            // belongs, then who wrote it, then when.
+            // belongs, then who wrote it, then when, then the words next to a sign
+            // and the sign.
             for (const auto& element : _full.yielding)
             {
                 show(element, true);
+            }
+            for (const auto& element : _full.tight)
+            {
+                show(element.Parent().as<FrameworkElement>(), true);
             }
             _full.crumbColumn.MaxWidth(std::numeric_limits<double>::infinity());
             _full.crumb.InvalidateMeasure();
@@ -1407,6 +1412,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     missing -= element.DesiredSize().Width;
                     show(element, false);
+                }
+            }
+            for (const auto& element : _full.tight)
+            {
+                if (missing > 0 && !look.roomy)
+                {
+                    missing -= element.DesiredSize().Width;
+                    show(element, false);
+                    show(element.Parent().as<FrameworkElement>(), missing <= 0);
                 }
             }
             _full.facts.InvalidateMeasure();
