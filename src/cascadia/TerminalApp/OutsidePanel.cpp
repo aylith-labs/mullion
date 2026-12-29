@@ -1325,7 +1325,8 @@ namespace OutsidePanel
         const auto name = NameOf(question);
         const auto request = question.Asks().GetAt(0).Request();
         const auto tab = _isSameTab(question) ? _tabName(request) : RS_(L"OutsideControl_TheseTabs");
-        const auto say = [&](OutsideAnswer answer) {
+        // Nothing by reference: the menu asks again when it is opened.
+        const auto say = [id, revision](OutsideAnswer answer) {
             return [id, revision, answer](Panel& self) { self._answer(id, revision, answer); };
         };
 
