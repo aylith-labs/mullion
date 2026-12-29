@@ -33,6 +33,8 @@ namespace ControlUnitTests
         TEST_METHOD(WhatCouldNotBeSavedHoldsAnyway);
         TEST_METHOD(EarlyAnswersTakeNoTurn);
         TEST_METHOD(APathInTheLogIsNotTouchedOffThisPc);
+        TEST_METHOD(ABlockedProgramKeepsNobodyBusy);
+        TEST_METHOD(WhatEndsProgramsIsNotKeptFromTheList);
 
     private:
         struct Fixture
@@ -60,10 +62,11 @@ namespace ControlUnitTests
             {
                 Service::World world;
                 world.retryMilliseconds = retry;
+                world.tellMilliseconds = tell;
                 world.now = [this]() { return time.load(); };
                 world.away = [this]() { return away.load(); };
                 world.untilMidnight = []() { return Hour; };
-                return std::make_unique<Service>(File(), [this](uint32_t what) { changes |= what; }, std::move(world));
+                return std::make_unique<Service>(File(), [this](uint32_t what) { changes |= what; told++; }, std::move(world));
             }
 
             std::string Read() const
@@ -91,6 +94,8 @@ namespace ControlUnitTests
             std::atomic<Time> time{ 1'800'000'000'000 };
             std::atomic<bool> away{ false };
             std::atomic<uint32_t> changes{ 0 };
+            std::atomic<uint32_t> told{ 0 };
+            uint32_t tell{ 1000 };
         };
 
         static Client _deck()
@@ -115,9 +120,12 @@ namespace ControlUnitTests
             return request;
         }
 
-        static Answered _answer(Service& service, Answer answer)
+        // Shows it, waits as long as it has to rest, and answers.
+        static Answered _answer(Fixture& fixture, Service& service, Answer answer)
         {
             const auto [id, revision] = service.Look([](const Gate& gate) { return std::pair{ gate.Questions().at(0).id, gate.Questions().at(0).revision }; });
+            service.Shown(id, revision);
+            fixture.time += RestTime;
             return service.Give(id, revision, answer);
         }
     };
@@ -131,8 +139,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE((fixture.changes & ChangedQuestions) != 0);
         std::thread person{ [&]() {
             Sleep(20);
-            fixture.time += RestTime;
-            _answer(*service, Answer::AllowOnce);
+            _answer(fixture, *service, Answer::AllowOnce);
         } };
         VERIFY_ARE_EQUAL(static_cast<DWORD>(WAIT_OBJECT_0), WaitForSingleObject(ticket->Event(), 5000));
         person.join();
@@ -165,13 +172,11 @@ namespace ControlUnitTests
         fixture.away = false;
 
         ticket = service->Submit(_deck(), _type());
-        fixture.time += RestTime;
-        _answer(*service, Answer::RefuseOnce);
+        _answer(fixture, *service, Answer::RefuseOnce);
         VERIFY_ARE_EQUAL(std::string{ "denied" }, Service::ReplyTo(*ticket).error);
 
         ticket = service->Submit(_deck(), _type());
-        fixture.time += RestTime;
-        _answer(*service, Answer::Block);
+        _answer(fixture, *service, Answer::Block);
         VERIFY_ARE_EQUAL(std::string{ "This program is blocked in Mullion." }, Service::ReplyTo(*ticket).message);
         VERIFY_ARE_EQUAL(std::string{ "blocked" }, Service::ReplyTo(*service->Submit(_deck(), _type())).error);
     }
@@ -182,8 +187,7 @@ namespace ControlUnitTests
         {
             const auto service = fixture.Make();
             const auto ticket = service->Submit(_deck(), _type());
-            fixture.time += RestTime;
-            VERIFY_IS_TRUE(_answer(*service, Answer::Always).done);
+            VERIFY_IS_TRUE(_answer(fixture, *service, Answer::Always).done);
             service->AllowAll(60);
         }
         const auto service = fixture.Make();
@@ -199,8 +203,7 @@ namespace ControlUnitTests
         const auto one = fixture.Make();
         const auto two = fixture.Make();
         one->Submit(_deck(), _type());
-        fixture.time += RestTime;
-        _answer(*one, Answer::Block);
+        _answer(fixture, *one, Answer::Block);
         // Blocked here, blocked there, at the next request.
         VERIFY_IS_TRUE(two->Submit(_deck(), _type())->Result().outcome == Outcome::Blocked);
         two->SetKind(Kind::See, Rule::Ask);
@@ -227,8 +230,7 @@ namespace ControlUnitTests
         // Broken while it runs, with an answer saved before.
         const auto service = fixture.Make();
         service->Submit(_deck(), _type());
-        fixture.time += RestTime;
-        _answer(*service, Answer::Always);
+        _answer(fixture, *service, Answer::Always);
         VERIFY_IS_TRUE(service->Submit(_deck(), _type())->IsDecided());
         fixture.Write("x");
         VERIFY_IS_FALSE(service->Submit(_deck(), _type())->IsDecided());
@@ -239,8 +241,7 @@ namespace ControlUnitTests
         Fixture fixture;
         const auto service = fixture.Make();
         service->Submit(_deck(), _type());
-        fixture.time += RestTime;
-        _answer(*service, Answer::Block);
+        _answer(fixture, *service, Answer::Block);
         DeleteFileW(fixture.File().c_str());
         VERIFY_IS_TRUE(service->Submit(_deck(), _type())->Result().outcome == Outcome::Blocked);
         VERIFY_IS_TRUE(std::filesystem::exists(fixture.File()));
@@ -252,8 +253,7 @@ namespace ControlUnitTests
         {
             const auto service = fixture.Make();
             service->Submit(_deck(), _type());
-            fixture.time += RestTime;
-            _answer(*service, Answer::Block);
+            _answer(fixture, *service, Answer::Block);
         }
         const auto held = CreateFileW(fixture.File().c_str(), GENERIC_READ, FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
         const auto service = fixture.Make();
@@ -355,7 +355,7 @@ namespace ControlUnitTests
         fixture.Lock(true);
         VERIFY_IS_TRUE(service->Forget(id));
         service->Submit(_deck(), _type());
-        VERIFY_IS_TRUE(_answer(*service, Answer::Block).done);
+        VERIFY_IS_TRUE(_answer(fixture, *service, Answer::Block).done);
         VERIFY_ARE_NOT_EQUAL(0u, service->SaveError());
 
         // Somebody writes the file with the key in it once more, which used to
@@ -383,7 +383,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(ticket && ticket->IsDecided());
         VERIFY_ARE_EQUAL(std::string{ "denied" }, Service::ReplyTo(*ticket).error);
         service->Submit(_deck(), _type());
-        _answer(*service, Answer::Block);
+        _answer(fixture, *service, Answer::Block);
         VERIFY_ARE_EQUAL(std::string{ "blocked" }, Service::ReplyTo(*service->SubmitEarly(_deck(), _type())).error);
     }
 
@@ -405,5 +405,62 @@ namespace ControlUnitTests
             VERIFY_ARE_EQUAL(isHere, candidate.canKeep);
             VERIFY_ARE_EQUAL(isHere, candidate.client.host == Host::None);
         }
+    }
+
+    void OutsideControlServiceTests::ABlockedProgramKeepsNobodyBusy()
+    {
+        Fixture fixture;
+        fixture.tell = 300;
+        const auto service = fixture.Make();
+        service->Submit(_deck(), _type());
+        _answer(fixture, *service, Answer::Block);
+        Sleep(400);
+        fixture.told = 0;
+        const auto before = GetTickCount64();
+        for (auto i = 0; i < 500; i++)
+        {
+            const auto ticket = service->SubmitEarly(_deck(), _type());
+            VERIFY_IS_TRUE(ticket && ticket->Result().outcome == Outcome::Blocked);
+            service->Completed(*ticket, false, L"denied");
+        }
+        const auto rounds = static_cast<uint32_t>((GetTickCount64() - before) / 300);
+        VERIFY_IS_TRUE(fixture.told <= rounds + 2);
+        // What was held back is told, and soon.
+        fixture.changes = 0;
+        service->Completed(*service->SubmitEarly(_deck(), _type()), false, L"denied");
+        for (auto i = 0; i < 100 && fixture.changes == 0; i++)
+        {
+            Sleep(20);
+        }
+        VERIFY_ARE_EQUAL(static_cast<uint32_t>(ChangedActivity), fixture.changes.load());
+
+        // A question never waits for that.
+        service->Completed(*service->SubmitEarly(_deck(), _type()), false, L"denied");
+        fixture.changes = 0;
+        auto other = _deck();
+        other.path = L"C:\\Other.exe";
+        service->Submit(other, _type());
+        VERIFY_IS_TRUE((fixture.changes & ChangedQuestions) != 0);
+    }
+
+    void OutsideControlServiceTests::WhatEndsProgramsIsNotKeptFromTheList()
+    {
+        Fixture fixture;
+        fixture.away = true;
+        const auto service = fixture.Make();
+        auto request = _type();
+        request.kind = Kind::Act;
+        request.op = L"run-action";
+        request.text.clear();
+        request.action = L"\"closePane\"";
+        request.closes = true;
+        service->Completed(*service->Submit(_deck(), request), false, L"no-answer");
+        const auto newest = [&]() { return service->Look([](const Gate& gate) { return gate.Activity().front().id; }); };
+        VERIFY_ARE_EQUAL(uint64_t{ 0 }, service->AllowLike(newest()));
+        request.action = L"\"newTab\"";
+        request.closes = false;
+        service->Completed(*service->Submit(_deck(), request), false, L"no-answer");
+        VERIFY_ARE_NOT_EQUAL(uint64_t{ 0 }, service->AllowLike(newest()));
+        VERIFY_ARE_EQUAL(size_t{ 1 }, service->Look([](const Gate& gate) { return gate.Programs().size(); }));
     }
 }

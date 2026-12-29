@@ -31,6 +31,7 @@ namespace ControlUnitTests
         TEST_METHOD(AHardLinkPosesAsNobody);
         TEST_METHOD(ARenamedFolderPosesAsNobody);
         TEST_METHOD(RenamedHostsAreStillHosts);
+        TEST_METHOD(WhatStartsALibraryBesideItIsAHost);
         TEST_METHOD(OnlyFilesOnThisPcAreLookedAt);
 
     private:
@@ -343,6 +344,39 @@ namespace ControlUnitTests
         std::filesystem::copy_file(_system(L"where.exe"), broken);
         std::filesystem::resize_file(broken, 700);
         VERIFY_IS_TRUE(reader.IdentifyFile(broken).IsOwnProgram());
+    }
+
+    void OutsideControlIdentityTests::WhatStartsALibraryBesideItIsAHost()
+    {
+        Folder folder;
+        FileReader reader;
+        const auto make = [&](std::wstring_view name) {
+            const auto file = folder.path / name;
+            std::filesystem::copy_file(_system(L"where.exe"), file);
+            return file;
+        };
+        // Nothing in the file says so, and it was read before the library came.
+        for (const auto ending : { L".dll", L".runtimeconfig.json" })
+        {
+            const auto plain = make(std::wstring{ L"tool" } + ending + L".exe");
+            VERIFY_IS_TRUE(reader.IdentifyFile(plain).IsOwnProgram());
+            const auto beside = folder.path / (std::wstring{ L"tool" } + ending + ending);
+            _append(beside, "x");
+            VERIFY_IS_TRUE(reader.IdentifyFile(plain).host == Host::Other, ending);
+            std::filesystem::remove(beside);
+            VERIFY_IS_TRUE(reader.IdentifyFile(plain).IsOwnProgram());
+        }
+
+        // What every .NET program is started by, with the library elsewhere.
+        VERIFY_IS_TRUE(HostFromName(L"apphost") == Host::Other);
+        for (const std::string text : { std::string{ "hostfxr.dll" }, std::string{ "h\0o\0s\0t\0f\0x\0r\0", 14 } })
+        {
+            const auto file = folder.path / (L"app" + std::to_wstring(text.size()) + L".exe");
+            std::filesystem::copy_file(_system(L"where.exe"), file);
+            // Across the border between two reads as well.
+            _append(file, std::string(1024 * 1024 - std::filesystem::file_size(file) - 5, 'x') + text);
+            VERIFY_IS_TRUE(reader.IdentifyFile(file).host == Host::Other);
+        }
     }
 
     void OutsideControlIdentityTests::OnlyFilesOnThisPcAreLookedAt()

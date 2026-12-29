@@ -144,8 +144,11 @@ namespace TerminalApp
         // Focused within its tab, and its tab is the active one.
         Boolean Focused;
         UInt32 ProcessId;
-        // The connection's session id, the same one WT_SESSION carries.
+        // The connection's session id, the same one WT_SESSION carries. Whoever
+        // starts a pane can choose it, so two can have the same.
         Guid SessionId;
+        // Its TermControl.ContentId. No other pane ever gets that.
+        UInt64 ContentId;
         // False once the pane's process has exited. The pane is still listed
         // and can still be captured - its last screen is often the interesting
         // part - but a write to it would answer `disconnected`.
@@ -164,7 +167,9 @@ namespace TerminalApp
     {
         // What doing it would answer as things stand, except ActionFailed.
         ControlPipeStatus Status;
-        // The pane's tab, by a number no other tab ever gets, and its title.
+        // The pane, by its TermControl.ContentId, and its tab, by a number no
+        // other tab ever gets, with its title.
+        UInt64 Pane;
         UInt64 Tab;
         String TabTitle;
         Guid SessionId;
@@ -177,9 +182,9 @@ namespace TerminalApp
     {
         // The command lines of the programs in them, or empty.
         String Describe();
-        // The root process of each, in no order: the same ones are the same
-        // panes.
-        Windows.Foundation.Collections.IVectorView<UInt32> Roots { get; };
+        // The tabs and panes themselves, with or without a program. Only good
+        // for comparing: the same text means the same ones.
+        String Which { get; };
     }
 
     // One control pipe request, as the tab row's pipe badge lists it. Built by

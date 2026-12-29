@@ -569,6 +569,8 @@ static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const 
             facts.text = std::move(action.types);
             facts.kind = action.onlyTypes ? OutsideGate::Kind::Type : OutsideGate::Kind::Act;
             facts.alsoTypes = !action.onlyTypes && !facts.text.empty();
+            facts.alsoFront = action.comesToFront;
+            facts.closes = action.closes;
         }
         break;
     case ControlPipe::Op::InstallSkill:
@@ -767,99 +769,132 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
     // blocked, or sends more than a question can show, doesn't get to keep the
     // UI thread busy with it.
     std::optional<ControlPipe::Error> error;
-    auto facts = _factsOf(request, description, error);
-    outcome.actionName = facts.actionName;
-    if (const auto early = _gate->Early(connection.identity, facts))
+    const auto asked = _factsOf(request, description, error);
+    outcome.actionName = asked.actionName;
+    if (const auto early = _gate->Early(connection.identity, asked))
     {
         outcome.decision = early->Result();
         return refuse(*early);
     }
     if (error)
     {
-        return impossible(std::move(facts), *error);
-    }
-    ControlPipeExchange look;
-    if (request.op != ControlPipe::Op::ListPanes && request.op != ControlPipe::Op::InstallSkill)
-    {
-        look.request = &request;
-        look.inspect = true;
-        look.facts = &facts;
-        if (!_send(look))
-        {
-            outcome.error = ControlPipe::Error::NoSuchPane;
-            return ControlPipe::ErrorResponse(*outcome.error);
-        }
-        outcome.tabTitle = facts.tabTitle;
-        // Never possible, whoever asks: not an action, or one that is refused
-        // from outside.
-        if (look.error)
-        {
-            return impossible(std::move(facts), *look.error);
-        }
-        if (look.ends)
-        {
-            facts.ends = look.ends();
-        }
+        return impossible(asked, *error);
     }
 
-    const auto started = GetTickCount64();
-    const auto pending = _gate->Submit(connection.identity, facts);
-    if (!pending->IsDecided())
+    // The key goes back with whatever the last answer is.
+    std::string key;
+    const auto answer = [&](std::string response) {
+        return ControlPipe::WithKey(std::move(response), OutsideGate::KeyFrom(std::exchange(key, {}), OutsideGate::ThisIssuer()));
+    };
+    auto facts = asked;
+    for (auto question = 1;; question++)
     {
-        auto there = false;
-        auto room = false;
-        try
+        ControlPipeExchange look;
+        if (request.op != ControlPipe::Op::ListPanes && request.op != ControlPipe::Op::InstallSkill)
         {
-            room = _leavePlace(connection);
-            there = room && _wait(connection, *pending);
+            look.request = &request;
+            look.inspect = true;
+            look.facts = &facts;
+            if (!_send(look))
+            {
+                outcome.error = ControlPipe::Error::NoSuchPane;
+                return ControlPipe::ErrorResponse(*outcome.error);
+            }
+            outcome.tabTitle = facts.tabTitle;
+            // Never possible, whoever asks: not an action, or one that is refused
+            // from outside.
+            if (look.error)
+            {
+                return impossible(std::move(facts), *look.error);
+            }
+            if (look.ends)
+            {
+                facts.ends = look.ends();
+            }
         }
-        CATCH_LOG();
-        if (!there)
+
+        const auto started = GetTickCount64();
+        uint64_t waited = 0;
+        const auto pending = _gate->Submit(connection.identity, facts);
+        if (!pending->IsDecided())
         {
-            pending->HangUp();
+            auto there = false;
+            auto room = false;
+            try
+            {
+                room = _leavePlace(connection);
+                there = room && _wait(connection, *pending);
+            }
+            CATCH_LOG();
+            if (!there)
+            {
+                pending->HangUp();
+            }
+            waited = GetTickCount64() - started;
+            outcome.waited += waited;
+            if (!there)
+            {
+                outcome.decision = pending->Result();
+                outcome.error = room ? ControlPipe::Error::NoAnswer : ControlPipe::Error::Busy;
+                const auto code = ControlPipe::ErrorCode(*outcome.error);
+                pending->Completed(false, { code.begin(), code.end() });
+                return room ? std::string{} : ControlPipe::ErrorResponse(*outcome.error, "Too many requests are waiting.");
+            }
         }
-        outcome.waited = GetTickCount64() - started;
-        if (!there)
+
+        outcome.decision = pending->Result();
+        if (outcome.decision->verdict != OutsideGate::Verdict::Allowed)
         {
-            outcome.decision = pending->Result();
-            outcome.error = room ? ControlPipe::Error::NoAnswer : ControlPipe::Error::Busy;
+            return answer(refuse(*pending));
+        }
+
+        if (!outcome.decision->key.empty())
+        {
+            key = std::exchange(outcome.decision->key, {});
+        }
+
+        // While a person thought about it, something else may have been started in
+        // the panes it closes. That those are the same tabs and panes is checked
+        // where it is done, and so are requireContains and whether the pane is still
+        // there.
+        std::string response;
+        if (waited != 0 && look.ends && look.ends() != facts.ends)
+        {
+            outcome.error = ControlPipe::Error::Changed;
+        }
+        else
+        {
+            response = _dispatch(request, &facts, outcome);
+        }
+        auto result = std::wstring{ L"ok" };
+        if (outcome.error)
+        {
             const auto code = ControlPipe::ErrorCode(*outcome.error);
-            pending->Completed(false, { code.begin(), code.end() });
-            return room ? std::string{} : ControlPipe::ErrorResponse(*outcome.error, "Too many requests are waiting.");
+            result.assign(code.begin(), code.end());
         }
-    }
+        else if (!outcome.note.empty())
+        {
+            result += L", " + outcome.note;
+        }
+        pending->Completed(!outcome.error, result);
+        if (outcome.error != ControlPipe::Error::Changed)
+        {
+            return answer(std::move(response));
+        }
+        if (question == MaxQuestions)
+        {
+            return answer(ControlPipe::ErrorResponse(*outcome.error, "What this would end changed each time it was allowed."));
+        }
 
-    outcome.decision = pending->Result();
-    if (outcome.decision->verdict != OutsideGate::Verdict::Allowed)
-    {
-        return refuse(*pending);
+        // The yes was to something else, so nothing was done. This is a new request
+        // about the same pane, and every rule holds for it as for the first.
+        outcome.error.reset();
+        auto again = asked;
+        again.pane = facts.pane;
+        again.session = std::move(facts.session);
+        again.askedAgain = true;
+        facts = std::move(again);
     }
-
-    // While a person thought about it, something else may have been started in
-    // the panes it closes. That those are the same panes is checked where it is
-    // done.
-    if (outcome.waited != 0 && look.ends && look.ends() != facts.ends)
-    {
-        outcome.error = ControlPipe::Error::Changed;
-        pending->Completed(false, L"changed");
-        return ControlPipe::WithKey(ControlPipe::ErrorResponse(*outcome.error, "What this would end has changed since the question."), OutsideGate::KeyFrom(std::exchange(outcome.decision->key, {}), OutsideGate::ThisIssuer()));
-    }
-
-    // The screen may have changed as well, so the pane and requireContains are
-    // checked again where the request is done.
-    const auto response = _dispatch(request, &facts, outcome, std::move(look.closes));
-    auto result = std::wstring{ L"ok" };
-    if (outcome.error)
-    {
-        const auto code = ControlPipe::ErrorCode(*outcome.error);
-        result.assign(code.begin(), code.end());
-    }
-    else if (!outcome.note.empty())
-    {
-        result += L", " + outcome.note;
-    }
-    pending->Completed(!outcome.error, result);
-    return ControlPipe::WithKey(response, OutsideGate::KeyFrom(std::exchange(outcome.decision->key, {}), OutsideGate::ThisIssuer()));
 }
 
 // Until a person has answered. False if the client left first, or we stop.
@@ -937,7 +972,7 @@ bool ControlPipeServer::_askWindow(ControlPipeExchange& exchange, Outcome& outco
 // Hand the request to the UI thread and turn what comes back into a response
 // line. Everything expensive - JSON, UTF-8, process names - stays out here.
 // `facts` is what was looked up for the gate, if there is one.
-std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome, std::vector<uint32_t> closes) const
+std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome) const
 {
     // Files, not panes: served right here, so a slow WSL share never holds up
     // the UI thread.
@@ -949,7 +984,6 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
     ControlPipeExchange exchange;
     exchange.request = &request;
     exchange.facts = facts;
-    exchange.closes = std::move(closes);
 
     if (!_askWindow(exchange, outcome))
     {

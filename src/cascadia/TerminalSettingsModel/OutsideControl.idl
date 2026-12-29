@@ -224,12 +224,25 @@ namespace Microsoft.Terminal.Settings.Model
         // characters: wrap it, and never cut it. What is cut can't be allowed.
         String ActionName;
         Boolean AlsoTypes;
+        // The action can also put the window above others.
+        Boolean AlsoFront;
+        // The action ends what runs in the tabs and panes it lands on, whether
+        // or not anything runs there now. It is only allowed once at a time.
+        Boolean Closes;
         // More than a question can show, so nobody is asked.
         Boolean TooLong;
         // The running programs this action would end, "a; b; +3".
         String Ends;
+        // For whoever does it: the same text means the same tabs and panes.
+        String Closing;
+        // It was allowed just now, and before it was done, something else would
+        // have ended. So this is the second question about it.
+        Boolean AskedAgain;
         String Needle;
         Int32 Lines;
+        // TermControl.ContentId, which no other pane ever gets. A program can
+        // choose the session of a pane it starts.
+        UInt64 Pane;
         String Session;
         UInt64 Tab;
         String TabTitle;
@@ -271,7 +284,8 @@ namespace Microsoft.Terminal.Settings.Model
         Int64 When { get; };
         OutsideClient Client { get; };
         OutsideRequest Request { get; };
-        // It can't be allowed before; saying no is possible at once.
+        // It can't be allowed before; saying no is possible at once. The largest
+        // Int64: no card has shown it where it is now (OutsideControl.Shown).
         Int64 RestsUntil { get; };
         // From another process than OutsideQuestion.Client, which only gives
         // the same name. To be told apart in the list: an answer for longer
@@ -287,8 +301,10 @@ namespace Microsoft.Terminal.Settings.Model
         UInt32 Revision { get; };
         // The buttons that allow something rest until then, when the first of
         // the requests can be allowed. The ones that refuse, block or leave out
-        // never rest. A request that joins changes nothing about it; one that
-        // goes makes all that are left rest again.
+        // never rest. The time starts when Shown is called, and until then this
+        // is the largest Int64. A request that joins changes nothing about it.
+        // One that goes makes those behind it wait for Shown again, and if it
+        // was the first, all of them.
         Int64 RestsUntil { get; };
         Int64 Deadline { get; };
         // In quotes unless Client.IsOwnProgram: then Windows confirms it.
@@ -298,7 +314,8 @@ namespace Microsoft.Terminal.Settings.Model
         Boolean CanKeepKey { get; };
         // Requests under this name came from more than one process.
         Boolean SeveralProcesses { get; };
-        // An Enter that follows within 10 seconds is covered by the answer.
+        // An Enter that follows within 10 seconds is covered by the answer. Not
+        // when the text ends with one itself.
         Boolean CoversEnter { get; };
         Boolean IsTest { get; };
         Windows.Foundation.Collections.IVectorView<OutsideAsk> Asks { get; };
@@ -381,6 +398,11 @@ namespace Microsoft.Terminal.Settings.Model
 
         // Questions, the oldest first.
         Windows.Foundation.Collections.IVectorView<OutsideQuestion> Questions();
+        // To be called when a card has drawn this revision and a person can see
+        // it, every time it is drawn anew. The time to read starts here, and
+        // GiveAnswer does nothing for a yes to what was never shown. True if
+        // something in it was new; Changed comes with Questions then.
+        Boolean Shown(UInt64 question, UInt32 revision);
         OutsideAnswered GiveAnswer(UInt64 question, UInt32 revision, OutsideAnswer answer);
         Boolean LeaveOut(UInt64 question, UInt64 ask);
         Boolean TakeBack(UInt64 undo);

@@ -120,15 +120,13 @@ struct ControlPipeExchange
     // Only look: whether the pane is there, which tab it is in, and
     // everything else the gate wants to know. Fills `facts` and does nothing.
     bool inspect{ false };
-    // Out when inspecting. In otherwise: the pane that was looked at is the
-    // one with this session, wherever its tab has moved since.
+    // Out when inspecting. In otherwise: the pane that was looked at, wherever
+    // its tab has moved since, and what the action would close there. It isn't
+    // done if it would close something else by now.
     OutsideGate::Request* facts{ nullptr };
     // Out when inspecting: says which programs the action would end. For the
     // pipe thread, because it takes a while. Empty if it ends none.
     std::function<std::wstring()> ends;
-    // Out when inspecting: the root processes of the panes the action would
-    // close. In otherwise, and it isn't done if it would close others by now.
-    std::vector<uint32_t> closes;
     // hover-cell crosses twice, with its wait on the pipe thread in between:
     // first to hover, then with this set to look at what is shown.
     bool readHover{};
@@ -184,6 +182,9 @@ private:
     // client may take to read an answer.
     static constexpr DWORD QuietTime = 30 * 1000;
     static constexpr DWORD WriteTime = 30 * 1000;
+    // How often one request is asked about, if what it would end is something
+    // else each time it was allowed.
+    static constexpr int MaxQuestions = 3;
 
     struct Client
     {
@@ -244,7 +245,7 @@ private:
     bool _send(ControlPipeExchange& exchange) const noexcept;
     bool _askWindow(ControlPipeExchange& exchange, Outcome& outcome) const noexcept;
     void _note(Connection& connection, OutsideGate::Request facts, OutsideGate::Outcome outcome, const std::wstring& result) const noexcept;
-    std::string _dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome, std::vector<uint32_t> closes = {}) const;
+    std::string _dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome) const;
     std::string _agentSkill(const ControlPipe::Request& request, Outcome& outcome) const;
     static Client _identifyClient(HANDLE pipe) noexcept;
     void _report(const Client& client, ControlPipe::CallDescription description, const Outcome& outcome) const noexcept;

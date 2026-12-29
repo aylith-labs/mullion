@@ -158,7 +158,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     OutsideAsk::OutsideAsk(const Gate::Ask& ask, bool otherProcess) :
         _id{ ask.id },
         _when{ ask.at },
-        _restsUntil{ ask.shownAt + Gate::RestTime },
+        _restsUntil{ ask.RestsUntil() },
         _otherProcess{ otherProcess },
         _client{ winrt::make<OutsideClient>(ask.client) },
         _request{ _shown(ask.request) }
@@ -179,7 +179,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     bool OutsideQuestion::CoversEnter() const noexcept
     {
         return std::any_of(_question.asks.begin(), _question.asks.end(), [](const Gate::Ask& ask) {
-            return ask.request.op == L"send-input" && !Gate::IsEnter(ask.request.text);
+            return Gate::Gate::CoversEnter(ask.request);
         });
     }
 
@@ -292,6 +292,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     {
         const auto questions = _service->Look([](const Gate::Gate& gate) { return gate.Questions(); });
         return _views<OutsideQuestion, Model::OutsideQuestion>(questions);
+    }
+
+    bool OutsideControl::Shown(uint64_t question, uint32_t revision)
+    {
+        return _service->Shown(question, revision);
     }
 
     Model::OutsideAnswered OutsideControl::GiveAnswer(uint64_t question, uint32_t revision, Model::OutsideAnswer answer)

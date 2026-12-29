@@ -116,7 +116,7 @@ namespace OutsideGate
         { "ClearBuffer", "clearBuffer", "clear" },
         // Each of them is looked at and shown.
         { "MultipleActions", "multipleActions", "actions" },
-        // Ends what runs in every window, and the question is about one.
+        // Ends what runs in every window, and the pipe is about one pane.
         { "Quit", "quit", "", true },
         { "AdjustOpacity", "adjustOpacity", "opacity relative" },
         { "RestoreLastClosed", "restoreLastClosed", "", false, L"Open what was closed last again" },
@@ -186,14 +186,20 @@ namespace OutsideGate
         return nullptr;
     }
 
-    // In a list, only as the first of its steps. A question says which tab it is
-    // about and what runs there; after another step, these would type into, end
-    // or write out something else.
-    inline bool MustBeFirst(std::string_view name) noexcept
+    namespace details
+    {
+        template<size_t N>
+        constexpr bool IsOneOf(std::string_view name, const std::string_view (&names)[N]) noexcept
+        {
+            return std::find(std::begin(names), std::end(names), name) != std::end(names);
+        }
+    }
+
+    // It ends what runs somewhere. Nobody can say beforehand what that will be
+    // the next time, so a yes to one of these is for once.
+    inline bool EndsPrograms(std::string_view name) noexcept
     {
         static constexpr std::string_view names[] = {
-            "SendInput",
-            "ExportBuffer",
             "ClosePane",
             "CloseOtherPanes",
             "CloseTab",
@@ -205,10 +211,100 @@ namespace OutsideGate
             "RestartConnection",
             "MoveTabToShefrd",
             "MoveAllTabsToShefrd",
+        };
+        return details::IsOneOf(name, names);
+    }
+
+    // It can put the window above others, so it needs that permission as well.
+    inline bool ComesToFront(std::string_view name) noexcept
+    {
+        static constexpr std::string_view names[] = {
+            "ToggleAlwaysOnTop",
+            "ToggleFullscreen",
+            "SetFullScreen",
+        };
+        return details::IsOneOf(name, names);
+    }
+
+    // Where an action may stand in a multipleActions.
+    enum class InList
+    {
+        // It leaves the pane, the tab and the focus where they are.
+        Anywhere,
+        // What comes after it could act somewhere else than the question says.
+        // This is also for an action nobody has thought about.
+        Last,
+        Never,
+    };
+
+    inline InList PlaceInList(std::string_view name) noexcept
+    {
+        static constexpr std::string_view never[] = {
+            // A question shows one text, for one pane.
+            "SendInput",
+            // Writes a file.
+            "ExportBuffer",
             // With nothing left to open in this window, it opens another.
             "RestoreLastClosed",
         };
-        return std::find(std::begin(names), std::end(names), name) != std::end(names);
+        static constexpr std::string_view anywhere[] = {
+            "CopyText",
+            "ToggleSplitOrientation",
+            "TogglePaneZoom",
+            "AdjustFontSize",
+            "ResetFontSize",
+            "ScrollUp",
+            "ScrollDown",
+            "ScrollUpPage",
+            "ScrollDownPage",
+            "ScrollToTop",
+            "ScrollToBottom",
+            "ScrollToMark",
+            "AddMark",
+            "ClearMark",
+            "ClearAllMarks",
+            "ResizePane",
+            "ToggleShaderEffects",
+            "ToggleFocusMode",
+            "ToggleFullscreen",
+            "ToggleAlwaysOnTop",
+            "ToggleVerticalTabs",
+            "SetFocusMode",
+            "SetFullScreen",
+            "SetMaximized",
+            "SetColorScheme",
+            "SetTabColor",
+            "RenameTab",
+            "TogglePaneReadOnly",
+            "EnablePaneReadOnly",
+            "DisablePaneReadOnly",
+            "FindMatch",
+            "IdentifyWindow",
+            "IdentifyWindows",
+            "RenameWindow",
+            "WatchText",
+            "StopWatchingText",
+            "ReadAloud",
+            "ToggleStreamerMode",
+            "ClearBuffer",
+            "AdjustOpacity",
+            "SelectAll",
+            "SelectCommand",
+            "SelectOutput",
+            "MarkMode",
+            "ToggleBlockSelection",
+            "SwitchSelectionEndpoint",
+            "ColorSelection",
+            "ExpandSelectionToWord",
+            "ToggleBroadcastInput",
+            "EqualizePanes",
+            "ToggleTabPinned",
+            "GroupTab",
+            "UngroupTab",
+        };
+        return EndsPrograms(name) || details::IsOneOf(name, never) ? InList::Never :
+               details::IsOneOf(name, anywhere)                    ? InList::Anywhere :
+                                                                     InList::Last;
     }
 
     // Whether the action may be sent with this argument.

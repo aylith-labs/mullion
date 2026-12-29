@@ -25,8 +25,8 @@ namespace OutsideGate
     inline constexpr size_t MaxActionSteps = 20;
 
     // One line that shows a value whole. What has no picture of its own is
-    // named between angle brackets, and a quote in it has a backslash before
-    // it, so that it can't end early.
+    // named between angle brackets, and so are those brackets. A quote in it has
+    // a backslash before it, so that it can't end early, and so has a backslash.
     inline std::wstring ShownWhole(std::wstring_view text)
     {
         std::wstring out{ L"\"" };
@@ -39,7 +39,12 @@ namespace OutsideGate
             }
             for (const auto ch : run.text)
             {
-                if (ch == L'"')
+                if (ch == L'\x27E8' || ch == L'\x27E9')
+                {
+                    out += ch == L'\x27E8' ? L"\x27E8" L"U+27E8\x27E9" : L"\x27E8" L"U+27E9\x27E9";
+                    continue;
+                }
+                if (ch == L'"' || ch == L'\\')
                 {
                     out.push_back(L'\\');
                 }
@@ -66,9 +71,14 @@ namespace OutsideGate
         Status status{ Status::Bad };
         // In words, with every argument.
         std::wstring name;
-        // What it types, and whether that is all it does.
+        // What it types. An action that does types nothing else, and does
+        // nothing else.
         std::wstring types;
         bool onlyTypes{ false };
+        // It ends what runs somewhere, if anything does.
+        bool closes{ false };
+        // It can put the window above others.
+        bool comesToFront{ false };
     };
 
     namespace details
@@ -104,11 +114,18 @@ namespace OutsideGate
             return out;
         }
 
-        inline void ReadStep(const Json::Value& json, size_t& steps, ReadActionResult& out)
+        struct Steps
+        {
+            size_t count{ 0 };
+            // Nothing may come after the one just read.
+            bool isOver{ false };
+        };
+
+        inline void ReadStep(const Json::Value& json, Steps& steps, bool inList, ReadActionResult& out)
         {
             using Status = ReadActionResult::Status;
 
-            if (++steps > MaxActionSteps)
+            if (++steps.count > MaxActionSteps)
             {
                 out.status = Status::TooLong;
                 return;
@@ -130,11 +147,15 @@ namespace OutsideGate
             const auto isTyping = known->key == "sendInput";
             if (!isList)
             {
-                if (!out.name.empty() && MustBeFirst(known->name))
+                const auto place = PlaceInList(known->name);
+                if (inList && (steps.isOver || place == InList::Never))
                 {
                     out.status = Status::Refused;
                     return;
                 }
+                steps.isOver = place != InList::Anywhere;
+                out.closes |= EndsPrograms(known->name);
+                out.comesToFront |= ComesToFront(known->name);
                 out.name += out.name.empty() ? L"" : L"; ";
                 out.name += known->label.empty() ? WordsOfKey(known->key) : std::wstring{ known->label };
             }
@@ -160,7 +181,7 @@ namespace OutsideGate
                     }
                     for (const auto& one : value)
                     {
-                        ReadStep(one, steps, out);
+                        ReadStep(one, steps, true, out);
                         if (out.status != Status::Ok)
                         {
                             return;
@@ -202,7 +223,7 @@ namespace OutsideGate
             {
                 out.status = Status::TooLong;
             }
-            out.onlyTypes = isTyping && steps == 1;
+            out.onlyTypes = isTyping;
         }
     }
 
@@ -230,8 +251,8 @@ namespace OutsideGate
         }
         ReadActionResult out;
         out.status = ReadActionResult::Status::Ok;
-        size_t steps = 0;
-        details::ReadStep(json, steps, out);
+        details::Steps steps;
+        details::ReadStep(json, steps, false, out);
         if (out.status == ReadActionResult::Status::Ok && out.name.empty())
         {
             // A list without anything in it.
