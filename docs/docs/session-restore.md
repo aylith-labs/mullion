@@ -46,7 +46,8 @@ category is separate, because they fail differently.
 **Resume coding agents** — a pane that was running Claude Code, Codex, Copilot or another
 recognised agent reopens *the same conversation*, keeping the flags it was started with.
 This is not "run the command again": the agent is asked to resume, so the history is intact.
-Which agents that works for is on the [Agents](agents.md) page.
+Which agents that works for is on the [Agents](agents.md) page. When Mullion cannot tell which
+conversation a Claude Code pane had open, it starts Claude Code without one instead of guessing.
 
 **Keep text you have not sent** — off by default. What you typed into an agent and did not send
 is in its prompt again after a restart, a crash or a shutdown. It is not sent: you still press
@@ -80,6 +81,33 @@ is how you turn a whole category on and still leave one program out.
 **When resuming sessions** chooses how much ceremony this gets: resume silently, resume
 immediately and then say so, or ask first. It only applies when something is actually
 eligible to be resumed, so with nothing to resume you are never prompted.
+
+## Keeping programs running
+
+Turn on **Keep running when the window is closed** for a profile, and its programs do not end with
+their window. They go on when you close it, when you quit, and while Mullion is updated: a build,
+a download or an agent finishes its work. When the window comes back, each of them is in its pane
+again, with everything it printed in between. The setting is on the *Advanced* page of the profile,
+and in the profile's part of `settings.json`:
+
+```json
+{ "keepRunning": true }
+```
+
+- It applies to tabs you open after turning it on.
+- Closing the *tab* ends the program, like always. Closing the *window* does not.
+- A program that finished on its own shows how it ended when you come back.
+- Of what is printed without a window, the last 32 MB are kept.
+- Signing out of Windows or restarting it ends every program. For those, *Resume programs* above
+  is the way back.
+- Not in windows opened as administrator.
+
+**Running without a window**, on this page of the settings, lists the programs that are running
+like this. **Open** shows one in a tab and **End** ends it. If nothing is restored when Terminal
+starts, this is the way to get back to them.
+
+A small program, `mullion-keeper.exe`, holds on to them. It starts when it is needed, uses no
+processor time while the programs are quiet, and ends with the last one.
 
 ## Let your agent set this up
 
@@ -118,7 +146,10 @@ for Claude Code.
 
 ## Saving pane contents
 
-Restoring what was on screen means writing each pane's scrollback to disk.
+Restoring what was on screen means writing each pane's scrollback to disk: all of it, however
+long it is. A pane without new text since the last save is not written again. Up to 32,767 lines
+the file is plain text, which Windows Terminal can restore too. A longer history is compressed,
+and only Mullion can restore it.
 
 Without **Save pane contents periodically**, scrollback is only written when the Terminal
 closes normally — so a crash, a power cut, or End Task loses it. With it on, the Terminal

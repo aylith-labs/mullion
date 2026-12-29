@@ -41,6 +41,7 @@ Author(s):
     X(int32_t, CiPollIntervalMinutes, "ciPollIntervalMinutes", 15)                                                                 \
     X(Model::AgentIconStyle, AgentIcons, "agentIcons", Model::AgentIconStyle::Color)                                               \
     X(Model::WorkingIndicatorStyle, WorkingIndicator, "workingIndicator", Model::WorkingIndicatorStyle::Animated)                  \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, MoreAgents, "moreAgents", nullptr)                         \
     X(Model::WorkingAnimation, WorkingAnimation, "workingAnimation", Model::WorkingAnimation::Ring)                                \
     X(bool, ResumeAgents, "resumeAgents", true)                                                                                    \
     X(bool, ResumeMultiplexers, "resumeMultiplexers", true)                                                                        \
@@ -52,11 +53,14 @@ Author(s):
     X(bool, ShowRestoredLine, "showRestoredLine", true)                                                                            \
     X(Model::ResumeSessionNotification, ResumeSessionNotification, "resumeSessionNotification", Model::ResumeSessionNotification::Toast) \
     X(IntegrationSettingsMap, Integrations, "integrations", MakeIntegrationSettingsMap())                                          \
+    X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, HyperlinkWebDetailsSites, "hyperlink.webDetailsSites", nullptr) \
+    X(LinkFieldRowsMap, HyperlinkFieldRows, "hyperlink.fieldRows", nullptr)                                                        \
     X(bool, AylithImprint, "aylith.imprint", false)                                                                                \
     X(bool, AylithImprintJsonOnly, "aylith.imprintJsonOnly", false)                                                                \
     X(bool, ActivityLog, "activityLog", true)                                                                                      \
     X(int32_t, ActivityLogMaxKilobytes, "activityLogMaxKilobytes", 4096)                                                           \
-    X(Model::MotionPreference, Motion, "motion", Model::MotionPreference::System)
+    X(Model::MotionPreference, Motion, "motion", Model::MotionPreference::System)                                                         \
+    X(bool, EnableTabDragDrop, "enableTabDragDrop", true)
 
 // Settings that are per-window (may vary by window name in the future)
 #define MTSM_WINDOW_SETTINGS(X)                                                                                                                                                                       \
@@ -94,6 +98,8 @@ Author(s):
     X(Model::PaneTitlebarVisibility, PaneTitlebarVisibility, "paneTitlebarVisibility", Model::PaneTitlebarVisibility::MultiplePanes)                                                                   \
     X(Model::HyperlinkIntegrationDisplayMode, HyperlinkIntegrationDisplayMode, "hyperlink.integrationDisplayMode", Model::HyperlinkIntegrationDisplayMode::Above)                                    \
     X(Model::HyperlinkActionPlacement, HyperlinkActionPlacement, "hyperlink.actionPlacement", Model::HyperlinkActionPlacement::FarFromLink)                                                               \
+    X(Model::HyperlinkOpenAs, HyperlinkOpenAs, "hyperlink.openAs", Model::HyperlinkOpenAs::OneLine)                                                                                                   \
+    X(Model::HyperlinkWebDetails, HyperlinkWebDetails, "hyperlink.webDetails", Model::HyperlinkWebDetails::Always)                                                                                    \
     X(winrt::Windows::Foundation::Collections::IVector<Model::HyperlinkTooltipRule>, HyperlinkTooltipRules, "hyperlink.tooltipRules", winrt::single_threaded_vector<Model::HyperlinkTooltipRule>())   \
     X(bool, HyperlinkManualRuleOrder, "hyperlink.manualRuleOrder", false)                                                                                                                             \
     X(bool, ScrollToChangeOpacity, "experimental.scrollToChangeOpacity", false)                                                                                                                       \
@@ -146,6 +152,7 @@ Author(s):
     X(bool, RememberWindowGeometry, "rememberWindowGeometry", true)                                                                                                                                   \
     X(Model::LaunchMode, LaunchMode, "launchMode", LaunchMode::DefaultMode)                                                                                                                           \
     X(bool, SnapToGridOnResize, "snapToGridOnResize", true)                                                                                                                                           \
+    X(bool, ShowResizeOverlay, "showResizeOverlay", true)                                                                                                                                             \
     X(bool, AlwaysOnTop, "alwaysOnTop", false)                                                                                                                                                        \
     X(bool, AutoHideWindow, "autoHideWindow", false)                                                                                                                                                  \
     X(Model::TabSwitcherMode, TabSwitcherMode, "tabSwitcherMode", Model::TabSwitcherMode::InOrder)                                                                                                    \
@@ -175,6 +182,7 @@ Author(s):
 // * IControlSettings.idl or ICoreSettings.idl
 // * ControlProperties.h
 #define MTSM_PROFILE_SETTINGS(X)                                                                                                                               \
+    X(bool, CursorBlinking, "cursorBlinking", true)                                                                                                            \
     X(int32_t, HistorySize, "historySize", DEFAULT_HISTORY_SIZE)                                                                                               \
     X(bool, SnapOnInput, "snapOnInput", true)                                                                                                                  \
     X(bool, AltGrAliasing, "altGrAliasing", true)                                                                                                              \
@@ -194,6 +202,7 @@ Author(s):
     X(Windows::Foundation::Collections::IVector<IMediaResource>, BellSound, "bellSound", nullptr)                                                              \
     X(bool, Elevate, "elevate", false)                                                                                                                         \
     X(bool, ShellIntegration, "shellIntegration", true)                                                                                                        \
+    X(bool, KeepRunning, "keepRunning", false)                                                                                                                 \
     X(bool, AutoMarkPrompts, "autoMarkPrompts", true)                                                                                                          \
     X(bool, ShowMarks, "showMarksOnScrollbar", false)                                                                                                          \
     X(bool, RepositionCursorWithMouse, "experimental.repositionCursorWithMouse", false)                                                                        \
@@ -202,6 +211,7 @@ Author(s):
     X(bool, ForceVTInput, "compatibility.input.forceVT", false)                                                                                                \
     X(bool, AllowKittyKeyboardMode, "compatibility.kittyKeyboardMode", true)                                                                                   \
     X(bool, AllowVtChecksumReport, "compatibility.allowDECRQCRA", false)                                                                                       \
+    X(bool, AllowVtCursorBlinking, "compatibility.allowCursorBlinking", true)                                                                                  \
     X(bool, AllowVtClipboardWrite, "compatibility.allowOSC52", true)                                                                                           \
     X(bool, AllowOscNotifications, "compatibility.allowOSC777", false)                                                                                         \
     X(bool, NotifyWhenFocused, "compatibility.notifyWhenFocused", false)                                                                                       \

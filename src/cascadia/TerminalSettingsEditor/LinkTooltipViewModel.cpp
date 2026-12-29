@@ -1547,10 +1547,21 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         INITIALIZE_BINDABLE_ENUM_SETTING(FileTypeGroup, HyperlinkFileTypeGroup, Model::HyperlinkFileTypeGroup, L"LinkTooltip_FileTypeGroup", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(Kind, HyperlinkMatchKind, Model::HyperlinkMatchKind, L"LinkTooltip_MatchKind", L"Content");
-        INITIALIZE_BINDABLE_ENUM_SETTING(IntegrationDisplayMode, HyperlinkIntegrationDisplayMode, Model::HyperlinkIntegrationDisplayMode, L"LinkTooltip_IntegrationDisplayMode", L"Content");
-        INITIALIZE_BINDABLE_ENUM_SETTING(ActionPlacement, HyperlinkActionPlacement, Model::HyperlinkActionPlacement, L"LinkTooltip_ActionPlacement", L"Content");
+        INITIALIZE_BINDABLE_ENUM_SETTING(OpenAs, HyperlinkOpenAs, Model::HyperlinkOpenAs, L"LinkTooltip_OpenAs", L"Content");
+        INITIALIZE_BINDABLE_ENUM_SETTING(WebDetails, HyperlinkWebDetails, Model::HyperlinkWebDetails, L"LinkTooltip_WebDetails", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(ClickModifier, HyperlinkClickModifier, Model::HyperlinkClickModifier, L"LinkTooltip_ClickModifier", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(ClickGesture, HyperlinkClickGesture, Model::HyperlinkClickGesture, L"LinkTooltip_ClickGesture", L"Content");
+
+        std::vector<Editor::IntegrationChoiceViewModel> siteVMs;
+        if (const auto sites = _GlobalSettings.HyperlinkWebDetailsSites())
+        {
+            for (const auto& site : sites)
+            {
+                siteVMs.push_back(make<IntegrationChoiceViewModel>(site, site));
+            }
+        }
+        _WebDetailsSites = single_threaded_observable_vector<Editor::IntegrationChoiceViewModel>(std::move(siteVMs));
+
         _IntegrationChoices = single_threaded_observable_vector<Editor::IntegrationChoiceViewModel>(_buildIntegrationChoices(rules));
         _ActionChoices = single_threaded_observable_vector<Editor::IntegrationChoiceViewModel>(_buildActionChoices(false));
         _ensureActionChoice(_ActionChoices, _WindowSettings.HyperlinkPrimaryAction());
@@ -1765,34 +1776,67 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // whose setters are hand-written, crashes.
     //
     // Announcing a *different* property is fine and is what the remaining calls do.
-    Windows::Foundation::IInspectable LinkTooltipViewModel::CurrentIntegrationDisplayMode() const
+    Windows::Foundation::IInspectable LinkTooltipViewModel::CurrentOpenAs() const
     {
-        return _lookupEnumEntry(_IntegrationDisplayModeMap, _WindowSettings.HyperlinkIntegrationDisplayMode());
+        return _lookupEnumEntry(_OpenAsMap, _WindowSettings.HyperlinkOpenAs());
     }
 
-    void LinkTooltipViewModel::CurrentIntegrationDisplayMode(const Windows::Foundation::IInspectable& enumEntry)
+    void LinkTooltipViewModel::CurrentOpenAs(const Windows::Foundation::IInspectable& enumEntry)
     {
         if (const auto entry = enumEntry.try_as<Editor::EnumEntry>())
         {
-            const auto value = winrt::unbox_value<Model::HyperlinkIntegrationDisplayMode>(entry.EnumValue());
-            _WindowSettings.HyperlinkIntegrationDisplayMode(value);
-            _NotifyChanges(L"HyperlinkIntegrationDisplayMode");
+            const auto value = winrt::unbox_value<Model::HyperlinkOpenAs>(entry.EnumValue());
+            if (value != _WindowSettings.HyperlinkOpenAs())
+            {
+                _WindowSettings.HyperlinkOpenAs(value);
+                _NotifyChanges(L"HyperlinkOpenAs");
+            }
         }
     }
 
-    Windows::Foundation::IInspectable LinkTooltipViewModel::CurrentActionPlacement() const
+    Windows::Foundation::IInspectable LinkTooltipViewModel::CurrentWebDetails() const
     {
-        return _lookupEnumEntry(_ActionPlacementMap, _WindowSettings.HyperlinkActionPlacement());
+        return _lookupEnumEntry(_WebDetailsMap, _WindowSettings.HyperlinkWebDetails());
     }
 
-    void LinkTooltipViewModel::CurrentActionPlacement(const Windows::Foundation::IInspectable& enumEntry)
+    void LinkTooltipViewModel::CurrentWebDetails(const Windows::Foundation::IInspectable& enumEntry)
     {
         if (const auto entry = enumEntry.try_as<Editor::EnumEntry>())
         {
-            const auto value = winrt::unbox_value<Model::HyperlinkActionPlacement>(entry.EnumValue());
-            _WindowSettings.HyperlinkActionPlacement(value);
-            _NotifyChanges(L"HyperlinkActionPlacement");
+            const auto value = winrt::unbox_value<Model::HyperlinkWebDetails>(entry.EnumValue());
+            if (value != _WindowSettings.HyperlinkWebDetails())
+            {
+                _WindowSettings.HyperlinkWebDetails(value);
+                _NotifyChanges(L"HyperlinkWebDetails");
+            }
         }
+    }
+
+    void LinkTooltipViewModel::RequestRemoveWebDetailsSite(const winrt::hstring& host)
+    {
+        auto left = single_threaded_vector<winrt::hstring>();
+        for (uint32_t i = _WebDetailsSites.Size(); i-- > 0;)
+        {
+            const auto site = _WebDetailsSites.GetAt(i).Id();
+            if (site == host)
+            {
+                _WebDetailsSites.RemoveAt(i);
+            }
+            else
+            {
+                left.InsertAt(0, site);
+            }
+        }
+        // An empty list is the default: take the setting out of the file.
+        if (left.Size() > 0)
+        {
+            _GlobalSettings.HyperlinkWebDetailsSites(left);
+        }
+        else
+        {
+            _GlobalSettings.ClearHyperlinkWebDetailsSites();
+        }
+        _NotifyChanges(L"HasNoWebDetailsSites");
     }
 
     Windows::Foundation::IInspectable LinkTooltipViewModel::CurrentPrimaryClickModifier() const
@@ -1899,16 +1943,29 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // editor, and it is also what MainPage watches to push (or pop) the
     // "Link Tooltip > <rule>" breadcrumb. Renaming the open rule has to reach
     // the breadcrumb too, hence the subscription.
+    void LinkTooltipViewModel::IsEditingFileCards(bool value)
+    {
+        if (_editingFileCards != value)
+        {
+            _editingFileCards = value;
+            _NotifyChanges(L"IsEditingFileCards", L"IsShowingList");
+        }
+    }
+
     void LinkTooltipViewModel::CurrentRule(const Editor::HyperlinkTooltipRuleViewModel& vm)
     {
         _currentRuleChangedRevoker.revoke();
         const auto wasEditing = static_cast<bool>(_CurrentRule);
         _CurrentRule = vm;
+        if (_CurrentRule)
+        {
+            IsEditingFileCards(false);
+        }
         if (!_CurrentRule && wasEditing)
         {
             _updateRuleGroups();
         }
-        _NotifyChanges(L"CurrentRule", L"IsEditingRule", L"IsNotEditingRule", L"CurrentRuleName");
+        _NotifyChanges(L"CurrentRule", L"IsEditingRule", L"IsShowingList", L"CurrentRuleName");
 
         if (_CurrentRule)
         {

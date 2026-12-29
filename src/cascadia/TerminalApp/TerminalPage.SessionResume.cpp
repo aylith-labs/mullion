@@ -523,8 +523,8 @@ namespace winrt::TerminalApp::implementation
             // Enter goes as its own write: a lot of TUIs treat a single write
             // containing both the text and the newline as a bulk paste and
             // never submit it. The control pipe learned this the same way.
-            control.SendInput(command);
-            control.SendInput(L"\r");
+            control.WriteInputStringWithoutBroadcast(command, winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
+            control.WriteInputStringWithoutBroadcast(L"\r", winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
             _OweUnsentText(control);
         }
         CATCH_LOG();

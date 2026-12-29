@@ -161,6 +161,10 @@
   <data name="SettingsMenuItem" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="SystemMenuSettingsItem" xml:space="preserve">
+    <value>Se&amp;ttings</value>
+    <comment>The "Settings" entry in the window's system menu (Alt+Space). The character after the &amp; is the access key, so it must not clash with the other system menu entries (Restore, Move, Size, Minimize, Maximize, Close).</comment>
+  </data>
   <data name="MultiplePanes" xml:space="preserve">
     <value>Multiple panes</value>
   </data>
@@ -1671,6 +1675,10 @@ Applying on next launch closes nothing now: the swap happens once you have close
   <data name="LinkPreviewActionFailed" xml:space="preserve">
     <value>Could not complete that action.</value>
     <comment>Shown in the link preview pane when an action failed and the integration gave no reason of its own.</comment>
+  </data>
+  <data name="LinkPreviewTabFailed" xml:space="preserve">
+    <value>This part could not be loaded.</value>
+    <comment>Shown in the link preview pane in place of a tab's content, such as the comments, when the request for it failed.</comment>
   </data>
   <data name="LinkPreviewNoUndo" xml:space="preserve">
     <value>Applied. This change cannot be undone from here.</value>

@@ -163,6 +163,20 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return _Settings.GlobalSettings().AgentIcons() != Model::AgentIconStyle::Off;
     }
 
+    winrt::hstring AgentsViewModel::MoreAgents() const
+    {
+        return JoinList(_Settings.GlobalSettings().MoreAgents());
+    }
+
+    void AgentsViewModel::MoreAgents(const winrt::hstring& value)
+    {
+        if (MoreAgents() != value)
+        {
+            _Settings.GlobalSettings().MoreAgents(SplitList(value));
+            _NotifyChanges(L"MoreAgents");
+        }
+    }
+
     bool AgentsViewModel::IsWorkingIndicatorAnimated() const
     {
         return _Settings.GlobalSettings().WorkingIndicator() == Model::WorkingIndicatorStyle::Animated;

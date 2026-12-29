@@ -104,13 +104,7 @@ namespace winrt::TerminalApp::implementation
     {
         const auto currentTab = _GetFocusedTabImpl();
 
-        newTabImpl->Initialize();
-
-        // Push the current settings into the tab on when it's initialized.
-        // _RefreshUIForSettingsReload will also do this when settings are hot
-        // reloaded, but we need this here to make sure we pass our current
-        // window settings to the tab too.
-        newTabImpl->UpdateSettings(_settings, _currentWindowSettings());
+        newTabImpl->Initialize(_currentWindowSettings());
 
         // If insert position is not passed, calculate it
         if (insertPosition == -1)
@@ -403,16 +397,6 @@ namespace winrt::TerminalApp::implementation
             {
                 _tabRow.Height(isVisible ? NAN : 0);
             }
-        }
-    }
-
-    // Method Description:
-    // - Duplicates the current focused tab
-    void TerminalPage::_DuplicateFocusedTab()
-    {
-        if (const auto activeTab{ _GetFocusedTabImpl() })
-        {
-            _DuplicateTab(*activeTab);
         }
     }
 
@@ -1755,7 +1739,7 @@ namespace winrt::TerminalApp::implementation
     {
         // Whatever ran here is gone, also when that can't be seen from outside, as in WSL.
         auto& foreground = winrt::get_self<TerminalPaneContent>(content)->Foreground;
-        foreground.Agent = nullptr;
+        foreground.Program.clear();
         foreground.Process.reset();
         foreground.NextLook = std::chrono::steady_clock::time_point{};
         _lookForAgents->Run();

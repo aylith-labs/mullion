@@ -87,15 +87,39 @@ namespace Lintel
         if (std::any_of(localNames.begin(), localNames.end(), [&](const auto& name) { return EqualsAsciiInsensitive(host, name); })) return FileHostKind::Local;
         return EqualsAsciiInsensitive(host, L"wsl$") || EqualsAsciiInsensitive(host, L"wsl.localhost") ? FileHostKind::Wsl : FileHostKind::Remote;
     }
+    // A part of a path that is "..", also with the dots and spaces after it that some
+    // layers of Windows drop.
+    inline bool IsParentPart(std::wstring_view part)
+    {
+        return part.starts_with(L"..") && part.find_first_not_of(L". ") == std::wstring_view::npos;
+    }
     // A \\server\... or //server/... path on another machine, the \\.\ device namespace
     // included. A host never touches one without a click: it would be an SMB connection.
+    // Windows resolves ".." before it opens a path, so //?/C:/../UNC/server/share is a file
+    // on "server": a ".." that can leave the drive or the server counts as remote. This only
+    // sees the text. A host on Windows also asks it about what GetFullPathNameW makes of the
+    // path, since a relative one may be in a working directory on another machine.
     inline bool IsRemoteUncPath(std::wstring_view path, const std::vector<std::wstring>& localNames = {})
     {
         const auto separator = [](wchar_t ch) { return ch == L'\\' || ch == L'/'; };
+        if (path.find(L'\0') != std::wstring_view::npos) return true; // what opens it stops there
+        // \??\ is the kernel's spelling of \\?\, and is opened as it is.
+        if (path.size() >= 4 && separator(path[0]) && path[1] == L'?' && path[2] == L'?' && separator(path[3])) return true;
         if (path.size() < 2 || !separator(path[0]) || !separator(path[1])) return false;
         // After exactly \\?\ a "/" is a letter like any other, so "localhost/x" is one name there.
         if (path.starts_with(L"\\\\?\\") && path.find(L'/') != std::wstring_view::npos) return true;
         auto rest = path.substr(2);
+        const auto device = !rest.empty() && (rest[0] == L'?' || rest[0] == L'.');
+        auto named = 0;
+        for (size_t start = 0; start < rest.size();)
+        {
+            const auto stop = std::min(rest.find_first_of(L"\\/", start), rest.size());
+            const auto part = rest.substr(start, stop - start);
+            // A share cannot be left, so after \\server\share a ".." stays on that server.
+            if (IsParentPart(part) && (device || named < 2)) return true;
+            named += part.empty() ? 0 : 1;
+            start = stop + 1;
+        }
         if (rest.size() > 1 && rest[0] == L'?' && separator(rest[1]))
         {
             rest = rest.substr(2);

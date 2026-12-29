@@ -72,6 +72,8 @@ namespace Microsoft.Terminal.Settings.Editor
     {
         String Key { get; };
         String Label { get; };
+        // What the tab holds or costs, or empty for a tab nothing is known about.
+        String Description { get; };
         Boolean Visible;
     }
 
@@ -119,7 +121,8 @@ namespace Microsoft.Terminal.Settings.Editor
         Boolean HasSettings { get; };
         Boolean HasCredentials { get; };
         Boolean HasFields { get; };
-        Boolean HasTabs { get; };
+        // There is something to choose about the card: rows, details or tabs.
+        Boolean HasLinkCard { get; };
         Boolean HasSuggestedMatchers { get; };
     }
 
@@ -134,6 +137,7 @@ namespace Microsoft.Terminal.Settings.Editor
         IntegrationViewModel CurrentIntegration;
         Boolean IsEditing { get; };
         Boolean IsNotEditing { get; };
+        Microsoft.Terminal.Settings.Model.GlobalAppSettings GlobalSettings { get; };
 
         // Where a user-provided integration.json goes.
         String UserDirectory { get; };

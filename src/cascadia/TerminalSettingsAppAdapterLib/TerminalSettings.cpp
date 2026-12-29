@@ -448,6 +448,7 @@ namespace winrt::Microsoft::Terminal::Settings
 
         _ScrollState = profile.ScrollState();
 
+        _CursorBlinking = profile.CursorBlinking();
         _AntialiasingMode = profile.AntialiasingMode();
 
         if (profile.TabColor())
@@ -481,6 +482,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _ForceVTInput = profile.ForceVTInput();
         _AllowKittyKeyboardMode = profile.AllowKittyKeyboardMode();
         _AllowVtChecksumReport = profile.AllowVtChecksumReport();
+        _AllowVtCursorBlinking = profile.AllowVtCursorBlinking();
         _AllowVtClipboardWrite = profile.AllowVtClipboardWrite();
         _AllowOscNotifications = profile.AllowOscNotifications();
         _ShowProgramStatus = profile.ShowProgramStatus();
@@ -511,6 +513,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _ShowPressedKeys = windowSettings.StreamerModeShowKeys();
         _ViMode = windowSettings.ViMode();
         _ViModeKeys = windowSettings.ViModeKeys();
+        _ShowResizeOverlay = windowSettings.ShowResizeOverlay();
         _ScrollToZoom = windowSettings.ScrollToZoom();
         _ImageClickToEnlarge = windowSettings.ImageClickToEnlarge();
         _ImageContextMenu = windowSettings.ImageContextMenu();
@@ -534,8 +537,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _HyperlinkTooltipShowRule = windowSettings.HyperlinkTooltipShowRule();
         _HyperlinkPreviewInPane = windowSettings.HyperlinkPreviewInPane();
         _HyperlinkRemoteFilePreviews = windowSettings.HyperlinkRemoteFilePreviews();
-        _HyperlinkIntegrationDisplayMode = static_cast<Control::HyperlinkIntegrationDisplayMode>(windowSettings.HyperlinkIntegrationDisplayMode());
-        _HyperlinkActionPlacement = static_cast<Control::HyperlinkActionPlacement>(windowSettings.HyperlinkActionPlacement());
+        _HyperlinkOpenAs = static_cast<Control::HyperlinkOpenAs>(windowSettings.HyperlinkOpenAs());
 
         if (const auto modelRules = windowSettings.HyperlinkTooltipRules())
         {

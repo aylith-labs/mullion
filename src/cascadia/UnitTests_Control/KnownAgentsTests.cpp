@@ -21,6 +21,7 @@ namespace ControlUnitTests
         TEST_METHOD(NamesBelongToOneAgent);
         TEST_METHOD(IconsAreForXaml);
         TEST_METHOD(ReadsIconNames);
+        TEST_METHOD(ReadsAgentsFromSettings);
     };
 
     void KnownAgentsTests::FindsByAnyOfItsNames()
@@ -78,5 +79,24 @@ namespace ControlUnitTests
         VERIFY_IS_NULL(Agents::FromIcon(L"agent:unknown"));
         VERIFY_IS_FALSE(Agents::IsIcon(L"agent:"));
         VERIFY_IS_FALSE(Agents::IsIcon(L"ms-appx:///ProfileIcons/pwsh.png"));
+    }
+
+    void KnownAgentsTests::ReadsAgentsFromSettings()
+    {
+        const auto own = Agents::ParseOwn(L" my-agent = C:/a=b.png ");
+        VERIFY_IS_TRUE(own.Name == L"my-agent");
+        VERIFY_IS_TRUE(own.Icon == L"C:/a=b.png");
+        const auto icon = Agents::IconOf(own);
+        VERIFY_IS_TRUE(Agents::IsIcon(icon));
+        VERIFY_IS_NULL(Agents::FromIcon(icon));
+        VERIFY_IS_TRUE(Agents::PlainIcon(icon) == own.Icon);
+
+        for (const auto text : { L"other", L"other=" })
+        {
+            VERIFY_IS_TRUE(Agents::ParseOwn(text).Name == L"other");
+            VERIFY_IS_TRUE(Agents::ParseOwn(text).Icon == L"\xE99A");
+        }
+        VERIFY_IS_TRUE(Agents::PlainIcon(L"agent:claude") == L"agent:claude");
+        VERIFY_IS_TRUE(Agents::PlainIcon(L"C:/a.png") == L"C:/a.png");
     }
 }

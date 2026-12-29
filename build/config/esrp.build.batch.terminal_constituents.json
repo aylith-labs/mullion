@@ -19,7 +19,8 @@
             // The rest
             "PackageContents/wt.exe",
             "PackageContents/WindowsTerminal.exe",
-            "PackageContents/elevate-shim.exe"
+            "PackageContents/elevate-shim.exe",
+            "PackageContents/mullion-keeper.exe"
         ],
         "SigningInfo": {
             "Operations": [

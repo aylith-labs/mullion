@@ -43,6 +43,19 @@ namespace winrt::TerminalApp::implementation
         return columns;
     }
 
+    // The agent in a pane, or null: the one that says who it is, else the program last found there.
+    static const Agents::Agent* _agentIn(const winrt::TerminalApp::TerminalPaneContent& content)
+    {
+        if (const auto status = content.GetTermControl().GetProgramStatus())
+        {
+            if (const auto agent = Agents::Find(status.App()))
+            {
+                return agent;
+            }
+        }
+        return Agents::Find(winrt::get_self<TerminalPaneContent>(content)->Foreground.Program);
+    }
+
     // An elevated window has its own files, which only an elevated one can write.
     static std::wstring_view _unsentTextPrefix(const bool elevated) noexcept
     {
@@ -180,7 +193,8 @@ namespace winrt::TerminalApp::implementation
             auto text = FilterStringForPaste(keeper.Kept(), CarriageReturnNewline | ControlCodes);
             text.insert(0, L"\x1b[200~");
             text.append(L"\x1b[201~");
-            control.SendInput(winrt::hstring{ text });
+            // Only here: a draft is never typed into the other panes of a broadcast.
+            control.WriteInputStringWithoutBroadcast(winrt::hstring{ text }, winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
             break;
         }
         default:

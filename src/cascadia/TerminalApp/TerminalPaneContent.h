@@ -78,8 +78,8 @@ namespace winrt::TerminalApp::implementation
         // The program this pane runs, as TerminalPage last found it. See TerminalPage.Agents.cpp.
         struct ForegroundProgram
         {
-            // Null when it is not a coding agent.
-            const ::Mullion::Agents::Agent* Agent{ nullptr };
+            // Its name. Empty when there is only the shell.
+            std::wstring Program;
             // To see when it is gone. Null in WSL, and while there is only the shell.
             wil::shared_handle Process;
             // Not before then, in WSL.

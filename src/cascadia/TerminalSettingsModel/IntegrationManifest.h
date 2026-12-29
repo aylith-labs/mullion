@@ -19,6 +19,9 @@ Abstract:
 #include "IntegrationFieldGroup.g.h"
 #include "IntegrationTab.g.h"
 #include "IntegrationAction.g.h"
+#include "LinkFieldInfo.g.h"
+#include "LinkFieldGroup.g.h"
+#include "LinkFieldKind.g.h"
 #include "IntegrationManifest.g.h"
 #include "JsonUtils.h"
 
@@ -78,6 +81,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(hstring, Unless);
         WINRT_PROPERTY(bool, Optional, false);
         WINRT_PROPERTY(bool, Deferred, false);
+        WINRT_PROPERTY(bool, Shared, false);
     };
 
     struct IntegrationDisplayField : IntegrationDisplayFieldT<IntegrationDisplayField>
@@ -98,6 +102,38 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(hstring, Color);
         WINRT_PROPERTY(hstring, Format);
         WINRT_PROPERTY(bool, DefaultVisible, false);
+        WINRT_PROPERTY(hstring, Sample);
+    };
+
+    struct LinkFieldInfo : LinkFieldInfoT<LinkFieldInfo>
+    {
+        LinkFieldInfo() noexcept = default;
+
+        WINRT_PROPERTY(hstring, Key);
+        WINRT_PROPERTY(hstring, Label);
+        WINRT_PROPERTY(hstring, Sample);
+        WINRT_PROPERTY(bool, OnFirstLine, false);
+    };
+
+    struct LinkFieldGroup : LinkFieldGroupT<LinkFieldGroup>
+    {
+        LinkFieldGroup() noexcept = default;
+
+        WINRT_PROPERTY(hstring, Key);
+        WINRT_PROPERTY(hstring, Label);
+        WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::LinkFieldInfo>, Fields);
+    };
+
+    struct LinkFieldKind : LinkFieldKindT<LinkFieldKind>
+    {
+        LinkFieldKind() noexcept = default;
+
+        WINRT_PROPERTY(hstring, Service);
+        WINRT_PROPERTY(hstring, Key);
+        WINRT_PROPERTY(hstring, Label);
+        WINRT_PROPERTY(hstring, CardKind);
+        WINRT_PROPERTY(hstring, When);
+        WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::LinkFieldGroup>, Groups);
     };
 
     struct IntegrationFieldGroup : IntegrationFieldGroupT<IntegrationFieldGroup>
@@ -184,6 +220,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::IntegrationFetchStep>, FetchSteps);
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::IntegrationDisplayField>, Fields);
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::IntegrationFieldGroup>, FieldGroups);
+        WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::LinkFieldKind>, LinkKinds);
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::IntegrationTab>, Tabs);
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<Model::IntegrationAction>, Actions);
         WINRT_PROPERTY(Windows::Foundation::Collections::IVector<hstring>, DetectPatterns);
@@ -199,6 +236,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::factory_implementation
     BASIC_FACTORY(IntegrationFieldGroup);
     BASIC_FACTORY(IntegrationTab);
     BASIC_FACTORY(IntegrationAction);
+    BASIC_FACTORY(LinkFieldInfo);
+    BASIC_FACTORY(LinkFieldGroup);
+    BASIC_FACTORY(LinkFieldKind);
     BASIC_FACTORY(IntegrationManifest);
 }
 

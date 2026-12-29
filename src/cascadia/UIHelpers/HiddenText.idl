@@ -1,0 +1,31 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.UI
+{
+    // Streamer mode for text in XAML. Microsoft.Terminal.Control.StreamerMode turns it on.
+    // It is here because Markdown is drawn with it too.
+    static runtimeclass HiddenText
+    {
+        static Boolean On;
+
+        // The user's own, on top of Secrets.h. Returns whether they are others than before.
+        static Boolean SetPatterns(Windows.Foundation.Collections.IVector<String> patterns);
+
+        // The text as it may be shown now.
+        static String Of(String text);
+
+        // Hides the secrets in all the text, names and tooltips in there, or shows them
+        // again. Copying from it still gives the real text.
+        static void Apply(Windows.UI.Xaml.DependencyObject root);
+
+        // The same for no more than the name and the tooltip of this element.
+        static void ApplyToNames(Windows.UI.Xaml.DependencyObject element);
+
+        // What the text of this element is the value of. For Apply to know.
+        static void Label(Windows.UI.Xaml.DependencyObject element, String label);
+
+        // The text of a TextBlock or a Run with nothing hidden.
+        static String Real(Windows.UI.Xaml.DependencyObject text);
+    }
+}

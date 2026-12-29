@@ -6,6 +6,7 @@
     <ClCompile Include="..\TerminalSelection.cpp" />
     <ClCompile Include="..\TerminalApi.cpp" />
     <ClCompile Include="..\Terminal.cpp" />
+    <ClCompile Include="..\TerminalScreen.cpp" />
     <ClCompile Include="..\TerminalViMode.cpp" />
     <ClCompile Include="..\TextWatch.cpp" />
     <ClCompile Include="..\pch.cpp">

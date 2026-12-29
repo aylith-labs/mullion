@@ -93,8 +93,9 @@ namespace Microsoft::Terminal::RestoredLine
         return fmt::format(FMT_COMPILE(L"{} {}{} ago"), count, unit, count == 1 ? L"" : L"s");
     }
 
-    // The user's own short date and time. Empty if Windows cannot say.
-    inline std::wstring DateAndTime(const int64_t when)
+    // The user's own short date and time, or with the day written out. Empty if Windows
+    // cannot say.
+    inline std::wstring DateAndTime(const int64_t when, const bool longDate = false)
     {
         // Unix seconds to a FILETIME, which counts 100 ns from 1601.
         ULARGE_INTEGER ticks{};
@@ -106,10 +107,10 @@ namespace Microsoft::Terminal::RestoredLine
         std::array<wchar_t, 128> time{};
         if (FileTimeToSystemTime(&utcFile, &utc) &&
             SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local) &&
-            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &local, nullptr, date.data(), static_cast<int>(date.size()), nullptr) &&
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, longDate ? DATE_LONGDATE : DATE_SHORTDATE, &local, nullptr, date.data(), static_cast<int>(date.size()), nullptr) &&
             GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, time.data(), static_cast<int>(time.size())))
         {
-            return fmt::format(FMT_COMPILE(L"{} {}"), std::wstring_view{ date.data() }, std::wstring_view{ time.data() });
+            return fmt::format(FMT_COMPILE(L"{}{} {}"), std::wstring_view{ date.data() }, longDate ? L"," : L"", std::wstring_view{ time.data() });
         }
         return {};
     }

@@ -83,6 +83,14 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="MoreAgents"
+                                x:Uid="Agents_MoreAgents"
+                                IsEnabled="{x:Bind ViewModel.ShowsAgentIcons, Mode=OneWay}">
+                <TextBox x:Uid="Agents_MoreAgentsBox"
+                         Style="{StaticResource TextBoxSettingStyle}"
+                         Text="{x:Bind ViewModel.MoreAgents, Mode=TwoWay}" />
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="WorkingIndicator"
                                 x:Uid="Agents_WorkingIndicator">
                 <StackPanel Orientation="Horizontal"

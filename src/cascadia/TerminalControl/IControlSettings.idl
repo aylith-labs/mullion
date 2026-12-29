@@ -68,18 +68,11 @@ namespace Microsoft.Terminal.Control
         Text
     };
 
-    enum HyperlinkIntegrationDisplayMode
+    // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkOpenAs.
+    enum HyperlinkOpenAs
     {
-        None = 0,
-        Above,
-        Left
-    };
-
-    // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkActionPlacement.
-    enum HyperlinkActionPlacement
-    {
-        FarFromLink = 0,
-        NearLink
+        OneLine = 0,
+        FullCard
     };
 
     // Mirrors Microsoft.Terminal.Settings.Model.HyperlinkClickModifier.
@@ -180,6 +173,7 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.Collections.IVector<String> ViModeKeys { get; };
         // Regular expressions for text to raise TextMatched for.
         Windows.Foundation.Collections.IVector<String> WatchFor { get; };
+        Boolean ShowResizeOverlay { get; };
         Boolean ScrollToZoom { get; };
         // What the mouse does with an image the terminal shows.
         Boolean ImageClickToEnlarge { get; };
@@ -216,8 +210,8 @@ namespace Microsoft.Terminal.Control
         Boolean HyperlinkPreviewInPane { get; };
         // A path in a pane whose OSC 7 names another machine is previewed through shefrd.
         Boolean HyperlinkRemoteFilePreviews { get; };
-        HyperlinkIntegrationDisplayMode HyperlinkIntegrationDisplayMode { get; };
-        HyperlinkActionPlacement HyperlinkActionPlacement { get; };
+        // What pointing at a link shows first. Files and pictures ignore it.
+        HyperlinkOpenAs HyperlinkOpenAs { get; };
         Windows.Foundation.Collections.IVector<HyperlinkTooltipRule> HyperlinkTooltipRules { get; };
         Boolean ScrollToChangeOpacity { get; };
 

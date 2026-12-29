@@ -26,6 +26,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::_followStreamerMode()
     {
         _core->HideSecrets(StreamerMode::On());
+        StreamerMode::HidePatterns(_core->Settings().StreamerModeHide());
         _streamerModeChanged = Control::StreamerMode::Changed(winrt::auto_revoke, [weakThis = get_weak(), dispatcher = Dispatcher()](auto&&, auto&&) {
             // Any window may have changed it.
             dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::High, [weakThis]() {

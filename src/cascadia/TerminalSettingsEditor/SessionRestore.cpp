@@ -30,4 +30,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
     }
+
+    void SessionRestore::KeptProgram_Open(const Windows::Foundation::IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        _ViewModel.OpenKeptProgram(sender.as<FrameworkElement>().Tag().as<Editor::KeptProgram>());
+    }
+
+    void SessionRestore::KeptProgram_End(const Windows::Foundation::IInspectable& sender, const RoutedEventArgs& /*e*/)
+    {
+        _ViewModel.EndKeptProgram(sender.as<FrameworkElement>().Tag().as<Editor::KeptProgram>());
+    }
 }

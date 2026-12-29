@@ -211,6 +211,10 @@
     <value>You can now close this terminal with Ctrl+D, or press Enter to restart.</value>
     <comment>"Ctrl+D" and "Enter" represent keys the user will press (control+D and Enter).</comment>
   </data>
+  <data name="KeptSessionGone" xml:space="preserve">
+    <value>[the program that ran here without a window was ended]</value>
+    <comment>Shown in a terminal tab that belongs to a program that kept running without a window. Somebody ended it before the tab was opened again.</comment>
+  </data>
   <data name="ProcessFailedToLaunch" xml:space="preserve">
     <value>[error {0} when launching `{1}']</value>
     <comment>The first argument {0} is the error code. The second argument {1} is the user-specified path to a program.

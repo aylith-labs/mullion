@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "KeptProgram.g.h"
 #include "SessionRestoreViewModel.g.h"
 #include "ViewModelHelpers.h"
 #include "Utils.h"
@@ -10,6 +11,14 @@
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
+    struct KeptProgram : KeptProgramT<KeptProgram>
+    {
+        til::property<winrt::guid> Id;
+        til::property<winrt::hstring> Profile;
+        til::property<winrt::hstring> Title;
+        til::property<winrt::hstring> Detail;
+    };
+
     struct SessionRestoreViewModel : SessionRestoreViewModelT<SessionRestoreViewModel>, ViewModelHelper<SessionRestoreViewModel>
     {
     public:
@@ -48,6 +57,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void ResumeExcludedProgramsText(const winrt::hstring& value);
         bool AnyResumeEnabled();
 
+        Windows::Foundation::Collections::IObservableVector<Editor::KeptProgram> KeptPrograms() const noexcept { return _KeptPrograms; }
+        winrt::hstring KeptProgramsSummary() const;
+        void OpenKeptProgram(const Editor::KeptProgram& program);
+        void EndKeptProgram(const Editor::KeptProgram& program);
+
         // What the last seven days of persistence passes cost, drawn with
         // block characters rather than a chart: it needs no XAML shapes, no
         // converters, and follows the theme for free.
@@ -56,6 +70,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
     private:
         Model::CascadiaSettings _Settings;
+        Windows::Foundation::Collections::IObservableVector<Editor::KeptProgram> _KeptPrograms{ single_threaded_observable_vector<Editor::KeptProgram>() };
+
+        void _removeKeptProgram(const Editor::KeptProgram& program);
 
         Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> _FirstWindowPreferenceList;
         Windows::Foundation::Collections::IMap<Model::FirstWindowPreference, Editor::EnumEntry> _FirstWindowPreferenceMap;

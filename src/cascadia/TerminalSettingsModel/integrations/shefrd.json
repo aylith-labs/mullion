@@ -53,69 +53,90 @@
             "timeoutMs": 5000
         }
     ],
+    "linkKinds": [
+        {
+            "key": "pane",
+            "label": "Multiplexer panes",
+            "card": "item",
+            "firstLine": [ "title", "agentStatus" ],
+            "groups": [
+                { "label": "Pane", "fields": [ "title", "agentStatus", "agent", "tab", "space" ] },
+                { "label": "Where it runs", "fields": [ "cwd", "product", "terminalTitle", "session" ] }
+            ]
+        }
+    ],
     "fields": [
         {
             "key": "title",
             "label": "Pane",
             "path": "/label",
             "kind": "title",
-            "default": true
+            "default": true,
+            "sample": "mullion"
         },
         {
             "key": "agentStatus",
             "label": "Status",
             "path": "/status",
             "kind": "badge",
-            "default": true
+            "default": true,
+            "sample": "working"
         },
         {
             "key": "agent",
             "label": "Agent",
             "path": "/agent",
             "kind": "text",
-            "default": true
+            "default": true,
+            "sample": "agent"
         },
         {
             "key": "tab",
             "label": "Tab",
             "path": "/tabLabel",
             "kind": "text",
-            "default": true
+            "default": true,
+            "sample": "build"
         },
         {
             "key": "space",
             "label": "Space",
             "path": "/workspaceLabel",
             "kind": "text",
-            "default": true
+            "default": true,
+            "sample": "work"
         },
         {
             "key": "cwd",
             "label": "Directory",
             "path": "/cwd",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "~/projects/mullion"
         },
         {
             "key": "product",
             "label": "Multiplexer",
             "path": "/productLabel",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "shefrd"
         },
         {
             "key": "terminalTitle",
             "label": "Title",
             "path": "/terminalTitle",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "build"
         },
         {
             "key": "session",
             "label": "Session",
             "path": "/sessionId",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "4f2a91c7"
         },
         {
             "key": "error",

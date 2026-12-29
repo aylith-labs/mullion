@@ -6,7 +6,8 @@
 #include <bitset>
 
 #include "SearchBoxControl.h"
-#include "HyperlinkRules.h"
+#include "LinkCard.h"
+#include "RestoredLine.h"
 #include "TermControl.g.h"
 #include "../../buffer/out/search.h"
 #include "../../cascadia/TerminalCore/Terminal.hpp"
@@ -25,6 +26,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     enum class ImageGesture;
     struct TermControl;
     struct TermControlAutomationPeer;
+    struct CoreScrollPositionUpdate;
 
     // Only forward-declared here: HyperlinkHtmlHost.h pulls in the whole of WebView2.h,
     // and TermControl.cpp is the one file that has any business owning one. ~TermControl
@@ -87,8 +89,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool SwitchSelectionEndpoint();
         bool ExpandSelectionToWord();
         void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
+        bool FocusLinkCard();
         void RestoreFromPath(winrt::hstring path, bool showRestoredLine);
-        void PersistTo(int64_t handle) const;
+        void ContinueFromPath(winrt::hstring path);
+        bool KeepRunning(const winrt::hstring& path, const winrt::hstring& description);
+        void PersistToPath(const winrt::hstring& path, bool elevated);
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
         static int64_t TakePersistMicroseconds() noexcept;
         void OpenCWD();
@@ -154,7 +159,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ResetFontSize();
         winrt::Windows::Foundation::Size GetFontSize() const;
 
-        void SendInput(const winrt::hstring& input);
+        void WriteInputString(const winrt::hstring& wstr, WriteInputStringType type);
+        void WriteInputStringWithoutBroadcast(const winrt::hstring& wstr, WriteInputStringType type);
         void ClearBuffer(Control::ClearBufferType clearType);
 
         void ToggleShaderEffects();
@@ -163,6 +169,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _AttachDxgiSwapChainToXaml(HANDLE swapChainHandle);
         // The views CreatePicture handed out, to follow a new swap chain.
         std::vector<winrt::weak_ref<Windows::UI::Xaml::Controls::SwapChainPanel>> _pictures;
+        // How many of them are on the screen.
+        int _picturesShown = 0;
         safe_void_coroutine _RendererEnteredErrorState(IInspectable sender, IInspectable args);
 
         void _RenderRetryButton_Click(const IInspectable& button, const IInspectable& args);
@@ -206,6 +214,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         hstring ReadEntireBuffer() const;
         hstring ReadViewportText(int32_t maxRows) const;
         bool ViewportContains(const hstring& needle) const;
+
+        void HoverCell(Core::Point cell);
+        void EndHoverCell();
+        hstring HoveredLink() const;
+        hstring HoverKind();
+        Windows::UI::Xaml::FrameworkElement HoverElement();
+
         Control::CommandHistoryContext CommandHistory() const;
         void UpdateWinGetSuggestions(Windows::Foundation::Collections::IVector<hstring> suggestions);
 
@@ -213,7 +228,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool RawWriteKeyEvent(const WORD vkey, const WORD scanCode, const winrt::Microsoft::Terminal::Core::ControlKeyStates modifiers, const bool keyDown);
         bool RawWriteChar(const wchar_t character, const WORD scanCode, const winrt::Microsoft::Terminal::Core::ControlKeyStates modifiers);
-        void RawWriteString(const winrt::hstring& text);
 
         void ShowContextMenu();
         bool OpenQuickFixMenu();
@@ -266,7 +280,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         BUBBLED_FORWARDED_TYPED_EVENT(CompletionsChanged,       IInspectable, Control::CompletionsChangedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(RestartTerminalRequested, IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(WriteToClipboard,         IInspectable, Control::WriteToClipboardEventArgs);
-        BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, Control::PasteFromClipboardEventArgs);
+        BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(ShowNotification,         IInspectable, Control::ShowNotificationEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(CommandFinished,          IInspectable, Control::CommandFinishedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(TextMatched,              IInspectable, Control::TextMatchedEventArgs);
@@ -331,16 +345,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         std::shared_ptr<ThrottledFunc<>> _playWarningBell;
 
-        struct ScrollBarUpdate
-        {
-            std::optional<double> newValue;
-            double newMaximum;
-            double newMinimum;
-            double newViewportSize;
-        };
-
-        std::shared_ptr<ThrottledFunc<ScrollBarUpdate>> _updateScrollBar;
-
         bool _isInternalScrollBarUpdate;
 
         winrt::Windows::UI::Composition::ScalarKeyFrameAnimation _bellLightAnimation{ nullptr };
@@ -350,46 +354,40 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         winrt::Windows::UI::Xaml::Controls::SwapChainPanel::LayoutUpdated_revoker _layoutUpdatedRevoker;
         winrt::hstring _restorePath;
         bool _showRestoredLine{ true };
+        bool _continues{ false };
         // Guards against a second periodic capture starting while the last one
         // is still writing this pane's file. Both would be writing the same
         // path, and the loser would leave a half-serialized buffer behind.
         std::atomic<bool> _persistInFlight{ false };
+        // While it is, the buffer has only a part of what the file has.
+        std::atomic<bool> _restoring{ false };
+        bool _canPersist() const noexcept;
         // Process-wide, because the cost worth reporting is what a whole
         // persistence pass took across every pane, not what one of them did.
         static inline std::atomic<int64_t> _persistMicroseconds{ 0 };
-        winrt::hstring _followLinkHintCtrlClick;
 
-        // The hyperlink card. _hoveredUri is the URI as the buffer holds it: the Run in the
-        // card may carry a punycode annotation beside it, which is there to be read and not
-        // to be acted on. The timers are the ones GH#8242 said we would have to write
-        // ourselves, and _pointerInHyperlinkCard is what stops the terminal's own
-        // PointerExited from pulling the card out from under the pointer heading for it.
-        winrt::hstring _hoveredUri;
-        SafeDispatcherTimer _hyperlinkShowTimer;
-        SafeDispatcherTimer _hyperlinkHideTimer;
-        bool _pointerInHyperlinkCard{ false };
-        bool _showMarksInScrollbar{ false };
-
-        // The show/hide delay, max width, built-in button visibility and custom action
-        // list actually in effect for the currently hovered link -- the global settings,
-        // unless a HyperlinkTooltipRule matched and overrode some of them. Recomputed once
-        // per _hoveredHyperlinkChanged and read from everywhere the four globals used to be
-        // read directly, so a rule's overrides apply consistently everywhere they're used.
-        EffectiveHyperlinkTooltipSettings _currentHyperlinkTooltipSettings;
-        EffectiveHyperlinkTooltipSettings _effectiveHyperlinkTooltipSettings(std::wstring_view uri, bool isFileLink) const;
-
-        // The integration preview for the hovered link. The generation counter is what
-        // discards a fetch that finishes after the pointer has moved on.
-        uint32_t _hyperlinkPreviewGeneration{ 0 };
-        Control::HyperlinkPreview _currentHyperlinkPreview{ nullptr };
-        Windows::Foundation::IAsyncOperation<Control::HyperlinkPreview> _filePreviewOperation{ nullptr };
-        winrt::hstring _hoveredLinkTarget() const;
-        winrt::hstring _hyperlinkCopyLinkText() const;
-        winrt::hstring _hyperlinkCopyPathText() const;
-        void _applyHyperlinkBuiltInButtons();
-        void _setHyperlinkPreviewLoading(bool loading);
-        safe_void_coroutine _requestHyperlinkPreview(uint32_t generation, winrt::hstring text, winrt::hstring integration);
-        void _applyHyperlinkPreview(const Control::HyperlinkPreview& preview);
+        // The cards for links; see LinkCard.h, and TermControl.LinkCard.cpp for when one
+        // opens and goes away. At most one of them is not pinned, and that one comes and
+        // goes with the pointer. The timers are the ones GH#8242 said we would have to
+        // write ourselves.
+        std::vector<winrt::com_ptr<LinkCard>> _linkCards;
+        SafeDispatcherTimer _linkCardShowTimer;
+        SafeDispatcherTimer _linkCardHideTimer;
+        // The link a card is about to open for, the text as the buffer holds it.
+        LinkContext _hoveredLink;
+        Core::Point _hoveredLinkCell{};
+        // A link label asked for the card, so there is no pointer at the link.
+        bool _hoveredByKeyboard{ false };
+        // The pointer itself is moving. Otherwise it was the text that moved under it.
+        bool _pointerMoving{ false };
+        // Where the link of the card that is not pinned was pointed at.
+        Core::Point _linkCardCell{};
+        // The pointer is on a link whose card could not open while another was being used.
+        bool _linkCardRefused{ false };
+        // Only ever compared.
+        const LinkCard* _linkCardUnderPointer{ nullptr };
+        // The key a card took last. The rest of it is not the terminal's either.
+        WORD _linkCardKey{ 0 };
 
         // While a link preview pane is showing "pane only", hovering does nothing at all.
         bool _hyperlinkTooltipsSuppressed{ false };
@@ -397,71 +395,40 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // which reports a change on every pointer move -- asks exactly once.
         winrt::hstring _lastPanePreviewUri;
 
-        // The card's tab strip. -1 is the built-in field list, 0.. index into the
-        // preview's own Tabs. Rebuilt from scratch for every preview, because the
-        // tabs an integration offers belong to that one result.
-        int32_t _hyperlinkSelectedTab{ -1 };
-        void _rebuildHyperlinkTabStrip(const Control::HyperlinkPreview& preview);
-        void _showHyperlinkTab(int32_t index);
-        // A tab the integration named but did not fill in, asked for on the first
-        // visit to it. Takes the preview by value: it is what the answer is
-        // written into, and it has to outlive the fetch.
-        safe_void_coroutine _requestHyperlinkTab(uint32_t generation, Control::HyperlinkPreview preview, int32_t index, winrt::hstring tabKey);
-        void _HyperlinkTabClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _fillHyperlinkFields(const Control::HyperlinkPreview& preview);
-        void _fillHyperlinkComments(const Control::HyperlinkPreviewTab& tab);
+        LinkContext _linkFor(const winrt::hstring& uri) const;
+        std::wstring _remoteFileTargetFor(std::wstring_view text) const;
+        std::wstring _wslDistribution() const;
+        std::wstring _linkFile(const LinkContext& link) const;
+        winrt::hstring _linkTarget(const LinkContext& link) const;
+        winrt::hstring _linkCopyText(const LinkContext& link) const;
+        winrt::hstring _linkCopyPath(const LinkContext& link) const;
 
-        // The choice action the card is currently offering, plus the id that would put
-        // the last applied one back. Only the first choice is shown, since a list plus
-        // Apply fills the row; button actions each get a button beside it.
-        Control::HyperlinkPreviewAction _currentHyperlinkAction{ nullptr };
-        winrt::hstring _hyperlinkUndoChoiceId;
-        // The Undo button's own localized label, kept so that relabelling it with the
-        // far end's wording for one action can be undone for the next link.
-        Windows::Foundation::IInspectable _hyperlinkUndoDefaultContent{ nullptr };
-        void _rebuildHyperlinkActions(const Control::HyperlinkPreview& preview);
-        void _fillHyperlinkActionOptions(std::wstring_view filter);
-        void _HyperlinkActionFilterChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Controls::TextChangedEventArgs& e);
-        void _updateHyperlinkActionFields();
-        void _updateHyperlinkActionApplyState();
-        // Not const: the XAML-generated element accessors these read are not.
-        Control::HyperlinkPreviewActionOption _selectedHyperlinkActionOption();
-        Windows::Foundation::Collections::IMap<winrt::hstring, winrt::hstring> _collectHyperlinkActionFields();
-        void _setHyperlinkActionBusy(bool busy);
-        safe_void_coroutine _invokeHyperlinkAction(uint32_t generation, winrt::hstring actionKey, winrt::hstring choiceId);
-        void _HyperlinkActionOptionChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Controls::SelectionChangedEventArgs& e);
-        // The options dropdown is a popup outside the card, so the pointer reaching
-        // the list counts as leaving the card. These hold the card open across that.
-        bool _hyperlinkActionDropDownOpen{ false };
-        void _HyperlinkActionDropDownOpened(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& e);
-        void _HyperlinkActionDropDownClosed(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& e);
-        void _HyperlinkActionApplyClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkActionUndoClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkShowInPaneClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkRuleInfoClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _raiseShowHyperlinkPreviewRequested(bool hover = false, bool createPane = true);
+        // The one place that decides what an action id means, so a card button and
+        // a click chord bound to the same id behave identically.
+        void _invokeHyperlinkActionById(const LinkContext& link, const winrt::hstring& actionId);
+        safe_void_coroutine _invokeHyperlinkOpenAction(winrt::hstring text, winrt::hstring integration, winrt::hstring openAction, winrt::hstring fallbackUri);
+        void _raiseShowHyperlinkPreviewRequested(const LinkContext& link, bool hover = false, bool createPane = true);
 
-        // A preview whose integration returned rendered HTML is drawn by a WebView2
-        // parented to the owning window rather than by the field list. It is created
-        // lazily and only when HyperlinkHtmlHost::IsAvailable(), so without WebView2 this
-        // pointer stays null and every path below it falls through to the field list.
-        // (See the known limit in HyperlinkHtmlHost.h: such a window does not show here.)
-        std::unique_ptr<HyperlinkHtmlHost> _hyperlinkHtmlHost;
-        int32_t _hyperlinkHtmlHeight{ 120 };
-        // "Show <integration> page" is on: the card holds the integration's own page, is
-        // sized for it, and stays up until Esc, a click outside it, or the button again.
-        // It is something being read, not a hover, so leaving it does not dismiss it.
-        bool _hyperlinkEmbedOpen{ false };
-        // Created on first use, in HyperlinkCardEmbedHost; see WebEmbedHost.idl.
-        Control::WebEmbedHost _hyperlinkEmbedHost{ nullptr };
-        winrt::hstring _hyperlinkEmbedButtonLabel(bool open) const;
-        void _HyperlinkEmbedClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _enterHyperlinkEmbed();
-        void _leaveHyperlinkEmbed();
-        void _ensureHyperlinkHtmlHost();
-        void _hideHyperlinkHtml();
-        void _setHyperlinkHtmlHeight(int32_t height);
-        RECT _htmlHostRect();
+        std::optional<LinkPlace> _linkPlace(Core::Point cell, const winrt::hstring& uri, bool byPointer);
+        void _showLinkCard();
+        void _hideLinkCard();
+        void _hideUnusedLinkCard();
+        void _forgetLinkCardKey();
+        bool _typingPastLinkCard(wchar_t character);
+        void _linkCardsLeft();
+        void _scheduleLinkCardHide();
+        winrt::com_ptr<LinkCard> _temporaryLinkCard() const;
+        winrt::com_ptr<LinkCard> _shownLinkCard() const;
+        void _removeLinkCard(const LinkCard* which);
+        void _linkCardHovered(const LinkCard* card, bool over);
+        bool _linkCardContainsFocus() const;
+        bool _escapeLinkCard();
+        bool _clickedOutsideLinkCard();
+        void _moveLinkCards();
+        void _closeLinkCards();
+        void _showRestoredTip(const ::Microsoft::Terminal::RestoredLine::Times& times, Core::Point cell);
+
+        bool _showMarksInScrollbar{ false };
         std::optional<SafeDispatcherTimer> _resizeOverlayTimer;
         Core::Size _lastResizeOverlaySize{};
         void _ShowResizeOverlay();
@@ -520,35 +487,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _PointerReleasedHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
         void _PointerExitedHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
 
-        void _HyperlinkCardPointerEntered(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
-        void _HyperlinkCardPointerExited(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
-        void _HyperlinkCardPointerPressed(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
-        void _HyperlinkCardPointerReleased(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
-        void _HyperlinkCardSizeChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& e);
-        // The one place that decides what an action id means, so a card button and
-        // a click chord bound to the same id behave identically.
-        void _invokeHyperlinkActionById(const winrt::hstring& actionId);
-        safe_void_coroutine _invokeHyperlinkOpenAction(winrt::hstring text, winrt::hstring integration, winrt::hstring openAction, winrt::hstring fallbackUri);
-        winrt::hstring _followLinkHintText(const Control::IControlSettings& settings) const;
-        void _HyperlinkOpenClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkCopyLinkClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkCopyPathClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkRevealClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkCustomActionClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _HyperlinkCommitCopyShaClick(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
-        void _formatHighlightedUri(const winrt::hstring& uriText);
-        void _applyActionPlacement();
-        void _applyRuleInfo();
-        void _applyIntegrationDisplayMode();
-        // Which way the card was placed last time it was shown. The button row
-        // is asked to sit near the link or far from it, and the card opens below
-        // the link but flips above it when there is short of room -- so this is
-        // what turns that request into one of the two hosts.
-        bool _hyperlinkCardAboveLine{ false };
-        std::wstring _currentCommitFullSha;
-        void _showHyperlinkCard();
-        void _hideHyperlinkCard();
-
         // The letters on each link while the labelLinks action waits for a label.
         struct LinkLabel
         {
@@ -571,9 +509,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _updateLinkLabels();
         void _dismissLinkLabels();
         void _invokeLinkLabel(const LinkLabel& link);
-        void _scheduleHyperlinkCardHide();
-        std::wstring _resolvedHyperlinkTarget() const;
-        std::wstring _remoteFileTargetFor(std::wstring_view text) const;
         void _MouseWheelHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
         void _ScrollbarChangeHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs& e);
 
@@ -593,7 +528,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _SwapChainSizeChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& e);
         void _SwapChainScaleChanged(const Windows::UI::Xaml::Controls::SwapChainPanel& sender, const Windows::Foundation::IInspectable& args);
 
-        void _ScrollPositionChanged(const IInspectable& sender, const Control::ScrollPositionChangedArgs& args);
+        void _ScrollPositionChanged(const CoreScrollPositionUpdate& args);
 
         bool _CapturePointer(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
         bool _ReleasePointerCapture(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
@@ -682,11 +617,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _coreRaisedNotice(const IInspectable& s, const Control::NoticeEventArgs& args);
         void _coreWarningBell(const IInspectable& sender, const IInspectable& args);
         void _coreOutputIdle(const IInspectable& sender, const IInspectable& args);
+        void _updateMounted();
 
         winrt::Windows::Foundation::Point _toPosInDips(const Core::Point terminalCellPos);
-        void _throttledUpdateScrollbar(const ScrollBarUpdate& update);
-
-        void _pasteTextWithBroadcast(const winrt::hstring& text);
+        void _applyScrollbarUpdate(const CoreScrollPositionUpdate& update);
+        void _redrawScrollbarMarks();
 
         // Images in the terminal: TermControl.Images.cpp
         std::shared_ptr<const GraphicsImage> _activeImage;
@@ -762,6 +697,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker ProgramStatusChanged;
             til::event_revoker RefreshQuickFixUI;
             til::event_revoker WindowSizeChanged;
+            Windows::UI::Xaml::FrameworkElement::Loaded_revoker Loaded;
+            Windows::UI::Xaml::FrameworkElement::Unloaded_revoker Unloaded;
 
             // These are set up in _InitializeTerminal
             til::event_revoker RendererWarning;

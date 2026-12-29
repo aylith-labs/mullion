@@ -84,83 +84,106 @@
             "timeoutMs": 5000
         }
     ],
+    "linkKinds": [
+        {
+            "key": "session",
+            "label": "Stith sessions",
+            "card": "item",
+            "firstLine": [ "name", "status" ],
+            "groups": [
+                { "label": "Work", "fields": [ "name", "status", "project", "branch", "jira", "model" ] },
+                { "label": "Where it runs", "fields": [ "machine", "cwd", "pane", "space", "liveness", "lastActivity" ] }
+            ]
+        }
+    ],
     "fields": [
         {
             "key": "name",
             "label": "Session",
             "path": "agent:/name",
             "kind": "title",
-            "default": true
+            "default": true,
+            "sample": "Link card, data side"
         },
         {
             "key": "status",
             "label": "Status",
             "path": "agent:/status",
             "kind": "badge",
-            "default": true
+            "default": true,
+            "sample": "Waiting"
         },
         {
             "key": "liveness",
             "label": "Liveness",
             "path": "agent:/liveness",
             "kind": "badge",
-            "default": false
+            "default": false,
+            "sample": "live"
         },
         {
             "key": "project",
             "label": "Project",
             "path": "agent:/projectName",
             "kind": "text",
-            "default": true
+            "default": true,
+            "sample": "mullion"
         },
         {
             "key": "cwd",
             "label": "Directory",
             "path": "agent:/cwd",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "~/projects/mullion"
         },
         {
             "key": "machine",
             "label": "Machine",
             "path": "agent:/machine",
             "kind": "text",
-            "default": true
+            "default": true,
+            "sample": "demo-host"
         },
         {
             "key": "branch",
             "label": "Branch",
             "path": "agent:/gitBranch",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "main"
         },
         {
             "key": "jira",
             "label": "Jira",
             "path": "agent:/jira",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "ACME-142"
         },
         {
             "key": "model",
             "label": "Model",
             "path": "agent:/model",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "example-model"
         },
         {
             "key": "pane",
             "label": "Pane",
             "path": "placement:/placements/0/paneId",
             "kind": "text",
-            "default": true
+            "default": true,
+            "sample": "w1N:p39"
         },
         {
             "key": "space",
             "label": "Space",
             "path": "placement:/placements/0/workspaceLabel",
             "kind": "text",
-            "default": false
+            "default": false,
+            "sample": "work"
         },
         {
             "key": "lastActivity",
@@ -168,7 +191,8 @@
             "path": "agent:/lastActivityAt",
             "kind": "text",
             "format": "relativeTime",
-            "default": true
+            "default": true,
+            "sample": "4 min ago"
         },
         {
             "key": "error",

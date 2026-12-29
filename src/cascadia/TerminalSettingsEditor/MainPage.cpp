@@ -380,6 +380,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         SettingsCard::JsonOnlyImprintEnabled(_settingsClone.GlobalSettings().AylithImprintJsonOnly());
         _UpdateForkNavItems();
 
+        // An integration is opened by its id: every view model is about to be new.
+        const auto openIntegration = _integrationsVM && _integrationsVM.CurrentIntegration() ? _integrationsVM.CurrentIntegration().Id() : hstring{};
+
         // Capture data about where we are right now, so we can re-navigate to the same
         // place after we rebuild all the settings.
         IInspectable destination{ nullptr };
@@ -447,6 +450,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         _Navigate(destination, subPage);
+        if (subPage == BreadcrumbSubPage::Integrations_Integration)
+        {
+            _OpenIntegration(openIntegration);
+        }
 
         _UpdateSearchIndex();
 
@@ -887,7 +894,19 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     }
                 }
             }
-            else if (settingName == L"CurrentRuleName" && _breadcrumbs.Size() > 1)
+            else if (settingName == L"IsEditingFileCards")
+            {
+                while (_breadcrumbs.Size() > 1)
+                {
+                    _breadcrumbs.RemoveAtEnd();
+                }
+                if (_linkTooltipVM.IsEditingFileCards())
+                {
+                    _breadcrumbs.Append(winrt::make<Breadcrumb>(boxedTag, RS_(L"LinkTooltip_FileCards/Header"), BreadcrumbSubPage::LinkTooltip_FileCards));
+                    SettingsMainPage_ScrollViewer().ScrollToVerticalOffset(0);
+                }
+            }
+            else if (settingName == L"CurrentRuleName" && _linkTooltipVM.CurrentRule() && _breadcrumbs.Size() > 1)
             {
                 // Renaming the open rule has to reach the crumb that names it.
                 _breadcrumbs.RemoveAtEnd();
@@ -1060,10 +1079,12 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             }
             else if (*clickedItemTag == linkTooltipTag)
             {
-                if (_linkTooltipVM && _linkTooltipVM.CurrentRule())
+                const auto isUp = _linkTooltipVM && contentFrame().Content().try_as<Editor::LinkTooltip>();
+                if (isUp && !_linkTooltipVM.IsShowingList() && subPage == BreadcrumbSubPage::None && elementToFocus.empty())
                 {
-                    // Coming back from a rule to the list. The page is already up, so
-                    // this only closes the rule -- but _PreNavigateHelper has just
+                    // Coming back to the list from a rule, or from the fields of file
+                    // cards. The page is already up, so
+                    // this only closes what is open -- but _PreNavigateHelper has just
                     // cleared the breadcrumbs and revoked our listener, and neither
                     // comes back on its own down this path. Re-add the crumb and
                     // re-register, in that order, so the change above doesn't
@@ -1074,6 +1095,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     // to return to -- so Discard changes would land on the first page
                     // in the list rather than back here.
                     _linkTooltipVM.CurrentRule(nullptr);
+                    _linkTooltipVM.IsEditingFileCards(false);
                     _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_LinkTooltip/Content"), BreadcrumbSubPage::None));
                     _SetupLinkTooltipEventHandling();
                 }
@@ -1087,11 +1109,17 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     _SetupLinkTooltipEventHandling();
                     contentFrame().Navigate(xaml_typename<Editor::LinkTooltip>(), winrt::make<NavigateToPageArgs>(_linkTooltipVM, *this, elementToFocus));
                     _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_LinkTooltip/Content"), BreadcrumbSubPage::None));
+
+                    if (subPage == BreadcrumbSubPage::LinkTooltip_FileCards)
+                    {
+                        // After the crumb above: the handler adds the second one.
+                        _linkTooltipVM.IsEditingFileCards(true);
+                    }
                 }
             }
             else if (*clickedItemTag == integrationsTag)
             {
-                if (_integrationsVM && _integrationsVM.CurrentIntegration())
+                if (_integrationsVM && _integrationsVM.CurrentIntegration() && contentFrame().Content().try_as<Editor::Integrations>())
                 {
                     // Same as the Link Tooltip case above: restore the crumb and the
                     // listener that _PreNavigateHelper cleared, since this path never
@@ -2052,6 +2080,42 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             // list is a better answer than an unrelated rule opened for editing.
             _linkTooltipVM.SelectRule(ruleIndex, ruleName);
         }
+    }
+
+    // Opens one integration on the Integrations page, which has to be up. The page
+    // listens to its view model and MainPage does too, so setting it there is all.
+    void MainPage::_OpenIntegration(const hstring& id)
+    {
+        if (_integrationsVM && !id.empty())
+        {
+            for (const auto& integration : _integrationsVM.Integrations())
+            {
+                if (integration.Id() == id)
+                {
+                    _integrationsVM.CurrentIntegration(integration);
+                    return;
+                }
+            }
+        }
+    }
+
+    void MainPage::NavigateToLinkCardSettings(const winrt::hstring& page)
+    {
+        if (page == L"fileCards")
+        {
+            _Navigate(box_value(hstring{ linkTooltipTag }), BreadcrumbSubPage::LinkTooltip_FileCards);
+            _SelectNavItemByTag(linkTooltipTag);
+            return;
+        }
+        if (page.empty() || page == L"links" || !Model::IntegrationRegistry::Find(page))
+        {
+            NavigateToLinkTooltipRule(-1, {});
+            return;
+        }
+
+        _Navigate(box_value(hstring{ integrationsTag }));
+        _SelectNavItemByTag(integrationsTag);
+        _OpenIntegration(page);
     }
 
     void MainPage::NavigateToDocumentationTopic(const winrt::hstring& topicElementName)

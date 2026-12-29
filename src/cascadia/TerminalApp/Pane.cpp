@@ -2576,22 +2576,23 @@ void Pane::_UpdateDividerBrush()
     }
 
     // The indicator floats over the terminal, so it needs a background of its own
-    // to stay legible. Both keys are standard WinUI theme resources; if either is
-    // missing we simply leave that brush alone rather than inventing a colour.
-    if (const auto app{ Application::Current() })
+    // to stay legible: the pane header's, which follows our theme. A brush looked
+    // up in the application's resources follows Windows' theme instead, which is
+    // only right for High Contrast. The text needs no brush, it takes its colour
+    // from the theme of the window, like the header's.
+    auto background = _themeResources.headerBackgroundBrush;
+    if (_highContrast)
     {
-        const auto res = app.Resources();
+        const auto res = Application::Current().Resources();
         const auto backgroundKey = winrt::box_value(L"SystemControlBackgroundChromeMediumLowBrush");
-        const auto foregroundKey = winrt::box_value(L"SystemControlForegroundBaseHighBrush");
-
         if (res.HasKey(backgroundKey))
         {
-            _snapIndicator.Background(res.Lookup(backgroundKey).try_as<Media::Brush>());
+            background = res.Lookup(backgroundKey).try_as<Media::Brush>();
         }
-        if (res.HasKey(foregroundKey))
-        {
-            _snapIndicatorText.Foreground(res.Lookup(foregroundKey).try_as<Media::Brush>());
-        }
+    }
+    if (background)
+    {
+        _snapIndicator.Background(background);
     }
 }
 
@@ -4046,14 +4047,15 @@ void Pane::BroadcastChar(const winrt::Microsoft::Terminal::Control::TermControl&
 }
 
 void Pane::BroadcastString(const winrt::Microsoft::Terminal::Control::TermControl& sourceControl,
-                           const winrt::hstring& text)
+                           const winrt::hstring& text,
+                           const winrt::Microsoft::Terminal::Control::WriteInputStringType type)
 {
     WalkTree([&](const auto& pane) {
         if (const auto& termControl{ pane->GetTerminalControl() })
         {
             if (termControl != sourceControl && !termControl.ReadOnly())
             {
-                termControl.RawWriteString(text);
+                termControl.WriteInputStringWithoutBroadcast(text, type);
             }
         }
     });

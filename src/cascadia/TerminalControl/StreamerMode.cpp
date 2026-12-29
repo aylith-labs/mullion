@@ -25,7 +25,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (s_on.exchange(on) != on)
         {
+            // Before anybody draws text anew.
+            UI::HiddenText::On(on);
             _changed()(nullptr, on);
+        }
+    }
+
+    void StreamerMode::HidePatterns(const Windows::Foundation::Collections::IVector<winrt::hstring>& patterns)
+    {
+        if (UI::HiddenText::SetPatterns(patterns) && On())
+        {
+            _changed()(nullptr, true);
         }
     }
 

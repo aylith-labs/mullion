@@ -130,6 +130,8 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Control::HyperlinkPreviewActionOption _selectedOption();
         winrt::Windows::Foundation::Collections::IMap<winrt::hstring, winrt::hstring> _collectFieldValues();
         void _setError(const winrt::hstring& message);
+        winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
+        void _followStreamerMode();
 
         winrt::Windows::UI::Xaml::UIElement _makeFieldRows(const std::vector<winrt::Microsoft::Terminal::Control::HyperlinkPreviewField>& fields);
 

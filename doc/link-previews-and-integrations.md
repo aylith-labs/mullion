@@ -107,14 +107,18 @@ source and an enable/disable toggle. Opening a plugin shows:
 - **Credentials** — a password box per credential field, with a "stored" indicator and a Clear
   button once one is saved. Saving writes straight to the Windows credential vault; it never
   touches `settings.json`.
-- **Show in tooltip** — a checkbox per display field. Each box records only itself: a field nobody
+- **Link card, Fields under the title** — the rows of fields the card shows under its title, for each
+  kind of link the plugin has (pull requests, issues, commits). It is the same editor as **Edit
+  fields** on a card, with an invented link in it. The fields of pictures, videos and other files are
+  under Link Tooltip, **File cards**. Rows are stored in `integrations.<id>.rows`, and for files in
+  `hyperlink.fieldRows`. There are none until you add one.
+- **Fields in Details** — a checkbox per display field, for the card's Details tab. Each box records only itself: a field nobody
   has touched stays at the manifest's `"default"`, and a box set back to that default stops being
   recorded at all. The order the fields appear in on the card is the manifest's, never the order the
   boxes were ticked. When the manifest declares [field groups](#field-groups), the checkboxes are
   grouped under a tri-state header checkbox that selects or clears the whole group; fields that
   belong to no group fall into an implicit "Details" group.
-- **Tabs** — a checkbox per [tab](#tabs) the manifest declares. With no tab enabled the card shows
-  no tab strip at all.
+- **Tabs** — a switch per [tab](#tabs) the manifest declares, such as Description and Comments.
 - **Text matching** — any of the plugin's *suggested* text matchers (see below), each with an
   **Add as rule** button that creates a matching Link Tooltip rule for you.
 - **Source** — read-only, either `built-in` or the path of the manifest file it was loaded from.
@@ -217,7 +221,7 @@ These global settings back them, in `settings.json` alongside the rules:
 | JSON key | Default | Meaning |
 |---|---|---|
 | `hyperlink.tooltipButtons` | `["copyLink", "showInPane"]` | The buttons every rule shows unless it overrides them. **Open is off by default** — a card is for looking, and the link is still clickable. |
-| `hyperlink.tooltipHint` | `true` | Whether the card ends with the "Click to follow link" line. Hidden anyway when `hyperlink.clickable` is off. |
+| `hyperlink.tooltipHint` | `true` | No longer used: the card's title is the link, and its tip says where it opens. Still read, so an old settings file loads as before. |
 | `hyperlink.previewInPane` | `false` | Hovering opens the preview in a pane rather than a card. |
 | `hyperlink.manualRuleOrder` | `false` | Leave the rules in the order you arranged them (and let the settings UI drag them) rather than grouping and sorting the list. |
 
@@ -421,6 +425,7 @@ Top-level keys:
 | `fieldGroups` | array of [field group](#field-groups) | Groups the display fields into named sets for the card and the settings checkboxes. |
 | `tabs` | array of [tab](#tabs) | Secondary content — a description, a comment list — shown behind a tab strip. |
 | `actions` | array of [action](#actions) | Things the card can do to the thing behind the link. |
+| `linkKinds` | array of [link kind](#link-kinds) | The kinds of link this plugin has, and which fields a card of each can show. Without it, the card has no **Edit fields**. |
 | `detectPatterns` | array of ICU regex | Patterns the terminal scans plain output for while this plugin is enabled, so text it owns becomes hoverable without OSC 8. See [detectPatterns](#detectpatterns). |
 | `html` | string | A full HTML document string, rendered in place of `fields`. See [HTML representation](#html-representation). |
 | `embed` | string | URL template of the service's own page for the matched thing, offered on the card and in the pane as **Show *name* page**. See [Embed pages](#embed-pages-show-name-page). |
@@ -486,6 +491,7 @@ never consults the shell.
 | `unless` | template string | Skip this step if the template expands to something present. |
 | `optional` | boolean | A failing step is recorded and stepped over instead of ending the fetch. See [Optional steps](#optional-steps). |
 | `deferred` | boolean | Not run by the fetch that paints the card. Run when a tab naming this step (`"step": "<id>"`) is first opened. See [Lazily fetched tabs](#lazily-fetched-tabs). |
+| `shared` | boolean | `http` only. The answer is the same for many links, such as who is signed in or what a channel is called. Asked beside the other steps, kept for an hour, and left out when it is late. No other step may read it. |
 
 Slack's manifest uses `when`/`unless` on a shared step `id` (`"message"`) to pick between a
 top-level `conversations.history` call and a `conversations.replies` call, depending on whether
@@ -625,6 +631,30 @@ words:
 | Red | `red`, `error`, `failed`, `blocked`, `dead`, `stale` |
 | Blue | `blue`, `info`, `new`, `open` |
 | Gray | anything else, including Jira's `blue-gray` |
+
+#### Link kinds
+
+A card can carry rows of fields that the user picks (**Edit fields** on the card, or the
+plugin's page in Settings). `linkKinds` says what there is to pick from:
+
+```jsonc
+"linkKinds": [
+    { "key": "commit", "label": "Commits", "card": "item", "when": "{{sha}}",
+      "firstLine": [ "message" ],
+      "groups": [ { "label": "Commit", "fields": [ "message", "commitAuthor", "committed" ] } ] }
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `key` | Names the kind in `integrations.<id>.rows` in `settings.json`. |
+| `label` | The heading in Settings. |
+| `card` | `item` or `message`: which size of card it shares. |
+| `when` | Template. The first kind whose `when` is present is used; one without `when` always fits, so it goes last. |
+| `firstLine` | Fields the card always shows, which cannot be added again. |
+| `groups` | Headings and the `key`s of the display fields under them. |
+
+A display field's `sample` is what Settings shows for it, since there is no link there to read.
 
 #### Field groups
 
@@ -1016,6 +1046,33 @@ one fetch step, and a small `fields` list is the whole surface area — `fieldGr
 same `id` as `github`, `jira`, `slack`, or `stith` replaces that built-in outright — useful for
 forking a shipped plugin or handing ownership of it to another project's own repo.
 
+## Details of web pages
+
+A link to a web page that no plugin claims shows the page's title, description and picture. They
+come from the page itself: the tags it has for link previews, then its title and description.
+**Details of web pages** (`hyperlink.webDetails`) is `always`, `ask` or `never`. With `ask`, the
+card has a button, and a site that was allowed for good is in `hyperlink.webDetailsSites`. Link
+Tooltip settings lists those sites under **Details of web pages**, where each can be removed.
+
+A program can print any address, and pointing at it is enough to fetch it, so:
+
+- An address that looks like it holds a key is not fetched, whatever the setting: a name and password,
+  a token, a code, a signature, an invitation, a link to sign in, confirm or unsubscribe, or a long
+  random part. A short code in an unusual place looks like any other address, and is fetched.
+- An address on your own network always asks. That is checked again after the name is looked up
+  and after every redirect, and the request goes to the address that was checked.
+- With `ask`, a yes is for one site. When that leads to another one, the card asks about the
+  other. The page's picture and icon come from wherever the page says.
+- With `always`, a site learns that somebody pointed at a link to it: when, from which internet
+  address, and which link it was.
+- The page's picture and icon may have such an address, since the page supplied it. They follow every
+  other rule here, and come from your own network only when the page is in that same place.
+- Nothing that says who you are is sent: no cookies, no sign-in, no referrer. Proxies are not used.
+- At most 5 redirects, 5 seconds, 384 KB of the page, 3 MB for the picture and 128 KB for the icon.
+- The page is read as text. Nothing on it runs.
+
+Answers are kept in memory for a day. Before Windows 10 21H1 there are no details.
+
 ## Built-in local file previews
 
 Local Windows, UNC and WSL file links preview without an integration or tooltip rule.
@@ -1024,7 +1081,8 @@ selectable text, line numbers, image/PDF zoom, PDF pages, and Office sheet/slide
 **Fit** scales the entire image or PDF page into the preview area and follows width changes;
 50%, 100%, and 200% return to a fixed zoom level.
 A path on another machine is never opened for a preview, however it is written, and neither is
-one that gets there through a symbolic link or a junction on this machine.
+one that gets there through a symbolic link or a junction on this machine. A click on one is
+refused too, so its card has no Open and no Show in pane: it says why, and copies the path.
 Existing preview switches and explicit integration selections still apply. File previews
 do not change the “No rule matched” attribution: built-in capability is independent of rules.
 
@@ -1036,6 +1094,9 @@ Legacy Office formats and other binary formats show metadata and an explanation.
 Limits: 1 MiB of extracted text, 50 MiB input, 32 MiB of Office XML, 16 megapixels per image,
 200 rows × 50 columns per sheet. PDF navigation is capped at 10,000 pages. Truncation is labeled.
 New hovers and pane Refresh reread files; preview content is not cached on disk.
+
+A file that Windows would run (`.exe`, `.ps1`, `.lnk` and the rest of `inc/RunnableFiles.h`, plus
+`%PATHEXT%`) is shown in Explorer when its link is clicked, and never opened.
 
 ### Shared preset catalog
 

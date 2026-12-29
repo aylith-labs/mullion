@@ -280,6 +280,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     viewControl.HorizontalScrollBarVisibility(rawMode ? Controls::ScrollBarVisibility::Auto : Controls::ScrollBarVisibility::Disabled);
                     try { viewControl.Content(winrt::Microsoft::Terminal::UI::Markdown::Builder::Preview(source, path, rawMode)); }
                     catch (...) { viewControl.Content(winrt::Microsoft::Terminal::UI::Markdown::Builder::Highlight(source, L"markdown")); }
+                    winrt::Microsoft::Terminal::UI::HiddenText::Apply(viewControl);
                     viewControl.ChangeView(0.0, 0.0, nullptr);
                 }
             };
@@ -354,13 +355,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         if (rowEnd == std::wstring::npos) break;
                         rowStart = rowEnd + 1;
                     }
+                    winrt::Microsoft::Terminal::UI::HiddenText::Apply(grid);
                     if (const auto control = view.get()) control.Content(grid);
                 }
                 else if (!language.empty())
                 {
                     if (const auto control = view.get()) control.Content(winrt::Microsoft::Terminal::UI::Markdown::Builder::Highlight(result, language));
                 }
-                else if (const auto control = weak.get()) control.Text(result);
+                else if (const auto control = weak.get())
+                {
+                    control.Text(result);
+                    winrt::Microsoft::Terminal::UI::HiddenText::Apply(control);
+                }
             };
             if (!compact && sections.Size() > 1)
             {
