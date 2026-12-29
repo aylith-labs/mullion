@@ -246,6 +246,11 @@ namespace winrt::TerminalApp::implementation
             return hstring{ out };
         }
 
+        Windows::Foundation::Collections::IVectorView<uint32_t> Roots() const
+        {
+            return winrt::single_threaded_vector(std::vector<uint32_t>{ _roots.begin(), _roots.end() }).GetView();
+        }
+
     private:
         std::vector<unsigned long> _roots;
     };
@@ -373,6 +378,9 @@ namespace winrt::TerminalApp::implementation
         // the last closed window instead, and the pipe never opens a window.
         if ((action.Action() == MTSM::ShortcutAction::RestoreLastClosed && _previouslyClosedPanesAndTabs.empty()) ||
             (nested && IsRefusedByName(action.Action())) ||
+            // From a popped-out window these two go to the window it came from,
+            // and bring that one to the front.
+            (nested && (action.Action() == MTSM::ShortcutAction::NewTab || action.Action() == MTSM::ShortcutAction::OpenSettings) && _HomeOfPoppedOut()) ||
             IsRefusedOverPipe(action, _settings, _currentWindowSettings().SettingsUIHost()))
         {
             return true;
@@ -405,6 +413,27 @@ namespace winrt::TerminalApp::implementation
                 {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    // Whether a list of actions would type into every pane of this tab, because
+    // typing is broadcast in it. The question is about one. An action that only
+    // types doesn't take that way: see ControlPipeRunAction.
+    bool TerminalPage::_controlPipeWouldBroadcast(const MTSM::ActionAndArgs& action, uint32_t tabIndex) const
+    {
+        const auto tabImpl = tabIndex < _tabs.Size() ? _GetTabImpl(_tabs.GetAt(tabIndex)) : nullptr;
+        const auto many{ action.Args() ? action.Args().try_as<MTSM::MultipleActionsArgs>() : nullptr };
+        if (!tabImpl || !tabImpl->TabStatus().IsInputBroadcastActive() || !many || !many.Actions())
+        {
+            return false;
+        }
+        for (const auto& one : many.Actions())
+        {
+            if (one && (one.Action() == MTSM::ShortcutAction::SendInput || _controlPipeWouldBroadcast(one, tabIndex)))
+            {
+                return true;
             }
         }
         return false;
@@ -447,6 +476,11 @@ namespace winrt::TerminalApp::implementation
         case MTSM::ShortcutAction::ClosePane:
         case MTSM::ShortcutAction::RestartConnection:
             add(pane);
+            break;
+        // Mullion asks once more before it closes the tabs it moved.
+        case MTSM::ShortcutAction::MoveTabToShefrd:
+            add(pane);
+            addTab(tabIndex);
             break;
         case MTSM::ShortcutAction::CloseOtherPanes:
             addTab(tabIndex, pane);
@@ -504,8 +538,11 @@ namespace winrt::TerminalApp::implementation
             }
             break;
         }
-        case MTSM::ShortcutAction::CloseWindow:
+        // Quit ends other windows too, which this one doesn't know. It is
+        // refused when the pipe asks.
         case MTSM::ShortcutAction::Quit:
+        case MTSM::ShortcutAction::CloseWindow:
+        case MTSM::ShortcutAction::MoveAllTabsToShefrd:
             add(pane);
             for (uint32_t i = 0; i < _tabs.Size(); i++)
             {
@@ -572,6 +609,10 @@ namespace winrt::TerminalApp::implementation
         if (!control)
         {
             return as(TerminalApp::ControlPipeStatus::NoSuchPane);
+        }
+        if (parsed && _controlPipeWouldBroadcast(parsed, tabIndex))
+        {
+            return as(TerminalApp::ControlPipeStatus::ActionNotAllowed);
         }
 
         // _controlPipeFindPane already proved the tab exists.
@@ -652,7 +693,12 @@ namespace winrt::TerminalApp::implementation
         // caller sends exactly the characters it wants the shell to receive,
         // and sends the Enter as its own call - a lot of TUIs treat one write
         // containing both text and \r as a bulk paste and never submit it.
-        control.SendInput(text);
+        //
+        // Into this pane and no other: with broadcast on, TermControl::SendInput
+        // would hand it to every pane of the tab, and the request, its guard and
+        // the question about it are all about one.
+        control.PreviewInput({});
+        control.RawWriteString(text);
         return TerminalApp::ControlPipeStatus::Ok;
     }
 
@@ -728,9 +774,18 @@ namespace winrt::TerminalApp::implementation
             return result;
         }
 
-        if (_controlPipeRefuses(parsed, _settings.GlobalSettings().ControlPipeAsks()))
+        const auto asks = _settings.GlobalSettings().ControlPipeAsks();
+        if (_controlPipeRefuses(parsed, asks) || (asks && _controlPipeWouldBroadcast(parsed, tabIndex)))
         {
             result.Status = TerminalApp::ControlPipeStatus::ActionNotAllowed;
+            return result;
+        }
+        // It was asked about as typing, and whoever may type may not bring a
+        // tab to the front: a person could be typing in another one.
+        if (const auto input{ asks && parsed.Args() ? parsed.Args().try_as<MTSM::SendInputArgs>() : nullptr })
+        {
+            result.Status = ControlPipeSendInput(tabIndex, paneId, input.Input(), requireContains);
+            result.Handled = result.Status == TerminalApp::ControlPipeStatus::Ok;
             return result;
         }
 

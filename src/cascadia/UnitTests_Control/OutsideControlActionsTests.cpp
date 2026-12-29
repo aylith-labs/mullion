@@ -235,7 +235,9 @@ namespace ControlUnitTests
     {
         VERIFY_ARE_EQUAL(std::wstring{ L"Close other tabs: index 2" }, _name(LR"({"action":"closeOtherTabs","index":2})"));
         VERIFY_ARE_EQUAL(std::wstring{ L"New tab" }, _name(LR"("newTab")"));
-        VERIFY_ARE_EQUAL(std::wstring{ L"Quit Mullion" }, _name(LR"({"action":"quit"})"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"Select all" }, _name(LR"({"action":"selectAll"})"));
+        // It would end what runs in other windows too.
+        VERIFY_IS_TRUE(_refused(LR"("quit")"));
         // A duplicated pane never said that it runs something else.
         VERIFY_ARE_EQUAL(std::wstring{ L"Split pane: commandline \"cmd /c del x\", splitMode \"duplicate\"" },
                          _name(LR"({"action":"splitPane","splitMode":"duplicate","commandline":"cmd /c del x"})"));
@@ -288,7 +290,7 @@ namespace ControlUnitTests
         {
             many += LR"("newTab",)";
         }
-        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[)" + many + LR"("quit"]})").status == Status::TooLong);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[)" + many + LR"("newTab"]})").status == Status::TooLong);
     }
 
     void OutsideControlActionsTests::ListsAreReadToTheEnd()

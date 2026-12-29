@@ -93,6 +93,7 @@ Every response carries `"ok"`. On failure:
 | `blocked` | This program, or this kind of request, is blocked. **Nothing was done**, and asking again gives the same answer. |
 | `no-answer` | Nobody answered in time, or nobody is at the PC. **Nothing was done.** |
 | `busy` | Too many requests are waiting for an answer already. **Nothing was done.** |
+| `changed` | `run-action` only: the panes it would close, or what runs in them, are not what the question said any more. **Nothing was done.** Look again before you send it again. |
 
 The last four are new in protocol version 3 and only come when Mullion [asks first](#asking-first).
 They carry a `message` in plain words, to show rather than to compare.
@@ -305,6 +306,9 @@ those two.
 | `paste` | Types what is on the clipboard at that moment. Any program can put something there, so nobody could say what they allow. `send-input` says what it types. |
 | `newTab`, `splitPane` with `resumeCommand`, `sessionId` or `__content`, and with `appendCommandLine` when it asks | They type a command into the new shell, or bring back something only Mullion knows of. |
 | `newWindow`, `openWorkspace`, `popOutPane` | Open a new window. |
+| `newTab`, `openSettings` in a popped-out window (when it asks) | Go to the window it came from and raise that. |
+| `quit` (when it asks) | Ends what runs in every window, and the question is about one. |
+| `sendInput` in `multipleActions`, in a tab where typing is broadcast (when it asks) | Would type into panes the question isn't about. |
 | In `multipleActions`, after another step (when it asks): `sendInput`, `exportBuffer`, `restoreLastClosed`, and everything that closes or restarts a pane | The question is about one tab and what runs in it. After another step they would act somewhere else. |
 | `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
@@ -449,8 +453,9 @@ The first four need no window, so a program that is blocked or sends too much do
 | `focus-pane` | Bring a tab to the front | ask |
 | `ping`, `skill` | none | never asked about |
 
-`run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`. A
-`multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
+`run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`, except
+when it only types. `toggleAlwaysOnTop` and the full screen actions count as running an action too,
+although they can put the window above others. A `multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
 action with exactly those arguments, because `newTab` with a command line is not `newTab`.
 
 The question names an action with every argument it was sent, each with its whole value. What the
@@ -460,7 +465,9 @@ action that closes panes also names the programs running in them. "Always" for s
 in any tab, whatever runs there then.
 
 After a yes the pane is found again by its session, so a tab that moved meanwhile is still the
-right one, and `requireContains` is checked again. Requests of one program that arrive while its
+right one, and `requireContains` is checked again. If two panes have that session, neither is. An
+action that closes panes is only done if they and the programs in them are still those the question
+named; otherwise it is `changed`. Requests of one program that arrive while its
 question is open join it. A yes covers those that were on the screen for 700 ms, and nothing later: a
 request that joins at the last moment stays open. A no is possible at once and covers all of them. A
 request of another process that gives the same name is marked as one, and an answer for longer than
@@ -561,6 +568,8 @@ run as you: Windows doesn't separate those, and one of them can
 - change its own file after it was blocked, or run in a way that makes it unknown. It is asked about
   again then, not refused. While asking is off for a kind, or everything is allowed for an hour, that
   covers unknown programs as well;
+- make a pipe and hand it on: Windows names the process that made it, even after that one has ended.
+  To get a key that way, a Mullion that starts later has to be given the same process id by chance;
 - start a Mullion of its own. `mullion-pipe` tells it from yours by its package or its path, so a
   key for a Mullion that lies in a folder other programs can write to is only as safe as that folder;
 - give any name. A name in quotes is a claim. A script that is blocked by name and comes back under

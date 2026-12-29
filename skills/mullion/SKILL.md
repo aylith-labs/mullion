@@ -64,6 +64,7 @@ to 300 in Mullion's settings). Give the command that long. Reading is normally n
 | `no-answer` | Nobody answered or nobody is there. Go on with other work and try once more later. |
 | `blocked` | You, or this kind of request, are blocked. Stop using it. Don't come back under another name. |
 | `busy` | Too much is waiting already. Wait for what you have asked. |
+| `changed` | What your action would close is not what the person was asked about any more. Look at the tab again first. |
 
 **Keys.** Windows can't tell one script from another, so an "always" for a script comes as a key.
 Set `MULLION_KEEP_KEY=1` only if you can keep one for later requests; the answer may then print

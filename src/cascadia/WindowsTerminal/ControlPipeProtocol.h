@@ -73,6 +73,8 @@ namespace ControlPipe
         Blocked,
         NoAnswer,
         Busy,
+        // What it would end isn't what the question named any more.
+        Changed,
     };
 
     inline std::string_view ErrorCode(Error error) noexcept
@@ -87,6 +89,8 @@ namespace ControlPipe
             return "no-answer";
         case Error::Busy:
             return "busy";
+        case Error::Changed:
+            return "changed";
         case Error::SkillMissing:
             return "skill-missing";
         case Error::NoSuchCell:
@@ -116,7 +120,7 @@ namespace ControlPipe
     // The other way round, for a code that crossed a DLL as text.
     inline Error ErrorFromCode(std::string_view code) noexcept
     {
-        for (const auto error : { Error::NoSuchPane, Error::NeedleGone, Error::Disconnected, Error::MissingReason, Error::BadAction, Error::ActionNotAllowed, Error::ActionFailed, Error::SkillMissing, Error::NoSuchCell, Error::NotVisible, Error::Denied, Error::Blocked, Error::NoAnswer, Error::Busy })
+        for (const auto error : { Error::NoSuchPane, Error::NeedleGone, Error::Disconnected, Error::MissingReason, Error::BadAction, Error::ActionNotAllowed, Error::ActionFailed, Error::SkillMissing, Error::NoSuchCell, Error::NotVisible, Error::Denied, Error::Blocked, Error::NoAnswer, Error::Busy, Error::Changed })
         {
             if (ErrorCode(error) == code)
             {

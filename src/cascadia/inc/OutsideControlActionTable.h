@@ -116,7 +116,8 @@ namespace OutsideGate
         { "ClearBuffer", "clearBuffer", "clear" },
         // Each of them is looked at and shown.
         { "MultipleActions", "multipleActions", "actions" },
-        { "Quit", "quit", "", false, L"Quit Mullion" },
+        // Ends what runs in every window, and the question is about one.
+        { "Quit", "quit", "", true },
         { "AdjustOpacity", "adjustOpacity", "opacity relative" },
         { "RestoreLastClosed", "restoreLastClosed", "", false, L"Open what was closed last again" },
         { "SelectAll", "selectAll", "" },

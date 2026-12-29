@@ -438,6 +438,7 @@ namespace winrt::TerminalApp::implementation
         static winrt::com_ptr<Tab> _GetTabImpl(const TerminalApp::Tab& tab);
         std::shared_ptr<Pane> _controlPipeFindPane(uint32_t tabIndex, uint32_t paneId) const;
         bool _controlPipeRefuses(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, bool nested) const;
+        bool _controlPipeWouldBroadcast(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, uint32_t tabIndex) const;
         void _controlPipeWouldEnd(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, std::vector<unsigned long>& roots) const;
         bool _controlPipePaneIsShown(uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const;
         void _controlPipeForEachTerminalPane(const std::function<void(uint32_t, uint32_t, const winrt::guid&)>& visit);

@@ -772,9 +772,9 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
     {
         return impossible(std::move(facts), *error);
     }
+    ControlPipeExchange look;
     if (request.op != ControlPipe::Op::ListPanes && request.op != ControlPipe::Op::InstallSkill)
     {
-        ControlPipeExchange look;
         look.request = &request;
         look.inspect = true;
         look.facts = &facts;
@@ -828,9 +828,19 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         return refuse(*pending);
     }
 
-    // The screen may have changed while a person thought about it, so the pane
-    // and requireContains are checked again where the request is done.
-    const auto response = _dispatch(request, &facts, outcome);
+    // While a person thought about it, something else may have been started in
+    // the panes it closes. That those are the same panes is checked where it is
+    // done.
+    if (outcome.waited != 0 && look.ends && look.ends() != facts.ends)
+    {
+        outcome.error = ControlPipe::Error::Changed;
+        pending->Completed(false, L"changed");
+        return ControlPipe::WithKey(ControlPipe::ErrorResponse(*outcome.error, "What this would end has changed since the question."), OutsideGate::KeyFrom(std::exchange(outcome.decision->key, {}), OutsideGate::ThisIssuer()));
+    }
+
+    // The screen may have changed as well, so the pane and requireContains are
+    // checked again where the request is done.
+    const auto response = _dispatch(request, &facts, outcome, std::move(look.closes));
     auto result = std::wstring{ L"ok" };
     if (outcome.error)
     {
@@ -920,7 +930,7 @@ bool ControlPipeServer::_askWindow(ControlPipeExchange& exchange, Outcome& outco
 // Hand the request to the UI thread and turn what comes back into a response
 // line. Everything expensive - JSON, UTF-8, process names - stays out here.
 // `facts` is what was looked up for the gate, if there is one.
-std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome) const
+std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome, std::vector<uint32_t> closes) const
 {
     // Files, not panes: served right here, so a slow WSL share never holds up
     // the UI thread.
@@ -932,6 +942,7 @@ std::string ControlPipeServer::_dispatch(const ControlPipe::Request& request, Ou
     ControlPipeExchange exchange;
     exchange.request = &request;
     exchange.facts = facts;
+    exchange.closes = std::move(closes);
 
     if (!_askWindow(exchange, outcome))
     {

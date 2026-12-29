@@ -120,6 +120,9 @@ struct ControlPipeExchange
     // Out when inspecting: says which programs the action would end. For the
     // pipe thread, because it takes a while. Empty if it ends none.
     std::function<std::wstring()> ends;
+    // Out when inspecting: the root processes of the panes the action would
+    // close. In otherwise, and it isn't done if it would close others by now.
+    std::vector<uint32_t> closes;
     // hover-cell crosses twice, with its wait on the pipe thread in between:
     // first to hover, then with this set to look at what is shown.
     bool readHover{};
@@ -232,7 +235,7 @@ private:
     bool _send(ControlPipeExchange& exchange) const noexcept;
     bool _askWindow(ControlPipeExchange& exchange, Outcome& outcome) const noexcept;
     void _note(Connection& connection, OutsideGate::Request facts, OutsideGate::Outcome outcome, const std::wstring& result) const noexcept;
-    std::string _dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome) const;
+    std::string _dispatch(const ControlPipe::Request& request, OutsideGate::Request* facts, Outcome& outcome, std::vector<uint32_t> closes = {}) const;
     std::string _agentSkill(const ControlPipe::Request& request, Outcome& outcome) const;
     static Client _identifyClient(HANDLE pipe) noexcept;
     void _report(const Client& client, ControlPipe::CallDescription description, const Outcome& outcome) const noexcept;

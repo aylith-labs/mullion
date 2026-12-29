@@ -34,10 +34,11 @@ namespace ControlUnitTests
         TEST_METHOD(OnlyFilesOnThisPcAreLookedAt);
 
     private:
+        static inline int _folders = 0;
         struct Folder
         {
             Folder() :
-                path{ std::filesystem::temp_directory_path() / (L"outside-control-id-" + std::to_wstring(GetCurrentProcessId())) }
+                path{ std::filesystem::temp_directory_path() / (L"outside-control-id-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++_folders)) }
             {
                 std::filesystem::remove_all(path);
                 std::filesystem::create_directories(path);
@@ -45,8 +46,13 @@ namespace ControlUnitTests
             }
             ~Folder()
             {
-                std::error_code ignored;
-                std::filesystem::remove_all(path, ignored);
+                // The exe of a process that has just ended is held a little
+                // longer, by Windows or a virus scanner.
+                std::error_code error;
+                for (auto tries = 0; tries < 20 && (std::filesystem::remove_all(path, error), error); tries++)
+                {
+                    Sleep(50);
+                }
             }
             std::filesystem::path path;
         };

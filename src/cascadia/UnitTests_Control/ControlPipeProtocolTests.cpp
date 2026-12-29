@@ -480,7 +480,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(refusal.find(R"("message":)") != std::string::npos);
         VERIFY_ARE_EQUAL(std::string{ R"({"error":"denied","message":"The person said no this time.","ok":false})" },
                          ControlPipe::ErrorResponse(ControlPipe::Error::Denied, "The person said no this time."));
-        for (const auto error : { ControlPipe::Error::Denied, ControlPipe::Error::Blocked, ControlPipe::Error::NoAnswer, ControlPipe::Error::Busy, ControlPipe::Error::NeedleGone, ControlPipe::Error::NoSuchCell, ControlPipe::Error::NotVisible })
+        for (const auto error : { ControlPipe::Error::Denied, ControlPipe::Error::Blocked, ControlPipe::Error::NoAnswer, ControlPipe::Error::Busy, ControlPipe::Error::Changed, ControlPipe::Error::NeedleGone, ControlPipe::Error::NoSuchCell, ControlPipe::Error::NotVisible })
         {
             VERIFY_IS_TRUE(ControlPipe::ErrorFromCode(ControlPipe::ErrorCode(error)) == error);
         }

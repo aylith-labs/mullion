@@ -177,6 +177,9 @@ namespace TerminalApp
     {
         // The command lines of the programs in them, or empty.
         String Describe();
+        // The root process of each, in no order: the same ones are the same
+        // panes.
+        Windows.Foundation.Collections.IVectorView<UInt32> Roots { get; };
     }
 
     // One control pipe request, as the tab row's pipe badge lists it. Built by

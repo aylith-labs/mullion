@@ -300,6 +300,10 @@ std::vector<RECT> WindowEmperor::PoppedOutWindows() const
     return rects;
 }
 
+// Requests on their way to the flyout.
+static constexpr uint32_t MaxControlPipeCallsPosted = 32;
+static std::atomic<uint32_t> controlPipeCallsPosted{ 0 };
+
 // The name in a saved layout that is nothing but the action to open a named window.
 // TerminalPage::PersistState writes those. Empty for any other layout.
 static winrt::hstring savedWorkspaceName(const WindowLayout& layout)
@@ -540,11 +544,22 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
         entry.answerSince = record.answerSince;
         AL::Record(entry);
 
+        // The list is a glance and the log has it all, so a program that sends
+        // one request after the other doesn't fill up the UI thread's queue.
+        if (controlPipeCallsPosted.fetch_add(1) >= MaxControlPipeCallsPosted)
+        {
+            controlPipeCallsPosted--;
+            return;
+        }
         auto copy = std::make_unique<ControlPipeCallRecord>(record);
         if (PostMessageW(messageWindow, WM_CONTROL_PIPE_ACTIVITY, 0, reinterpret_cast<LPARAM>(copy.get())))
         {
             // The handler owns it now.
             copy.release();
+        }
+        else
+        {
+            controlPipeCallsPosted--;
         }
     };
 
@@ -609,6 +624,20 @@ void WindowEmperor::_broadcastControlPipeCall(const ControlPipeCallRecord& recor
     }
 }
 
+static std::vector<uint32_t> closedBy(const winrt::TerminalApp::ControlPipeRunning& running)
+{
+    std::vector<uint32_t> roots;
+    if (running)
+    {
+        for (const auto root : running.Roots())
+        {
+            roots.push_back(root);
+        }
+        std::sort(roots.begin(), roots.end());
+    }
+    return roots;
+}
+
 // Fills in what a person has to know to decide about a request, and whether it
 // could be done at all. Does nothing.
 void WindowEmperor::_inspectControlPipeRequest(ControlPipeExchange& exchange, AppHost* target, const ControlPipe::PaneAddress& address) const
@@ -644,6 +673,7 @@ void WindowEmperor::_inspectControlPipeRequest(ControlPipeExchange& exchange, Ap
         if (const auto running = host->Logic().ControlPipeWouldEnd(address.tab, address.pane, winrt::hstring{ request.action }))
         {
             exchange.ends = [running]() { return std::wstring{ running.Describe() }; };
+            exchange.closes = closedBy(running);
         }
     }
     if (found.SessionId != winrt::guid{})
@@ -712,9 +742,15 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
                 {
                     if (pane.SessionId == session)
                     {
+                        // A wt command line can give a pane any session. If two
+                        // have this one, it names neither.
+                        if (target)
+                        {
+                            target = nullptr;
+                            return;
+                        }
                         target = host.get();
                         address = { logic.WindowProperties().WindowId(), pane.TabIndex, pane.PaneId };
-                        return;
                     }
                 }
             }
@@ -865,6 +901,13 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
             exchange.error = ControlPipe::Error::NoSuchPane;
             return;
         }
+        // An index counts tabs, and those may have moved or gone since the
+        // question named what runs in them.
+        if (exchange.facts && closedBy(target->Logic().ControlPipeWouldEnd(address.tab, address.pane, winrt::hstring{ request.action })) != exchange.closes)
+        {
+            exchange.error = ControlPipe::Error::Changed;
+            return;
+        }
 
         const auto result = target->Logic().ControlPipeRunAction(address.tab,
                                                                  address.pane,
@@ -894,6 +937,9 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
             return;
         case winrt::TerminalApp::ControlPipeStatus::ActionFailed:
             exchange.error = ControlPipe::Error::ActionFailed;
+            return;
+        case winrt::TerminalApp::ControlPipeStatus::Disconnected:
+            exchange.error = ControlPipe::Error::Disconnected;
             return;
         case winrt::TerminalApp::ControlPipeStatus::NoSuchPane:
         default:
@@ -2154,6 +2200,7 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             const std::unique_ptr<ControlPipeCallRecord> record{ reinterpret_cast<ControlPipeCallRecord*>(lParam) };
             if (record)
             {
+                controlPipeCallsPosted--;
                 try
                 {
                     _broadcastControlPipeCall(*record);
