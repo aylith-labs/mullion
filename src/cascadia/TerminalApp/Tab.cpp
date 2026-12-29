@@ -501,12 +501,18 @@ namespace winrt::TerminalApp::implementation
     // - Called after construction of a Tab object to bind event handlers to its
     //   associated Pane and TermControl objects
     // Arguments:
-    // - <none>
+    // - windowSettings: the settings for the window this tab is being added to
     // Return Value:
     // - <none>
-    void Tab::Initialize()
+    void Tab::Initialize(const WindowSettings& windowSettings)
     {
         ASSERT_UI_THREAD();
+
+        // GH#20749: Only apply the tab-level window settings here. Don't call
+        // UpdateSettings, because that would also push profile-only settings
+        // into each pane, clobbering any overrides from NewTerminalArgs (like
+        // --suppressApplicationTitle) that the panes were created with.
+        _UpdateHeaderControlMaxWidth(windowSettings);
 
         _rootPane->WalkTree([&](const auto& pane) {
             // Attach event handlers to each new pane
@@ -547,6 +553,7 @@ namespace winrt::TerminalApp::implementation
                 ShowBellIndicator(false);
             }
             _TextMatchesSeen();
+            OutsideTyped({});
         }
     }
 
@@ -708,7 +715,7 @@ namespace winrt::TerminalApp::implementation
     //   has room for one of the two.
     bool Tab::_ProgressReplacesIcon() const
     {
-        return _showsProgress && (!::Mullion::Agents::IsIcon(_lastIconPath) || (_pinned && _pinnedToIcon));
+        return _outsideTyped || _showsProgress && (!::Mullion::Agents::IsIcon(_lastIconPath) || (_pinned && _pinnedToIcon));
     }
 
     void Tab::WorkingLook(const winrt::Microsoft::Terminal::UI::WorkingLook look)
@@ -737,6 +744,28 @@ namespace winrt::TerminalApp::implementation
         _textMatches += count;
         _tabStatus.WatchCount(_textMatches > 99 ? winrt::hstring{ L"99+" } : winrt::to_hstring(_textMatches));
         _tabStatus.ShowsWatch(true);
+    }
+
+    void Tab::OutsideAsks(const bool asks)
+    {
+        ASSERT_UI_THREAD();
+
+        if (std::exchange(_outsideAsks, asks) != asks)
+        {
+            _headerControl.ShowOutsideLine(asks);
+        }
+    }
+
+    void Tab::OutsideTyped(const winrt::hstring& toolTip)
+    {
+        ASSERT_UI_THREAD();
+
+        if (_outsideTyped || !toolTip.empty())
+        {
+            _outsideTyped = !toolTip.empty();
+            _headerControl.ShowOutsideSign(toolTip);
+            _UpdateCompactLook();
+        }
     }
 
     void Tab::_TextMatchesSeen()
@@ -3073,7 +3102,8 @@ namespace winrt::TerminalApp::implementation
                 if (tab->_tabStatus.IsInputBroadcastActive())
                 {
                     tab->_rootPane->BroadcastString(sender.try_as<TermControl>(),
-                                                    e.Text());
+                                                    e.Text(),
+                                                    static_cast<winrt::Microsoft::Terminal::Control::WriteInputStringType>(e.Type()));
                 }
             }
         });

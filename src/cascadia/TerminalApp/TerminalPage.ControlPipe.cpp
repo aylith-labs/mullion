@@ -121,6 +121,9 @@ namespace
         case MTSM::ShortcutAction::SaveSnippet:
         // DebugBreak with no debugger attached takes the whole process down.
         case MTSM::ShortcutAction::BreakIntoDebugger:
+        // Moves the keyboard onto the question about what a program outside
+        // wants. Only a person goes there.
+        case MTSM::ShortcutAction::OpenOutsideControl:
             return true;
 
         // Moving a tab or a pane to another window, or to a new one, opens or
@@ -694,11 +697,10 @@ namespace winrt::TerminalApp::implementation
         // and sends the Enter as its own call - a lot of TUIs treat one write
         // containing both text and \r as a bulk paste and never submit it.
         //
-        // Into this pane and no other: with broadcast on, TermControl::SendInput
-        // would hand it to every pane of the tab, and the request, its guard and
+        // Into this pane and no other: with broadcast on, WriteInputString would
+        // hand it to every pane of the tab, and the request, its guard and
         // the question about it are all about one.
-        control.PreviewInput({});
-        control.RawWriteString(text);
+        control.WriteInputStringWithoutBroadcast(text, WriteInputStringType::Raw);
         return TerminalApp::ControlPipeStatus::Ok;
     }
 
@@ -985,7 +987,8 @@ namespace winrt::TerminalApp::implementation
     // activity log, on the pipe thread.
     void TerminalPage::ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call)
     {
-        if (_tabRow)
+        // Where somebody is asked, the outside control list has it already.
+        if (_tabRow && !_outside)
         {
             _tabRow.AddControlPipeCall(call);
         }

@@ -805,6 +805,10 @@
     <value>Watch for "{0}"</value>
     <comment>{0} is text the user is told about when it appears in the pane.</comment>
   </data>
+  <data name="OpenOutsideControlCommandKey" xml:space="preserve">
+    <value>Go to outside control</value>
+    <comment>Name of an action. Moves the keyboard onto the question about what a program outside wants, or opens the list of what programs did.</comment>
+  </data>
   <data name="ToggleStreamerModeCommandKey" xml:space="preserve">
     <value>Turn streamer mode on or off</value>
     <comment>Name of an action. Streamer mode hides passwords and keys, for sharing the screen.</comment>

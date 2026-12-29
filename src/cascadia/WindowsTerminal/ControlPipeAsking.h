@@ -61,6 +61,11 @@ public:
         return std::make_shared<OutsideClient>(_control.Identify(reinterpret_cast<uint64_t>(process), pid, connectedAt, ancestry));
     }
 
+    std::wstring LooksLike(const Identity& client) const override
+    {
+        return std::wstring{ _clientOf(client).LooksLike() };
+    }
+
     std::unique_ptr<Pending> Early(const Identity& client, const OutsideGate::Request& request) override
     {
         auto ticket = _control.SubmitEarly(_clientOf(client), _requestOf(request));

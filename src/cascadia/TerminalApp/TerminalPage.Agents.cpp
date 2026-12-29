@@ -55,17 +55,26 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - The agent in a pane, or null.
-    static const Agents::Agent* _agentIn(const winrt::TerminalApp::TerminalPaneContent& content)
+    // - The icon of the agent with this name. The ones from the settings come first, so that a
+    //   known agent can get another icon.
+    static std::wstring _iconOfAgent(const std::wstring_view name, const Windows::Foundation::Collections::IVector<winrt::hstring>& moreAgents)
     {
-        if (const auto status = content.GetTermControl().GetProgramStatus())
+        if (name.empty())
         {
-            if (const auto agent = Agents::Find(status.App()))
+            return {};
+        }
+        if (moreAgents)
+        {
+            for (const auto& entry : moreAgents)
             {
-                return agent;
+                if (const auto own = Agents::ParseOwn(entry); Agents::details::Same(own.Name, name))
+                {
+                    return Agents::IconOf(own);
+                }
             }
         }
-        return winrt::get_self<TerminalPaneContent>(content)->Foreground.Agent;
+        const auto agent = Agents::Find(name);
+        return agent ? Agents::IconOf(*agent) : std::wstring{};
     }
 
     // Method Description:
@@ -79,8 +88,19 @@ namespace winrt::TerminalApp::implementation
             return {};
         }
         const auto terminal = content.try_as<winrt::TerminalApp::TerminalPaneContent>();
-        const auto agent = terminal ? _agentIn(terminal) : nullptr;
-        return agent ? winrt::hstring{ Agents::IconOf(*agent) } : winrt::hstring{};
+        if (!terminal)
+        {
+            return {};
+        }
+        const auto moreAgents = _settings.GlobalSettings().MoreAgents();
+        if (const auto status = terminal.GetTermControl().GetProgramStatus())
+        {
+            if (const auto icon = _iconOfAgent(status.App(), moreAgents); !icon.empty())
+            {
+                return winrt::hstring{ icon };
+            }
+        }
+        return winrt::hstring{ _iconOfAgent(winrt::get_self<TerminalPaneContent>(terminal)->Foreground.Program, moreAgents) };
     }
 
     // Method Description:
@@ -248,7 +268,7 @@ namespace winrt::TerminalApp::implementation
 
                 const auto found = std::ranges::find(output->Panes, probe.SessionId, &SessionResume::CapturedPane::SessionId);
                 const auto runs = found != output->Panes.end();
-                foreground.Agent = runs ? Agents::Find(SessionResume::ProgramName(found->Argv)) : nullptr;
+                foreground.Program = runs ? SessionResume::ProgramName(found->Argv) : std::wstring_view{};
                 foreground.NextLook = later + (runs ? WslLookAfterProgram : WslLookAfterNothing);
                 foreground.Process.reset();
                 if (const auto process = processes.find(probe.SessionId); process != processes.end())

@@ -203,17 +203,22 @@
                         The search box and the reload button sit in the collapsed header row:
                         they are what gets used on every visit.
                     -->
+                    <Border x:Name="RequestsHead"
+                            Visibility="{x:Bind ViewModel.ShowsRequests, Mode=OneWay}" />
+
                     <local:SettingsExpander x:Name="ActivityFilter"
                                             x:Uid="Activity_Filter"
                                             IsExpanded="True"
-                                            IsForkFeature="True">
+                                            IsForkFeature="True"
+                                            Visibility="{x:Bind ViewModel.ShowsFilters, Mode=OneWay}">
                         <local:SettingsExpander.Content>
                             <StackPanel Orientation="Horizontal"
                                         Spacing="8">
                                 <TextBox x:Name="FilterBox"
                                          x:Uid="Activity_FilterBox"
                                          MinWidth="220"
-                                         Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                         Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{x:Bind ViewModel.ShowsOtherEvents, Mode=OneWay}" />
                                 <Button x:Uid="Activity_Refresh"
                                         Click="RefreshButton_Click">
                                     <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
@@ -249,8 +254,10 @@
                             </local:SettingsCard>
 
                             <local:SettingsCard x:Name="ActivityEventFilter"
-                                                x:Uid="Activity_EventFilter">
-                                <ComboBox AutomationProperties.AccessibilityView="Content"
+                                                x:Uid="Activity_EventFilter"
+                                                Visibility="{x:Bind ViewModel.ShowsOtherEvents, Mode=OneWay}">
+                                <ComboBox x:Name="EventFilterBox"
+                                          AutomationProperties.AccessibilityView="Content"
                                           SelectedIndex="{x:Bind ViewModel.KindChoiceIndex, Mode=TwoWay}"
                                           Style="{StaticResource ComboBoxSettingStyle}">
                                     <ComboBoxItem x:Uid="Activity_EventFilterAll" />
@@ -305,7 +312,11 @@
                                FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
-                               TextWrapping="WrapWholeWords" />
+                               TextWrapping="WrapWholeWords"
+                               Visibility="{x:Bind ViewModel.ShowsStatus, Mode=OneWay}" />
+
+                    <Border x:Name="RequestsList"
+                            Visibility="{x:Bind ViewModel.ShowsRequests, Mode=OneWay}" />
 
                     <!--
                         An ItemsControl, not a ListView, and no scroll viewer of its own: the

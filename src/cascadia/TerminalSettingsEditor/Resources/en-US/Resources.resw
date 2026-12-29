@@ -751,6 +751,34 @@
     <value>Which programs are started again in the panes they were in. Needs a layout to put them back into, so this is off entirely under "Open a tab with the default profile".</value>
     <comment>Additional text presented near "SessionRestore_ResumePrograms.Header".</comment>
   </data>
+  <data name="SessionRestore_KeptPrograms.Header" xml:space="preserve">
+    <value>Running without a window</value>
+    <comment>Header for a list of programs that kept running when their window was closed.</comment>
+  </data>
+  <data name="SessionRestore_KeptPrograms.Description" xml:space="preserve">
+    <value>Programs that went on when their window was closed. To keep one running, turn on "Keep running when the window is closed" on the Advanced page of its profile.</value>
+    <comment>Additional text presented near "SessionRestore_KeptPrograms.Header". The text in quotes is "Profile_KeepRunning.Header".</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramsNone" xml:space="preserve">
+    <value>None</value>
+    <comment>Shown next to "SessionRestore_KeptPrograms.Header" when the list is empty.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramSince" xml:space="preserve">
+    <value>Since {0}</value>
+    <comment>Shown for a program in the list. {0} is replaced with a date and time.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramEnded" xml:space="preserve">
+    <value>Finished, window closed {0}</value>
+    <comment>Shown for a program in the list that is no longer running, but whose output can still be looked at. {0} is replaced with the date and time when its window was closed.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramOpen.Content" xml:space="preserve">
+    <value>Open</value>
+    <comment>Button. Opens a tab with the program.</comment>
+  </data>
+  <data name="SessionRestore_KeptProgramEnd.Content" xml:space="preserve">
+    <value>End</value>
+    <comment>Button. Ends the program, like closing its tab.</comment>
+  </data>
   <data name="SessionRestore_SavePaneContents.Header" xml:space="preserve">
     <value>Saving pane contents</value>
     <comment>Header for a collapsible group of settings about writing each pane's scrollback to disk so it can be restored.</comment>
@@ -865,6 +893,18 @@
     <value>Use active terminal title as application title</value>
     <comment>Header for a control to toggle whether the terminal's title is shown as the application title, or not.</comment>
   </data>
+  <data name="Globals_EnableTabDragDrop.Header" xml:space="preserve">
+    <value>Reorder and tear out tabs by dragging</value>
+    <comment>Header for a control to toggle whether tabs can be dragged to reorder them or tear them out into a new window.</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Description" xml:space="preserve">
+    <value>When disabled, tabs can still be moved with the "move tab" actions.</value>
+    <comment>A description for what the "reorder and tear out tabs by dragging" setting does. Presented near "Globals_EnableTabDragDrop.Header".</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Unavailable" xml:space="preserve">
+    <value>Dragging tabs is unavailable because Terminal is running as administrator. Use the "move tab" actions instead.</value>
+    <comment>Shown in place of the description when the "reorder and tear out tabs by dragging" setting is disabled because the operating system would not allow tab dragging in this session.</comment>
+  </data>
   <data name="Globals_SnapToGridOnResize.Header" xml:space="preserve">
     <value>Snap window resizing to character grid</value>
     <comment>Header for a control to toggle whether the terminal snaps the window to the character grid when resizing, or not.</comment>
@@ -916,6 +956,14 @@
   <data name="Profile_AllowKittyKeyboardMode.Header" xml:space="preserve">
     <value>Allow Kitty Keyboard Protocol</value>
     <comment>{Locked="Kitty"}Kitty is a moniker and its Keyboard Protocol is a protocol specification.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Header" xml:space="preserve">
+    <value>Allow applications to change cursor blinking</value>
+    <comment>Header for a toggle controlling whether applications can change cursor blinking.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Description" xml:space="preserve">
+    <value>When enabled, applications can use SM/RM ?12 or DECSCUSR to control whether the cursor blinks.</value>
+    <comment>{Locked="SM/RM ?12"}{Locked="DECSCUSR"}Description for the cursor blinking compatibility toggle.</comment>
   </data>
   <data name="Profile_AllowVtChecksumReport.Header" xml:space="preserve">
     <value>Allow DECRQCRA (Request Checksum of Rectangular Area)</value>
@@ -1090,7 +1138,7 @@
     <comment>Column header: CPU use in minutes when a tab was printing.</comment>
   </data>
   <data name="Activity_EventFilterControlPipe.Content" xml:space="preserve">
-    <value>Control pipe requests</value>
+    <value>Outside control</value>
     <comment>Event-type filter option for requests another program made through the control pipe: listing, reading, typing into or focusing a pane.</comment>
   </data>
   <data name="Activity_GroupBy.Header" xml:space="preserve">
@@ -1318,12 +1366,12 @@
     <comment>Tooltip explaining the "elevation" event kind.</comment>
   </data>
   <data name="Activity_KindControlPipe.Text" xml:space="preserve">
-    <value>control pipe</value>
+    <value>outside control</value>
     <comment>Badge naming an event where another program made a request through the control pipe.</comment>
   </data>
   <data name="Activity_KindControlPipeTip.Text" xml:space="preserve">
     <value>Another program used the control pipe to list panes, read one, type into one or focus one. The program is the one that asked; the command shows what it asked for, including any text it typed, and the reason shows how it was answered.</value>
-    <comment>Tooltip explaining the "control pipe" event kind.</comment>
+    <comment>Tooltip explaining the "outside control" event kind.</comment>
   </data>
   <data name="Activity_KindUnknown.Text" xml:space="preserve">
     <value>unknown event</value>
@@ -1821,6 +1869,10 @@
     <value>Compatibility</value>
     <comment>Header for the "compatibility" menu item. This navigates to a page that lets you see and modify settings related to compatibility with command line scenarios.</comment>
   </data>
+  <data name="Nav_OutsideControl.Content" xml:space="preserve">
+    <value>Outside control</value>
+    <comment>Header for a menu item. This navigates to a page about other programs that type into tabs or run actions, and which of them may.</comment>
+  </data>
   <data name="Nav_Activity.Content" xml:space="preserve">
     <value>Activity</value>
     <comment>Header for the "activity" menu item. This navigates to a page listing every program the terminal has started or been handed.</comment>
@@ -1844,6 +1896,18 @@
   <data name="Agents_AgentIcons.Description" xml:space="preserve">
     <value>A tab shows the icon of the agent that runs in it, instead of the icon of its profile.</value>
     <comment>Additional text presented near "Agents_AgentIcons.Header".</comment>
+  </data>
+  <data name="Agents_MoreAgents.Header" xml:space="preserve">
+    <value>Other agents</value>
+    <comment>Header for a control to name programs that also get the icon of an agent on their tab.</comment>
+  </data>
+  <data name="Agents_MoreAgents.Description" xml:space="preserve">
+    <value>Programs that also get an agent's icon, separated by commas. To choose the icon, add an emoji or the path of an image after an equals sign.</value>
+    <comment>Additional text presented near "Agents_MoreAgents.Header".</comment>
+  </data>
+  <data name="Agents_MoreAgentsBox.PlaceholderText" xml:space="preserve">
+    <value>my-agent, other=🤖</value>
+    <comment>An example of what can be typed. "my-agent" and "other" are names of programs, and the emoji is the icon of the second one.</comment>
   </data>
   <data name="Agents_AgentIconsColor.Content" xml:space="preserve">
     <value>Brand colors</value>
@@ -2315,8 +2379,8 @@
     <comment>Header for a group of settings about shaders, which are small programs that change how the terminal is drawn.</comment>
   </data>
   <data name="Profile_Shaders.Description" xml:space="preserve">
-    <value>Effects from files in GLSL or HLSL, one after the other.</value>
-    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages. {Locked="GLSL","HLSL"}</comment>
+    <value>Effects from files in GLSL or HLSL, or RetroArch presets, one after the other.</value>
+    <comment>A description for what shaders are. "GLSL" and "HLSL" are names of languages, and "RetroArch" is a program. {Locked="GLSL","HLSL","RetroArch"}</comment>
   </data>
   <data name="Profile_ShaderAdd.Content" xml:space="preserve">
     <value>Add a shader</value>
@@ -2470,6 +2534,14 @@
     <value>Browse...</value>
     <comment>Button label that opens a file picker in a new window. The "..." is standard to mean it will open a new window.</comment>
   </data>
+  <data name="Profile_CursorBlinking.Header" xml:space="preserve">
+    <value>Blink by default</value>
+    <comment>Header for a toggle in the Cursor section that sets the default cursor blinking state.</comment>
+  </data>
+  <data name="Profile_CursorBlinking.Description" xml:space="preserve">
+    <value>Set the default cursor blinking state. Applications can change if the cursor blinks at runtime.</value>
+    <comment>Description for the default cursor blinking toggle.</comment>
+  </data>
   <data name="Profile_CursorHeight.Header" xml:space="preserve">
     <value>Cursor height</value>
     <comment>Header for a control to determine the height of the text cursor.</comment>
@@ -2527,11 +2599,11 @@
     <comment>{Locked="‗"} An option to choose from for the "cursor shape" setting. When selected, the cursor will look like a stacked set of two underscores. The character in the parentheses is used to show what it looks like.</comment>
   </data>
   <data name="Profile_FontFace.Header" xml:space="preserve">
-    <value>Font face</value>
+    <value>Font family</value>
     <comment>Header for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFaceBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Font face</value>
+    <value>Font family</value>
     <comment>Name for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFace.Description" xml:space="preserve">
@@ -2548,6 +2620,15 @@
   <data name="Profile_FontSize.Description" xml:space="preserve">
     <value>Size of the font in points.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
+  </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Line height in pixels.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Use Windows Console font sizing</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Instead of setting a font scale in points, the classic Windows Console scales the font to fit a target line height in pixels. Pairing this with ClearType antialiasing is recommended.</value>
   </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Line height</value>
@@ -3096,6 +3177,14 @@
   <data name="Profile_ShellIntegration.Description" xml:space="preserve">
     <value>Tells the terminal where each command starts and ends, how it ended, and which folder you are in. Works with PowerShell, cmd, Git Bash, and bash, zsh and fish in WSL. None of your files are changed. Applies to new tabs.</value>
     <comment>A description for what the "Set up shell integration" setting does. Presented near "Profile_ShellIntegration.Header". {Locked="PowerShell","cmd","Git Bash","bash","zsh","fish","WSL"}</comment>
+  </data>
+  <data name="Profile_KeepRunning.Header" xml:space="preserve">
+    <value>Keep running when the window is closed</value>
+    <comment>Header for a switch. The program in a tab goes on without a window, and is there again when the window comes back.</comment>
+  </data>
+  <data name="Profile_KeepRunning.Description" xml:space="preserve">
+    <value>Closing the window, updating or quitting the terminal leaves the program running. It is there again when the window is restored. Closing its tab ends it. Applies to new tabs, but not in windows opened as administrator.</value>
+    <comment>A description for what the "Keep running when the window is closed" setting does. Presented near "Profile_KeepRunning.Header".</comment>
   </data>
   <data name="Profile_ReloadEnvVars.Header" xml:space="preserve">
     <value>Launch this application with a new environment block</value>
@@ -4100,6 +4189,10 @@
   <data name="Globals_AutoHideWindow.Description" xml:space="preserve">
     <value>If enabled, the terminal will be hidden as soon as you switch to another window.</value>
     <comment>A description for what the "Automatically hide window" setting does.</comment>
+  </data>
+  <data name="Globals_ShowResizeOverlay.Header" xml:space="preserve">
+    <value>Show terminal size when resizing</value>
+    <comment>Header for a control to toggle whether the terminal shows its size (columns × rows) while it is being resized.</comment>
   </data>
   <data name="ColorScheme_DefaultTag.Text" xml:space="preserve">
     <value>default</value>
@@ -5642,5 +5735,637 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicForkMarks.Description" xml:space="preserve">
     <value>What the two marks beside a setting mean, and how to tell which parts of this terminal other documentation will not describe.</value>
     <comment>Additional text presented near "Documentation_TopicForkMarks.Header".</comment>
+  </data>
+  <data name="OutsideParts_Name" xml:space="preserve">
+    <value>“{0}”</value>
+    <comment>{0} is a name a program gave itself, so it is in quotes.</comment>
+  </data>
+  <data name="OutsideParts_NameInWsl" xml:space="preserve">
+    <value>“{0}” in WSL</value>
+    <comment>{0} is a name a program gave itself, so it is in quotes. WSL is Windows Subsystem for Linux.</comment>
+  </data>
+  <data name="OutsideParts_NoName" xml:space="preserve">
+    <value>A program without a name</value>
+  </data>
+  <data name="OutsideParts_DidType" xml:space="preserve">
+    <value>Type</value>
+    <comment>What a program did, before "in" and the name of a tab.</comment>
+  </data>
+  <data name="OutsideParts_DidFront" xml:space="preserve">
+    <value>Bring to the front</value>
+    <comment>What a program did, before the name of a tab.</comment>
+  </data>
+  <data name="OutsideParts_DidInstallSkill" xml:space="preserve">
+    <value>Install the Mullion skill</value>
+  </data>
+  <data name="OutsideParts_DidAct" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideParts_DidList" xml:space="preserve">
+    <value>List tabs</value>
+  </data>
+  <data name="OutsideParts_DidHover" xml:space="preserve">
+    <value>Read a link</value>
+  </data>
+  <data name="OutsideParts_DidRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="OutsideParts_InTab" xml:space="preserve">
+    <value>in {0}</value>
+    <comment>{0} is the title of a tab. Follows what a program did there, like "Type".</comment>
+  </data>
+  <data name="OutsideParts_AllPowerShell" xml:space="preserve">
+    <value>PowerShell scripts</value>
+  </data>
+  <data name="OutsideParts_AllCommandPrompt" xml:space="preserve">
+    <value>Command Prompt scripts</value>
+  </data>
+  <data name="OutsideParts_AllPython" xml:space="preserve">
+    <value>Python scripts</value>
+  </data>
+  <data name="OutsideParts_AllNode" xml:space="preserve">
+    <value>Node scripts</value>
+  </data>
+  <data name="OutsideParts_AllWindowsScript" xml:space="preserve">
+    <value>Windows scripts</value>
+  </data>
+  <data name="OutsideParts_AllVSCode" xml:space="preserve">
+    <value>VS Code extensions</value>
+  </data>
+  <data name="OutsideParts_AllWsl" xml:space="preserve">
+    <value>programs in WSL</value>
+  </data>
+  <data name="OutsideParts_AllOther" xml:space="preserve">
+    <value>programs</value>
+  </data>
+  <data name="OutsideParts_JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="OutsideParts_MinutesAgo" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="OutsideParts_HoursAgo" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="OutsideParts_Yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="OutsideParts_DaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="OutsideParts_Never" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="OutsideParts_TodayAt" xml:space="preserve">
+    <value>Today, {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_YesterdayAt" xml:space="preserve">
+    <value>Yesterday, {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_YouAllowed" xml:space="preserve">
+    <value>You allowed it</value>
+  </data>
+  <data name="OutsideParts_AlwaysAllowed" xml:space="preserve">
+    <value>Always allowed</value>
+  </data>
+  <data name="OutsideParts_AllowedUntil" xml:space="preserve">
+    <value>Until {0}</value>
+    <comment>{0} is a time. Allowed until then.</comment>
+  </data>
+  <data name="OutsideParts_AllowedInTab" xml:space="preserve">
+    <value>Allowed in this tab</value>
+  </data>
+  <data name="OutsideParts_ReadingAllowed" xml:space="preserve">
+    <value>Reading is allowed</value>
+  </data>
+  <data name="OutsideParts_AllowedBySetting" xml:space="preserve">
+    <value>Allowed in Settings</value>
+  </data>
+  <data name="OutsideParts_AllAllowedUntil" xml:space="preserve">
+    <value>All until {0}</value>
+    <comment>{0} is a time. Every program may do everything until then.</comment>
+  </data>
+  <data name="OutsideParts_AllAllowed" xml:space="preserve">
+    <value>All allowed</value>
+  </data>
+  <data name="OutsideParts_Blocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="OutsideParts_YouRefused" xml:space="preserve">
+    <value>You refused it</value>
+  </data>
+  <data name="OutsideParts_NoReason" xml:space="preserve">
+    <value>Refused, no reason</value>
+  </data>
+  <data name="OutsideParts_Refused" xml:space="preserve">
+    <value>Refused</value>
+  </data>
+  <data name="OutsideParts_NoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="OutsideParts_NotDone" xml:space="preserve">
+    <value>Not done</value>
+  </data>
+  <data name="OutsideParts_Why" xml:space="preserve">
+    <value>Why</value>
+    <comment>Heading of the reason a program gives.</comment>
+  </data>
+  <data name="OutsideParts_Says" xml:space="preserve">
+    <value>{0} says</value>
+    <comment>{0} is the name of a program. Follows "Why"; what it says comes below.</comment>
+  </data>
+  <data name="OutsideParts_GivesNoReason" xml:space="preserve">
+    <value>{0} gives no reason</value>
+    <comment>{0} is the name of a program. Follows "Why".</comment>
+  </data>
+  <data name="OutsideParts_ReasonFrom" xml:space="preserve">
+    <value>Reason from {0}</value>
+    <comment>{0} is the name of a program. For screen readers.</comment>
+  </data>
+  <data name="OutsideParts_WholeReason" xml:space="preserve">
+    <value>The whole reason</value>
+  </data>
+  <data name="OutsideParts_SaysNothing" xml:space="preserve">
+    <value>No reason</value>
+  </data>
+  <data name="OutsideParts_ShowAll" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="OutsideParts_ShowLess" xml:space="preserve">
+    <value>Show less</value>
+  </data>
+  <data name="OutsideParts_OnePicture" xml:space="preserve">
+    <value>1 picture</value>
+  </data>
+  <data name="OutsideParts_Pictures" xml:space="preserve">
+    <value>{0} pictures</value>
+  </data>
+  <data name="OutsideParts_OneHidden" xml:space="preserve">
+    <value>1 hidden character</value>
+  </data>
+  <data name="OutsideParts_Hidden" xml:space="preserve">
+    <value>{0} hidden characters</value>
+  </data>
+  <data name="OutsideParts_And" xml:space="preserve">
+    <value>{0} and {1}</value>
+    <comment>{0} is like "2 pictures", {1} like "3 hidden characters".</comment>
+  </data>
+  <data name="OutsideParts_LeftOut" xml:space="preserve">
+    <value>Mullion left out {0}.</value>
+    <comment>{0} is like "1 picture and 3 hidden characters".</comment>
+  </data>
+  <data name="OutsideParts_Misnamed" xml:space="preserve">
+    <value>A link named another address, so only the real one is shown.</value>
+  </data>
+  <data name="OutsideParts_Cut" xml:space="preserve">
+    <value>Cut after 2,000 characters.</value>
+  </data>
+  <data name="OutsideControlPage_Enabled.Header" xml:space="preserve">
+    <value>Other programs can control Mullion</value>
+    <comment>A switch. Other programs may type into tabs, read them, and run actions.</comment>
+  </data>
+  <data name="OutsideControlPage_Ask.Header" xml:space="preserve">
+    <value>Ask me</value>
+    <comment>Followed by a list: before changes, every time, never.</comment>
+  </data>
+  <data name="OutsideControlPage_Ask.Description" xml:space="preserve">
+    <value>Before changes: reading is allowed, typing, actions and moving tabs to the front ask. Every time: reading asks too.</value>
+  </data>
+  <data name="OutsideControlPage_AskChanges.Content" xml:space="preserve">
+    <value>Before changes</value>
+  </data>
+  <data name="OutsideControlPage_AskAlways.Content" xml:space="preserve">
+    <value>Every time</value>
+  </data>
+  <data name="OutsideControlPage_AskNever.Content" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="OutsideControlPage_AskMix.Content" xml:space="preserve">
+    <value>My own mix</value>
+    <comment>Shown when the rows below match none of the other choices.</comment>
+  </data>
+  <data name="OutsideControlPage_See.Header" xml:space="preserve">
+    <value>See and read tabs</value>
+  </data>
+  <data name="OutsideControlPage_Type.Header" xml:space="preserve">
+    <value>Type in a tab</value>
+  </data>
+  <data name="OutsideControlPage_Act.Header" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideControlPage_Front.Header" xml:space="preserve">
+    <value>Bring a tab to the front</value>
+  </data>
+  <data name="OutsideControlPage_KindSee" xml:space="preserve">
+    <value>See and read tabs</value>
+  </data>
+  <data name="OutsideControlPage_KindType" xml:space="preserve">
+    <value>Type in a tab</value>
+  </data>
+  <data name="OutsideControlPage_KindAct" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideControlPage_KindFront" xml:space="preserve">
+    <value>Bring a tab to the front</value>
+  </data>
+  <data name="OutsideControlPage_Allow" xml:space="preserve">
+    <value>Allow</value>
+  </data>
+  <data name="OutsideControlPage_Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="OutsideControlPage_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer.Header" xml:space="preserve">
+    <value>If I don’t answer</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer30.Content" xml:space="preserve">
+    <value>Refuse after 30 seconds</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer60.Content" xml:space="preserve">
+    <value>Refuse after 1 minute</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer120.Content" xml:space="preserve">
+    <value>Refuse after 2 minutes</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer300.Content" xml:space="preserve">
+    <value>Refuse after 5 minutes</value>
+  </data>
+  <data name="OutsideControlPage_Behind.Header" xml:space="preserve">
+    <value>If Mullion is not in front</value>
+  </data>
+  <data name="OutsideControlPage_BehindFlash.Content" xml:space="preserve">
+    <value>Flash the taskbar button</value>
+  </data>
+  <data name="OutsideControlPage_BehindNotify.Content" xml:space="preserve">
+    <value>Show a notification</value>
+  </data>
+  <data name="OutsideControlPage_BehindNothing.Content" xml:space="preserve">
+    <value>Do nothing</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll.Header" xml:space="preserve">
+    <value>Allow everything for a while</value>
+  </data>
+  <data name="OutsideControlPage_AllowAllFor.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>How long</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll15.Content" xml:space="preserve">
+    <value>15 minutes</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll60.Content" xml:space="preserve">
+    <value>1 hour</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll240.Content" xml:space="preserve">
+    <value>4 hours</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll720.Content" xml:space="preserve">
+    <value>12 hours</value>
+  </data>
+  <data name="OutsideControlPage_AllowAllStart.Content" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="OutsideControlPage_AllAllowed" xml:space="preserve">
+    <value>Every program may do everything until {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideControlPage_StopNow" xml:space="preserve">
+    <value>Stop now</value>
+  </data>
+  <data name="OutsideControlPage_Broken.Title" xml:space="preserve">
+    <value>The saved answers could not be read</value>
+  </data>
+  <data name="OutsideControlPage_BrokenMore" xml:space="preserve">
+    <value>Mullion asks for everything again. The old file is still there: {0}</value>
+    <comment>{0} is the path of a file.</comment>
+  </data>
+  <data name="OutsideControlPage_Programs.Text" xml:space="preserve">
+    <value>Programs</value>
+    <comment>Heading of the list of programs that were allowed or blocked.</comment>
+  </data>
+  <data name="OutsideControlPage_Limits" xml:space="preserve">
+    <value>This can’t stop a program that presses keys as you, copies another program’s key, or edits Mullion’s own files.</value>
+  </data>
+  <data name="OutsideControlPage_Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="OutsideControlPage_FindName" xml:space="preserve">
+    <value>Find a program</value>
+  </data>
+  <data name="OutsideControlPage_ShowName" xml:space="preserve">
+    <value>Show programs</value>
+    <comment>For screen readers: followed by all, allowed, blocked.</comment>
+  </data>
+  <data name="OutsideControlPage_ShowAll" xml:space="preserve">
+    <value>All {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControlPage_ShowAllowed" xml:space="preserve">
+    <value>Allowed {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControlPage_ShowBlocked" xml:space="preserve">
+    <value>Blocked {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControlPage_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="OutsideControlPage_AddName" xml:space="preserve">
+    <value>Add a program</value>
+  </data>
+  <data name="OutsideControlPage_Asked" xml:space="preserve">
+    <value>asked {0}</value>
+    <comment>{0} is like “2 days ago”.</comment>
+  </data>
+  <data name="OutsideControlPage_ChooseProgram" xml:space="preserve">
+    <value>Choose a program…</value>
+  </data>
+  <data name="OutsideControlPage_MakeKey" xml:space="preserve">
+    <value>Make a key for a script…</value>
+  </data>
+  <data name="OutsideControlPage_CantAdd" xml:space="preserve">
+    <value>That program runs other people’s scripts, or can’t be read. Make a key for the script instead.</value>
+  </data>
+  <data name="OutsideControlPage_Nobody" xml:space="preserve">
+    <value>No program has asked yet</value>
+  </data>
+  <data name="OutsideControlPage_NobodyMore" xml:space="preserve">
+    <value>When one wants to type or run something, Mullion asks you first. Your answer shows up here.</value>
+  </data>
+  <data name="OutsideControlPage_Test" xml:space="preserve">
+    <value>Show me a test question</value>
+  </data>
+  <data name="OutsideControlPage_ColumnName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="OutsideControlPage_ColumnMay" xml:space="preserve">
+    <value>May</value>
+    <comment>Heading above what each program may do without asking.</comment>
+  </data>
+  <data name="OutsideControlPage_ColumnLast" xml:space="preserve">
+    <value>Last request</value>
+  </data>
+  <data name="OutsideControlPage_NothingFound" xml:space="preserve">
+    <value>No program matches.</value>
+  </data>
+  <data name="OutsideControlPage_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="OutsideControlPage_Selected" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="OutsideControlPage_RowName" xml:space="preserve">
+    <value>{0}. {1}. {2}</value>
+    <comment>For screen readers. {0} is a program, {1} what it may do, {2} when it last asked.</comment>
+  </data>
+  <data name="OutsideControlPage_MaySee" xml:space="preserve">
+    <value>read</value>
+  </data>
+  <data name="OutsideControlPage_MayType" xml:space="preserve">
+    <value>type</value>
+  </data>
+  <data name="OutsideControlPage_MayAct" xml:space="preserve">
+    <value>run actions</value>
+  </data>
+  <data name="OutsideControlPage_MayFront" xml:space="preserve">
+    <value>bring to front</value>
+  </data>
+  <data name="OutsideControlPage_AsksEachTime" xml:space="preserve">
+    <value>Asks each time</value>
+  </data>
+  <data name="OutsideControlPage_Choose" xml:space="preserve">
+    <value>Choose a program to see what it may do.</value>
+  </data>
+  <data name="OutsideControlPage_Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="OutsideControlPage_TakeKeyBack" xml:space="preserve">
+    <value>Take the key back</value>
+  </data>
+  <data name="OutsideControlPage_StopAllowing" xml:space="preserve">
+    <value>Stop allowing</value>
+  </data>
+  <data name="OutsideControlPage_ForgetTip" xml:space="preserve">
+    <value>It asks again next time</value>
+  </data>
+  <data name="OutsideControlPage_MayAlways" xml:space="preserve">
+    <value>May always</value>
+    <comment>Followed by what a program may do without asking, like “Close tab”.</comment>
+  </data>
+  <data name="OutsideControlPage_OnlyInTab" xml:space="preserve">
+    <value>{0}, only in {1}</value>
+    <comment>{0} is like “Type in a tab”, {1} the title of a tab.</comment>
+  </data>
+  <data name="OutsideControlPage_KnownBy" xml:space="preserve">
+    <value>Known by</value>
+    <comment>Followed by how Mullion recognises the program.</comment>
+  </data>
+  <data name="OutsideControlPage_KnownByKey" xml:space="preserve">
+    <value>Its key</value>
+  </data>
+  <data name="OutsideControlPage_KnownByPublisher" xml:space="preserve">
+    <value>Its file and publisher</value>
+  </data>
+  <data name="OutsideControlPage_KnownByFile" xml:space="preserve">
+    <value>This exact file</value>
+  </data>
+  <data name="OutsideControlPage_KnownByName" xml:space="preserve">
+    <value>The name it gives, so it can’t be allowed</value>
+  </data>
+  <data name="OutsideControlPage_KnownByHost" xml:space="preserve">
+    <value>Any of the {0}</value>
+    <comment>{0} is like “PowerShell scripts”.</comment>
+  </data>
+  <data name="OutsideControlPage_Program" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="OutsideControlPage_Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="OutsideControlPage_NoPublisher" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="OutsideControlPage_RunsIn" xml:space="preserve">
+    <value>Runs in</value>
+  </data>
+  <data name="OutsideControlPage_CommandPrompt" xml:space="preserve">
+    <value>Command Prompt</value>
+  </data>
+  <data name="OutsideControlPage_RunsAnywhere" xml:space="preserve">
+    <value>Any program that shows the key</value>
+  </data>
+  <data name="OutsideControlPage_Added" xml:space="preserve">
+    <value>Allowed</value>
+    <comment>Followed by the day somebody allowed it.</comment>
+  </data>
+  <data name="OutsideControlPage_Ends" xml:space="preserve">
+    <value>Ends</value>
+    <comment>Followed by a time.</comment>
+  </data>
+  <data name="OutsideControlPage_EndsWithMullion" xml:space="preserve">
+    <value>When Mullion closes</value>
+  </data>
+  <data name="OutsideControlPage_Requests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="OutsideControlPage_RequestsNone" xml:space="preserve">
+    <value>{0}, none for {1} days</value>
+    <comment>{0} is how many requests there were.</comment>
+  </data>
+  <data name="OutsideControlPage_Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="OutsideControlPage_ShowRequests" xml:space="preserve">
+    <value>Show these requests in Activity</value>
+  </data>
+  <data name="OutsideControlPage_KeyTitle" xml:space="preserve">
+    <value>Make a key for a script</value>
+  </data>
+  <data name="OutsideControlPage_KeyWhat" xml:space="preserve">
+    <value>The script passes the key on with each request, so Mullion knows it again. Until you allow more, it asks.</value>
+  </data>
+  <data name="OutsideControlPage_KeyName" xml:space="preserve">
+    <value>Name of the script</value>
+  </data>
+  <data name="OutsideControlPage_KeyMake" xml:space="preserve">
+    <value>Make the key</value>
+  </data>
+  <data name="OutsideControlPage_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="OutsideControlPage_KeyFailed" xml:space="preserve">
+    <value>No key could be made. Try again.</value>
+  </data>
+  <data name="OutsideControlPage_KeyReady" xml:space="preserve">
+    <value>The key is ready</value>
+  </data>
+  <data name="OutsideControlPage_KeyOnce" xml:space="preserve">
+    <value>Copy it now: it is shown only this once. Put it in the script’s requests as “key”.</value>
+  </data>
+  <data name="OutsideControlPage_KeyLabel" xml:space="preserve">
+    <value>The key</value>
+  </data>
+  <data name="OutsideControlPage_KeyCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="OutsideControlPage_KeyCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="OutsideControlPage_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="OutsideActivity_Find" xml:space="preserve">
+    <value>Filter activity</value>
+  </data>
+  <data name="OutsideActivity_Kinds" xml:space="preserve">
+    <value>Event type</value>
+  </data>
+  <data name="OutsideActivity_Filters" xml:space="preserve">
+    <value>More filters</value>
+  </data>
+  <data name="OutsideActivity_List" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="OutsideActivity_Answers" xml:space="preserve">
+    <value>Show requests</value>
+  </data>
+  <data name="OutsideActivity_All" xml:space="preserve">
+    <value>All {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_Allowed" xml:space="preserve">
+    <value>Allowed {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_Refused" xml:space="preserve">
+    <value>Refused {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_NoAnswer" xml:space="preserve">
+    <value>No answer {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideActivity_ColumnTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="OutsideActivity_ColumnProgram" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="OutsideActivity_ColumnRequest" xml:space="preserve">
+    <value>Request</value>
+  </data>
+  <data name="OutsideActivity_ColumnAnswer" xml:space="preserve">
+    <value>Answer</value>
+  </data>
+  <data name="OutsideActivity_NothingFound" xml:space="preserve">
+    <value>No request matches.</value>
+  </data>
+  <data name="OutsideActivity_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="OutsideActivity_Several" xml:space="preserve">
+    <value>Several programs</value>
+  </data>
+  <data name="OutsideActivity_SeveralRequests" xml:space="preserve">
+    <value>Different requests</value>
+  </data>
+  <data name="OutsideActivity_Before" xml:space="preserve">
+    <value>Before the update</value>
+    <comment>Instead of an answer: the request is from before Mullion asked.</comment>
+  </data>
+  <data name="OutsideActivity_BeforeMore" xml:space="preserve">
+    <value>No question was asked then</value>
+  </data>
+  <data name="OutsideActivity_NotAsked" xml:space="preserve">
+    <value>Not asked</value>
+  </data>
+  <data name="OutsideActivity_Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="OutsideActivity_LooksLike" xml:space="preserve">
+    <value>Looks like</value>
+  </data>
+  <data name="OutsideActivity_Processes" xml:space="preserve">
+    <value>Processes</value>
+  </data>
+  <data name="OutsideActivity_Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="OutsideActivity_First" xml:space="preserve">
+    <value>First</value>
+  </data>
+  <data name="OutsideActivity_StartedBy" xml:space="preserve">
+    <value>{0}, started by {1}</value>
+    <comment>Both are programs.</comment>
+  </data>
+  <data name="OutsideActivity_Since" xml:space="preserve">
+    <value>{0}. Since {1}</value>
+    <comment>{0} is an answer like “Blocked”, {1} a day.</comment>
+  </data>
+  <data name="OutsideActivity_AnswerAfter" xml:space="preserve">
+    <value>{0}. {1}</value>
+    <comment>{0} is an answer, {1} is like “After 4 seconds”.</comment>
+  </data>
+  <data name="OutsideActivity_AfterSecond" xml:space="preserve">
+    <value>After 1 second</value>
+  </data>
+  <data name="OutsideActivity_AfterSeconds" xml:space="preserve">
+    <value>After {0} seconds</value>
+  </data>
+  <data name="OutsideActivity_AfterMinutes" xml:space="preserve">
+    <value>After {0} minutes</value>
+  </data>
+  <data name="OutsideActivity_AfterMinute" xml:space="preserve">
+    <value>After 1 minute</value>
+  </data>
+  <data name="OutsideControlPage_NotSaved.Title" xml:space="preserve">
+    <value>Your changes could not be saved</value>
+  </data>
+  <data name="OutsideControlPage_NotSavedMore" xml:space="preserve">
+    <value>{0} They hold until Mullion closes, and Mullion keeps trying to save them.</value>
+    <comment>{0} is a sentence from Windows that says why.</comment>
   </data>
 </root>

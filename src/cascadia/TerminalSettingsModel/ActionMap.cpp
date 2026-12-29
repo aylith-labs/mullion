@@ -147,6 +147,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 { ShortcutAction::PopOutPane, USES_RESOURCE(L"PopOutPaneCommandKey") },
                 { ShortcutAction::ReadAloud, USES_RESOURCE(L"ReadAloudCommandKey") },
                 { ShortcutAction::ToggleStreamerMode, USES_RESOURCE(L"ToggleStreamerModeCommandKey") },
+                { ShortcutAction::OpenOutsideControl, USES_RESOURCE(L"OpenOutsideControlCommandKey") },
                 { ShortcutAction::SelectAll, USES_RESOURCE(L"SelectAllCommandKey") },
                 { ShortcutAction::SelectCommand, USES_RESOURCE(L"SelectCommand") },
                 { ShortcutAction::SelectOutput, USES_RESOURCE(L"SelectOutput") },

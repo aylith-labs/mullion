@@ -48,7 +48,10 @@ Param(
     [string]$SolutionFilter = '',
     # Skip /GL Whole Program Optimization (LTCG) while keeping /O2 MaxSpeed,
     # /Gy, /Oi, /OPT:REF, /OPT:ICF for noticeably faster CI linking.
-    [switch]$NoLtcg
+    [switch]$NoLtcg,
+    # ARM64 is only built in GitHub Actions, see .github/workflows/arm64.yml.
+    [ValidateSet('x64', 'ARM64')]
+    [string]$Platform = 'x64'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,7 +74,6 @@ $DevStage  = Join-Path $SlotRoot 'dev-staged'
 # same reason the Dev payload is staged beside the live one -- see Expand-Slot.
 $TestStageNew = Join-Path $SlotRoot 'test-staged'
 $Config    = 'Release'
-$Platform  = 'x64'
 
 $makeappx = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' -ErrorAction SilentlyContinue |
     Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName

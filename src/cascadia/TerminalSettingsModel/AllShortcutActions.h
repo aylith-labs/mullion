@@ -93,6 +93,7 @@
     ON_ALL_ACTIONS(PopOutPane)              \
     ON_ALL_ACTIONS(ReadAloud)               \
     ON_ALL_ACTIONS(ToggleStreamerMode)      \
+    ON_ALL_ACTIONS(OpenOutsideControl)      \
     ON_ALL_ACTIONS(GlobalSummon)            \
     ON_ALL_ACTIONS(QuakeMode)               \
     ON_ALL_ACTIONS(FocusPane)               \

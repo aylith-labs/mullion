@@ -193,6 +193,9 @@ try
         record.answerAfterMs = static_cast<int64_t>(outcome.waited);
         record.answerSince = outcome.decision->at;
     }
+    record.looksLike = outcome.looksLike;
+    record.tabTitle = outcome.tabTitle;
+    record.actionName = outcome.actionName;
 
     _observer(record);
 }
@@ -744,6 +747,8 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         connection.identity = _gate->Identify(client.process.get(), client.pid, connection.connectedAt, client.ancestry);
     }
 
+    outcome.looksLike = _gate->LooksLike(connection.identity);
+
     const auto refuse = [&](ControlPipeGate::Pending& decided) {
         const auto [error, message] = decided.Refusal();
         outcome.error = error;
@@ -763,6 +768,7 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
     // UI thread busy with it.
     std::optional<ControlPipe::Error> error;
     auto facts = _factsOf(request, description, error);
+    outcome.actionName = facts.actionName;
     if (const auto early = _gate->Early(connection.identity, facts))
     {
         outcome.decision = early->Result();
@@ -783,6 +789,7 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
             outcome.error = ControlPipe::Error::NoSuchPane;
             return ControlPipe::ErrorResponse(*outcome.error);
         }
+        outcome.tabTitle = facts.tabTitle;
         // Never possible, whoever asks: not an action, or one that is refused
         // from outside.
         if (look.error)

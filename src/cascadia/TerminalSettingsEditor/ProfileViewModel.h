@@ -178,6 +178,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, Commandline)                    \
     X(_profile, StartingDirectory)              \
     X(_profile, AntialiasingMode)               \
+    X(_profile, CursorBlinking)                 \
     X(_profile.DefaultAppearance(), Opacity)    \
     X(_profile.DefaultAppearance(), UseAcrylic) \
     X(_profile, HistorySize)                    \
@@ -190,11 +191,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, RightClickContextMenu)          \
     X(_profile, ShowMarks)                      \
     X(_profile, ShellIntegration)               \
+    X(_profile, KeepRunning)                    \
     X(_profile, AutoMarkPrompts)                \
     X(_profile, RepositionCursorWithMouse)      \
     X(_profile, ForceVTInput)                   \
     X(_profile, AllowKittyKeyboardMode)         \
     X(_profile, AllowVtChecksumReport)          \
+    X(_profile, AllowVtCursorBlinking)          \
     X(_profile, AllowVtClipboardWrite)          \
     X(_profile, AllowOscNotifications)          \
     X(_profile, NotifyWhenFocused)              \

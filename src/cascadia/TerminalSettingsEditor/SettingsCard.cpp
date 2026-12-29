@@ -298,6 +298,23 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return winrt::make<implementation::SettingsCardAutomationPeer>(*this);
     }
 
+    // Prevent Button from displaying a hover state when the pointer moves over us.
+    void SettingsCard::OnPointerEntered(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& e)
+    {
+        if (IsClickEnabled())
+        {
+            base_type::OnPointerEntered(e);
+        }
+    }
+
+    void SettingsCard::OnPointerExited(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& e)
+    {
+        if (IsClickEnabled())
+        {
+            base_type::OnPointerExited(e);
+        }
+    }
+
     // Pointer overrides: gate the ButtonBase click pipeline on IsClickEnabled.
     // When IsClickEnabled=false, we do NOT call the base method, so the event
     // is left unhandled and bubbles up the visual tree. This is what lets the
@@ -900,7 +917,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     }
 
     SettingsCardAutomationPeer::SettingsCardAutomationPeer(const Editor::SettingsCard& owner) :
-        ButtonBaseAutomationPeerT<SettingsCardAutomationPeer>(owner)
+        ButtonAutomationPeerT<SettingsCardAutomationPeer>(owner)
     {
     }
 
@@ -943,32 +960,21 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return {};
     }
 
-    winrt::Windows::Foundation::IInspectable SettingsCardAutomationPeer::GetPatternCore(PatternInterface /*patternInterface*/) const
+    winrt::Windows::Foundation::IInspectable SettingsCardAutomationPeer::GetPatternCore(PatternInterface patternInterface) const
     {
-        // Deliberately NOT advertising Invoke, even though a clickable card
-        // looks like it should.
-        //
-        // This used to return *this for PatternInterface::Invoke. That was a
-        // lie: this peer derives from ButtonBaseAutomationPeerT, which supplies
-        // no IInvokeProvider, and nothing here implements one - so a UIA client
-        // asking for the pattern got back an object whose QueryInterface for
-        // IInvokeProvider fails. Claiming a pattern and then failing the QI is
-        // worse than not claiming it, because a client has no way to tell that
-        // apart from a broken control.
-        //
-        // It cannot simply be implemented, either. ButtonBase's entire public
-        // surface is ClickMode, IsPointerOver, IsPressed, Command,
-        // CommandParameter and Click as add/remove only - there is no way to
-        // RAISE Click from outside, and Click is what every SettingsCard in this
-        // editor is wired to (Profiles_Base.xaml's three navigator cards among
-        // them). An honest Invoke would mean giving SettingsCard its own
-        // activation path rather than inheriting ButtonBase's, which is a
-        // change to a control ported wholesale from the Community Toolkit.
-        //
-        // So: the card remains operable by pointer and by keyboard (ButtonBase
-        // handles Enter/Space itself), and reports as a Button because that is
-        // what it behaves like. What a screen reader loses is programmatic
-        // invocation, which it did not actually have before this either.
+        if (patternInterface == PatternInterface::Invoke)
+        {
+            if (const auto card{ Owner().try_as<Editor::SettingsCard>() })
+            {
+                if (card.IsClickEnabled())
+                {
+                    // Only provide Invoke pattern if the card is clickable.
+                    return ButtonAutomationPeerT<SettingsCardAutomationPeer>::GetPatternCore(patternInterface);
+                }
+            }
+            return nullptr;
+        }
+        // ButtonAutomationPeer only provides Invoke; everything else returns null.
         return nullptr;
     }
 }

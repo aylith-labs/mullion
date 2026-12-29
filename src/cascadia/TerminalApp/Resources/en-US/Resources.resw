@@ -161,6 +161,10 @@
   <data name="SettingsMenuItem" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="SystemMenuSettingsItem" xml:space="preserve">
+    <value>Se&amp;ttings</value>
+    <comment>The "Settings" entry in the window's system menu (Alt+Space). The character after the &amp; is the access key, so it must not clash with the other system menu entries (Restore, Move, Size, Minimize, Maximize, Close).</comment>
+  </data>
   <data name="MultiplePanes" xml:space="preserve">
     <value>Multiple panes</value>
   </data>
@@ -1701,5 +1705,707 @@ Applying on next launch closes nothing now: the swap happens once you have close
 For example, 'wt -p "Ubuntu" -d C:\' is equivalent to 'wt new-tab -p "Ubuntu" -d C:\'.
 For all available options, run 'wt new-tab --help'.</value>
     <comment>{Locked="wt","new-tab","-p","-d","--help"}</comment>
+  </data>
+  <data name="OutsideParts_Name" xml:space="preserve">
+    <value>“{0}”</value>
+    <comment>{0} is a name a program gave itself, so it is in quotes.</comment>
+  </data>
+  <data name="OutsideParts_NameInWsl" xml:space="preserve">
+    <value>“{0}” in WSL</value>
+    <comment>{0} is a name a program gave itself, so it is in quotes. WSL is Windows Subsystem for Linux.</comment>
+  </data>
+  <data name="OutsideParts_NoName" xml:space="preserve">
+    <value>A program without a name</value>
+  </data>
+  <data name="OutsideParts_DidType" xml:space="preserve">
+    <value>Type</value>
+    <comment>What a program did, before "in" and the name of a tab.</comment>
+  </data>
+  <data name="OutsideParts_DidFront" xml:space="preserve">
+    <value>Bring to the front</value>
+    <comment>What a program did, before the name of a tab.</comment>
+  </data>
+  <data name="OutsideParts_DidInstallSkill" xml:space="preserve">
+    <value>Install the Mullion skill</value>
+  </data>
+  <data name="OutsideParts_DidAct" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideParts_DidList" xml:space="preserve">
+    <value>List tabs</value>
+  </data>
+  <data name="OutsideParts_DidHover" xml:space="preserve">
+    <value>Read a link</value>
+  </data>
+  <data name="OutsideParts_DidRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="OutsideParts_InTab" xml:space="preserve">
+    <value>in {0}</value>
+    <comment>{0} is the title of a tab. Follows what a program did there, like "Type".</comment>
+  </data>
+  <data name="OutsideParts_AllPowerShell" xml:space="preserve">
+    <value>PowerShell scripts</value>
+  </data>
+  <data name="OutsideParts_AllCommandPrompt" xml:space="preserve">
+    <value>Command Prompt scripts</value>
+  </data>
+  <data name="OutsideParts_AllPython" xml:space="preserve">
+    <value>Python scripts</value>
+  </data>
+  <data name="OutsideParts_AllNode" xml:space="preserve">
+    <value>Node scripts</value>
+  </data>
+  <data name="OutsideParts_AllWindowsScript" xml:space="preserve">
+    <value>Windows scripts</value>
+  </data>
+  <data name="OutsideParts_AllVSCode" xml:space="preserve">
+    <value>VS Code extensions</value>
+  </data>
+  <data name="OutsideParts_AllWsl" xml:space="preserve">
+    <value>programs in WSL</value>
+  </data>
+  <data name="OutsideParts_AllOther" xml:space="preserve">
+    <value>programs</value>
+  </data>
+  <data name="OutsideParts_JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="OutsideParts_MinutesAgo" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="OutsideParts_HoursAgo" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="OutsideParts_Yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="OutsideParts_DaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="OutsideParts_Never" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="OutsideParts_TodayAt" xml:space="preserve">
+    <value>Today, {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_YesterdayAt" xml:space="preserve">
+    <value>Yesterday, {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_YouAllowed" xml:space="preserve">
+    <value>You allowed it</value>
+  </data>
+  <data name="OutsideParts_AlwaysAllowed" xml:space="preserve">
+    <value>Always allowed</value>
+  </data>
+  <data name="OutsideParts_AllowedUntil" xml:space="preserve">
+    <value>Until {0}</value>
+    <comment>{0} is a time. Allowed until then.</comment>
+  </data>
+  <data name="OutsideParts_AllowedInTab" xml:space="preserve">
+    <value>Allowed in this tab</value>
+  </data>
+  <data name="OutsideParts_ReadingAllowed" xml:space="preserve">
+    <value>Reading is allowed</value>
+  </data>
+  <data name="OutsideParts_AllowedBySetting" xml:space="preserve">
+    <value>Allowed in Settings</value>
+  </data>
+  <data name="OutsideParts_AllAllowedUntil" xml:space="preserve">
+    <value>All until {0}</value>
+    <comment>{0} is a time. Every program may do everything until then.</comment>
+  </data>
+  <data name="OutsideParts_AllAllowed" xml:space="preserve">
+    <value>All allowed</value>
+  </data>
+  <data name="OutsideParts_Blocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="OutsideParts_YouRefused" xml:space="preserve">
+    <value>You refused it</value>
+  </data>
+  <data name="OutsideParts_NoReason" xml:space="preserve">
+    <value>Refused, no reason</value>
+  </data>
+  <data name="OutsideParts_Refused" xml:space="preserve">
+    <value>Refused</value>
+  </data>
+  <data name="OutsideParts_NoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="OutsideParts_NotDone" xml:space="preserve">
+    <value>Not done</value>
+  </data>
+  <data name="OutsideParts_Why" xml:space="preserve">
+    <value>Why</value>
+    <comment>Heading of the reason a program gives.</comment>
+  </data>
+  <data name="OutsideParts_Says" xml:space="preserve">
+    <value>{0} says</value>
+    <comment>{0} is the name of a program. Follows "Why"; what it says comes below.</comment>
+  </data>
+  <data name="OutsideParts_GivesNoReason" xml:space="preserve">
+    <value>{0} gives no reason</value>
+    <comment>{0} is the name of a program. Follows "Why".</comment>
+  </data>
+  <data name="OutsideParts_ReasonFrom" xml:space="preserve">
+    <value>Reason from {0}</value>
+    <comment>{0} is the name of a program. For screen readers.</comment>
+  </data>
+  <data name="OutsideParts_WholeReason" xml:space="preserve">
+    <value>The whole reason</value>
+  </data>
+  <data name="OutsideParts_SaysNothing" xml:space="preserve">
+    <value>No reason</value>
+  </data>
+  <data name="OutsideParts_ShowAll" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="OutsideParts_ShowLess" xml:space="preserve">
+    <value>Show less</value>
+  </data>
+  <data name="OutsideParts_OnePicture" xml:space="preserve">
+    <value>1 picture</value>
+  </data>
+  <data name="OutsideParts_Pictures" xml:space="preserve">
+    <value>{0} pictures</value>
+  </data>
+  <data name="OutsideParts_OneHidden" xml:space="preserve">
+    <value>1 hidden character</value>
+  </data>
+  <data name="OutsideParts_Hidden" xml:space="preserve">
+    <value>{0} hidden characters</value>
+  </data>
+  <data name="OutsideParts_And" xml:space="preserve">
+    <value>{0} and {1}</value>
+    <comment>{0} is like "2 pictures", {1} like "3 hidden characters".</comment>
+  </data>
+  <data name="OutsideParts_LeftOut" xml:space="preserve">
+    <value>Mullion left out {0}.</value>
+    <comment>{0} is like "1 picture and 3 hidden characters".</comment>
+  </data>
+  <data name="OutsideParts_Misnamed" xml:space="preserve">
+    <value>A link named another address, so only the real one is shown.</value>
+  </data>
+  <data name="OutsideParts_Cut" xml:space="preserve">
+    <value>Cut after 2,000 characters.</value>
+  </data>
+  <data name="OutsideControl_Title" xml:space="preserve">
+    <value>Outside control</value>
+  </data>
+  <data name="OutsideControl_ATab" xml:space="preserve">
+    <value>a tab</value>
+    <comment>Instead of the title of a tab that has none.</comment>
+  </data>
+  <data name="OutsideControl_TheseTabs" xml:space="preserve">
+    <value>these tabs</value>
+  </data>
+  <data name="OutsideControl_OneQuestion" xml:space="preserve">
+    <value>1 question</value>
+  </data>
+  <data name="OutsideControl_Questions" xml:space="preserve">
+    <value>{0} questions</value>
+  </data>
+  <data name="OutsideControl_BadgeAll" xml:space="preserve">
+    <value>All allowed</value>
+  </data>
+  <data name="OutsideControl_BadgeRefused" xml:space="preserve">
+    <value>{0} refused</value>
+  </data>
+  <data name="OutsideControl_Until" xml:space="preserve">
+    <value>until {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideControl_BadgeTip" xml:space="preserve">
+    <value>Outside control. Open the list</value>
+  </data>
+  <data name="OutsideControl_BadgeOneNew" xml:space="preserve">
+    <value>1 new request. Open the list</value>
+  </data>
+  <data name="OutsideControl_BadgeNew" xml:space="preserve">
+    <value>{0} new requests. Open the list</value>
+  </data>
+  <data name="OutsideControl_WantsType" xml:space="preserve">
+    <value>{0} wants to type in {1}</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_WantsAct" xml:space="preserve">
+    <value>{0} wants to run an action in {1}</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_WantsActAnywhere" xml:space="preserve">
+    <value>{0} wants to run an action</value>
+  </data>
+  <data name="OutsideControl_WantsRead" xml:space="preserve">
+    <value>{0} wants to read {1}</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_WantsList" xml:space="preserve">
+    <value>{0} wants to list your tabs</value>
+  </data>
+  <data name="OutsideControl_WantsFront" xml:space="preserve">
+    <value>{0} wants to bring {1} to the front</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_WantsThings" xml:space="preserve">
+    <value>{0} wants to do {1} things</value>
+    <comment>{0} is a program, {1} a number above 1.</comment>
+  </data>
+  <data name="OutsideControl_GoToTab" xml:space="preserve">
+    <value>Go to this tab</value>
+  </data>
+  <data name="OutsideControl_TimeTip" xml:space="preserve">
+    <value>Refused if you don’t answer in time</value>
+  </data>
+  <data name="OutsideControl_SecondsLeft" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>Seconds left to answer.</comment>
+  </data>
+  <data name="OutsideControl_MinutesLeft" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>Minutes left to answer.</comment>
+  </data>
+  <data name="OutsideControl_RefuseOnce" xml:space="preserve">
+    <value>Refuse once</value>
+  </data>
+  <data name="OutsideControl_Enter" xml:space="preserve">
+    <value>Enter</value>
+    <comment>The key.</comment>
+  </data>
+  <data name="OutsideControl_EnterTip" xml:space="preserve">
+    <value>Your answer also covers the Enter that follows within 10 seconds</value>
+  </data>
+  <data name="OutsideControl_Stops" xml:space="preserve">
+    <value>Stops {0} there</value>
+    <comment>{0} is the program that runs in the tab.</comment>
+  </data>
+  <data name="OutsideControl_NothingChanges" xml:space="preserve">
+    <value>Nothing is typed or changed</value>
+  </data>
+  <data name="OutsideControl_SeesList" xml:space="preserve">
+    <value>Their names, and what runs in them</value>
+  </data>
+  <data name="OutsideControl_SeesLink" xml:space="preserve">
+    <value>The link at one place on its screen</value>
+  </data>
+  <data name="OutsideControl_SeesLines" xml:space="preserve">
+    <value>The last {0} lines on its screen</value>
+  </data>
+  <data name="OutsideControl_SeesScreen" xml:space="preserve">
+    <value>What is on its screen</value>
+  </data>
+  <data name="OutsideControl_LeaveOut" xml:space="preserve">
+    <value>Leave this one out</value>
+  </data>
+  <data name="OutsideControl_LeaveOutName" xml:space="preserve">
+    <value>Leave this one out: {0}</value>
+  </data>
+  <data name="OutsideControl_AllowOnce" xml:space="preserve">
+    <value>Allow once</value>
+  </data>
+  <data name="OutsideControl_AllowSome" xml:space="preserve">
+    <value>Allow {0} once</value>
+    <comment>{0} is a number, and can be 1 while more are listed.</comment>
+  </data>
+  <data name="OutsideControl_Always" xml:space="preserve">
+    <value>Always allow</value>
+  </data>
+  <data name="OutsideControl_AlwaysKey" xml:space="preserve">
+    <value>Always, with a key</value>
+  </data>
+  <data name="OutsideControl_AlwaysKeyTip" xml:space="preserve">
+    <value>Mullion gives it a key. Whoever shows that key may {1} without asking</value>
+    <comment>{1} is like "type in any tab". {0} is not used.</comment>
+  </data>
+  <data name="OutsideControl_AlwaysTip" xml:space="preserve">
+    <value>{0} may {1} without asking</value>
+    <comment>{0} is a program, {1} is like "type in any tab".</comment>
+  </data>
+  <data name="OutsideControl_OtherWays" xml:space="preserve">
+    <value>Other ways to allow</value>
+  </data>
+  <data name="OutsideControl_OnlyInTab" xml:space="preserve">
+    <value>Always, but only in {0}</value>
+    <comment>{0} is a tab.</comment>
+  </data>
+  <data name="OutsideControl_ForOneHour" xml:space="preserve">
+    <value>For 1 hour</value>
+  </data>
+  <data name="OutsideControl_EverythingOneHour" xml:space="preserve">
+    <value>Everything from every program, for 1 hour</value>
+  </data>
+  <data name="OutsideControl_AllowOneHour" xml:space="preserve">
+    <value>Allow for 1 hour</value>
+  </data>
+  <data name="OutsideControl_OneHourTip" xml:space="preserve">
+    <value>Until {0}, all {1} may do this in “{2}”</value>
+    <comment>{0} is a time, {1} is like "PowerShell scripts", {2} a tab.</comment>
+  </data>
+  <data name="OutsideControl_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="OutsideControl_BlockTip" xml:space="preserve">
+    <value>Refuse everything from {0}, without asking</value>
+    <comment>{0} is a program.</comment>
+  </data>
+  <data name="OutsideControl_BlockNameTip" xml:space="preserve">
+    <value>Refuse everything that calls itself {0}</value>
+    <comment>{0} is a name in quotes.</comment>
+  </data>
+  <data name="OutsideControl_MayType" xml:space="preserve">
+    <value>type in any tab</value>
+    <comment>After "may".</comment>
+  </data>
+  <data name="OutsideControl_MayAct" xml:space="preserve">
+    <value>run “{0}” in any tab</value>
+    <comment>After "may". {0} is an action.</comment>
+  </data>
+  <data name="OutsideControl_MayRead" xml:space="preserve">
+    <value>read any tab</value>
+    <comment>After "may".</comment>
+  </data>
+  <data name="OutsideControl_MayFront" xml:space="preserve">
+    <value>bring any tab to the front</value>
+    <comment>After "may".</comment>
+  </data>
+  <data name="OutsideControl_MayThings" xml:space="preserve">
+    <value>do these things</value>
+    <comment>After "may".</comment>
+  </data>
+  <data name="OutsideControl_NoKeyNote" xml:space="preserve">
+    <value>Windows can’t tell it from other {0}, so 1 hour means all of them, in this tab.</value>
+    <comment>{0} is like "PowerShell scripts".</comment>
+  </data>
+  <data name="OutsideControl_UnknownNote" xml:space="preserve">
+    <value>Windows can’t tell which program this is, so it can only be allowed once.</value>
+  </data>
+  <data name="OutsideControl_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="OutsideControl_ShowDetails" xml:space="preserve">
+    <value>Show details</value>
+  </data>
+  <data name="OutsideControl_HideDetails" xml:space="preserve">
+    <value>Hide details</value>
+  </data>
+  <data name="OutsideControl_Confirms" xml:space="preserve">
+    <value>Windows confirms</value>
+  </data>
+  <data name="OutsideControl_Program" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="OutsideControl_Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="OutsideControl_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="OutsideControl_NotKnown" xml:space="preserve">
+    <value>Not known</value>
+  </data>
+  <data name="OutsideControl_MadeUp" xml:space="preserve">
+    <value>Can be made up</value>
+  </data>
+  <data name="OutsideControl_LooksLike" xml:space="preserve">
+    <value>Looks like</value>
+  </data>
+  <data name="OutsideControl_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="OutsideControl_Processes" xml:space="preserve">
+    <value>Processes</value>
+  </data>
+  <data name="OutsideControl_SeveralProcesses" xml:space="preserve">
+    <value>More than one uses this name</value>
+  </data>
+  <data name="OutsideControl_Tied" xml:space="preserve">
+    <value>“Always” is tied to</value>
+  </data>
+  <data name="OutsideControl_TiedFile" xml:space="preserve">
+    <value>This exact file. If it changes, it asks again.</value>
+  </data>
+  <data name="OutsideControl_TiedPublisher" xml:space="preserve">
+    <value>This program, signed by {0}.</value>
+    <comment>{0} is a company. It may end with a full stop.</comment>
+  </data>
+  <data name="OutsideControl_TiedOldKey" xml:space="preserve">
+    <value>The key it already has.</value>
+  </data>
+  <data name="OutsideControl_TiedKey" xml:space="preserve">
+    <value>A new key, not to the name or the script. Whoever holds the key counts as {0}.</value>
+    <comment>{0} is a name in quotes.</comment>
+  </data>
+  <data name="OutsideControl_TiedNothing" xml:space="preserve">
+    <value>Nothing. It can’t keep a key, so “always” is not offered.</value>
+  </data>
+  <data name="OutsideControl_OneMore" xml:space="preserve">
+    <value>1 more program is waiting</value>
+  </data>
+  <data name="OutsideControl_More" xml:space="preserve">
+    <value>{0} more programs are waiting</value>
+  </data>
+  <data name="OutsideControl_Things" xml:space="preserve">
+    <value>{0} things</value>
+  </data>
+  <data name="OutsideControl_DoneAlways" xml:space="preserve">
+    <value>{0} may now {1} without asking</value>
+    <comment>{0} is a program, {1} is like "type in any tab".</comment>
+  </data>
+  <data name="OutsideControl_DoneKey" xml:space="preserve">
+    <value>{0} has a key and may now {1}</value>
+    <comment>{0} is a program, {1} is like "type in any tab".</comment>
+  </data>
+  <data name="OutsideControl_DoneTabType" xml:space="preserve">
+    <value>{0} may type in {2} until you close that tab</value>
+    <comment>{0} is a program, {2} a tab. {1} is not used.</comment>
+  </data>
+  <data name="OutsideControl_DoneTab" xml:space="preserve">
+    <value>{0} may do this in {2} until you close that tab</value>
+    <comment>{0} is a program, {2} a tab. {1} is not used.</comment>
+  </data>
+  <data name="OutsideControl_DoneHour" xml:space="preserve">
+    <value>{0} may {1} until {3}</value>
+    <comment>{0} is a program, {1} is like "type in any tab", {3} a time.</comment>
+  </data>
+  <data name="OutsideControl_DoneHourAll" xml:space="preserve">
+    <value>All {0} may do this in {2} until {3}</value>
+    <comment>{0} is like "PowerShell scripts", {2} a tab, {3} a time.</comment>
+  </data>
+  <data name="OutsideControl_AllUntil" xml:space="preserve">
+    <value>Every program may do everything until {3}</value>
+    <comment>{3} is a time.</comment>
+  </data>
+  <data name="OutsideControl_DoneBlock" xml:space="preserve">
+    <value>{0} is blocked. It is refused without asking</value>
+    <comment>{0} is a program.</comment>
+  </data>
+  <data name="OutsideControl_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="OutsideControl_Undone" xml:space="preserve">
+    <value>Undone. It asks again next time</value>
+  </data>
+  <data name="OutsideControl_NotUndone" xml:space="preserve">
+    <value>This can’t be undone any more. Look in Settings</value>
+  </data>
+  <data name="OutsideControl_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="OutsideControl_AwayName" xml:space="preserve">
+    <value>Refused while you were away</value>
+  </data>
+  <data name="OutsideControl_AwayOne" xml:space="preserve">
+    <value>1 request was refused while you were away</value>
+  </data>
+  <data name="OutsideControl_AwayMany" xml:space="preserve">
+    <value>{0} requests were refused while you were away</value>
+  </data>
+  <data name="OutsideControl_AwayMore" xml:space="preserve">
+    <value>{0} more are in the list</value>
+  </data>
+  <data name="OutsideControl_WantedType" xml:space="preserve">
+    <value>{0} wanted to type in {1}</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_WantedAct" xml:space="preserve">
+    <value>{0} wanted to run “{2}” in {1}</value>
+    <comment>{0} is a program, {1} a tab, {2} an action.</comment>
+  </data>
+  <data name="OutsideControl_WantedRead" xml:space="preserve">
+    <value>{0} wanted to read {1}</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_WantedList" xml:space="preserve">
+    <value>{0} wanted to list your tabs</value>
+  </data>
+  <data name="OutsideControl_WantedFront" xml:space="preserve">
+    <value>{0} wanted to bring {1} to the front</value>
+    <comment>{0} is a program, {1} a tab.</comment>
+  </data>
+  <data name="OutsideControl_AllowNextTime" xml:space="preserve">
+    <value>Allow next time</value>
+  </data>
+  <data name="OutsideControl_AllowNextTimeTip" xml:space="preserve">
+    <value>The same request goes through once, until midnight</value>
+  </data>
+  <data name="OutsideControl_AllowedNextTime" xml:space="preserve">
+    <value>Allowed next time</value>
+  </data>
+  <data name="OutsideControl_AllowedNextTimeTip" xml:space="preserve">
+    <value>Press to ask again</value>
+  </data>
+  <data name="OutsideControl_FirstTitle" xml:space="preserve">
+    <value>Programs now ask before they type or run something</value>
+  </data>
+  <data name="OutsideControl_FirstText" xml:space="preserve">
+    <value>These did it in the last 30 days. Reading stays allowed.</value>
+  </data>
+  <data name="OutsideControl_FirstLater" xml:space="preserve">
+    <value>Decide later. They ask one by one</value>
+  </data>
+  <data name="OutsideControl_TypedOnce" xml:space="preserve">
+    <value>Typed once</value>
+  </data>
+  <data name="OutsideControl_TypedTimes" xml:space="preserve">
+    <value>Typed {0} times</value>
+  </data>
+  <data name="OutsideControl_RanOnce" xml:space="preserve">
+    <value>Ran 1 action</value>
+  </data>
+  <data name="OutsideControl_RanTimes" xml:space="preserve">
+    <value>Ran {0} actions</value>
+  </data>
+  <data name="OutsideControl_FrontOnce" xml:space="preserve">
+    <value>Changed tabs once</value>
+  </data>
+  <data name="OutsideControl_FrontTimes" xml:space="preserve">
+    <value>Changed tabs {0} times</value>
+  </data>
+  <data name="OutsideControl_AskedOnce" xml:space="preserve">
+    <value>1 request</value>
+  </data>
+  <data name="OutsideControl_AskedTimes" xml:space="preserve">
+    <value>{0} requests</value>
+  </data>
+  <data name="OutsideControl_NoPublisher" xml:space="preserve">
+    <value>{0}, no publisher</value>
+    <comment>{0} is like "Ran 12 actions".</comment>
+  </data>
+  <data name="OutsideControl_AsksOnce" xml:space="preserve">
+    <value>Asks once</value>
+  </data>
+  <data name="OutsideControl_AsksOnceTip" xml:space="preserve">
+    <value>Windows can’t tell it from other {0}. It asks once, then gets a key</value>
+    <comment>{0} is like "PowerShell scripts".</comment>
+  </data>
+  <data name="OutsideControl_Keep" xml:space="preserve">
+    <value>Keep {0} allowed</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControl_AskForAll" xml:space="preserve">
+    <value>Ask for all</value>
+  </data>
+  <data name="OutsideControl_KeptOne" xml:space="preserve">
+    <value>1 program stays allowed. The others ask</value>
+  </data>
+  <data name="OutsideControl_KeptSome" xml:space="preserve">
+    <value>{0} programs stay allowed. The others ask</value>
+  </data>
+  <data name="OutsideControl_AllAsk" xml:space="preserve">
+    <value>Every program asks the first time</value>
+  </data>
+  <data name="OutsideControl_AllowAll" xml:space="preserve">
+    <value>Allow all for a while</value>
+  </data>
+  <data name="OutsideControl_15Minutes" xml:space="preserve">
+    <value>15 minutes</value>
+  </data>
+  <data name="OutsideControl_1Hour" xml:space="preserve">
+    <value>1 hour</value>
+  </data>
+  <data name="OutsideControl_4Hours" xml:space="preserve">
+    <value>4 hours</value>
+  </data>
+  <data name="OutsideControl_12Hours" xml:space="preserve">
+    <value>12 hours</value>
+  </data>
+  <data name="OutsideControl_StopNow" xml:space="preserve">
+    <value>Stop now</value>
+  </data>
+  <data name="OutsideControl_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="OutsideControl_ListOptions" xml:space="preserve">
+    <value>List options</value>
+  </data>
+  <data name="OutsideControl_GroupRepeated" xml:space="preserve">
+    <value>Group repeated requests</value>
+  </data>
+  <data name="OutsideControl_ShowDateTime" xml:space="preserve">
+    <value>Show date and time</value>
+  </data>
+  <data name="OutsideControl_LatestRequests" xml:space="preserve">
+    <value>Latest requests</value>
+  </data>
+  <data name="OutsideControl_NothingYet" xml:space="preserve">
+    <value>Nothing was asked yet</value>
+  </data>
+  <data name="OutsideControl_ShowAll" xml:space="preserve">
+    <value>Show all in Activity</value>
+  </data>
+  <data name="OutsideControl_Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="OutsideControl_First" xml:space="preserve">
+    <value>First</value>
+    <comment>When the first of several equal requests came.</comment>
+  </data>
+  <data name="OutsideControl_Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="OutsideControl_TakeKeyBack" xml:space="preserve">
+    <value>Take the key back</value>
+  </data>
+  <data name="OutsideControl_StopAllowing" xml:space="preserve">
+    <value>Stop allowing</value>
+  </data>
+  <data name="OutsideControl_ShowInActivity" xml:space="preserve">
+    <value>Show in Activity</value>
+  </data>
+  <data name="OutsideControl_QuestionName" xml:space="preserve">
+    <value>Question: {0}</value>
+    <comment>For screen readers. {0} is like "“Claude Code” wants to type in mullion".</comment>
+  </data>
+  <data name="OutsideControl_AnnounceKeys" xml:space="preserve">
+    <value>Press {0} to go to the question</value>
+    <comment>{0} are keys.</comment>
+  </data>
+  <data name="OutsideControl_TypedHere" xml:space="preserve">
+    <value>{0} typed here just now</value>
+    <comment>{0} is the name of a program outside. On a tab.</comment>
+  </data>
+  <data name="OutsideControl_NoticeWhy" xml:space="preserve">
+    <value>{0} says: {1}</value>
+    <comment>In a notification. {0} is the name of a program, {1} the reason it gives.</comment>
+  </data>
+  <data name="OutsideControl_TestReason" xml:space="preserve">
+    <value>A test. It types this one line if you allow it.</value>
+    <comment>The reason given with the test question that Settings can show.</comment>
+  </data>
+  <data name="OutsideControl_ScrollForAll" xml:space="preserve">
+    <value>There is more. Scroll to read all of it</value>
+  </data>
+  <data name="OutsideControl_OtherProcess" xml:space="preserve">
+    <value>From another process that gives the same name. Any yes allows it only this once</value>
+  </data>
+  <data name="OutsideControl_MayThisAct" xml:space="preserve">
+    <value>run exactly this action in any tab</value>
+    <comment>After "may".</comment>
+  </data>
+  <data name="OutsideControl_Action" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="OutsideControl_TiedUnknown" xml:space="preserve">
+    <value>Nothing. Windows can’t tell which program this is, so it asks each time.</value>
+  </data>
+  <data name="OutsideControl_SecretsHidden" xml:space="preserve">
+    <value>Streamer mode hides part of this</value>
+  </data>
+  <data name="OutsideControl_SecretsShown" xml:space="preserve">
+    <value>Shown despite streamer mode</value>
+  </data>
+  <data name="OutsideControl_ShowSecrets" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="OutsideControl_HideSecrets" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="OutsideControl_ShowSecretsName" xml:space="preserve">
+    <value>Show what streamer mode hides</value>
+  </data>
+  <data name="OutsideControl_HideSecretsName" xml:space="preserve">
+    <value>Hide it again</value>
   </data>
 </root>

@@ -48,6 +48,7 @@
     <Page Include="ColorSchemes.xaml" />
     <Page Include="EditColorScheme.xaml" />
     <Page Include="Interaction.xaml" />
+    <Page Include="OutsideControlPage.xaml" />
     <Page Include="Launch.xaml" />
     <Page Include="SessionRestore.xaml" />
     <Page Include="Agents.xaml" />

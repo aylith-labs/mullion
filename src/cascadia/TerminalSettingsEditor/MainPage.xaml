@@ -430,6 +430,10 @@
                                      x:Uid="Nav_Interaction"
                                      Tag="Interaction_Nav" />
 
+            <muxc:NavigationViewItem x:Name="OutsideControlNavItem"
+                                     x:Uid="Nav_OutsideControl"
+                                     Tag="OutsideControl_Nav" />
+
             <muxc:NavigationViewItem x:Name="LinkTooltipNavItem"
                                      x:Uid="Nav_LinkTooltip"
                                      Tag="LinkTooltip_Nav" />

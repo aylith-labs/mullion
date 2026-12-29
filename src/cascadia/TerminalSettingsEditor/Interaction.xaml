@@ -256,6 +256,16 @@
                           Style="{StaticResource ToggleSwitchInExpanderStyle}" />
         </local:SettingsCard>
 
+        <!--  Show resize overlay  -->
+        <local:SettingsCard x:Name="ShowResizeOverlay"
+                            x:Uid="Globals_ShowResizeOverlay">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE740;" />
+            </local:SettingsCard.HeaderIcon>
+            <ToggleSwitch IsOn="{x:Bind ViewModel.ShowResizeOverlay, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+        </local:SettingsCard>
+
         <!--  Pane Resize Step  -->
         <local:SettingsCard x:Name="PaneResizeStep"
                             x:Uid="Globals_PaneResizeStep"
@@ -290,6 +300,18 @@
                       ItemsSource="{x:Bind ViewModel.TabSwitcherModeList}"
                       SelectedItem="{x:Bind ViewModel.CurrentTabSwitcherMode, Mode=TwoWay}"
                       Style="{StaticResource ComboBoxSettingStyle}" />
+        </local:SettingsCard>
+
+        <!--  Enable Tab Drag and Drop  -->
+        <local:SettingsCard x:Name="EnableTabDragDrop"
+                            x:Uid="Globals_EnableTabDragDrop"
+                            Description="{x:Bind ViewModel.TabDragDropDescription, Mode=OneWay}">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE7C2;" />
+            </local:SettingsCard.HeaderIcon>
+            <ToggleSwitch IsEnabled="{x:Bind ViewModel.CanEnableTabDragDrop}"
+                          IsOn="{x:Bind ViewModel.EnableTabDragDrop, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
         </local:SettingsCard>
 
         <!--  Where the Settings UI opens  -->

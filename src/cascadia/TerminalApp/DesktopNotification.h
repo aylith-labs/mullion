@@ -20,6 +20,10 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring Title;
         winrt::hstring Message;
         winrt::hstring Tag;
+        // Below the message, on lines of its own.
+        winrt::hstring Detail{};
+        // Sent although another one was sent just now.
+        bool Always{ false };
     };
 
     class DesktopNotification
@@ -27,6 +31,8 @@ namespace winrt::TerminalApp::implementation
     public:
         static bool ShouldSendNotification();
         static void SendNotification(const DesktopNotificationArgs& args, std::function<void()> activatedFunc);
+        // Takes back what was sent with this tag, if it is still there.
+        static void Withdraw(const winrt::hstring& tag);
 
     private:
         static std::atomic<uint64_t> _lastNotificationTime;

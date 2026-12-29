@@ -172,6 +172,9 @@ namespace winrt::TerminalApp::implementation
         winrt::TerminalApp::ControlPipeStatus ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, winrt::hstring requireContains);
         winrt::TerminalApp::ControlPipeHoverResult ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId);
         void ControlPipeCallRecorded(const winrt::TerminalApp::ControlPipeCall& call);
+        void OutsideControlChanged(bool asks, bool leads);
+        void OutsideControlNotify();
+        bool HasOutsideTab(uint64_t id) const;
 
         // -------------------------------- WinRT Events ---------------------------------
         // PropertyChanged is surprisingly not a typed event, so we'll define that one manually.

@@ -60,6 +60,8 @@ public:
     virtual bool IsOn() const noexcept = 0;
     // Asked once per connection. `process` was opened when it connected.
     virtual Identity Identify(HANDLE process, uint32_t pid, uint64_t connectedAt, const std::wstring& ancestry) = 0;
+    // For the record: "pwsh.exe running deploy.ps1, started by Code.exe".
+    virtual std::wstring LooksLike(const Identity& client) const = 0;
     // For a request no window has looked at yet: how it is refused, if it is
     // whatever a window would say. Null if that can't be said yet.
     virtual std::unique_ptr<Pending> Early(const Identity& client, const OutsideGate::Request& request) = 0;
@@ -102,6 +104,10 @@ struct ControlPipeCallRecord
     std::wstring answeredBy;
     int64_t answerAfterMs{};
     int64_t answerSince{};
+    // What the question said about the program, the tab and the action.
+    std::wstring looksLike;
+    std::wstring tabTitle;
+    std::wstring actionName;
 };
 
 // One of these crosses to the UI thread per request. The pipe thread owns it
@@ -223,6 +229,9 @@ private:
         // Set if a gate decided it.
         std::optional<OutsideGate::Decision> decision;
         uint64_t waited{ 0 };
+        std::wstring looksLike;
+        std::wstring tabTitle;
+        std::wstring actionName;
     };
 
     void _worker(wil::unique_hfile firstInstance) noexcept;

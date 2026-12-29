@@ -173,6 +173,7 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.Collections.IVector<String> ViModeKeys { get; };
         // Regular expressions for text to raise TextMatched for.
         Windows.Foundation.Collections.IVector<String> WatchFor { get; };
+        Boolean ShowResizeOverlay { get; };
         Boolean ScrollToZoom { get; };
         // What the mouse does with an image the terminal shows.
         Boolean ImageClickToEnlarge { get; };

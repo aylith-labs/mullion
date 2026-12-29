@@ -8,6 +8,8 @@
 
 #include "TabHeaderControl.g.cpp"
 
+#include "../inc/OutsideControlParts.h"
+
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
 
@@ -120,6 +122,27 @@ namespace winrt::TerminalApp::implementation
     {
         GroupedIcon().Child(icon);
         GroupedIcon().Visibility(icon ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
+    }
+
+    void TabHeaderControl::ShowOutsideLine(const bool show)
+    {
+        if (show)
+        {
+            OutsideLine().Background(OutsideParts::Kit{ ActualTheme() }.Brush(OutsideParts::Tone::Accent));
+        }
+        OutsideLine().Visibility(show ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
+    }
+
+    void TabHeaderControl::ShowOutsideSign(const winrt::hstring& toolTip)
+    {
+        const auto show = !toolTip.empty();
+        if (show)
+        {
+            OutsideSign().Child(OutsideParts::Kit{ ActualTheme() }.Icon(OutsideParts::Mark::Remote, OutsideParts::Tone::Accent, 16));
+            WUX::Controls::ToolTipService::SetToolTip(OutsideSign(), winrt::box_value(toolTip));
+            WUX::Automation::AutomationProperties::SetName(OutsideSign(), toolTip);
+        }
+        OutsideSign().Visibility(show ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
     }
 
     void TabHeaderControl::HideGroup()

@@ -45,9 +45,10 @@ The `controlPipe` global setting, **default `true` in this fork**:
 It is re-read on every settings reload, so flipping it takes effect without restarting the Terminal.
 With it off, the pipe does not exist and a client sees nothing to connect to.
 
-`experimental.controlPipeAsks`, **default `false`**, makes Mullion ask before a program may type,
-run an action or bring a tab to the front. See [Asking first](#asking-first). It is off until there
-is a question to show: turned on before that, such requests wait and end as `no-answer`.
+`experimental.controlPipeAsks`, **default `true`**, makes Mullion ask before a program may type, run
+an action or bring a tab to the front. See [Asking first](#asking-first). Settings → Outside control
+has both switches' everyday side: whether programs may connect at all, what they are asked about, and
+which ones have an answer already. With asking off, every program that runs as you may do all of it.
 
 ## Connecting
 
@@ -296,9 +297,9 @@ When Mullion [asks first](#asking-first), the actions inside `multipleActions` a
 the same list, and so is every argument: `OutsideControlActionTable.h` names each action with the
 arguments it may have, and what isn't in there is refused. An argument Mullion doesn't know is
 refused too, instead of ignored. A test reads the settings model's sources and fails for an action
-or an argument the table doesn't name, so a new one is refused until somebody has decided. Without
-asking, only the outer action is looked at, so today a refused action gets through inside one of
-those two.
+or an argument the table doesn't name, so a new one is refused until somebody has decided. With
+asking off, only the outer action is looked at, so a refused action gets through inside one of those
+two.
 
 | Action | Why |
 |---|---|
@@ -318,6 +319,7 @@ those two.
 | `exportBuffer` without a `path` | Shows a file picker, a modal dialog. With a `path` it writes the file and returns. |
 | `newTab` or `splitPane` that would elevate | An `elevate` argument, or a profile with `elevate` set: a UAC prompt and a new elevated window. A duplicating `splitPane` copies the focused pane and is allowed. |
 | `saveSnippet` | Writes `settings.json`. The pipe does not change settings. |
+| `openOutsideControl` | Puts the keyboard on the question. Only the person may do that, or a program could aim the next key press at it. |
 | `breakIntoDebugger` | `DebugBreak` with no debugger attached takes the whole process down. |
 
 `run-action` is the in-window counterpart of upstream's microsoft/terminal#9994 ("Allow for
@@ -429,7 +431,7 @@ updating Mullion.
 
 ## Asking first
 
-With `experimental.controlPipeAsks` on, a request goes through these in order, and the first that
+Unless `experimental.controlPipeAsks` is off, a request goes through these in order, and the first that
 applies decides:
 
 1. It is valid, with a `reason` and a `caller`.
@@ -482,6 +484,39 @@ tell them what is on the screen.
 **For a client:** wait for the answer as long as it takes, at least 60 seconds. Hanging up closes the
 question. Don't repeat a request that was `denied`.
 
+### What the person sees
+
+The question hangs under a badge in the tab row of one window: the one in front, or else the one
+with the tab it is about. It names the program and the tab, shows the whole text or action, and the reason
+in a frame of its own that says whose words they are. Other programs that wait are listed below it.
+
+Nothing in it is cut off. A text or an action that needs more room scrolls, and a line under it says
+that there is more. A program Windows can't confirm says so and can only be allowed once, and a
+request of another process that gives the same name is marked: any yes allows that one only this once.
+
+It never takes the keyboard. Typing goes on in the shell and a key that is held down presses nothing.
+A button that allows something works only after what it stands for has been on screen for 0.7
+seconds in the window somebody works in: coming back to Mullion starts that time again. Refusing and
+blocking work at once. A request that joins a question rests alone: it is
+drawn faint, and until then a yes covers only the others, with the number on the button. `Ctrl+Shift+Y`
+(`openOutsideControl`) puts the keyboard on the question, not on a button; Tab and the arrows go on
+from there, Esc goes back. A screen reader hears a question arrive.
+
+With Mullion behind another window its taskbar button flashes until it comes forward. In Settings it
+can be a notification instead that says who asks and why, or nothing. The notification has no buttons:
+pressing it brings Mullion forward and answers nothing. A window without a taskbar button always
+sends one, unless it is to do nothing.
+
+Streamer mode puts dots over what looks like a secret here too, in the text, the reason and the list.
+A line says so, and shows it with a press.
+
+The badge appears with the first request and opens a list of the latest ones. The first time
+Mullion asks, it offers the programs the activity log knows, so that the ones in daily use can be
+allowed together, and lists the actions each of them would go on being allowed.
+
+If an answer can't be saved, Settings says so and why. It holds until Mullion closes, and Mullion
+keeps trying to save it.
+
 ### Who is asking
 
 Mullion goes by what Windows says about the process on the pipe, looked up when it connects, never
@@ -489,7 +524,7 @@ by what the program says about itself:
 
 | The process | Name in the question | "Always" is tied to |
 |---|---|---|
-| One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | "Unknown program" and what it looks like | Nothing. It is asked about each time. |
+| One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | The start of `caller`, in quotes, with a warning | Nothing. It is asked about each time. |
 | Its own program, signed | Product name from its file | The file's path and publisher |
 | Its own program, not signed | File name | The file's path and content; a changed file, or a copy elsewhere, asks again. Blocked, it is blocked wherever it lies. |
 | Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, VS Code, a shell or other interpreter), or anything from WSL | The start of `caller`, in quotes | A key |
@@ -630,6 +665,8 @@ writing garbage into the pipe is exactly the one worth knowing about. Two places
 | `outcome` | How it ended: `ok`, or the error code it was answered, plus what came back (`3 panes`, `812 chars`, the pane focus-pane landed on, and for run-action the pane it ran in and `handled` or `not handled`: `ok, 1.0.3 handled`; for hover-cell the kind: `ok, line`). Records written before version 2 kept this in `reason`; the Activity page reads them that way. |
 | `op`, `target`, `result` | The same, unpacked, for a script that would rather not parse `commandLine`. |
 | `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `timeout`, `away`, `hungUp`, `limit` or `noReason`. |
+| `title`, `detail` | Only when Mullion asks. The tab's title then, and the action's name in words. |
+| `looksLike` | Only when Mullion asks. What the program looks like: `pwsh.exe running deploy.ps1, started by Code.exe`. Can be made up. |
 | `answerAfterMs`, `answerSince` | How long the program waited, and since when or until when a saved answer holds, in milliseconds since 1970. Left out where there is none. |
 
 send-input text and a run-action's JSON are kept in full up to 4096 characters, then cut with a count of what was dropped;
@@ -642,15 +679,18 @@ a pane it opens, gets its own `paneClose`/`tabClose`/`windowClose`/`paneOpen` ro
 `cause: "controlPipe"`, the action's settings name in `action`, and this request's `caller` and
 `reason` copied onto it, so "who closed my tab" is answered on the close row itself.
 
-**The tab row** grows a small badge the first time a window sees a pipe request, and keeps it for
+**The tab row**, while Mullion asks, has the badge under [What the person sees](#what-the-person-sees):
+one row a program and kind of request, with the answer it got.
+
+With asking off it grows a small badge the first time a window sees a pipe request, and keeps it for
 the rest of that window's life. The number beside it counts requests since its list was last
 opened; the list holds the latest ten rows, newest first: the op, the pane and the result, the
 client's reason, and its caller and process (the process chain is the row's tooltip). Repeats -
 the same op, target and request from the same program, caller and reason, answered the same way -
 are grouped into one row with a count and the time of the first, so a client polling every few
 seconds is one line; the *Group identical* box above the list turns that off for the window. Its
-last row - *Show all in Activity* - opens Settings → Activity filtered to control
-pipe requests. Every window gets every request: the badge says the pipe is in use at all, not which
+last row - *Show all in Activity* - opens Settings → Activity filtered to
+*Outside control*. Every window gets every request: the badge says the pipe is in use at all, not which
 window was touched. A window opened later starts with no badge until the next request.
 
 The pipe thread does none of the UI work: it records into the activity log (which formats on the
@@ -681,7 +721,13 @@ so the client already has its answer before any of this happens.
 | Describing a request for the record (`DescribeRequest`, `SummarizeCall`) | `src/cascadia/WindowsTerminal/ControlPipeProtocol.h` |
 | Identifying the client, reporting each request | `ControlPipeServer::_identifyClient`, `_report` |
 | Writing the `controlPipe` event, broadcasting to windows | `WindowEmperor::_setupControlPipe`'s observer, `_broadcastControlPipeCall` |
-| The badge and its list | `src/cascadia/TerminalApp/TabRowControl.{xaml,cpp}` |
+| The question, its answers, the first start and the list | `src/cascadia/TerminalApp/OutsidePanel.{h,cpp}` |
+| Where it hangs, the tab marks, the notification, the shortcut | `src/cascadia/TerminalApp/TerminalPage.OutsideControl.cpp` |
+| Which window asks, and the clock | `WindowEmperor.cpp` |
+| Colours, icons, the reason and other parts both sides draw with | `src/cascadia/inc/OutsideControlParts.h` |
+| Settings → Outside control, and its programs | `TerminalSettingsEditor/OutsideControlPage.*`, `OutsidePrograms.*` |
+| The requests on the Activity page | `TerminalSettingsEditor/OutsideActivity.*` |
+| The badge and its list with asking off | `src/cascadia/TerminalApp/TabRowControl.{xaml,cpp}` |
 | The Activity page's filter and "show all" landing | `TerminalSettingsEditor/Activity.cpp` (`ShowOnlyKind`), `MainPage::NavigateToActivity` |
 
 `WindowEmperor` hosts the server because it owns every `AppHost` in the process, which is what pane

@@ -32,7 +32,7 @@ namespace winrt::TerminalApp::implementation
         Tab(std::shared_ptr<Pane> rootPane);
 
         // Called after construction to perform the necessary setup, which relies on weak_ptr
-        void Initialize();
+        void Initialize(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         winrt::Microsoft::Terminal::Control::TermControl GetActiveTerminalControl() const;
         winrt::Microsoft::Terminal::Settings::Model::Profile GetFocusedProfile() const noexcept;
@@ -66,6 +66,11 @@ namespace winrt::TerminalApp::implementation
         void ActivateBellIndicatorTimer();
 
         void AddTextMatches(uint32_t count);
+        // A program outside asks about this tab, which isn't the open one.
+        void OutsideAsks(bool asks);
+        // A program outside typed into it. Says so in the place of the icon,
+        // until the tab is opened.
+        void OutsideTyped(const winrt::hstring& toolTip);
         void UpdateWatching();
 
         float CalcSnappedDimension(const bool widthOrHeight, const float dimension) const;
@@ -309,6 +314,8 @@ namespace winrt::TerminalApp::implementation
         bool _changingActivePane{ false };
         uint32_t _textMatches{ 0 };
         void _TextMatchesSeen();
+        bool _outsideAsks{ false };
+        bool _outsideTyped{ false };
 
         winrt::hstring _runtimeTabText{};
         bool _inRename{ false };

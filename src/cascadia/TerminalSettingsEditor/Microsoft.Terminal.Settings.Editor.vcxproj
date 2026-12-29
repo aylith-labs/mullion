@@ -77,6 +77,11 @@
     <ClInclude Include="Interaction.h">
       <DependentUpon>Interaction.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="OutsideControlPage.h">
+      <DependentUpon>OutsideControlPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="OutsideActivity.h" />
+    <ClInclude Include="OutsidePrograms.h" />
     <ClInclude Include="Compatibility.h">
       <DependentUpon>Compatibility.xaml</DependentUpon>
     </ClInclude>
@@ -260,6 +265,9 @@
     <Page Include="Interaction.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="OutsideControlPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Compatibility.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -371,6 +379,11 @@
     <ClCompile Include="Interaction.cpp">
       <DependentUpon>Interaction.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="OutsideControlPage.cpp">
+      <DependentUpon>OutsideControlPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="OutsideActivity.cpp" />
+    <ClCompile Include="OutsidePrograms.cpp" />
     <ClCompile Include="Compatibility.cpp">
       <DependentUpon>Compatibility.xaml</DependentUpon>
     </ClCompile>
@@ -597,6 +610,10 @@
       <DependentUpon>Interaction.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
+    <Midl Include="OutsideControlPage.idl">
+      <DependentUpon>OutsideControlPage.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
     <Midl Include="Compatibility.idl">
       <DependentUpon>Compatibility.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -693,6 +710,7 @@
     <ProjectReference Include="$(OpenConsoleDir)src\types\lib\types.vcxproj">
       <Project>{18D09A24-8240-42D6-8CB6-236EEE820263}</Project>
     </ProjectReference>
+    <ProjectReference Include="$(OpenConsoleDir)src\renderer\base\lib\base.vcxproj" />
     <ProjectReference Include="$(OpenConsoleDir)src\cascadia\WinRTUtils\WinRTUtils.vcxproj">
       <Project>{CA5CAD1A-039A-4929-BA2A-8BEB2E4106FE}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>

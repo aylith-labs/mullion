@@ -98,6 +98,7 @@
     <ClInclude Include="LanguageProfileNotifier.h" />
     <ClInclude Include="PaneSessionCapture.h" />
     <ClInclude Include="ActivityCause.h" />
+    <ClInclude Include="OutsidePanel.h" />
     <ClInclude Include="SplitChoice.h" />
     <ClInclude Include="ActivityRecord.h" />
     <ClInclude Include="ProcessCapture.h" />
@@ -240,6 +241,7 @@
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
+    <ClCompile Include="OutsidePanel.cpp" />
     <ClCompile Include="TerminalPage.ControlPipe.cpp">
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -263,6 +265,9 @@
     <ClCompile Include="TerminalPage.PopOut.cpp">
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="TerminalPage.OutsideControl.cpp">
+      <DependentUpon>TerminalPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="TerminalPage.Streamer.cpp">
       <DependentUpon>TerminalPage.xaml</DependentUpon>

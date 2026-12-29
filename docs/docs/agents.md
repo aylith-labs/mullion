@@ -21,6 +21,14 @@ gives when it reports a status. Mullion only looks at the programs in a pane whe
 that pane changes. In WSL it looks at most once a minute, so the icon can take a moment there. With
 [shell integration](shell-integration.md) on, it goes away as soon as the agent ends.
 
+For one that is not in the list, type the name of its program under **Other agents**. It gets a
+robot, or the icon you add after an equals sign, which is an emoji or the path of an image. The name
+of an agent from the list works too, to give it another icon. In `settings.json`:
+
+```json
+"moreAgents": ["my-agent", "other=🤖", "claude=C:/Pictures/claude.png"]
+```
+
 For agents with **Reopens its conversation** beside them, a pane comes back with the same
 conversation when Mullion starts again. See [Session restore](session-restore.md).
 

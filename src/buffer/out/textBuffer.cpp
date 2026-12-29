@@ -185,6 +185,7 @@ uintptr_t TextBuffer::_commitChargeOptimize(uintptr_t rowOffset) noexcept
 void TextBuffer::_decommit(til::CoordType rowsToKeep) noexcept
 {
     rowsToKeep = std::clamp(rowsToKeep, 0, _height);
+    _lastMutationId++;
 
     const auto pageSize = getPageSize();
     const auto oldWatermark = _commitWatermark;
@@ -2162,7 +2163,7 @@ std::wstring TextBuffer::GetWithControlSequences(const CopyRequest& req) const
 // Return Value:
 // - string containing the generated HTML. Empty if the copy request is invalid.
 std::string TextBuffer::GenHTML(const CopyRequest& req,
-                                const int fontHeightPoints,
+                                const float fontHeightPoints,
                                 const std::wstring_view fontFaceName,
                                 const COLORREF backgroundColor,
                                 const bool isIntenseBold,
@@ -2198,7 +2199,7 @@ std::string TextBuffer::GenHTML(const CopyRequest& req,
             // even with different font, add monospace as fallback
             fmt::format_to(std::back_inserter(htmlBuilder), FMT_COMPILE("font-family:'{}',monospace;"), til::u16u8(fontFaceName));
 
-            fmt::format_to(std::back_inserter(htmlBuilder), FMT_COMPILE("font-size:{}pt;"), fontHeightPoints);
+            fmt::format_to(std::back_inserter(htmlBuilder), FMT_COMPILE("font-size:{}pt;"), lroundf(fontHeightPoints));
 
             // note: MS Word doesn't support padding (in this way at least)
             // todo: customizable padding
@@ -2373,7 +2374,7 @@ std::string TextBuffer::GenHTML(const CopyRequest& req,
 // Return Value:
 // - string containing the generated RTF. Empty if the copy request is invalid.
 std::string TextBuffer::GenRTF(const CopyRequest& req,
-                               const int fontHeightPoints,
+                               const float fontHeightPoints,
                                const std::wstring_view fontFaceName,
                                const COLORREF backgroundColor,
                                const bool isIntenseBold,
@@ -2449,7 +2450,7 @@ std::string TextBuffer::GenRTF(const CopyRequest& req,
 
         // \fsN: specifies font size in half-points. E.g. \fs20 results in a font
         // size of 10 pts. That's why, font size is multiplied by 2 here.
-        fmt::format_to(std::back_inserter(contentBuilder), FMT_COMPILE("\\fs{}"), 2 * fontHeightPoints);
+        fmt::format_to(std::back_inserter(contentBuilder), FMT_COMPILE("\\fs{}"), lroundf(2 * fontHeightPoints));
 
         // Set the background color for the page. But the standard way (\cbN) to do
         // this isn't supported in Word. However, the following control words sequence
@@ -2581,23 +2582,19 @@ void TextBuffer::_AppendRTFText(std::string& contentBuilder, const std::wstring_
     }
 }
 
-// - maxRows: only the last this many rows are written.
-void TextBuffer::SerializeTo(HANDLE handle, const til::CoordType maxRows) const
+// Appends rows of the text buffer including ANSI escape code control sequences.
+// Arguments:
+// - firstRow - The first row to append.
+// - lastRow - The last one there is. The text ends with it.
+// - maxLength - Stops after the row that makes the buffer at least this long.
+// - state - Tracks state across multiple calls for subsequent rows.
+// - buffer - A string to write the serialized rows into.
+// Return Value:
+// - The row to continue with, which is lastRow + 1 if there are no more.
+til::CoordType TextBuffer::SerializeRows(const til::CoordType firstRow, const til::CoordType lastRow, const size_t maxLength, SerializationState& state, std::wstring& buffer) const
 {
-    static constexpr size_t writeThreshold = 32 * 1024;
-    std::wstring buffer;
-    buffer.reserve(writeThreshold + writeThreshold / 2);
-    buffer.push_back(L'\uFEFF');
-
-    std::optional<TextAttribute> previousTextAttr;
-    bool delayedLineBreak = false;
-
-    const til::CoordType lastRow = GetLastNonSpaceCharacter(nullptr).y;
-    const til::CoordType firstRow = std::max(0, lastRow - maxRows + 1);
-
-    // This iterates through each row. The exit condition is at the end
-    // of the for() loop so that we can properly handle file flushing.
-    for (til::CoordType currentRow = firstRow;; currentRow++)
+    auto currentRow = firstRow;
+    while (currentRow <= lastRow && buffer.size() < maxLength)
     {
         const auto& row = GetRowByOffset(currentRow);
 
@@ -2606,22 +2603,10 @@ void TextBuffer::SerializeTo(HANDLE handle, const til::CoordType maxRows) const
         const auto endX = row.GetReadableColumnCount();
         const bool addLineBreak = !row.WasWrapForced() || isLastRow;
 
-        _SerializeRow(row, startX, endX, addLineBreak, isLastRow, buffer, previousTextAttr, delayedLineBreak);
-
-        if (buffer.size() >= writeThreshold || isLastRow)
-        {
-            const auto fileSize = gsl::narrow<DWORD>(buffer.size() * sizeof(wchar_t));
-            DWORD bytesWritten = 0;
-            THROW_IF_WIN32_BOOL_FALSE(WriteFile(handle, buffer.data(), fileSize, &bytesWritten, nullptr));
-            THROW_WIN32_IF_MSG(ERROR_WRITE_FAULT, bytesWritten != fileSize, "failed to write");
-            buffer.clear();
-        }
-
-        if (isLastRow)
-        {
-            break;
-        }
+        _SerializeRow(row, startX, endX, addLineBreak, isLastRow, buffer, state.previousTextAttr, state.delayedLineBreak);
+        currentRow++;
     }
+    return currentRow;
 }
 
 // Serializes one row of the text buffer including ANSI escape code control sequences.

@@ -12,6 +12,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     inline constexpr std::wstring_view launchTag{ L"Launch_Nav" };
     inline constexpr std::wstring_view sessionRestoreTag{ L"SessionRestore_Nav" };
     inline constexpr std::wstring_view interactionTag{ L"Interaction_Nav" };
+    inline constexpr std::wstring_view outsideControlTag{ L"OutsideControl_Nav" };
     inline constexpr std::wstring_view linkTooltipTag{ L"LinkTooltip_Nav" };
     inline constexpr std::wstring_view integrationsTag{ L"Integrations_Nav" };
     inline constexpr std::wstring_view agentsTag{ L"Agents_Nav" };
@@ -34,6 +35,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         // fails at construction rather than merely rendering no icon.
         std::pair{ sessionRestoreTag, L"\xE777" }, /* Update Restore */
         std::pair{ interactionTag, L"\xE7C9" }, /* Touch Pointer */
+        std::pair{ outsideControlTag, L"\xEA18" }, /* Shield */
         std::pair{ linkTooltipTag, L"\xE71B" }, /* Link */
         std::pair{ integrationsTag, L"\xE774" }, /* Globe */
         std::pair{ agentsTag, L"\xE99A" }, /* Robot */

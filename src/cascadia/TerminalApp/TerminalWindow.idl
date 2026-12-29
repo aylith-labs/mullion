@@ -198,5 +198,13 @@ namespace TerminalApp
         // answered. Every window gets every call: the badge is there to say the
         // pipe is being used at all, not which window it was used on.
         void ControlPipeCallRecorded(ControlPipeCall call);
+
+        // Asking before a program outside does something. `leads`: questions
+        // open by themselves in this window, and in no other one.
+        void OutsideControlChanged(Boolean asks, Boolean leads);
+        // Shows the newest question as a notification, or takes that away.
+        void OutsideControlNotify();
+        // By the number of a tab that OutsideControl knows.
+        Boolean HasOutsideTab(UInt64 id);
     }
 }

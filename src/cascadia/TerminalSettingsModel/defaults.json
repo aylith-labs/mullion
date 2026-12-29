@@ -612,6 +612,7 @@
         { "command": "popOutPane", "id": "Terminal.PopOutPane" },
         { "command": "readAloud", "id": "Terminal.ReadAloud" },
         { "command": "toggleStreamerMode", "id": "Terminal.ToggleStreamerMode" },
+        { "command": "openOutsideControl", "id": "Terminal.OpenOutsideControl" },
         { "command": "toggleTabPinned", "id": "Terminal.ToggleTabPinned" },
         { "command": "toggleReadOnlyMode", "id": "Terminal.ToggleReadOnlyMode" },
         { "command": "enableReadOnlyMode", "id": "Terminal.EnableReadOnlyMode" },
@@ -799,6 +800,7 @@
         // Links
         { "keys": "ctrl+shift+o", "id": "Terminal.LabelLinksToOpen" },
         { "keys": "ctrl+shift+l", "id": "Terminal.FocusLinkCard" },
+        { "keys": "ctrl+shift+y", "id": "Terminal.OpenOutsideControl" },
 
         // Scrollback
         { "keys": "ctrl+shift+down", "id": "Terminal.ScrollDown" },

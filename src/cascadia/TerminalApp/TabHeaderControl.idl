@@ -22,6 +22,10 @@ namespace TerminalApp
         void HideGroup();
         void ShowIcon(Windows.UI.Xaml.Controls.IconElement icon);
         Double GroupChipWidth();
+        // A program outside asks about this tab.
+        void ShowOutsideLine(Boolean show);
+        // One typed into it, as the tooltip says. Nothing: it is seen.
+        void ShowOutsideSign(String toolTip);
 
         Boolean InRename { get; };
 

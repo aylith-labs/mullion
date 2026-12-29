@@ -270,7 +270,7 @@ namespace winrt::TerminalApp::implementation
 
         _RefreshThemeRoutine();
 
-        auto args = winrt::make_self<SystemMenuChangeArgs>(RS_(L"SettingsMenuItem"),
+        auto args = winrt::make_self<SystemMenuChangeArgs>(RS_(L"SystemMenuSettingsItem"),
                                                            SystemMenuChangeAction::Add,
                                                            SystemMenuItemHandler(this, &TerminalWindow::_OpenSettingsUI));
         SystemMenuChangeRequested.raise(*this, *args);
@@ -1579,6 +1579,27 @@ namespace winrt::TerminalApp::implementation
         {
             _root->ControlPipeCallRecorded(call);
         }
+    }
+
+    void TerminalWindow::OutsideControlChanged(const bool asks, const bool leads)
+    {
+        if (_root)
+        {
+            _root->OutsideControlChanged(asks, leads);
+        }
+    }
+
+    void TerminalWindow::OutsideControlNotify()
+    {
+        if (_root)
+        {
+            _root->OutsideControlNotify();
+        }
+    }
+
+    bool TerminalWindow::HasOutsideTab(const uint64_t id) const
+    {
+        return _root && _root->HasOutsideTab(id);
     }
 
     bool TerminalWindow::ShouldImmediatelyHandoffToElevated()

@@ -81,6 +81,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void NavigateToLinkCardSettings(const winrt::hstring& page);
         void NavigateToDocumentationTopic(const winrt::hstring& topicElementName);
         void NavigateToActivity(const winrt::hstring& kind);
+        void NavigateToOutsideControl();
+        void NavigateToOutsideActivity(const winrt::hstring& search);
+        til::typed_event<> OutsideTestRequested;
         bool TryPropagateHostingWindow(IInspectable object) noexcept;
         uint64_t GetHostingWindow() const noexcept;
 

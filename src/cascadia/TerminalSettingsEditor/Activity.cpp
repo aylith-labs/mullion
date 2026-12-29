@@ -600,6 +600,27 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
+    bool ActivityViewModel::ShowsRequests() const noexcept
+    {
+        return _kindChoiceIndex > 0 && KindOrder[static_cast<size_t>(_kindChoiceIndex) - 1] == AL::Kind::ControlPipe;
+    }
+
+    void ActivityViewModel::RequestAnswers(OutsideSettings::Answers value)
+    {
+        if (std::exchange(_requests.answers, value) != value)
+        {
+            _applyFilter();
+        }
+    }
+
+    void ActivityViewModel::RequestFilters(bool value)
+    {
+        if (std::exchange(_requests.filters, value) != value)
+        {
+            _NotifyChanges(L"ShowsFilters", L"ShowsStatus", L"Entries");
+        }
+    }
+
     void ActivityViewModel::ProgramChoiceIndex(int32_t value)
     {
         if (_rebuildingChoices)
@@ -690,12 +711,20 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         std::vector<ActivityGroup> groups;
         std::unordered_map<std::wstring, size_t> byKey;
         size_t matched{ 0 };
+        const auto requests{ ShowsRequests() };
+        _requests.counts = {};
+        _requests.firstAnswered.clear();
 
         for (size_t i = 0; i < _all.size(); ++i)
         {
             const auto& record{ _all[i] };
             const auto& derived{ _derived[i] };
 
+            if (requests && !record.answer.empty())
+            {
+                // Newest first, so the last one stays.
+                _requests.firstAnswered = record.timestamp;
+            }
             if (!kind.empty() && std::wstring_view{ record.kind } != kind)
             {
                 continue;
@@ -711,6 +740,20 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             if (!needle.empty() && record.searchText.find(needle) == std::wstring::npos)
             {
                 continue;
+            }
+
+            if (requests)
+            {
+                const auto answers{ OutsideSettings::AnswersOf(record) };
+                ++_requests.counts[static_cast<size_t>(OutsideSettings::Answers::All)];
+                if (answers != OutsideSettings::Answers::All)
+                {
+                    ++_requests.counts[static_cast<size_t>(answers)];
+                }
+                if (_requests.answers != OutsideSettings::Answers::All && _requests.answers != answers)
+                {
+                    continue;
+                }
             }
 
             ++matched;
@@ -758,6 +801,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     key.append(record.caller);
                     key.push_back(L'\n');
                     key.append(record.reason);
+                    // And what became of it.
+                    key.push_back(L'\n');
+                    key.append(record.answer);
+                    key.append(record.answeredBy);
                 }
                 break;
             case GroupMode::Program:
@@ -799,14 +846,26 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             group.sameParent = group.sameParent && group.newest->parentExe == record.parentExe;
             group.sameReason = group.sameReason && group.newest->reason == record.reason;
             group.sameCaller = group.sameCaller && group.newest->caller == record.caller;
+            group.sameAnswer = group.sameAnswer && group.newest->answer == record.answer && group.newest->answeredBy == record.answeredBy;
         }
 
         const ActivityEntryOptions options{ _useAbsoluteTime, _showCommandLines };
         _entries.Clear();
+        _requests.lines.clear();
         for (const auto& group : groups)
         {
-            _entries.Append(*ActivityEntryViewModel::From(group, options));
+            if (requests)
+            {
+                _requests.lines.push_back({ *group.newest, group.count, group.oldestTimestamp, group.sameProgram && group.sameCaller, group.sameCommandLine, group.sameAnswer });
+            }
+            else
+            {
+                _entries.Append(*ActivityEntryViewModel::From(group, options));
+            }
         }
+        _requests.kind = _kindChoiceIndex;
+        _requests.find = _filter;
+        _requests.absoluteTime = _useAbsoluteTime;
 
         if (_logPath.empty())
         {
@@ -822,14 +881,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
         else if (mode == GroupMode::None)
         {
-            _statusText = winrt::hstring{ RS_fmt(L"Activity_Count/Text", _entries.Size(), _all.size()) };
+            _statusText = winrt::hstring{ RS_fmt(L"Activity_Count/Text", groups.size(), _all.size()) };
         }
         else
         {
-            _statusText = winrt::hstring{ RS_fmt(L"Activity_GroupCount/Text", _entries.Size(), matched, _all.size()) };
+            _statusText = winrt::hstring{ RS_fmt(L"Activity_GroupCount/Text", groups.size(), matched, _all.size()) };
         }
 
-        _NotifyChanges(L"Entries", L"StatusText", L"HasEntries");
+        _NotifyChanges(L"Entries", L"StatusText", L"HasEntries", L"ShowsRequests", L"ShowsOtherEvents", L"ShowsFilters", L"ShowsStatus");
     }
 
     Activity::Activity()
@@ -853,6 +912,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
         BringIntoViewWhenLoaded(focus);
 
+        _entriesRevoker = _ViewModel.PropertyChanged(winrt::auto_revoke, [weakThis = get_weak()](auto&&, const winrt::Windows::UI::Xaml::Data::PropertyChangedEventArgs& changed) {
+            if (const auto page = weakThis.get(); page && changed.PropertyName() == L"Entries")
+            {
+                page->_showRequests();
+            }
+        });
+        _showRequests();
+
         TraceLoggingWrite(
             g_hTerminalSettingsEditorProvider,
             "NavigatedToPage",
@@ -860,6 +927,46 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             TraceLoggingValue("activity", "PageId", "The identifier of the page that was navigated to"),
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+    }
+
+    void Activity::OnNavigatedFrom(const NavigationEventArgs& /*e*/)
+    {
+        _entriesRevoker.revoke();
+    }
+
+    // Made once somebody looks at them.
+    void Activity::_showRequests()
+    {
+        const auto model = winrt::get_self<ActivityViewModel>(_ViewModel);
+        if (!model->ShowsRequests())
+        {
+            return;
+        }
+        if (!_requests)
+        {
+            const auto with = [weakThis = get_weak()](auto action) {
+                return [weakThis, action](auto value) {
+                    if (const auto page = weakThis.get())
+                    {
+                        action(*winrt::get_self<ActivityViewModel>(page->_ViewModel), value);
+                    }
+                };
+            };
+            OutsideSettings::RequestsHost host;
+            host.find = with([](ActivityViewModel& vm, const winrt::hstring& text) { vm.Filter(text); });
+            host.kind = with([](ActivityViewModel& vm, int32_t kind) { vm.KindChoiceIndex(kind); });
+            host.answers = with([](ActivityViewModel& vm, OutsideSettings::Answers answers) { vm.RequestAnswers(answers); });
+            host.filters = with([](ActivityViewModel& vm, bool on) { vm.RequestFilters(on); });
+            _requests = OutsideSettings::Requests::Make(Model::OutsideControl::SharedInstance(), std::move(host));
+            RequestsHead().Child(_requests->Head());
+            RequestsList().Child(_requests->List());
+        }
+        auto shown = model->Requests();
+        for (const auto& item : EventFilterBox().Items())
+        {
+            shown.kinds.push_back(winrt::unbox_value_or<winrt::hstring>(item.as<winrt::Windows::UI::Xaml::Controls::ComboBoxItem>().Content(), {}));
+        }
+        _requests->Show(std::move(shown));
     }
 
     void Activity::RefreshButton_Click(const Windows::Foundation::IInspectable& /*sender*/, const Windows::UI::Xaml::RoutedEventArgs& /*e*/)

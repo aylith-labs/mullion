@@ -3,8 +3,14 @@
 
 #include "pch.h"
 #include "SessionRestoreViewModel.h"
+#include "KeptProgram.g.cpp"
 #include "SessionRestoreViewModel.g.cpp"
 #include "EnumEntry.h"
+
+#include <WtExeUtils.h>
+#include <winrt/Microsoft.Terminal.TerminalConnection.h>
+#include <winrt/Windows.Globalization.DateTimeFormatting.h>
+#include <shellapi.h>
 
 #include <til/io.h>
 #include <til/string.h>
@@ -22,6 +28,22 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     {
         INITIALIZE_BINDABLE_ENUM_SETTING(FirstWindowPreference, FirstWindowPreference, FirstWindowPreference, L"Globals_FirstWindowPreference", L"Content");
         INITIALIZE_BINDABLE_ENUM_SETTING(ResumeSessionNotification, ResumeSessionNotification, ResumeSessionNotification, L"Globals_ResumeSessionNotification", L"Content");
+
+        const Windows::Globalization::DateTimeFormatting::DateTimeFormatter formatter{ L"shortdate shorttime" };
+        for (const auto& session : TerminalConnection::ConptyConnection::KeptSessions())
+        {
+            // See WindowEmperor::_keepProgramsRunning.
+            const std::wstring_view description{ session.Description };
+            const auto lineBreak = description.find(L'\n');
+            const auto time = formatter.Format(winrt::clock::from_time_t(session.Since));
+
+            const auto program = winrt::make_self<KeptProgram>();
+            program->Id(session.Id);
+            program->Profile(winrt::hstring{ description.substr(0, lineBreak) });
+            program->Title(lineBreak == std::wstring_view::npos ? winrt::hstring{} : winrt::hstring{ description.substr(lineBreak + 1) });
+            program->Detail(winrt::hstring{ session.IsRunning ? RS_fmt(L"SessionRestore_KeptProgramSince", time) : RS_fmt(L"SessionRestore_KeptProgramEnded", time) });
+            _KeptPrograms.Append(*program);
+        }
 
         PropertyChanged([this](auto&&, const PropertyChangedEventArgs& args) {
             const auto viewModelProperty{ args.PropertyName() };
@@ -109,47 +131,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         return ContentEnabled() && _Settings.GlobalSettings().PersistBufferPeriodically();
     }
 
-    static winrt::hstring _joinPrograms(const Windows::Foundation::Collections::IVector<winrt::hstring>& list)
-    {
-        if (!list)
-        {
-            return {};
-        }
-        std::wstring joined;
-        for (const auto& entry : list)
-        {
-            if (!joined.empty())
-            {
-                joined.append(L", ");
-            }
-            joined.append(entry);
-        }
-        return winrt::hstring{ joined };
-    }
-
-    static Windows::Foundation::Collections::IVector<winrt::hstring> _splitPrograms(std::wstring_view text)
-    {
-        std::vector<winrt::hstring> entries;
-        for (const auto& part : til::split_iterator{ text, L',' })
-        {
-            const auto trimmed = til::trim(part, L' ');
-            if (!trimmed.empty())
-            {
-                entries.emplace_back(trimmed);
-            }
-        }
-        // An empty list is stored as nothing at all, so the key drops out of
-        // settings.json instead of persisting as a confusing empty array.
-        if (entries.empty())
-        {
-            return nullptr;
-        }
-        return winrt::single_threaded_vector<winrt::hstring>(std::move(entries));
-    }
-
     winrt::hstring SessionRestoreViewModel::ResumeExtraProgramsText()
     {
-        return _joinPrograms(_Settings.GlobalSettings().ResumeExtraPrograms());
+        return JoinList(_Settings.GlobalSettings().ResumeExtraPrograms());
     }
 
     void SessionRestoreViewModel::ResumeExtraProgramsText(const winrt::hstring& value)
@@ -158,13 +142,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
-        _Settings.GlobalSettings().ResumeExtraPrograms(_splitPrograms(value));
+        _Settings.GlobalSettings().ResumeExtraPrograms(SplitList(value));
         _NotifyChanges(L"ResumeExtraProgramsText", L"AnyResumeEnabled", L"ResumeNotificationEnabled");
     }
 
     winrt::hstring SessionRestoreViewModel::ResumeExcludedProgramsText()
     {
-        return _joinPrograms(_Settings.GlobalSettings().ResumeExcludedPrograms());
+        return JoinList(_Settings.GlobalSettings().ResumeExcludedPrograms());
     }
 
     void SessionRestoreViewModel::ResumeExcludedProgramsText(const winrt::hstring& value)
@@ -173,7 +157,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
-        _Settings.GlobalSettings().ResumeExcludedPrograms(_splitPrograms(value));
+        _Settings.GlobalSettings().ResumeExcludedPrograms(SplitList(value));
         _NotifyChanges(L"ResumeExcludedProgramsText");
     }
 
@@ -260,6 +244,43 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             line.push_back(blocks[std::min<size_t>(level, 7)]);
         }
         return winrt::hstring{ line };
+    }
+
+    winrt::hstring SessionRestoreViewModel::KeptProgramsSummary() const
+    {
+        const auto count = _KeptPrograms.Size();
+        return count ? winrt::to_hstring(count) : RS_(L"SessionRestore_KeptProgramsNone");
+    }
+
+    void SessionRestoreViewModel::OpenKeptProgram(const Editor::KeptProgram& program)
+    {
+        // This gets to the window that was used last, which is this one.
+        const auto path = GetWtExePath();
+        const auto arguments = fmt::format(FMT_COMPILE(L"-w 0 new-tab -p {} --sessionId {}"), program.Profile(), program.Id());
+        SHELLEXECUTEINFOW info{ .cbSize = sizeof(info) };
+        info.fMask = SEE_MASK_NOASYNC;
+        info.lpFile = path.c_str();
+        info.lpParameters = arguments.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        if (LOG_IF_WIN32_BOOL_FALSE(ShellExecuteExW(&info)))
+        {
+            _removeKeptProgram(program);
+        }
+    }
+
+    void SessionRestoreViewModel::EndKeptProgram(const Editor::KeptProgram& program)
+    {
+        TerminalConnection::ConptyConnection::EndKept(program.Id());
+        _removeKeptProgram(program);
+    }
+
+    void SessionRestoreViewModel::_removeKeptProgram(const Editor::KeptProgram& program)
+    {
+        if (uint32_t index; _KeptPrograms.IndexOf(program, index))
+        {
+            _KeptPrograms.RemoveAt(index);
+            _NotifyChanges(L"KeptProgramsSummary");
+        }
     }
 
     winrt::hstring SessionRestoreViewModel::PersistCostSummary()

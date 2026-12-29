@@ -491,6 +491,9 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
 {
     _assertIsMainThread();
 
+    // Whatever comes of it, the windows have to know.
+    const auto follow = wil::scope_exit([&]() { FollowOutsideControl(); });
+
     if (!settings.ControlPipeEnabled())
     {
         _controlPipe.reset();
@@ -501,6 +504,16 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
     // slips in ahead of it.
     const auto asked = _controlPipeAsking->IsOn();
     _controlPipeAsking->TurnOn(settings.ControlPipeAsks());
+    if (_controlPipeAsking->IsOn() && !_outsideChanged)
+    {
+        _outsideChanged = _controlPipeAsking->Control().Changed(winrt::auto_revoke, [posted = _outsidePosted, window = _window.get()](auto&&, auto&&) {
+            // Any thread, and as often as programs ask: one message for all of them.
+            if (!posted->exchange(true) && !PostMessageW(window, WM_OUTSIDE_CONTROL, 0, 0))
+            {
+                posted->store(false);
+            }
+        });
+    }
     if (!asked && _controlPipeAsking->IsOn() && _controlPipeAsking->Control().WantsFirstStart())
     {
         [](winrt::Microsoft::Terminal::Settings::Model::OutsideControl control) -> winrt::fire_and_forget {
@@ -542,6 +555,9 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
         entry.answeredBy = record.answeredBy;
         entry.answerAfterMs = record.answerAfterMs;
         entry.answerSince = record.answerSince;
+        entry.looksLike = record.looksLike;
+        entry.title = record.tabTitle;
+        entry.detail = record.actionName;
         AL::Record(entry);
 
         // The list is a glance and the log has it all, so a program that sends
@@ -567,6 +583,123 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
     if (server->Start())
     {
         _controlPipe = std::move(server);
+    }
+}
+
+void WindowEmperor::FollowOutsideControl() const
+{
+    if (!_outsidePosted->exchange(true) && !PostMessageW(_window.get(), WM_OUTSIDE_CONTROL, 0, 0))
+    {
+        _outsidePosted->store(false);
+    }
+}
+
+// Tells every window what outside control has to show, and one of them that
+// questions open there: the one in front, or else the one with the tab that the
+// oldest question is about. Nothing here brings a window forward or moves the
+// keyboard; if Mullion isn't in front, the taskbar button flashes or a
+// notification leads there.
+void WindowEmperor::_followOutsideControl()
+{
+    _assertIsMainThread();
+    using winrt::Microsoft::Terminal::Settings::Model::OutsideBehind;
+
+    // Before anything is read: what changes from here on posts again.
+    _outsidePosted->store(false);
+
+    const auto& control = _controlPipeAsking->Control();
+    if (!control)
+    {
+        return;
+    }
+    const auto asks = _controlPipeAsking->IsOn();
+
+    // Lets waiting time run out, and comes back when it does so next.
+    const auto next = control.Tick();
+    if (!std::exchange(_outsideTimerIsSet, true))
+    {
+        _outsideTimer.Tick([this](auto&&, auto&&) {
+            _outsideTimer.Stop();
+            FollowOutsideControl();
+        });
+    }
+    _outsideTimer.Stop();
+    if (next >= 0)
+    {
+        _outsideTimer.Interval(std::chrono::milliseconds{ std::clamp<int64_t>(next, 20, 60'000) });
+        _outsideTimer.Start();
+    }
+
+    const auto questions = control.Questions();
+    const auto oldest = questions.Size() != 0 ? questions.GetAt(0) : nullptr;
+    const auto find = [&](auto&& wanted) -> AppHost* {
+        for (const auto& host : _windows)
+        {
+            // A small window has room for the one pane it was made for.
+            if (!host->Logic().PoppedOut() && wanted(*host))
+            {
+                return host.get();
+            }
+        }
+        return nullptr;
+    };
+    const auto foreground = GetForegroundWindow();
+    auto leads = find([&](AppHost& host) { return host.GetWindow()->GetHandle() == foreground; });
+    const auto isInFront = leads != nullptr;
+    if (!leads && oldest && oldest.Id() == _outsideQuestion)
+    {
+        // A question doesn't change windows while somebody is elsewhere.
+        leads = find([&](AppHost& host) { return &host == _outsideLeads; });
+    }
+    if (!leads && oldest)
+    {
+        const auto tab = oldest.Asks().GetAt(0).Request().Tab();
+        leads = find([&](AppHost& host) { return host.Logic().HasOutsideTab(tab); });
+    }
+    if (!leads)
+    {
+        leads = _mostRecentWindow();
+    }
+    _outsideLeads = leads;
+    _outsideQuestion = oldest ? oldest.Id() : 0;
+
+    for (const auto& host : _windows)
+    {
+        try
+        {
+            host->Logic().OutsideControlChanged(asks, host.get() == leads);
+        }
+        CATCH_LOG();
+    }
+
+    auto newest = _outsideCalled;
+    for (const auto& question : questions)
+    {
+        newest = std::max(newest, question.Id());
+    }
+    const auto isNew = std::exchange(_outsideCalled, newest) != newest;
+    if (!leads)
+    {
+        return;
+    }
+    if (isNew && !isInFront)
+    {
+        const auto behind = control.Behind();
+        // A window in the notification area has no taskbar button.
+        const auto hasButton = IsWindowVisible(leads->GetWindow()->GetHandle()) != FALSE;
+        if (behind == OutsideBehind::Notify || (behind == OutsideBehind::Flash && !hasButton))
+        {
+            _outsideNotified = true;
+            leads->Logic().OutsideControlNotify();
+        }
+        else if (behind == OutsideBehind::Flash)
+        {
+            leads->FlashUntilInFront();
+        }
+    }
+    else if (!oldest && std::exchange(_outsideNotified, false))
+    {
+        leads->Logic().OutsideControlNotify();
     }
 }
 
@@ -1269,6 +1402,14 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         const auto env = stringFromDoubleNullTerminated(envMem.get());
         const auto cwd = wil::GetCurrentDirectoryW<std::wstring>();
         const auto showCmd = gsl::narrow_cast<uint32_t>(nCmdShow);
+
+        // For profiles with "keepRunning". See _keepProgramsRunning for why not when elevated.
+        // Before the first pane is restored: its program may be one that is still running.
+        if (!Utils::IsRunningElevated())
+        {
+            const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+            TerminalConnection::ConptyConnection::SetKeeperDirectory(winrt::hstring{ (settingsDirectory / L"KeepRunning").native() });
+        }
 
         // Restore persisted windows.
         const auto state = ApplicationState::SharedInstance();
@@ -2209,6 +2350,15 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             }
             return 0;
         }
+        case WM_OUTSIDE_CONTROL:
+        {
+            try
+            {
+                _followOutsideControl();
+            }
+            CATCH_LOG();
+            return 0;
+        }
         case WM_NOTIFY_FROM_NOTIFICATION_AREA:
             switch (LOWORD(lParam))
             {
@@ -2312,7 +2462,8 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             return TRUE;
         case WM_ENDSESSION:
             _exitReason = L"Windows is shutting down or signing out (WM_ENDSESSION)";
-            _finalizeSessionPersistence();
+            // An update closes us the same way. After that the programs go on.
+            _finalizeSessionPersistence(WI_IsFlagClear(lParam, ENDSESSION_CLOSEAPP));
             _skipPersistence = true;
             PostQuitMessage(0);
             return 0;
@@ -2492,7 +2643,7 @@ void WindowEmperor::_recordAppExit() const
 // Each control does its own write on a background thread (see
 // TermControl::PersistToPathInBackground). Serializing a pane writes its whole
 // scrollback with no cap, so doing this inline every few minutes would be a
-// hitch the user can feel. Nothing waits for the results: whatever is still
+// hitch the user can feel. A pane without new text writes nothing. Nothing waits for the results: whatever is still
 // in flight when the next round comes is skipped by the control's own guard.
 void WindowEmperor::_persistBuffers() const
 {
@@ -2630,18 +2781,6 @@ std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
     const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
     std::vector<std::wstring> filenames;
 
-    // If the app is running elevated, we create files with a mandatory
-    // integrity label (ML) of "High" (HI) for reading and writing (NR, NW).
-    wil::unique_hlocal_security_descriptor sd;
-    SECURITY_ATTRIBUTES sa{};
-    if (admin)
-    {
-        unsigned long cb;
-        THROW_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"S:(ML;;NRNW;;;HI)", SDDL_REVISION_1, wil::out_param_ptr<PSECURITY_DESCRIPTOR*>(sd), &cb));
-        sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-        sa.lpSecurityDescriptor = sd.get();
-    }
-
     for (const auto pane : host.Logic().Panes())
     {
         try
@@ -2670,16 +2809,48 @@ std::vector<std::wstring> WindowEmperor::_writePaneBuffers(AppHost& host) const
             auto filename = fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId);
             const auto path = settingsDirectory / filename;
 
-            if (wil::unique_hfile file{ CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) })
-            {
-                control.PersistTo(reinterpret_cast<int64_t>(file.get()));
-                filenames.emplace_back(std::move(filename));
-            }
+            // Also if there's nothing new to write, because then the file from before is still good.
+            filenames.emplace_back(std::move(filename));
+            control.PersistToPath(winrt::hstring{ path.native() }, admin);
         }
         CATCH_LOG();
     }
 
     return filenames;
+}
+
+// For panes whose profile says that their program goes on when the window is closed. The
+// handover also writes the pane's text, whether or not windows are restored with their content:
+// it belongs to the program as much as its screen does.
+void WindowEmperor::_keepProgramsRunning(AppHost& host) const
+{
+    // Their console host would have to run from a folder that the user can write to without being
+    // an administrator.
+    if (_app.Logic().IsRunningElevated())
+    {
+        return;
+    }
+
+    const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+    for (const auto pane : host.Logic().Panes())
+    {
+        try
+        {
+            const auto term = pane.try_as<winrt::TerminalApp::ITerminalPaneContent>();
+            const auto control = term ? term.GetTermControl() : nullptr;
+            const auto connection = control ? control.Connection() : nullptr;
+            if (!connection)
+            {
+                continue;
+            }
+
+            const auto path = settingsDirectory / fmt::format(FMT_COMPILE(L"buffer_{}.txt"), connection.SessionId());
+            const auto profile = term.GetProfile();
+            const auto description = fmt::format(FMT_COMPILE(L"{}\n{}"), profile ? profile.Guid() : winrt::guid{}, control.Title());
+            control.KeepRunning(winrt::hstring{ path.native() }, winrt::hstring{ description });
+        }
+        CATCH_LOG();
+    }
 }
 
 // Called for a window that is closing while the app stays up, before its panes
@@ -2723,6 +2894,8 @@ try
     {
         return;
     }
+
+    _keepProgramsRunning(host);
 
     const auto state = ApplicationState::SharedInstance();
     if (_app.Logic().Settings().GlobalSettings().FirstWindowPreference() == FirstWindowPreference::PersistedLayoutAndContent)
@@ -2799,7 +2972,7 @@ try
 }
 CATCH_LOG()
 
-void WindowEmperor::_finalizeSessionPersistence() const
+void WindowEmperor::_finalizeSessionPersistence(const bool signingOut) const
 {
     using namespace std::string_view_literals;
 
@@ -2832,6 +3005,15 @@ void WindowEmperor::_finalizeSessionPersistence() const
     if (wantsPersistence)
     {
         _restoreWindowsClosedOnTheWayOut(state);
+    }
+
+    // Windows ends every program when the user signs out, so there is nothing to keep.
+    if (!signingOut)
+    {
+        for (const auto& w : _windows)
+        {
+            _keepProgramsRunning(*w);
+        }
     }
 
     // If we neither need a cleanup nor want to persist, we can exit early.
@@ -2909,6 +3091,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
     // Now remove the "buffer_{guid}.txt" files that shouldn't be there.
     if (_needsPersistenceCleanup)
     {
+        for (const auto& session : winrt::Microsoft::Terminal::TerminalConnection::ConptyConnection::KeptSessions())
+        {
+            bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, session.Id));
+        }
+
         const auto filter = fmt::format(FMT_COMPILE(L"{}\\{}*"), settingsDirectory.native(), filenamePrefix);
 
         // This could also use std::filesystem::directory_iterator.

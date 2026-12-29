@@ -139,6 +139,8 @@ namespace OutsideGate
         { "ToggleBroadcastInput", "toggleBroadcastInput", "", false, L"Turn typing into every pane of this tab on or off" },
         { "OpenScratchpad", "experimental.openScratchpad", "", false, L"Open a scratchpad" },
         { "OpenAbout", "openAbout", "" },
+        // It puts the keyboard on the question, which only a person may do.
+        { "OpenOutsideControl", "openOutsideControl", "", true },
         { "QuickFix", "quickFix", "" },
         { "OpenCWD", "openCWD", "", true },
         { "OpenWorkspace", "openWorkspace", "name", true },

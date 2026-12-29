@@ -149,6 +149,8 @@ namespace Microsoft::Terminal::ActivityLog
         AppendField(line, "answerAfterMs", entry.answerAfterMs > 0 ? std::optional{ entry.answerAfterMs } : std::nullopt);
         AppendField(line, "answerSince", entry.answerSince > 0 ? std::optional{ entry.answerSince } : std::nullopt);
 
+        AppendField(line, "looksLike", entry.looksLike);
+
         // Which Terminal wrote this. With two slots registered and several
         // windows open, "which process was this" is half the question.
         line += fmt::format(",\"loggerPid\":{}", loggerPid);

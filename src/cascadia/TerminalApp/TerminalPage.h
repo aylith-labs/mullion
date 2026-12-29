@@ -19,6 +19,7 @@
 #include "WindowListRequest.g.h"
 #include "Toast.h"
 #include "JumplistIconCache.h"
+#include "OutsidePanel.h"
 #include "ActivityRecord.h"
 
 #include "WindowsPackageManagerFactory.h"
@@ -232,6 +233,13 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeStatus ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, hstring requireContains);
         TerminalApp::ControlPipeHoverResult ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);
+
+        // Asking before a program outside does something. See
+        // TerminalPage.OutsideControl.cpp; UI thread only.
+        void OutsideControlChanged(bool asks, bool leads);
+        void OutsideControlNotify();
+        bool OutsideControlGoToTab(uint64_t id);
+        bool HasOutsideTab(uint64_t id) const;
 
         // A mullion:// link. See TerminalPage.Links.cpp
         safe_void_coroutine OpenLink(winrt::hstring text);
@@ -600,6 +608,24 @@ namespace winrt::TerminalApp::implementation
 
         winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
         void _FollowStreamerMode();
+
+        // What hangs from the badge. Null as long as nobody is asked.
+        std::shared_ptr<OutsidePanel::Panel> _outside;
+        std::optional<OutsidePanel::Badge> _outsideBadge;
+        Windows::UI::Xaml::FrameworkElement::LayoutUpdated_revoker _outsideLayout;
+        bool _outsideWired{ false };
+        // The newest entry whose tab was marked.
+        uint64_t _outsideMarked{ 0 };
+        // Every window's page; all of them are on this thread.
+        static inline std::vector<winrt::weak_ref<TerminalPage>> _outsidePages;
+        void _makeOutside(const Microsoft::Terminal::Settings::Model::OutsideControl& control);
+        void _outsideDrawn();
+        safe_void_coroutine _outsideTest();
+        void _placeOutside();
+        void _drawOutsideBadge();
+        void _outsideTabAsked(uint64_t id);
+        void _markTypedTabs(const Microsoft::Terminal::Settings::Model::OutsideControl& control);
+
         static ::Microsoft::Terminal::Core::ControlKeyStates _GetPressedModifierKeys() noexcept;
         static void _ClearKeyboardState(const WORD vkey, const WORD scanCode) noexcept;
         void _HookupKeyBindings(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap) noexcept;
@@ -644,7 +670,6 @@ namespace winrt::TerminalApp::implementation
         bool _TabStripIsVertical() const noexcept;
         void _SetBackgroundImage(const winrt::Microsoft::Terminal::Settings::Model::IAppearanceConfig& newAppearance);
 
-        void _DuplicateFocusedTab();
         void _DuplicateTab(const Tab& tab);
 
         safe_void_coroutine _ExportTab(const Tab& tab, winrt::hstring filepath);
@@ -737,7 +762,7 @@ namespace winrt::TerminalApp::implementation
         void _SetAcceleratorForMenuItem(Windows::UI::Xaml::Controls::MenuFlyoutItem& menuItem, const winrt::Microsoft::Terminal::Control::KeyChord& keyChord);
 
         safe_void_coroutine _PasteFromClipboardHandler(const IInspectable sender,
-                                                       const Microsoft::Terminal::Control::PasteFromClipboardEventArgs eventArgs);
+                                                       const IInspectable eventArgs);
 
         safe_void_coroutine _OpenHyperlinkHandler(const IInspectable sender, const Microsoft::Terminal::Control::OpenHyperlinkEventArgs eventArgs);
         void _HyperlinkTooltipActionInvokedHandler(const IInspectable& sender, const Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs& eventArgs);
@@ -749,7 +774,7 @@ namespace winrt::TerminalApp::implementation
         static bool _IsUriSupported(const winrt::Windows::Foundation::Uri& parsedUri);
         static bool _IsLocalHostname(const std::wstring_view host) noexcept;
         std::wstring _GetWslDistroForControl(const IInspectable& sender) const;
-        bool _IsUriConsideredSomewhatSafe(const winrt::Windows::Foundation::Uri& parsedUri) const;
+        bool _IsUriConsideredSomewhatSafe(const winrt::Windows::Foundation::Uri& parsedUri, std::wstring_view launchTarget) const;
 
         void _ShowCouldNotOpenDialog(winrt::hstring reason, winrt::hstring uri);
         bool _CopyText(bool dismissSelection, bool singleLine, bool withControlSequences, Microsoft::Terminal::Control::CopyFormat formats);
@@ -757,13 +782,13 @@ namespace winrt::TerminalApp::implementation
         safe_void_coroutine _SetTaskbarProgressHandler(const IInspectable sender, const IInspectable eventArgs);
 
         safe_void_coroutine _copyToClipboard(IInspectable, Microsoft::Terminal::Control::WriteToClipboardEventArgs args) const;
-        void _PasteText();
 
         safe_void_coroutine _ControlNoticeRaisedHandler(const IInspectable sender, const Microsoft::Terminal::Control::NoticeEventArgs eventArgs);
         void _ShowControlNoticeDialog(const winrt::hstring& title, const winrt::hstring& message);
 
         safe_void_coroutine _LaunchSettings(const Microsoft::Terminal::Settings::Model::SettingsTarget target);
 
+        bool _tabDragDropEnabled() const;
         void _TabDragStarted(const IInspectable& sender, const IInspectable& eventArgs);
         void _TabDragCompleted(const IInspectable& sender, const IInspectable& eventArgs);
 

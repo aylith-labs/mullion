@@ -42,6 +42,9 @@ public:
         // takes ownership of. Posted, not sent: the client already has its
         // answer, and the tab row's badge can wait for the UI thread.
         WM_CONTROL_PIPE_ACTIVITY,
+        // Posted when something changed that outside control shows: a question,
+        // an answer, its settings, or which window is in front.
+        WM_OUTSIDE_CONTROL,
     };
 
     // Used by WM_GET_WINDOW_LIST.  Callers allocate a vector on their
@@ -66,6 +69,8 @@ public:
     static std::wstring DescribeProgramsWaiting(uint32_t count);
     // OpenWindow is used for opening a new window or summoning an existing window by name.
     void OpenWindow(const winrt::hstring& name);
+    // From any thread. Comes back to _followOutsideControl.
+    void FollowOutsideControl() const;
 
 private:
     struct SummonWindowSelectionArgs
@@ -102,7 +107,8 @@ private:
     static bool _shouldPersistPeriodically(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
     void _setupSessionPersistence(bool enabled);
     void _persistState(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
-    void _finalizeSessionPersistence() const;
+    void _finalizeSessionPersistence(bool signingOut = false) const;
+    void _keepProgramsRunning(AppHost& host) const;
     void _rememberClosedWindow(AppHost& host);
     void _restoreWindowsClosedOnTheWayOut(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
     std::vector<std::wstring> _writePaneBuffers(AppHost& host) const;
@@ -114,6 +120,7 @@ private:
     void _checkWindowsForNotificationIcon();
     bool _focusWaitingProgram() const;
     void _setupAumid(const std::wstring& aumid);
+    void _followOutsideControl();
     void _setupControlPipe(const winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings& settings);
     void _handleControlPipeRequest(ControlPipeExchange& exchange) const;
     void _inspectControlPipeRequest(ControlPipeExchange& exchange, AppHost* target, const ControlPipe::PaneAddress& address) const;
@@ -156,6 +163,17 @@ private:
     std::wstring _pendingAumid;
     std::shared_ptr<ControlPipeAsking> _controlPipeAsking = std::make_shared<ControlPipeAsking>();
     std::unique_ptr<ControlPipeServer> _controlPipe;
+    // See _followOutsideControl.
+    std::shared_ptr<std::atomic<bool>> _outsidePosted = std::make_shared<std::atomic<bool>>(false);
+    winrt::Microsoft::Terminal::Settings::Model::OutsideControl::Changed_revoker _outsideChanged;
+    SafeDispatcherTimer _outsideTimer;
+    bool _outsideTimerIsSet = false;
+    bool _outsideNotified = false;
+    // The window that shows the questions, and the one it was chosen for.
+    AppHost* _outsideLeads = nullptr;
+    uint64_t _outsideQuestion = 0;
+    // The newest question that was called attention to.
+    uint64_t _outsideCalled = 0;
     std::unique_ptr<ResourceSampler> _resourceSampler;
 
 #if 0 // #ifdef NDEBUG
