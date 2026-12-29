@@ -172,7 +172,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         const std::array rows{ OutsideSeeRule(), OutsideTypeRule(), OutsideActRule(), OutsideFrontRule() };
         const std::array names{ RS_(L"OutsideControlPage_KindSee"), RS_(L"OutsideControlPage_KindType"), RS_(L"OutsideControlPage_KindAct"), RS_(L"OutsideControlPage_KindFront") };
-        const std::vector words{ RS_(L"OutsideControlPage_Allow"), RS_(L"OutsideControlPage_Ask"), RS_(L"OutsideControlPage_Block") };
+        const std::vector words{ RS_(L"OutsideControlPage_Allow"), RS_(L"OutsideControlPage_AskWord"), RS_(L"OutsideControlPage_Block") };
         for (size_t i = 0; i < Kinds.size(); ++i)
         {
             // One for each: its resources can belong to one element only.

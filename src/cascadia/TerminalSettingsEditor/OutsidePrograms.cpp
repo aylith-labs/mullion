@@ -683,7 +683,7 @@ namespace OutsideSettings
         // One that is only known by its name can't be allowed anything: whoever
         // uses the name would be.
         const auto onlyName = program.Tie() == MTSM::OutsideTie::Name;
-        const std::vector words{ RS_(L"OutsideControlPage_Allow"), RS_(L"OutsideControlPage_Ask"), RS_(L"OutsideControlPage_Block") };
+        const std::vector words{ RS_(L"OutsideControlPage_Allow"), RS_(L"OutsideControlPage_AskWord"), RS_(L"OutsideControlPage_Block") };
         for (size_t i = 0; i < Kinds.size(); ++i)
         {
             const auto kind = Kinds[i];
