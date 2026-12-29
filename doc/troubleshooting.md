@@ -228,6 +228,9 @@ argument has its localized name; every key named in the Settings Model exists in
 the resw) and runs in CI **before** the build. Nothing later can catch this: the
 offending commit compiled, packaged and passed both test suites.
 
+An empty event log does not rule a crash out: see "The window vanished and there is no
+crash record" in `.claude/skills/terminal-fork-diagnostics/SKILL.md`.
+
 ### What found it, with no build and no running Terminal
 
 Windows was already writing full dumps to `%LOCALAPPDATA%\CrashDumps`, and the
