@@ -385,7 +385,8 @@ namespace winrt::TerminalApp::implementation
     {
         const auto commands = std::exchange(_commands, {});
         const auto control = _hostControl();
-        if (!commands.empty() && !_over && control)
+        // Once tmux detaches, it is the shell that reads what comes next, and it would run that.
+        if (!commands.empty() && !_over && !_detaching && control)
         {
             control.SendTmuxCommand(commands);
         }
@@ -423,6 +424,7 @@ namespace winrt::TerminalApp::implementation
             if (self && (args.Character() == L'q' || args.Character() == L'Q'))
             {
                 self->_send(L"detach-client");
+                self->_detaching = true;
             }
         });
         _connectionStateChanged = control.ConnectionStateChanged(winrt::auto_revoke, [weak](auto&&, auto&&) {
@@ -650,8 +652,10 @@ namespace winrt::TerminalApp::implementation
     {
         const auto pane = _panes.find(id);
         const auto window = pane != _panes.end() ? _windows.find(pane->second.window) : _windows.end();
-        // The focus goes from one to the next while panes are arranged. Only where it ends counts.
-        if (window == _windows.end() || pane->second.control.FocusState() == FocusState::Unfocused)
+        // The focus goes from one to the next while panes are arranged. Only where it ends counts,
+        // or what the user clicked.
+        const auto focus = pane != _panes.end() ? pane->second.control.FocusState() : FocusState::Unfocused;
+        if (window == _windows.end() || focus == FocusState::Unfocused || (window->second.settling && focus != FocusState::Pointer))
         {
             return;
         }
@@ -842,6 +846,14 @@ namespace winrt::TerminalApp::implementation
     {
         const auto tab = window.second.tab;
         const auto changed = !window.second.arranged || !window.second.layout.SameShape(layout);
+        if (changed)
+        {
+            window.second.settling = true;
+            window.second.arrangedAt = std::chrono::steady_clock::now();
+            window.second.wantsFocus = window.second.wantsFocus || !window.second.arranged || std::ranges::any_of(_panes, [&](const auto& pane) {
+                return pane.second.window == window.first && pane.second.control.FocusState() != FocusState::Unfocused;
+            });
+        }
         window.second.layout = std::move(layout);
         window.second.arranged = true;
         window.second.asked.clear();
@@ -880,6 +892,71 @@ namespace winrt::TerminalApp::implementation
         {
             tab->EnterZoom();
         }
+
+        if (changed)
+        {
+            // XAML looks for another one to focus once a pane that had the focus is taken out. That
+            // is after this, and what is typed would go there.
+            _queue.TryEnqueue(DispatcherQueuePriority::Low, [weak = weak_from_this(), id = window.first]() {
+                const auto self = weak.lock();
+                const auto strong = self ? self->_page.get() : nullptr;
+                if (!strong)
+                {
+                    return;
+                }
+                if (const auto it = self->_windows.find(id); it != self->_windows.end())
+                {
+                    self->_refocus(*strong, *it);
+                }
+            });
+            _sizesChanged();
+        }
+    }
+
+    // Gives the focus back to the pane that tmux says is the active one.
+    void TmuxControl::_refocus(TerminalPage& page, WindowEntry& window)
+    {
+        const auto tab = window.second.tab;
+        const auto pane = _leafOf(window, window.second.activePane);
+        if (!pane)
+        {
+            return;
+        }
+        tab->ActivatePane(pane);
+        const auto it = _panes.find(window.second.activePane);
+        if (window.second.wantsFocus && page._GetFocusedTabImpl() == tab && it->second.control.FocusState() == FocusState::Unfocused)
+        {
+            pane->GetContent().Focus(FocusState::Programmatic);
+        }
+    }
+
+    // False while a new pane still slides in. Its size, and that of the one next to it, is only
+    // right once it is there.
+    bool TmuxControl::_settle(TerminalPage& page)
+    {
+        for (auto& window : _windows)
+        {
+            if (!window.second.settling)
+            {
+                continue;
+            }
+            auto slides = false;
+            if (const auto root = window.second.tab->GetRootPane())
+            {
+                root->WalkTree([&](const auto& pane) {
+                    const auto element = pane->GetRootElement();
+                    slides = slides || !std::isnan(element.Width()) || !std::isnan(element.Height());
+                });
+            }
+            if (slides && std::chrono::steady_clock::now() - window.second.arrangedAt < std::chrono::seconds{ 1 })
+            {
+                return false;
+            }
+            _refocus(page, window);
+            window.second.settling = false;
+            window.second.wantsFocus = false;
+        }
+        return true;
     }
 
     void TmuxControl::_activate(TerminalPage& page, WindowEntry& window)
@@ -1147,7 +1224,16 @@ namespace winrt::TerminalApp::implementation
     {
         _sizeTimer.Stop();
         const auto page = _page.get();
-        if (!page || _over || _sendSize(*page))
+        if (!page || _over)
+        {
+            return;
+        }
+        if (!_settle(*page))
+        {
+            _sizeTimer.Start();
+            return;
+        }
+        if (_sendSize(*page))
         {
             return;
         }
@@ -1334,7 +1420,8 @@ namespace winrt::TerminalApp::implementation
                                                                 nullptr;
         if (window && where)
         {
-            _send(fmt::format(FMT_COMPILE(L"swap-pane -s %{} -t '{{{}-of}}'"), window->second.activePane, std::wstring_view{ where }));
+            // -d: it stays the active one, at its new place.
+            _send(fmt::format(FMT_COMPILE(L"swap-pane -d -s %{} -t '{{{}-of}}'"), window->second.activePane, std::wstring_view{ where }));
         }
     }
 

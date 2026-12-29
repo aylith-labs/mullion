@@ -88,6 +88,10 @@ namespace winrt::TerminalApp::implementation
             bool arranged{ false };
             int64_t activePane{ -1 };
             std::vector<PaneSize> asked;
+            // Its panes were just put together anew, and the focus still goes from one to the next.
+            bool settling{ false };
+            bool wantsFocus{ false };
+            std::chrono::steady_clock::time_point arrangedAt;
 
             TmuxWindow();
             TmuxWindow(TmuxWindow&&) noexcept;
@@ -123,6 +127,8 @@ namespace winrt::TerminalApp::implementation
         bool _matches(const std::shared_ptr<Pane>& pane, const Layout& layout, bool apply) const;
         bool _matches(const std::shared_ptr<Pane>& pane, const Layout& layout, size_t begin, size_t end, bool apply) const;
         void _activate(TerminalPage& page, WindowEntry& window);
+        void _refocus(TerminalPage& page, WindowEntry& window);
+        bool _settle(TerminalPage& page);
         std::shared_ptr<Pane> _newPane(TerminalPage& page, int64_t window, const Layout& leaf);
 
         winrt::Windows::Foundation::Size _cellSize() const;
@@ -153,6 +159,7 @@ namespace winrt::TerminalApp::implementation
         int64_t _session{ -1 };
         int64_t _activeWindow{ -1 };
         bool _over{ false };
+        bool _detaching{ false };
         std::wstring _exitReason;
 
         std::optional<std::wstring> _block;

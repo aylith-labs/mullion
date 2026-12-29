@@ -2010,29 +2010,25 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Process one line at a time
         for (;;)
         {
-            // Get the (CR)LF position
-            const auto lf = std::min(remaining.size(), remaining.find(L'\n'));
-
-            // Strip off the CR
-            auto lineEnd = lf;
-            if (lineEnd != 0 && remaining[lineEnd - 1] == L'\r')
+            const auto lf = remaining.find(L'\n');
+            auto line = remaining.substr(0, lf);
+            if (line.ends_with(L'\r'))
             {
-                lineEnd -= 1;
+                line.remove_suffix(1);
             }
 
-            // Split into line and whatever comes after
-            const auto line = remaining.substr(0, lineEnd);
-            remaining = remaining.substr(std::min(remaining.size(), lf + 1));
-
             // This will not just print the line but also handle delay wrap, etc.
-            _terminal->GetAdaptDispatch().PrintString(line);
+            if (!line.empty())
+            {
+                _terminal->GetAdaptDispatch().PrintString(line);
+            }
 
-            if (remaining.empty())
+            if (lf == std::wstring_view::npos)
             {
                 break;
             }
-
-            _terminal->GetAdaptDispatch().LineFeed(DispatchTypes::LineFeedType::DependsOnMode);
+            _terminal->GetAdaptDispatch().LineFeed(DispatchTypes::LineFeedType::WithReturn);
+            remaining.remove_prefix(lf + 1);
         }
     }
 
