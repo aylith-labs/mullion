@@ -142,7 +142,7 @@ static wil::com_ptr<ID2D1Brush> createBrush(ID2D1DeviceContext* renderTarget, co
             u32 value = 0;
             for (size_t i = 0; i < sum.size(); ++i)
             {
-                value |= static_cast<u32>(clamp(sum[i] * scale + 0.5f, 0.0f, 255.0f)) << (i * 8);
+                value |= static_cast<u32>(std::clamp(sum[i] * scale + 0.5f, 0.0f, 255.0f)) << (i * 8);
             }
             *pixel++ = value;
         }
