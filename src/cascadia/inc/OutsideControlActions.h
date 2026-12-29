@@ -159,6 +159,16 @@ namespace OutsideGate
                 out.name += out.name.empty() ? L"" : L"; ";
                 out.name += known->label.empty() ? WordsOfKey(known->key) : std::wstring{ known->label };
             }
+            if (known->key == "exportBuffer")
+            {
+                // Without one it opens a dialog to choose a file.
+                const auto path = json.isObject() ? json["path"] : Json::Value{};
+                if (!path.isString() || path.asString().empty())
+                {
+                    out.status = Status::Refused;
+                    return;
+                }
+            }
             auto separator = L": ";
             for (const auto& argument : json.isObject() ? json.getMemberNames() : Json::Value::Members{})
             {

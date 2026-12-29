@@ -224,6 +224,9 @@ namespace OutsideGate
             "SetFullScreen",
             // Windows activates a window it maximizes or restores.
             "SetMaximized",
+            // The frame is drawn anew, and the window put above the others.
+            "ToggleFocusMode",
+            "SetFocusMode",
         };
         return details::IsOneOf(name, names);
     }

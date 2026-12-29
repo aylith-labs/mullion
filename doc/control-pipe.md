@@ -464,10 +464,10 @@ Windows are told about what was only added to the list once a second at most.
 | `ping`, `skill` | none | never asked about |
 
 `run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`, except
-when it only types. `toggleAlwaysOnTop`, `toggleFullscreen`, `setFullScreen` and `setMaximized` can put the window above
-others, so they need a yes to both kinds: running an action and bringing a tab to the front. "Always"
-for an action means that action with exactly those arguments, because `newTab` with a command line is
-not `newTab`.
+when it only types. `toggleAlwaysOnTop`, `toggleFullscreen`, `setFullScreen`, `setMaximized`, `toggleFocusMode` and
+`setFocusMode` can put the window above others, so they need a yes to both kinds: running an action and
+bringing a tab to the front. "Always" for an action means that action with exactly those arguments,
+because `newTab` with a command line is not `newTab`.
 
 An action that closes panes or restarts one can only be allowed once, or refused: what it would end the
 next time, nobody has seen. That is so for `closePane`, `closeOtherPanes`, `closeTab`, `closeOtherTabs`,

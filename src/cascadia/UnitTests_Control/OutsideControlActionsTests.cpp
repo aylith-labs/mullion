@@ -37,6 +37,8 @@ namespace ControlUnitTests
         TEST_METHOD(AListDoesNotActElsewhere);
         TEST_METHOD(EveryActionHasAPlaceInAList);
         TEST_METHOD(WhatEndsProgramsIsKnown);
+        TEST_METHOD(ThePoppedOutPanesAreNamed);
+        TEST_METHOD(TheHelperTalksToMullionOnly);
         TEST_METHOD(ValuesCannotPoseAsSomethingElse);
 
     private:
@@ -230,6 +232,12 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["scrollUp",{"action":"renameWindow","name":"_quake"}]})"));
         VERIFY_IS_FALSE(_refused(LR"({"action":"renameWindow","name":"quake"})"));
         VERIFY_IS_FALSE(_refused(LR"({"action":"renameTab","title":"_quake"})"));
+        // A dialog to choose a file.
+        VERIFY_IS_TRUE(_refused(LR"("exportBuffer")"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"exportBuffer"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"exportBuffer","path":""})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"exportBuffer","path":null})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"exportBuffer","path":"C:\\demo\\a.txt"})"));
         // The first of two would be shown, and the last one done.
         VERIFY_IS_TRUE(ReadAction(LR"({"action":"newTab","commandline":"a","commandline":"b"})").status == Status::Bad);
 
@@ -384,7 +392,9 @@ namespace ControlUnitTests
         {
             VERIFY_IS_TRUE(ReadAction(json).comesToFront, json);
         }
-        VERIFY_IS_FALSE(ReadAction(LR"("toggleFocusMode")").comesToFront);
+        VERIFY_IS_TRUE(ReadAction(LR"("toggleFocusMode")").comesToFront);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"setFocusMode","isFocusMode":true})").comesToFront);
+        VERIFY_IS_FALSE(ReadAction(LR"("togglePaneZoom")").comesToFront);
 
         // Whatever Mullion looks up the running programs for ends some.
         const auto source = _source(L"TerminalPage.ControlPipe.cpp", L"TerminalApp");
@@ -396,6 +406,33 @@ namespace ControlUnitTests
         {
             VERIFY_IS_TRUE(action == "MultipleActions" || EndsPrograms(action), _wide(action).c_str());
         }
+    }
+
+    void OutsideControlActionsTests::ThePoppedOutPanesAreNamed()
+    {
+        // There is no page here, so this reads the source. Every closing action
+        // finds its panes in one place, and that one looks for a pane that is
+        // in a window of its own.
+        const auto source = _source(L"TerminalPage.ControlPipe.cpp", L"TerminalApp");
+        const auto from = source.find("void TerminalPage::_controlPipeWouldEnd(");
+        VERIFY_IS_TRUE(from != std::string::npos);
+        const auto body = source.substr(from, source.find("\n    }\n", from) - from);
+        const auto add = body.substr(0, body.find("const auto addTab = "));
+        VERIFY_IS_TRUE(add.find("PoppedOutPaneContent::Find(one->GetContent())") != std::string::npos);
+        VERIFY_ARE_EQUAL(size_t{ 1 }, _all(body, "(GetTerminalControl\\(\\))").size());
+    }
+
+    void OutsideControlActionsTests::TheHelperTalksToMullionOnly()
+    {
+        // Every command goes through the one function that opens a pipe, and
+        // that gives up before it writes or reads anything.
+        const auto source = _source(L"mullion-pipe.ps1", L"../../skills/mullion/scripts");
+        VERIFY_ARE_EQUAL(size_t{ 1 }, _all(source, "(NamedPipeClientStream)").size());
+        const auto check = source.find("if (-not $issuer) { throw ");
+        VERIFY_IS_TRUE(check != std::string::npos);
+        VERIFY_IS_TRUE(source.find("NamedPipeClientStream") < check);
+        VERIFY_IS_TRUE(check < source.find("$writer.WriteLine("));
+        VERIFY_IS_TRUE(check < source.find("$reader.ReadLine"));
     }
 
     void OutsideControlActionsTests::ValuesCannotPoseAsSomethingElse()

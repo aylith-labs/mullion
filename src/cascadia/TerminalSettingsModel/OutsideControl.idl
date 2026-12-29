@@ -403,7 +403,8 @@ namespace Microsoft.Terminal.Settings.Model
         // To be called when a card has drawn this revision and a person can see
         // it, every time it is drawn anew. The time to read starts here, and
         // GiveAnswer does nothing for a yes to what was never shown. True if
-        // something in it was new; Changed comes with Questions then.
+        // something in it was new; Changed comes with Questions then. Not as
+        // long as streamer mode hides something in it: that isn't shown.
         Boolean Shown(UInt64 question, UInt32 revision);
         OutsideAnswered GiveAnswer(UInt64 question, UInt32 revision, OutsideAnswer answer);
         Boolean LeaveOut(UInt64 question, UInt64 ask);
