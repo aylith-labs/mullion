@@ -3826,6 +3826,11 @@
           "description": "When set to true, a program that this profile starts keeps running when its window is closed, when the terminal is updated and when it quits. It is there again, with everything it printed in between, when the window is restored. Closing its tab ends it. Applies to new tabs, but not in windows opened as administrator.",
           "type": "boolean"
         },
+        "tmuxControl": {
+          "default": false,
+          "description": "When set to true, tmux can show its windows as tabs and its panes as panes. It does so when it is started with \"tmux -CC\". A program in the terminal can open tabs this way.",
+          "type": "boolean"
+        },
         "compatibility.reloadEnvironmentVariables": {
           "default": true,
           "description": "When set to true, when opening a new tab or pane it will get reloaded environment variables.",

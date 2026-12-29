@@ -52,6 +52,32 @@ window.FEATURE_DETAILS = {
       "There is no request for it in Windows Terminal.",
   },
 
+  "tmux": {
+    problem:
+      "tmux keeps programs running on a server, but it draws its windows and panes itself, inside one tab. The mouse, scrolling, search and selecting work its way or not at all, and every shortcut starts with a prefix.",
+    how:
+      "tmux has a mode in which it leaves the drawing to the terminal. Mullion opens a tab for each window and a pane for each pane, and tells tmux what you do to them. They change when tmux says so, so another client of the session, or a script, can change them too.",
+    steps: [
+      "Open a profile in Settings, go to <em>Terminal Emulation</em> and turn on <em>Show tmux windows as tabs</em>.",
+      "Run <code>tmux -CC</code> in it, or <code>ssh server -t tmux -CC new -A -s work</code>.",
+      "Open tabs and split panes with the shortcuts you know. They are windows and panes of tmux.",
+      "Press <kbd>Q</kbd> in the first tab to detach. <code>tmux -CC attach</code> brings everything back.",
+    ],
+    settings: [
+      { key: "tmuxControl", def: "false", note: "Per profile. A program in the terminal can open tabs this way." },
+    ],
+    media: [
+      { base: "tmux", caption: "A tmux session with three windows. The selected one has three panes." },
+    ],
+    notes: [
+      "Closing a tab or a pane ends what runs in it. Closing the window doesn't.",
+      "The tabs of tmux can't be dragged to another window.",
+      "The <a href=\"docs/?t=tmux\">documentation</a> says what each action does in tmux.",
+    ],
+    upstream:
+      "Asked for in #3656. The part that talks to tmux started as #18928, which is still open there.",
+  },
+
   "keep-running": {
     problem:
       "A program ends with its window. Close the wrong one, or update the terminal, and an hour of work is gone. Session restore brings back the text and can start the program again, but it can't bring back the one that was running.",

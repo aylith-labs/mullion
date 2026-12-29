@@ -5724,6 +5724,14 @@ This action is applied immediately and cannot be undone.</value>
     <value>Which windows, panes and programs come back when the terminal starts, and what saving pane contents costs.</value>
     <comment>Additional text presented near "Documentation_TopicSessionRestore.Header".</comment>
   </data>
+  <data name="Documentation_TopicTmux.Header" xml:space="preserve">
+    <value>tmux</value>
+    <comment>{Locked} Header for a documentation topic about showing the windows of tmux as tabs.</comment>
+  </data>
+  <data name="Documentation_TopicTmux.Description" xml:space="preserve">
+    <value>Showing the windows of a tmux session as tabs, what your shortcuts do in them, and how to leave.</value>
+    <comment>Additional text presented near "Documentation_TopicTmux.Header". {Locked="tmux"}</comment>
+  </data>
   <data name="Documentation_TopicActivityLog.Header" xml:space="preserve">
     <value>Activity log</value>
     <comment>Header for a documentation topic about the record of every program the terminal started.</comment>

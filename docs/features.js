@@ -17,6 +17,14 @@
 window.RELEASE = "b86e596";
 window.FEATURES = [
   {
+    id: "tmux", title: "The windows of tmux are tabs, and its panes are panes",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "b86e596",
+    dateAdded: "2026-12-29",
+    commits: ["COMMIT"], files: 1, ins: 1, del: 1,
+    desc: "Start tmux with tmux -CC, here or on a server, and work with its windows and panes as with any tab: scroll, select, search, split and drag borders. Close the window and the session goes on. Attach again and the tabs are back.",
+  },
+  {
     id: "keep-running", title: "Close the window, and the program keeps running",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     after: "b86e596",
