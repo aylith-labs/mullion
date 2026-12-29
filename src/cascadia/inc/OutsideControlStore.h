@@ -384,31 +384,9 @@ namespace OutsideGate
 
     namespace store
     {
-        // Whether two entries are the answer about one program.
-        inline bool SameProgram(const Program& a, const Program& b) noexcept
-        {
-            if (a.tie != b.tie)
-            {
-                return false;
-            }
-            switch (a.tie)
-            {
-            case Tie::Publisher:
-                return a.publisher == b.publisher && details::SameNoCase(a.path, b.path);
-            case Tie::File:
-                return a.hash == b.hash && details::SameNoCase(a.path, b.path);
-            case Tie::Key:
-                return SameHash(a.keyHash, b.keyHash);
-            case Tie::Name:
-                return details::SameNoCase(a.name, b.name);
-            default:
-                return false;
-            }
-        }
-
         inline const Program* FindSame(const std::vector<Program>& programs, const Program& program) noexcept
         {
-            const auto found = std::find_if(programs.begin(), programs.end(), [&](const Program& other) { return SameProgram(other, program); });
+            const auto found = std::find_if(programs.begin(), programs.end(), [&](const Program& other) { return details::SameProgram(other, program); });
             return found == programs.end() ? nullptr : &*found;
         }
 

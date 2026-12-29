@@ -62,6 +62,10 @@ namespace OutsideGate
             std::function<Time()> untilMidnight;
             // How long after a save that failed the next try is.
             uint32_t retryMilliseconds{ 5000 };
+            // How often it is told that nothing but the list has grown. A
+            // program that is refused again and again must not keep a window
+            // busy with that.
+            uint32_t tellMilliseconds{ 1000 };
         };
 
         // `changed` is told what changed, on whichever thread changed it, and
@@ -97,6 +101,7 @@ namespace OutsideGate
                 _mutexName.append(hex.begin(), hex.end());
             }
             _retry = CreateThreadpoolTimer([](PTP_CALLBACK_INSTANCE, void* self, PTP_TIMER) noexcept { static_cast<Service*>(self)->_again(); }, this, nullptr);
+            _tell = CreateThreadpoolTimer([](PTP_CALLBACK_INSTANCE, void* self, PTP_TIMER) noexcept { static_cast<Service*>(self)->_tellLate(); }, this, nullptr);
             const std::scoped_lock lock{ _lock };
             _sync();
             _savedAt = _world.now();
@@ -105,18 +110,22 @@ namespace OutsideGate
 
         ~Service()
         {
-            if (_retry)
+            // Either of them can set the other one, so first neither is set
+            // any more.
             {
-                SetThreadpoolTimer(_retry, nullptr, 0, 0);
-                WaitForThreadpoolTimerCallbacks(_retry, TRUE);
+                const std::scoped_lock lock{ _lock };
+                _isClosing = true;
+            }
+            for (const auto timer : { _tell, _retry })
+            {
+                if (timer)
+                {
+                    SetThreadpoolTimer(timer, nullptr, 0, 0);
+                    WaitForThreadpoolTimerCallbacks(timer, TRUE);
+                    CloseThreadpoolTimer(timer);
+                }
             }
             Flush();
-            if (_retry)
-            {
-                SetThreadpoolTimer(_retry, nullptr, 0, 0);
-                WaitForThreadpoolTimerCallbacks(_retry, TRUE);
-                CloseThreadpoolTimer(_retry);
-            }
         }
 
         // Saves what isn't saved at once: when a program last asked, and how
@@ -261,7 +270,7 @@ namespace OutsideGate
             case Outcome::Busy:
                 return { "busy", "Too many requests are waiting." };
             case Outcome::TooLong:
-                return { "denied", "This is too long to show in a question. Send at most " + std::to_string(MaxAskedText) + " characters at a time." };
+                return { "denied", ticket._request.tooLong ? std::string{ "This action is too long to show in a question." } : "This is too long to show in a question. Send at most " + std::to_string(MaxAskedText) + " characters at a time." };
             case Outcome::NotAsked:
                 return { decision.error.empty() ? "failed" : decision.error, {} };
             default:
@@ -313,6 +322,14 @@ namespace OutsideGate
 
         // ---- what a person does ----------------------------------------------
 
+        // Drawn, and in front of the person. Until then no yes counts.
+        bool Shown(uint64_t question, uint32_t revision)
+        {
+            auto out = false;
+            _do([&]() { out = _gate.Shown(question, revision, _world.now()); });
+            return out;
+        }
+
         Answered Give(uint64_t question, uint32_t revision, Answer answer)
         {
             Answered out;
@@ -324,6 +341,13 @@ namespace OutsideGate
         {
             auto out = false;
             _do([&]() { out = _gate.LeaveOut(question, ask, _world.now()); });
+            return out;
+        }
+
+        bool CanTakeBack(uint64_t undo)
+        {
+            auto out = false;
+            _do([&]() { out = _gate.CanTakeBack(undo); });
             return out;
         }
 
@@ -394,8 +418,9 @@ namespace OutsideGate
         {
             uint64_t out = 0;
             _change([&]() {
-                // Not for one the list doesn't show whole.
-                if (const auto found = _entry(entry); found && !found->client.path.empty() && !(found->cut && found->request.kind == Kind::Act))
+                // Not for one the list doesn't show whole, and not for what
+                // would end other programs the next time.
+                if (const auto found = _entry(entry); found && !found->client.path.empty() && !found->request.closes && !(found->cut && found->request.kind == Kind::Act))
                 {
                     out = _gate.AddProgram(found->client, found->request.kind, found->request.action, found->request.actionName, _world.now());
                 }
@@ -500,12 +525,54 @@ namespace OutsideGate
                         _save();
                     });
                 }
-                changes = _gate.TakeChanges() | (errorBefore != _saveError ? ChangedSettings : 0u);
+                _untold |= _gate.TakeChanges() | (errorBefore != _saveError ? ChangedSettings : 0u);
+                changes = _toTell();
             }
             if (changes != 0 && _changed)
             {
                 _changed(changes);
             }
+        }
+
+        // What to tell now. Something new in the list alone waits for the next
+        // time, and a timer makes sure that there is one.
+        uint32_t _toTell() noexcept
+        {
+            const auto now = GetTickCount64();
+            if (_untold == ChangedActivity && _tell && !_isClosing && now - _toldAt < _world.tellMilliseconds)
+            {
+                if (!std::exchange(_tellIsSet, true))
+                {
+                    const auto due = -static_cast<int64_t>(_world.tellMilliseconds - (now - _toldAt)) * 10000;
+                    FILETIME time{ static_cast<DWORD>(due), static_cast<DWORD>(due >> 32) };
+                    SetThreadpoolTimer(_tell, &time, 0, 0);
+                }
+                return 0;
+            }
+            if (_untold != 0)
+            {
+                _toldAt = now;
+            }
+            return std::exchange(_untold, 0);
+        }
+
+        void _tellLate() noexcept
+        try
+        {
+            uint32_t changes = 0;
+            {
+                const std::scoped_lock lock{ _lock };
+                _tellIsSet = false;
+                changes = std::exchange(_untold, 0);
+                _toldAt = GetTickCount64();
+            }
+            if (changes != 0 && _changed)
+            {
+                _changed(changes);
+            }
+        }
+        catch (...)
+        {
         }
 
         // The same for what is to be kept: with the newest file, and saved.
@@ -637,7 +704,7 @@ namespace OutsideGate
         void _failed() noexcept
         {
             _saveError = _file.Error();
-            if (_retry)
+            if (_retry && !_isClosing)
             {
                 auto due = -static_cast<int64_t>(_world.retryMilliseconds) * 10000;
                 FILETIME time{ static_cast<DWORD>(due), static_cast<DWORD>(due >> 32) };
@@ -676,6 +743,12 @@ namespace OutsideGate
         Saved _base;
         DWORD _saveError{ ERROR_SUCCESS };
         PTP_TIMER _retry{ nullptr };
+        // What changed since `_changed` was last called, and when that was.
+        PTP_TIMER _tell{ nullptr };
+        uint32_t _untold{ 0 };
+        uint64_t _toldAt{ 0 };
+        bool _tellIsSet{ false };
+        bool _isClosing{ false };
         Time _savedAt{ 0 };
         // Whether what is in the file, or that there is none, is known.
         bool _known{ false };

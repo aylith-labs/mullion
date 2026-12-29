@@ -78,6 +78,7 @@ namespace OutsideGate
             { L"cscript", Host::WindowsScript },
             { L"code", Host::VSCode },
             { L"code - insiders", Host::VSCode },
+            { L"code-tunnel", Host::VSCode },
             { L"code - oss", Host::VSCode },
             { L"vscodium", Host::VSCode },
             { L"cursor", Host::VSCode },
@@ -85,6 +86,9 @@ namespace OutsideGate
             { L"wsl", Host::Wsl },
             { L"wslhost", Host::Wsl },
             { L"wslrelay", Host::Wsl },
+            { L"ubuntu", Host::Wsl },
+            { L"debian", Host::Wsl },
+            { L"kali", Host::Wsl },
             // Not in the design's list. Each runs what it is handed, so its
             // file says as little as python.exe's.
             { L"bash", Host::Other },
@@ -121,12 +125,40 @@ namespace OutsideGate
             { L"java", Host::Other },
             { L"javaw", Host::Other },
             { L"dotnet", Host::Other },
+            // By their symbols: what every .NET program is started by.
+            { L"apphost", Host::Other },
+            { L"singlefilehost", Host::Other },
+            { L"csi", Host::Other },
+            { L"fsi", Host::Other },
+            { L"fsianycpu", Host::Other },
+            { L"ghci", Host::Other },
+            { L"xonsh", Host::Other },
+            { L"elvish", Host::Other },
+            // Editors and debuggers that take commands from whoever starts them.
+            { L"vim", Host::Other },
+            { L"gvim", Host::Other },
+            { L"nvim", Host::Other },
+            { L"nvim-qt", Host::Other },
+            { L"emacs", Host::Other },
+            { L"runemacs", Host::Other },
+            { L"emacsclient", Host::Other },
+            { L"gdb", Host::Other },
+            { L"lldb", Host::Other },
+            { L"cdb", Host::Other },
+            { L"ntsd", Host::Other },
+            { L"windbg", Host::Other },
+            { L"docker", Host::Other },
             { L"electron", Host::Other },
             { L"autohotkey", Host::Other },
             { L"autohotkey32", Host::Other },
             { L"autohotkey64", Host::Other },
             { L"autohotkeyu32", Host::Other },
             { L"autohotkeyu64", Host::Other },
+            { L"autohotkeyux", Host::Other },
+            { L"autohotkey32_uia", Host::Other },
+            { L"autohotkey64_uia", Host::Other },
+            { L"autohotkeyu32_uia", Host::Other },
+            { L"autohotkeyu64_uia", Host::Other },
             { L"autoit3", Host::Other },
             { L"autoit3_x64", Host::Other },
             { L"mshta", Host::Other },
@@ -533,6 +565,55 @@ namespace OutsideGate
             std::vector<IMAGE_SECTION_HEADER> _sections;
         };
 
+        // Whether the file has this text in it, as ASCII or as UTF-16.
+        inline bool HoldsText(HANDLE file, std::string_view text)
+        {
+            std::string wide;
+            for (const auto ch : text)
+            {
+                wide.push_back(ch);
+                wide.push_back('\0');
+            }
+            // The end of the part before stays, so that nothing falls between.
+            std::string buffer;
+            std::string part(1024 * 1024, '\0');
+            for (uint64_t offset = 0;;)
+            {
+                OVERLAPPED where{};
+                where.Offset = static_cast<DWORD>(offset);
+                where.OffsetHigh = static_cast<DWORD>(offset >> 32);
+                DWORD read = 0;
+                if (!ReadFile(file, part.data(), static_cast<DWORD>(part.size()), &read, &where) || read == 0)
+                {
+                    return false;
+                }
+                offset += read;
+                buffer.append(part, 0, read);
+                if (buffer.find(text) != std::string::npos || buffer.find(wide) != std::string::npos)
+                {
+                    return true;
+                }
+                buffer.erase(0, buffer.size() - std::min(buffer.size(), wide.size()));
+            }
+        }
+
+        // The exe of a .NET program is the same few kilobytes for all of them
+        // and starts the library beside it. That can be another one tomorrow, and
+        // the exe, its hash and its signature stay what they were.
+        inline bool StartsWhatLiesBeside(const std::wstring& path)
+        {
+            const auto dot = path.find_last_of(L"./\\");
+            const auto stem = dot != std::wstring::npos && path[dot] == L'.' ? path.substr(0, dot) : path;
+            for (const auto ending : { L".dll", L".runtimeconfig.json" })
+            {
+                if (GetFileAttributesW((stem + ending).c_str()) != INVALID_FILE_ATTRIBUTES)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // A host by anything the file shows, or None.
         inline Host HostFromFile(HANDLE file, const std::wstring& path, std::initializer_list<std::wstring_view> versionNames)
         {
@@ -565,6 +646,12 @@ namespace OutsideGate
                 {
                     return host;
                 }
+            }
+
+            // It looks for .NET to run something with.
+            if (HoldsText(file, "hostfxr"))
+            {
+                return Host::Other;
             }
 
             // Every other name of the same file.
@@ -755,59 +842,12 @@ namespace OutsideGate
         // `process`: the file is only accepted as the one this process runs.
         std::optional<FileFacts> Read(const std::wstring& path, HANDLE process = nullptr)
         {
-            // No sharing for writing or deleting: from here until the handle
-            // closes, this file can't be changed, moved or replaced.
-            const details::Handle file{ CreateFileW(path.c_str(), process ? GENERIC_READ | GENERIC_EXECUTE : GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
-            if (!file)
+            auto facts = _read(path, process);
+            // Not remembered with the rest: it isn't in the file, and can change
+            // while the file stays as it is.
+            if (facts && facts->host == Host::None && details::StartsWhatLiesBeside(facts->path))
             {
-                return std::nullopt;
-            }
-            FileFacts facts;
-            facts.path = details::FinalPath(file.Get());
-            if (facts.path.empty())
-            {
-                return std::nullopt;
-            }
-            // Now that the file can't move: is it what the process runs? The
-            // path has to be right as well, because permissions name it.
-            if (process && (!details::RunsFile(process, file.Get()) || !details::SameNoCase(details::ImagePath(process), facts.path)))
-            {
-                return std::nullopt;
-            }
-
-            auto change = details::ChangeNumber(file.Get());
-            if (!change.empty())
-            {
-                const std::scoped_lock lock{ _lock };
-                const auto found = std::find_if(_known.begin(), _known.end(), [&](const auto& one) { return one.first == change && one.second.path == facts.path; });
-                if (found != _known.end())
-                {
-                    return found->second;
-                }
-            }
-
-            facts.publisher = details::PublisherOf(file.Get(), facts.path);
-            if (facts.publisher.empty())
-            {
-                facts.hash = details::HashOf(file.Get());
-                if (facts.hash.empty())
-                {
-                    return std::nullopt;
-                }
-            }
-            std::wstring originalName;
-            std::wstring internalName;
-            details::ReadVersion(facts, originalName, internalName);
-            facts.host = details::HostFromFile(file.Get(), facts.path, { facts.path, originalName, internalName });
-
-            if (!change.empty())
-            {
-                const std::scoped_lock lock{ _lock };
-                _known.emplace_front(std::move(change), facts);
-                if (_known.size() > 64)
-                {
-                    _known.pop_back();
-                }
+                facts->host = Host::Other;
             }
             return facts;
         }
@@ -890,6 +930,65 @@ namespace OutsideGate
         }
 
     private:
+        std::optional<FileFacts> _read(const std::wstring& path, HANDLE process)
+        {
+            // No sharing for writing or deleting: from here until the handle
+            // closes, this file can't be changed, moved or replaced.
+            const details::Handle file{ CreateFileW(path.c_str(), process ? GENERIC_READ | GENERIC_EXECUTE : GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
+            if (!file)
+            {
+                return std::nullopt;
+            }
+            FileFacts facts;
+            facts.path = details::FinalPath(file.Get());
+            if (facts.path.empty())
+            {
+                return std::nullopt;
+            }
+            // Now that the file can't move: is it what the process runs? The
+            // path has to be right as well, because permissions name it.
+            if (process && (!details::RunsFile(process, file.Get()) || !details::SameNoCase(details::ImagePath(process), facts.path)))
+            {
+                return std::nullopt;
+            }
+
+            auto change = details::ChangeNumber(file.Get());
+            if (!change.empty())
+            {
+                const std::scoped_lock lock{ _lock };
+                const auto found = std::find_if(_known.begin(), _known.end(), [&](const auto& one) { return one.first == change && one.second.path == facts.path; });
+                if (found != _known.end())
+                {
+                    return found->second;
+                }
+            }
+
+            facts.publisher = details::PublisherOf(file.Get(), facts.path);
+            if (facts.publisher.empty())
+            {
+                facts.hash = details::HashOf(file.Get());
+                if (facts.hash.empty())
+                {
+                    return std::nullopt;
+                }
+            }
+            std::wstring originalName;
+            std::wstring internalName;
+            details::ReadVersion(facts, originalName, internalName);
+            facts.host = details::HostFromFile(file.Get(), facts.path, { facts.path, originalName, internalName, facts.product });
+
+            if (!change.empty())
+            {
+                const std::scoped_lock lock{ _lock };
+                _known.emplace_front(std::move(change), facts);
+                if (_known.size() > 64)
+                {
+                    _known.pop_back();
+                }
+            }
+            return facts;
+        }
+
         static void _apply(Client& client, FileFacts facts)
         {
             client.path = std::move(facts.path);

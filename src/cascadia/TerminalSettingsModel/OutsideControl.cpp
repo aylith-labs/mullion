@@ -35,6 +35,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     static_assert(static_cast<int>(OutsideBlockKind::Code) == static_cast<int>(Gate::BlockKind::Code));
     static_assert(static_cast<int>(OutsideSpanRole::AddressHost) == static_cast<int>(Gate::SpanRole::AddressHost));
     static_assert(static_cast<uint32_t>(OutsideChange::FirstStart) == static_cast<uint32_t>(Gate::ChangedFirstStart));
+    static_assert(static_cast<uint32_t>(OutsideChange::Undo) == static_cast<uint32_t>(Gate::ChangedUndo));
 
     // A number from another DLL that is no kind is not an index either.
     static Gate::Kind _kind(OutsideKind kind)
@@ -158,7 +159,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     OutsideAsk::OutsideAsk(const Gate::Ask& ask, bool otherProcess) :
         _id{ ask.id },
         _when{ ask.at },
-        _restsUntil{ ask.shownAt + Gate::RestTime },
+        _restsUntil{ ask.RestsUntil() },
         _otherProcess{ otherProcess },
         _client{ winrt::make<OutsideClient>(ask.client) },
         _request{ _shown(ask.request) }
@@ -179,7 +180,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     bool OutsideQuestion::CoversEnter() const noexcept
     {
         return std::any_of(_question.asks.begin(), _question.asks.end(), [](const Gate::Ask& ask) {
-            return ask.request.op == L"send-input" && !Gate::IsEnter(ask.request.text);
+            return Gate::Gate::CoversEnter(ask.request);
         });
     }
 
@@ -294,6 +295,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return _views<OutsideQuestion, Model::OutsideQuestion>(questions);
     }
 
+    bool OutsideControl::Shown(uint64_t question, uint32_t revision)
+    {
+        return _service->Shown(question, revision);
+    }
+
     Model::OutsideAnswered OutsideControl::GiveAnswer(uint64_t question, uint32_t revision, Model::OutsideAnswer answer)
     {
         if (answer < Model::OutsideAnswer::AllowOnce || answer > Model::OutsideAnswer::Block)
@@ -307,6 +313,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     bool OutsideControl::LeaveOut(uint64_t question, uint64_t ask)
     {
         return _service->LeaveOut(question, ask);
+    }
+
+    bool OutsideControl::CanTakeBack(uint64_t undo)
+    {
+        return _service->CanTakeBack(undo);
     }
 
     bool OutsideControl::TakeBack(uint64_t undo)

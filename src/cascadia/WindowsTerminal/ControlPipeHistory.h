@@ -73,9 +73,9 @@ namespace ControlPipe
                 }
                 // What can't be asked for any more, or can't be shown whole, is
                 // nothing to keep. One that also types would have needed a yes
-                // to the text.
+                // to the text, and one that ends programs is never kept.
                 const auto read = OutsideGate::ReadAction(*action);
-                if (read.status != OutsideGate::ReadActionResult::Status::Ok || (!read.onlyTypes && !read.types.empty()))
+                if (read.status != OutsideGate::ReadActionResult::Status::Ok || (!read.onlyTypes && !read.types.empty()) || read.closes || read.comesToFront)
                 {
                     continue;
                 }

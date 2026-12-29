@@ -152,10 +152,15 @@ private:
         out.Action(request.action);
         out.ActionName(request.actionName);
         out.AlsoTypes(request.alsoTypes);
+        out.AlsoFront(request.alsoFront);
+        out.Closes(request.closes);
+        out.Closing(request.closing);
+        out.AskedAgain(request.askedAgain);
         out.TooLong(request.tooLong);
         out.Ends(request.ends);
         out.Needle(request.needle);
         out.Lines(request.lines);
+        out.Pane(request.pane);
         out.Session(request.session);
         out.Tab(request.tab);
         out.TabTitle(request.tabTitle);

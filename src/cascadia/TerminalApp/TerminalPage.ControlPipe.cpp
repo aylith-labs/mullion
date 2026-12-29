@@ -23,6 +23,7 @@
 #include "pch.h"
 #include "TerminalPage.h"
 #include "LinkPreviewPaneContent.h"
+#include "PoppedOutPaneContent.h"
 #include "PaneSessionCapture.h"
 #include "ControlPipeRunning.g.h"
 #include "../inc/OutsideControlActionTable.h"
@@ -109,6 +110,8 @@ namespace
         case MTSM::ShortcutAction::NewWindow:
         case MTSM::ShortcutAction::OpenWorkspace:
         case MTSM::ShortcutAction::PopOutPane:
+        // Ends what runs in every window, and the pipe is about one pane.
+        case MTSM::ShortcutAction::Quit:
         // Types whatever is on the clipboard when it gets there, which any
         // program can put there: nobody can say beforehand what that is.
         // send-input says what it types.
@@ -161,6 +164,13 @@ namespace
                 return settingsUIHost == MTSM::SettingsUIHost::Window;
             }
             return true;
+        }
+
+        // The window would drop down over whatever is in front.
+        case MTSM::ShortcutAction::RenameWindow:
+        {
+            const auto renameArgs{ args ? args.try_as<MTSM::RenameWindowArgs>() : nullptr };
+            return renameArgs && ::OutsideGate::IsDropDownName(renameArgs.Name());
         }
 
         // Without a path it shows a file picker, a modal dialog of its own.
@@ -226,8 +236,8 @@ namespace winrt::TerminalApp::implementation
 {
     struct ControlPipeRunning : ControlPipeRunningT<ControlPipeRunning>
     {
-        explicit ControlPipeRunning(std::vector<unsigned long> roots) :
-            _roots{ std::move(roots) } {}
+        ControlPipeRunning(std::vector<unsigned long> roots, hstring which) :
+            _roots{ std::move(roots) }, _which{ std::move(which) } {}
 
         hstring Describe() const
         {
@@ -249,8 +259,14 @@ namespace winrt::TerminalApp::implementation
             return hstring{ out };
         }
 
+        hstring Which() const
+        {
+            return _which;
+        }
+
     private:
         std::vector<unsigned long> _roots;
+        hstring _which;
     };
 }
 
@@ -330,6 +346,7 @@ namespace winrt::TerminalApp::implementation
                 TerminalApp::ControlPipePaneInfo info{};
                 info.TabIndex = tabIndex;
                 info.PaneId = id.value();
+                info.ContentId = control.ContentId();
                 info.Focused = tabIsActive && activePane && activePane == pane;
 
                 if (const auto content = pane->GetContent())
@@ -413,23 +430,42 @@ namespace winrt::TerminalApp::implementation
         return false;
     }
 
-    // The root processes of the panes this action would close or restart, the
-    // pane it runs in first, and each once however many actions close it.
-    void TerminalPage::_controlPipeWouldEnd(const MTSM::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, std::vector<unsigned long>& roots) const
+    // The panes this action would close or restart, the one it runs in first,
+    // and each once however many actions close it. With their tabs, because one
+    // that has nothing running in it can take the place of another one, too.
+    void TerminalPage::_controlPipeWouldEnd(const MTSM::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, ControlPipeEnding& ending) const
     {
         const auto add = [&](const std::shared_ptr<Pane>& one) {
-            const auto control = one ? one->GetTerminalControl() : nullptr;
-            const auto connection = control ? control.Connection() : nullptr;
+            auto control = one ? one->GetTerminalControl() : nullptr;
+            if (one && !control)
+            {
+                // The place of a pane in a small window of its own. Closing it
+                // closes the program there.
+                const auto place = PoppedOutPaneContent::Find(one->GetContent());
+                const auto program = place ? place->Program() : nullptr;
+                control = program ? program.GetTermControl() : nullptr;
+            }
+            if (!control)
+            {
+                return;
+            }
+            const auto connection = control.Connection();
             const auto conpty = connection ? connection.try_as<ConptyConnection>() : nullptr;
             const auto handle = conpty ? conpty.RootProcessHandle() : 0;
             const auto pid = handle ? ::GetProcessId(reinterpret_cast<HANDLE>(handle)) : 0;
-            if (pid && std::find(roots.begin(), roots.end(), pid) == roots.end())
+            if (pid && std::find(ending.roots.begin(), ending.roots.end(), pid) == ending.roots.end())
             {
-                roots.push_back(pid);
+                ending.roots.push_back(pid);
             }
+            // With the process, because a pane can have been restarted.
+            ending.which.emplace(fmt::format(FMT_COMPILE(L"pane {} {}"), control.ContentId(), pid));
         };
         const auto addTab = [&](uint32_t index, const std::shared_ptr<Pane>& except = nullptr) {
             const auto tabImpl = index < _tabs.Size() ? _GetTabImpl(_tabs.GetAt(index)) : nullptr;
+            if (tabImpl && !except)
+            {
+                ending.which.emplace(fmt::format(FMT_COMPILE(L"tab {}"), tabImpl->OutsideId()));
+            }
             if (const auto root = tabImpl ? tabImpl->GetRootPane() : nullptr)
             {
                 root->WalkTree([&](const auto& one) {
@@ -450,6 +486,11 @@ namespace winrt::TerminalApp::implementation
         case MTSM::ShortcutAction::ClosePane:
         case MTSM::ShortcutAction::RestartConnection:
             add(pane);
+            break;
+        // Mullion asks once more before it closes the tabs it moved.
+        case MTSM::ShortcutAction::MoveTabToShefrd:
+            add(pane);
+            addTab(tabIndex);
             break;
         case MTSM::ShortcutAction::CloseOtherPanes:
             addTab(tabIndex, pane);
@@ -507,8 +548,10 @@ namespace winrt::TerminalApp::implementation
             }
             break;
         }
-        case MTSM::ShortcutAction::CloseWindow:
+        // Ends other windows too, but the pipe refuses it.
         case MTSM::ShortcutAction::Quit:
+        case MTSM::ShortcutAction::CloseWindow:
+        case MTSM::ShortcutAction::MoveAllTabsToShefrd:
             add(pane);
             for (uint32_t i = 0; i < _tabs.Size(); i++)
             {
@@ -522,7 +565,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     for (const auto& one : actions)
                     {
-                        _controlPipeWouldEnd(one, tabIndex, pane, roots);
+                        _controlPipeWouldEnd(one, tabIndex, pane, ending);
                     }
                 }
             }
@@ -536,12 +579,21 @@ namespace winrt::TerminalApp::implementation
     {
         const auto parsed = ParseAction(action);
         const auto pane = _controlPipeFindPane(tabIndex, paneId);
-        std::vector<unsigned long> roots;
+        ControlPipeEnding ending;
         if (parsed && pane)
         {
-            _controlPipeWouldEnd(parsed, tabIndex, pane, roots);
+            _controlPipeWouldEnd(parsed, tabIndex, pane, ending);
         }
-        return roots.empty() ? nullptr : winrt::make<implementation::ControlPipeRunning>(std::move(roots));
+        if (ending.which.empty())
+        {
+            return nullptr;
+        }
+        std::wstring which;
+        for (const auto& one : ending.which)
+        {
+            which += one + L";";
+        }
+        return winrt::make<implementation::ControlPipeRunning>(std::move(ending.roots), hstring{ which });
     }
 
     // Looks a request up for the question about it (doc/control-pipe.md,
@@ -579,6 +631,7 @@ namespace winrt::TerminalApp::implementation
 
         // _controlPipeFindPane already proved the tab exists.
         const auto tabImpl = _GetTabImpl(_tabs.GetAt(tabIndex));
+        result.Pane = control.ContentId();
         result.Tab = tabImpl->OutsideId();
         result.TabTitle = tabImpl->Title();
         const auto connection = control.Connection();
@@ -655,7 +708,11 @@ namespace winrt::TerminalApp::implementation
         // caller sends exactly the characters it wants the shell to receive,
         // and sends the Enter as its own call - a lot of TUIs treat one write
         // containing both text and \r as a bulk paste and never submit it.
-        control.WriteInputString(text, WriteInputStringType::Raw);
+        //
+        // Into this pane and no other: with broadcast on, WriteInputString would
+        // hand it to every pane of the tab, and the request, its guard and
+        // the question about it are all about one.
+        control.WriteInputStringWithoutBroadcast(text, WriteInputStringType::Raw);
         return TerminalApp::ControlPipeStatus::Ok;
     }
 
@@ -736,6 +793,14 @@ namespace winrt::TerminalApp::implementation
             result.Status = TerminalApp::ControlPipeStatus::ActionNotAllowed;
             return result;
         }
+        // The same as send-input. Whoever may type may not bring a tab to the
+        // front: a person could be typing in another one.
+        if (const auto input{ parsed.Args() ? parsed.Args().try_as<MTSM::SendInputArgs>() : nullptr })
+        {
+            result.Status = ControlPipeSendInput(tabIndex, paneId, input.Input(), requireContains);
+            result.Handled = result.Status == TerminalApp::ControlPipeStatus::Ok;
+            return result;
+        }
 
         // _controlPipeFindPane already proved the tab and its root exist.
         const auto tabImpl = _GetTabImpl(_tabs.GetAt(tabIndex));
@@ -772,6 +837,8 @@ namespace winrt::TerminalApp::implementation
                                                                  .detail = fmt::format(FMT_COMPILE(L"run-action on pane {}.{}"), tabIndex, paneId),
                                                                  .caller = std::wstring{ caller },
                                                                  .reason = std::wstring{ reason } } };
+            _isRunningForPipe = true;
+            const auto over = wil::scope_exit([&]() { _isRunningForPipe = false; });
             result.Handled = _actionDispatch->DoAction(parsed);
             result.Status = TerminalApp::ControlPipeStatus::Ok;
         }

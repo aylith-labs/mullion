@@ -93,6 +93,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         OUTSIDE_TEXT(Action, action)
         OUTSIDE_TEXT(ActionName, actionName)
         OUTSIDE_TEXT(Ends, ends)
+        OUTSIDE_TEXT(Closing, closing)
         OUTSIDE_TEXT(Needle, needle)
         OUTSIDE_TEXT(Session, session)
         OUTSIDE_TEXT(ReasonText, reason)
@@ -101,6 +102,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Kind(Model::OutsideKind value) noexcept { Data.kind = static_cast<::OutsideGate::Kind>(value); }
         bool AlsoTypes() const noexcept { return Data.alsoTypes; }
         void AlsoTypes(bool value) noexcept { Data.alsoTypes = value; }
+        bool AlsoFront() const noexcept { return Data.alsoFront; }
+        void AlsoFront(bool value) noexcept { Data.alsoFront = value; }
+        bool Closes() const noexcept { return Data.closes; }
+        void Closes(bool value) noexcept { Data.closes = value; }
+        bool AskedAgain() const noexcept { return Data.askedAgain; }
+        void AskedAgain(bool value) noexcept { Data.askedAgain = value; }
+        uint64_t Pane() const noexcept { return Data.pane; }
+        void Pane(uint64_t value) noexcept { Data.pane = value; }
         bool TooLong() const noexcept { return Data.tooLong; }
         void TooLong(bool value) noexcept { Data.tooLong = value; }
         int32_t Lines() const noexcept { return Data.lines; }
@@ -277,8 +286,10 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Flush();
 
         Windows::Foundation::Collections::IVectorView<Model::OutsideQuestion> Questions();
+        bool Shown(uint64_t question, uint32_t revision);
         Model::OutsideAnswered GiveAnswer(uint64_t question, uint32_t revision, Model::OutsideAnswer answer);
         bool LeaveOut(uint64_t question, uint64_t ask);
+        bool CanTakeBack(uint64_t undo);
         bool TakeBack(uint64_t undo);
         Model::OutsideTicket AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason);
 

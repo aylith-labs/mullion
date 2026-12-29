@@ -31,13 +31,15 @@ namespace ControlUnitTests
         TEST_METHOD(AHardLinkPosesAsNobody);
         TEST_METHOD(ARenamedFolderPosesAsNobody);
         TEST_METHOD(RenamedHostsAreStillHosts);
+        TEST_METHOD(WhatStartsALibraryBesideItIsAHost);
         TEST_METHOD(OnlyFilesOnThisPcAreLookedAt);
 
     private:
+        static inline int _folders = 0;
         struct Folder
         {
             Folder() :
-                path{ std::filesystem::temp_directory_path() / (L"outside-control-id-" + std::to_wstring(GetCurrentProcessId())) }
+                path{ std::filesystem::temp_directory_path() / (L"outside-control-id-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++_folders)) }
             {
                 std::filesystem::remove_all(path);
                 std::filesystem::create_directories(path);
@@ -45,8 +47,13 @@ namespace ControlUnitTests
             }
             ~Folder()
             {
-                std::error_code ignored;
-                std::filesystem::remove_all(path, ignored);
+                // The exe of a process that has just ended is held a little
+                // longer, by Windows or a virus scanner.
+                std::error_code error;
+                for (auto tries = 0; tries < 20 && (std::filesystem::remove_all(path, error), error); tries++)
+                {
+                    Sleep(50);
+                }
             }
             std::filesystem::path path;
         };
@@ -64,6 +71,22 @@ namespace ControlUnitTests
             DWORD written = 0;
             WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
             CloseHandle(file);
+        }
+
+        // A virus scanner may still have a new file open.
+        static void _move(const std::filesystem::path& from, const std::filesystem::path& to)
+        {
+            std::error_code error;
+            for (auto i = 0; i < 50; ++i)
+            {
+                std::filesystem::rename(from, to, error);
+                if (!error)
+                {
+                    return;
+                }
+                Sleep(100);
+            }
+            VERIFY_IS_TRUE(!error, L"couldn't rename");
         }
 
         // Writes over a name inside a copy of a program, as if it had been
@@ -235,7 +258,7 @@ namespace ControlUnitTests
         _append(place, "not the real one");
         {
             const Child child{ place };
-            std::filesystem::rename(place, away);
+            _move(place, away);
             std::filesystem::copy_file(_system(L"cmd.exe"), place);
 
             // It is seen where it is now, as what it is.
@@ -283,7 +306,7 @@ namespace ControlUnitTests
         _append(place / L"tool.exe", "not the real one");
         {
             const Child child{ place / L"tool.exe" };
-            std::filesystem::rename(place, away);
+            _move(place, away);
             std::filesystem::create_directory(place);
             std::filesystem::copy_file(_system(L"where.exe"), place / L"tool.exe");
             FileReader reader;
@@ -337,6 +360,39 @@ namespace ControlUnitTests
         std::filesystem::copy_file(_system(L"where.exe"), broken);
         std::filesystem::resize_file(broken, 700);
         VERIFY_IS_TRUE(reader.IdentifyFile(broken).IsOwnProgram());
+    }
+
+    void OutsideControlIdentityTests::WhatStartsALibraryBesideItIsAHost()
+    {
+        Folder folder;
+        FileReader reader;
+        const auto make = [&](std::wstring_view name) {
+            const auto file = folder.path / name;
+            std::filesystem::copy_file(_system(L"where.exe"), file);
+            return file;
+        };
+        // Nothing in the file says so, and it was read before the library came.
+        for (const auto ending : { L".dll", L".runtimeconfig.json" })
+        {
+            const auto plain = make(std::wstring{ L"tool" } + ending + L".exe");
+            VERIFY_IS_TRUE(reader.IdentifyFile(plain).IsOwnProgram());
+            const auto beside = folder.path / (std::wstring{ L"tool" } + ending + ending);
+            _append(beside, "x");
+            VERIFY_IS_TRUE(reader.IdentifyFile(plain).host == Host::Other, ending);
+            std::filesystem::remove(beside);
+            VERIFY_IS_TRUE(reader.IdentifyFile(plain).IsOwnProgram());
+        }
+
+        // What every .NET program is started by, with the library elsewhere.
+        VERIFY_IS_TRUE(HostFromName(L"apphost") == Host::Other);
+        for (const std::string text : { std::string{ "hostfxr.dll" }, std::string{ "h\0o\0s\0t\0f\0x\0r\0", 14 } })
+        {
+            const auto file = folder.path / (L"app" + std::to_wstring(text.size()) + L".exe");
+            std::filesystem::copy_file(_system(L"where.exe"), file);
+            // Across the border between two reads as well.
+            _append(file, std::string(1024 * 1024 - std::filesystem::file_size(file) - 5, 'x') + text);
+            VERIFY_IS_TRUE(reader.IdentifyFile(file).host == Host::Other);
+        }
     }
 
     void OutsideControlIdentityTests::OnlyFilesOnThisPcAreLookedAt()

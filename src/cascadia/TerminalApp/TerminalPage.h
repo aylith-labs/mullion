@@ -446,7 +446,17 @@ namespace winrt::TerminalApp::implementation
         static winrt::com_ptr<Tab> _GetTabImpl(const TerminalApp::Tab& tab);
         std::shared_ptr<Pane> _controlPipeFindPane(uint32_t tabIndex, uint32_t paneId) const;
         bool _controlPipeRefuses(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, bool nested) const;
-        void _controlPipeWouldEnd(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, std::vector<unsigned long>& roots) const;
+        // What an action would end: the root processes, and the tabs and panes
+        // they are in.
+        struct ControlPipeEnding
+        {
+            std::vector<unsigned long> roots;
+            std::set<std::wstring> which;
+        };
+        void _controlPipeWouldEnd(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, ControlPipeEnding& ending) const;
+        // An action from the pipe is running. It types into one pane only, and
+        // brings no window forward.
+        bool _isRunningForPipe{ false };
         bool _controlPipePaneIsShown(uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const;
         void _controlPipeForEachTerminalPane(const std::function<void(uint32_t, uint32_t, const winrt::guid&)>& visit);
 

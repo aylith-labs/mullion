@@ -64,11 +64,13 @@ to 300 in Mullion's settings). Give the command that long. Reading is normally n
 | `no-answer` | Nobody answered or nobody is there. Go on with other work and try once more later. |
 | `blocked` | You, or this kind of request, are blocked. Stop using it. Don't come back under another name. |
 | `busy` | Too much is waiting already. Wait for what you have asked. |
+| `changed` | What your action would close kept changing while the person was asked. Look at the tab again first. |
 
 **Keys.** Windows can't tell one script from another, so an "always" for a script comes as a key.
 Set `MULLION_KEEP_KEY=1` only if you can keep one for later requests; the answer may then print
 `key: mk_...@...` on stderr. From then on set `MULLION_KEY` to all of that for each call. The part
-behind the `@` says which Mullion it is for; the scripts send it to no other. Keep it where only you
+behind the `@` says which Mullion it is for; the scripts send it to no other. `send` and `focus` send
+nothing to a pipe that isn't Mullion's, and say so. Keep it where only you
 use it. Never put it in this skill's folder, a repository, a log or a message, and never use a key
 another program was given: whoever has it may do what you may.
 

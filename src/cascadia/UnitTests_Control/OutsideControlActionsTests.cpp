@@ -35,6 +35,10 @@ namespace ControlUnitTests
         TEST_METHOD(NothingIsCut);
         TEST_METHOD(ListsAreReadToTheEnd);
         TEST_METHOD(AListDoesNotActElsewhere);
+        TEST_METHOD(EveryActionHasAPlaceInAList);
+        TEST_METHOD(WhatEndsProgramsIsKnown);
+        TEST_METHOD(ThePoppedOutPanesAreNamed);
+        TEST_METHOD(TheHelperTalksToMullionOnly);
         TEST_METHOD(ValuesCannotPoseAsSomethingElse);
 
     private:
@@ -222,6 +226,18 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","newArgument":1})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"closeTab","Index":1})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","!resumeCommand":"x"})"));
+        // quakeMode by another name.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"renameWindow","name":"_quake"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"renameWindow","name":"\u005fquake"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["scrollUp",{"action":"renameWindow","name":"_quake"}]})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"renameWindow","name":"quake"})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"renameTab","title":"_quake"})"));
+        // A dialog to choose a file.
+        VERIFY_IS_TRUE(_refused(LR"("exportBuffer")"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"exportBuffer"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"exportBuffer","path":""})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"exportBuffer","path":null})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"exportBuffer","path":"C:\\demo\\a.txt"})"));
         // The first of two would be shown, and the last one done.
         VERIFY_IS_TRUE(ReadAction(LR"({"action":"newTab","commandline":"a","commandline":"b"})").status == Status::Bad);
 
@@ -235,7 +251,11 @@ namespace ControlUnitTests
     {
         VERIFY_ARE_EQUAL(std::wstring{ L"Close other tabs: index 2" }, _name(LR"({"action":"closeOtherTabs","index":2})"));
         VERIFY_ARE_EQUAL(std::wstring{ L"New tab" }, _name(LR"("newTab")"));
-        VERIFY_ARE_EQUAL(std::wstring{ L"Quit Mullion" }, _name(LR"({"action":"quit"})"));
+        // On or off is all that its own name says.
+        VERIFY_IS_TRUE(_name(LR"("toggleStreamerMode")").find(L"secrets") != std::wstring::npos);
+        VERIFY_ARE_EQUAL(std::wstring{ L"Select all" }, _name(LR"({"action":"selectAll"})"));
+        // It would end what runs in other windows too.
+        VERIFY_IS_TRUE(_refused(LR"("quit")"));
         // A duplicated pane never said that it runs something else.
         VERIFY_ARE_EQUAL(std::wstring{ L"Split pane: commandline \"cmd /c del x\", splitMode \"duplicate\"" },
                          _name(LR"({"action":"splitPane","splitMode":"duplicate","commandline":"cmd /c del x"})"));
@@ -271,7 +291,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(_refused(LR"("paste")"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"popOutPane"})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"moveTab","window":"new"})"));
-        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["newTab",{"action":"multipleActions","actions":["paste"]}]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["scrollUp",{"action":"multipleActions","actions":["paste"]}]})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"newTab","resumeCommand":"x"}]})"));
     }
 
@@ -286,17 +306,17 @@ namespace ControlUnitTests
         std::wstring many;
         for (size_t i = 0; i < MaxActionSteps; i++)
         {
-            many += LR"("newTab",)";
+            many += LR"("scrollUp",)";
         }
-        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[)" + many + LR"("quit"]})").status == Status::TooLong);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[)" + many + LR"("scrollUp"]})").status == Status::TooLong);
     }
 
     void OutsideControlActionsTests::ListsAreReadToTheEnd()
     {
-        const auto list = ReadAction(LR"({"action":"multipleActions","actions":[{"action":"multipleActions","actions":[{"action":"sendInput","input":"dir\r"}]},"newTab",{"action":"switchToTab","index":0}]})");
+        const auto list = ReadAction(LR"({"action":"multipleActions","actions":[{"action":"multipleActions","actions":[{"action":"renameTab","title":"x"}]},"scrollToTop",{"action":"switchToTab","index":0}]})");
         VERIFY_IS_TRUE(list.status == ReadActionResult::Status::Ok);
-        VERIFY_ARE_EQUAL(std::wstring{ L"Send input; New tab; Switch to tab: index 0" }, list.name);
-        VERIFY_ARE_EQUAL(std::wstring{ L"dir\r" }, list.types);
+        VERIFY_ARE_EQUAL(std::wstring{ L"Rename tab: title \"x\"; Scroll to top; Switch to tab: index 0" }, list.name);
+        VERIFY_IS_TRUE(list.types.empty());
         VERIFY_IS_FALSE(list.onlyTypes);
 
         const auto typing = ReadAction(LR"({"action":"sendInput","input":"dir"})");
@@ -307,7 +327,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[]})").status == ReadActionResult::Status::Bad);
         VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":{"action":"paste"}})").status == ReadActionResult::Status::Bad);
         // One the settings model would leave out makes all of it wrong.
-        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":["newTab","somethingNew"]})").status == ReadActionResult::Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":["scrollUp","somethingNew"]})").status == ReadActionResult::Status::Bad);
         std::wstring deep = LR"("newTab")";
         for (auto i = 0; i < 60; i++)
         {
@@ -318,13 +338,63 @@ namespace ControlUnitTests
 
     void OutsideControlActionsTests::AListDoesNotActElsewhere()
     {
-        // One text to look at, typed into two tabs: a comment, and a command.
+        // One text to look at, typed into two tabs: a comment, and a command. A
+        // list types nothing at all, not even once: it runs like a key, and with
+        // broadcasting on, a key goes to every pane.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"sendInput","input":"x"}]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["toggleBroadcastInput",{"action":"multipleActions","actions":[{"action":"sendInput","input":"x"}]}]})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"sendInput","input":"# "},{"action":"switchToTab","index":1},{"action":"sendInput","input":"del x\r"}]})"));
         // The question would name what runs in the tab it is about.
         VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"switchToTab","index":1},"closePane"]})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["closePane","closePane"]})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["restoreLastClosed",{"action":"multipleActions","actions":["restoreLastClosed"]}]})"));
-        VERIFY_IS_FALSE(_refused(LR"({"action":"multipleActions","actions":["closePane","newTab"]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["closePane"]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["closePane","newTab"]})"));
+        // What moves the focus is the end of it, wherever it stands.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["newTab","scrollUp"]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"multipleActions","actions":["scrollUp","nextTab"]},"clearBuffer"]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["splitPane","splitPane"]})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"multipleActions","actions":["scrollUp",{"action":"multipleActions","actions":["togglePaneZoom","nextTab"]}]})"));
+        // On its own it may be any of them.
+        VERIFY_IS_FALSE(_refused(LR"("closePane")"));
+        VERIFY_IS_FALSE(_refused(LR"("newTab")"));
+    }
+
+    void OutsideControlActionsTests::EveryActionHasAPlaceInAList()
+    {
+        // Another name for the same thing is a name nobody checks, so each one
+        // here has to be an action.
+        size_t anywhere = 0;
+        for (const auto& one : KnownActions)
+        {
+            const auto place = PlaceInList(one.name);
+            anywhere += place == InList::Anywhere;
+            const std::string name{ one.name };
+            // By their names alone, these go somewhere else.
+            const auto moves = std::regex_search(name, std::regex{ "^(New|Next|Prev|SwitchTo|MoveFocus|MovePane|MoveTab|FocusPane|SplitPane|DuplicateTab|Open|SwapPane|Restore|Close|Quit|Detach|PopOut)" });
+            VERIFY_IS_FALSE(moves && place == InList::Anywhere, _wide(name).c_str());
+            if (EndsPrograms(one.name))
+            {
+                VERIFY_IS_TRUE(place == InList::Never, _wide(name).c_str());
+            }
+        }
+        VERIFY_ARE_EQUAL(size_t{ 53 }, anywhere);
+        VERIFY_IS_TRUE(PlaceInList("SomethingNew") == InList::Last);
+        VERIFY_IS_TRUE(PlaceInList("SendInput") == InList::Never);
+    }
+
+    void OutsideControlActionsTests::WhatEndsProgramsIsKnown()
+    {
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"closeTab","index":3})").closes);
+        VERIFY_IS_TRUE(ReadAction(LR"("restartConnection")").closes);
+        VERIFY_IS_FALSE(ReadAction(LR"("newTab")").closes);
+        for (const auto json : { LR"("toggleAlwaysOnTop")", LR"("toggleFullscreen")", LR"({"action":"setFullScreen","isFullScreen":true})", LR"({"action":"setMaximized","isMaximized":false})", LR"({"action":"multipleActions","actions":["scrollUp","toggleFullscreen"]})" })
+        {
+            VERIFY_IS_TRUE(ReadAction(json).comesToFront, json);
+        }
+        VERIFY_IS_TRUE(ReadAction(LR"("toggleFocusMode")").comesToFront);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"setFocusMode","isFocusMode":true})").comesToFront);
+        VERIFY_IS_FALSE(ReadAction(LR"("togglePaneZoom")").comesToFront);
 
         // Whatever Mullion looks up the running programs for ends some.
         const auto source = _source(L"TerminalPage.ControlPipe.cpp", L"TerminalApp");
@@ -334,8 +404,35 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(ending.size() > 8);
         for (const auto& action : ending)
         {
-            VERIFY_IS_TRUE(action == "MultipleActions" || MustBeFirst(action), _wide(action).c_str());
+            VERIFY_IS_TRUE(action == "MultipleActions" || EndsPrograms(action), _wide(action).c_str());
         }
+    }
+
+    void OutsideControlActionsTests::ThePoppedOutPanesAreNamed()
+    {
+        // There is no page here, so this reads the source. Every closing action
+        // finds its panes in one place, and that one looks for a pane that is
+        // in a window of its own.
+        const auto source = _source(L"TerminalPage.ControlPipe.cpp", L"TerminalApp");
+        const auto from = source.find("void TerminalPage::_controlPipeWouldEnd(");
+        VERIFY_IS_TRUE(from != std::string::npos);
+        const auto body = source.substr(from, source.find("\n    }\n", from) - from);
+        const auto add = body.substr(0, body.find("const auto addTab = "));
+        VERIFY_IS_TRUE(add.find("PoppedOutPaneContent::Find(one->GetContent())") != std::string::npos);
+        VERIFY_ARE_EQUAL(size_t{ 1 }, _all(body, "(GetTerminalControl\\(\\))").size());
+    }
+
+    void OutsideControlActionsTests::TheHelperTalksToMullionOnly()
+    {
+        // Every command goes through the one function that opens a pipe, and
+        // that gives up before it writes or reads anything.
+        const auto source = _source(L"mullion-pipe.ps1", L"../../skills/mullion/scripts");
+        VERIFY_ARE_EQUAL(size_t{ 1 }, _all(source, "(NamedPipeClientStream)").size());
+        const auto check = source.find("if (-not $issuer) { throw ");
+        VERIFY_IS_TRUE(check != std::string::npos);
+        VERIFY_IS_TRUE(source.find("NamedPipeClientStream") < check);
+        VERIFY_IS_TRUE(check < source.find("$writer.WriteLine("));
+        VERIFY_IS_TRUE(check < source.find("$reader.ReadLine"));
     }
 
     void OutsideControlActionsTests::ValuesCannotPoseAsSomethingElse()
@@ -345,6 +442,10 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"New tab: commandline \"a\x27E8Line break\x27E9" L"b\x27E8" L"300 spaces\x27E9" L"c\"" },
                          _name(LR"({"action":"newTab","commandline":"a\nb)" + std::wstring(300, L' ') + LR"(c"})"));
         VERIFY_ARE_EQUAL(std::wstring{ L"Rename tab: title \"a\x27E8" L"Direction change U+202E\x27E9" L"b\"" }, _name(L"{\"action\":\"renameTab\",\"title\":\"a\x202E" L"b\"}"));
+        // A backslash before a quote is one of the value, and so are brackets
+        // that look like Mullion's own.
+        VERIFY_ARE_EQUAL(std::wstring{ LR"(Rename tab: title "a\\\"b\\")" }, _name(LR"({"action":"renameTab","title":"a\\\"b\\"})"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"Rename tab: title \"\x27E8" L"U+27E8\x27E9" L"Enter\x27E8" L"U+27E9\x27E9\"" }, _name(L"{\"action\":\"renameTab\",\"title\":\"\x27E8" L"Enter\x27E9\"}"));
         // Something that isn't a text is shown as what it is.
         VERIFY_ARE_EQUAL(std::wstring{ L"Rename tab: title \"{\\\"a\\\":1}\"" }, _name(LR"({"action":"renameTab","title":{"a":1}})"));
     }

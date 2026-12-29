@@ -229,7 +229,14 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto termControl{ _senderOrActiveControl(sender) })
             {
-                termControl.WriteInputString(realArgs.Input(), WriteInputStringType::Raw);
+                if (_isRunningForPipe)
+                {
+                    termControl.WriteInputStringWithoutBroadcast(realArgs.Input(), WriteInputStringType::Raw);
+                }
+                else
+                {
+                    termControl.WriteInputString(realArgs.Input(), WriteInputStringType::Raw);
+                }
                 args.Handled(true);
             }
         }
@@ -537,7 +544,10 @@ namespace winrt::TerminalApp::implementation
         if (const auto home{ _HomeOfPoppedOut() })
         {
             home->_HandleOpenSettings(nullptr, args);
-            home->SummonWindowRequested.raise(*home, nullptr);
+            if (!_isRunningForPipe)
+            {
+                home->SummonWindowRequested.raise(*home, nullptr);
+            }
             return;
         }
 
@@ -564,7 +574,10 @@ namespace winrt::TerminalApp::implementation
         if (const auto home{ _HomeOfPoppedOut() })
         {
             home->_HandleNewTab(nullptr, args);
-            home->SummonWindowRequested.raise(*home, nullptr);
+            if (!_isRunningForPipe)
+            {
+                home->SummonWindowRequested.raise(*home, nullptr);
+            }
             return;
         }
 

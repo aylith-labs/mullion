@@ -245,6 +245,22 @@ namespace ControlUnitTests
             VERIFY_IS_TRUE(left->kinds[Gate::Index(Kind::Act)] == Rule::Unset);
             VERIFY_IS_TRUE(left->grants.empty());
         }
+        // The same for one that had no permission at all, only a row that says
+        // "ask": it was taken away here and blocked there.
+        for (const auto rule : { Rule::Ask, Rule::Allow, Rule::Unset })
+        {
+            auto asks = base;
+            asks.programs[0].kinds.fill(Rule::Unset);
+            asks.programs[0].kinds[Gate::Index(Kind::Type)] = rule;
+            auto blocks = asks;
+            blocks.programs[0].kinds[Gate::Index(Kind::Type)] = Rule::Block;
+            for (const auto& merged : { MergeSaved(asks, blocks, gone), MergeSaved(asks, gone, blocks) })
+            {
+                const auto left = find(merged, deck);
+                VERIFY_IS_NOT_NULL(left);
+                VERIFY_IS_TRUE(left && left->kinds[Gate::Index(Kind::Type)] == Rule::Block);
+            }
+        }
         // Unblocked here is unblocked.
         auto unblocked = base;
         unblocked.programs.pop_back();

@@ -120,8 +120,9 @@ struct ControlPipeExchange
     // Only look: whether the pane is there, which tab it is in, and
     // everything else the gate wants to know. Fills `facts` and does nothing.
     bool inspect{ false };
-    // Out when inspecting. In otherwise: the pane that was looked at is the
-    // one with this session, wherever its tab has moved since.
+    // Out when inspecting. In otherwise: the pane that was looked at, wherever
+    // its tab has moved since, and what the action would close there. It isn't
+    // done if it would close something else by now.
     OutsideGate::Request* facts{ nullptr };
     // Out when inspecting: says which programs the action would end. For the
     // pipe thread, because it takes a while. Empty if it ends none.
@@ -181,6 +182,9 @@ private:
     // client may take to read an answer.
     static constexpr DWORD QuietTime = 30 * 1000;
     static constexpr DWORD WriteTime = 30 * 1000;
+    // How often one request is asked about, if what it would end is something
+    // else each time it was allowed.
+    static constexpr int MaxQuestions = 3;
 
     struct Client
     {
