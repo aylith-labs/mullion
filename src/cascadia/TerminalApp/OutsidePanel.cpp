@@ -458,6 +458,16 @@ namespace OutsidePanel
         }
     }
 
+    // Being told is not enough: after a screen reader pressed something, Windows says
+    // nothing to this window when the person goes on to another program.
+    void Panel::_lookInFront()
+    {
+        if (const auto inFront = _host.inFront ? _host.inFront() : std::nullopt)
+        {
+            Active(*inFront);
+        }
+    }
+
     void Panel::_dim()
     {
         for (const auto& element : _resting)
@@ -510,6 +520,7 @@ namespace OutsidePanel
             _timer.Stop();
             return;
         }
+        _lookInFront();
         const auto now = _now();
         for (const auto& clock : _clocks)
         {
@@ -567,6 +578,7 @@ namespace OutsidePanel
     // Whether a yes counts that was pressed at that time.
     bool Panel::_mayAllow(int64_t pressed, bool byPointer)
     {
+        _lookInFront();
         if (pressed < std::max(_restsUntil, _askedUntil) || _isResting() || (byPointer && pressed < _movedUntil))
         {
             return false;

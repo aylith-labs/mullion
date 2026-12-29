@@ -39,6 +39,9 @@ namespace OutsidePanel
         std::function<winrt::hstring()> shortcut;
         // The badge and the tab row should be drawn again.
         std::function<void()> changed;
+        // Whether this window is the one in front. Nothing: Windows says of no
+        // window that it is.
+        std::function<std::optional<bool>()> inFront;
     };
 
     enum class BadgeKind
@@ -141,6 +144,7 @@ namespace OutsidePanel
         uint32_t _readyOf(const MTSM::OutsideQuestion& question) const;
         bool _mayAllow(int64_t pressed, bool byPointer);
         void _rest();
+        void _lookInFront();
         void _restOnceSeen(int64_t& until);
         void _dim();
         WUX::FrameworkElement _hideSecrets(const WUX::FrameworkElement& content, const WUXC::Panel& notes, bool isShown, std::wstring key, std::function<void(Panel&)> toggle);

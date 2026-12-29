@@ -103,6 +103,15 @@ namespace winrt::TerminalApp::implementation
             return chord ? KeyChordSerialization::ToString(chord) : winrt::hstring{};
         };
         host.changed = onPage([](TerminalPage& page) { page._outsideDrawn(); });
+        host.inFront = [weakThis]() -> std::optional<bool> {
+            const auto page = weakThis.get();
+            const auto front = GetForegroundWindow();
+            if (!page || !page->_hostingHwnd || !front)
+            {
+                return std::nullopt;
+            }
+            return GetAncestor(front, GA_ROOT) == *page->_hostingHwnd;
+        };
 
         _outside = OutsidePanel::Panel::Make(control, std::move(host));
         _outside->Active(_activated);
