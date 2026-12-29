@@ -571,6 +571,10 @@ namespace winrt::TerminalApp::implementation
             CATCH_LOG();
         }
 
+        if (_preview && _preview.IntegrationId() == L"slack")
+        {
+            return Control::HyperlinkPreviewHelpers::CreateSlackView(body, _provider, _linkSettings, true, _depth);
+        }
         return Control::HyperlinkPreviewHelpers::CreateTextView(body, _provider, _linkSettings, true, _depth);
     }
 

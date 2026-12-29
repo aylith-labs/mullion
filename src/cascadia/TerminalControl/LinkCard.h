@@ -249,6 +249,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Shape _shape() const;
         bool _isLink() const { return _shape() == Shape::Link; }
         bool _isFile() const;
+        bool _isSlack() const;
         bool _refused() const;
         bool _isLine() const { return !_open; }
         // A pane has room for what is one line in a card.

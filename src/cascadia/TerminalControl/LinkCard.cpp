@@ -312,6 +312,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return _link.preview ? static_cast<Shape>(_link.preview.CardKind()) : Shape::Link;
     }
 
+    bool LinkCard::_isSlack() const
+    {
+        return _link.preview && _link.preview.IntegrationId() == L"slack";
+    }
+
     bool LinkCard::_isFile() const
     {
         const auto shape = _shape();

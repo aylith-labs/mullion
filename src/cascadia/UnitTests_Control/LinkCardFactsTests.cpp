@@ -26,6 +26,7 @@ namespace ControlUnitTests
         TEST_METHOD(JiraTickets);
         TEST_METHOD(SlackMessages);
         TEST_METHOD(SlackMarkup);
+        TEST_METHOD(SlackStyles);
         TEST_METHOD(SessionsAndPanes);
         TEST_METHOD(NothingFetchedSaysNothing);
         TEST_METHOD(ReadsTheLinkItself);
@@ -199,6 +200,52 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"1 < 2 &lt" }, LinkCards::SlackText(L"1 < 2 &lt"));
         VERIFY_ARE_EQUAL(std::wstring{ L"&lt;" }, LinkCards::SlackText(L"&amp;lt;")); // once
         VERIFY_ARE_EQUAL(std::wstring{}, LinkCards::SlackText(L"<>"));
+    }
+
+    void LinkCardFactsTests::SlackStyles()
+    {
+        // Every piece in brackets, after the first letters of what it is.
+        const auto read = [](const std::wstring_view text) {
+            std::wstring all;
+            for (const auto& span : LinkCards::SlackSpans(text))
+            {
+                all += (span.bold ? L"b" : L"") + std::wstring{ span.italic ? L"i" : L"" } + (span.strike ? L"s" : L"") + (span.code ? L"c" : L"") + L"[" + span.text + L"]";
+            }
+            return all;
+        };
+        VERIFY_ARE_EQUAL(std::wstring{ L"[before the ]b[weekly report][ goes out]" }, read(L"before the *weekly report* goes out"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"i[one][, ]s[two][ and ]c[a *b* _c_][.]" }, read(L"_one_, ~two~ and `a *b* _c_`."));
+        VERIFY_ARE_EQUAL(std::wstring{ L"b[all ]bi[of]b[ it]" }, read(L"*all _of_ it*"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"bi[both]" }, read(L"*_both_*"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"[(]b[note][)]" }, read(L"(*note*)"));
+
+        // Signs that are only signs.
+        for (const auto text : { L"snake_case_name", L"__init__", L"2 * 3 * 4", L"*.txt and *.md", L"~/bin and ~/lib", L"https://example.com/_a_/b_c", L"**", L"*one\ntwo*", L"* a *", L"``", L"`open", L"*" })
+        {
+            VERIFY_ARE_EQUAL(L"[" + std::wstring{ text } + L"]", read(text));
+        }
+
+        // A block of code is on lines of its own.
+        VERIFY_ARE_EQUAL(std::wstring{ L"[run\n]c[a_b_c\n*d*][\nthen]" }, read(L"run```\na_b_c\n*d*\n```then"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"[```open]" }, read(L"```open"));
+
+        VERIFY_ARE_EQUAL(std::wstring{ L"before the weekly report goes out" }, LinkCards::SlackPlain(L"before the *weekly report* goes out"));
+        VERIFY_ARE_EQUAL(std::wstring{}, LinkCards::SlackPlain(L""));
+
+        // Long, and full of signs that never close or that are nested for ever.
+        std::wstring many;
+        std::wstring nested;
+        for (auto i = 0; i < 20000; ++i)
+        {
+            many += L" *a";
+            nested += L"*_";
+        }
+        VERIFY_ARE_EQUAL(many, LinkCards::SlackPlain(many));
+        VERIFY_IS_LESS_THAN_OR_EQUAL(LinkCards::SlackPlain(nested).size(), nested.size());
+
+        const auto message = Facts(L"slack", L"message", { { L"message:/messages/-1/text", L"the *weekly report*" }, { L"message:/messages/-1/ts", L"1766850900.000100" } }, {});
+        VERIFY_ARE_EQUAL(std::wstring{ L"the weekly report" }, message.title);
+        VERIFY_ARE_EQUAL(std::wstring{ L"the *weekly report*" }, message.copyText);
     }
 
     void LinkCardFactsTests::SessionsAndPanes()

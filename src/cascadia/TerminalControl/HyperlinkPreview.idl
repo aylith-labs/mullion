@@ -492,6 +492,8 @@ namespace Microsoft.Terminal.Control
     static runtimeclass HyperlinkPreviewHelpers
     {
         static Windows.UI.Xaml.Controls.RichTextBlock CreateTextView(String text, IHyperlinkPreviewProvider provider, IControlSettings settings, Boolean compact, Int32 depth);
+        // The same, with what Slack writes as *bold*, _italic_, ~struck~ and `code` drawn that way.
+        static Windows.UI.Xaml.Controls.RichTextBlock CreateSlackView(String text, IHyperlinkPreviewProvider provider, IControlSettings settings, Boolean compact, Int32 depth);
         static void AttachLinkTooltips(Windows.UI.Xaml.FrameworkElement root, IHyperlinkPreviewProvider provider, IControlSettings settings, Boolean compact, Int32 depth);
         static Boolean HasNestedPreview { get; };
         static Windows.UI.Xaml.FrameworkElement CreateFileView(HyperlinkPreview preview, Boolean compact);
