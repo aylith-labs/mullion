@@ -19,8 +19,8 @@
 # stderr as "key: mk_...@...". Keep all of it: behind the @ is the Mullion it is for. It is yours
 # alone. This script never stores it, and neither should anything beside it: every agent runs this
 # same file. Any program can open a pipe with Mullion's name on it, so the key is only sent after
-# Windows has said that the other end is the Mullion it is for. `send` and `focus` send nothing at
-# all to anything but a Mullion.
+# Windows has said that the other end is the Mullion it is for. No command says anything to anything
+# but a Mullion, or repeats what something else says.
 #
 # The WSL front end (mullion-pipe) passes its arguments as `--args-file <path>`: one base64 line
 # each for reason, caller and every argument, so no quoting survives a trip through wsl.exe. The
@@ -137,15 +137,15 @@ function Get-Pipes {
 
 # Sends the requests in order on one connection and returns one parsed response per request.
 # With -StopUnlessOk, a request that is not answered ok ends the conversation, so Enter is never
-# sent after a text write that was refused. With -OnlyMullion, nothing is sent to another program.
-function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk, [switch]$OnlyMullion) {
+# sent after a text write that was refused. Nothing is sent to a program that isn't Mullion.
+function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk) {
     $responses = @()
     $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
     try {
         $client.Connect(2000)
-        $issuer = if ($keepsKey -or $OnlyMullion) { Get-Issuer $client (Get-Terminal $name) } else { $null }
-        if ($OnlyMullion -and -not $issuer) { throw 'The program behind this pipe is not Mullion, so nothing was sent to it.' }
-        $itsKey = $issuer -and $ownKey -and $ownKey.EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)
+        $issuer = Get-Issuer $client (Get-Terminal $name)
+        if (-not $issuer) { throw 'The program behind this pipe is not Mullion, so nothing was sent to it.' }
+        $itsKey = $ownKey -and $ownKey.EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)
         $encoding = New-Object System.Text.UTF8Encoding($false)
         $writer = New-Object System.IO.StreamWriter($client, $encoding)
         $writer.AutoFlush = $true
@@ -154,7 +154,7 @@ function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk, 
             $line = [ordered]@{}
             foreach ($field in $request.Keys) { $line[$field] = $request[$field] }
             if ($itsKey) { $line['key'] = $ownKey }
-            if ($issuer -and $keepsKey) { $line['canKeepKey'] = $true }
+            if ($keepsKey) { $line['canKeepKey'] = $true }
             $writer.WriteLine(($line | ConvertTo-Json -Compress))
             # A person has up to 5 minutes to answer. Whoever says nothing for longer isn't going to.
             $answer = $reader.ReadLineAsync()
@@ -163,7 +163,7 @@ function Invoke-Pipe([string]$name, [object[]]$requests, [switch]$StopUnlessOk, 
             $response = $answer.Result | ConvertFrom-Json
             if ($ownKey -and -not $itsKey) { $response | Add-Member -NotePropertyName keyKept -NotePropertyValue $true -Force }
             $responses += $response
-            if ($issuer -and "$($response.key)".EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)) { [Console]::Error.WriteLine("key: $($response.key)") }
+            if ("$($response.key)".EndsWith("@$issuer", [StringComparison]::OrdinalIgnoreCase)) { [Console]::Error.WriteLine("key: $($response.key)") }
             if ($StopUnlessOk -and -not $response.ok) { break }
         }
     } catch {
@@ -222,7 +222,7 @@ switch ($command) {
         $enter = New-Request 'send-input' @{ pane = $rest[0]; text = "`r"; requireContains = $rest[1] } ''
         $sent = $false
         foreach ($name in $pipes) {
-            $responses = @(Invoke-Pipe $name @($text, $enter) -StopUnlessOk -OnlyMullion)
+            $responses = @(Invoke-Pipe $name @($text, $enter) -StopUnlessOk)
             if ($responses.Count -eq 2 -and $responses[1].ok) {
                 "sent to terminal $(Get-Terminal $name) pane $($rest[0])"
                 $sent = $true
@@ -241,7 +241,7 @@ switch ($command) {
         $focused = $false
         $failure = "No pane $target."
         foreach ($name in $pipes) {
-            $response = @(Invoke-Pipe $name @($request) -OnlyMullion)[0]
+            $response = @(Invoke-Pipe $name @($request))[0]
             if ($response.ok) { "focused terminal $(Get-Terminal $name) pane $($response.id)"; $focused = $true; break }
             if ($response.error -ne 'no-such-pane') { $failure = Get-Failure $response }
         }
