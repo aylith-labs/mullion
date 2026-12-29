@@ -3039,6 +3039,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // 0 and rejoins wrapped rows.
     hstring ControlCore::ReadViewportText(int32_t maxRows) const
     {
+        // There is no buffer before the control has been laid out for the first time.
+        if (!_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            return {};
+        }
+
         const auto lock = _terminal->LockForReading();
         const auto& textBuffer = _terminal->GetTextBuffer();
         const auto [top, bottom] = _viewportRowRange(textBuffer, maxRows);
@@ -3077,6 +3083,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (needle.empty())
         {
             return true;
+        }
+        if (!_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            return false;
         }
 
         const auto lock = _terminal->LockForReading();
