@@ -56,6 +56,8 @@ namespace ControlUnitTests
         TEST_METHOD(EnterFollowsAnApprovedText);
         TEST_METHOD(AllowNextTimeCoversOneIdenticalRequest);
         TEST_METHOD(UndoTakesTheAnswerBack);
+        TEST_METHOD(UndoBringsNothingBackThatWasTakenAway);
+        TEST_METHOD(ACopyOfAnUnsignedProgramAsks);
         TEST_METHOD(TheTestQuestionSavesNothing);
         TEST_METHOD(FirstStartAllowsNothingByItself);
         TEST_METHOD(ABrokenFileAsksForEverything);
@@ -776,6 +778,16 @@ namespace ControlUnitTests
         VERIFY_IS_FALSE(world.gate.AllowNextTime(entry.id, true, now + Hour));
         entry = refused(world, _of(Kind::Act, L"{\"action\":\"renameTab\",\"title\":\"" + std::wstring(MaxListedText, L'x') + L"\"}"));
         VERIFY_IS_FALSE(world.gate.AllowNextTime(entry.id, true, now + Hour));
+        // What it would end is part of what was seen. Something else runs there
+        // by now.
+        auto closing = _of(Kind::Act, L"\"closePane\"");
+        closing.ends = L"npm run dev";
+        entry = refused(world, closing);
+        VERIFY_IS_TRUE(world.gate.AllowNextTime(entry.id, true, now + Hour));
+        closing.ends = L"python train.py";
+        VERIFY_IS_TRUE(world.gate.Submit(_deck(), closing, now, false).verdict == Verdict::Waiting);
+        closing.ends = L"npm run dev";
+        VERIFY_IS_TRUE(world.gate.Submit(_deck(), closing, now, false).outcome == Outcome::AllowedNextTime);
         // As long as it is all there, it can.
         entry = refused(world, _type(std::wstring(MaxListedText, L'x')));
         VERIFY_IS_FALSE(entry.cut);
@@ -931,6 +943,70 @@ namespace ControlUnitTests
         const auto undo = all.Answer(Answer::EverythingOneHour).undo;
         VERIFY_IS_TRUE(all.gate.TakeBack(undo));
         VERIFY_ARE_EQUAL(Time{ 0 }, all.gate.AllowAllUntil());
+    }
+
+    void OutsideControlGateTests::UndoBringsNothingBackThatWasTakenAway()
+    {
+        // A key that got a second answer, and was then taken back.
+        World world;
+        auto request = _type();
+        request.canKeepKey = true;
+        world.gate.Submit(_shell(), request, now, false);
+        world.Answer(Answer::Always);
+        request.key = world.told.back().key;
+        VERIFY_IS_FALSE(request.key.empty());
+        request.kind = Kind::Front;
+        world.gate.Submit(_shell(), request, now, false);
+        const auto answered = world.Answer(Answer::Always);
+        VERIFY_ARE_NOT_EQUAL(uint64_t{ 0 }, answered.undo);
+        VERIFY_IS_TRUE(world.gate.Forget(answered.program));
+        VERIFY_IS_FALSE(world.gate.TakeBack(answered.undo));
+        VERIFY_IS_TRUE(world.gate.Programs().empty());
+
+        // Allowed by a card, and then blocked in Settings.
+        World blocked;
+        blocked.gate.Submit(_deck(), _type(), now, false);
+        const auto allowed = blocked.Answer(Answer::Always).undo;
+        blocked.gate.BlockProgram(_deck(), {}, now);
+        VERIFY_IS_FALSE(blocked.gate.TakeBack(allowed));
+        VERIFY_IS_TRUE(blocked.gate.Submit(_deck(), _type(), now, false).outcome == Outcome::Blocked);
+
+        // One row of it.
+        World row;
+        row.gate.Submit(_deck(), _type(), now, false);
+        const auto before = row.Answer(Answer::Always);
+        VERIFY_IS_TRUE(row.gate.SetProgramKind(before.program, Kind::Type, Rule::Block));
+        VERIFY_IS_FALSE(row.gate.TakeBack(before.undo));
+
+        // Allowing everything was stopped, after an answer given during it.
+        World all;
+        all.gate.Submit(_deck(), _type(), now, false);
+        const auto everything = all.Answer(Answer::EverythingOneHour).undo;
+        all.gate.StopAllowAll();
+        VERIFY_IS_FALSE(all.gate.TakeBack(everything));
+        VERIFY_ARE_EQUAL(Time{ 0 }, all.gate.AllowAllUntil());
+    }
+
+    void OutsideControlGateTests::ACopyOfAnUnsignedProgramAsks()
+    {
+        // The same file in a folder of somebody else, who has put a library of
+        // their own beside it.
+        auto copy = _unsigned();
+        copy.path = L"C:\\elsewhere\\tab-switcher.exe";
+        World world;
+        world.gate.Submit(_unsigned(), _type(), now, false);
+        world.Answer(Answer::Always);
+        VERIFY_IS_TRUE(world.gate.Submit(_unsigned(), _type(), now, false).verdict == Verdict::Allowed);
+        VERIFY_IS_TRUE(world.gate.Submit(copy, _type(), now, false).verdict == Verdict::Waiting);
+        // It can be allowed on its own, and the first one still is.
+        world.Answer(Answer::Always);
+        VERIFY_IS_TRUE(world.gate.Submit(copy, _type(), now, false).verdict == Verdict::Allowed);
+        VERIFY_IS_TRUE(world.gate.Submit(_unsigned(), _type(), now, false).verdict == Verdict::Allowed);
+
+        // Copying it is no way out of being blocked.
+        World blocked;
+        blocked.gate.BlockProgram(_unsigned(), {}, now);
+        VERIFY_IS_TRUE(blocked.gate.Submit(copy, _type(), now, false).outcome == Outcome::Blocked);
     }
 
     void OutsideControlGateTests::TheTestQuestionSavesNothing()

@@ -736,7 +736,7 @@ namespace OutsideGate
                 if (request.failsWith == "needle-gone")
                 {
                     const Program* seeing = nullptr;
-                    const auto see = _saved(matches, Kind::See, request, seeing);
+                    const auto see = _saved(client, matches, Kind::See, request, seeing);
                     tell = (see == Rule::Allow && client.host != Host::Unknown) || (see == Rule::Unset && _settings.kinds[Index(Kind::See)] == Rule::Allow);
                 }
                 if (tell)
@@ -1048,8 +1048,9 @@ namespace OutsideGate
             return true;
         }
 
-        // The programs may have other numbers now, so there is nothing left
-        // that could be taken back by its number.
+        // Undo puts everything back as it was before the last answer. Once
+        // somebody has decided something else, or the programs may have other
+        // numbers, that would bring back what is gone for a reason.
         void ForgetUndo() noexcept
         {
             _undo = {};
@@ -1090,6 +1091,7 @@ namespace OutsideGate
                 return;
             }
             Tick(now);
+            ForgetUndo();
             _allowAllUntil = now + duration;
             _changes |= ChangedAllowAll;
             while (!_questions.empty())
@@ -1100,6 +1102,7 @@ namespace OutsideGate
 
         void StopAllowAll()
         {
+            ForgetUndo();
             if (_allowAllUntil != 0)
             {
                 _allowAllUntil = 0;
@@ -1122,6 +1125,7 @@ namespace OutsideGate
             {
                 return false;
             }
+            ForgetUndo();
             program->kinds[Index(kind)] = rule;
             if (rule != Rule::Unset)
             {
@@ -1145,6 +1149,7 @@ namespace OutsideGate
             {
                 return false;
             }
+            ForgetUndo();
             const auto tie = program->tie;
             const auto keyHash = program->keyHash;
             std::erase_if(_programs, [&](const Program& other) {
@@ -1167,7 +1172,7 @@ namespace OutsideGate
             {
                 for (const auto program : _matching(client, {}, std::nullopt))
                 {
-                    if (!program->temporary)
+                    if (!program->temporary && _isWhereItWas(client, *program))
                     {
                         return program->id;
                     }
@@ -1193,6 +1198,7 @@ namespace OutsideGate
                 rule.kinds.fill(Rule::Ask);
                 rule.kinds[Index(Kind::See)] = Rule::Unset;
             }
+            ForgetUndo();
             Undo undo;
             return _merge(std::move(rule), undo);
         }
@@ -1215,6 +1221,7 @@ namespace OutsideGate
             {
                 return 0;
             }
+            ForgetUndo();
             Undo undo;
             const auto id = _merge(std::move(rule), undo);
             _refuseBlocked();
@@ -1238,6 +1245,7 @@ namespace OutsideGate
             rule.keyHash = *hash;
             rule.since = now;
             rule.kinds[Index(Kind::Type)] = Rule::Ask;
+            ForgetUndo();
             Undo undo;
             id = _merge(std::move(rule), undo);
             return key;
@@ -1335,6 +1343,7 @@ namespace OutsideGate
         // allowed what it did before, and no more.
         void AnswerFirstStart(const std::vector<uint64_t>& keep, Time now)
         {
+            ForgetUndo();
             for (const auto& candidate : _candidates)
             {
                 if (!candidate.canKeep || std::find(keep.begin(), keep.end(), candidate.id) == keep.end())
@@ -1548,14 +1557,14 @@ namespace OutsideGate
             // A saved answer, or else the setting for that kind.
             const Program* answer = nullptr;
             auto exact = false;
-            auto rule = _saved(matches, request.kind, request, answer, &exact, anyTab);
+            auto rule = _saved(client, matches, request.kind, request, answer, &exact, anyTab);
             rule = rule == Rule::Unset ? _settings.kinds[Index(request.kind)] : rule;
             if (request.kind == Kind::Act && request.alsoTypes)
             {
                 // Whichever is stricter. A yes to exactly this action was a yes
                 // to the text in it.
                 const Program* typing = nullptr;
-                auto type = _saved(matches, Kind::Type, request, typing, nullptr, anyTab);
+                auto type = _saved(client, matches, Kind::Type, request, typing, nullptr, anyTab);
                 type = type == Rule::Unset ? _settings.kinds[Index(Kind::Type)] : type;
                 if ((type == Rule::Block && rule != Rule::Block) || (type == Rule::Ask && rule == Rule::Allow && !exact))
                 {
@@ -1626,10 +1635,18 @@ namespace OutsideGate
             return found;
         }
 
+        // A file nobody signed is known by its contents, and those may load
+        // whatever lies beside them. So a copy somewhere else is allowed
+        // nothing, and is blocked all the same.
+        static bool _isWhereItWas(const Client& client, const Program& program) noexcept
+        {
+            return program.tie != Tie::File || details::SameNoCase(client.path, program.path);
+        }
+
         // What the saved answers say about one kind. A refusal wins over a
         // permission, and a permission over "ask".
         // `exact`: the permission is for this action and no other.
-        static Rule _saved(const std::vector<Program*>& matches, Kind kind, const Request& request, const Program*& by, bool* exact = nullptr, bool anyTab = false)
+        static Rule _saved(const Client& client, const std::vector<Program*>& matches, Kind kind, const Request& request, const Program*& by, bool* exact = nullptr, bool anyTab = false)
         {
             auto out = Rule::Unset;
             for (const auto program : matches)
@@ -1637,6 +1654,10 @@ namespace OutsideGate
                 auto rule = program->kinds[Index(kind)];
                 if (rule != Rule::Block)
                 {
+                    if (!_isWhereItWas(client, *program))
+                    {
+                        continue;
+                    }
                     for (const auto& grant : program->grants)
                     {
                         if (grant.kind == kind && (grant.tab == 0 || grant.tab == request.tab || anyTab) && (kind != Kind::Act || grant.action == request.action))
@@ -1693,7 +1714,7 @@ namespace OutsideGate
             }
             auto out = _who(client, name, {}, std::nullopt);
             // Lengths in front, so that no text can pose as the next field.
-            for (const auto* field : { &request.op, &request.session, &request.target, &request.text, &request.action, &request.needle })
+            for (const auto* field : { &request.op, &request.session, &request.target, &request.text, &request.action, &request.needle, &request.ends })
             {
                 // The pane is the session. Its address may have changed.
                 if (field == &request.target && !request.session.empty())
@@ -1857,8 +1878,8 @@ namespace OutsideGate
                     const auto name = ShownName(ask.client, ask.request.caller);
                     const auto matches = ask.request.test ? std::vector<Program*>{} : _matching(ask.client, name, _keyOf(ask.request));
                     const Program* by = nullptr;
-                    if (_saved(matches, ask.request.kind, ask.request, by) == Rule::Block ||
-                        (ask.request.alsoTypes && _saved(matches, Kind::Type, ask.request, by) == Rule::Block))
+                    if (_saved(ask.client, matches, ask.request.kind, ask.request, by) == Rule::Block ||
+                        (ask.request.alsoTypes && _saved(ask.client, matches, Kind::Type, ask.request, by) == Rule::Block))
                     {
                         blocked.push_back(ask.id);
                     }
@@ -1887,7 +1908,7 @@ namespace OutsideGate
                     same = program.publisher == rule.publisher && details::SameNoCase(program.path, rule.path);
                     break;
                 case Tie::File:
-                    same = program.hash == rule.hash;
+                    same = program.hash == rule.hash && details::SameNoCase(program.path, rule.path);
                     break;
                 case Tie::Key:
                     same = SameHash(program.keyHash, rule.keyHash);

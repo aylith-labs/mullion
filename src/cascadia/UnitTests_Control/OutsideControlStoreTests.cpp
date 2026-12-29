@@ -232,6 +232,19 @@ namespace ControlUnitTests
             VERIFY_IS_TRUE(find(MergeSaved(base, blocked, other), deck)->IsBlocked());
             VERIFY_IS_TRUE(find(MergeSaved(base, other, blocked), deck)->IsBlocked());
         }
+        // Only typing was blocked, on one side, and the other took the entry
+        // away: that much stays, and nothing it was allowed.
+        auto part = base;
+        part.programs[0].kinds.fill(Rule::Allow);
+        part.programs[0].kinds[Gate::Index(Kind::Type)] = Rule::Block;
+        for (const auto& merged : { MergeSaved(base, part, gone), MergeSaved(base, gone, part) })
+        {
+            const auto left = find(merged, deck);
+            VERIFY_IS_NOT_NULL(left);
+            VERIFY_IS_TRUE(left->kinds[Gate::Index(Kind::Type)] == Rule::Block);
+            VERIFY_IS_TRUE(left->kinds[Gate::Index(Kind::Act)] == Rule::Unset);
+            VERIFY_IS_TRUE(left->grants.empty());
+        }
         // Unblocked here is unblocked.
         auto unblocked = base;
         unblocked.programs.pop_back();

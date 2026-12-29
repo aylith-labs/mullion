@@ -10,6 +10,7 @@
 #pragma once
 
 #include <algorithm>
+#include <iterator>
 #include <string_view>
 
 namespace OutsideGate
@@ -180,6 +181,31 @@ namespace OutsideGate
             }
         }
         return nullptr;
+    }
+
+    // In a list, only as the first of its steps. A question says which tab it is
+    // about and what runs there; after another step, these would type into, end
+    // or write out something else.
+    inline bool MustBeFirst(std::string_view name) noexcept
+    {
+        static constexpr std::string_view names[] = {
+            "SendInput",
+            "ExportBuffer",
+            "ClosePane",
+            "CloseOtherPanes",
+            "CloseTab",
+            "CloseOtherTabs",
+            "CloseTabsAfter",
+            "CloseTabGroup",
+            "CloseWindow",
+            "Quit",
+            "RestartConnection",
+            "MoveTabToShefrd",
+            "MoveAllTabsToShefrd",
+            // With nothing left to open in this window, it opens another.
+            "RestoreLastClosed",
+        };
+        return std::find(std::begin(names), std::end(names), name) != std::end(names);
     }
 
     // Whether the action may be sent with this argument.

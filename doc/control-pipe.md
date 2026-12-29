@@ -306,6 +306,7 @@ two.
 | `paste` | Types what is on the clipboard at that moment. Any program can put something there, so nobody could say what they allow. `send-input` says what it types. |
 | `newTab`, `splitPane` with `resumeCommand`, `sessionId` or `__content`, and with `appendCommandLine` when it asks | They type a command into the new shell, or bring back something only Mullion knows of. |
 | `newWindow`, `openWorkspace`, `popOutPane` | Open a new window. |
+| In `multipleActions`, after another step (when it asks): `sendInput`, `exportBuffer`, `restoreLastClosed`, and everything that closes or restarts a pane | The question is about one tab and what runs in it. After another step they would act somewhere else. |
 | `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
 | `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
@@ -450,13 +451,15 @@ The first four need no window, so a program that is blocked or sends too much do
 | `focus-pane` | Bring a tab to the front | ask |
 | `ping`, `skill` | none | never asked about |
 
-A `multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
+`run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`. A
+`multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
 action with exactly those arguments, because `newTab` with a command line is not `newTab`.
 
 The question names an action with every argument it was sent, each with its whole value. What the
 list can't show whole can't be allowed for later: an action of more than 1,000 characters or 20
 steps is `denied` without a question, and a longer text in the list has no "Allow next time". An
-action that closes panes also names the programs running in them.
+action that closes panes also names the programs running in them. "Always" for such an action means
+in any tab, whatever runs there then.
 
 After a yes the pane is found again by its session, so a tab that moved meanwhile is still the
 right one, and `requireContains` is checked again. Requests of one program that arrive while its
@@ -511,7 +514,7 @@ by what the program says about itself:
 |---|---|---|
 | One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | "Unknown program" and what it looks like | Nothing. It is asked about each time. |
 | Its own program, signed | Product name from its file | The file's path and publisher |
-| Its own program, not signed | File name | The file's content; a changed file asks again |
+| Its own program, not signed | File name | The file's path and content; a changed file, or a copy elsewhere, asks again. Blocked, it is blocked wherever it lies. |
 | Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, VS Code, a shell or other interpreter), or anything from WSL | The start of `caller`, in quotes | A key |
 
 A file's path isn't enough, since a process keeps the path it was started with after its folder was
@@ -578,8 +581,9 @@ run as you: Windows doesn't separate those, and one of them can
 - write lines into the activity log, and so be offered as a program you have used before when asking
   is turned on. The list says what each would be allowed;
 - read a key another program keeps in a file or its environment, and use it;
-- load itself into an allowed program, or start one that does what it is told: an allowed editor
-  or launcher acts for whoever controls it;
+- load itself into an allowed program, change a library that lies beside it (the exe of a .NET
+  program is only a starter for one), or start one that does what it is told: an allowed editor or
+  launcher acts for whoever controls it;
 - start from a file and change what is in the file afterwards, which takes calls that no ordinary
   program makes. Windows still says it runs that file. For a program in a folder that only an
   administrator can write to, nobody can do that;
