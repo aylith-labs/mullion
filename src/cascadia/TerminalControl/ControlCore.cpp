@@ -164,9 +164,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             EnterTmuxControl.raise(*this, *args);
             if (auto inputCallback = args->InputCallback())
             {
-                return [inputCallback = std::move(inputCallback)](wchar_t ch) -> bool {
-                    const auto c16 = static_cast<char16_t>(ch);
-                    inputCallback({ &c16, 1 });
+                _tmuxControlMode.store(true, std::memory_order_relaxed);
+                return [this, inputCallback = std::move(inputCallback), line = std::wstring{}](wchar_t ch) mutable -> bool {
+                    // The ESC is the end of it, however it came about.
+                    line.push_back(ch);
+                    if (ch == L'\x1b')
+                    {
+                        _tmuxControlMode.store(false, std::memory_order_relaxed);
+                    }
+                    if (ch == L'\n' || ch == L'\x1b')
+                    {
+                        inputCallback(winrt_wstring_to_array_view(line));
+                        line.clear();
+                    }
                     return true;
                 };
             }
@@ -390,6 +400,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closeConnection();
 
         _connection = newConnection;
+        _tmuxControlMode.store(false, std::memory_order_relaxed);
         if (_connection)
         {
             // Subscribe to the connection's disconnected event and call our connection closed handlers.
@@ -502,7 +513,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
             }
 
-            _terminal->Create(viewportSize, _settings.HistorySize(), *_renderer);
+            _terminal->Create(_fixedSize.value_or(viewportSize), _settings.HistorySize(), *_renderer);
             _terminal->UpdateSettings(_settings);
 
             if (SwapChainChanged)
@@ -585,9 +596,43 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - <none>
     void ControlCore::_sendInputToConnection(std::wstring_view wstr)
     {
-        if (_connection)
+        // tmux takes what it reads now for commands. See SendTmuxCommand.
+        if (_connection && !_tmuxControlMode.load(std::memory_order_relaxed))
         {
             _connection.WriteInput(winrt_wstring_to_array_view(wstr));
+        }
+    }
+
+    // Method Description:
+    // - Writes a command to the tmux that runs in here in control mode (tmux -CC).
+    // Return Value:
+    // - false if there is none, or not any longer. The shell would run the command.
+    bool ControlCore::SendTmuxCommand(const std::wstring_view command)
+    {
+        if (!_connection || !_tmuxControlMode.load(std::memory_order_relaxed))
+        {
+            return false;
+        }
+        _connection.WriteInput(winrt_wstring_to_array_view(command));
+        return true;
+    }
+
+    // Method Description:
+    // - Gives the terminal a size in cells of its own, for a program whose screen has that size
+    //   whatever fits in here: a pane of tmux. What doesn't fit isn't shown.
+    // - The connection still gets to know what would fit.
+    void ControlCore::SetFixedSize(const til::size size)
+    {
+        const auto lock = _terminal->LockForWriting();
+        const til::size fixedSize{ std::max(size.width, MINIMUM_VISIBLE_CELLS), std::max(size.height, MINIMUM_VISIBLE_CELLS) };
+        if (_fixedSize == fixedSize)
+        {
+            return;
+        }
+        _fixedSize = fixedSize;
+        if (_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            _refreshSizeUnderLock();
         }
     }
 
@@ -1687,13 +1732,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // actually change size. No need to notify the connection of this no-op.
         const auto cols = std::max(vp.Width(), MINIMUM_VISIBLE_CELLS);
         const auto rows = std::max(vp.Height(), MINIMUM_VISIBLE_CELLS);
-        const auto hr = _terminal->UserResize({ cols, rows });
+        if (_fixedSize && _connection)
+        {
+            _connection.Resize(rows, cols);
+        }
+        const auto hr = _terminal->UserResize(_fixedSize.value_or(til::size{ cols, rows }));
         if (FAILED(hr) || hr == S_FALSE)
         {
             return;
         }
 
-        if (_connection)
+        if (!_fixedSize && _connection)
         {
             _connection.Resize(rows, cols);
         }
@@ -2148,17 +2197,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto lock = _terminal->LockForReading();
         return _terminal->GetViewport().Dimensions().to_core_size();
-    }
-
-    // Function Description:
-    // - Gets the width of the terminal in lines of text. This is just the
-    //   width of the viewport.
-    // Return Value:
-    // - The width of the terminal in lines of text
-    int ControlCore::ViewWidth() const
-    {
-        const auto lock = _terminal->LockForReading();
-        return _terminal->GetViewport().Width();
     }
 
     // Function Description:

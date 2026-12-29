@@ -2,1400 +2,1349 @@
 // Licensed under the MIT license.
 
 #include "pch.h"
+#include "TerminalPage.h"
 #include "TmuxControl.h"
 
 #include <LibraryResources.h>
 
-#include "Pane.h"
-#include "TabRowControl.h"
-#include "TerminalPage.h"
-#include "TmuxConnection.h"
+#include "../../types/inc/utils.hpp"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
+#include "ActivityCause.h"
+#include "Pane.h"
+#include "TmuxConnection.h"
 
-using namespace winrt::Microsoft::Terminal;
 using namespace winrt::Microsoft::Terminal::Control;
 using namespace winrt::Microsoft::Terminal::Settings::Model;
 using namespace winrt::Microsoft::Terminal::TerminalConnection;
 using namespace winrt::Windows::System;
-using namespace winrt::Windows::UI;
 using namespace winrt::Windows::UI::Xaml;
-using namespace winrt::Windows::UI::Core;
-
-static const float PaneBorderSize = 2;
-static const int StaticMenuCount = 4; // "Separator" "Settings" "Command Palette" "About"
-
-// Set this to 1 to enable debug logging
-#define DEBUG 0
-
-#if DEBUG
-#define print_debug(s, ...) \
-    OutputDebugStringW(fmt::format(FMT_COMPILE(L"TMUX " s) __VA_OPT__(, ) __VA_ARGS__).c_str());
-#else
-#define print_debug(s, ...)
-#endif
-
-static std::wstring_view split_line(std::wstring_view& remaining)
-{
-    auto lf = remaining.find(L'\n');
-    lf = std::min(lf, remaining.size());
-
-    // Trim any potential \r before the \n
-    auto end = lf;
-    if (end != 0 && remaining[end - 1] == L'\r')
-    {
-        --end;
-    }
-
-    const auto line = til::safe_slice_abs(remaining, 0, end);
-    remaining = til::safe_slice_abs(remaining, lf + 1, std::wstring_view::npos);
-    return line;
-}
-
-static std::wstring_view tokenize_field(std::wstring_view& remaining)
-{
-    const auto end = remaining.find(L' ');
-    const auto field = til::safe_slice_abs(remaining, 0, end);
-    const auto beg_next = remaining.find_first_not_of(L' ', end);
-    remaining = til::safe_slice_abs(remaining, beg_next, std::wstring_view::npos);
-    return field;
-}
-
-static std::optional<int64_t> tokenize_number(std::wstring_view& remaining)
-{
-    return til::parse_unsigned<uint32_t>(tokenize_field(remaining), 10);
-}
-
-enum class IdentifierType : wchar_t
-{
-    Invalid = 0,
-    Session = '$',
-    Window = '@',
-    Pane = '%',
-};
-
-struct Identifier
-{
-    IdentifierType type;
-    int64_t value;
-};
-
-static Identifier tokenize_identifier(std::wstring_view& remaining)
-{
-    Identifier result = {
-        .type = IdentifierType::Invalid,
-        .value = -1,
-    };
-
-    const auto field = tokenize_field(remaining);
-    if (field.empty())
-    {
-        return result;
-    }
-
-    const auto type = field.front();
-    switch (type)
-    {
-    case L'$':
-    case L'@':
-    case L'%':
-        break;
-    default:
-        return result;
-    }
-
-    const auto id = til::parse_unsigned<uint32_t>(field.substr(1), 10);
-    if (!id)
-    {
-        return result;
-    }
-
-    result.type = static_cast<IdentifierType>(type);
-    result.value = *id;
-    return result;
-}
+using namespace ::Mullion;
 
 namespace winrt::TerminalApp::implementation
 {
-    TmuxControl::AttachedPane::AttachedPane(int64_t paneId, std::wstring outputBacklog) :
-        paneId{ paneId },
-        outputBacklog{ std::move(outputBacklog) }
+#pragma region The window
+
+    void TerminalPage::_ListenForTmux(const winrt::TerminalApp::TerminalPaneContent& content)
     {
-    }
-
-    TmuxControl::AttachedPane::~AttachedPane()
-    {
-        // Explicitly defined such that we can have forward-declared T's for winrt::com_ptr<T> members.
-        // If you don't do that, the compiler will try to generate the destructor "in the header"
-        // where it won't find the Release() method of T. It's funny how defining a destructor in
-        // the .cpp file magically also moves the templated, inlined destructor of winrt::com_ptr
-        // "out" of the header and makes it compile. C++ is not particularly fun.
-    }
-
-    TmuxControl::TmuxControl(TerminalPage& page) :
-        _page{ page }
-    {
-        _dispatcherQueue = DispatcherQueue::GetForCurrentThread();
-
-        Documents::Run newTabRun;
-        newTabRun.Text(RS_(L"NewTabRun/Text"));
-        Documents::Run newPaneRun;
-        newPaneRun.Text(RS_(L"NewPaneRun/Text"));
-
-        Controls::TextBlock textBlock;
-        textBlock.Inlines().Append(std::move(newTabRun));
-        textBlock.Inlines().Append(Documents::LineBreak{});
-        textBlock.Inlines().Append(std::move(newPaneRun));
-
-        Controls::ToolTipService::SetToolTip(_newTabMenu, box_value(std::move(textBlock)));
-        _newTabMenu.Text(RS_(L"NewTmuxControlTab/Text"));
-
-        Controls::FontIcon newTabIcon;
-        newTabIcon.Glyph(L"\xF714");
-        newTabIcon.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons,Segoe MDL2 Assets" });
-        _newTabMenu.Icon(std::move(newTabIcon));
-
-        _newTabMenu.Click([this](auto&&, auto&&) {
-            _openNewTerminalViaDropdown();
-        });
-    }
-
-    bool TmuxControl::AcquireSingleUseLock(TermControl control) noexcept
-    {
-        if (_inUse)
-        {
-            return false;
-        }
-
-        // NOTE: This is safe, because `.control` only gets accessed via FeedInput(),
-        // when it receives %session-changed and after it transitioned to the UI thread.
-        _control = std::move(control);
-        return true;
-    }
-
-    void TmuxControl::FeedInput(std::wstring_view str)
-    {
-        if (str.empty())
-        {
-            return;
-        }
-
-        // Our LF search logic is unable to recognize the lone ESC character
-        // (= ST = end) as its own line. Let's just special case it here.
-        if (str.ends_with(L'\x1b'))
-        {
-            _parseLine(std::wstring{ L"\x1b" });
-            return;
-        }
-
-        auto idx = str.find(L'\n');
-
-        // If there's leftover partial line, append the new data to it first.
-        if (!_lineBuffer.empty())
-        {
-            const auto line = til::safe_slice_abs(str, 0, idx);
-            _lineBuffer.insert(_lineBuffer.end(), line.begin(), line.end());
-
-            // If this still wasn't a full line, wait for more data.
-            if (idx == std::wstring_view::npos)
+        // The control owns this handler, and the content owns the control.
+        // It is called on the thread of the connection.
+        content.GetTermControl().EnterTmuxControl([page = get_weak(), weakContent = winrt::make_weak(content), queue = DispatcherQueue::GetForCurrentThread()](auto&&, const EnterTmuxControlEventArgs& args) {
+            const auto strong = weakContent.get();
+            if (!strong)
             {
                 return;
             }
-
-            // Strip of any remaining CR. We already removed the LF after the find() call.
-            if (!_lineBuffer.empty() && _lineBuffer.back() == L'\r')
+            if (!winrt::get_self<TerminalPaneContent>(strong)->AllowTmuxControl())
             {
-                _lineBuffer.pop_back();
+                queue.TryEnqueue([weakContent]() {
+                    if (const auto host = weakContent.get())
+                    {
+                        host.GetTermControl().InjectTextAtCursor(RS_(L"TmuxControlOff") + L"\r\n");
+                    }
+                });
+                return;
             }
 
-            _parseLine(std::move(_lineBuffer));
-            _lineBuffer.clear();
-
-            // Move past the line we just processed.
-            str = til::safe_slice_abs(str, idx + 1, std::wstring_view::npos);
-            idx = str.find(L'\n');
-        }
-
-        while (idx != std::wstring_view::npos)
-        {
-            // Strip of any CR in front of our LF.
-            auto end = idx;
-            if (end != 0 && str[end - 1] == L'\r')
-            {
-                --end;
-            }
-
-            const auto line = til::safe_slice_abs(str, 0, end);
-            _parseLine(std::wstring{ line });
-
-            str = til::safe_slice_abs(str, idx + 1, std::wstring_view::npos);
-            idx = str.find(L'\n');
-        }
-
-        // If there's any leftover partial line, stash it for later.
-        if (!str.empty())
-        {
-            _lineBuffer.append(str);
-        }
+            // It is over when the control lets go of the callback, whatever the reason.
+            const auto tmux = std::make_shared<TmuxControl>(page, weakContent, queue);
+            const std::shared_ptr<TmuxControl> feed{ tmux.get(), [tmux](TmuxControl*) { tmux->Lost(); } };
+            args.InputCallback([feed](const winrt::array_view<const char16_t> text) {
+                feed->Feed(winrt_array_to_wstring_view(text));
+            });
+        });
     }
 
-    bool TmuxControl::TabIsTmuxControl(const winrt::com_ptr<Tab>& tab)
+    // The tmux that a tab is a window of.
+    std::shared_ptr<TmuxControl> TerminalPage::_TmuxOf(const winrt::com_ptr<Tab>& tab) const
     {
-        assert(_dispatcherQueue.HasThreadAccess());
+        const auto it = std::ranges::find_if(_tmuxControls, [&](const auto& tmux) { return tmux->Owns(tab); });
+        return it != _tmuxControls.end() ? *it : nullptr;
+    }
 
-        if (!tab || !_controlTab)
-        {
-            return false;
-        }
+    // The tmux that has a pane.
+    std::shared_ptr<TmuxControl> TerminalPage::_TmuxOf(const IPaneContent& content) const
+    {
+        const auto it = std::ranges::find_if(_tmuxControls, [&](const auto& tmux) { return tmux->Owns(content); });
+        return it != _tmuxControls.end() ? *it : nullptr;
+    }
 
-        for (auto& t : _attachedWindows)
-        {
-            if (t.second->TabViewIndex() == tab->TabViewIndex())
-            {
-                return true;
-            }
-        }
+    // Also true for the tab that tmux itself runs in. Neither can go to another window.
+    bool TerminalPage::_HeldByTmux(const winrt::com_ptr<Tab>& tab) const
+    {
+        return std::ranges::any_of(_tmuxControls, [&](const auto& tmux) { return tmux->Owns(tab) || tmux->IsHost(tab); });
+    }
 
-        if (_controlTab->TabViewIndex() == tab->TabViewIndex())
+    // Whether a new terminal is just that, and not one of a profile or for a program.
+    bool TerminalPage::_IsPlainTerminal(const INewContentArgs& args)
+    {
+        if (!args)
         {
             return true;
         }
-
-        return false;
+        const auto terminal = args.try_as<NewTerminalArgs>();
+        return terminal && !terminal.ProfileIndex() && terminal.Profile().empty() && terminal.Commandline().empty() && terminal.StartingDirectory().empty();
     }
 
-    void TmuxControl::SplitPane(const winrt::com_ptr<Tab>& tab, SplitDirection direction)
+#pragma endregion
+
+    static constexpr std::wstring_view WindowFormat{ L"'#{window_id} #{window_active} #{pane_id} #{window_layout} #{window_visible_layout} #{window_flags} #{window_name}'" };
+
+    // tmux has one cell between two panes, and so there is one around each pane here: the
+    // borders, and this.
+    static void _adjustSettings(winrt::Microsoft::Terminal::Settings::TerminalSettings& settings)
     {
-        const auto contentWidth = static_cast<float>(_page._tabContent.ActualWidth());
-        const auto contentHeight = static_cast<float>(_page._tabContent.ActualHeight());
-        const winrt::Windows::Foundation::Size availableSpace{ contentWidth, contentHeight };
-
-        if (tab == nullptr)
-        {
-            return;
-        }
-
-        const auto realSplitType = tab->PreCalculateCanSplit(direction, 0.5f, availableSpace);
-        if (!realSplitType)
-        {
-            return;
-        }
-
-        switch (*realSplitType)
-        {
-        case SplitDirection::Right:
-            _sendSplitPane(tab->GetActivePane(), SplitDirection::Right);
-            break;
-        case SplitDirection::Down:
-            _sendSplitPane(tab->GetActivePane(), SplitDirection::Down);
-            break;
-        default:
-            break;
-        }
+        settings.Padding(L"2, 4");
+        settings.ScrollState(ScrollbarState::Hidden);
     }
 
-    safe_void_coroutine TmuxControl::_parseLine(std::wstring line)
+    // In here, because Tab and TmuxConnection are only known by name in the header.
+    TmuxControl::TmuxPane::TmuxPane() = default;
+    TmuxControl::TmuxPane::TmuxPane(TmuxPane&&) noexcept = default;
+    TmuxControl::TmuxPane& TmuxControl::TmuxPane::operator=(TmuxPane&&) noexcept = default;
+    TmuxControl::TmuxPane::~TmuxPane() = default;
+    TmuxControl::TmuxWindow::TmuxWindow() = default;
+    TmuxControl::TmuxWindow::TmuxWindow(TmuxWindow&&) noexcept = default;
+    TmuxControl::TmuxWindow& TmuxControl::TmuxWindow::operator=(TmuxWindow&&) noexcept = default;
+    TmuxControl::TmuxWindow::~TmuxWindow() = default;
+
+    TmuxControl::TmuxControl(winrt::weak_ref<TerminalPage> page, winrt::weak_ref<winrt::TerminalApp::TerminalPaneContent> host, DispatcherQueue queue) :
+        _page{ std::move(page) },
+        _host{ std::move(host) },
+        _queue{ std::move(queue) }
     {
-        if (line.empty())
-        {
-            co_return;
-        }
-
-        const auto self = shared_from_this();
-        co_await wil::resume_foreground(_dispatcherQueue);
-
-        print_debug(L"<<< {}\n", line);
-
-        std::wstring_view remaining{ line };
-        const auto type = tokenize_field(remaining);
-
-        // Are we inside a %begin ... %end block? Anything until %end or %error
-        // is considered part of the output so this deserves special handling.
-        if (_insideOutputBlock)
-        {
-            if (til::equals(type, L"%end"))
-            {
-                _handleResponse(std::move(_responseBuffer));
-                _responseBuffer.clear();
-                _insideOutputBlock = false;
-            }
-            else if (til::equals(type, L"%error"))
-            {
-                // In theory our commands should not result in errors.
-                if (_state != State::Init)
-                {
-                    assert(false);
-                }
-
-                if (_control)
-                {
-                    _responseBuffer.append(L"\r\n");
-                    _control.InjectTextAtCursor(_responseBuffer);
-                }
-
-                if (!_commandQueue.empty())
-                {
-                    _commandQueue.pop_front();
-                }
-                _responseBuffer.clear();
-                _insideOutputBlock = false;
-            }
-            else
-            {
-                // Note that at this point `remaining` will not be the whole `line` anymore.
-                if (_responseBuffer.empty())
-                {
-                    _responseBuffer = std::move(line);
-                }
-                else
-                {
-                    _responseBuffer.append(L"\r\n");
-                    _responseBuffer.append(line);
-                }
-            }
-        }
-        // Otherwise, we check for the, presumably, most common output type first: %output.
-        else if (til::equals(type, L"%output"))
-        {
-            const auto id = tokenize_identifier(remaining);
-            if (id.type == IdentifierType::Pane)
-            {
-                _deliverOutputToPane(id.value, remaining);
-            }
-        }
-        else if (til::equals(type, L"%begin"))
-        {
-            _insideOutputBlock = true;
-        }
-        else if (til::equals(type, L"%session-changed"))
-        {
-            const auto id = tokenize_identifier(remaining);
-            if (id.type == IdentifierType::Session)
-            {
-                _handleSessionChanged(id.value);
-            }
-        }
-        else if (til::equals(type, L"%window-add"))
-        {
-            // We'll handle the initial window discovery ourselves during %session-changed.
-            const auto id = tokenize_identifier(remaining);
-            if (id.type == IdentifierType::Window)
-            {
-                _handleWindowAdd(id.value);
-            }
-        }
-        else if (til::equals(type, L"%window-close"))
-        {
-            const auto id = tokenize_identifier(remaining);
-            if (id.type == IdentifierType::Window)
-            {
-                _handleWindowClose(id.value);
-            }
-        }
-        else if (til::equals(type, L"%window-pane-changed"))
-        {
-            const auto windowId = tokenize_identifier(remaining);
-            const auto paneId = tokenize_identifier(remaining);
-
-            if (windowId.type == IdentifierType::Window && paneId.type == IdentifierType::Pane)
-            {
-                _handleWindowPaneChanged(windowId.value, paneId.value);
-            }
-        }
-        else if (til::equals(type, L"%window-renamed"))
-        {
-            const auto id = tokenize_identifier(remaining);
-            if (id.type == IdentifierType::Window)
-            {
-                _handleWindowRenamed(id.value, winrt::hstring{ remaining });
-            }
-        }
-        else if (til::equals(type, L"%layout-change"))
-        {
-            const auto windowId = tokenize_identifier(remaining);
-            const auto layout = tokenize_field(remaining);
-
-            if (windowId.type == IdentifierType::Window && !layout.empty())
-            {
-                _handleLayoutChange(windowId.value, layout);
-            }
-        }
-        else if (til::equals(type, L"\033"))
-        {
-            _handleDetach();
-        }
     }
 
-    void TmuxControl::_handleAttach()
+    TmuxControl::~TmuxControl() = default;
+
+#pragma region Reading and writing
+
+    void TmuxControl::Feed(const std::wstring_view text)
     {
-        _state = State::Attaching;
-
-        if (const auto terminalTab{ _page._GetFocusedTabImpl() })
         {
-            if (const auto pane{ terminalTab->GetActivePane() })
-            {
-                _profile = pane->GetProfile();
-            }
+            const std::lock_guard lock{ _lock };
+            _reader.Feed(text, [&](std::wstring line) { _incoming.emplace_back(std::move(line)); });
         }
-        if (!_profile)
-        {
-            _profile = CascadiaSettings::LoadDefaults().ProfileDefaults();
-        }
-
-        // TODO: The CharacterDimensions may be non-default because the text is zoomed in.
-        const auto fontSize = _control.CharacterDimensions();
-        const auto width = _page.ActualWidth();
-        const auto height = _page.ActualHeight();
-
-        // Tmux use one character to draw separator line, so we have to make the padding
-        // plus two borders equals one character's width or height
-        // Same reason, we have to disable the scrollbar. Otherwise, the local panes size
-        // will not match Tmux's.
-        _fontWidth = fontSize.Width;
-        _fontHeight = fontSize.Height;
-        _thickness.Left = _thickness.Right = std::max(0.0f, (_fontWidth - 2 * PaneBorderSize) / 2);
-        _thickness.Top = _thickness.Bottom = std::max(0.0f, (_fontHeight - 2 * PaneBorderSize) / 2);
-        _terminalWidth = static_cast<til::CoordType>(floor((width - _thickness.Left - _thickness.Right) / _fontWidth));
-        _terminalHeight = static_cast<til::CoordType>(floor((height - _thickness.Top - _thickness.Bottom) / _fontHeight));
-
-        _profile.Padding(XamlThicknessToOptimalString(_thickness));
-        _profile.ScrollState(ScrollbarState::Hidden);
-        _profile.Icon(MediaResourceHelper::FromString(L"\uF714"));
-        _profile.Name(L"TmuxTab");
-
-        // Intercept the control terminal's input, ignore all user input, except 'q' as detach command.
-        _detachKeyDownRevoker = _control.KeyDown([this](auto, auto& e) {
-            if (e.Key() == VirtualKey::Q)
-            {
-                _sendIgnoreResponse(L"detach\n");
-            }
-            e.Handled(true);
-        });
-
-        _windowSizeChangedRevoker = _page.SizeChanged([this](auto, auto) {
-            const auto fontSize = _control.CharacterDimensions();
-            const auto width = _page.ActualWidth();
-            const auto height = _page.ActualHeight();
-
-            _fontWidth = fontSize.Width;
-            _fontHeight = fontSize.Height;
-            _thickness.Left = _thickness.Right = std::max(0.0f, (_fontWidth - 2 * PaneBorderSize) / 2);
-            _thickness.Top = _thickness.Bottom = std::max(0.0f, (_fontHeight - 2 * PaneBorderSize) / 2);
-            _terminalWidth = static_cast<til::CoordType>(floor((width - _thickness.Left - _thickness.Right) / _fontWidth));
-            _terminalHeight = static_cast<til::CoordType>(floor((height - _thickness.Top - _thickness.Bottom) / _fontHeight));
-
-            _sendSetOption(fmt::format(FMT_COMPILE(L"default-size {}x{}"), _terminalWidth, _terminalHeight));
-
-            for (auto& w : _attachedWindows)
-            {
-                _sendResizeWindow(w.first, _terminalWidth, _terminalHeight);
-            }
-        });
-
-        // Dynamically insert the "Tmux Control Tab" menu item into flyout menu
-        const auto tabRow = _page.TabRow();
-        const auto tabRowImpl = winrt::get_self<TabRowControl>(tabRow);
-        const auto newTabButton = tabRowImpl->NewTabButton();
-        const auto flyout = newTabButton.Flyout().as<Controls::MenuFlyout>();
-        const auto menuCount = flyout.Items().Size();
-        flyout.Items().InsertAt(menuCount - StaticMenuCount, _newTabMenu);
-
-        // Register new tab button click handler for tmux control
-        _newTabClickRevoker = newTabButton.Click([this](auto&&, auto&&) {
-            if (TabIsTmuxControl(_page._GetFocusedTabImpl()))
-            {
-                _openNewTerminalViaDropdown();
-            }
-        });
-
-        _controlTab = _page._GetTabImpl(_page._GetFocusedTab());
-        _control.InjectTextAtCursor(RS_(L"TmuxControlInfo"));
+        _wake(DispatcherQueuePriority::Normal);
     }
 
-    void TmuxControl::_handleDetach()
+    void TmuxControl::_wake(const DispatcherQueuePriority priority)
     {
-        // WARNING: The Pane/AttachedPane destructors are highly non-trivial. Due to how they drop the potentially last
-        // reference to TermControl, they may close the TmuxConnection, which in turn calls back into TmuxControl.
-        // To make the destruction predictable, we extend their lifetime until after we cleared out everything.
-        const auto attachedWindows = std::move(_attachedWindows);
-        const auto attachedPanes = std::move(_attachedPanes);
-
-        const auto control = std::move(_control);
-        const auto detachKeyDownRevoker = std::move(_detachKeyDownRevoker);
-        const auto windowSizeChangedRevoker = std::move(_windowSizeChangedRevoker);
-        const auto newTabClickRevoker = std::move(_newTabClickRevoker);
-        auto& page = _page;
-
+        if (!_awake.exchange(true))
         {
-            _control = nullptr;
-            _controlTab = nullptr;
-            _profile = nullptr;
-            _state = State::Init;
-            _inUse = false;
-
-            _lineBuffer.clear();
-            _responseBuffer.clear();
-            _insideOutputBlock = false;
-
-            _detachKeyDownRevoker = {};
-            _windowSizeChangedRevoker = {};
-            _newTabClickRevoker = {};
-
-            _commandQueue.clear();
-            _attachedWindows.clear();
-            _attachedPanes.clear();
-
-            _sessionId = -1;
-            _activePaneId = -1;
-            _activeWindowId = -1;
-
-            _terminalWidth = 0;
-            _terminalHeight = 0;
-            _thickness = {};
-            _fontWidth = 0;
-            _fontHeight = 0;
-
-            _splittingPane = {};
-        }
-
-        // WARNING: If you see any class members being used past this point you're doing it wrong.
-        // Move then into local variables first. This ensures that callbacks, etc., see the reset state already.
-
-        for (auto& w : attachedWindows)
-        {
-            w.second->Close();
-        }
-
-        const auto tabRow = page.TabRow();
-        const auto tabRowImpl = winrt::get_self<implementation::TabRowControl>(tabRow);
-        const auto newTabButton = tabRowImpl->NewTabButton();
-        const auto newTabItems = newTabButton.Flyout().as<Controls::MenuFlyout>().Items();
-
-        control.KeyDown(detachKeyDownRevoker);
-        page.SizeChanged(windowSizeChangedRevoker);
-        newTabButton.Click(newTabClickRevoker);
-
-        // Remove the "Tmux Control Tab" menu item from flyout menu
-        uint32_t i = 0;
-        for (const auto& m : newTabItems)
-        {
-            if (const auto item = m.try_as<Controls::MenuFlyoutItem>(); item && item.Text() == RS_(L"NewTmuxControlTab/Text"))
-            {
-                newTabItems.RemoveAt(i);
-                break;
-            }
-            i++;
-        }
-    }
-
-    void TmuxControl::_handleSessionChanged(int64_t sessionId)
-    {
-        _sessionId = sessionId;
-        _sendSetOption(fmt::format(FMT_COMPILE(L"default-size {}x{}"), _terminalWidth, _terminalHeight));
-        _sendDiscoverWindows(_sessionId);
-    }
-
-    void TmuxControl::_handleWindowAdd(int64_t windowId)
-    {
-        _sendDiscoverNewWindow(windowId);
-    }
-
-    void TmuxControl::_handleWindowRenamed(int64_t windowId, winrt::hstring name)
-    {
-        if (const auto tab = _getTab(windowId))
-        {
-            tab->SetTabText(std::move(name));
-        }
-    }
-
-    void TmuxControl::_handleWindowClose(int64_t windowId)
-    {
-        std::erase_if(_attachedPanes, [windowId](const auto& pair) {
-            return pair.second.windowId == windowId;
-        });
-
-        if (const auto nh = _attachedWindows.extract(windowId))
-        {
-            nh.mapped()->Close();
-        }
-    }
-
-    void TmuxControl::_handleWindowPaneChanged(int64_t windowId, int64_t newPaneId)
-    {
-        const auto tab = _getTab(windowId);
-        if (!tab)
-        {
-            return;
-        }
-
-        TermControl control{ nullptr };
-
-        // TODO: The system of relying on _splittingPane to compute pane
-        // splits and know which direction to split is highly fragile.
-        if (_splittingPane.first)
-        {
-            const auto activePane = tab->GetActivePane();
-            if (activePane.get() == _splittingPane.first.get())
-            {
-                auto [p, pane] = _newPane(windowId, newPaneId);
-                control = p.control;
-                tab->SplitPane(_splittingPane.second, 0.5f, std::move(pane));
-            }
-
-            _splittingPane.first = nullptr;
-        }
-        else
-        {
-            if (const auto it = _attachedPanes.find(newPaneId); it != _attachedPanes.end())
-            {
-                control = it->second.control;
-            }
-        }
-
-        if (control)
-        {
-            control.Focus(FocusState::Programmatic);
-        }
-    }
-
-    // TODO: How do we reconcile an arbitrary layout change?
-    void TmuxControl::_handleLayoutChange(int64_t windowId, std::wstring_view layout)
-    {
-        auto remaining = _layoutStripHash(layout);
-        std::unordered_set<int64_t> seen;
-
-        seen.reserve(_attachedPanes.size() + 1);
-        seen.insert(-1); // Always keep panes with id -1 (uninitialized)
-
-        while (!remaining.empty())
-        {
-            const auto current = _layoutParseNextToken(remaining);
-            if (current.type == TmuxLayoutType::Pane)
-            {
-                seen.insert(current.id);
-            }
-        }
-
-        std::erase_if(_attachedPanes, [&](const auto& pair) {
-            return pair.second.windowId == windowId && !seen.contains(pair.first);
-        });
-    }
-
-    void TmuxControl::_handleResponse(std::wstring_view response)
-    {
-        // The first begin/end block we receive will come unprompted from tmux.
-        if (_state == State::Init)
-        {
-            _handleAttach();
-            return;
-        }
-
-        if (_commandQueue.empty())
-        {
-            // tmux should theoretically not send us any output blocks unprompted.
-            assert(false);
-            return;
-        }
-
-        const auto info = _commandQueue.front();
-        _commandQueue.pop_front();
-
-        switch (info.type)
-        {
-        case ResponseInfoType::Ignore:
-            break;
-        case ResponseInfoType::DiscoverNewWindow:
-            _handleResponseDiscoverNewWindow(response);
-            break;
-        case ResponseInfoType::DiscoverWindows:
-            _handleResponseDiscoverWindows(response);
-            break;
-        case ResponseInfoType::CapturePane:
-            _handleResponseCapturePane(info, response);
-            break;
-        case ResponseInfoType::DiscoverPanes:
-            _handleResponseDiscoverPanes(response);
-            break;
-        }
-    }
-
-    void TmuxControl::_sendSetOption(std::wstring_view option)
-    {
-        _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"set-option {}\n"), option));
-    }
-
-    // When we join a brand new session, tmux will output:
-    //   %begin 1765124793 272 0
-    //   %end 1765124793 272 0
-    //   %window-add @0
-    //   %sessions-changed
-    //   %session-changed $0 0
-    //   %window-renamed @0 tmux
-    //   %output %0 ...
-    // whereas if we join an existing session, we get:
-    //   %begin 1765125530 285 0
-    //   %end 1765125530 285 0
-    //   %session-changed $0 0
-    //
-    // Because of this, we have to send a `list-windows` command ourselves.
-    // We do this after the `session-changed` notification, because at that point we
-    // received any potential `window-add` notifications that would indicate a new session.
-    void TmuxControl::_sendDiscoverWindows(int64_t sessionId)
-    {
-        const auto cmd = fmt::format(FMT_COMPILE(L"list-windows -t ${} -F '#{{session_id}} #{{window_id}} #{{window_width}} #{{window_height}} #{{history_limit}} #{{window_active}} #{{window_layout}} #{{window_name}}'\n"), sessionId);
-        const auto info = ResponseInfo{
-            .type = ResponseInfoType::DiscoverWindows,
-        };
-        _sendWithResponseInfo(cmd, info);
-    }
-
-    void TmuxControl::_handleResponseDiscoverWindows(std::wstring_view response)
-    {
-        while (!response.empty())
-        {
-            auto line = split_line(response);
-            const auto sessionId = tokenize_identifier(line);
-            const auto windowId = tokenize_identifier(line);
-            const auto windowWidth = tokenize_number(line);
-            const auto windowHeight = tokenize_number(line);
-            const auto historyLimit = tokenize_number(line);
-            const auto windowActive = tokenize_number(line);
-            const auto windowLayout = tokenize_field(line);
-            const auto windowName = line;
-
-            if (sessionId.type != IdentifierType::Session ||
-                windowId.type != IdentifierType::Window ||
-                !windowWidth ||
-                !windowHeight ||
-                !historyLimit ||
-                !windowActive ||
-                windowName.empty())
-            {
-                assert(false);
-                continue;
-            }
-
-            if (_attachedWindows.contains(windowId.value))
-            {
-                print_debug(L"--> _handleResponseDiscoverWindows: skip {}\n", windowId.value);
-                continue;
-            }
-
-            print_debug(L"--> _handleResponseDiscoverWindows: new window {}\n", windowId.value);
-
-            auto remaining = _layoutStripHash(windowLayout);
-            const auto firstPane = _layoutCreateRecursive(windowId.value, remaining, TmuxLayout{});
-            _newTab(windowId.value, winrt::hstring{ windowName }, firstPane);
-
-            // I'm not sure if I'm missing anything when I read the tmux spec,
-            // but to me it seems like it's an inherently a racy protocol.
-            // As a best-effort attempt we resize first (= potentially generates output, which we then ignore),
-            // then we capture the panes' content (after which we stop ignoring output,
-            // and finally we fix the current cursor position, and similar terminal state.
-            _sendResizeWindow(windowId.value, _terminalWidth, _terminalHeight);
-            for (auto& p : _attachedPanes)
-            {
-                if (p.second.windowId == windowId.value)
-                {
-                    // Discard any output we got/get until we captured the pane.
-                    p.second.ignoreOutput = true;
-                    p.second.outputBacklog.clear();
-
-                    _sendCapturePane(p.second.paneId, static_cast<til::CoordType>(*historyLimit));
-                }
-            }
-            _sendDiscoverPanes(windowId.value);
-        }
-
-        _state = State::Attached;
-    }
-
-    std::shared_ptr<Pane> TmuxControl::_layoutCreateRecursive(int64_t windowId, std::wstring_view& remaining, TmuxLayout parent)
-    {
-        const auto direction = parent.type == TmuxLayoutType::PushVertical ? SplitDirection::Down : SplitDirection::Right;
-        auto layoutSize = direction == SplitDirection::Right ? parent.width : parent.height;
-        std::shared_ptr<Pane> firstPane;
-        std::shared_ptr<Pane> lastPane;
-        til::CoordType lastPaneSize = 0;
-
-        while (!remaining.empty())
-        {
-            const auto current = _layoutParseNextToken(remaining);
-            std::shared_ptr<Pane> pane;
-
-            switch (current.type)
-            {
-            case TmuxLayoutType::Pane:
-                pane = _newPane(windowId, current.id).second;
-                break;
-            case TmuxLayoutType::PushHorizontal:
-            case TmuxLayoutType::PushVertical:
-                print_debug(L"--> _handleResponseDiscoverWindows: recurse {}\n", current.type == TmuxLayoutType::PushHorizontal ? L"horizontal" : L"vertical");
-                pane = _layoutCreateRecursive(windowId, remaining, current);
-                break;
-            case TmuxLayoutType::Pop:
-                print_debug(L"--> _handleResponseDiscoverWindows: recurse pop\n");
-                return firstPane;
-            }
-
-            if (!pane)
-            {
-                assert(false);
-                continue;
-            }
-
-            if (!firstPane)
-            {
-                firstPane = pane;
-            }
-            if (lastPane)
-            {
-                const auto splitSize = 1.0f - (static_cast<float>(lastPaneSize) / static_cast<float>(layoutSize));
-                layoutSize -= lastPaneSize;
-
-                print_debug(L"--> _handleResponseDiscoverWindows: new pane {} @ {:.1f}%\n", current.id, splitSize * 100);
-                lastPane->AttachPane(pane, direction, splitSize);
-            }
-            else
-            {
-                print_debug(L"--> _handleResponseDiscoverWindows: new pane {}\n", current.id);
-            }
-
-            lastPane = std::move(pane);
-            lastPaneSize = direction == SplitDirection::Right ? current.width : current.height;
-            lastPaneSize += 1; // to account for tmux's separator line
-        }
-
-        return firstPane;
-    }
-
-    std::wstring_view TmuxControl::_layoutStripHash(std::wstring_view str)
-    {
-        const auto comma = str.find(L',');
-        if (comma != std::wstring_view::npos)
-        {
-            return str.substr(comma + 1);
-        }
-        else
-        {
-            assert(false);
-            return {};
-        }
-    }
-
-    // Example layouts:
-    // * single pane:
-    //     cafd,120x29,0,0,0
-    // * single horizontal split:
-    //     813e,120x29,0,0{60x29,0,0,0,59x29,61,0,1}
-    // * double horizontal split:
-    //     04d9,120x29,0,0{60x29,0,0,0,29x29,61,0,1,29x29,91,0,2}
-    // * double horizontal split + single vertical split in the middle pane:
-    //     773d,120x29,0,0{60x29,0,0,0,29x29,61,0[29x14,61,0,1,29x14,61,15,3],29x29,91,0,2}
-    TmuxControl::TmuxLayout TmuxControl::_layoutParseNextToken(std::wstring_view& remaining)
-    {
-        TmuxLayout layout{ .type = TmuxLayoutType::Pop };
-
-        if (remaining.empty())
-        {
-            assert(false);
-            return layout;
-        }
-
-        int64_t args[5];
-        size_t arg_count = 0;
-        wchar_t sep = L'\0';
-
-        // Collect up to 5 arguments and the final separator
-        //   120x29,0,0,2, --> 120, 29, 0, 0, 2  + ','
-        //   120x29,0,0{   --> 120, 29, 0, 0     + '{'
-        for (int i = 0; i < 5; ++i)
-        {
-            if (remaining.empty())
-            {
-                // Failed to collect enough args? Error.
-                assert(false);
-                return layout;
-            }
-
-            // If we're looking at a push/pop operation, break out. This is important
-            // for the latter, because nested layouts may end in `]]]`, etc.
-            sep = remaining[0];
-            if (sep == L'[' || sep == L']' || sep == L'{' || sep == L'}')
-            {
-                remaining = remaining.substr(1);
-                break;
-            }
-
-            // Skip 1 separator. Technically we should validate their correct position here, but meh.
-            if (sep == L',' || sep == L'x')
-            {
-                remaining = remaining.substr(1);
-                // We don't need to revalidate `remaining.empty()`,
-                // because parse_signed will return nullopt for empty strings.
-            }
-
-            const auto end = std::min(remaining.size(), remaining.find_first_of(L",x[]{}"));
-            const auto val = til::parse_signed<int64_t>(remaining.substr(0, end), 10);
-            if (!val)
-            {
-                // Not an integer? Error.
-                assert(false);
-                return layout;
-            }
-
-            args[arg_count++] = *val;
-            remaining = remaining.substr(end);
-        }
-
-        switch (sep)
-        {
-        case L'[':
-        case L'{':
-            if (arg_count != 4)
-            {
-                assert(false);
-                return layout;
-            }
-            layout.type = sep == L'[' ? TmuxLayoutType::PushVertical : TmuxLayoutType::PushHorizontal;
-            layout.width = static_cast<til::CoordType>(args[0]);
-            layout.height = static_cast<til::CoordType>(args[1]);
-            return layout;
-        case L']':
-        case L'}':
-            if (arg_count != 0)
-            {
-                assert(false);
-                return layout;
-            }
-            // layout.type is already set to Pop.
-            return layout;
-        default:
-            if (arg_count != 5)
-            {
-                assert(false);
-                return layout;
-            }
-            layout.type = TmuxLayoutType::Pane;
-            layout.width = static_cast<til::CoordType>(args[0]);
-            layout.height = static_cast<til::CoordType>(args[1]);
-            layout.id = args[4];
-            return layout;
-        }
-    }
-
-    void TmuxControl::_sendDiscoverNewWindow(int64_t windowId)
-    {
-        const auto cmd = fmt::format(FMT_COMPILE(L"list-panes -t @{} -F '#{{window_id}} #{{pane_id}} #{{window_name}}'\n"), windowId);
-        const auto info = ResponseInfo{
-            .type = ResponseInfoType::DiscoverNewWindow,
-        };
-        _sendWithResponseInfo(cmd, info);
-    }
-
-    void TmuxControl::_handleResponseDiscoverNewWindow(std::wstring_view response)
-    {
-        print_debug(L"--> _handleResponseDiscoverNewWindow\n");
-
-        const auto windowId = tokenize_identifier(response);
-        const auto paneId = tokenize_identifier(response);
-        const auto windowName = response;
-
-        if (windowId.type == IdentifierType::Window && paneId.type == IdentifierType::Pane)
-        {
-            auto pane = _newPane(windowId.value, paneId.value).second;
-            _newTab(windowId.value, winrt::hstring{ windowName }, std::move(pane));
-        }
-        else
-        {
-            assert(false);
-        }
-    }
-
-    void TmuxControl::_sendCapturePane(int64_t paneId, til::CoordType history)
-    {
-        const auto cmd = fmt::format(FMT_COMPILE(L"capture-pane -epqCJN -S {} -t %{}\n"), -history, paneId);
-        const auto info = ResponseInfo{
-            .type = ResponseInfoType::CapturePane,
-            .data = {
-                .capturePane = {
-                    .paneId = paneId,
-                },
-            },
-        };
-        _sendWithResponseInfo(cmd, info);
-    }
-
-    void TmuxControl::_handleResponseCapturePane(const ResponseInfo& info, std::wstring_view response)
-    {
-        print_debug(L"--> _handleResponseCapturePane\n");
-
-        const auto p = _attachedPanes.find(info.data.capturePane.paneId);
-        if (p != _attachedPanes.end())
-        {
-            p->second.ignoreOutput = false;
-            _deliverOutputToPane(info.data.capturePane.paneId, response);
-        }
-    }
-
-    void TmuxControl::_sendDiscoverPanes(int64_t windowId)
-    {
-        // TODO: Here we would need to fetch much more than just the cursor position.
-        const auto cmd = fmt::format(FMT_COMPILE(L"list-panes -t @{} -F '#{{pane_id}} #{{cursor_x}} #{{cursor_y}}'\n"), windowId);
-        const auto info = ResponseInfo{
-            .type = ResponseInfoType::DiscoverPanes,
-        };
-        _sendWithResponseInfo(cmd, info);
-    }
-
-    void TmuxControl::_handleResponseDiscoverPanes(std::wstring_view response)
-    {
-        while (!response.empty())
-        {
-            auto line = split_line(response);
-            const auto paneId = tokenize_identifier(line);
-            const auto cursorX = tokenize_number(line);
-            const auto cursorY = tokenize_number(line);
-
-            if (paneId.type == IdentifierType::Pane && cursorX && cursorY)
-            {
-                const auto str = fmt::format(FMT_COMPILE(L"\033[{};{}H"), static_cast<til::CoordType>(*cursorY) + 1, static_cast<til::CoordType>(*cursorX) + 1);
-                _deliverOutputToPane(paneId.value, str);
-            }
-            else
-            {
-                assert(false);
-            }
-        }
-    }
-
-    void TmuxControl::_sendNewWindow()
-    {
-        _sendIgnoreResponse(L"new-window\n");
-    }
-
-    void TmuxControl::_sendKillWindow(int64_t windowId)
-    {
-        // If we get a window-closed event, we call .Close() on the tab.
-        // But that will raise a Closed event which will in turn call this function.
-        // To avoid any loops, just check real quick if this window even exists anymore.
-        if (_attachedWindows.erase(windowId) != 0)
-        {
-            std::erase_if(_attachedPanes, [windowId](const auto& pair) {
-                return pair.second.windowId == windowId;
+            _queue.TryEnqueue(priority, [self = shared_from_this()]() {
+                self->_awake.store(false);
+                self->_read();
             });
-
-            _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"kill-window -t @{}\n"), windowId));
         }
     }
 
-    void TmuxControl::_sendKillPane(int64_t paneId)
+    // The connection that tmux was on is gone, or the pane it was in.
+    void TmuxControl::Lost()
+    try
     {
-        // Same reasoning as in _sendKillWindow as to why we check `_attachedPanes`.
-        if (const auto nh = _attachedPanes.extract(paneId))
-        {
-            const auto windowId = nh.mapped().windowId;
+        _queue.TryEnqueue([self = shared_from_this()]() { self->_ended(); });
+    }
+    CATCH_LOG()
 
-            // Check if there are more panes left in this window.
-            // If so, we kill this pane only.
-            for (const auto& p : _attachedPanes)
+    void TmuxControl::_read()
+    try
+    {
+        // Everything that opens and closes here does so because tmux said so.
+        ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"tmux" } };
+
+        // A program can print more than there is time for. The window has to stay usable.
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds{ 10 };
+        while (!_over)
+        {
+            std::wstring line;
             {
-                if (p.second.windowId == windowId)
+                const std::lock_guard lock{ _lock };
+                if (_incoming.empty())
                 {
-                    _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"kill-pane -t %{}\n"), paneId));
-                    return;
+                    break;
+                }
+                line = std::move(_incoming.front());
+                _incoming.pop_front();
+            }
+            _line(line);
+
+            if (std::chrono::steady_clock::now() > until)
+            {
+                _wake(DispatcherQueuePriority::Low);
+                break;
+            }
+        }
+        _flushOutput();
+    }
+    CATCH_LOG()
+
+    void TmuxControl::_line(const std::wstring& line)
+    {
+        if (line == L"\x1b")
+        {
+            _ended();
+            return;
+        }
+
+        std::wstring_view rest{ line };
+        const auto word = Tmux::NextWord(rest);
+
+        // The answer to a command can have any text in it, even that of an end. It ends with
+        // the numbers it began with.
+        if (_block)
+        {
+            const auto failed = word == L"%error";
+            if ((failed || word == L"%end") && rest == *_block)
+            {
+                _answered(!failed);
+            }
+            else
+            {
+                _answer.emplace_back(line);
+            }
+            return;
+        }
+
+        if (word == L"%output")
+        {
+            if (const auto pane = Tmux::Id(L'%', Tmux::NextWord(rest)))
+            {
+                _output(*pane, rest);
+            }
+            return;
+        }
+        _flushOutput();
+
+        const auto page = _page.get();
+        if (!page)
+        {
+            return;
+        }
+
+        if (word == L"%begin")
+        {
+            _block = std::wstring{ rest };
+            _answer.clear();
+        }
+        else if (word == L"%session-changed")
+        {
+            if (const auto session = Tmux::Id(L'$', Tmux::NextWord(rest)))
+            {
+                _sessionChanged(*page, *session);
+            }
+        }
+        else if (word == L"%window-add")
+        {
+            // Not for those that a new session starts with, which come before it.
+            const auto window = Tmux::Id(L'@', Tmux::NextWord(rest));
+            if (window && _session >= 0)
+            {
+                _send(fmt::format(FMT_COMPILE(L"display-message -p -t @{} {}"), *window, WindowFormat), [this](const bool succeeded, const Lines lines) {
+                    const auto strong = _page.get();
+                    if (strong && succeeded && !lines.empty())
+                    {
+                        _windowReported(*strong, lines.front());
+                    }
+                });
+            }
+        }
+        else if (word == L"%window-close" || word == L"%unlinked-window-close")
+        {
+            if (const auto window = Tmux::Id(L'@', Tmux::NextWord(rest)))
+            {
+                _windowClosed(*window);
+            }
+        }
+        else if (word == L"%window-renamed")
+        {
+            const auto window = Tmux::Id(L'@', Tmux::NextWord(rest));
+            if (const auto it = _windows.find(window.value_or(-1)); it != _windows.end())
+            {
+                it->second.name = winrt::hstring{ rest };
+                it->second.tab->SetTabText(it->second.name);
+            }
+        }
+        else if (word == L"%window-pane-changed")
+        {
+            const auto window = Tmux::Id(L'@', Tmux::NextWord(rest));
+            const auto pane = Tmux::Id(L'%', Tmux::NextWord(rest));
+            if (const auto it = _windows.find(window.value_or(-1)); pane && it != _windows.end())
+            {
+                // It may not be here yet: a new pane is said to be the active one first.
+                it->second.activePane = *pane;
+                _activate(*page, *it);
+            }
+        }
+        else if (word == L"%session-window-changed")
+        {
+            const auto session = Tmux::Id(L'$', Tmux::NextWord(rest));
+            const auto window = Tmux::Id(L'@', Tmux::NextWord(rest));
+            if (session == _session && window)
+            {
+                _activeWindow = *window;
+                // Somebody who looks at another tab stays there.
+                const auto it = _windows.find(*window);
+                uint32_t index{};
+                if (it != _windows.end() && Owns(page->_GetFocusedTabImpl()) && page->_tabs.IndexOf(*it->second.tab, index))
+                {
+                    page->_SelectTab(index);
                 }
             }
-
-            // Otherwise, we kill the whole window.
-            _sendKillWindow(windowId);
         }
-    }
-
-    void TmuxControl::_sendSplitPane(std::shared_ptr<Pane> pane, SplitDirection direction)
-    {
-        if (_splittingPane.first != nullptr)
+        else if (word == L"%layout-change")
         {
-            return;
-        }
-
-        if (!pane)
-        {
-            return;
-        }
-
-        int64_t paneId = -1;
-        for (auto& p : _attachedPanes)
-        {
-            if (pane->GetTerminalControl() == p.second.control)
+            const auto window = Tmux::Id(L'@', Tmux::NextWord(rest));
+            auto layout = Tmux::ParseLayout(Tmux::NextWord(rest));
+            const auto visible = Tmux::ParseLayout(Tmux::NextWord(rest));
+            if (const auto it = _windows.find(window.value_or(-1)); layout && it != _windows.end())
             {
-                paneId = p.first;
+                const auto shown = visible.value_or(*layout);
+                _arrange(*page, *it, std::move(*layout), shown, rest.find(L'Z') != std::wstring_view::npos);
             }
         }
-        if (paneId == -1)
+        else if (word == L"%exit")
         {
+            _exitReason = rest;
+        }
+    }
+
+    void TmuxControl::_answered(const bool succeeded)
+    {
+        const auto numbers = std::exchange(_block, std::nullopt);
+        auto lines = std::exchange(_answer, {});
+
+        // The last number says whether it was asked for in here. The first answer isn't: it is
+        // to the command that started tmux.
+        const auto flags = Tmux::Number(std::wstring_view{ *numbers }.substr(numbers->rfind(L' ') + 1));
+        if ((flags.value_or(1) & 1) == 0)
+        {
+            if (const auto control = _hostControl(); control && !succeeded)
+            {
+                for (const auto& line : lines)
+                {
+                    control.InjectTextAtCursor(winrt::hstring{ line + L"\r\n" });
+                }
+            }
             return;
         }
 
-        _splittingPane = { pane, direction };
-
-        const auto dir = direction == SplitDirection::Right ? L'h' : L'v';
-        _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"split-window -t %{} -{}\n"), paneId, dir));
+        if (!_answers.empty())
+        {
+            const auto answer = std::move(_answers.front());
+            _answers.pop_front();
+            if (answer)
+            {
+                answer(succeeded, std::move(lines));
+            }
+        }
     }
 
-    void TmuxControl::_sendSelectWindow(int64_t windowId)
+    void TmuxControl::_output(const int64_t id, const std::wstring_view text)
     {
-        _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"select-window -t @{}\n"), windowId));
-    }
-
-    void TmuxControl::_sendSelectPane(int64_t paneId)
-    {
-        _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"select-pane -t %{}\n"), paneId));
-    }
-
-    void TmuxControl::_sendResizeWindow(int64_t windowId, til::CoordType width, til::CoordType height)
-    {
-        _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"resize-window -t @{} -x {} -y {}\n"), windowId, width, height));
-    }
-
-    void TmuxControl::_sendResizePane(int64_t paneId, til::CoordType width, til::CoordType height)
-    {
-        if (width == 0 || height == 0)
+        const auto it = _panes.find(id);
+        if (it == _panes.end() || it->second.phase == TmuxPane::Phase::Waiting)
         {
             return;
         }
-
-        _sendIgnoreResponse(fmt::format(FMT_COMPILE(L"resize-pane -t %{} -x {} -y {}\n"), paneId, width, height));
-    }
-
-    void TmuxControl::_sendSendKey(int64_t paneId, const std::wstring_view keys)
-    {
-        if (keys.empty())
+        if (it->second.phase == TmuxPane::Phase::Catching)
         {
+            it->second.late += Tmux::Unescape(text);
             return;
         }
 
-        std::wstring buf;
-        fmt::format_to(std::back_inserter(buf), FMT_COMPILE(L"send-key -t %{}"), paneId);
-        for (auto& c : keys)
+        if (_outputPane != id || _outputText.size() > 64 * 1024)
         {
-            fmt::format_to(std::back_inserter(buf), FMT_COMPILE(L" {:#x}"), c);
+            _flushOutput();
+            _outputPane = id;
         }
-        buf.push_back(L'\n');
-        _sendIgnoreResponse(buf);
+        _outputText += Tmux::Unescape(text);
     }
 
-    void TmuxControl::_sendIgnoreResponse(wil::zwstring_view cmd)
+    void TmuxControl::_flushOutput()
     {
-        print_debug(L">>> {}", cmd);
-
-        if (!_control)
+        const auto text = std::exchange(_outputText, {});
+        const auto it = _panes.find(std::exchange(_outputPane, -1));
+        if (it != _panes.end() && !text.empty())
         {
-            // This is unfortunately not uncommon right now due to the callback system.
-            // Events may come in late during shutdown.
-            print_debug(L"WARN: delayed send with uninitialized TmuxControl\n");
+            const auto connection = it->second.connection;
+            connection->WriteOutput(text);
+        }
+    }
+
+    void TmuxControl::_queueCommand(std::wstring command, Answer answer)
+    {
+        if (!command.ends_with(L'\n'))
+        {
+            command.push_back(L'\n');
+        }
+        _commands += command;
+        _answers.emplace_back(std::move(answer));
+    }
+
+    void TmuxControl::_sendQueued()
+    {
+        const auto commands = std::exchange(_commands, {});
+        const auto control = _hostControl();
+        if (!commands.empty() && !_over && control)
+        {
+            control.SendTmuxCommand(commands);
+        }
+    }
+
+    void TmuxControl::_send(std::wstring command, Answer answer)
+    {
+        _queueCommand(std::move(command), std::move(answer));
+        _sendQueued();
+    }
+
+#pragma endregion
+
+#pragma region The session
+
+    void TmuxControl::_attached(TerminalPage& page)
+    {
+        const auto content = _host.get();
+        const auto control = _hostControl();
+        if (!content || !control)
+        {
+            _ended();
             return;
         }
+        _profile = content.GetProfile();
 
-        _control.RawWriteString(cmd);
-        _commandQueue.push_back(ResponseInfo{
-            .type = ResponseInfoType::Ignore,
+        page._tmuxControls.emplace_back(shared_from_this());
+        page._CreateNewTabFlyout();
+        control.InjectTextAtCursor(RS_(L"TmuxControlInfo") + L"\r\n");
+
+        const auto weak = weak_from_this();
+        // What is typed there doesn't reach tmux. See ControlCore::_sendInputToConnection.
+        _charSent = control.CharSent(winrt::auto_revoke, [weak](auto&&, const CharSentEventArgs& args) {
+            const auto self = weak.lock();
+            if (self && (args.Character() == L'q' || args.Character() == L'Q'))
+            {
+                self->_send(L"detach-client");
+            }
+        });
+        _connectionStateChanged = control.ConnectionStateChanged(winrt::auto_revoke, [weak](auto&&, auto&&) {
+            const auto self = weak.lock();
+            const auto host = self ? self->_hostControl() : nullptr;
+            if (host && host.ConnectionState() >= ConnectionState::Closed)
+            {
+                self->Lost();
+            }
+        });
+        _sizeChanged = page._tabContent.SizeChanged(winrt::auto_revoke, [weak](auto&&, auto&&) {
+            if (const auto self = weak.lock())
+            {
+                self->_sizesChanged();
+            }
+        });
+        _sizeTimer.Interval(std::chrono::milliseconds{ 100 });
+        _sizeTimer.Tick([weak](auto&&, auto&&) {
+            if (const auto self = weak.lock())
+            {
+                self->_settleSizes();
+            }
         });
     }
 
-    void TmuxControl::_sendWithResponseInfo(wil::zwstring_view cmd, ResponseInfo info)
+    void TmuxControl::_ended()
+    try
     {
-        print_debug(L">>> {}", cmd);
-
-        if (!_control)
+        if (std::exchange(_over, true))
         {
-            // This is unfortunately not uncommon right now due to the callback system.
-            // Events may come in late during shutdown.
-            print_debug(L"WARN: delayed send with uninitialized TmuxControl\n");
+            return;
+        }
+        ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"tmux" } };
+        const auto self = shared_from_this();
+
+        _sizeChanged.revoke();
+        _charSent.revoke();
+        _connectionStateChanged.revoke();
+        _sizeTimer.Destroy();
+        _answers.clear();
+        _commands.clear();
+
+        const auto page = _page.get();
+        const auto windows = std::exchange(_windows, {});
+        const auto panes = std::exchange(_panes, {});
+        if (!page)
+        {
             return;
         }
 
-        _control.RawWriteString(cmd);
-        _commandQueue.push_back(info);
+        const auto erased = std::erase(page->_tmuxControls, self);
+        const auto focused = page->_GetFocusedTabImpl();
+        const auto lookedAtTmux = std::ranges::any_of(windows, [&](const auto& window) { return window.second.tab == focused; });
+        for (const auto& [_, window] : windows)
+        {
+            window.tab->Close();
+        }
+
+        const auto host = _host.get();
+        const auto hostTab = host ? page->_FindPaneWith(host).first : nullptr;
+        uint32_t index{};
+        if (lookedAtTmux && hostTab && page->_tabs.IndexOf(*hostTab, index))
+        {
+            page->_SelectTab(index);
+        }
+        if (const auto control = _hostControl(); control && !_exitReason.empty())
+        {
+            control.InjectTextAtCursor(winrt::hstring{ L"tmux: " + _exitReason + L"\r\n" });
+        }
+        if (erased)
+        {
+            page->_CreateNewTabFlyout();
+        }
+    }
+    CATCH_LOG()
+
+    void TmuxControl::_sessionChanged(TerminalPage& page, const int64_t session)
+    {
+        if (_session < 0)
+        {
+            _attached(page);
+            if (_over)
+            {
+                return;
+            }
+        }
+        if (_session == session)
+        {
+            return;
+        }
+
+        _session = session;
+        _activeWindow = -1;
+        while (!_windows.empty())
+        {
+            _windowClosed(_windows.begin()->first);
+        }
+
+        _sendSize(page);
+        _send(fmt::format(FMT_COMPILE(L"list-windows -t ${} -F {}"), session, WindowFormat), [this](const bool /*succeeded*/, const Lines lines) {
+            const auto strong = _page.get();
+            if (!strong)
+            {
+                return;
+            }
+            for (const auto& line : lines)
+            {
+                _windowReported(*strong, line);
+            }
+            const auto active = _windows.find(_activeWindow);
+            uint32_t index{};
+            if (active != _windows.end() && strong->_tabs.IndexOf(*active->second.tab, index))
+            {
+                strong->_SelectTab(index);
+            }
+        });
     }
 
-    void TmuxControl::_deliverOutputToPane(int64_t paneId, const std::wstring_view text)
+    void TmuxControl::_windowReported(TerminalPage& page, std::wstring_view line)
     {
-        const auto search = _attachedPanes.find(paneId);
-        if (search == _attachedPanes.end())
+        const auto id = Tmux::Id(L'@', Tmux::NextWord(line));
+        const auto active = Tmux::NextWord(line) == L"1";
+        const auto activePane = Tmux::Id(L'%', Tmux::NextWord(line));
+        auto layout = Tmux::ParseLayout(Tmux::NextWord(line));
+        const auto visible = Tmux::ParseLayout(Tmux::NextWord(line));
+        const auto zoomed = Tmux::NextWord(line).find(L'Z') != std::wstring_view::npos;
+        if (!id || !layout)
         {
-            _attachedPanes.emplace(paneId, AttachedPane{ paneId, std::wstring{ text } });
             return;
         }
-
-        if (search->second.ignoreOutput)
+        if (active)
         {
-            return;
+            _activeWindow = *id;
         }
 
-        if (!search->second.initialized)
+        auto it = _windows.find(*id);
+        if (it == _windows.end())
         {
-            print_debug(L"--> outputBacklog {}\n", paneId);
-            search->second.outputBacklog.append(text);
-            return;
-        }
-
-        std::wstring out;
-        auto it = text.begin();
-        const auto end = text.end();
-
-        while (it != end)
-        {
-            // Find start of any potential \xxx sequence
-            const auto start = std::find(it, end, L'\\');
-
-            // Copy any regular text
-            out.append(it, start);
-            it = start;
-            if (it == end)
-            {
-                break;
-            }
-
-            // Process any \xxx sequences
-            while (it != end && *it == L'\\')
-            {
-                ++it;
-
-                wchar_t c = 0;
-                for (int i = 0; i < 3 && it != end; ++i, ++it)
+            // Behind the others of this session, or the tab that tmux is in.
+            uint32_t position{};
+            const auto behind = [&](const winrt::com_ptr<Tab>& tab) {
+                uint32_t index{};
+                if (tab && page._tabs.IndexOf(*tab, index))
                 {
-                    if (*it < L'0' || *it > L'7')
-                    {
-                        c = L'?';
-                        break;
-                    }
-                    c = c * 8 + (*it - L'0');
+                    position = std::max(position, index + 1);
                 }
+            };
+            for (const auto& [_, other] : _windows)
+            {
+                behind(other.tab);
+            }
+            if (const auto host = _host.get(); host && position == 0)
+            {
+                behind(page._FindPaneWith(host).first);
+            }
 
-                out.push_back(c);
+            const auto before = page._GetFocusedTab();
+            const auto first = layout->FirstPane();
+            std::shared_ptr<Pane> pane;
+            layout->ForEachPane([&](const Layout& leaf) {
+                if (leaf.pane == first)
+                {
+                    pane = _newPane(page, *id, leaf);
+                }
+            });
+            const auto tab = page._GetTabImpl(page._CreateNewTabFromPane(pane, position));
+
+            it = _windows.try_emplace(*id).first;
+            it->second.tab = tab;
+            it->second.name = winrt::hstring{ line };
+            tab->HidePaneTitlebars();
+            tab->SetTabText(it->second.name);
+            tab->TabTextChanged([weak = weak_from_this(), window = *id](const winrt::hstring& text) {
+                if (const auto self = weak.lock())
+                {
+                    self->_renamedByUser(window, text);
+                }
+            });
+            tab->ClosePaneInstead = [weak = weak_from_this()](const std::shared_ptr<Pane>& closing) {
+                const auto self = weak.lock();
+                return self && self->ClosePane(closing);
+            };
+
+            // A new tab is selected. This one may be somebody else's.
+            uint32_t index{};
+            if (!active && before && page._tabs.IndexOf(before, index))
+            {
+                page._SelectTab(index);
             }
         }
 
-        print_debug(L"--> _deliverOutputToPane {}\n", paneId);
-        search->second.connection->WriteOutput(winrt_wstring_to_array_view(out));
+        it->second.activePane = activePane.value_or(-1);
+        const auto shown = visible.value_or(*layout);
+        _arrange(page, *it, std::move(*layout), shown, zoomed);
     }
 
-    winrt::com_ptr<Tab> TmuxControl::_getTab(int64_t windowId) const
+    void TmuxControl::_windowClosed(const int64_t id)
     {
-        const auto search = _attachedWindows.find(windowId);
-        if (search == _attachedWindows.end())
+        if (const auto window = _windows.extract(id))
+        {
+            std::erase_if(_panes, [&](const auto& pane) { return pane.second.window == id; });
+            window.mapped().tab->Close();
+        }
+    }
+
+    void TmuxControl::_renamedByUser(const int64_t id, const winrt::hstring& name)
+    {
+        const auto it = _windows.find(id);
+        if (it == _windows.end() || it->second.name == name)
+        {
+            return;
+        }
+        if (name.empty())
+        {
+            // The name that tmux gives it, which it will tell.
+            _send(fmt::format(FMT_COMPILE(L"set-window-option -t @{} automatic-rename on"), id));
+            it->second.tab->SetTabText(it->second.name);
+            return;
+        }
+        it->second.name = name;
+        _send(fmt::format(FMT_COMPILE(L"rename-window -t @{} {}"), id, Tmux::Quote(name)));
+    }
+
+    void TmuxControl::_focused(const int64_t id)
+    {
+        const auto pane = _panes.find(id);
+        const auto window = pane != _panes.end() ? _windows.find(pane->second.window) : _windows.end();
+        // The focus goes from one to the next while panes are arranged. Only where it ends counts.
+        if (window == _windows.end() || pane->second.control.FocusState() == FocusState::Unfocused)
+        {
+            return;
+        }
+        if (std::exchange(window->second.activePane, id) != id)
+        {
+            _queueCommand(fmt::format(FMT_COMPILE(L"select-pane -t %{}"), id));
+        }
+        if (std::exchange(_activeWindow, window->first) != window->first)
+        {
+            _queueCommand(fmt::format(FMT_COMPILE(L"select-window -t @{}"), window->first));
+        }
+        _sendQueued();
+    }
+
+    void TmuxControl::_keys(const int64_t id, const std::wstring_view keys)
+    {
+        for (auto& command : Tmux::SendKeys(id, keys))
+        {
+            _queueCommand(std::move(command));
+        }
+        _sendQueued();
+    }
+
+    // Asks for what a pane shows, and what scrolled out of it.
+    void TmuxControl::_restore(const int64_t id)
+    {
+        struct Parts
+        {
+            Lines scrolled;
+            Lines saved;
+            Lines screen;
+        };
+        const auto parts = std::make_shared<Parts>();
+        const auto history = std::max(1, _profile.HistorySize());
+
+        const auto started = _panes.find(id);
+        if (started == _panes.end())
+        {
+            return;
+        }
+        started->second.started = true;
+
+        _queueCommand(fmt::format(FMT_COMPILE(L"capture-pane -epqCJ -S -{} -E -1 -t %{}"), history, id), [parts](const bool succeeded, Lines lines) {
+            if (succeeded)
+            {
+                parts->scrolled = std::move(lines);
+            }
+        });
+        _queueCommand(fmt::format(FMT_COMPILE(L"capture-pane -aepqCJ -t %{}"), id), [parts](const bool succeeded, Lines lines) {
+            if (succeeded)
+            {
+                parts->saved = std::move(lines);
+            }
+        });
+        _queueCommand(fmt::format(FMT_COMPILE(L"capture-pane -epqCJ -t %{}"), id), [this, id, parts](const bool succeeded, Lines lines) {
+            if (succeeded)
+            {
+                parts->screen = std::move(lines);
+            }
+            if (const auto it = _panes.find(id); it != _panes.end())
+            {
+                it->second.phase = TmuxPane::Phase::Catching;
+            }
+        });
+        _queueCommand(fmt::format(FMT_COMPILE(L"display-message -p -t %{} '{}'"), id, Tmux::PaneStateFormat), [this, id, parts](const bool succeeded, const Lines lines) {
+            const auto it = _panes.find(id);
+            if (it == _panes.end())
+            {
+                return;
+            }
+            const auto state = succeeded && !lines.empty() ? Tmux::PaneState::Parse(lines.front()) : std::nullopt;
+            auto text = state.value_or(Tmux::PaneState{}).Restore(parts->scrolled, parts->saved, parts->screen);
+            text += std::exchange(it->second.late, {});
+            it->second.phase = TmuxPane::Phase::Live;
+            const auto connection = it->second.connection;
+            connection->WriteOutput(text);
+        });
+        _sendQueued();
+    }
+
+#pragma endregion
+
+#pragma region Tabs and panes
+
+    TmuxControl::WindowEntry* TmuxControl::_windowOf(const winrt::com_ptr<Tab>& tab)
+    {
+        const auto it = std::ranges::find_if(_windows, [&](const auto& window) { return tab && window.second.tab == tab; });
+        return it != _windows.end() ? &*it : nullptr;
+    }
+
+    const TmuxControl::WindowEntry* TmuxControl::_windowOf(const winrt::com_ptr<Tab>& tab) const
+    {
+        const auto it = std::ranges::find_if(_windows, [&](const auto& window) { return tab && window.second.tab == tab; });
+        return it != _windows.end() ? &*it : nullptr;
+    }
+
+    int64_t TmuxControl::_idOf(const IPaneContent& content) const
+    {
+        const auto it = std::ranges::find_if(_panes, [&](const auto& pane) { return content && pane.second.content == content; });
+        return it != _panes.end() ? it->first : -1;
+    }
+
+    // Looked for each time: a pane that is split or gets the place of another is another object.
+    std::shared_ptr<Pane> TmuxControl::_leafOf(const WindowEntry& window, const int64_t id) const
+    {
+        const auto it = _panes.find(id);
+        const auto root = window.second.tab->GetRootPane();
+        if (it == _panes.end() || !root)
         {
             return nullptr;
         }
-        return search->second;
+        std::shared_ptr<Pane> found;
+        root->WalkTree([&](const auto& pane) {
+            if (pane->GetContent() == it->second.content)
+            {
+                found = pane;
+            }
+        });
+        return found;
     }
 
-    void TmuxControl::_newTab(int64_t windowId, winrt::hstring name, std::shared_ptr<Pane> pane)
+    TermControl TmuxControl::_hostControl() const
     {
-        assert(!_attachedWindows.contains(windowId));
-        auto tab = _page._GetTabImpl(_page._CreateNewTabFromPane(std::move(pane)));
-        tab->SetTabText(name);
-        tab->Closed([this, windowId](auto&&, auto&&) {
-            _sendKillWindow(windowId);
-        });
-        _attachedWindows.emplace(windowId, std::move(tab));
+        const auto host = _host.get();
+        return host ? host.GetTermControl() : nullptr;
     }
 
-    std::pair<TmuxControl::AttachedPane&, std::shared_ptr<Pane>> TmuxControl::_newPane(int64_t windowId, int64_t paneId)
+    std::shared_ptr<Pane> TmuxControl::_newPane(TerminalPage& page, const int64_t window, const Layout& leaf)
     {
-        auto& p = _attachedPanes.try_emplace(paneId).first->second;
-        assert(p.windowId == -1);
+        const auto id = leaf.pane;
+        auto& pane = _panes[id];
+        pane = TmuxPane{};
+        pane.window = window;
+        pane.connection = winrt::make_self<TmuxConnection>();
 
-        const auto controlSettings = Settings::TerminalSettings::CreateWithProfile(_page._settings, _profile);
-        p.windowId = windowId;
-        p.paneId = paneId;
-        p.connection = winrt::make_self<TmuxConnection>();
-        p.control = _page._CreateNewControlAndContent(controlSettings, *p.connection);
+        const auto settings = winrt::Microsoft::Terminal::Settings::TerminalSettings::CreateWithProfile(page._settings, page._currentWindowSettings(), _profile);
+        _adjustSettings(*settings.DefaultSettings());
+        pane.control = page._CreateNewControlAndContent(settings, *pane.connection);
+        pane.control.SetFixedSize(leaf.width, leaf.height);
 
-        const auto pane = std::make_shared<Pane>(winrt::make<TerminalPaneContent>(_profile, _page._terminalSettingsCache, p.control));
+        const auto content = winrt::make_self<TerminalPaneContent>(_profile, page._terminalSettingsCache, pane.control);
+        content->AdjustSettings(_adjustSettings);
+        pane.content = content.as<IPaneContent>();
 
-        p.connection->TerminalInput([this, paneId](const winrt::array_view<const char16_t> keys) {
-            _sendSendKey(paneId, winrt_array_to_wstring_view(keys));
+        const auto weak = weak_from_this();
+        pane.connection->Started = [weak, id]() {
+            if (const auto self = weak.lock())
+            {
+                self->_restore(id);
+            }
+        };
+        pane.connection->Input = [weak, id, queue = _queue](const std::wstring_view keys) {
+            if (!queue.HasThreadAccess())
+            {
+                queue.TryEnqueue([weak, id, keys = std::wstring{ keys }]() {
+                    if (const auto self = weak.lock())
+                    {
+                        self->_keys(id, keys);
+                    }
+                });
+            }
+            else if (const auto self = weak.lock())
+            {
+                self->_keys(id, keys);
+            }
+        };
+        pane.connection->Resized = [weak, queue = _queue]() {
+            queue.TryEnqueue([weak]() {
+                if (const auto self = weak.lock())
+                {
+                    self->_sizesChanged();
+                }
+            });
+        };
+        pane.control.GotFocus([weak, id](auto&&, auto&&) {
+            if (const auto self = weak.lock())
+            {
+                self->_focused(id);
+            }
         });
 
-        p.control.Initialized([this, paneId](auto, auto) {
-            const auto search = _attachedPanes.find(paneId);
-            if (search == _attachedPanes.end())
-            {
-                return;
-            }
-            search->second.initialized = true;
-            if (!search->second.outputBacklog.empty())
-            {
-                _deliverOutputToPane(paneId, std::move(search->second.outputBacklog));
-                search->second.outputBacklog.clear();
-            }
-        });
-
-        p.control.GotFocus([this, windowId, paneId](auto, auto) {
-            if (_activePaneId == paneId)
-            {
-                return;
-            }
-
-            _activePaneId = paneId;
-            _sendSelectPane(_activePaneId);
-
-            if (_activeWindowId != windowId)
-            {
-                _activeWindowId = windowId;
-                _sendSelectWindow(_activeWindowId);
-            }
-        });
-
-        p.control.SizeChanged([this, paneId](auto, const Xaml::SizeChangedEventArgs& args) {
-            if (_state != State::Attached)
-            {
-                return;
-            }
-            // Ignore the new created
-            if (args.PreviousSize().Width == 0 || args.PreviousSize().Height == 0)
-            {
-                return;
-            }
-
-            const auto width = static_cast<til::CoordType>(lrint((args.NewSize().Width - 2 * _thickness.Left) / _fontWidth));
-            const auto height = static_cast<til::CoordType>(lrint((args.NewSize().Height - 2 * _thickness.Top) / _fontHeight));
-            _sendResizePane(paneId, width, height);
-        });
-
-        // Here's where we could use pane->Closed() to call _sendKillPane. Unfortunately, the entire Pane event handling
-        // is very brittle. When you split a pane, most of its members (including the Closed event) stick to the new
-        // parent (non-leaf) pane. You can't change that either, because the Closed() event of the root pane is used
-        // to close the entire tab. There's no "pane split" event in order for the tab to know the root changed.
-        // So, we hook into the connection's StateChanged event. It's only raised on connection.Close().
-        // All of this would need a big, ugly refactor.
-        p.connection->StateChanged([this, paneId](auto&&, auto&&) {
-            _sendKillPane(paneId);
-        });
-
-        return { p, pane };
+        auto result = std::make_shared<Pane>(pane.content);
+        page._recordPaneOpened(result);
+        return result;
     }
 
-    void TmuxControl::_openNewTerminalViaDropdown()
+    void TmuxControl::_arrange(TerminalPage& page, WindowEntry& window, Layout layout, const Layout& visible, const bool zoomed)
     {
-        const auto window = CoreWindow::GetForCurrentThread();
-        const auto rAltState = window.GetKeyState(VirtualKey::RightMenu);
-        const auto lAltState = window.GetKeyState(VirtualKey::LeftMenu);
-        const auto altPressed = WI_IsFlagSet(lAltState, CoreVirtualKeyStates::Down) ||
-                                WI_IsFlagSet(rAltState, CoreVirtualKeyStates::Down);
+        const auto tab = window.second.tab;
+        const auto changed = !window.second.arranged || !window.second.layout.SameShape(layout);
+        window.second.layout = std::move(layout);
+        window.second.arranged = true;
+        window.second.asked.clear();
 
-        if (altPressed)
+        if (tab->IsZoomed() && (changed || !zoomed))
         {
-            // tmux panes don't share tab with other profile panes
-            if (TabIsTmuxControl(_page._GetFocusedTabImpl()))
+            tab->ExitZoom();
+        }
+        if (changed)
+        {
+            _arrangePanes(page, window);
+        }
+
+        const auto setSize = [&](const Layout& leaf) {
+            if (const auto it = _panes.find(leaf.pane); it != _panes.end())
             {
-                SplitPane(_page._GetFocusedTabImpl(), SplitDirection::Automatic);
+                it->second.control.SetFixedSize(leaf.width, leaf.height);
+            }
+        };
+        window.second.layout.ForEachPane([&](const Layout& leaf) {
+            // The others keep the size they had before one of them was zoomed.
+            if (!visible.Contains(leaf.pane))
+            {
+                setSize(leaf);
+            }
+        });
+        visible.ForEachPane(setSize);
+        _matches(tab->GetRootPane(), window.second.layout, true);
+
+        if (zoomed)
+        {
+            window.second.activePane = visible.FirstPane();
+        }
+        _activate(page, window);
+        if (zoomed && !tab->IsZoomed() && tab->GetLeafPaneCount() > 1)
+        {
+            tab->EnterZoom();
+        }
+    }
+
+    void TmuxControl::_activate(TerminalPage& page, WindowEntry& window)
+    {
+        const auto tab = window.second.tab;
+        const auto pane = _leafOf(window, window.second.activePane);
+        if (pane && pane != tab->GetActivePane())
+        {
+            tab->ActivatePane(pane);
+            if (page._GetFocusedTabImpl() == tab)
+            {
+                pane->GetContent().Focus(FocusState::Programmatic);
             }
         }
-        else
+    }
+
+    // Makes the panes of the tab those of the layout, at the places they have there.
+    void TmuxControl::_arrangePanes(TerminalPage& page, WindowEntry& window)
+    {
+        const auto tab = window.second.tab;
+        const auto& layout = window.second.layout;
+
+        std::vector<Layout> added;
+        layout.ForEachPane([&](const Layout& leaf) {
+            // One that was in another window is made anew. The other one will lose it.
+            if (const auto it = _panes.find(leaf.pane); it != _panes.end() && it->second.window != window.first)
+            {
+                _panes.erase(it);
+            }
+            if (!_leafOf(window, leaf.pane))
+            {
+                added.emplace_back(leaf);
+            }
+        });
+
+        const auto contents = [&]() {
+            std::vector<IPaneContent> found;
+            tab->GetRootPane()->WalkTree([&](const auto& pane) {
+                if (const auto content = pane->GetContent())
+                {
+                    found.emplace_back(content);
+                }
+            });
+            return found;
+        };
+        const auto find = [&](const IPaneContent& content) {
+            std::shared_ptr<Pane> found;
+            tab->GetRootPane()->WalkTree([&](const auto& pane) {
+                if (pane->GetContent() == content)
+                {
+                    found = pane;
+                }
+            });
+            return found;
+        };
+        const auto remove = [&](const IPaneContent& content) {
+            const auto pane = find(content);
+            if (pane && tab->GetLeafPaneCount() > 1)
+            {
+                const auto detached = tab->DetachPane(pane);
+                _panes.erase(_idOf(content));
+                if (detached)
+                {
+                    detached->Shutdown();
+                }
+            }
+        };
+
+        // Most of the time, one pane was split or one was closed. All others stay as they are.
+        if (added.size() == 1 && contents().size() + 1 == static_cast<size_t>(layout.Panes()))
         {
-            _sendNewWindow();
+            const auto [parent, index] = layout.ParentOf(added.front().pane);
+            if (parent)
+            {
+                const auto after = index > 0;
+                const auto sibling = _leafOf(window, parent->children[after ? index - 1 : index + 1].pane);
+                if (sibling)
+                {
+                    const auto columns = parent->kind == Layout::Kind::Columns;
+                    const auto direction = columns ? (after ? SplitDirection::Right : SplitDirection::Left) : (after ? SplitDirection::Down : SplitDirection::Up);
+                    const auto first = after ? index - 1 : index;
+                    const auto share = parent->Share(first, first + 1, first + 2);
+                    tab->SplitPaneAt(sibling, direction, after ? 1.0f - share : share, _newPane(page, window.first, added.front()));
+                }
+            }
+        }
+        else if (added.empty())
+        {
+            for (const auto& content : contents())
+            {
+                if (!layout.Contains(_idOf(content)))
+                {
+                    remove(content);
+                }
+            }
+        }
+        if (_matches(tab->GetRootPane(), layout, false))
+        {
+            return;
+        }
+
+        // Anything else: take the panes apart, and put them together again from the first one.
+        const auto sizeOf = [&](const int64_t id) {
+            Layout found;
+            layout.ForEachPane([&](const Layout& leaf) {
+                if (leaf.pane == id)
+                {
+                    found = leaf;
+                }
+            });
+            return found;
+        };
+        const auto first = layout.FirstPane();
+        if (!_leafOf(window, first))
+        {
+            tab->SplitPaneAt(find(contents().front()), SplitDirection::Right, 0.5f, _newPane(page, window.first, sizeOf(first)));
+        }
+
+        std::map<int64_t, std::shared_ptr<Pane>> parts;
+        for (const auto& content : contents())
+        {
+            const auto id = _idOf(content);
+            if (id == first)
+            {
+                continue;
+            }
+            if (layout.Contains(id))
+            {
+                parts[id] = tab->DetachPane(find(content));
+            }
+            else
+            {
+                remove(content);
+            }
+        }
+        layout.ForEachPane([&](const Layout& leaf) {
+            if (leaf.pane != first && !parts.contains(leaf.pane))
+            {
+                parts[leaf.pane] = _newPane(page, window.first, leaf);
+            }
+        });
+        _build(window, layout, parts);
+    }
+
+    void TmuxControl::_build(WindowEntry& window, const Layout& layout, std::map<int64_t, std::shared_ptr<Pane>>& parts)
+    {
+        // The first pane of each part has all of its place, until it is that part's turn.
+        const auto direction = layout.kind == Layout::Kind::Columns ? SplitDirection::Right : SplitDirection::Down;
+        for (size_t i = 1; i < layout.children.size(); ++i)
+        {
+            const auto before = _leafOf(window, layout.children[i - 1].FirstPane());
+            const auto pane = parts[layout.children[i].FirstPane()];
+            if (before && pane)
+            {
+                window.second.tab->SplitPaneAt(before, direction, 1.0f - layout.Share(i - 1, i, layout.children.size()), pane);
+            }
+        }
+        for (const auto& child : layout.children)
+        {
+            _build(window, child, parts);
         }
     }
+
+    // Whether a pane is divided as the layout says, however the splits are nested: tmux divides a
+    // part into any number of columns, and a pane has two halves. Can set how large they are, too.
+    bool TmuxControl::_matches(const std::shared_ptr<Pane>& pane, const Layout& layout, const bool apply) const
+    {
+        if (!pane)
+        {
+            return false;
+        }
+        if (layout.kind == Layout::Kind::Pane)
+        {
+            const auto content = pane->GetContent();
+            return content && _idOf(content) == layout.pane;
+        }
+        return _matches(pane, layout, 0, layout.children.size(), apply);
+    }
+
+    bool TmuxControl::_matches(const std::shared_ptr<Pane>& pane, const Layout& layout, const size_t begin, const size_t end, const bool apply) const
+    {
+        if (end - begin == 1)
+        {
+            return _matches(pane, layout.children[begin], apply);
+        }
+        const auto first = pane->FirstChild();
+        const auto second = pane->SecondChild();
+        if (!first || !second || pane->SplitsColumns() != (layout.kind == Layout::Kind::Columns))
+        {
+            return false;
+        }
+
+        const auto panes = first->GetLeafPaneCount();
+        auto middle = begin;
+        for (auto counted = 0; middle < end && counted < panes; ++middle)
+        {
+            counted += layout.children[middle].Panes();
+        }
+        if (middle == end || !_matches(first, layout, begin, middle, apply) || !_matches(second, layout, middle, end, apply))
+        {
+            return false;
+        }
+        if (apply)
+        {
+            pane->SplitPosition(layout.Share(begin, middle, end));
+        }
+        return true;
+    }
+
+#pragma endregion
+
+#pragma region Sizes
+
+    winrt::Windows::Foundation::Size TmuxControl::_cellSize() const
+    {
+        // tmux has one size for all, so the largest one has to fit.
+        winrt::Windows::Foundation::Size cell{};
+        for (const auto& [_, pane] : _panes)
+        {
+            if (pane.started)
+            {
+                const auto size = pane.control.CharacterDimensions();
+                cell.Width = std::max(cell.Width, size.Width);
+                cell.Height = std::max(cell.Height, size.Height);
+            }
+        }
+        const auto control = _hostControl();
+        return cell.Width > 0 || !control ? cell : control.CharacterDimensions();
+    }
+
+    // Tells tmux how large its windows can be. False if it knows.
+    bool TmuxControl::_sendSize(TerminalPage& page)
+    {
+        const auto cell = _cellSize();
+        const auto width = page._tabContent.ActualWidth();
+        const auto height = page._tabContent.ActualHeight();
+        if (width <= 0 || height <= 0 || cell.Width <= 0 || cell.Height <= 0)
+        {
+            return false;
+        }
+        const auto columns = Tmux::CellsIn(width, cell.Width);
+        const auto rows = Tmux::CellsIn(height, cell.Height);
+        if (columns == _columns && rows == _rows)
+        {
+            return false;
+        }
+        _columns = columns;
+        _rows = rows;
+        _send(fmt::format(FMT_COMPILE(L"refresh-client -C {},{}"), columns, rows));
+        return true;
+    }
+
+    void TmuxControl::_sizesChanged()
+    {
+        if (!_over && _sizeTimer)
+        {
+            _sizeTimer.Start();
+        }
+    }
+
+    // Once nothing changes size any more: tells tmux about a window of another size, or about panes
+    // that the user gave another one.
+    void TmuxControl::_settleSizes()
+    try
+    {
+        _sizeTimer.Stop();
+        const auto page = _page.get();
+        if (!page || _over || _sendSize(*page))
+        {
+            return;
+        }
+        if (!_answers.empty())
+        {
+            _sizeTimer.Start();
+            return;
+        }
+
+        const auto window = _windowOf(page->_GetFocusedTabImpl());
+        if (!window || window->second.tab->IsZoomed())
+        {
+            return;
+        }
+        const auto& layout = window->second.layout;
+        const auto root = window->second.tab->GetRootPane()->GetRootElement();
+        const auto cellWidth = root.ActualWidth() / (layout.width + 1);
+        const auto cellHeight = root.ActualHeight() / (layout.height + 1);
+        if (cellWidth <= 0 || cellHeight <= 0)
+        {
+            return;
+        }
+
+        std::vector<PaneSize> asked;
+        layout.ForEachPane([&](const Layout& leaf) {
+            if (const auto pane = _leafOf(*window, leaf.pane))
+            {
+                const auto element = pane->GetRootElement();
+                const auto columns = std::max(1, static_cast<int>(std::lround(element.ActualWidth() / cellWidth)) - 1);
+                const auto rows = std::max(1, static_cast<int>(std::lround(element.ActualHeight() / cellHeight)) - 1);
+                if (columns != leaf.width || rows != leaf.height)
+                {
+                    asked.push_back({ leaf.pane, columns, rows });
+                }
+            }
+        });
+
+        if (asked.empty())
+        {
+            return;
+        }
+        if (asked == window->second.asked)
+        {
+            // tmux had its reasons not to.
+            window->second.asked.clear();
+            _matches(window->second.tab->GetRootPane(), layout, true);
+            return;
+        }
+        layout.ForEachPane([&](const Layout& leaf) {
+            for (const auto& [pane, columns, rows] : asked)
+            {
+                if (pane == leaf.pane)
+                {
+                    std::wstring command = fmt::format(FMT_COMPILE(L"resize-pane -t %{}"), pane);
+                    if (columns != leaf.width)
+                    {
+                        fmt::format_to(std::back_inserter(command), FMT_COMPILE(L" -x {}"), columns);
+                    }
+                    if (rows != leaf.height)
+                    {
+                        fmt::format_to(std::back_inserter(command), FMT_COMPILE(L" -y {}"), rows);
+                    }
+                    _queueCommand(std::move(command));
+                }
+            }
+        });
+        window->second.asked = std::move(asked);
+        _sendQueued();
+        _sizeTimer.Start();
+    }
+    CATCH_LOG()
+
+#pragma endregion
+
+#pragma region What the user does
+
+    bool TmuxControl::Owns(const winrt::com_ptr<Tab>& tab) const
+    {
+        return _windowOf(tab) != nullptr;
+    }
+
+    bool TmuxControl::Owns(const IPaneContent& content) const
+    {
+        return _idOf(content) >= 0;
+    }
+
+    bool TmuxControl::IsHost(const winrt::com_ptr<Tab>& tab) const
+    {
+        const auto page = _page.get();
+        const auto host = _host.get();
+        return page && host && tab && page->_FindPaneWith(host).first == tab;
+    }
+
+    void TmuxControl::TabRemoved(const winrt::com_ptr<Tab>& tab)
+    {
+        if (const auto window = _windowOf(tab))
+        {
+            const auto id = window->first;
+            std::erase_if(_panes, [&](const auto& pane) { return pane.second.window == id; });
+            _windows.erase(id);
+        }
+        else if (IsHost(tab))
+        {
+            Lost();
+        }
+    }
+
+    void TmuxControl::NewWindow(const bool sameDirectory)
+    {
+        _send(sameDirectory ? L"new-window -c '#{pane_current_path}'" : L"new-window");
+    }
+
+    void TmuxControl::SplitPane(const winrt::com_ptr<Tab>& tab, const SplitDirection direction, const float size, const bool sameDirectory)
+    {
+        const auto window = _windowOf(tab);
+        const auto page = _page.get();
+        if (!window || !page)
+        {
+            return;
+        }
+        const winrt::Windows::Foundation::Size space{ static_cast<float>(page->_tabContent.ActualWidth()), static_cast<float>(page->_tabContent.ActualHeight()) };
+        const auto real = tab->PreCalculateCanSplit(direction, size, space);
+        if (!real)
+        {
+            return;
+        }
+
+        std::wstring command{ L"split-window" };
+        command += *real == SplitDirection::Left || *real == SplitDirection::Right ? L" -h" : L" -v";
+        if (*real == SplitDirection::Left || *real == SplitDirection::Up)
+        {
+            command += L" -b";
+        }
+        if (const auto percent = std::clamp(static_cast<int>(std::lround(size * 100)), 1, 99); percent != 50)
+        {
+            fmt::format_to(std::back_inserter(command), FMT_COMPILE(L" -l {}%"), percent);
+        }
+        if (sameDirectory)
+        {
+            command += L" -c '#{pane_current_path}'";
+        }
+        fmt::format_to(std::back_inserter(command), FMT_COMPILE(L" -t %{}"), window->second.activePane);
+        _send(std::move(command));
+    }
+
+    void TmuxControl::CloseWindow(const winrt::com_ptr<Tab>& tab)
+    {
+        if (const auto window = _windowOf(tab))
+        {
+            _send(fmt::format(FMT_COMPILE(L"kill-window -t @{}"), window->first));
+        }
+    }
+
+    bool TmuxControl::ClosePane(const std::shared_ptr<Pane>& pane)
+    {
+        // It can be one that has others in it.
+        auto found = false;
+        pane->WalkTree([&](const auto& leaf) {
+            if (const auto id = _idOf(leaf->GetContent()); id >= 0)
+            {
+                found = true;
+                _queueCommand(fmt::format(FMT_COMPILE(L"kill-pane -t %{}"), id));
+            }
+        });
+        _sendQueued();
+        return found;
+    }
+
+    void TmuxControl::ToggleZoom(const winrt::com_ptr<Tab>& tab)
+    {
+        if (const auto window = _windowOf(tab))
+        {
+            _send(fmt::format(FMT_COMPILE(L"resize-pane -Z -t %{}"), window->second.activePane));
+        }
+    }
+
+    void TmuxControl::SwapPane(const winrt::com_ptr<Tab>& tab, const FocusDirection direction)
+    {
+        const auto window = _windowOf(tab);
+        const auto where = direction == FocusDirection::Left  ? L"left" :
+                           direction == FocusDirection::Right ? L"right" :
+                           direction == FocusDirection::Up    ? L"up" :
+                           direction == FocusDirection::Down  ? L"down" :
+                                                                nullptr;
+        if (window && where)
+        {
+            _send(fmt::format(FMT_COMPILE(L"swap-pane -s %{} -t '{{{}-of}}'"), window->second.activePane, std::wstring_view{ where }));
+        }
+    }
+
+    void TmuxControl::EqualizePanes(const winrt::com_ptr<Tab>& tab)
+    {
+        if (const auto window = _windowOf(tab))
+        {
+            _send(fmt::format(FMT_COMPILE(L"select-layout -E -t %{}"), window->second.activePane));
+        }
+    }
+
+#pragma endregion
 }

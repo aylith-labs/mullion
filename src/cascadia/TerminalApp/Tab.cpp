@@ -158,7 +158,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
-        _rootPane->SetPaneTitlebarVisibility(_paneTitlebarVisibility, _rootPane->GetLeafPaneCount() > 1);
+        _rootPane->SetPaneTitlebarVisibility(_paneTitlebarsHidden ? PaneTitlebarVisibility::Never : _paneTitlebarVisibility, _rootPane->GetLeafPaneCount() > 1);
     }
 
     // Method Description:
@@ -1388,7 +1388,35 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
+        if (ClosePaneInstead && ClosePaneInstead(_activePane))
+        {
+            return;
+        }
         _activePane->Close();
+    }
+
+    // Makes a pane the active one, without giving it the focus.
+    void Tab::ActivatePane(const std::shared_ptr<Pane>& pane)
+    {
+        ASSERT_UI_THREAD();
+
+        if (pane && pane != _activePane)
+        {
+            _UpdateActivePane(pane);
+        }
+    }
+
+    // Splits this pane, whichever is the active one.
+    void Tab::SplitPaneAt(const std::shared_ptr<Pane>& target, const SplitDirection splitType, const float splitSize, const std::shared_ptr<Pane>& pane)
+    {
+        ActivatePane(target);
+        SplitPane(splitType, splitSize, pane);
+    }
+
+    void Tab::HidePaneTitlebars()
+    {
+        _paneTitlebarsHidden = true;
+        _UpdatePaneTitlebarVisibility();
     }
 
     void Tab::SetTabText(winrt::hstring title)
@@ -1397,6 +1425,7 @@ namespace winrt::TerminalApp::implementation
 
         _runtimeTabText = title;
         UpdateTitle();
+        TabTextChanged.raise(title);
     }
 
     winrt::hstring Tab::GetTabText() const
@@ -1412,6 +1441,7 @@ namespace winrt::TerminalApp::implementation
 
         _runtimeTabText = L"";
         UpdateTitle();
+        TabTextChanged.raise(winrt::hstring{});
     }
 
     bool Tab::IsPinned() const noexcept

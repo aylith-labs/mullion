@@ -155,8 +155,7 @@
             <!--  Show tmux Sessions As Tabs  -->
             <local:SettingsCard x:Name="AllowTmuxControl"
                                 x:Uid="Profile_AllowTmuxControl"
-                                IsForkFeature="True"
-                                Visibility="{x:Bind Profile.TmuxControlEnabled, Mode=OneTime}">
+                                IsForkFeature="True">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
                     <ToggleSwitch VerticalAlignment="Center"
                                   IsOn="{x:Bind Profile.AllowTmuxControl, Mode=TwoWay}"

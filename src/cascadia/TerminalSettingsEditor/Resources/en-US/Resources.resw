@@ -950,8 +950,12 @@
     <comment>Header for a control to toggle if the app will always be presented on top of other windows, or is treated normally (when disabled).</comment>
   </data>
   <data name="Profile_AllowTmuxControl.Header" xml:space="preserve">
-    <value>Allow Tmux Control</value>
-    <comment>Header for a control to toggle tmux control.</comment>
+    <value>Show tmux windows as tabs</value>
+    <comment>Header for a control to toggle whether tmux may use tabs and panes of this window for its own. {Locked="tmux"}</comment>
+  </data>
+  <data name="Profile_AllowTmuxControl.HelpText" xml:space="preserve">
+    <value>Start tmux with "tmux -CC", and its windows become tabs and its panes become panes. A program in the terminal can open tabs this way.</value>
+    <comment>A description for what the "Show tmux windows as tabs" setting does. {Locked="tmux -CC"}</comment>
   </data>
   <data name="Profile_ForceVTInput.Header" xml:space="preserve">
     <value>Use the legacy input encoding</value>

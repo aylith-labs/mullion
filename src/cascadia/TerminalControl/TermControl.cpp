@@ -1695,7 +1695,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::InjectTextAtCursor(const winrt::hstring& text)
     {
-        _core.InjectTextAtCursor(text);
+        _core->InjectTextAtCursor(text);
+    }
+
+    bool TermControl::SendTmuxCommand(const winrt::hstring& command)
+    {
+        return _core->SendTmuxCommand(command);
+    }
+
+    void TermControl::SetFixedSize(const int32_t columns, const int32_t rows)
+    {
+        _core->SetFixedSize({ columns, rows });
     }
 
     // Method Description:
@@ -2984,11 +2994,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     Core::Size TermControl::ViewportSize() const
     {
         return _core->ViewportSize();
-    }
-
-    int TermControl::ViewWidth() const
-    {
-        return _core.ViewWidth();
     }
 
     int TermControl::BufferHeight() const

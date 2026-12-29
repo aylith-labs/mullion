@@ -1536,10 +1536,10 @@ void Pane::UpdateSettings(const CascadiaSettings& settings,
 // - splitType: How the pane should be attached
 // Return Value:
 // - the new reference to the child created from the current pane.
-std::shared_ptr<Pane> Pane::AttachPane(std::shared_ptr<Pane> pane, SplitDirection splitType, const float splitSize)
+std::shared_ptr<Pane> Pane::AttachPane(std::shared_ptr<Pane> pane, SplitDirection splitType)
 {
     // Splice the new pane into the tree
-    const auto [first, _] = _Split(splitType, splitSize, pane);
+    const auto [first, _] = _Split(splitType, .5, pane);
 
     // If the new pane has a child that was the focus, re-focus it
     // to steal focus from the currently focused pane.
@@ -2284,6 +2284,15 @@ void Pane::_PaneHeaderClicked()
 // - <none>
 // Return Value:
 // - <none>
+void Pane::SplitPosition(const float position)
+{
+    if (!_IsLeaf() && std::abs(position - _desiredSplitPosition) > 0.0001f)
+    {
+        _desiredSplitPosition = position;
+        _CreateRowColDefinitions();
+    }
+}
+
 void Pane::_CreateRowColDefinitions()
 {
     const auto first = _desiredSplitPosition * 100.0f;
@@ -3277,7 +3286,8 @@ std::pair<std::shared_ptr<Pane>, std::shared_ptr<Pane>> Pane::_Split(SplitDirect
         _firstChild->Closed(_firstClosedToken);
         _secondChild->Closed(_secondClosedToken);
         // If we are not a leaf we should create a new pane that contains our children
-        _firstChild = std::make_shared<Pane>(_firstChild, _secondChild, _splitState, _desiredSplitPosition);
+        auto first = std::make_shared<Pane>(_firstChild, _secondChild, _splitState, _desiredSplitPosition);
+        _firstChild = first;
     }
     else
     {

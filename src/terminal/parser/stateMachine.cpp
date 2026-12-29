@@ -332,8 +332,8 @@ static constexpr bool _isDcsIndicator(const wchar_t wch) noexcept
 // - True if it is. False if it isn't.
 static constexpr bool _isDcsPassThroughValid(const wchar_t wch) noexcept
 {
-    // 0x20 - 0x7E
-    return wch >= AsciiChars::SPC && wch < AsciiChars::DEL;
+    // 0x20 - 0x7E, and what isn't ASCII: tmux's control mode has the text of programs in it.
+    return (wch >= AsciiChars::SPC && wch < AsciiChars::DEL) || wch >= 0xA0;
 }
 
 // Routine Description:

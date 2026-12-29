@@ -201,12 +201,4 @@
         <alwaysDisabledReleaseTokens/>
     </feature>
 
-    <feature>
-        <name>Feature_TmuxControl</name>
-        <description>Shows the windows and panes of a tmux session (tmux -CC) as tabs and panes</description>
-        <id>3656</id>
-        <stage>AlwaysEnabled</stage>
-        <alwaysDisabledReleaseTokens/>
-    </feature>
-
 </featureStaging>

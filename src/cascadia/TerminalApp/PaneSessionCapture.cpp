@@ -1095,8 +1095,11 @@ exit 0
 
             if (til::equals_insensitive_ascii(name, L"tmux"))
             {
-                return session.empty() ? L"tmux attach || tmux" :
-                                         fmt::format(FMT_COMPILE(L"tmux new-session -A -s {}"), QuoteIfNeeded(session));
+                // In control mode, its windows are tabs of this one.
+                const auto control = std::ranges::find_if(argv, [](const std::wstring& arg) { return arg.starts_with(L"-C"); });
+                const auto tmux = control != argv.end() ? L"tmux " + *control : std::wstring{ L"tmux" };
+                return session.empty() ? fmt::format(FMT_COMPILE(L"{} attach || {}"), tmux, tmux) :
+                                         fmt::format(FMT_COMPILE(L"{} new-session -A -s {}"), tmux, QuoteIfNeeded(session));
             }
             if (til::equals_insensitive_ascii(name, L"screen"))
             {

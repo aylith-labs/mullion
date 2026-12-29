@@ -1739,10 +1739,15 @@ For all available options, run 'wt new-tab --help'.</value>
     <comment>{Locked="wt","new-tab","-p","-d","--help"}</comment>
   </data>
   <data name="TmuxControlInfo" xml:space="preserve">
-    <value>Running in tmux control mode; Press 'q' to detach:</value>
-    <comment>{Locked="'q'"}</comment>
+    <value>The windows of this tmux session are tabs now. Press Q here to detach and leave them running.</value>
+    <comment>Shown in the terminal that "tmux -CC" was started in. {Locked="tmux"} {Locked="Q"}</comment>
   </data>
-  <data name="NewTmuxControlTab.Text" xml:space="preserve">
-    <value>Tmux Control Tab</value>
+  <data name="TmuxControlOff" xml:space="preserve">
+    <value>tmux wants to show its windows as tabs. To let it, turn on "Show tmux windows as tabs" in the settings of this profile. Press Enter here to leave.</value>
+    <comment>Shown in the terminal that "tmux -CC" was started in. {Locked="tmux"} The text in quotes is Profile_AllowTmuxControl.Header of the settings.</comment>
+  </data>
+  <data name="NewTmuxWindowMenuItem" xml:space="preserve">
+    <value>New tmux window</value>
+    <comment>An item of the new tab menu, while tmux is attached to. {Locked="tmux"}</comment>
   </data>
 </root>

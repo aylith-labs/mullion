@@ -197,6 +197,7 @@
     </ClInclude>
     <ClInclude Include="TmuxConnection.h" />
     <ClInclude Include="TmuxControl.h" />
+    <ClInclude Include="TmuxProtocol.h" />
     <ClInclude Include="Toast.h" />
     <ClInclude Include="DesktopNotification.h" />
     <ClInclude Include="CommandFinish.h" />
@@ -515,6 +516,7 @@
       <Private>true</Private>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
+
   </ItemGroup>
   <PropertyGroup>
     <!-- This is a hack to get the ARM64 CI build working. See

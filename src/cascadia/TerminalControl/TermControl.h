@@ -129,8 +129,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalConnection::ConnectionState ConnectionState() const;
 
         int ScrollOffset() const;
-        int ViewHeight() const;
-        int ViewWidth() const;
         Core::Size ViewportSize() const;
         int BufferHeight() const;
 
@@ -231,6 +229,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool RawWriteKeyEvent(const WORD vkey, const WORD scanCode, const winrt::Microsoft::Terminal::Core::ControlKeyStates modifiers, const bool keyDown);
         bool RawWriteChar(const wchar_t character, const WORD scanCode, const winrt::Microsoft::Terminal::Core::ControlKeyStates modifiers);
         void InjectTextAtCursor(const winrt::hstring& text);
+        bool SendTmuxCommand(const winrt::hstring& command);
+        void SetFixedSize(int32_t columns, int32_t rows);
 
         void ShowContextMenu();
         bool OpenQuickFixMenu();

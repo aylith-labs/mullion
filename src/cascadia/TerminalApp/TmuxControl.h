@@ -1,7 +1,15 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
+//
+// tmux in control mode (tmux -CC): its windows are tabs here, and its panes are panes.
+//
+// tmux decides. What the user does to a tab or pane of it is sent as a command, and the tabs only
+// change when tmux says that something did. So a tab that goes away for any other reason, such as
+// its window being closed, leaves the session as it is.
 
 #pragma once
+
+#include "TmuxProtocol.h"
 
 class Pane;
 
@@ -13,168 +21,154 @@ namespace winrt::TerminalApp::implementation
 
     struct TmuxControl : std::enable_shared_from_this<TmuxControl>
     {
-        TmuxControl(TerminalPage& page);
+        TmuxControl(winrt::weak_ref<TerminalPage> page, winrt::weak_ref<winrt::TerminalApp::TerminalPaneContent> host, winrt::Windows::System::DispatcherQueue queue);
+        ~TmuxControl();
 
-        bool AcquireSingleUseLock(winrt::Microsoft::Terminal::Control::TermControl control) noexcept;
-        bool TabIsTmuxControl(const winrt::com_ptr<Tab>& tab);
-        void SplitPane(const winrt::com_ptr<Tab>& tab, winrt::Microsoft::Terminal::Settings::Model::SplitDirection direction);
-        void FeedInput(std::wstring_view str);
+        // These two are called on any thread.
+        void Feed(std::wstring_view text);
+        void Lost();
+
+        bool Owns(const winrt::com_ptr<Tab>& tab) const;
+        bool Owns(const winrt::TerminalApp::IPaneContent& content) const;
+        bool IsHost(const winrt::com_ptr<Tab>& tab) const;
+        void TabRemoved(const winrt::com_ptr<Tab>& tab);
+
+        void NewWindow(bool sameDirectory);
+        void SplitPane(const winrt::com_ptr<Tab>& tab, winrt::Microsoft::Terminal::Settings::Model::SplitDirection direction, float size, bool sameDirectory);
+        void CloseWindow(const winrt::com_ptr<Tab>& tab);
+        // False if it isn't one of tmux.
+        bool ClosePane(const std::shared_ptr<Pane>& pane);
+        void ToggleZoom(const winrt::com_ptr<Tab>& tab);
+        void SwapPane(const winrt::com_ptr<Tab>& tab, winrt::Microsoft::Terminal::Settings::Model::FocusDirection direction);
+        void EqualizePanes(const winrt::com_ptr<Tab>& tab);
 
     private:
-        enum class State
-        {
-            Init,
-            Attaching,
-            Attached,
-        };
+        using Layout = ::Mullion::Tmux::Layout;
+        using Lines = std::vector<std::wstring>;
+        using Answer = std::function<void(bool succeeded, Lines lines)>;
 
-        enum class ResponseInfoType
+        struct TmuxPane
         {
-            Ignore,
-            DiscoverNewWindow,
-            DiscoverWindows,
-            CapturePane,
-            DiscoverPanes,
-        };
-
-        struct ResponseInfo
-        {
-            ResponseInfoType type;
-            union
+            // What it shows is asked for once its terminal has started. What tmux sends before that
+            // is part of the answer.
+            enum class Phase
             {
-                struct
-                {
-                    int64_t paneId;
-                } capturePane;
-            } data;
-        };
+                Waiting,
+                Catching,
+                Live,
+            };
 
-        enum class TmuxLayoutType
-        {
-            // A single leaf pane
-            Pane,
-            // Indicates the start of a horizontal split layout
-            PushHorizontal,
-            // Indicates the start of a vertical split layout
-            PushVertical,
-            // Indicates the end of the most recent split layout
-            Pop,
-        };
-
-        struct TmuxLayout
-        {
-            TmuxLayoutType type = TmuxLayoutType::Pane;
-
-            // Only set for: Pane, PushHorizontal, PushVertical
-            til::CoordType width = 0;
-            // Only set for: Pane, PushHorizontal, PushVertical
-            til::CoordType height = 0;
-            // Only set for: Pane
-            int64_t id = -1;
-        };
-
-        struct AttachedPane
-        {
-            AttachedPane() = default;
-            AttachedPane(int64_t paneId, std::wstring outputBacklog);
-            ~AttachedPane();
-
-            // Have to redefine them because they get implicitly deleted once a destructor is defined.
-            AttachedPane(AttachedPane&&) = default;
-            AttachedPane& operator=(AttachedPane&&) = default;
-
-            // Why would you want to copy this.
-            AttachedPane(const AttachedPane&) = delete;
-            AttachedPane& operator=(const AttachedPane&) = delete;
-
-            int64_t windowId = -1;
-            int64_t paneId = -1;
-            winrt::com_ptr<TmuxConnection> connection{ nullptr };
+            int64_t window{ -1 };
+            winrt::com_ptr<TmuxConnection> connection;
             winrt::Microsoft::Terminal::Control::TermControl control{ nullptr };
-            std::wstring outputBacklog;
-            bool initialized = false;
-            bool ignoreOutput = false;
+            winrt::TerminalApp::IPaneContent content{ nullptr };
+            Phase phase{ Phase::Waiting };
+            bool started{ false };
+            std::wstring late;
+
+            TmuxPane();
+            TmuxPane(TmuxPane&&) noexcept;
+            TmuxPane& operator=(TmuxPane&&) noexcept;
+            ~TmuxPane();
         };
 
-        safe_void_coroutine _parseLine(std::wstring line);
+        struct PaneSize
+        {
+            int64_t pane;
+            int columns;
+            int rows;
+            bool operator==(const PaneSize&) const = default;
+        };
 
-        void _handleAttach(); // A special case of _handleResponse()
-        void _handleDetach();
-        void _handleSessionChanged(int64_t sessionId);
-        void _handleWindowAdd(int64_t windowId);
-        void _handleWindowRenamed(int64_t windowId, winrt::hstring name);
-        void _handleWindowClose(int64_t windowId);
-        void _handleWindowPaneChanged(int64_t windowId, int64_t paneId);
-        void _handleLayoutChange(int64_t windowId, std::wstring_view layout);
-        void _handleResponse(std::wstring_view result);
+        struct TmuxWindow
+        {
+            winrt::com_ptr<Tab> tab;
+            winrt::hstring name;
+            Layout layout;
+            bool arranged{ false };
+            int64_t activePane{ -1 };
+            std::vector<PaneSize> asked;
 
-        void _sendSetOption(std::wstring_view option);
-        void _sendDiscoverWindows(int64_t sessionId);
-        void _handleResponseDiscoverWindows(std::wstring_view response);
-        void _sendDiscoverNewWindow(int64_t windowId);
-        void _handleResponseDiscoverNewWindow(std::wstring_view response);
-        void _sendCapturePane(int64_t paneId, til::CoordType history);
-        void _handleResponseCapturePane(const ResponseInfo& info, std::wstring_view response);
-        void _sendDiscoverPanes(int64_t windowId);
-        void _handleResponseDiscoverPanes(std::wstring_view response);
-        void _sendNewWindow();
-        void _sendKillWindow(int64_t windowId);
-        void _sendKillPane(int64_t paneId);
-        void _sendSplitPane(std::shared_ptr<Pane> pane, winrt::Microsoft::Terminal::Settings::Model::SplitDirection direction);
-        void _sendSelectWindow(int64_t windowId);
-        void _sendSelectPane(int64_t paneId);
-        void _sendResizeWindow(int64_t windowId, til::CoordType width, til::CoordType height);
-        void _sendResizePane(int64_t paneId, til::CoordType width, til::CoordType height);
-        void _sendSendKey(int64_t paneId, const std::wstring_view keys);
+            TmuxWindow();
+            TmuxWindow(TmuxWindow&&) noexcept;
+            TmuxWindow& operator=(TmuxWindow&&) noexcept;
+            ~TmuxWindow();
+        };
+        using WindowEntry = std::pair<const int64_t, TmuxWindow>;
 
-        void _sendIgnoreResponse(wil::zwstring_view cmd);
-        void _sendWithResponseInfo(wil::zwstring_view cmd, ResponseInfo info);
+        void _wake(winrt::Windows::System::DispatcherQueuePriority priority);
+        void _read();
+        void _line(const std::wstring& line);
+        void _answered(bool succeeded);
+        void _output(int64_t pane, std::wstring_view text);
+        void _flushOutput();
 
-        std::shared_ptr<Pane> _layoutCreateRecursive(int64_t windowId, std::wstring_view& remaining, TmuxLayout parent);
-        std::wstring_view _layoutStripHash(std::wstring_view str);
-        TmuxLayout _layoutParseNextToken(std::wstring_view& remaining);
+        void _queueCommand(std::wstring command, Answer answer = {});
+        void _sendQueued();
+        void _send(std::wstring command, Answer answer = {});
 
-        void _deliverOutputToPane(int64_t paneId, const std::wstring_view text);
-        winrt::com_ptr<Tab> _getTab(int64_t windowId) const;
-        void _newTab(int64_t windowId, winrt::hstring name, std::shared_ptr<Pane> pane);
-        std::pair<AttachedPane&, std::shared_ptr<Pane>> _newPane(int64_t windowId, int64_t paneId);
-        void _openNewTerminalViaDropdown();
+        void _attached(TerminalPage& page);
+        void _ended();
+        void _sessionChanged(TerminalPage& page, int64_t session);
+        void _windowReported(TerminalPage& page, std::wstring_view line);
+        void _windowClosed(int64_t window);
+        void _renamedByUser(int64_t window, const winrt::hstring& name);
+        void _focused(int64_t pane);
+        void _keys(int64_t pane, std::wstring_view keys);
+        void _restore(int64_t pane);
 
-        TerminalPage& _page; // Non-owning, because TerminalPage owns us
-        winrt::Windows::System::DispatcherQueue _dispatcherQueue{ nullptr };
-        winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem _newTabMenu;
+        void _arrange(TerminalPage& page, WindowEntry& window, Layout layout, const Layout& visible, bool zoomed);
+        void _arrangePanes(TerminalPage& page, WindowEntry& window);
+        void _build(WindowEntry& window, const Layout& layout, std::map<int64_t, std::shared_ptr<Pane>>& parts);
+        bool _matches(const std::shared_ptr<Pane>& pane, const Layout& layout, bool apply) const;
+        bool _matches(const std::shared_ptr<Pane>& pane, const Layout& layout, size_t begin, size_t end, bool apply) const;
+        void _activate(TerminalPage& page, WindowEntry& window);
+        std::shared_ptr<Pane> _newPane(TerminalPage& page, int64_t window, const Layout& leaf);
 
-        winrt::Microsoft::Terminal::Control::TermControl _control{ nullptr };
-        winrt::com_ptr<Tab> _controlTab{ nullptr };
+        winrt::Windows::Foundation::Size _cellSize() const;
+        bool _sendSize(TerminalPage& page);
+        void _sizesChanged();
+        void _settleSizes();
+
+        WindowEntry* _windowOf(const winrt::com_ptr<Tab>& tab);
+        const WindowEntry* _windowOf(const winrt::com_ptr<Tab>& tab) const;
+        int64_t _idOf(const winrt::TerminalApp::IPaneContent& content) const;
+        std::shared_ptr<Pane> _leafOf(const WindowEntry& window, int64_t pane) const;
+        winrt::Microsoft::Terminal::Control::TermControl _hostControl() const;
+
+        winrt::weak_ref<TerminalPage> _page;
+        // The pane that tmux itself runs in.
+        winrt::weak_ref<winrt::TerminalApp::TerminalPaneContent> _host;
+        winrt::Windows::System::DispatcherQueue _queue;
+
+        std::mutex _lock;
+        ::Mullion::Tmux::LineReader _reader;
+        std::deque<std::wstring> _incoming;
+        std::atomic<bool> _awake{ false };
+
+        // All below is for the UI thread.
         winrt::Microsoft::Terminal::Settings::Model::Profile _profile{ nullptr };
-        State _state = State::Init;
-        bool _inUse = false;
+        std::map<int64_t, TmuxWindow> _windows;
+        std::map<int64_t, TmuxPane> _panes;
+        int64_t _session{ -1 };
+        int64_t _activeWindow{ -1 };
+        bool _over{ false };
+        std::wstring _exitReason;
 
-        std::wstring _lineBuffer;
-        std::wstring _responseBuffer;
-        bool _insideOutputBlock = false;
+        std::optional<std::wstring> _block;
+        Lines _answer;
+        std::deque<Answer> _answers;
+        std::wstring _commands;
 
-        winrt::event_token _detachKeyDownRevoker;
-        winrt::event_token _windowSizeChangedRevoker;
-        winrt::event_token _newTabClickRevoker;
+        int64_t _outputPane{ -1 };
+        std::wstring _outputText;
 
-        std::deque<ResponseInfo> _commandQueue;
-        std::unordered_map<int64_t, AttachedPane> _attachedPanes;
-        std::unordered_map<int64_t, winrt::com_ptr<Tab>> _attachedWindows;
+        int _columns{ 0 };
+        int _rows{ 0 };
+        SafeDispatcherTimer _sizeTimer;
 
-        int64_t _sessionId = -1;
-        int64_t _activePaneId = -1;
-        int64_t _activeWindowId = -1;
-
-        til::CoordType _terminalWidth = 0;
-        til::CoordType _terminalHeight = 0;
-        winrt::Windows::UI::Xaml::Thickness _thickness{ 0, 0, 0, 0 };
-        float _fontWidth = 0;
-        float _fontHeight = 0;
-
-        std::pair<std::shared_ptr<Pane>, winrt::Microsoft::Terminal::Settings::Model::SplitDirection> _splittingPane{
-            nullptr,
-            winrt::Microsoft::Terminal::Settings::Model::SplitDirection::Right,
-        };
+        winrt::Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker _sizeChanged;
+        winrt::Microsoft::Terminal::Control::TermControl::CharSent_revoker _charSent;
+        winrt::Microsoft::Terminal::Control::TermControl::ConnectionStateChanged_revoker _connectionStateChanged;
     };
 }

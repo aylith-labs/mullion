@@ -504,7 +504,14 @@ namespace winrt::TerminalApp::implementation
         std::vector<std::vector<Microsoft::Terminal::Settings::Model::ActionAndArgs>> _previouslyClosedPanesAndTabs{};
 
         uint32_t _systemRowsToScroll{ DefaultRowsToScroll };
-        std::shared_ptr<TmuxControl> _tmuxControl{ nullptr };
+
+        // One for each tmux -CC that runs in here. See TmuxControl.
+        std::vector<std::shared_ptr<TmuxControl>> _tmuxControls;
+        void _ListenForTmux(const winrt::TerminalApp::TerminalPaneContent& content);
+        std::shared_ptr<TmuxControl> _TmuxOf(const winrt::com_ptr<Tab>& tab) const;
+        std::shared_ptr<TmuxControl> _TmuxOf(const winrt::TerminalApp::IPaneContent& content) const;
+        bool _HeldByTmux(const winrt::com_ptr<Tab>& tab) const;
+        static bool _IsPlainTerminal(const Microsoft::Terminal::Settings::Model::INewContentArgs& args);
 
         // use a weak reference to prevent circular dependency with AppLogic
         winrt::weak_ref<winrt::TerminalApp::IDialogPresenter> _dialogPresenter;

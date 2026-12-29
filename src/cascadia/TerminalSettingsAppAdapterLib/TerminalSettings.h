@@ -110,6 +110,9 @@ namespace winrt::Microsoft::Terminal::Settings
         // TerminalApp overrides these when duplicating a session
         void StartingDirectory(const hstring& startingDirectory) { _StartingDirectory = startingDirectory; }
         void Commandline(const hstring& commandline) { _Commandline = commandline; }
+        // And for the panes of tmux.
+        void Padding(const hstring& padding) { _Padding = padding; }
+        void ScrollState(winrt::Microsoft::Terminal::Control::ScrollbarState value) { _ScrollState = value; }
         // Keep a preview pane bound to its source shell across settings reloads.
         void PathTranslationStyle(winrt::Microsoft::Terminal::Control::PathTranslationStyle value) { _PathTranslationStyle = value; }
 

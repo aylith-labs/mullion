@@ -87,6 +87,13 @@ namespace winrt::TerminalApp::implementation
         void Shutdown();
         void ClosePane();
 
+        // For a tab whose panes are those of tmux, see TmuxControl.
+        void ActivatePane(const std::shared_ptr<Pane>& pane);
+        void SplitPaneAt(const std::shared_ptr<Pane>& target, winrt::Microsoft::Terminal::Settings::Model::SplitDirection splitType, float splitSize, const std::shared_ptr<Pane>& pane);
+        void HidePaneTitlebars();
+        std::function<bool(const std::shared_ptr<Pane>&)> ClosePaneInstead;
+        til::event<winrt::delegate<winrt::hstring>> TabTextChanged;
+
         void SetTabText(winrt::hstring title);
         winrt::hstring GetTabText() const;
         void ResetTabText();
@@ -235,6 +242,8 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::PaneTitlebarVisibility _paneTitlebarVisibility{
             winrt::Microsoft::Terminal::Settings::Model::PaneTitlebarVisibility::MultiplePanes
         };
+
+        bool _paneTitlebarsHidden{ false };
 
         // Cached for the same reason: UpdateTabViewIndex has to redraw the
         // number every time the row is reshuffled, and it is not handed the

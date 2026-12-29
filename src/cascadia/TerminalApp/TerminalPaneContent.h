@@ -56,6 +56,8 @@ namespace winrt::TerminalApp::implementation
         void MarkAsDefterm();
         // Not to close by itself when its program ends, whatever the profile says.
         void StayOpen() noexcept { _stayOpen = true; }
+        // For a pane that isn't quite as its profile says. Called again for every settings reload.
+        void AdjustSettings(std::function<void(winrt::Microsoft::Terminal::Settings::TerminalSettings&)> adjust) { _adjustSettings = std::move(adjust); }
         void RememberLaunch(const winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs& args);
 
         winrt::Microsoft::Terminal::Settings::Model::Profile GetProfile() const
@@ -109,17 +111,13 @@ namespace winrt::TerminalApp::implementation
         std::shared_ptr<TerminalSettingsCache> _cache{};
         bool _isDefTermSession{ false };
         bool _stayOpen{ false };
+        std::function<void(winrt::Microsoft::Terminal::Settings::TerminalSettings&)> _adjustSettings;
         // The commandline, directory, title and tab color this pane was opened with,
         // each only if its profile has another one. See RememberLaunch.
         winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs _launch{ nullptr };
         winrt::hstring _resumeCommand{};
         winrt::hstring _resumeDirectory{};
-        // Settings, UI, etc., handling occurs on the main thread.
-        // The EnterTmuxControl callback on the other hand occurs on the VT connection thread.
-        // In order to avoid threading issues, we cache the value of AllowTmuxControl here.
-        // The reason it's stored here and not elsewhere is because right now all decision making
-        // about tmux occurs at the TerminalPage (= window) layer of the app. It would not make sense
-        // to expose it on the IControlSettings object. TerminalPaneContent is the closest thing to it.
+        // The profile's, for the thread of the connection, which is where tmux says hello.
         std::atomic<bool> _allowTmuxControl{ false };
 
         struct ControlEventTokens
