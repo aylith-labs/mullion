@@ -52,6 +52,29 @@ window.FEATURE_DETAILS = {
       "There is no request for it in Windows Terminal.",
   },
 
+  "glyphs": {
+    problem:
+      "Icons in a terminal come from a font. A program that shows them asks you to install a patched font first, and where it's missing you see boxes. It can't have an icon that no font has.",
+    how:
+      "The program sends the outline once, as the path of an SVG file or as a glyph of a font, and prints it as a character from then on. Mullion draws it in the size of your text, with gradients and colors if it has any. An icon can spread over two cells.",
+    steps: [
+      "Paste this into PowerShell 7. It sends a check mark, and prints it in green:<br><code>\"`e_25a1;r;cp=100000;fmt=vg;vb=0,0,24,24;reply=0;stroke=2,fg:M20 6 9 17l-5-5`e\\`e[32m`u{100000}`e[0m done\"</code>",
+      "Change the font size. The check mark stays sharp.",
+    ],
+    settings: [],
+    media: [
+      { base: "glyphs", caption: "Every icon here was sent by the program. No font has them." },
+    ],
+    notes: [
+      "Only the 1,024 characters from U+100000 to U+1003FF can be drawn this way, so a program can't change letters or the icons of your font.",
+      "Outlines can be sent as <code>vg</code> or <code>glyf</code>. <code>colrv0</code> and <code>colrv1</code> aren't supported, and a program can ask which are.",
+      "A new outline for the same character also changes the text that is already on the screen.",
+      "The <a href=\"https://github.com/raphamorim/rio/blob/main/specs/glyph-protocol.md\">specification</a> comes from the Rio terminal.",
+    ],
+    upstream:
+      "Asked for in #20920, and declined.",
+  },
+
   "tmux": {
     problem:
       "tmux keeps programs running on a server, but it draws its windows and panes itself, inside one tab. The mouse, scrolling, search and selecting work its way or not at all, and every shortcut starts with a prefix.",

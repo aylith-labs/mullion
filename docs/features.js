@@ -17,11 +17,19 @@
 window.RELEASE = "b86e596";
 window.FEATURES = [
   {
+    id: "glyphs", title: "Programs can draw their own icons",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "b86e596",
+    dateAdded: "2026-12-29",
+    commits: ["cd0510593"], files: 31, ins: 2797, del: 5,
+    desc: "A program sends the shape of an icon and prints it like a character. It is sharp in every size, takes the color of the text or brings its own, and needs no special font. This is the glyph protocol, version 1.22.",
+  },
+  {
     id: "tmux", title: "The windows of tmux are tabs, and its panes are panes",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     after: "b86e596",
     dateAdded: "2026-12-29",
-    commits: ["COMMIT"], files: 1, ins: 1, del: 1,
+    commits: ["f1a525373","bf6a68fa4"], files: 56, ins: 4229, del: 1388,
     desc: "Start tmux with tmux -CC, here or on a server, and work with its windows and panes as with any tab: scroll, select, search, split and drag borders. Close the window and the session goes on. Attach again and the tabs are back.",
   },
   {
@@ -36,7 +44,7 @@ window.FEATURES = [
     id: "agents-page", title: "See which coding agent is in which tab",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
-    commits: ["cc28bdb66","9948fe941","25d8d37f9","737dee9ac"], files: 74, ins: 3559, del: 118,
+    commits: ["cc28bdb66","9948fe941","25d8d37f9","737dee9ac"], files: 69, ins: 3559, del: 118,
     desc: "A tab shows the icon of the coding agent that runs in it, in brand colors or in one color. While it works the tab shows one of six animations, or a mark that doesn't move. When it is idle, the tab can say why: scheduled for 14:30, or waiting on three other agents. A new page, Agents, lists the agents Mullion knows and what a program can report.",
   },
   {
