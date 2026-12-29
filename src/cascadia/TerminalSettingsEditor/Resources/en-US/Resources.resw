@@ -5643,4 +5643,190 @@ This action is applied immediately and cannot be undone.</value>
     <value>What the two marks beside a setting mean, and how to tell which parts of this terminal other documentation will not describe.</value>
     <comment>Additional text presented near "Documentation_TopicForkMarks.Header".</comment>
   </data>
+  <data name="OutsideParts_Name" xml:space="preserve">
+    <value>“{0}”</value>
+    <comment>{0} is a name a program gave itself, so it is in quotes.</comment>
+  </data>
+  <data name="OutsideParts_NameInWsl" xml:space="preserve">
+    <value>“{0}” in WSL</value>
+    <comment>{0} is a name a program gave itself, so it is in quotes. WSL is Windows Subsystem for Linux.</comment>
+  </data>
+  <data name="OutsideParts_NoName" xml:space="preserve">
+    <value>A program without a name</value>
+  </data>
+  <data name="OutsideParts_DidType" xml:space="preserve">
+    <value>Type</value>
+    <comment>What a program did, before "in" and the name of a tab.</comment>
+  </data>
+  <data name="OutsideParts_DidFront" xml:space="preserve">
+    <value>Bring to the front</value>
+    <comment>What a program did, before the name of a tab.</comment>
+  </data>
+  <data name="OutsideParts_DidInstallSkill" xml:space="preserve">
+    <value>Install the Mullion skill</value>
+  </data>
+  <data name="OutsideParts_DidAct" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideParts_DidList" xml:space="preserve">
+    <value>List tabs</value>
+  </data>
+  <data name="OutsideParts_DidHover" xml:space="preserve">
+    <value>Read a link</value>
+  </data>
+  <data name="OutsideParts_DidRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="OutsideParts_InTab" xml:space="preserve">
+    <value>in {0}</value>
+    <comment>{0} is the title of a tab. Follows what a program did there, like "Type".</comment>
+  </data>
+  <data name="OutsideParts_AllPowerShell" xml:space="preserve">
+    <value>PowerShell scripts</value>
+  </data>
+  <data name="OutsideParts_AllCommandPrompt" xml:space="preserve">
+    <value>Command Prompt scripts</value>
+  </data>
+  <data name="OutsideParts_AllPython" xml:space="preserve">
+    <value>Python scripts</value>
+  </data>
+  <data name="OutsideParts_AllNode" xml:space="preserve">
+    <value>Node scripts</value>
+  </data>
+  <data name="OutsideParts_AllWindowsScript" xml:space="preserve">
+    <value>Windows scripts</value>
+  </data>
+  <data name="OutsideParts_AllVSCode" xml:space="preserve">
+    <value>VS Code extensions</value>
+  </data>
+  <data name="OutsideParts_AllWsl" xml:space="preserve">
+    <value>programs in WSL</value>
+  </data>
+  <data name="OutsideParts_AllOther" xml:space="preserve">
+    <value>programs</value>
+  </data>
+  <data name="OutsideParts_JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="OutsideParts_MinutesAgo" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="OutsideParts_HoursAgo" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="OutsideParts_Yesterday" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="OutsideParts_DaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="OutsideParts_Never" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="OutsideParts_TodayAt" xml:space="preserve">
+    <value>Today, {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_YesterdayAt" xml:space="preserve">
+    <value>Yesterday, {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_YouAllowed" xml:space="preserve">
+    <value>You allowed it</value>
+  </data>
+  <data name="OutsideParts_AlwaysAllowed" xml:space="preserve">
+    <value>Always allowed</value>
+  </data>
+  <data name="OutsideParts_AllowedUntil" xml:space="preserve">
+    <value>Until {0}</value>
+    <comment>{0} is a time. Allowed until then.</comment>
+  </data>
+  <data name="OutsideParts_AllowedInTab" xml:space="preserve">
+    <value>Allowed in this tab</value>
+  </data>
+  <data name="OutsideParts_ReadingAllowed" xml:space="preserve">
+    <value>Reading is allowed</value>
+  </data>
+  <data name="OutsideParts_AllowedBySetting" xml:space="preserve">
+    <value>Allowed in Settings</value>
+  </data>
+  <data name="OutsideParts_AllAllowedUntil" xml:space="preserve">
+    <value>All until {0}</value>
+    <comment>{0} is a time. Every program may do everything until then.</comment>
+  </data>
+  <data name="OutsideParts_AllAllowed" xml:space="preserve">
+    <value>All allowed</value>
+  </data>
+  <data name="OutsideParts_Blocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="OutsideParts_YouRefused" xml:space="preserve">
+    <value>You refused it</value>
+  </data>
+  <data name="OutsideParts_NoReason" xml:space="preserve">
+    <value>Refused, no reason</value>
+  </data>
+  <data name="OutsideParts_Refused" xml:space="preserve">
+    <value>Refused</value>
+  </data>
+  <data name="OutsideParts_NoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="OutsideParts_NotDone" xml:space="preserve">
+    <value>Not done</value>
+  </data>
+  <data name="OutsideParts_Why" xml:space="preserve">
+    <value>Why</value>
+    <comment>Heading of the reason a program gives.</comment>
+  </data>
+  <data name="OutsideParts_Says" xml:space="preserve">
+    <value>{0} says</value>
+    <comment>{0} is the name of a program. Follows "Why"; what it says comes below.</comment>
+  </data>
+  <data name="OutsideParts_GivesNoReason" xml:space="preserve">
+    <value>{0} gives no reason</value>
+    <comment>{0} is the name of a program. Follows "Why".</comment>
+  </data>
+  <data name="OutsideParts_ReasonFrom" xml:space="preserve">
+    <value>Reason from {0}</value>
+    <comment>{0} is the name of a program. For screen readers.</comment>
+  </data>
+  <data name="OutsideParts_WholeReason" xml:space="preserve">
+    <value>The whole reason</value>
+  </data>
+  <data name="OutsideParts_SaysNothing" xml:space="preserve">
+    <value>No reason</value>
+  </data>
+  <data name="OutsideParts_ShowAll" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="OutsideParts_ShowLess" xml:space="preserve">
+    <value>Show less</value>
+  </data>
+  <data name="OutsideParts_OnePicture" xml:space="preserve">
+    <value>1 picture</value>
+  </data>
+  <data name="OutsideParts_Pictures" xml:space="preserve">
+    <value>{0} pictures</value>
+  </data>
+  <data name="OutsideParts_OneHidden" xml:space="preserve">
+    <value>1 hidden character</value>
+  </data>
+  <data name="OutsideParts_Hidden" xml:space="preserve">
+    <value>{0} hidden characters</value>
+  </data>
+  <data name="OutsideParts_And" xml:space="preserve">
+    <value>{0} and {1}</value>
+    <comment>{0} is like "2 pictures", {1} like "3 hidden characters".</comment>
+  </data>
+  <data name="OutsideParts_LeftOut" xml:space="preserve">
+    <value>Mullion left out {0}.</value>
+    <comment>{0} is like "1 picture and 3 hidden characters".</comment>
+  </data>
+  <data name="OutsideParts_Misnamed" xml:space="preserve">
+    <value>A link named another address, so only the real one is shown.</value>
+  </data>
+  <data name="OutsideParts_Cut" xml:space="preserve">
+    <value>Cut after 2,000 characters.</value>
+  </data>
 </root>
