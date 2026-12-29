@@ -56,6 +56,7 @@ void Terminal::Create(til::size viewportSize, til::CoordType scrollbackLines, Re
     const TextAttribute attr{};
     const UINT cursorSize = 12;
     _mainBuffer = std::make_unique<TextBuffer>(bufferSize, attr, cursorSize, true, &renderer);
+    _mainBuffer->GetCursor().SetIsBlinking(_defaultCursorBlinking);
 
     auto dispatch = std::make_unique<AdaptDispatch>(*this, &renderer, _renderSettings, _terminalInput);
     auto engine = std::make_unique<OutputStateMachineEngine>(std::move(dispatch));
@@ -85,8 +86,9 @@ void Terminal::CreateFromSettings(ICoreSettings settings,
     const til::size viewportSize{ Utils::ClampToShortMax(settings.InitialCols(), MINIMUM_VISIBLE_CELLS),
                                   Utils::ClampToShortMax(settings.InitialRows(), MINIMUM_VISIBLE_CELLS) };
 
+    // Mirrors ControlCore, which applies settings before and after creating the buffer.
+    UpdateSettings(settings);
     Create(viewportSize, settings.HistorySize(), renderer);
-
     UpdateSettings(settings);
 }
 
@@ -99,6 +101,8 @@ void Terminal::UpdateSettings(ICoreSettings settings)
 {
     UpdateAppearance(settings);
 
+    _defaultCursorBlinking = settings.CursorBlinking();
+    _renderSettings.SetCursorBlinkingOverride(settings.AllowVtCursorBlinking() ? std::nullopt : std::optional{ _defaultCursorBlinking });
     _snapOnInput = settings.SnapOnInput();
     _altGrAliasing = settings.AltGrAliasing();
     _answerbackMessage = settings.AnswerbackMessage();
@@ -751,70 +755,71 @@ std::vector<VisibleLink> Terminal::GetVisibleLinksUnderLock()
     return links;
 }
 
-// Method Description:
-// - Gets the hyperlink ID of the text at the given terminal position
-// Arguments:
-// - The position of the text relative to the viewport
-// Return value:
-// - The hyperlink ID
-uint16_t Terminal::GetHyperlinkIdAtViewportPosition(const til::point viewportPos)
+// Gets the OSC 8 hyperlink ID, auto-detected URL interval,
+// and the extent of the hyperlink at the given position.
+Terminal::HyperlinkInfo Terminal::GetHyperlinkInfoAtViewportPosition(const til::point viewportPos)
 {
-    return _activeBuffer().GetCellDataAt(_ConvertToBufferCell(viewportPos, false))->TextAttr().GetHyperlinkId();
-}
+    const auto bufferPos = _ConvertToBufferCell(viewportPos, false);
+    const auto& row = _activeBuffer().GetRowByOffset(bufferPos.y);
+    HyperlinkInfo info;
 
-// Method description:
-// - Given a position in a URI pattern, gets the start and end coordinates of the URI
-// Arguments:
-// - The position relative to the viewport
-// Return value:
-// - The interval representing the start and end coordinates (viewport-relative)
-std::optional<PointTree::interval> Terminal::GetHyperlinkIntervalFromViewportPosition(const til::point viewportPos)
-{
-    // GH#18177: The tree stores buffer-absolute coordinates
-    // Convert viewport-relative (y=0 at visible start) to buffer-absolute
-    const auto visStart = _VisibleStartIndex();
-    const til::point bufferPos{ viewportPos.x, viewportPos.y + visStart };
-    const auto results = _patternIntervalTree.findOverlapping({ bufferPos.x + 1, bufferPos.y }, bufferPos);
-    if (results.size() > 0)
+    // GH#18177: The tree stores buffer-absolute coordinates. Convert them back to viewport-relative ones.
+    // Same precedence as GetHyperlinkAtBufferPosition: the delimited match encloses
+    // the bare-URI one, and highlighting the whole <uri|label> is what we want.
+    const auto rank = [this](const size_t pattern) {
+        return pattern == _delimitedLinkPatternId                                   ? 0 :
+               pattern == _hyperlinkPatternId                                       ? 1 :
+               pattern == _windowsPathPatternId || pattern == _posixPathPatternId ? 2 :
+               pattern >= _firstTextPatternId                                       ? 3 :
+                                                                                      4;
+    };
+    auto best = 4;
+    for (const auto& result : _patternIntervalTree.findOverlapping({ bufferPos.x + 1, bufferPos.y }, bufferPos))
     {
-        const auto toViewport = [visStart](PointTree::interval interval) {
-            interval.start.y -= visStart;
-            interval.stop.y -= visStart;
-            return interval;
-        };
-
-        // Same precedence as GetHyperlinkAtBufferPosition: the delimited match encloses
-        // the bare-URI one, and highlighting the whole <uri|label> is what we want.
-        for (const auto& result : results)
+        if (const auto r = rank(result.value); r < best)
         {
-            if (result.value == _delimitedLinkPatternId)
-            {
-                return toViewport(result);
-            }
-        }
-        for (const auto& result : results)
-        {
-            if (result.value == _hyperlinkPatternId)
-            {
-                return toViewport(result);
-            }
-        }
-        for (const auto& result : results)
-        {
-            if (result.value == _windowsPathPatternId || result.value == _posixPathPatternId)
-            {
-                return toViewport(result);
-            }
-        }
-        for (const auto& result : results)
-        {
-            if (result.value >= _firstTextPatternId)
-            {
-                return toViewport(result);
-            }
+            best = r;
+            info.interval = result;
         }
     }
-    return std::nullopt;
+    if (info.interval)
+    {
+        const auto visStart = _VisibleStartIndex();
+        info.interval->start.y -= visStart;
+        info.interval->stop.y -= visStart;
+    }
+
+    // Find the span of consecutive cells with the same hyperlink ID that contains bufferPos.x.
+    til::CoordType beg = 0;
+    til::CoordType end = 0;
+    for (const auto& run : row.Attributes().runs())
+    {
+        // Runs may differ in other attributes (e.g. colors), so only hyperlink ID changes matter.
+        if (const auto runId = run.value.GetHyperlinkId(); runId != info.id)
+        {
+            if (end > bufferPos.x)
+            {
+                break;
+            }
+            info.id = runId;
+            beg = end;
+        }
+        end += run.length;
+    }
+
+    if (info.id)
+    {
+        info.rect = { beg, viewportPos.y, end, viewportPos.y + 1 };
+    }
+    else if (info.interval)
+    {
+        const til::CoordType width = row.size();
+        const auto intervalBeg = info.interval->start.y < viewportPos.y ? 0 : info.interval->start.x;
+        const auto intervalEnd = info.interval->stop.y > viewportPos.y ? width : info.interval->stop.x;
+        info.rect = { intervalBeg, viewportPos.y, intervalEnd, viewportPos.y + 1 };
+    }
+
+    return info;
 }
 
 // Method Description:
@@ -1101,13 +1106,13 @@ WORD Terminal::_VirtualKeyFromScanCode(const WORD scanCode) noexcept
 // Method Description:
 // - Returns any virtual key code that produces the given character.
 // Arguments:
-// - scanCode: The keyboard's scan code.
+// - ch: The character to find a virtual key code for.
 // Return Value:
 // - The virtual key code. 0 if no mapping can be found.
 WORD Terminal::_VirtualKeyFromCharacter(const wchar_t ch) noexcept
 {
-    const auto vkey = LOWORD(VkKeyScanW(ch));
-    return vkey == -1 ? 0 : vkey;
+    const auto vkey = VkKeyScanW(ch);
+    return vkey == -1 ? 0 : LOBYTE(vkey);
 }
 
 // Method Description:
@@ -1127,6 +1132,7 @@ try
     keyState.at(VK_SHIFT) = states.IsShiftPressed() ? 0x80 : 0;
     keyState.at(VK_CONTROL) = states.IsCtrlPressed() ? 0x80 : 0;
     keyState.at(VK_MENU) = states.IsAltPressed() ? 0x80 : 0;
+    keyState.at(VK_CAPITAL) = states.IsCapsLockOn() ? 0x01 : 0;
 
     // For the following use of ToUnicodeEx() please look here:
     //   https://docs.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-tounicodeex

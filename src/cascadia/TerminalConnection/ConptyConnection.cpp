@@ -620,6 +620,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             }
         }
 
+        LOG_IF_FAILED(ConptyDuplicateHostProcessHandle(_hPC.get(), PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, _hostProcess.addressof()));
         THROW_IF_FAILED(ConptyReleasePseudoConsole(_hPC.get()));
 
         _startTime = std::chrono::high_resolution_clock::now();
@@ -1051,6 +1052,11 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
                 TerminalOutput.raise(winrt_wstring_to_array_view(wstr));
             }
         }
+    }
+
+    uint64_t ConptyConnection::HostProcessHandle() noexcept
+    {
+        return _isConnected() ? reinterpret_cast<uint64_t>(_hostProcess.get()) : 0;
     }
 
     void ConptyConnection::Close() noexcept

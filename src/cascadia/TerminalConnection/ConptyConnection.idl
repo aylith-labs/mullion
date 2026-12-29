@@ -34,6 +34,7 @@ namespace Microsoft.Terminal.TerminalConnection
         void SetCellSize(UInt32 width, UInt32 height);
 
         UInt64 RootProcessHandle();
+        UInt64 HostProcessHandle();
 
         // For "Keep running". The programs that outlive Mullion are copied to this folder.
         static void SetKeeperDirectory(String directory);

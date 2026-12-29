@@ -37,6 +37,7 @@
 // --------------------------- Core Settings ---------------------------
 //  All of these settings are defined in ICoreSettings.
 #define CORE_SETTINGS(X)                                                                                          \
+    X(bool, CursorBlinking, true)                                                                                 \
     X(int32_t, HistorySize, DEFAULT_HISTORY_SIZE)                                                                 \
     X(int32_t, InitialRows, 30)                                                                                   \
     X(int32_t, InitialCols, 80)                                                                                   \
@@ -48,6 +49,7 @@
     X(bool, FocusFollowMouse, false)                                                                              \
     X(bool, ViMode, false)                                                                                        \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ViModeKeys, nullptr)                      \
+    X(bool, ShowResizeOverlay, true)                                                                              \
     X(bool, ScrollToZoom, true)                                                                                   \
     X(bool, ImageClickToEnlarge, true)                                                                            \
     X(bool, ImageContextMenu, true)                                                                               \
@@ -82,6 +84,7 @@
     X(bool, RepositionCursorWithMouse, false)                                                                     \
     X(bool, RainbowSuggestions)                                                                                   \
     X(bool, AllowVtChecksumReport)                                                                                \
+    X(bool, AllowVtCursorBlinking, true)                                                                          \
     X(bool, AllowVtClipboardWrite, true)                                                                          \
     X(bool, AllowOscNotifications, false)                                                                         \
     X(bool, ShowProgramStatus, true)

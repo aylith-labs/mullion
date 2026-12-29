@@ -32,6 +32,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         void ReparentWindow(const uint64_t newParent);
         void SetCellSize(uint32_t width, uint32_t height);
         uint64_t RootProcessHandle() noexcept;
+        uint64_t HostProcessHandle() noexcept;
 
         static void SetKeeperDirectory(const winrt::hstring& directory);
         bool StopReading();
@@ -93,6 +94,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         wil::unique_handle _hOutputThread;
         wil::unique_process_information _piClient;
         wil::unique_any<HPCON, decltype(closePseudoConsoleAsync), closePseudoConsoleAsync> _hPC;
+        wil::unique_handle _hostProcess;
 
         til::ticket_lock _writeLock;
         wil::unique_event _writeOverlappedEvent;

@@ -123,7 +123,7 @@ std::wstring Terminal::SerializeScreen()
 
     screen.append(L"\x1bP2$t").append(_answerAfter(ask(L"\x1b[2$w"), L"2$u")).append(L"\x1b\\");
 
-    if (_activeBuffer().GetCursor().GetType() != GetUserDefaultCursorStyle())
+    if (_activeBuffer().GetCursor().GetType() != GetUserDefaultCursorStyle().first)
     {
         screen.append(L"\x1b[").append(_answerAfter(ask(L"\x1bP$q q\x1b\\"), L"1$r"));
     }

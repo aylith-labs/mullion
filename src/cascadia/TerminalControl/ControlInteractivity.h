@@ -86,7 +86,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         const Core::Point pixelPosition,
                         const Control::MouseButtonState state);
 
-        void UpdateScrollbar(const float newValue);
+        void ScrollToOffset(const float newValue, bool fromScrollBar = false);
 
 #pragma endregion
 
@@ -100,8 +100,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void AttachToNewControl();
 
         til::typed_event<IInspectable, Control::OpenHyperlinkEventArgs> OpenHyperlink;
-        til::typed_event<IInspectable, Control::PasteFromClipboardEventArgs> PasteFromClipboard;
-        til::typed_event<IInspectable, Control::ScrollPositionChangedArgs> ScrollPositionChanged;
+        til::typed_event<IInspectable, IInspectable> PasteFromClipboard;
         til::typed_event<IInspectable, Control::ContextMenuRequestedEventArgs> ContextMenuRequested;
         // The position is in pixels, like the one the pointer event came with.
         til::event<winrt::delegate<ImageGesture, std::shared_ptr<const GraphicsImage>, Core::Point>> ImageGestureMade;
@@ -163,12 +162,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // from firing when the pointer _just happens_ to be released over the
         // terminal.
         bool _selectionNeedsToBeCopied;
-
-        std::optional<til::point> _lastHoveredCell{ std::nullopt };
-        // Track the last hyperlink ID we hovered over
-        uint16_t _lastHoveredId{ 0 };
-
-        std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> _lastHoveredInterval{ std::nullopt };
 
         uint64_t _id;
         static std::atomic<uint64_t> _nextId;

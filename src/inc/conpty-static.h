@@ -55,3 +55,6 @@ CONPTY_EXPORT VOID WINAPI ConptyClosePseudoConsole(HPCON hPC);
 CONPTY_EXPORT HRESULT WINAPI ConptyPackPseudoConsole(HANDLE hServerProcess, HANDLE hRef, HANDLE hSignal, HPCON* phPC);
 // The opposite. The handles still belong to the HPCON.
 CONPTY_EXPORT HRESULT WINAPI ConptyUnpackPseudoConsole(HPCON hPC, HANDLE* phServerProcess, HANDLE* phSignal);
+
+// Returns an owned host process handle with the requested access rights.
+CONPTY_EXPORT HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, DWORD desiredAccess, HANDLE* hostProcess);

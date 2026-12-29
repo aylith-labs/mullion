@@ -26,6 +26,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     enum class ImageGesture;
     struct TermControl;
     struct TermControlAutomationPeer;
+    struct CoreScrollPositionUpdate;
 
     // Only forward-declared here: HyperlinkHtmlHost.h pulls in the whole of WebView2.h,
     // and TermControl.cpp is the one file that has any business owning one. ~TermControl
@@ -158,7 +159,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ResetFontSize();
         winrt::Windows::Foundation::Size GetFontSize() const;
 
-        void SendInput(const winrt::hstring& input);
+        void WriteInputString(const winrt::hstring& wstr, WriteInputStringType type);
+        void WriteInputStringWithoutBroadcast(const winrt::hstring& wstr, WriteInputStringType type);
         void ClearBuffer(Control::ClearBufferType clearType);
 
         void ToggleShaderEffects();
@@ -167,6 +169,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _AttachDxgiSwapChainToXaml(HANDLE swapChainHandle);
         // The views CreatePicture handed out, to follow a new swap chain.
         std::vector<winrt::weak_ref<Windows::UI::Xaml::Controls::SwapChainPanel>> _pictures;
+        // How many of them are on the screen.
+        int _picturesShown = 0;
         safe_void_coroutine _RendererEnteredErrorState(IInspectable sender, IInspectable args);
 
         void _RenderRetryButton_Click(const IInspectable& button, const IInspectable& args);
@@ -224,7 +228,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool RawWriteKeyEvent(const WORD vkey, const WORD scanCode, const winrt::Microsoft::Terminal::Core::ControlKeyStates modifiers, const bool keyDown);
         bool RawWriteChar(const wchar_t character, const WORD scanCode, const winrt::Microsoft::Terminal::Core::ControlKeyStates modifiers);
-        void RawWriteString(const winrt::hstring& text);
 
         void ShowContextMenu();
         bool OpenQuickFixMenu();
@@ -277,7 +280,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         BUBBLED_FORWARDED_TYPED_EVENT(CompletionsChanged,       IInspectable, Control::CompletionsChangedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(RestartTerminalRequested, IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(WriteToClipboard,         IInspectable, Control::WriteToClipboardEventArgs);
-        BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, Control::PasteFromClipboardEventArgs);
+        BUBBLED_FORWARDED_TYPED_EVENT(PasteFromClipboard,       IInspectable, IInspectable);
         BUBBLED_FORWARDED_TYPED_EVENT(ShowNotification,         IInspectable, Control::ShowNotificationEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(CommandFinished,          IInspectable, Control::CommandFinishedEventArgs);
         BUBBLED_FORWARDED_TYPED_EVENT(TextMatched,              IInspectable, Control::TextMatchedEventArgs);
@@ -341,16 +344,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::CoordType _quickFixBufferPos{};
 
         std::shared_ptr<ThrottledFunc<>> _playWarningBell;
-
-        struct ScrollBarUpdate
-        {
-            std::optional<double> newValue;
-            double newMaximum;
-            double newMinimum;
-            double newViewportSize;
-        };
-
-        std::shared_ptr<ThrottledFunc<ScrollBarUpdate>> _updateScrollBar;
 
         bool _isInternalScrollBarUpdate;
 
@@ -535,7 +528,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _SwapChainSizeChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& e);
         void _SwapChainScaleChanged(const Windows::UI::Xaml::Controls::SwapChainPanel& sender, const Windows::Foundation::IInspectable& args);
 
-        void _ScrollPositionChanged(const IInspectable& sender, const Control::ScrollPositionChangedArgs& args);
+        void _ScrollPositionChanged(const CoreScrollPositionUpdate& args);
 
         bool _CapturePointer(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
         bool _ReleasePointerCapture(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
@@ -624,11 +617,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _coreRaisedNotice(const IInspectable& s, const Control::NoticeEventArgs& args);
         void _coreWarningBell(const IInspectable& sender, const IInspectable& args);
         void _coreOutputIdle(const IInspectable& sender, const IInspectable& args);
+        void _updateMounted();
 
         winrt::Windows::Foundation::Point _toPosInDips(const Core::Point terminalCellPos);
-        void _throttledUpdateScrollbar(const ScrollBarUpdate& update);
-
-        void _pasteTextWithBroadcast(const winrt::hstring& text);
+        void _applyScrollbarUpdate(const CoreScrollPositionUpdate& update);
+        void _redrawScrollbarMarks();
 
         // Images in the terminal: TermControl.Images.cpp
         std::shared_ptr<const GraphicsImage> _activeImage;
@@ -704,6 +697,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker ProgramStatusChanged;
             til::event_revoker RefreshQuickFixUI;
             til::event_revoker WindowSizeChanged;
+            Windows::UI::Xaml::FrameworkElement::Loaded_revoker Loaded;
+            Windows::UI::Xaml::FrameworkElement::Unloaded_revoker Unloaded;
 
             // These are set up in _InitializeTerminal
             til::event_revoker RendererWarning;

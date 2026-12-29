@@ -50,6 +50,9 @@ namespace Microsoft::Console::Render
         std::pair<COLORREF, COLORREF> GetAttributeColorsWithAlpha(const TextAttribute& attr) const noexcept;
         COLORREF GetAttributeUnderlineColor(const TextAttribute& attr) const noexcept;
         void ToggleBlinkRendition() noexcept;
+        void SetCursorBlinkingOverride(std::optional<bool> blinking) noexcept;
+        std::optional<bool> GetCursorBlinkingOverride() const noexcept;
+        bool IsCursorBlinking(bool clientBlinking) const noexcept;
 
         // Mullion: powerline separators and block elements are shapes, not text.
         // Their color is the neighbouring segment's on purpose, so the renderer
@@ -65,5 +68,7 @@ namespace Microsoft::Console::Render
         std::array<size_t, static_cast<size_t>(ColorAlias::ENUM_COUNT)> _defaultColorAliasIndices;
         bool _blinkShouldBeFaint = false;
         bool _shapeGlyphRun = false;
+        // Set when the user locked the cursor blinking state, overriding whatever the client requested.
+        std::optional<bool> _cursorBlinkingOverride;
     };
 }
