@@ -665,7 +665,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 thumb.Children().Append(outline);
                 logo = thumb;
             }
-            else if (const auto file = preview.File())
+            else if (const auto file = preview.File(); file && file.TypeId() == L"folder")
+            {
+                logo = _icon(Glyph::Folder, Tone::Text);
+            }
+            else if (file)
             {
                 const auto name = file.Name().empty() ? file.Path() : file.Name();
                 logo = _bitmap(_imageFromUri(Previews::HyperlinkPreviewHelpers::FileIconUri(name, _isDark())), 16, 16);
@@ -1060,7 +1064,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 const auto pixels = winrt::hstring{ Dimensions(file.PixelWidth(), file.PixelHeight()) };
                 const auto size = file.Size();
-                const auto bytes = size ? winrt::hstring{ FileSize(size.Value()) } : winrt::hstring{};
+                const auto bytes = size ? winrt::hstring{ FileSize(size.Value()) } : file.Contents();
                 if (const auto fact = pixels.empty() ? bytes : pixels; !fact.empty())
                 {
                     const auto text = _text(fact, Tone::Quiet, 13);
@@ -1231,7 +1235,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LineHost().Content(_line.root);
     }
 
-    // How large the file is and when it was changed.
+    // How large the file is, or what is in the folder, and when it was changed.
     FrameworkElement LinkCard::_fileFacts()
     {
         const auto file = _link.preview.File();
@@ -1253,9 +1257,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             narrow(text);
             full = RS_fmt(L"LinkCard_Pixels", pixels);
         }
-        if (const auto size = file.Size())
+        const auto size = file.Size();
+        if (const auto bytes = size ? FileSize(size.Value()) : std::wstring{ file.Contents() }; !bytes.empty())
         {
-            const auto bytes = FileSize(size.Value());
             facts.Children().Append(_after(_text(winrt::hstring{ bytes }, Tone::Quiet, 13), pixels.empty() ? 0 : 12));
             full += (full.empty() ? L"" : L", ") + bytes;
         }

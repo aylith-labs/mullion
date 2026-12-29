@@ -377,8 +377,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _full.facts = both;
                 head.Children().Append(both);
             }
-            else
+            else if (row.Children().Size() > 0 || !_inPane || preview.IsPartial())
             {
+                // Not in a pane when there is nothing to say: that was an empty line. What
+                // is still on its way keeps its place.
                 head.Children().Append(row);
             }
         }
@@ -882,7 +884,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             CATCH_LOG();
         }
-        const auto view = Previews::HyperlinkPreviewHelpers::CreateTextView(text, _host.provider, settings, !_inPane, 0);
+        const auto view = _isSlack() ? Previews::HyperlinkPreviewHelpers::CreateSlackView(text, _host.provider, settings, !_inPane, 0) :
+                                       Previews::HyperlinkPreviewHelpers::CreateTextView(text, _host.provider, settings, !_inPane, 0);
         view.IsTextSelectionEnabled(true);
         return view;
     }
@@ -1024,7 +1027,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Controls::StackPanel panel;
         const auto tabs = preview.Tabs();
 
-        auto text = preview.Title();
+        // The title is without the signs Slack writes bold text with.
+        auto text = _isSlack() && !preview.CopyText().empty() ? preview.CopyText() : preview.Title();
         winrt::hstring format;
         if (tabs)
         {
@@ -1400,11 +1404,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             auto missing = _full.facts.DesiredSize().Width - (_textWidth(width) - 28);
             if (_full.place)
             {
-                // Two letters of it say nothing.
+                // Whole or not at all: the start of a parent's number reads like the number.
                 const auto room = _full.place.DesiredSize().Width;
-                const auto stays = room - missing >= std::min(48.0f, room);
-                show(_full.place, stays);
-                missing = stays ? 0 : missing - room;
+                const auto fits = missing <= 0;
+                show(_full.place, fits);
+                missing -= fits ? 0 : room;
             }
             for (const auto& element : _full.yielding)
             {

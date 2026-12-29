@@ -1,11 +1,13 @@
 // Embedded links use the same rule resolver and provider as buffer links.
 #pragma once
 #include "HyperlinkRules.h"
+#include "../inc/LinkCardFacts.h"
 #include "../../inc/LintelPaths.h"
 #include "../../inc/LintelPathPatterns.h"
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Documents.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.System.h>
 #include <memory>
 #include <vector>
@@ -223,6 +225,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     const auto makeRun = [&](int32_t start, int32_t end) {
                         D::Run part;
                         part.Text(winrt::hstring{ text.substr(start, end - start) });
+                        part.TextDecorations(run.TextDecorations());
                         part.FontWeight(run.FontWeight()); part.FontStyle(run.FontStyle()); part.FontFamily(run.FontFamily()); part.FontSize(run.FontSize());
                         return part;
                     };
@@ -252,6 +255,39 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Embedded::D::Paragraph paragraph;
         Embedded::D::Run run; run.Text(text);
         paragraph.Inlines().Append(run); view.Blocks().Append(paragraph);
+        view.TextWrapping(Embedded::X::TextWrapping::Wrap);
+        view.IsTextSelectionEnabled(true);
+        AttachLinkTooltips(view, provider, settings, compact, depth);
+        return view;
+    }
+
+    Windows::UI::Xaml::Controls::RichTextBlock HyperlinkPreviewHelpers::CreateSlackView(const hstring& text, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth)
+    {
+        Embedded::C::RichTextBlock view;
+        Embedded::D::Paragraph paragraph;
+        for (const auto& span : ::Microsoft::Terminal::LinkCards::SlackSpans(text))
+        {
+            Embedded::D::Run run;
+            run.Text(hstring{ span.text });
+            if (span.bold)
+            {
+                run.FontWeight(Windows::UI::Text::FontWeights::Bold());
+            }
+            if (span.italic)
+            {
+                run.FontStyle(Windows::UI::Text::FontStyle::Italic);
+            }
+            if (span.strike)
+            {
+                run.TextDecorations(Windows::UI::Text::TextDecorations::Strikethrough);
+            }
+            if (span.code)
+            {
+                run.FontFamily(Embedded::X::Media::FontFamily{ L"Cascadia Mono, Consolas" });
+            }
+            paragraph.Inlines().Append(run);
+        }
+        view.Blocks().Append(paragraph);
         view.TextWrapping(Embedded::X::TextWrapping::Wrap);
         view.IsTextSelectionEnabled(true);
         AttachLinkTooltips(view, provider, settings, compact, depth);

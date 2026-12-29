@@ -530,6 +530,133 @@ namespace Microsoft::Terminal::LinkCards
         return out;
     }
 
+    // A piece of a message, and how it is written.
+    struct SlackSpan
+    {
+        std::wstring text;
+        bool bold{ false };
+        bool italic{ false };
+        bool strike{ false };
+        bool code{ false };
+    };
+
+    inline void AddSlackSpans(std::vector<SlackSpan>& out, const std::wstring_view text, const SlackSpan& style)
+    {
+        constexpr std::wstring_view marks{ L"*_~" };
+        const auto space = [](const wchar_t ch) { return ch == L' ' || ch == L'\t' || ch == L'\n' || ch == L'\r' || ch == L'\u00A0'; };
+        // A sign counts only at the edge of a word, so "snake_case", "2 * 3" and "*.txt" stay as they are.
+        const auto opens = [&](const size_t i) {
+            const auto before = i == 0 || space(text[i - 1]) || (text[i - 1] != text[i] && std::wstring_view{ L"([{\"'*_~-\u2014" }.find(text[i - 1]) != text.npos);
+            return before && i + 1 < text.size() && !space(text[i + 1]) && text[i + 1] != text[i];
+        };
+        const auto closes = [&](const size_t i) {
+            const auto after = i + 1 == text.size() || space(text[i + 1]) || (text[i + 1] != text[i] && std::wstring_view{ L")]}\"'*_~-\u2014.,;:!?\u2026" }.find(text[i + 1]) != text.npos);
+            return after && !space(text[i - 1]) && text[i - 1] != text[i];
+        };
+
+        auto piece = style;
+        piece.text.clear();
+        const auto flush = [&]() {
+            if (!piece.text.empty())
+            {
+                out.push_back(piece);
+                piece.text.clear();
+            }
+        };
+        const auto addCode = [&](const std::wstring_view code) {
+            flush();
+            auto span = style;
+            span.text = code;
+            span.code = true;
+            out.push_back(std::move(span));
+        };
+        // Up to where it is known that nothing closes each sign, so that a long line full of
+        // them is not read again for every one.
+        size_t none[3]{};
+        // Bold in bold is nothing new, and so the depth of this has an end.
+        const bool on[3]{ style.bold, style.italic, style.strike };
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            if (text.substr(i).starts_with(L"```"))
+            {
+                const auto end = text.find(L"```", i + 3);
+                auto code = text.substr(i + 3, end == text.npos ? 0 : end - i - 3);
+                if (code.starts_with(L'\n'))
+                {
+                    code.remove_prefix(1);
+                }
+                if (code.ends_with(L'\n'))
+                {
+                    code.remove_suffix(1);
+                }
+                if (!code.empty())
+                {
+                    // On lines of its own.
+                    if (i > 0 && text[i - 1] != L'\n')
+                    {
+                        piece.text.push_back(L'\n');
+                    }
+                    addCode(code);
+                    i = end + 2;
+                    if (i + 1 < text.size() && text[i + 1] != L'\n')
+                    {
+                        piece.text.push_back(L'\n');
+                    }
+                    continue;
+                }
+            }
+            else if (text[i] == L'`')
+            {
+                const auto end = text.find_first_of(L"`\n", i + 1);
+                if (end != text.npos && text[end] == L'`' && end > i + 1)
+                {
+                    addCode(text.substr(i + 1, end - i - 1));
+                    i = end;
+                    continue;
+                }
+            }
+            else if (const auto mark = marks.find(text[i]); mark != marks.npos && !on[mark] && i >= none[mark] && opens(i))
+            {
+                auto end = i + 1;
+                while (end < text.size() && text[end] != L'\n' && !(text[end] == text[i] && closes(end)))
+                {
+                    ++end;
+                }
+                if (end < text.size() && text[end] != L'\n')
+                {
+                    flush();
+                    auto inside = style;
+                    (mark == 0 ? inside.bold : mark == 1 ? inside.italic : inside.strike) = true;
+                    AddSlackSpans(out, text.substr(i + 1, end - i - 1), inside);
+                    i = end;
+                    continue;
+                }
+                none[mark] = end;
+            }
+            piece.text.push_back(text[i]);
+        }
+        flush();
+    }
+
+    // *bold*, _italic_, ~struck~ and `code` in a message that went through SlackText.
+    inline std::vector<SlackSpan> SlackSpans(const std::wstring_view text)
+    {
+        std::vector<SlackSpan> spans;
+        AddSlackSpans(spans, text, {});
+        return spans;
+    }
+
+    // The same without the signs, for places that show a title.
+    inline std::wstring SlackPlain(const std::wstring_view text)
+    {
+        std::wstring plain;
+        for (const auto& span : SlackSpans(text))
+        {
+            plain += span.text;
+        }
+        return plain;
+    }
+
     // The address of one message: "1766850900.000100" is "p1766850900000100".
     inline std::wstring SlackMessageUri(const std::wstring& workspace, const std::wstring& channel, std::wstring ts, const std::wstring& thread)
     {
@@ -703,7 +830,9 @@ namespace Microsoft::Terminal::LinkCards
             {
                 return facts;
             }
-            facts.title = SlackText(text, [&](const std::wstring& id) { return id == from.text(L"message:/messages/-1/user") ? from.text(L"user:/user/real_name") : std::wstring{}; });
+            // As it was written, for copying and for the body of the card.
+            facts.copyText = SlackText(text, [&](const std::wstring& id) { return id == from.text(L"message:/messages/-1/user") ? from.text(L"user:/user/real_name") : std::wstring{}; });
+            facts.title = SlackPlain(facts.copyText);
             facts.titleUri = SlackMessageUri(from.group(L"workspace"), from.group(L"channel"), ts, from.text(L"message:/messages/-1/thread_ts"));
             for (const auto path : { L"user:/user/profile/display_name", L"user:/user/real_name", L"message:/messages/-1/username", L"message:/messages/-1/bot_profile/name" })
             {
@@ -721,7 +850,6 @@ namespace Microsoft::Terminal::LinkCards
                 facts.projectUri = L"https://" + from.group(L"workspace") + L".slack.com/archives/" + from.group(L"channel");
             }
             facts.copyLabel = L"Copy message text";
-            facts.copyText = facts.title;
             facts.values[L"text"] = facts.title;
         }
         return facts;

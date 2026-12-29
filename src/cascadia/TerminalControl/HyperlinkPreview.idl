@@ -264,6 +264,8 @@ namespace Microsoft.Terminal.Control
         String TypeName;
         // Null when not known (a web server need not say).
         Windows.Foundation.IReference<UInt64> Size;
+        // What a folder has instead of a size: "3 folders, 12 files".
+        String Contents;
         Windows.Foundation.IReference<Windows.Foundation.DateTime> ChangedAt;
         Windows.Foundation.IReference<Windows.Foundation.DateTime> CreatedAt;
         // 0 when not known, or when the file has none.
@@ -492,6 +494,8 @@ namespace Microsoft.Terminal.Control
     static runtimeclass HyperlinkPreviewHelpers
     {
         static Windows.UI.Xaml.Controls.RichTextBlock CreateTextView(String text, IHyperlinkPreviewProvider provider, IControlSettings settings, Boolean compact, Int32 depth);
+        // The same, with what Slack writes as *bold*, _italic_, ~struck~ and `code` drawn that way.
+        static Windows.UI.Xaml.Controls.RichTextBlock CreateSlackView(String text, IHyperlinkPreviewProvider provider, IControlSettings settings, Boolean compact, Int32 depth);
         static void AttachLinkTooltips(Windows.UI.Xaml.FrameworkElement root, IHyperlinkPreviewProvider provider, IControlSettings settings, Boolean compact, Int32 depth);
         static Boolean HasNestedPreview { get; };
         static Windows.UI.Xaml.FrameworkElement CreateFileView(HyperlinkPreview preview, Boolean compact);
