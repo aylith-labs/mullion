@@ -22,6 +22,7 @@
 #include "../../buffer/out/search.h"
 #include "../../cascadia/TerminalCore/Terminal.hpp"
 #include "../../renderer/inc/FontInfoDesired.hpp"
+#include "../../terminal/adapter/ITermDispatch.hpp"
 
 #include <functional>
 
@@ -231,6 +232,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalConnection::ConnectionState ConnectionState() const;
 
         int ScrollOffset();
+        int ViewHeight() const;
+        int ViewWidth() const;
         Core::Size ViewportSize() const;
         int BufferHeight() const;
 
@@ -375,7 +378,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<> ProgramStatusChanged;
         til::typed_event<> RefreshQuickFixUI;
         til::typed_event<IInspectable, Control::WindowSizeChangedEventArgs> WindowSizeChanged;
-
+        til::typed_event<IInspectable, Control::EnterTmuxControlEventArgs> EnterTmuxControl;
         til::typed_event<> CloseTerminalRequested;
         til::typed_event<> RestartTerminalRequested;
         // clang-format on

@@ -222,6 +222,7 @@ Author(s):
     X(CommandFinishAction, WatchForAction, "watchForAction", CommandFinishAction::All)                                                                         \
     X(bool, AllowKeypadMode, "compatibility.allowDECNKM", false)                                                                                               \
     X(hstring, DragDropDelimiter, "dragDropDelimiter", L" ")                                                                                                   \
+    X(bool, AllowTmuxControl, "AllowTmuxControl", false)                                                                                                       \
     X(Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle, "pathTranslationStyle", Microsoft::Terminal::Control::PathTranslationStyle::None)
 
 // Intentionally omitted Profile settings:

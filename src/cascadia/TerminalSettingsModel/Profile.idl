@@ -122,6 +122,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_PROFILE_SETTING(CommandFinishAction, NotifyOnCommandFinishAction);
         INHERITABLE_PROFILE_SETTING(Windows.Foundation.Collections.IVector<String>, WatchFor);
         INHERITABLE_PROFILE_SETTING(CommandFinishAction, WatchForAction);
+        INHERITABLE_PROFILE_SETTING(Boolean, AllowTmuxControl);
 
         INHERITABLE_PROFILE_SETTING(Microsoft.Terminal.Control.PathTranslationStyle, PathTranslationStyle);
         INHERITABLE_PROFILE_SETTING(String, DragDropDelimiter);

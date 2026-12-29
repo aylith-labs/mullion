@@ -31,6 +31,7 @@
 #include "SplitChoice.h"
 #include "TabRowControl.h"
 #include "TerminalSettingsCache.h"
+#include "TmuxControl.h"
 
 #include "LaunchPositionRequest.g.cpp"
 #include "WindowListEntry.g.cpp"
@@ -1572,6 +1573,15 @@ namespace winrt::TerminalApp::implementation
                     TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
                     TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
 
+                if constexpr (Feature_TmuxControl::IsEnabled())
+                {
+                    // tmux control takes over
+                    if (page->_tmuxControl && page->_tmuxControl->TabIsTmuxControl(page->_GetFocusedTabImpl()))
+                    {
+                        return;
+                    }
+                }
+
                 page->_OpenNewTerminalViaDropdown(NewTerminalArgs());
             }
         });
@@ -2706,6 +2716,15 @@ namespace winrt::TerminalApp::implementation
             }
             if (altPressed && !debugTap)
             {
+                // tmux control panes don't share tab with other panes
+                if constexpr (Feature_TmuxControl::IsEnabled())
+                {
+                    if (_tmuxControl && _tmuxControl->TabIsTmuxControl(_GetFocusedTabImpl()))
+                    {
+                        return;
+                    }
+                }
+
                 this->_SplitPane(_GetFocusedTabImpl(),
                                  SplitDirection::Automatic,
                                  0.5f,
@@ -4104,6 +4123,15 @@ namespace winrt::TerminalApp::implementation
         if (!tab)
         {
             return false;
+        }
+
+        if constexpr (Feature_TmuxControl::IsEnabled())
+        {
+            //Tmux control tab doesn't support to drag
+            if (_tmuxControl && _tmuxControl->TabIsTmuxControl(tab))
+            {
+                return false;
+            }
         }
 
         // If there was a windowId in the action, try to move it to the
@@ -5784,6 +5812,30 @@ namespace winrt::TerminalApp::implementation
             // Set the non-debug pane as active
             resultPane->ClearActive();
             original->SetActive();
+        }
+
+        if constexpr (Feature_TmuxControl::IsEnabled())
+        {
+            if (!_tmuxControl)
+            {
+                _tmuxControl = std::make_shared<TmuxControl>(*this);
+            }
+
+            // The control owns this callback, and paneContent owns the control: hold it weakly.
+            // It is called on the connection's thread.
+            control.EnterTmuxControl([tmuxControl = std::weak_ptr{ _tmuxControl }, paneContentWeak = winrt::make_weak(paneContent)](auto&&, auto&& args) {
+                const auto tmux = tmuxControl.lock();
+                const auto paneContent = paneContentWeak.get();
+                if (tmux && paneContent && winrt::get_self<TerminalPaneContent>(paneContent)->AllowTmuxControl() && tmux->AcquireSingleUseLock(paneContent.GetTermControl()))
+                {
+                    args.InputCallback([tmuxControl](auto&& str) {
+                        if (const auto tmux = tmuxControl.lock())
+                        {
+                            tmux->FeedInput(winrt_array_to_wstring_view(str));
+                        }
+                    });
+                }
+            });
         }
 
         _recordPaneOpened(resultPane);
@@ -8616,6 +8668,15 @@ namespace winrt::TerminalApp::implementation
         tabImpl.copy_from(winrt::get_self<Tab>(tabBase));
         if (tabImpl)
         {
+            if constexpr (Feature_TmuxControl::IsEnabled())
+            {
+                //Tmux control tab doesn't support to drag
+                if (_tmuxControl && _tmuxControl->TabIsTmuxControl(tabImpl))
+                {
+                    return;
+                }
+            }
+
             // First: stash the tab we started dragging.
             // We're going to be asked for this.
             _stashed.draggedTab = tabImpl;

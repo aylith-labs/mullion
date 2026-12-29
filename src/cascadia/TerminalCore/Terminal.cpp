@@ -59,6 +59,7 @@ void Terminal::Create(til::size viewportSize, til::CoordType scrollbackLines, Re
     _mainBuffer->GetCursor().SetIsBlinking(_defaultCursorBlinking);
 
     auto dispatch = std::make_unique<AdaptDispatch>(*this, &renderer, _renderSettings, _terminalInput);
+    _adaptDispatch = dispatch.get();
     auto engine = std::make_unique<OutputStateMachineEngine>(std::move(dispatch));
     _stateMachine = std::make_unique<StateMachine>(std::move(engine));
 }
@@ -1275,6 +1276,12 @@ bool Terminal::IsFocused() const noexcept
     return _focused;
 }
 
+AdaptDispatch& Microsoft::Terminal::Core::Terminal::GetAdaptDispatch() noexcept
+{
+    _assertLocked();
+    return *_adaptDispatch;
+}
+
 RenderSettings& Terminal::GetRenderSettings() noexcept
 {
     _assertLocked();
@@ -1540,6 +1547,11 @@ void Microsoft::Terminal::Core::Terminal::SetShowNotificationCallback(std::funct
 void Microsoft::Terminal::Core::Terminal::SetCommandFinishedCallback(std::function<void(std::wstring_view, std::chrono::steady_clock::duration, std::optional<unsigned int>)> pfn) noexcept
 {
     _pfnCommandFinished.swap(pfn);
+}
+
+void Microsoft::Terminal::Core::Terminal::SetEnterTmuxControlCallback(std::function<std::function<bool(wchar_t)>()> pfn) noexcept
+{
+    _pfnEnterTmuxControl = std::move(pfn);
 }
 
 void Microsoft::Terminal::Core::Terminal::SetClearQuickFixCallback(std::function<void()> pfn) noexcept
