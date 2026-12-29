@@ -512,7 +512,7 @@ by what the program says about itself:
 
 | The process | Name in the question | "Always" is tied to |
 |---|---|---|
-| One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | "Unknown program" and what it looks like | Nothing. It is asked about each time. |
+| One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | The start of `caller`, in quotes, with a warning | Nothing. It is asked about each time. |
 | Its own program, signed | Product name from its file | The file's path and publisher |
 | Its own program, not signed | File name | The file's path and content; a changed file, or a copy elsewhere, asks again. Blocked, it is blocked wherever it lies. |
 | Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, VS Code, a shell or other interpreter), or anything from WSL | The start of `caller`, in quotes | A key |
