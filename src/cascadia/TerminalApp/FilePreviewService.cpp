@@ -255,6 +255,7 @@ namespace winrt::TerminalApp::implementation
         else if (files.empty()) summary = count(folders.size(), L"folder", L"folders");
         else summary = count(folders.size(), L"folder", L"folders") + L", " + count(files.size(), L"file", L"files");
 
+        preview.File().Contents(summary);
         preview.IntegrationName(L"Folder");
         preview.IntegrationIcon(FolderGlyph);
         auto fields = single_threaded_vector<Control::HyperlinkPreviewField>();

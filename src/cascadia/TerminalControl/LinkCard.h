@@ -521,6 +521,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Windows::UI::Xaml::Controls::Border _iconTile{ nullptr };
         winrt::hstring _tabKey;
         std::map<std::wstring, FrameworkElement> _tabViews;
+        // The colour everything was drawn for.
+        std::optional<Windows::UI::Color> _drawnOn;
         std::set<std::wstring> _tabsAsked;
         // Kept here and not in the preview: other cards share that one, and may ask again.
         std::set<std::wstring> _tabsFailed;

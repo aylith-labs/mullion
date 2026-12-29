@@ -425,12 +425,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         file.Name(winrt::hstring{ name });
         file.Folder(winrt::hstring{ slash == std::wstring::npos ? std::wstring{} : whole.substr(0, slash) });
         file.Path(winrt::hstring{ whole });
-        file.TypeId(winrt::hstring{ type.id });
-        file.TypeName(winrt::hstring{ type.name });
+        // Only a folder's name can end in a slash. Any other is known once it was read.
+        const auto isFolder = end < whole.size();
+        file.TypeId(isFolder ? winrt::hstring{ L"folder" } : winrt::hstring{ type.id });
+        file.TypeName(isFolder ? winrt::hstring{ L"Folder" } : winrt::hstring{ type.name });
         file.Runs(Previews::HyperlinkPreviewHelpers::FileRuns(winrt::hstring{ whole }));
 
         const auto preview = winrt::make<implementation::HyperlinkPreview>();
-        preview.CardKind(type.id == L"image" || type.id == L"video" ? Previews::HyperlinkCardKind::Image : Previews::HyperlinkCardKind::File);
+        preview.CardKind(!isFolder && (type.id == L"image" || type.id == L"video") ? Previews::HyperlinkCardKind::Image : Previews::HyperlinkCardKind::File);
         preview.Title(file.Name());
         preview.SourceText(_link.uri);
         preview.FilePath(path);
@@ -991,6 +993,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         _drawAfterMenu = false;
         _endAnimation();
+        // The colours in what is kept were looked up once, and nothing tells a card in a tab
+        // that is not shown that the theme changed.
+        if (const auto band = _brush(Tone::Band).try_as<Media::SolidColorBrush>(); band && _drawnOn != band.Color())
+        {
+            _drawnOn = band.Color();
+            _tabViews.clear();
+            _pageShown = false;
+        }
         // Not only what the last one had: a spinner may stand in for an icon for a while.
         ++_drawings;
         std::erase_if(_images, [this](const auto& image) { return image.second.drawing + 8 < _drawings; });

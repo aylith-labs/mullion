@@ -171,6 +171,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         WINRT_PROPERTY(hstring, TypeId);
         WINRT_PROPERTY(hstring, TypeName);
         WINRT_PROPERTY(Windows::Foundation::IReference<uint64_t>, Size);
+        WINRT_PROPERTY(hstring, Contents);
         WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, ChangedAt);
         WINRT_PROPERTY(Windows::Foundation::IReference<Windows::Foundation::DateTime>, CreatedAt);
         WINRT_PROPERTY(int32_t, PixelWidth, 0);

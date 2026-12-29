@@ -264,6 +264,8 @@ namespace Microsoft.Terminal.Control
         String TypeName;
         // Null when not known (a web server need not say).
         Windows.Foundation.IReference<UInt64> Size;
+        // What a folder has instead of a size: "3 folders, 12 files".
+        String Contents;
         Windows.Foundation.IReference<Windows.Foundation.DateTime> ChangedAt;
         Windows.Foundation.IReference<Windows.Foundation.DateTime> CreatedAt;
         // 0 when not known, or when the file has none.
