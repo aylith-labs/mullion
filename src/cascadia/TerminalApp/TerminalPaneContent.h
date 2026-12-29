@@ -12,6 +12,11 @@ namespace Mullion::Agents
     struct Agent;
 }
 
+namespace winrt::Microsoft::Terminal::Settings
+{
+    struct TerminalSettings;
+}
+
 namespace winrt::TerminalApp::implementation
 {
     struct TerminalSettingsCache;
