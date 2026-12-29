@@ -254,12 +254,18 @@ across a URL still selects it; `middle` and `double` resolve on press. `alt` and
 start block and extended selections — on a link the chord wins, and selection is untouched
 everywhere else.
 
-**Show in pane** puts the same preview — header, tabs, field groups, actions — into a real pane
-with room to read it. **Pane only — follow hovered links here** immediately updates the existing
-pane as the pointer crosses links, suppressing hover cards in that tab. **Pin link** is separate:
-other hovered links temporarily replace the pinned content, and leaving restores it. Without a
-pin, the last hovered link stays visible. Explicitly choosing **Show in pane** clears the pin.
+**Show in pane** gives the card a pane of its own: the same card, always unfolded, as large as the
+pane, with only its text scrolling. Two icon buttons at the end of its first line belong to the
+pane. **Follow the links you point at** updates the pane as the pointer crosses links and
+suppresses hover cards in that tab; the pane says so in one line while it is on. **Keep this
+link** is separate: other hovered links temporarily replace the kept one, and leaving restores it
+with the tab it was on. Without it, the last hovered link stays visible. Explicitly choosing
+**Show in pane** lets go of the kept link. **Refresh** (F5) and **Close pane** are under **…**.
 Closing the pane restores hover cards. See [`panes.md`](panes.md).
+
+The pane hosts a `Microsoft.Terminal.Control.LinkCard` (`FillPane`, in `LinkCard.Pane.cpp`), so what
+is added to the card is in the pane as well. A link inside a preview and the agent session on the
+card of a tab are drawn by `TerminalApp.LinkPreviewView` instead.
 
 Zero-count detail rows are omitted from popovers and remain muted in the full pane. Jira avatars
 use the largest standard avatar URL (48×48); a field named Parent never selects GitHub's commit UI.
@@ -1005,8 +1011,8 @@ that does not clip siblings — the page loads and is never seen. Embed pages be
 
 A manifest's `embed` key is a URL template, expanded with the same values as a matcher's `link`
 (`{{settings.*}}`, the matcher's named groups such as `{{id}}`). When it is set, the card and the
-link preview pane both show a **Show *name* page** button (**Show Stith page**). In the card it
-grows the card to fit the pane; in the pane it replaces the summary and tab strip. Either way the
+link preview pane both have a **Page** tab. In the card it grows the card to fit the pane; in the
+pane it takes the place of the text, and stays for the next link that has a page. Either way the
 page is loaded with `theme=dark` or `theme=light` appended to the query string.
 
 The page is hosted by `Microsoft.Terminal.Control.WebEmbedHost`: a WebView2
@@ -1024,9 +1030,9 @@ Unlike `html`, this is a live page with its own routing:
   `allowUntrustedCertificate` does for fetch steps.
 - Showing the page again for the same URL keeps it as it was left; nothing reloads it.
 - The card stays up while the page is showing — it is something being read, not a hover.
-  **Esc** (in the page or the terminal), a click on the terminal, **Hide *name* page**, a resize of
-  the pane, or switching tabs puts it away. In the pane, Esc returns to the summary.
-- In the pane the button is a switch: while it is on, each link shown there opens on its page.
+  **Esc** (in the page or the terminal), a click on the terminal, another tab of the card, a resize
+  of the pane, or switching tabs puts it away. In the pane, Esc returns to the first tab.
+- In the pane the choice stays: until another tab is chosen, each link shown there opens on its page.
 
 Stith's manifest uses `"{{settings.baseUrl}}/embed/s/{{id}}?host=mullion"`, its chromeless
 session view.

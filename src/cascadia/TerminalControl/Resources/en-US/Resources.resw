@@ -519,6 +519,9 @@
     <value>Changed {}</value>
     <comment>{Locked="{}"} {} is a date and a time.</comment>
   </data>
+  <data name="LinkCard_ClosePane" xml:space="preserve">
+    <value>Close pane</value>
+  </data>
   <data name="LinkCard_CloseTheCard" xml:space="preserve">
     <value>Close this card</value>
   </data>
@@ -581,6 +584,15 @@
   </data>
   <data name="LinkCard_FilterFields" xml:space="preserve">
     <value>Filter fields</value>
+  </data>
+  <data name="LinkCard_Following" xml:space="preserve">
+    <value>Links you point at open here, not in a card.</value>
+  </data>
+  <data name="LinkCard_FollowLinks" xml:space="preserve">
+    <value>Follow the links you point at</value>
+  </data>
+  <data name="LinkCard_FollowLinksTip" xml:space="preserve">
+    <value>Open links here when you point at them, instead of in a card</value>
   </data>
   <data name="LinkCard_ForYou" xml:space="preserve">
     <value>For you</value>
@@ -749,6 +761,15 @@
   <data name="LinkCard_NoFieldNamed" xml:space="preserve">
     <value>No field has this name.</value>
   </data>
+  <data name="LinkCard_NoLinkYet" xml:space="preserve">
+    <value>No link yet</value>
+  </data>
+  <data name="LinkCard_NoLinkYetText" xml:space="preserve">
+    <value>Point at a link in the terminal and choose Show in pane, or follow the links you point at.</value>
+  </data>
+  <data name="LinkCard_NoPreview" xml:space="preserve">
+    <value>There is no preview for this link</value>
+  </data>
   <data name="LinkCard_NoRoomFor" xml:space="preserve">
     <value>No room for: {}</value>
     <comment>{Locked="{}"} {} is a list of fields.</comment>
@@ -759,6 +780,9 @@
   <data name="LinkCard_NoSuchSiteLong" xml:space="preserve">
     <value>There is no site named {}</value>
     <comment>{Locked="{}"} {} is a host name.</comment>
+  </data>
+  <data name="LinkCard_NotFollowing" xml:space="preserve">
+    <value>Links open in a card again.</value>
   </data>
   <data name="LinkCard_NoValue" xml:space="preserve">
     <value>no value</value>
@@ -852,6 +876,15 @@
   <data name="LinkCard_PictureUnreadable" xml:space="preserve">
     <value>This picture can’t be read</value>
   </data>
+  <data name="LinkCard_PinLink" xml:space="preserve">
+    <value>Keep this link</value>
+  </data>
+  <data name="LinkCard_PinLinkTip" xml:space="preserve">
+    <value>Keep this link here while you look at others</value>
+  </data>
+  <data name="LinkCard_PinnedTip" xml:space="preserve">
+    <value>This link stays. Others show only while you point at them.</value>
+  </data>
   <data name="LinkCard_Pixels" xml:space="preserve">
     <value>{} pixels</value>
     <comment>{Locked="{}"} {} is a width and a height, like "640 × 400".</comment>
@@ -867,6 +900,9 @@
   </data>
   <data name="LinkCard_RawText" xml:space="preserve">
     <value>Raw text</value>
+  </data>
+  <data name="LinkCard_Refresh" xml:space="preserve">
+    <value>Refresh</value>
   </data>
   <data name="LinkCard_Refused" xml:space="preserve">
     <value>Cannot be reached</value>
@@ -926,6 +962,9 @@
   <data name="LinkCard_Shortened" xml:space="preserve">
     <value>This is the first part of a long file. Show it in a pane to read the rest.</value>
   </data>
+  <data name="LinkCard_ShortenedInPane" xml:space="preserve">
+    <value>This is the first part of a long file. Open the file to read the rest.</value>
+  </data>
   <data name="LinkCard_ShowInExplorer" xml:space="preserve">
     <value>Show in Explorer</value>
   </data>
@@ -959,6 +998,9 @@
     <value>Status: {}. Change status</value>
     <comment>{Locked="{}"} {} is a status, like "In progress".</comment>
   </data>
+  <data name="LinkCard_StopFollowing" xml:space="preserve">
+    <value>Stop following. Links open in a card again.</value>
+  </data>
   <data name="LinkCard_TabFailed" xml:space="preserve">
     <value>This part could not be loaded.</value>
   </data>
@@ -974,6 +1016,9 @@
   </data>
   <data name="LinkCard_Undo" xml:space="preserve">
     <value>Undo</value>
+  </data>
+  <data name="LinkCard_Unpinned" xml:space="preserve">
+    <value>This link makes way for the next one.</value>
   </data>
   <data name="LinkCard_Was" xml:space="preserve">
     <value>Was {}</value>

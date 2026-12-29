@@ -9,6 +9,7 @@
 //   LinkCard.cpp         opening, requests, size and place, dragging, keys
 //   LinkCard.View.cpp    the parts everything is made of, the first line, the rows
 //   LinkCard.Body.cpp    the full card, its tabs, menus and actions
+//   LinkCard.Pane.cpp    the card that fills the link preview pane
 //   LinkCard.Editor.cpp  the editor for the rows, and lists with a filter
 
 #pragma once
@@ -42,6 +43,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         EffectiveHyperlinkTooltipSettings settings;
         Control::HyperlinkPreview preview{ nullptr };
     };
+
+    // What Open acts on and what the two copy commands put on the clipboard. `file` is what
+    // the link names when it is a file: a path, or a remote file:// address.
+    winrt::hstring LinkTarget(const LinkContext& link, const winrt::hstring& file, const Control::IHyperlinkPreviewProvider& provider);
+    winrt::hstring LinkCopyText(const LinkContext& link, const winrt::hstring& file, const Control::IHyperlinkPreviewProvider& provider);
+    winrt::hstring LinkCopyPath(const winrt::hstring& file);
 
     // What a card needs from the pane it is in.
     struct LinkCardHost
@@ -137,6 +144,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Windows::Foundation::Collections::IVector<Windows::Foundation::Collections::IVector<winrt::hstring>> SampleRows() const;
         til::typed_event<Control::LinkCard, Windows::Foundation::IInspectable> SampleRowsChanged;
 
+        // The link preview pane, see LinkCard.idl.
+        void FillPane(const Control::IHyperlinkPreviewProvider& provider, uint64_t window);
+        void LinkSettings(const Control::IControlSettings& settings);
+        void ShowLink(const winrt::hstring& text, const winrt::hstring& integrationHint, const winrt::hstring& filePath);
+        void HoverLink(const winrt::hstring& text, const winrt::hstring& integrationHint, const winrt::hstring& filePath, bool preferred);
+        void EndHover();
+        winrt::hstring Title() const;
+        bool IsFollowing() const noexcept { return _inPane && _inPane->following; }
+        til::typed_event<Control::LinkCard, Windows::Foundation::IInspectable> TitleChanged;
+        til::typed_event<Control::LinkCard, Windows::Foundation::IInspectable> FollowingChanged;
+        til::typed_event<Control::LinkCard, Control::EditHyperlinkRuleRequestedEventArgs> EditRuleRequested;
+        til::typed_event<Control::LinkCard, Windows::Foundation::IInspectable> CloseRequested;
+
         const LinkContext& Link() const noexcept { return _link; }
         bool IsPinned() const noexcept { return _pinned; }
         bool IsEditing() const noexcept { return _editor.has_value(); }
@@ -231,6 +251,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool _isFile() const;
         bool _refused() const;
         bool _isLine() const { return !_open; }
+        // A pane has room for what is one line in a card.
+        bool _unfolds() const { return _inPane || !_isLink(); }
+        bool _canOpen() const;
         bool _keepsHeight() const;
         Extent _savedSize(Shape shape, bool line) const;
 
@@ -320,6 +343,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _buildLine();
         void _buildWebLine();
+        bool _isKnownPage() const;
+        FrameworkElement _askButtons();
+        FrameworkElement _fileFacts();
         FrameworkElement _logo();
         FrameworkElement _pageIcon(const Windows::Storage::Streams::IBuffer& bytes);
         void _tileIcon();
@@ -399,6 +425,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _choose(const winrt::hstring& actionKey, const winrt::hstring& optionId);
         safe_void_coroutine _runAction(winrt::hstring actionKey, winrt::hstring choiceId, Windows::Foundation::Collections::IMap<winrt::hstring, winrt::hstring> values, std::optional<winrt::hstring> was);
         void _copyText(const winrt::hstring& text, const winrt::hstring& flash = {});
+#pragma endregion
+
+#pragma region LinkCard.Pane.cpp
+        // The width of the text in a pane that is wider than anybody reads.
+        double _textWidth(double width) const;
+        void _layoutInPane();
+        void _showLink(const winrt::hstring& text, const winrt::hstring& integrationHint, const winrt::hstring& filePath);
+        void _leaveLink();
+        void _tellTitle();
+        bool _canRefresh() const;
+        void _refresh();
+        void _pinLink();
+        void _follow();
+        void _leavePage();
+        void _addClosePane(const Windows::UI::Xaml::Controls::MenuFlyout& menu);
+        FrameworkElement _paneToggle(std::wstring_view key, Glyph glyph, bool on, const winrt::hstring& name, const winrt::hstring& tip, ClickHandler click);
+        void _addPaneButtons();
+        void _buildEmptyLine();
+        FrameworkElement _followingLine();
+        FrameworkElement _linkBody();
+        FrameworkElement _fileView();
 #pragma endregion
 
 #pragma region LinkCard.Editor.cpp
@@ -618,6 +665,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             Grid crumb{ nullptr };
             Windows::UI::Xaml::Controls::ColumnDefinition crumbColumn{ nullptr };
             StackPanel foot{ nullptr };
+            // Only in a pane: the row the status is in, and what goes from it when it is too long.
+            FrameworkElement facts{ nullptr };
+            FrameworkElement place{ nullptr };
+            // Only in a pane: what is no wider than its text.
+            std::vector<FrameworkElement> readable;
             // The actions of a rule, which go under More where there is no room.
             std::vector<std::pair<winrt::hstring, FrameworkElement>> custom;
         };
@@ -648,6 +700,36 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RowEditor::Rows told;
         };
         std::optional<Sample> _sample;
+
+        // What is known of a link that makes way for another for a moment.
+        struct Held
+        {
+            LinkContext link;
+            winrt::hstring file;
+            Mode mode{ Mode::Loading };
+            winrt::hstring warning;
+            winrt::hstring notice;
+            winrt::hstring tabKey;
+            std::optional<Undo> undo;
+            bool leadsAway{ false };
+        };
+        struct InPane
+        {
+            Control::IControlSettings settings{ nullptr };
+            // What the link on show names, if that is a file.
+            winrt::hstring file;
+            bool pinned{ false };
+            bool following{ false };
+            bool refreshing{ false };
+            // The page of the service was chosen, for this link and for those after it.
+            bool page{ false };
+            // The pinned link, while another one is being pointed at.
+            std::optional<Held> held;
+            winrt::hstring title;
+            // Which link this is. What was started for an earlier one is not for this one.
+            uint32_t link{ 0 };
+        };
+        std::optional<InPane> _inPane;
 
         // Editing.
         std::optional<RowEditor> _editor;

@@ -83,6 +83,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return _sampleWidth();
         }
+        if (_inPane)
+        {
+            return _textWidth(_width);
+        }
         const auto most = _at.pane.width - 2 * PanePadding;
         const auto own = _moved ? WidthFor(_live ? _live->width : _savedSize(_shape(), true).width, true, _at.pane.width) : 0.0;
         return std::min(std::max(own, 600.0), most);

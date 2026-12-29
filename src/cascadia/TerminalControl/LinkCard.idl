@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import "HyperlinkPreview.idl";
+import "EventArgs.idl";
 
 namespace Microsoft.Terminal.Control
 {
@@ -20,5 +21,27 @@ namespace Microsoft.Terminal.Control
         void EditSample(HyperlinkPreview preview, String kindLabel, Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > rows);
         Windows.Foundation.Collections.IVector<Windows.Foundation.Collections.IVector<String> > SampleRows { get; };
         event Windows.Foundation.TypedEventHandler<LinkCard, Object> SampleRowsChanged;
+
+        // The link preview pane is one card as large as the pane: always unfolded, with no
+        // edge, shadow or place of its own. Called once, before the first link.
+        void FillPane(IHyperlinkPreviewProvider provider, UInt64 window);
+        // Those of the terminal its links come from.
+        void LinkSettings(IControlSettings settings);
+        // filePath: the path or remote file:// address the text names, or empty.
+        void ShowLink(String text, String integrationHint, String filePath);
+        // A link that is only being pointed at. It is shown while links are followed, while
+        // another one is pinned, which comes back with EndHover, or when it is preferred.
+        void HoverLink(String text, String integrationHint, String filePath, Boolean preferred);
+        void EndHover();
+        String Title { get; };
+        event Windows.Foundation.TypedEventHandler<LinkCard, Object> TitleChanged;
+        // Every link that is pointed at opens here, so no other card should.
+        Boolean IsFollowing { get; };
+        event Windows.Foundation.TypedEventHandler<LinkCard, Object> FollowingChanged;
+        event Windows.Foundation.TypedEventHandler<LinkCard, EditHyperlinkRuleRequestedEventArgs> EditRuleRequested;
+        // Close was chosen in the menu. The card itself cannot take its pane away.
+        event Windows.Foundation.TypedEventHandler<LinkCard, Object> CloseRequested;
+        Boolean FocusFirst();
+        void Close();
     }
 }

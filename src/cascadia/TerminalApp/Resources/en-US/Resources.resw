@@ -1584,22 +1584,6 @@ Applying on next launch closes nothing now: the swap happens once you have close
     <value>Close</value>
     <comment>The button that dismisses the Settings UI when it is shown as a dialog over the window.</comment>
   </data>
-  <data name="LinkPreviewRefreshButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Refresh</value>
-    <comment>Accessible name of the button in the link preview pane that fetches the linked item again.</comment>
-  </data>
-  <data name="LinkPreviewRefreshButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Refresh</value>
-    <comment>Tooltip of the button in the link preview pane that fetches the linked item again.</comment>
-  </data>
-  <data name="LinkPreviewCloseButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Close pane</value>
-    <comment>Accessible name of the button that closes the link preview pane.</comment>
-  </data>
-  <data name="LinkPreviewCloseButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Close pane</value>
-    <comment>Tooltip of the button that closes the link preview pane.</comment>
-  </data>
   <data name="LinkPreviewActionOptions.PlaceholderText" xml:space="preserve">
     <value>Change status</value>
     <comment>Placeholder of the dropdown in the link preview pane that lists what the user can do to the linked item, such as moving an issue to another status.</comment>
@@ -1615,10 +1599,6 @@ Applying on next launch closes nothing now: the swap happens once you have close
   <data name="LinkPreviewUndoButton.Content" xml:space="preserve">
     <value>Undo</value>
     <comment>Label of the button in the link preview pane that reverses the action that was just applied.</comment>
-  </data>
-  <data name="LinkPreviewHideTooltipsSwitch.Header" xml:space="preserve">
-    <value>Pane only — follow hovered links here</value>
-    <comment>Label of the switch in the link preview pane that stops link previews appearing as hover cards over the terminal while the pane is open.</comment>
   </data>
   <data name="LinkPreviewFieldsTabLabel" xml:space="preserve">
     <value>Details</value>

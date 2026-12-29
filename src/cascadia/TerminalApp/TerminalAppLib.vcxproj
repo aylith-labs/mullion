@@ -83,7 +83,7 @@
     <Page Include="MarkdownPaneContent.xaml">
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="LinkPreviewPaneContent.xaml">
+    <Page Include="LinkPreviewView.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -205,8 +205,11 @@
     <ClInclude Include="MarkdownPaneContent.h">
       <DependentUpon>MarkdownPaneContent.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="LinkPreviewView.h">
+      <DependentUpon>LinkPreviewView.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="LinkPreviewPaneContent.h">
-      <DependentUpon>LinkPreviewPaneContent.xaml</DependentUpon>
+      <DependentUpon>LinkPreviewPaneContent.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="WindowsPackageManagerFactory.h" />
   </ItemGroup>
@@ -376,9 +379,12 @@
       <DependentUpon>MarkdownPaneContent.xaml</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
-    <ClCompile Include="LinkPreviewPaneContent.cpp">
-      <DependentUpon>LinkPreviewPaneContent.xaml</DependentUpon>
+    <ClCompile Include="LinkPreviewView.cpp">
+      <DependentUpon>LinkPreviewView.xaml</DependentUpon>
       <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="LinkPreviewPaneContent.cpp">
+      <DependentUpon>LinkPreviewPaneContent.idl</DependentUpon>
     </ClCompile>
 
   </ItemGroup>
@@ -451,10 +457,11 @@
       <DependentUpon>MarkdownPaneContent.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
-    <Midl Include="LinkPreviewPaneContent.idl">
-      <DependentUpon>LinkPreviewPaneContent.xaml</DependentUpon>
+    <Midl Include="LinkPreviewView.idl">
+      <DependentUpon>LinkPreviewView.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
+    <Midl Include="LinkPreviewPaneContent.idl" />
   </ItemGroup>
   <!-- ========================= Misc Files ======================== -->
   <ItemGroup>

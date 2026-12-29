@@ -3,7 +3,7 @@
 #include "pch.h"
 #include "HyperlinkPreviewService.h"
 #include "LinkCardData.h"
-#include "LinkPreviewPaneContent.h"
+#include "LinkPreviewView.h"
 #include "../TerminalControl/HyperlinkRules.h"
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include "FilePreviewReader.h"
@@ -165,9 +165,9 @@ namespace winrt::TerminalApp::implementation
         }
         if (effective.showPreview && effective.integration != L"none")
         {
-            const auto pane = winrt::make_self<LinkPreviewPaneContent>();
-            pane->SetPreviewProvider(*this);
-            pane->SetLinkSettings(settings, true, depth);
+            const auto view = winrt::make_self<LinkPreviewView>();
+            view->SetPreviewProvider(*this);
+            view->SetLinkSettings(settings, depth);
             std::wstring path;
             if (isFile)
             {
@@ -179,9 +179,9 @@ namespace winrt::TerminalApp::implementation
                     path = candidates.empty() ? std::wstring{ text } : candidates.front().path;
                 }
             }
-            pane->ShowLink(text, effective.integration, winrt::hstring{ path });
-            pane->GetRoot().MaxHeight(settings.HyperlinkTooltipMaxHeight() > 0 ? std::max(100.0, static_cast<double>(settings.HyperlinkTooltipMaxHeight()) - 100) : std::numeric_limits<double>::infinity());
-            host.Children().Append(pane->GetRoot());
+            view->ShowLink(text, effective.integration, winrt::hstring{ path });
+            view->MaxHeight(settings.HyperlinkTooltipMaxHeight() > 0 ? std::max(100.0, static_cast<double>(settings.HyperlinkTooltipMaxHeight()) - 100) : std::numeric_limits<double>::infinity());
+            host.Children().Append(*view);
         }
         host.Children().Append(buttons);
         if (effective.showRule)

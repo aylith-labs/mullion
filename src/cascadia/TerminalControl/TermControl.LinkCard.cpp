@@ -144,101 +144,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             ::Microsoft::Console::Utils::StripUriFragment(link.uri), distro);
     }
 
-    // What Open, Copy link and a click should actually act on. For an ordinary link that is
-    // the link itself. For a text match it is not: what was found is a bare piece of
-    // terminal text -- an issue key, a session id -- and only an integration knows which URL
-    // it stands for. Prefer what the preview already resolved, and fall back to asking the
-    // provider directly, which is both how the buttons work before the fetch completes and
-    // how they work when there is no preview to fetch at all.
+    // What Open, Copy link and a click should actually act on.
     winrt::hstring TermControl::_linkTarget(const LinkContext& link) const
     {
-        if (link.uri.empty())
-        {
-            return {};
-        }
-        if (auto remote = _remoteFileTargetFor(link.uri); !remote.empty())
-        {
-            return winrt::hstring{ remote };
-        }
-
-        if (Lintel::ClassifyPath(std::wstring_view{ link.uri }) != Lintel::PathKind::None)
-        {
-            const auto path = _linkFile(link);
-            const auto kind = Lintel::ClassifyPath(path);
-            if (path.empty() || kind == Lintel::PathKind::Posix || kind == Lintel::PathKind::Home)
-            {
-                // Still unresolved or ambiguous.
-                return {};
-            }
-            return winrt::hstring{ ::Microsoft::Console::Utils::FilePathToUri(path) };
-        }
-
-        if (link.preview)
-        {
-            if (const auto resolved = link.preview.ResolvedUri(); !resolved.empty())
-            {
-                return resolved;
-            }
-        }
-
-        // Asked for a link match too, not only a text one. A manifest that owns
-        // a scheme declares the http(s) form of it, and that form is what Open
-        // and Copy link should act on -- stith://session/<id> is not something
-        // the shell can be handed. A matcher that declares no `link` resolves
-        // to nothing and the URI is used unchanged, which is every ordinary
-        // http link.
-        if (_hyperlinkPreviewProvider)
-        {
-            try
-            {
-                if (auto resolved = _hyperlinkPreviewProvider.ResolveLink(link.uri, link.settings.integration);
-                    !resolved.empty())
-                {
-                    return resolved;
-                }
-            }
-            CATCH_LOG();
-        }
-
-        // A text match nothing claims has no target at all. Returning the raw
-        // run would put "ACME-8209" where a URL belongs, and everything
-        // downstream would go on to treat it as one.
-        return link.settings.isTextMatch ? winrt::hstring{} : link.uri;
+        return LinkTarget(link, winrt::hstring{ _linkFile(link) }, _hyperlinkPreviewProvider);
     }
 
-    // What Copy link puts on the clipboard: the link the way you would paste it anywhere
-    // else. A URL is its address. A path is the path as it is written on screen --
-    // /home/me/notes.md stays a POSIX path, C:\src stays C:\src -- and never the
-    // file:// URI that Open is handed, which nothing a person pastes a path into wants.
-    // A file:// link has no on-screen path to keep, so it gives up the path it names.
     winrt::hstring TermControl::_linkCopyText(const LinkContext& link) const
     {
-        if (link.uri.empty())
-        {
-            return {};
-        }
-        if (Lintel::ClassifyPath(std::wstring_view{ link.uri }) != Lintel::PathKind::None)
-        {
-            return link.uri;
-        }
-        if (til::starts_with_insensitive_ascii(std::wstring_view{ link.uri }, L"file:"))
-        {
-            return _linkCopyPath(link);
-        }
-        return _linkTarget(link);
+        return LinkCopyText(link, winrt::hstring{ _linkFile(link) }, _hyperlinkPreviewProvider);
     }
 
-    // What Copy path puts on the clipboard: the path the link resolves to, the one Windows
-    // opens -- a WSL path becomes \\wsl.localhost\<distro>\... -- or, for a file on another
-    // machine, the path as that machine knows it. Empty for anything that is not a file.
     winrt::hstring TermControl::_linkCopyPath(const LinkContext& link) const
     {
-        const auto file = _linkFile(link);
-        if (const auto remote = ::Microsoft::Console::Utils::SplitRemoteFileUri(file))
-        {
-            return winrt::hstring{ remote->second };
-        }
-        return winrt::hstring{ file };
+        return LinkCopyPath(winrt::hstring{ _linkFile(link) });
     }
 
 #pragma endregion
