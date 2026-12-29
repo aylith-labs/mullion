@@ -276,6 +276,7 @@ window.FEATURES = [
     id: "keep-unsent-text", title: "Text you typed into an agent and did not send comes back",
     cat: "automation", catLabel: "Automation", kind: "feature",
     dateAdded: "2026-12-29",
+    after: "b86e596",
     commits: ["e1360ec1d","66195e6ba"], files: 20, ins: 4384, del: 8,
     desc: "Coding agents don't save what is in their prompt until you send it, so a restart or a crash loses it. With this setting on, Mullion keeps that text and puts it back in the prompt when the agent's conversation is reopened. It never sends it. Works for twelve agents, with nothing to install in them. Off by default.",
   },
