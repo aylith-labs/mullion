@@ -35,6 +35,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     static_assert(static_cast<int>(OutsideBlockKind::Code) == static_cast<int>(Gate::BlockKind::Code));
     static_assert(static_cast<int>(OutsideSpanRole::AddressHost) == static_cast<int>(Gate::SpanRole::AddressHost));
     static_assert(static_cast<uint32_t>(OutsideChange::FirstStart) == static_cast<uint32_t>(Gate::ChangedFirstStart));
+    static_assert(static_cast<uint32_t>(OutsideChange::Undo) == static_cast<uint32_t>(Gate::ChangedUndo));
 
     // A number from another DLL that is no kind is not an index either.
     static Gate::Kind _kind(OutsideKind kind)
@@ -312,6 +313,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     bool OutsideControl::LeaveOut(uint64_t question, uint64_t ask)
     {
         return _service->LeaveOut(question, ask);
+    }
+
+    bool OutsideControl::CanTakeBack(uint64_t undo)
+    {
+        return _service->CanTakeBack(undo);
     }
 
     bool OutsideControl::TakeBack(uint64_t undo)

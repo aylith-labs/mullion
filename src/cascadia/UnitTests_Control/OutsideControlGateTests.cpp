@@ -1416,8 +1416,34 @@ namespace ControlUnitTests
             world.gate.Submit(_shell(), _type(L"x", 2), now, false);
             const auto undo = world.Answer(Answer::Block).undo;
             VERIFY_ARE_NOT_EQUAL(uint64_t{ 0 }, undo);
+            // The button is there as long as it works, and is told when to go.
+            VERIFY_IS_TRUE(world.gate.CanTakeBack(undo), name);
+            world.gate.TakeChanges();
             change(world);
+            VERIFY_IS_FALSE(world.gate.CanTakeBack(undo), name);
+            VERIFY_IS_TRUE((world.gate.TakeChanges() & ChangedUndo) != 0, name);
             VERIFY_IS_FALSE(world.gate.TakeBack(undo), name);
         }
+
+        World world;
+        VERIFY_IS_FALSE(world.gate.CanTakeBack(0));
+        world.gate.Submit(_deck(), _type(), now, false);
+        const auto first = world.Answer(Answer::Always).undo;
+        VERIFY_ARE_EQUAL(0u, world.gate.TakeChanges() & ChangedUndo);
+        // What saves nothing leaves the answer before it alone.
+        world.gate.Submit(_unsigned(), _type(L"x", 1), now, false);
+        world.Answer(Answer::RefuseOnce);
+        VERIFY_IS_TRUE(world.gate.CanTakeBack(first));
+        VERIFY_ARE_EQUAL(0u, world.gate.TakeChanges() & ChangedUndo);
+        // The next one that saves something takes its place.
+        world.gate.Submit(_unsigned(), _type(L"x", 1), now, false);
+        const auto second = world.Answer(Answer::OneHour).undo;
+        VERIFY_IS_FALSE(world.gate.CanTakeBack(first));
+        VERIFY_IS_TRUE(world.gate.CanTakeBack(second));
+        VERIFY_IS_TRUE((world.gate.TakeChanges() & ChangedUndo) != 0);
+        VERIFY_IS_TRUE(world.gate.TakeBack(second));
+        VERIFY_IS_FALSE(world.gate.CanTakeBack(second));
+        VERIFY_IS_TRUE((world.gate.TakeChanges() & ChangedUndo) != 0);
+        VERIFY_IS_FALSE(world.gate.CanTakeBack(0));
     }
 }

@@ -116,7 +116,9 @@ namespace Microsoft.Terminal.Settings.Model
         Settings = 4,
         Activity = 8,
         AllowAll = 16,
-        FirstStart = 32
+        FirstStart = 32,
+        // CanTakeBack is false now for the last answer.
+        Undo = 64
     };
 
     // Text drawn one way. "\n" in it is a line break. An address is never
@@ -405,6 +407,9 @@ namespace Microsoft.Terminal.Settings.Model
         Boolean Shown(UInt64 question, UInt32 revision);
         OutsideAnswered GiveAnswer(UInt64 question, UInt32 revision, OutsideAnswer answer);
         Boolean LeaveOut(UInt64 question, UInt64 ask);
+        // False once something else was decided, a permission ended or another
+        // Mullion saved something. Changed comes with Undo then.
+        Boolean CanTakeBack(UInt64 undo);
         Boolean TakeBack(UInt64 undo);
         // The test question from Settings. The caller types it if it is allowed.
         OutsideTicket AskTest(UInt64 tab, String session, String tabTitle, String text, String reason);

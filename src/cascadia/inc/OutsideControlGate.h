@@ -535,6 +535,8 @@ namespace OutsideGate
         ChangedActivity = 8,
         ChangedAllowAll = 16,
         ChangedFirstStart = 32,
+        // The last answer can't be taken back any more.
+        ChangedUndo = 64,
     };
 
     namespace details
@@ -1087,6 +1089,7 @@ namespace OutsideGate
             {
                 undo.id = ++_nextUndo;
                 out.undo = undo.id;
+                ForgetUndo();
                 _undo = std::move(undo);
             }
             out.done = true;
@@ -1137,14 +1140,23 @@ namespace OutsideGate
         // numbers, that would bring back what is gone for a reason.
         void ForgetUndo() noexcept
         {
-            _undo = {};
+            if (_undo.id != 0)
+            {
+                _undo = {};
+                _changes |= ChangedUndo;
+            }
+        }
+
+        bool CanTakeBack(uint64_t undo) const noexcept
+        {
+            return undo != 0 && _undo.id == undo;
         }
 
         // Takes back what the last answer saved. What was already done with it
         // stays done.
         bool TakeBack(uint64_t undo)
         {
-            if (undo == 0 || _undo.id != undo)
+            if (!CanTakeBack(undo))
             {
                 return false;
             }
@@ -1161,7 +1173,7 @@ namespace OutsideGate
                 _allowAllUntil = _undo.allowAll;
                 _changes |= ChangedAllowAll;
             }
-            _undo = {};
+            ForgetUndo();
             _changes |= ChangedPrograms;
             return true;
         }

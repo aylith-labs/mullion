@@ -346,6 +346,13 @@ namespace OutsideGate
             return out;
         }
 
+        bool CanTakeBack(uint64_t undo)
+        {
+            auto out = false;
+            _do([&]() { out = _gate.CanTakeBack(undo); });
+            return out;
+        }
+
         bool TakeBack(uint64_t undo)
         {
             auto out = false;

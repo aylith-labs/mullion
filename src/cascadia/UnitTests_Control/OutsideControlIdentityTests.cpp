@@ -73,6 +73,22 @@ namespace ControlUnitTests
             CloseHandle(file);
         }
 
+        // A virus scanner may still have a new file open.
+        static void _move(const std::filesystem::path& from, const std::filesystem::path& to)
+        {
+            std::error_code error;
+            for (auto i = 0; i < 50; ++i)
+            {
+                std::filesystem::rename(from, to, error);
+                if (!error)
+                {
+                    return;
+                }
+                Sleep(100);
+            }
+            VERIFY_IS_TRUE(!error, L"couldn't rename");
+        }
+
         // Writes over a name inside a copy of a program, as if it had been
         // built with another library or other symbols.
         static bool _rename(const std::filesystem::path& path, std::string_view from, std::string_view to)
@@ -242,7 +258,7 @@ namespace ControlUnitTests
         _append(place, "not the real one");
         {
             const Child child{ place };
-            std::filesystem::rename(place, away);
+            _move(place, away);
             std::filesystem::copy_file(_system(L"cmd.exe"), place);
 
             // It is seen where it is now, as what it is.
@@ -290,7 +306,7 @@ namespace ControlUnitTests
         _append(place / L"tool.exe", "not the real one");
         {
             const Child child{ place / L"tool.exe" };
-            std::filesystem::rename(place, away);
+            _move(place, away);
             std::filesystem::create_directory(place);
             std::filesystem::copy_file(_system(L"where.exe"), place / L"tool.exe");
             FileReader reader;

@@ -289,6 +289,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         bool Shown(uint64_t question, uint32_t revision);
         Model::OutsideAnswered GiveAnswer(uint64_t question, uint32_t revision, Model::OutsideAnswer answer);
         bool LeaveOut(uint64_t question, uint64_t ask);
+        bool CanTakeBack(uint64_t undo);
         bool TakeBack(uint64_t undo);
         Model::OutsideTicket AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason);
 
