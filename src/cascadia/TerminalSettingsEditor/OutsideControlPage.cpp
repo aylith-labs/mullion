@@ -140,6 +140,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             BrokenFile().Message(winrt::hstring{ RS_fmt(L"OutsideControlPage_BrokenMore", std::wstring_view{ broken }) });
         }
 
+        const auto failed = _control.SaveError();
+        NotSaved().IsOpen(failed != 0);
+        if (failed != 0)
+        {
+            NotSaved().Message(winrt::hstring{ RS_fmt(L"OutsideControlPage_NotSavedMore", std::wstring_view{ winrt::hresult_error{ HRESULT_FROM_WIN32(failed) }.message() }) });
+        }
+
         _drawRules();
         NoAnswer().SelectedIndex(_indexOf(NoAnswerTimes, _control.NoAnswerSeconds()));
         Behind().SelectedIndex(static_cast<int32_t>(_control.Behind()));

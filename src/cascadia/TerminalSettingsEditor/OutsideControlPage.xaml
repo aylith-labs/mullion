@@ -35,6 +35,14 @@
                       IsOpen="False"
                       Severity="Warning" />
 
+        <!--  What was changed holds, but only until Mullion closes.  -->
+        <muxc:InfoBar x:Name="NotSaved"
+                      x:Uid="OutsideControlPage_NotSaved"
+                      Margin="0,0,0,4"
+                      IsClosable="False"
+                      IsOpen="False"
+                      Severity="Error" />
+
         <local:SettingsCard x:Name="OutsideEnabled"
                             x:Uid="OutsideControlPage_Enabled">
             <ToggleSwitch IsOn="{x:Bind ViewModel.ControlPipeEnabled, Mode=TwoWay}"

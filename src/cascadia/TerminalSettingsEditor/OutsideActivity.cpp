@@ -521,8 +521,9 @@ namespace OutsideSettings
         const auto button = Pressable(*_kit, L"OutsideRow", columns, hstring{ spoken }, {}, {});
         button.Height(RowHeight);
         button.Padding(ThicknessHelper::FromUniformLength(0));
-        button.Click(Guarded(_with([at, weak = make_weak(holder)](Requests& self, auto&&, auto&&) {
-            if (const auto holder = weak.get())
+        button.Click(Guarded(_with([at](Requests& self, const auto& sender, auto&&) {
+            // A weak reference to a panel that nobody else holds can be empty.
+            if (const auto holder = sender.template as<FrameworkElement>().Parent().template try_as<WUXC::StackPanel>())
             {
                 self._toggle(at, holder);
             }
@@ -575,10 +576,15 @@ namespace OutsideSettings
         {
             ReasonLook look;
             look.open = _reasonOpen;
-            look.wire = [this, at, weak = make_weak(column)](const WUXC::Button& button, bool open) {
-                button.Click(Guarded(_with([at, open, weak](Requests& self, auto&&, auto&&) {
-                    const auto column = weak.get();
-                    const auto holder = column ? column.Parent().try_as<WUXC::StackPanel>() : nullptr;
+            look.wire = [this, at](const WUXC::Button& button, bool open) {
+                button.Click(Guarded(_with([at, open](Requests& self, const auto& sender, auto&&) {
+                    // The line this is under.
+                    auto up = sender.template as<DependencyObject>();
+                    while (up && up.template as<FrameworkElement>().Parent() != self._list)
+                    {
+                        up = Media::VisualTreeHelper::GetParent(up);
+                    }
+                    const auto holder = up ? up.template try_as<WUXC::StackPanel>() : nullptr;
                     if (!holder || holder.Children().Size() < 2)
                     {
                         return;

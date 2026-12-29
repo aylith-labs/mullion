@@ -6272,4 +6272,11 @@ This action is applied immediately and cannot be undone.</value>
   <data name="OutsideActivity_AfterMinute" xml:space="preserve">
     <value>After 1 minute</value>
   </data>
+  <data name="OutsideControlPage_NotSaved.Title" xml:space="preserve">
+    <value>Your changes could not be saved</value>
+  </data>
+  <data name="OutsideControlPage_NotSavedMore" xml:space="preserve">
+    <value>{0} They hold until Mullion closes, and Mullion keeps trying to save them.</value>
+    <comment>{0} is a sentence from Windows that says why.</comment>
+  </data>
 </root>
