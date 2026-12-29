@@ -326,11 +326,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 std::wstring result;
                 size_t start = 0;
                 size_t line = 1;
+                // As wide as the last one, so that every line starts at the same place.
+                const auto digits = std::to_wstring(std::count(body.begin(), body.end(), L'\n') + (body.ends_with(L'\n') ? 0 : 1)).size();
                 while (start < body.size())
                 {
                     const auto end = body.find(L'\n', start);
                     if (compact && line > 200) { result += L"\n[Open in pane for more]"; break; }
-                    if (numbered && !compact) result += std::to_wstring(line) + L"  ";
+                    if (numbered && !compact)
+                    {
+                        const auto number = std::to_wstring(line);
+                        result.append(digits - std::min(digits, number.size()), L' ').append(number).append(2, L' ');
+                    }
                     result.append(body, start, end == std::wstring::npos ? body.size() - start : end - start + 1);
                     if (end == std::wstring::npos) break;
                     start = end + 1;

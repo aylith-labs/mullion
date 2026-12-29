@@ -181,11 +181,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (const auto file = preview.File())
             {
                 Controls::Grid row;
-                row.ColumnSpacing(12);
                 _addColumn(row, 0, GridUnitType::Auto);
                 _addColumn(row, 1, GridUnitType::Star);
                 if (const auto facts = _fileFacts())
                 {
+                    row.ColumnSpacing(12);
                     _put(row, facts, 0, 0);
                 }
                 if (!file.Folder().empty())
@@ -291,6 +291,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     const auto role = preview.AuthorRole().empty() ? RS_(L"LinkCard_Author") : preview.AuthorRole();
                     _tip(who, role + L": " + preview.Author());
                     _put(row, who, 0, 1);
+                    _full.yielding.push_back(who);
                 }
                 if (const auto when = preview.ChangedAt())
                 {
@@ -298,6 +299,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     ago.Margin(ThicknessHelper::FromLengths(10, 1, 0, 0));
                     _line.time = ago;
                     _put(row, ago, 0, 2);
+                    _full.yielding.push_back(ago);
                 }
                 if (const auto checks = preview.Checks(); checks && checks.State() != Previews::HyperlinkChecksState::None)
                 {
@@ -1373,17 +1375,40 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             show(element, !look.roomy);
         }
-        if (_full.facts && _full.place)
+        if (_full.facts)
         {
-            // Two letters of where it belongs say nothing. Its number is enough then.
-            show(_full.place, true);
+            // Its number stays, however little room there is. Before that goes where it
+            // belongs, then who wrote it, then when.
+            for (const auto& element : _full.yielding)
+            {
+                show(element, true);
+            }
             _full.crumbColumn.MaxWidth(std::numeric_limits<double>::infinity());
             _full.crumb.InvalidateMeasure();
-            _full.place.InvalidateMeasure();
-            _full.place.Measure(NoLimit);
+            if (_full.place)
+            {
+                show(_full.place, true);
+                _full.place.InvalidateMeasure();
+                _full.place.Measure(NoLimit);
+            }
             _full.facts.Measure(NoLimit);
-            const auto missing = _full.facts.DesiredSize().Width - (_textWidth(width) - 28);
-            show(_full.place, _full.place.DesiredSize().Width - missing >= std::min(48.0f, _full.place.DesiredSize().Width));
+            auto missing = _full.facts.DesiredSize().Width - (_textWidth(width) - 28);
+            if (_full.place)
+            {
+                // Two letters of it say nothing.
+                const auto room = _full.place.DesiredSize().Width;
+                const auto stays = room - missing >= std::min(48.0f, room);
+                show(_full.place, stays);
+                missing = stays ? 0 : missing - room;
+            }
+            for (const auto& element : _full.yielding)
+            {
+                if (missing > 0)
+                {
+                    missing -= element.DesiredSize().Width;
+                    show(element, false);
+                }
+            }
             _full.facts.InvalidateMeasure();
         }
         if (_full.crumb)

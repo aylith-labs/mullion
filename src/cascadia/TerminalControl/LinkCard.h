@@ -683,6 +683,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // Only in a pane: the row the status is in, and what goes from it when it is too long.
             FrameworkElement facts{ nullptr };
             FrameworkElement place{ nullptr };
+            std::vector<FrameworkElement> yielding;
             // Only in a pane: what is no wider than its text.
             std::vector<FrameworkElement> readable;
             // The actions of a rule, which go under More where there is no room.
