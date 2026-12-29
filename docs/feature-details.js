@@ -98,11 +98,61 @@ window.FEATURE_DETAILS = {
     ],
     notes: [
       "The <a href=\"docs/?t=agents\">documentation</a> shows how your own program can report what it is doing.",
+      "An agent can say why it is idle: scheduled, listening for something, or waiting on other agents. Its tab then has a small clock, and the tooltip says until when.",
       "An agent inside tmux or another multiplexer is only seen when it reports a status itself.",
       "If you turned animations off, nothing moves.",
     ],
     upstream:
       "There is no request for it in Windows Terminal.",
+  },
+
+  "glyphs": {
+    problem:
+      "Icons in a terminal come from a font. A program that shows them asks you to install a patched font first, and where it's missing you see boxes. It can't have an icon that no font has.",
+    how:
+      "The program sends the outline once, as the path of an SVG file or as a glyph of a font, and prints it as a character from then on. Mullion draws it in the size of your text, with gradients and colors if it has any. An icon can spread over two cells.",
+    steps: [
+      "Paste this into PowerShell 7. It sends a check mark, and prints it in green:<br><code>\"`e_25a1;r;cp=100000;fmt=vg;vb=0,0,24,24;reply=0;stroke=2,fg:M20 6 9 17l-5-5`e\\`e[32m`u{100000}`e[0m done\"</code>",
+      "Change the font size. The check mark stays sharp.",
+    ],
+    settings: [],
+    media: [
+      { base: "glyphs", caption: "Every icon here was sent by the program. No font has them." },
+    ],
+    notes: [
+      "Only the 1,024 characters from U+100000 to U+1003FF can be drawn this way, so a program can't change letters or the icons of your font.",
+      "Outlines can be sent as <code>vg</code> or <code>glyf</code>. <code>colrv0</code> and <code>colrv1</code> aren't supported, and a program can ask which are.",
+      "A new outline for the same character also changes the text that is already on the screen.",
+      "The <a href=\"https://github.com/raphamorim/rio/blob/main/specs/glyph-protocol.md\">specification</a> comes from the Rio terminal.",
+    ],
+    upstream:
+      "Asked for in #20920, and declined.",
+  },
+
+  "tmux": {
+    problem:
+      "tmux keeps programs running on a server, but it draws its windows and panes itself, inside one tab. The mouse, scrolling, search and selecting work its way or not at all, and every shortcut starts with a prefix.",
+    how:
+      "tmux has a mode in which it leaves the drawing to the terminal. Mullion opens a tab for each window and a pane for each pane, and tells tmux what you do to them. They change when tmux says so, so another client of the session, or a script, can change them too.",
+    steps: [
+      "Open a profile in Settings, go to <em>Terminal Emulation</em> and turn on <em>Show tmux windows as tabs</em>.",
+      "Run <code>tmux -CC</code> in it, or <code>ssh server -t tmux -CC new -A -s work</code>.",
+      "Open tabs and split panes with the shortcuts you know. They are windows and panes of tmux.",
+      "Press <kbd>Q</kbd> in the first tab to detach. <code>tmux -CC attach</code> brings everything back.",
+    ],
+    settings: [
+      { key: "tmuxControl", def: "false", note: "Per profile. A program in the terminal can open tabs this way." },
+    ],
+    media: [
+      { base: "tmux", caption: "A tmux session with three windows. The selected one has three panes." },
+    ],
+    notes: [
+      "Closing a tab or a pane ends what runs in it. Closing the window doesn't.",
+      "The tabs of tmux can't be dragged to another window.",
+      "The <a href=\"docs/?t=tmux\">documentation</a> says what each action does in tmux.",
+    ],
+    upstream:
+      "Asked for in #3656. The part that talks to tmux started as #18928, which is still open there.",
   },
 
   "keep-running": {
@@ -635,6 +685,37 @@ window.FEATURE_DETAILS = {
       "Only changes whose review has settled are taken from upstream, with one exception: the kitty graphics pull request, whose review is still open. Any other pull request still being argued over is left to finish.",
       "A fix written here goes no further: Mullion opens nothing against microsoft/terminal.",
     ],
+  },
+
+  "keep-unsent-text": {
+    problem:
+      "Mullion can reopen an agent's conversation after a restart, but not the message you were still writing. Agents save a message once you send it, not before. Close the window, sign out, or lose power, and a half-written page of instructions is gone.",
+    how:
+      "Every two seconds Mullion reads the agent's prompt off the screen and saves the text in a file next to your settings. When the pane is restored and the agent has its conversation open again, Mullion pastes the text into the prompt, without Enter. Each agent draws its prompt differently, so Mullion knows the frame, the marks and the wrapping of each one. An agent it doesn't know is left alone. Long pastes, which agents show only as a short stand-in, come back in full if you pasted them in this pane.",
+    steps: [
+      "Under Settings → Session Restore, set <code>When Terminal starts</code> to restore the layout.",
+      "Open <code>Resume programs</code> and turn on <code>Keep text you have not sent</code>.",
+      "Start Claude Code or another agent from the list below, send it one message, then type another and don't send it.",
+      "Close Mullion and open it again. The conversation is back, with your text in the prompt.",
+    ],
+    settings: [
+      { key: "keepUnsentText", def: "false", note: "Keep text typed into an agent and not sent. Turning it off deletes the saved text." },
+    ],
+    media: [
+      { kind: "compare", before: "keep-unsent-text-off", after: "keep-unsent-text", caption: "Claude Code after Mullion was killed and started again. With the setting off, the prompt is empty; with it on, the two lines that were never sent are back." },
+      { base: "keep-unsent-text-settings", caption: "The setting, under Session Restore, Resume programs." },
+    ],
+    notes: [
+      "Works for Claude Code, Cline, Codex, Copilot, Gemini, Kilo, Kimi, Mastra Code, omp, OpenCode, pi and Qwen Code.",
+      "After a crash, the last two seconds of typing can be missing.",
+      "Text too long for the prompt to show at once comes back as the last version that did fit.",
+      "Pictures attached to a prompt are not kept.",
+      "An agent opened without sending anything has no conversation to go back to, so its text is not put back either.",
+      "Until you send it, the text is in a plain file that any program running as you can read. It is deleted when you send or clear the text, and when you turn the setting off.",
+      "An agent that changes how its prompt looks needs an update of Mullion before its text is kept again.",
+    ],
+    upstream:
+      "Upstream restores windows and text output, not running programs, so there is no agent to give the text back to.",
   },
 
   "cell-size": {

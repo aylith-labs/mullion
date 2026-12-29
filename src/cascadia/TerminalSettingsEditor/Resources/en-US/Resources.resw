@@ -704,6 +704,13 @@
   <data name="Globals_ResumeAgents.Description" xml:space="preserve">
     <value>A pane running Claude Code, Codex, Copilot or another known agent reopens the same conversation, keeping the flags it was started with.</value>
   </data>
+  <data name="Globals_KeepUnsentText.Header" xml:space="preserve">
+    <value>Keep text you have not sent</value>
+    <comment>Header for a control to toggle saving what is typed into a coding agent's prompt and not sent yet.</comment>
+  </data>
+  <data name="Globals_KeepUnsentText.Description" xml:space="preserve">
+    <value>What you typed into an agent is in its prompt again after a restart or a crash. Until you send it, it is saved in a file beside your settings.</value>
+  </data>
   <data name="Globals_ResumeMultiplexers.Header" xml:space="preserve">
     <value>Resume session multiplexers</value>
     <comment>Header for a control to toggle bringing back terminal multiplexers (shefrd, herdr, tmux, screen, zellij) that were running when Terminal last closed.</comment>
@@ -948,6 +955,14 @@
   <data name="Globals_AlwaysOnTop.Header" xml:space="preserve">
     <value>Always on top</value>
     <comment>Header for a control to toggle if the app will always be presented on top of other windows, or is treated normally (when disabled).</comment>
+  </data>
+  <data name="Profile_AllowTmuxControl.Header" xml:space="preserve">
+    <value>Show tmux windows as tabs</value>
+    <comment>Header for a control to toggle whether tmux may use tabs and panes of this window for its own. {Locked="tmux"}</comment>
+  </data>
+  <data name="Profile_AllowTmuxControl.HelpText" xml:space="preserve">
+    <value>Start tmux with "tmux -CC", and its windows become tabs and its panes become panes. A program in the terminal can open tabs this way.</value>
+    <comment>A description for what the "Show tmux windows as tabs" setting does. {Locked="tmux -CC"}</comment>
   </data>
   <data name="Profile_ForceVTInput.Header" xml:space="preserve">
     <value>Use the legacy input encoding</value>
@@ -5719,6 +5734,14 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Documentation_TopicSessionRestore.Description" xml:space="preserve">
     <value>Which windows, panes and programs come back when the terminal starts, and what saving pane contents costs.</value>
     <comment>Additional text presented near "Documentation_TopicSessionRestore.Header".</comment>
+  </data>
+  <data name="Documentation_TopicTmux.Header" xml:space="preserve">
+    <value>tmux</value>
+    <comment>{Locked} Header for a documentation topic about showing the windows of tmux as tabs.</comment>
+  </data>
+  <data name="Documentation_TopicTmux.Description" xml:space="preserve">
+    <value>Showing the windows of a tmux session as tabs, what your shortcuts do in them, and how to leave.</value>
+    <comment>Additional text presented near "Documentation_TopicTmux.Header". {Locked="tmux"}</comment>
   </data>
   <data name="Documentation_TopicActivityLog.Header" xml:space="preserve">
     <value>Activity log</value>

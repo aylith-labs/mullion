@@ -1023,6 +1023,35 @@ void Renderer::UpdateSoftFont(const std::span<const uint16_t> bitPattern, const 
     TriggerRedrawAll();
 }
 
+// Routine Description:
+// - Called when a program has sent or removed glyphs of its own.
+// Arguments:
+// - glyphs - all that there are now, or null.
+void Renderer::UpdateCustomGlyphs(const std::shared_ptr<const CustomGlyphs>& glyphs)
+{
+    for (const auto pEngine : _engines)
+    {
+        LOG_IF_FAILED(pEngine->UpdateCustomGlyphs(glyphs));
+    }
+    TriggerRedrawAll();
+}
+
+// Routine Description:
+// - Whether the font, or one that it falls back to, can draw a character.
+bool Renderer::IsGlyphInFont(const char32_t ch)
+{
+    for (const auto pEngine : _engines)
+    {
+        auto result = false;
+        LOG_IF_FAILED(pEngine->IsGlyphInFont(ch, &result));
+        if (result)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // We initially tried to have a "_isSoftFontChar" member function, but MSVC
 // failed to inline it at _all_ call sites (check invocations inside loops).
 // This issue strangely doesn't occur with static functions.

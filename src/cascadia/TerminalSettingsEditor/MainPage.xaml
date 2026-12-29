@@ -535,8 +535,9 @@
                   BorderThickness="0,1,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Margin="32,0,0,0"
+                <StackPanel Margin="32,0,16,0"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
                             Orientation="Vertical">
@@ -544,23 +545,33 @@
                                x:Uid="Settings_UnsavedOnCloseWarning"
                                Foreground="Goldenrod"
                                TextAlignment="Left"
+                               TextTrimming="CharacterEllipsis"
                                Visibility="Collapsed" />
-                    <StackPanel VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="4"
-                                Visibility="{x:Bind tsm:CascadiaSettings.IsPortableMode, Mode=OneTime}">
+                    <Grid VerticalAlignment="Center"
+                          ColumnSpacing="4"
+                          Visibility="{x:Bind tsm:CascadiaSettings.IsPortableMode, Mode=OneTime}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                  Foreground="SlateBlue"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                   Glyph="&#xE946;" />
-                        <TextBlock Foreground="SlateBlue">
+                        <TextBlock Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   MaxLines="2"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="Wrap">
                             <Run x:Uid="Settings_PortableModeNote" />
                             <Hyperlink x:Uid="Settings_PortableModeInfoLink">
                                 <Run x:Uid="Settings_PortableModeInfoLinkTextRun" />
                             </Hyperlink>
                         </TextBlock>
-                    </StackPanel>
+                    </Grid>
                 </StackPanel>
-                <StackPanel Margin="0,0,32,0"
+                <StackPanel Grid.Column="1"
+                            Margin="0,0,32,0"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Orientation="Horizontal">

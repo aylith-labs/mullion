@@ -35,6 +35,7 @@
     <ClCompile Include="SecretsTests.cpp" />
     <ClCompile Include="GradientTests.cpp" />
     <ClCompile Include="KnownAgentsTests.cpp" />
+    <ClCompile Include="PromptBoxTests.cpp" />
     <ClCompile Include="GlslShaderTests.cpp" />
     <!-- Shared with the standalone preflight; its conditional includes cannot use /Yu. -->
     <ClCompile Include="FilePreviewTests.cpp">
@@ -49,6 +50,7 @@
     <ClCompile Include="OutsideControlStoreTests.cpp" />
     <ClCompile Include="OutsideControlIdentityTests.cpp" />
     <ClCompile Include="OutsideControlServiceTests.cpp" />
+    <ClCompile Include="TmuxProtocolTests.cpp" />
     <ClCompile Include="SavedDirectoriesTests.cpp" />
     <ClCompile Include="SplitChoiceTests.cpp" />
     <ClCompile Include="AgentSessionChoiceTests.cpp" />

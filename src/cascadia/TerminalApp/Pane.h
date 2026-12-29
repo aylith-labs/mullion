@@ -145,6 +145,14 @@ public:
 
     int GetLeafPaneCount() const noexcept;
 
+    // Null for a leaf.
+    const std::shared_ptr<Pane>& FirstChild() const noexcept { return _firstChild; }
+    const std::shared_ptr<Pane>& SecondChild() const noexcept { return _secondChild; }
+    // Whether the children are side by side, and not one on top of the other.
+    bool SplitsColumns() const noexcept { return _splitState == SplitState::Vertical; }
+    // The part of the space that the first child has.
+    void SplitPosition(float position);
+
     void Maximize(std::shared_ptr<Pane> zoomedPane);
     void Restore(std::shared_ptr<Pane> zoomedPane);
 

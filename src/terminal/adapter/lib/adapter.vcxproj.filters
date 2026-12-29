@@ -45,6 +45,9 @@
     <ClCompile Include="..\ITermImages.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\GlyphProtocol.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\KittyGraphics.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -96,6 +99,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\ITermImages.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\GlyphProtocol.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\KittyGraphics.hpp">

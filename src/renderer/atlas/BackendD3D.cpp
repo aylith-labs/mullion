@@ -19,6 +19,7 @@
 #include <shader_vs.h>
 
 #include "BuiltinGlyphs.h"
+#include "CustomGlyphs.h"
 #include "dwrite_helpers.h"
 #include "wic.h"
 #include "../../types/inc/ColorFix.hpp"
@@ -974,6 +975,11 @@ void BackendD3D::_resetGlyphAtlas(const RenderingPayload& p, u32 minWidth, u32 m
     {
         glyphs.clear();
     }
+    for (auto& glyphs : _customGlyphs.glyphs)
+    {
+        glyphs.clear();
+    }
+    _customGlyphIndices.clear();
     _glyphAtlasBitmaps.clear();
 
     _d2dBeginDrawing();
@@ -1326,14 +1332,22 @@ void BackendD3D::_drawText(RenderingPayload& p)
                     dx = 2;
                 }
 
-                auto glyphEntry = glyphs.lookup(glyphIndex);
-                if (!glyphEntry)
+                AtlasGlyphEntry* glyphEntry;
+                if (!fontFace && IsCustomGlyph(glyphIndex)) [[unlikely]]
                 {
-                    glyphEntry = _drawGlyph(p, *row, *fontFaceEntry, glyphIndex);
+                    glyphEntry = _drawCustomGlyph(p, *row, glyphIndex, row->colors[x]);
+                }
+                else
+                {
+                    glyphEntry = glyphs.lookup(glyphIndex);
+                    if (!glyphEntry)
+                    {
+                        glyphEntry = _drawGlyph(p, *row, *fontFaceEntry, glyphIndex);
+                    }
                 }
 
                 // A shadingType of 0 (ShadingType::Default) indicates a glyph that is whitespace.
-                if (glyphEntry->shadingType != ShadingType::Default)
+                if (glyphEntry && glyphEntry->shadingType != ShadingType::Default)
                 {
                     auto l = static_cast<til::CoordType>(lrintf((baselineX + row->glyphOffsets[x].advanceOffset) * scaleX));
                     auto t = static_cast<til::CoordType>(lrintf((baselineY - row->glyphOffsets[x].ascenderOffset) * scaleY));
@@ -1800,6 +1814,78 @@ BackendD3D::AtlasGlyphEntry* BackendD3D::_drawBuiltinGlyph(const RenderingPayloa
     if (row.lineRendition >= LineRendition::DoubleHeightTop)
     {
         _splitDoubleHeightGlyph(p, row, fontFaceEntry, glyphEntry);
+    }
+
+    return glyphEntry;
+}
+
+// Returns null if the glyph is gone. Otherwise, this only draws it if it hasn't been drawn before.
+BackendD3D::AtlasGlyphEntry* BackendD3D::_drawCustomGlyph(const RenderingPayload& p, const ShapedRow& row, const char32_t ch, const u32 color)
+{
+    const auto glyph = FindCustomGlyph(p, ch);
+    if (!glyph)
+    {
+        return nullptr;
+    }
+
+    // One that has only the color of the text gets it when it's put on the screen, like the text.
+    // If there are others as well, then it's another picture for each color of the text.
+    const auto foreground = glyph->colored && glyph->foreground ? color & 0xffffff : 0xffffff;
+    const auto wide = IsWideCustomGlyph(ch);
+    const auto key = static_cast<u64>(glyph->id) << 32 | static_cast<u64>(wide) << 24 | foreground;
+    if (const auto it = _customGlyphIndices.find(key); it != _customGlyphIndices.end())
+    {
+        if (const auto entry = _customGlyphs.glyphs[WI_EnumValue(row.lineRendition)].lookup(it->second))
+        {
+            return entry;
+        }
+    }
+
+    auto baseline = p.s->font->baseline;
+    stbrp_rect rect{
+        .w = p.s->font->cellSize.x << static_cast<u8>(wide),
+        .h = p.s->font->cellSize.y,
+    };
+    if (row.lineRendition != LineRendition::SingleWidth)
+    {
+        const auto heightShift = static_cast<u8>(row.lineRendition >= LineRendition::DoubleHeightTop);
+        rect.w <<= 1;
+        rect.h <<= heightShift;
+        baseline <<= heightShift;
+    }
+
+    if (_customGlyphIndices.size() >= 0xffff)
+    {
+        _d2dEndDrawing();
+        _flushQuads(p);
+        _resetGlyphAtlas(p, rect.w, rect.h);
+    }
+    _drawGlyphAtlasAllocate(p, rect);
+    _d2dBeginDrawing();
+
+    const D2D1_RECT_F r{
+        static_cast<f32>(rect.x),
+        static_cast<f32>(rect.y),
+        static_cast<f32>(rect.x + rect.w),
+        static_cast<f32>(rect.y + rect.h),
+    };
+    DrawCustomGlyph(p.d2dFactory.get(), _d2dRenderTarget.get(), *glyph, r, static_cast<f32>(baseline), colorFromU32(foreground | 0xff000000));
+
+    // Only now, because making room for it may have emptied the list.
+    const auto index = _customGlyphIndices.try_emplace(key, gsl::narrow_cast<u16>(_customGlyphIndices.size())).first->second;
+    const auto glyphEntry = _drawGlyphAllocateEntry(row, _customGlyphs, index);
+    glyphEntry->shadingType = glyph->colored ? ShadingType::TextPassthrough : ShadingType::TextGrayscale;
+    glyphEntry->overlapSplit = 0;
+    glyphEntry->offset.x = 0;
+    glyphEntry->offset.y = -baseline;
+    glyphEntry->size.x = rect.w;
+    glyphEntry->size.y = rect.h;
+    glyphEntry->texcoord.x = rect.x;
+    glyphEntry->texcoord.y = rect.y;
+
+    if (row.lineRendition >= LineRendition::DoubleHeightTop)
+    {
+        _splitDoubleHeightGlyph(p, row, _customGlyphs, glyphEntry);
     }
 
     return glyphEntry;

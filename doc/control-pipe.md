@@ -163,6 +163,12 @@ The examples below leave them out for brevity; a real request has them:
 - `session` is the connection's session id, the same GUID the shell sees in `WT_SESSION`. It is an
   addition to the original contract, and a client is free to ignore it. `focus-pane` accepts it as
   the pane's address.
+- `status` is there when the pane's program has said what it is doing with `OSC 7501`, and holds what
+  it said: `state` (`idle`, `working`, `blocked`, `done` or `error`), and when they are known
+  `detail` (why, such as `scheduled` or `permission`), `until` (milliseconds since 1970), `count`,
+  `progress` (0 to 100), `app` and `message`:
+  `"status":{"state":"idle","detail":"scheduled","until":1796901900000,"app":"claude-code"}`. A
+  `detail` that isn't in the [list](../docs/docs/agents.md) is passed on as the program wrote it.
 
 ### capture-pane
 

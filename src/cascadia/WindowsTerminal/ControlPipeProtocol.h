@@ -681,6 +681,18 @@ namespace ControlPipe
         return request;
     }
 
+    // What a pane's program says it is doing (OSC 7501).
+    struct PaneStatus
+    {
+        std::wstring state;
+        std::wstring detail;
+        std::wstring message;
+        std::wstring app;
+        std::optional<uint64_t> until;
+        std::optional<uint32_t> count;
+        std::optional<uint32_t> progress;
+    };
+
     struct PaneEntry
     {
         PaneAddress address;
@@ -695,6 +707,7 @@ namespace ControlPipe
         bool alive{};
         uint32_t pid{};
         std::wstring session;
+        std::optional<PaneStatus> status;
     };
 
     // An action the way it is compared and kept: `{"action":"closePane"}` and
@@ -880,6 +893,36 @@ namespace ControlPipe
             // Not part of the original contract; additive, and it lets a client
             // correlate a pane with the WT_SESSION its shell already knows.
             entry["session"] = details::Narrow(pane.session);
+            if (pane.status)
+            {
+                Json::Value status{ Json::objectValue };
+                status["state"] = details::Narrow(pane.status->state);
+                if (!pane.status->detail.empty())
+                {
+                    status["detail"] = details::Narrow(pane.status->detail);
+                }
+                if (!pane.status->message.empty())
+                {
+                    status["message"] = details::Narrow(pane.status->message);
+                }
+                if (!pane.status->app.empty())
+                {
+                    status["app"] = details::Narrow(pane.status->app);
+                }
+                if (pane.status->until)
+                {
+                    status["until"] = Json::Value::UInt64{ *pane.status->until };
+                }
+                if (pane.status->count)
+                {
+                    status["count"] = *pane.status->count;
+                }
+                if (pane.status->progress)
+                {
+                    status["progress"] = *pane.status->progress;
+                }
+                entry["status"] = std::move(status);
+            }
             list.append(std::move(entry));
         }
         root["panes"] = std::move(list);

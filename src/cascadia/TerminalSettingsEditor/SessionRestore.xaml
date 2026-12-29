@@ -68,6 +68,13 @@
                                       Style="{StaticResource ToggleSwitchInExpanderStyle}" />
                     </local:SettingsCard>
 
+                    <local:SettingsCard x:Name="KeepUnsentText"
+                                        x:Uid="Globals_KeepUnsentText"
+                                        IsEnabled="{x:Bind ViewModel.RestoreEnabled, Mode=OneWay}">
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.KeepUnsentText, Mode=TwoWay}"
+                                      Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    </local:SettingsCard>
+
                     <local:SettingsCard x:Name="ResumeMultiplexers"
                                         x:Uid="Globals_ResumeMultiplexers"
                                         IsEnabled="{x:Bind ViewModel.RestoreEnabled, Mode=OneWay}">

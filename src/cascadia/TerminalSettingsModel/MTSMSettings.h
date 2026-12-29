@@ -46,6 +46,7 @@ Author(s):
     X(Model::WorkingAnimation, WorkingAnimation, "workingAnimation", Model::WorkingAnimation::Ring)                                \
     X(bool, ResumeAgents, "resumeAgents", true)                                                                                    \
     X(bool, ResumeMultiplexers, "resumeMultiplexers", true)                                                                        \
+    X(bool, KeepUnsentText, "keepUnsentText", false)                                                                               \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ResumeExtraPrograms, "resumeExtraPrograms", nullptr)       \
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, ResumeExcludedPrograms, "resumeExcludedPrograms", nullptr) \
     X(bool, PersistBufferPeriodically, "persistBufferPeriodically", true)                                                          \
@@ -223,6 +224,7 @@ Author(s):
     X(CommandFinishAction, WatchForAction, "watchForAction", CommandFinishAction::All)                                                                         \
     X(bool, AllowKeypadMode, "compatibility.allowDECNKM", false)                                                                                               \
     X(hstring, DragDropDelimiter, "dragDropDelimiter", L" ")                                                                                                   \
+    X(bool, AllowTmuxControl, "tmuxControl", false)                                                                                                            \
     X(Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle, "pathTranslationStyle", Microsoft::Terminal::Control::PathTranslationStyle::None)
 
 // Intentionally omitted Profile settings:

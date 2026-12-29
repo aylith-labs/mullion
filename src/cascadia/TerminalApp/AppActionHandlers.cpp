@@ -7,6 +7,7 @@
 #include "TerminalPage.h"
 #include "PoppedOutPaneContent.h"
 #include "ScratchpadContent.h"
+#include "TmuxControl.h"
 #include "../WinRTUtils/inc/WtExeUtils.h"
 #include "../../types/inc/utils.hpp"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
@@ -72,7 +73,14 @@ namespace winrt::TerminalApp::implementation
         }
         if (const auto tab{ _senderOrFocusedTab(sender) })
         {
-            _DuplicateTab(*tab);
+            if (const auto tmux{ _TmuxOf(tab) })
+            {
+                tmux->NewWindow(true);
+            }
+            else
+            {
+                _DuplicateTab(*tab);
+            }
         }
         args.Handled(true);
     }
@@ -340,6 +348,14 @@ namespace winrt::TerminalApp::implementation
 
             const auto& activeTab{ _senderOrFocusedTab(sender) };
 
+            const auto duplicate{ realArgs.SplitMode() == SplitType::Duplicate };
+            if (const auto tmux{ _TmuxOf(activeTab) }; tmux && (duplicate || _IsPlainTerminal(realArgs.ContentArgs())))
+            {
+                tmux->SplitPane(activeTab, realArgs.SplitDirection(), realArgs.SplitSize(), duplicate);
+                args.Handled(true);
+                return;
+            }
+
             _SplitPane(activeTab,
                        realArgs.SplitDirection(),
                        // This is safe, we're already filtering so the value is (0, 1)
@@ -366,7 +382,14 @@ namespace winrt::TerminalApp::implementation
             {
                 // Togging the zoom on the tab will cause the tab to inform us of
                 // the new root Content for this tab.
-                activeTab->ToggleZoom();
+                if (const auto tmux{ _TmuxOf(activeTab) })
+                {
+                    tmux->ToggleZoom(activeTab);
+                }
+                else
+                {
+                    activeTab->ToggleZoom();
+                }
             }
         }
 
@@ -409,7 +432,14 @@ namespace winrt::TerminalApp::implementation
         {
             if (activeTab->GetLeafPaneCount() > 1)
             {
-                activeTab->EqualizePanes();
+                if (const auto tmux{ _TmuxOf(activeTab) })
+                {
+                    tmux->EqualizePanes(activeTab);
+                }
+                else
+                {
+                    activeTab->EqualizePanes();
+                }
             }
         }
 
@@ -591,6 +621,12 @@ namespace winrt::TerminalApp::implementation
             if (_shouldBailForInvalidProfileIndex(_settings, realArgs.ContentArgs()))
             {
                 args.Handled(false);
+                return;
+            }
+            if (const auto tmux{ _TmuxOf(_GetFocusedTabImpl()) }; tmux && _IsPlainTerminal(realArgs.ContentArgs()))
+            {
+                tmux->NewWindow(false);
+                args.Handled(true);
                 return;
             }
 

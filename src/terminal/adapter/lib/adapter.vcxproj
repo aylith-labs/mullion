@@ -18,6 +18,7 @@
     <ClCompile Include="..\PageManager.cpp" />
     <ClCompile Include="..\ImageDecoder.cpp" />
     <ClCompile Include="..\ITermImages.cpp" />
+    <ClCompile Include="..\GlyphProtocol.cpp" />
     <ClCompile Include="..\KittyGraphics.cpp" />
     <ClCompile Include="..\SixelParser.cpp" />
     <ClCompile Include="..\adaptDispatchGraphics.cpp" />
@@ -38,6 +39,7 @@
     <ClInclude Include="..\ProgramStatus.hpp" />
     <ClInclude Include="..\ImageDecoder.hpp" />
     <ClInclude Include="..\ITermImages.hpp" />
+    <ClInclude Include="..\GlyphProtocol.hpp" />
     <ClInclude Include="..\KittyGraphics.hpp" />
     <ClInclude Include="..\SixelParser.hpp" />
     <ClInclude Include="..\precomp.h" />

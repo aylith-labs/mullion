@@ -17,6 +17,22 @@
 window.RELEASE = "b86e596";
 window.FEATURES = [
   {
+    id: "glyphs", title: "Programs can draw their own icons",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "b86e596",
+    dateAdded: "2026-12-29",
+    commits: ["cd0510593","1d1b8141b"], files: 31, ins: 2798, del: 6,
+    desc: "A program sends the shape of an icon and prints it like a character. It is sharp in every size, takes the color of the text or brings its own, and needs no special font. This is the glyph protocol, version 1.22.",
+  },
+  {
+    id: "tmux", title: "The windows of tmux are tabs, and its panes are panes",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    after: "b86e596",
+    dateAdded: "2026-12-29",
+    commits: ["f1a525373","bf6a68fa4","88f063fac","cdf1788d7","b4481da4a"], files: 56, ins: 4345, del: 1408,
+    desc: "Start tmux with tmux -CC, here or on a server, and work with its windows and panes as with any tab: scroll, select, search, split and drag borders. Close the window and the session goes on. Attach again and the tabs are back.",
+  },
+  {
     id: "one-line-card", title: "Links answer in one line, and open into a full card",
     cat: "links", catLabel: "Links", kind: "feature",
     after: "b86e596",
@@ -44,8 +60,8 @@ window.FEATURES = [
     id: "agents-page", title: "See which coding agent is in which tab",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
-    commits: ["cc28bdb66","9948fe941","25d8d37f9"], files: 57, ins: 3054, del: 109,
-    desc: "A tab shows the icon of the coding agent that runs in it, in brand colors or in one color. While it works the tab shows one of six animations, or a mark that doesn't move. A new page, Agents, lists the agents Mullion knows and what a program can report.",
+    commits: ["cc28bdb66","9948fe941","25d8d37f9","737dee9ac"], files: 69, ins: 3559, del: 118,
+    desc: "A tab shows the icon of the coding agent that runs in it, in brand colors or in one color. While it works the tab shows one of six animations, or a mark that doesn't move. When it is idle, the tab can say why: scheduled for 14:30, or waiting on three other agents. A new page, Agents, lists the agents Mullion knows and what a program can report.",
   },
   {
     id: "shaders", title: "Cursor trails and other shaders, in GLSL too",
@@ -257,6 +273,14 @@ window.FEATURES = [
     desc: "Ctrl+Shift+O puts a letter on every link on screen; type the letter and the link opens. Two more actions copy the link or show its card instead. It covers everything Mullion treats as a link: web addresses, file paths, links a program marked, and matches from your own rules.",
   },
   {
+    id: "keep-unsent-text", title: "Text you typed into an agent and did not send comes back",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    dateAdded: "2026-12-29",
+    after: "b86e596",
+    commits: ["e1360ec1d","66195e6ba"], files: 20, ins: 4384, del: 8,
+    desc: "Coding agents don't save what is in their prompt until you send it, so a restart or a crash loses it. With this setting on, Mullion keeps that text and puts it back in the prompt when the agent's conversation is reopened. It never sends it. Works for twelve agents, with nothing to install in them. Off by default.",
+  },
+  {
     id: "cell-size", title: "Pictures fit their box: programs are told the real size of a cell",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-12-28",
@@ -356,7 +380,7 @@ window.FEATURES = [
     cat: "automation", catLabel: "Automation", kind: "feature",
     standout: true,
     dateAdded: "2026-08-16",
-    commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2","19d3a32ea"], files: 25, ins: 3245, del: 164,
+    commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2","19d3a32ea","788507e8d"], files: 26, ins: 3272, del: 164,
     desc: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
   },
   {

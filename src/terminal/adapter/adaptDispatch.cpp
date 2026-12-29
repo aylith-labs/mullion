@@ -4,6 +4,7 @@
 #include "precomp.h"
 
 #include "adaptDispatch.hpp"
+#include "GlyphProtocol.hpp"
 #include "ITermImages.hpp"
 #include "KittyGraphics.hpp"
 #include "SixelParser.hpp"
@@ -3187,6 +3188,13 @@ void AdaptDispatch::HardReset(bool erase)
     }
     _fontBuffer = nullptr;
 
+    // The same for the glyphs that programs drew themselves.
+    if (_glyphProtocol && _glyphProtocol->Glyphs() && _renderer)
+    {
+        _renderer->UpdateCustomGlyphs(nullptr);
+    }
+    _glyphProtocol = nullptr;
+
     // Reset internal modes to their initial state
     _modes = { Mode::PageCursorCoupling };
 
@@ -4053,6 +4061,69 @@ ITermDispatch::StringHandler AdaptDispatch::DefineSixelImage(const VTInt macroPa
 ITermDispatch::StringHandler AdaptDispatch::KittyGraphicsCommand()
 {
     return _graphics().Command();
+}
+
+// Method Description:
+// - Handles a command of the glyph protocol (APC 25a1), with which programs draw their own glyphs.
+// Arguments:
+// - <none>
+// Return value:
+// - a function to receive the rest of the command.
+ITermDispatch::StringHandler AdaptDispatch::GlyphProtocolCommand()
+{
+    // The terminal that it's passed on to is the one that draws them, and that answers.
+    if (_api.IsConPTY())
+    {
+        return nullptr;
+    }
+
+    // The state machine has read the first character already.
+    return [this, command = std::string{ GlyphProtocol::Prefix.substr(0, 1) }, cut = false](const wchar_t ch) mutable {
+        if (ch == AsciiChars::ESC)
+        {
+            try
+            {
+                _executeGlyphProtocol(command, cut);
+            }
+            CATCH_LOG();
+            return false;
+        }
+        if (command.size() < GlyphProtocol::Prefix.size() && ch != static_cast<wchar_t>(GlyphProtocol::Prefix[command.size()]))
+        {
+            return false;
+        }
+        if (command.size() < GlyphProtocol::MaxLength)
+        {
+            command.push_back(gsl::narrow_cast<char>(ch));
+        }
+        else
+        {
+            cut = true;
+        }
+        return true;
+    };
+}
+
+void AdaptDispatch::_executeGlyphProtocol(const std::string_view command, const bool cut)
+{
+    if (!_glyphProtocol)
+    {
+        _glyphProtocol = std::make_shared<GlyphProtocol>();
+        _glyphProtocol->InFont = [this](const char32_t ch) {
+            return _renderer && _renderer->IsGlyphInFont(ch);
+        };
+    }
+
+    const auto before = _glyphProtocol->Glyphs();
+    const auto response = _glyphProtocol->Execute(command, cut);
+    if (_renderer && _glyphProtocol->Glyphs() != before)
+    {
+        _renderer->UpdateCustomGlyphs(_glyphProtocol->Glyphs());
+    }
+    if (!response.empty())
+    {
+        _api.ReturnResponse(L"\x1b_" + std::wstring{ response.begin(), response.end() } + L"\x1b\\");
+    }
 }
 
 KittyGraphics& AdaptDispatch::_graphics()
@@ -5038,4 +5109,13 @@ void AdaptDispatch::PlaySounds(const VTParameters parameters)
 void AdaptDispatch::SetOptionalFeatures(const til::enumset<OptionalFeature> features) noexcept
 {
     _optionalFeatures = features;
+}
+
+ITermDispatch::StringHandler AdaptDispatch::EnterTmuxControl(const VTParameters parameters)
+{
+    if (parameters.size() != 1 || parameters.at(0).value() != 1000)
+    {
+        return nullptr;
+    }
+    return _api.EnterTmuxControl();
 }

@@ -6,10 +6,16 @@
 #include "BellEventArgs.g.h"
 #include "NotificationEventArgs.g.h"
 #include "BasicPaneEvents.h"
+#include "../inc/PromptBox.h"
 
 namespace Mullion::Agents
 {
     struct Agent;
+}
+
+namespace winrt::Microsoft::Terminal::Settings
+{
+    struct TerminalSettings;
 }
 
 namespace winrt::TerminalApp::implementation
@@ -56,6 +62,8 @@ namespace winrt::TerminalApp::implementation
         void MarkAsDefterm();
         // Not to close by itself when its program ends, whatever the profile says.
         void StayOpen() noexcept { _stayOpen = true; }
+        // For a pane that isn't quite as its profile says. Called again for every settings reload.
+        void AdjustSettings(std::function<void(winrt::Microsoft::Terminal::Settings::TerminalSettings&)> adjust) { _adjustSettings = std::move(adjust); }
         void RememberLaunch(const winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs& args);
 
         winrt::Microsoft::Terminal::Settings::Model::Profile GetProfile() const
@@ -86,6 +94,9 @@ namespace winrt::TerminalApp::implementation
         };
         ForegroundProgram Foreground;
 
+        // What its agent's prompt holds. See TerminalPage.UnsentText.cpp.
+        ::Mullion::PromptBox::Keeper UnsentText;
+
         winrt::hstring Title() { return _control.Title(); }
         uint64_t TaskbarState() { return _control.TaskbarState(); }
         uint64_t TaskbarProgress() { return _control.TaskbarProgress(); }
@@ -93,6 +104,7 @@ namespace winrt::TerminalApp::implementation
         winrt::hstring Icon() const;
         Windows::Foundation::IReference<winrt::Windows::UI::Color> TabColor() const noexcept;
         winrt::Windows::UI::Xaml::Media::Brush BackgroundBrush();
+        bool AllowTmuxControl() const noexcept;
 
         float SnapDownToGrid(const TerminalApp::PaneSnapDirection direction, const float sizeToSnap);
         Windows::Foundation::Size GridUnitSize();
@@ -108,11 +120,14 @@ namespace winrt::TerminalApp::implementation
         std::shared_ptr<TerminalSettingsCache> _cache{};
         bool _isDefTermSession{ false };
         bool _stayOpen{ false };
+        std::function<void(winrt::Microsoft::Terminal::Settings::TerminalSettings&)> _adjustSettings;
         // The commandline, directory, title and tab color this pane was opened with,
         // each only if its profile has another one. See RememberLaunch.
         winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs _launch{ nullptr };
         winrt::hstring _resumeCommand{};
         winrt::hstring _resumeDirectory{};
+        // The profile's, for the thread of the connection, which is where tmux says hello.
+        std::atomic<bool> _allowTmuxControl{ false };
 
         struct ControlEventTokens
         {

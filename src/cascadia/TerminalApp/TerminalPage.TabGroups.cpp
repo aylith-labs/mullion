@@ -856,6 +856,10 @@ namespace winrt::TerminalApp::implementation
         {
             return;
         }
+        if (std::ranges::any_of(_tabs, [&](const auto& member) { const auto impl = _GetTabImpl(member); return impl->Group() == group && _HeldByTmux(impl); }))
+        {
+            return;
+        }
 
         // The same as moving one tab, see _MoveTab.
         ::TerminalApp::ActivityCause::Scope scope{ { .detail = fmt::format(FMT_COMPILE(L"to window {}"), std::wstring_view{ window }), .moving = true } };

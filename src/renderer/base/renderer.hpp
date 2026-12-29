@@ -63,6 +63,8 @@ namespace Microsoft::Console::Render
         void UpdateSoftFont(const std::span<const uint16_t> bitPattern,
                             const til::size cellSize,
                             const size_t centeringHint);
+        void UpdateCustomGlyphs(const std::shared_ptr<const CustomGlyphs>& glyphs);
+        bool IsGlyphInFont(char32_t ch);
 
         [[nodiscard]] HRESULT GetProposedFont(const int iDpi,
                                               const FontInfoDesired& FontInfoDesired,

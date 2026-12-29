@@ -151,6 +151,19 @@
                                               Target="{x:Bind Profile}" />
                 </StackPanel>
             </local:SettingsCard>
+
+            <!--  Show tmux Sessions As Tabs  -->
+            <local:SettingsCard x:Name="AllowTmuxControl"
+                                x:Uid="Profile_AllowTmuxControl"
+                                IsForkFeature="True">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.AllowTmuxControl, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="AllowTmuxControl"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
         </StackPanel>
     </Grid>
 </Page>

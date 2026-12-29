@@ -489,6 +489,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _WatchFor = profile.WatchFor();
         _PathTranslationStyle = profile.PathTranslationStyle();
         _DragDropDelimiter = profile.DragDropDelimiter();
+        _AllowTmuxControl = profile.AllowTmuxControl();
     }
 
     // Method Description:

@@ -209,6 +209,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(WorkingAnimation, WorkingAnimation);
         INHERITABLE_SETTING(Boolean, ResumeAgents);
         INHERITABLE_SETTING(Boolean, ResumeMultiplexers);
+        INHERITABLE_SETTING(Boolean, KeepUnsentText);
         INHERITABLE_SETTING(IVector<String>, ResumeExtraPrograms);
         INHERITABLE_SETTING(IVector<String>, ResumeExcludedPrograms);
         INHERITABLE_SETTING(Boolean, PersistBufferPeriodically);

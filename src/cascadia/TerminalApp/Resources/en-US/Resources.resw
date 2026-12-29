@@ -1012,6 +1012,38 @@
     <value>Waiting for you to sign in</value>
     <comment>Shown in the tooltip of a tab whose program needs a login or a password.</comment>
   </data>
+  <data name="ProgramStatus_Asleep" xml:space="preserve">
+    <value>Asleep</value>
+    <comment>Shown in the tooltip of a tab. The program was put to sleep and can go on later.</comment>
+  </data>
+  <data name="ProgramStatus_Held" xml:space="preserve">
+    <value>Not started yet</value>
+    <comment>Shown in the tooltip of a tab. The program was restored with the tab and starts when it is needed.</comment>
+  </data>
+  <data name="ProgramStatus_Exited" xml:space="preserve">
+    <value>Exited</value>
+    <comment>Shown in the tooltip of a tab. The program has ended.</comment>
+  </data>
+  <data name="ProgramStatus_Scheduled" xml:space="preserve">
+    <value>Scheduled</value>
+    <comment>Shown in the tooltip of a tab. The program does nothing until a time it has set. That time can follow after a comma.</comment>
+  </data>
+  <data name="ProgramStatus_Listening" xml:space="preserve">
+    <value>Listening</value>
+    <comment>Shown in the tooltip of a tab. The program does nothing until something it watches changes. How many things it watches can follow in brackets.</comment>
+  </data>
+  <data name="ProgramStatus_WaitingOnAgents" xml:space="preserve">
+    <value>Waiting on agents</value>
+    <comment>Shown in the tooltip of a tab. The program does nothing until other agents (AI assistants) it started are done. Their number can follow in brackets.</comment>
+  </data>
+  <data name="ProgramStatus_Starting" xml:space="preserve">
+    <value>Starting</value>
+    <comment>Shown in the tooltip of a tab. The program is busy starting.</comment>
+  </data>
+  <data name="ProgramStatus_Backgrounded" xml:space="preserve">
+    <value>In the background</value>
+    <comment>Shown in the tooltip of a tab. The program was moved to the background of its shell.</comment>
+  </data>
   <data name="ProgramsWaiting_One" xml:space="preserve">
     <value>1 program is waiting for you</value>
     <comment>Tooltip of the notification area icon, and read out for the badge on the taskbar button.</comment>
@@ -2407,5 +2439,17 @@ For all available options, run 'wt new-tab --help'.</value>
   </data>
   <data name="OutsideControl_HideSecretsName" xml:space="preserve">
     <value>Hide it again</value>
+  </data>
+  <data name="TmuxControlInfo" xml:space="preserve">
+    <value>The windows of this tmux session are tabs now. Press Q here to detach and leave them running.</value>
+    <comment>Shown in the terminal that "tmux -CC" was started in. {Locked="tmux"} {Locked="Q"}</comment>
+  </data>
+  <data name="TmuxControlOff" xml:space="preserve">
+    <value>tmux wants to show its windows as tabs. To let it, turn on "Show tmux windows as tabs" in the settings of this profile. Press Enter here to leave.</value>
+    <comment>Shown in the terminal that "tmux -CC" was started in. {Locked="tmux"} The text in quotes is Profile_AllowTmuxControl.Header of the settings.</comment>
+  </data>
+  <data name="NewTmuxWindowMenuItem" xml:space="preserve">
+    <value>New tmux window</value>
+    <comment>An item of the new tab menu, while tmux is attached to. {Locked="tmux"}</comment>
   </data>
 </root>

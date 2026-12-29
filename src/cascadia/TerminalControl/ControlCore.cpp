@@ -19,6 +19,7 @@
 #include "../../renderer/atlas/AtlasEngine.h"
 #include "../../renderer/base/renderer.hpp"
 #include "../../renderer/uia/UiaRenderer.hpp"
+#include "../../terminal/adapter/adaptDispatch.hpp"
 #include "../../types/inc/CodepointWidthDetector.hpp"
 #include "../../types/inc/utils.hpp"
 
@@ -157,6 +158,30 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         auto pfnWindowSizeChanged = [this](auto&& PH1, auto&& PH2) { _terminalWindowSizeChanged(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2)); };
         _terminal->SetWindowSizeChangedCallback(pfnWindowSizeChanged);
+
+        _terminal->SetEnterTmuxControlCallback([this]() -> std::function<bool(wchar_t)> {
+            const auto args = winrt::make_self<EnterTmuxControlEventArgs>();
+            EnterTmuxControl.raise(*this, *args);
+            if (auto inputCallback = args->InputCallback())
+            {
+                _tmuxControlMode.store(true, std::memory_order_relaxed);
+                return [this, inputCallback = std::move(inputCallback), line = std::wstring{}](wchar_t ch) mutable -> bool {
+                    // The ESC is the end of it, however it came about.
+                    line.push_back(ch);
+                    if (ch == L'\x1b')
+                    {
+                        _tmuxControlMode.store(false, std::memory_order_relaxed);
+                    }
+                    if (ch == L'\n' || ch == L'\x1b')
+                    {
+                        inputCallback(winrt_wstring_to_array_view(line));
+                        line.clear();
+                    }
+                    return true;
+                };
+            }
+            return nullptr;
+        });
 
         // MSFT 33353327: Initialize the renderer in the ctor instead of Initialize().
         // We need the renderer to be ready to accept new engines before the SwapChainPanel is ready to go.
@@ -375,6 +400,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closeConnection();
 
         _connection = newConnection;
+        _tmuxControlMode.store(false, std::memory_order_relaxed);
         if (_connection)
         {
             // Subscribe to the connection's disconnected event and call our connection closed handlers.
@@ -487,7 +513,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
             }
 
-            _terminal->Create(viewportSize, _settings.HistorySize(), *_renderer);
+            _terminal->Create(_fixedSize.value_or(viewportSize), _settings.HistorySize(), *_renderer);
             _terminal->UpdateSettings(_settings);
 
             if (SwapChainChanged)
@@ -570,9 +596,43 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - <none>
     void ControlCore::_sendInputToConnection(std::wstring_view wstr)
     {
-        if (_connection)
+        // tmux takes what it reads now for commands. See SendTmuxCommand.
+        if (_connection && !_tmuxControlMode.load(std::memory_order_relaxed))
         {
             _connection.WriteInput(winrt_wstring_to_array_view(wstr));
+        }
+    }
+
+    // Method Description:
+    // - Writes a command to the tmux that runs in here in control mode (tmux -CC).
+    // Return Value:
+    // - false if there is none, or not any longer. The shell would run the command.
+    bool ControlCore::SendTmuxCommand(const std::wstring_view command)
+    {
+        if (!_connection || !_tmuxControlMode.load(std::memory_order_relaxed))
+        {
+            return false;
+        }
+        _connection.WriteInput(winrt_wstring_to_array_view(command));
+        return true;
+    }
+
+    // Method Description:
+    // - Gives the terminal a size in cells of its own, for a program whose screen has that size
+    //   whatever fits in here: a pane of tmux. What doesn't fit isn't shown.
+    // - The connection still gets to know what would fit.
+    void ControlCore::SetFixedSize(const til::size size)
+    {
+        const auto lock = _terminal->LockForWriting();
+        const til::size fixedSize{ std::max(size.width, MINIMUM_VISIBLE_CELLS), std::max(size.height, MINIMUM_VISIBLE_CELLS) };
+        if (_fixedSize == fixedSize)
+        {
+            return;
+        }
+        _fixedSize = fixedSize;
+        if (_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            _refreshSizeUnderLock();
         }
     }
 
@@ -1672,13 +1732,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // actually change size. No need to notify the connection of this no-op.
         const auto cols = std::max(vp.Width(), MINIMUM_VISIBLE_CELLS);
         const auto rows = std::max(vp.Height(), MINIMUM_VISIBLE_CELLS);
-        const auto hr = _terminal->UserResize({ cols, rows });
+        if (_fixedSize && _connection)
+        {
+            _connection.Resize(rows, cols);
+        }
+        const auto hr = _terminal->UserResize(_fixedSize.value_or(til::size{ cols, rows }));
         if (FAILED(hr) || hr == S_FALSE)
         {
             return;
         }
 
-        if (_connection)
+        if (!_fixedSize && _connection)
         {
             _connection.Resize(rows, cols);
         }
@@ -1933,6 +1997,41 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    void ControlCore::InjectTextAtCursor(const winrt::hstring& text)
+    {
+        if (text.empty())
+        {
+            return;
+        }
+
+        const auto lock = _terminal->LockForWriting();
+        std::wstring_view remaining{ text };
+
+        // Process one line at a time
+        for (;;)
+        {
+            const auto lf = remaining.find(L'\n');
+            auto line = remaining.substr(0, lf);
+            if (line.ends_with(L'\r'))
+            {
+                line.remove_suffix(1);
+            }
+
+            // This will not just print the line but also handle delay wrap, etc.
+            if (!line.empty())
+            {
+                _terminal->GetAdaptDispatch().PrintString(line);
+            }
+
+            if (lf == std::wstring_view::npos)
+            {
+                break;
+            }
+            _terminal->GetAdaptDispatch().LineFeed(DispatchTypes::LineFeedType::WithReturn);
+            remaining.remove_prefix(lf + 1);
+        }
+    }
+
     FontInfo ControlCore::GetFont() const
     {
         return _actualFont;
@@ -2066,11 +2165,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // One of several tasks. Say which.
             message = message.empty() ? record->title : record->title + L": " + message;
         }
+        const auto reason = Status::ReasonOf(*record);
         return make<implementation::ProgramStatusInfo>(static_cast<Control::ProgramState>(record->state),
                                                        static_cast<Control::ProgramNeed>(record->need),
                                                        record->progress ? Windows::Foundation::IReference<uint32_t>{ *record->progress } : nullptr,
                                                        hstring{ record->app },
-                                                       hstring{ message });
+                                                       hstring{ message },
+                                                       hstring{ reason },
+                                                       !reason.empty() && record->until ? Windows::Foundation::IReference<uint64_t>{ *record->until } : nullptr,
+                                                       !reason.empty() && record->count ? Windows::Foundation::IReference<uint32_t>{ *record->count } : nullptr);
     }
 
     void ControlCore::MarkProgramStatusSeen()
@@ -3039,6 +3142,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // 0 and rejoins wrapped rows.
     hstring ControlCore::ReadViewportText(int32_t maxRows) const
     {
+        // There is no buffer before the control has been laid out for the first time.
+        if (!_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            return {};
+        }
+
         const auto lock = _terminal->LockForReading();
         const auto& textBuffer = _terminal->GetTextBuffer();
         const auto [top, bottom] = _viewportRowRange(textBuffer, maxRows);
@@ -3077,6 +3186,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (needle.empty())
         {
             return true;
+        }
+        if (!_initializedTerminal.load(std::memory_order_relaxed))
+        {
+            return false;
         }
 
         const auto lock = _terminal->LockForReading();

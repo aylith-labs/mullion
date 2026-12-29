@@ -7,6 +7,7 @@
 #include <mmsystem.h>
 
 #include "TerminalSettingsCache.h"
+#include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "ActivityCause.h"
 #include "../../types/inc/utils.hpp"
 
@@ -44,6 +45,7 @@ namespace winrt::TerminalApp::implementation
         _cache{ cache },
         _profile{ profile }
     {
+        _allowTmuxControl.store(_profile.AllowTmuxControl(), std::memory_order_relaxed);
         _setupControlEvents();
         RememberLaunch(_argsFromSettings(_control.Settings()));
     }
@@ -386,13 +388,20 @@ namespace winrt::TerminalApp::implementation
     }
 
     void TerminalPaneContent::UpdateSettings(const CascadiaSettings& settings,
-                                             const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& /*windowSettings*/)
+                                             const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings)
     {
         // Reload our profile from the settings model to propagate bell mode, icon, and close on exit mode (anything that uses _profile).
         const auto profile{ settings.FindProfile(_profile.Guid()) };
         _profile = profile ? profile : settings.ProfileDefaults();
+        _allowTmuxControl.store(_profile.AllowTmuxControl(), std::memory_order_relaxed);
 
-        if (const auto settings{ _cache->TryLookup(_profile) })
+        if (_adjustSettings)
+        {
+            const auto own{ winrt::Microsoft::Terminal::Settings::TerminalSettings::CreateWithProfile(settings, windowSettings, _profile) };
+            _adjustSettings(*own.DefaultSettings());
+            _control.UpdateControlSettings(*own.DefaultSettings(), own.UnfocusedSettings().try_as<winrt::Microsoft::Terminal::Control::IControlAppearance>());
+        }
+        else if (const auto settings{ _cache->TryLookup(_profile) })
         {
             _control.UpdateControlSettings(settings->DefaultSettings(), settings->UnfocusedSettings());
         }
@@ -410,6 +419,11 @@ namespace winrt::TerminalApp::implementation
     winrt::Windows::UI::Xaml::Media::Brush TerminalPaneContent::BackgroundBrush()
     {
         return _control.BackgroundBrush();
+    }
+
+    bool TerminalPaneContent::AllowTmuxControl() const noexcept
+    {
+        return _allowTmuxControl.load(std::memory_order_relaxed);
     }
 
     float TerminalPaneContent::SnapDownToGrid(const TerminalApp::PaneSnapDirection direction, const float sizeToSnap)

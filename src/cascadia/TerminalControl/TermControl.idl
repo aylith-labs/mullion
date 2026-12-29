@@ -104,6 +104,7 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<Object, Object> ReadOnlyChanged;
         event Windows.Foundation.TypedEventHandler<Object, Object> FocusFollowMouseRequested;
         event Windows.Foundation.TypedEventHandler<Object, WindowSizeChangedEventArgs> WindowSizeChanged;
+        event Windows.Foundation.TypedEventHandler<Object, EnterTmuxControlEventArgs> EnterTmuxControl;
 
         event Windows.Foundation.TypedEventHandler<Object, CompletionsChangedEventArgs> CompletionsChanged;
 
@@ -191,6 +192,12 @@ namespace Microsoft.Terminal.Control
         // This is a stopgap until GH#20164 removes StringSent
         // It prevents us from entering an infinite broadcast loop
         void WriteInputStringWithoutBroadcast(String text, WriteInputStringType type);
+        // Prints text as if the program did.
+        void InjectTextAtCursor(String text);
+        // For the tmux that runs in here in control mode. False if there is none.
+        Boolean SendTmuxCommand(String command);
+        // For a program whose screen has a size of its own, such as a pane of tmux.
+        void SetFixedSize(Int32 columns, Int32 rows);
 
         void BellLightOn();
 

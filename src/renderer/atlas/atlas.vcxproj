@@ -18,6 +18,7 @@
     <ClCompile Include="BackendD2D.cpp" />
     <ClCompile Include="BackendD3D.cpp" />
     <ClCompile Include="BuiltinGlyphs.cpp" />
+    <ClCompile Include="CustomGlyphs.cpp" />
     <ClCompile Include="dwrite_helpers.cpp" />
     <ClCompile Include="DWriteTextAnalysis.cpp" />
     <ClCompile Include="pch.cpp">
@@ -33,6 +34,7 @@
     <ClInclude Include="BackendD2D.h" />
     <ClInclude Include="BackendD3D.h" />
     <ClInclude Include="BuiltinGlyphs.h" />
+    <ClInclude Include="CustomGlyphs.h" />
     <ClInclude Include="common.h" />
     <ClInclude Include="dwrite_helpers.h" />
     <ClInclude Include="DWriteTextAnalysis.h" />

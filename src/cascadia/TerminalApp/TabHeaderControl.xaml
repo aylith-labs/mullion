@@ -133,6 +133,13 @@
                       FontSize="12"
                       Glyph="&#xE783;"
                       Visibility="{x:Bind TabStatus.IsProgramFailed, Mode=OneWay}" />
+            <FontIcon x:Name="HeaderProgramRestingIcon"
+                      Margin="0,0,8,0"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="12"
+                      Glyph="&#xE823;"
+                      Opacity="0.6"
+                      Visibility="{x:Bind TabStatus.IsProgramResting, Mode=OneWay}" />
             <FontIcon x:Name="HeaderBellIndicator"
                       Margin="0,0,8,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"

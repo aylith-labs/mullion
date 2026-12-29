@@ -52,6 +52,17 @@ HRESULT RenderEngineBase::UpdateSoftFont(const std::span<const uint16_t> /*bitPa
     return S_FALSE;
 }
 
+HRESULT RenderEngineBase::UpdateCustomGlyphs(const std::shared_ptr<const CustomGlyphs>& /*glyphs*/) noexcept
+{
+    return S_FALSE;
+}
+
+HRESULT RenderEngineBase::IsGlyphInFont(const char32_t /*ch*/, _Out_ bool* const pResult) noexcept
+{
+    *pResult = false;
+    return S_FALSE;
+}
+
 HRESULT RenderEngineBase::PrepareRenderInfo(RenderFrameInfo /*info*/) noexcept
 {
     return S_FALSE;

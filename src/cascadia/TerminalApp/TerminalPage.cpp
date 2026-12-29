@@ -31,6 +31,7 @@
 #include "SplitChoice.h"
 #include "TabRowControl.h"
 #include "TerminalSettingsCache.h"
+#include "TmuxControl.h"
 
 #include "LaunchPositionRequest.g.cpp"
 #include "WindowListEntry.g.cpp"
@@ -368,6 +369,8 @@ namespace winrt::TerminalApp::implementation
         {
             _RefreshUIForSettingsReload();
         }
+
+        _SetUpUnsentText();
 
         // Upon settings update we reload the system settings for scrolling as well.
         // TODO: consider reloading this value periodically.
@@ -2231,6 +2234,21 @@ namespace winrt::TerminalApp::implementation
             newTabFlyout.Items().Append(item);
         }
 
+        if (!_tmuxControls.empty())
+        {
+            auto tmuxItem = WUX::Controls::MenuFlyoutItem{};
+            tmuxItem.Text(RS_(L"NewTmuxWindowMenuItem"));
+            tmuxItem.Click([weakThis{ get_weak() }](auto&&, auto&&) {
+                if (const auto page{ weakThis.get() }; page && !page->_tmuxControls.empty())
+                {
+                    const auto tmux{ page->_TmuxOf(page->_GetFocusedTabImpl()) };
+                    (tmux ? tmux : page->_tmuxControls.back())->NewWindow(false);
+                }
+            });
+            newTabFlyout.Items().Append(WUX::Controls::MenuFlyoutSeparator{});
+            newTabFlyout.Items().Append(tmuxItem);
+        }
+
         // add menu separator
         auto separatorItem = WUX::Controls::MenuFlyoutSeparator{};
         newTabFlyout.Items().Append(separatorItem);
@@ -2668,6 +2686,16 @@ namespace winrt::TerminalApp::implementation
                         WI_IsFlagSet(rAltState, CoreVirtualKeyStates::Down);
 
         const auto dispatchToElevatedWindow = ctrlPressed && !IsRunningElevated();
+
+        // Next to a window of tmux, a new one is another of those.
+        if (const auto tab{ _GetFocusedTabImpl() }; !shiftPressed && !ctrlPressed && _IsPlainTerminal(newTerminalArgs))
+        {
+            if (const auto tmux{ _TmuxOf(tab) })
+            {
+                altPressed ? tmux->SplitPane(tab, SplitDirection::Automatic, 0.5f, false) : tmux->NewWindow(false);
+                return;
+            }
+        }
 
         auto sessionType = "";
         if ((shiftPressed || dispatchToElevatedWindow) && !debugTap)
@@ -3462,6 +3490,11 @@ namespace winrt::TerminalApp::implementation
     {
         if (const auto tabImpl{ _GetFocusedTabImpl() })
         {
+            if (const auto tmux{ _TmuxOf(tabImpl) })
+            {
+                tmux->SwapPane(tabImpl, direction);
+                return true;
+            }
             _UnZoomIfNeeded();
             return tabImpl->SwapPane(direction);
         }
@@ -3651,10 +3684,23 @@ namespace winrt::TerminalApp::implementation
         }
 
         std::vector<ActionAndArgs> actions;
+        const auto focused = _GetFocusedTabImpl();
+        std::optional<uint32_t> idx;
+        uint32_t saved{ 0 };
 
-        for (auto tab : _tabs)
+        for (const auto& tab : _tabs)
         {
-            auto t = winrt::get_self<implementation::Tab>(tab);
+            const auto t = _GetTabImpl(tab);
+            // tmux still has these, and shows them once it is attached to again.
+            if (_TmuxOf(t))
+            {
+                continue;
+            }
+            if (t == focused)
+            {
+                idx = saved;
+            }
+            ++saved;
             auto tabActions = t->BuildStartupActions(BuildStartupKind::Persist);
             actions.insert(actions.end(), std::make_move_iterator(tabActions.begin()), std::make_move_iterator(tabActions.end()));
         }
@@ -3666,8 +3712,7 @@ namespace winrt::TerminalApp::implementation
         }
 
         // if the focused tab was not the last tab, restore that
-        auto idx = _GetFocusedTabIndex();
-        if (idx && idx != tabCount - 1)
+        if (idx && idx != saved - 1)
         {
             ActionAndArgs action;
             action.Action(ShortcutAction::SwitchToTab);
@@ -3946,7 +3991,7 @@ namespace winrt::TerminalApp::implementation
 
         auto focusedTab{ _GetFocusedTabImpl() };
 
-        if (!focusedTab)
+        if (!focusedTab || _TmuxOf(focusedTab) || (!windowId.empty() && _HeldByTmux(focusedTab)))
         {
             return false;
         }
@@ -4020,7 +4065,7 @@ namespace winrt::TerminalApp::implementation
             auto targetTab = _GetTabImpl(_tabs.GetAt(tabIdx));
             // if the selected tab is not a host of terminals (e.g. settings)
             // don't attempt to add a pane to it.
-            if (!targetTab)
+            if (!targetTab || _TmuxOf(targetTab))
             {
                 return false;
             }
@@ -4117,6 +4162,10 @@ namespace winrt::TerminalApp::implementation
                 windowId == winrt::to_hstring(WindowProperties().WindowId()))
             {
                 return true;
+            }
+            if (_HeldByTmux(tab))
+            {
+                return false;
             }
 
             if (tab)
@@ -4330,6 +4379,13 @@ namespace winrt::TerminalApp::implementation
         {
             return;
         }
+
+        // The panes of tmux are its own.
+        if (_TmuxOf(activeTab))
+        {
+            _CreateNewTabFromPane(newPane);
+            return;
+        }
         const auto contentWidth = static_cast<float>(_tabContent.ActualWidth());
         const auto contentHeight = static_cast<float>(_tabContent.ActualHeight());
         const winrt::Windows::Foundation::Size availableSpace{ contentWidth, contentHeight };
@@ -4369,7 +4425,7 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void TerminalPage::_ToggleSplitOrientation()
     {
-        if (const auto tabImpl{ _GetFocusedTabImpl() })
+        if (const auto tabImpl{ _GetFocusedTabImpl() }; tabImpl && !_TmuxOf(tabImpl))
         {
             _UnZoomIfNeeded();
             tabImpl->ToggleSplitOrientation();
@@ -4708,6 +4764,12 @@ namespace winrt::TerminalApp::implementation
         // an indefinite amount of time. Avoid freezes and deadlocks by running this on a background thread.
         assert(!dispatcher.HasThreadAccess());
         control.WriteInputString(text, WriteInputStringType::Clipboard);
+
+        co_await wil::resume_foreground(dispatcher);
+        if (const auto strongThis = weakThis.get())
+        {
+            strongThis->_RememberPaste(control.ContentId(), text);
+        }
     }
     CATCH_LOG();
 
@@ -5787,6 +5849,8 @@ namespace winrt::TerminalApp::implementation
             original->SetActive();
         }
 
+        _ListenForTmux(paneContent);
+
         _recordPaneOpened(resultPane);
         return resultPane;
     }
@@ -5953,6 +6017,10 @@ namespace winrt::TerminalApp::implementation
         // the TermControl.RestartTerminalRequested event doesn't actually pass
         // any args upwards itself. If we ever change this, make sure you check
         // for nulls
+        if (_TmuxOf(paneContent.try_as<IPaneContent>()))
+        {
+            return;
+        }
         if (const auto& connection{ _duplicateConnectionForRestart(paneContent) })
         {
             // Reset the terminal's VT state before attaching the new connection.
@@ -8628,6 +8696,12 @@ namespace winrt::TerminalApp::implementation
         tabImpl.copy_from(winrt::get_self<Tab>(tabBase));
         if (tabImpl)
         {
+            // It can only change places in this window.
+            if (_HeldByTmux(tabImpl))
+            {
+                return;
+            }
+
             // First: stash the tab we started dragging.
             // We're going to be asked for this.
             _stashed.draggedTab = tabImpl;

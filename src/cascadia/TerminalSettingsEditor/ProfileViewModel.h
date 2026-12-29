@@ -207,6 +207,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, NotifyOnCommandFinishAction)    \
     X(_profile, WatchFor)                       \
     X(_profile, WatchForAction)                 \
+    X(_profile, AllowTmuxControl)               \
     X(_profile, AnswerbackMessage)              \
     X(_profile, RainbowSuggestions)             \
     X(_profile, PathTranslationStyle)           \
