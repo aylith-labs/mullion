@@ -528,7 +528,7 @@ window.FEATURES = [
     id: "file-previews", title: "Preview local files on hover",
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-10",
-    commits: ["4af7de077","096cfaefd","7907f1392","b2c1233f2","0153330ae","fba94e74f","41ea80fe6","866c64c76","fe9df1b39","d34cb8ecf","37aa9437a","f372dbd4c","cfee4dd78","de734ad18","e15c13c7e","3de6c1565","ae185e015","b2ba37e1a","a15af4c9d","94e2fd04b","b901f856f","8e4fcfd0d","e417d5220"], files: 122, ins: 4973, del: 1351,
+    commits: ["4af7de077","096cfaefd","7907f1392","b2c1233f2","0153330ae","fba94e74f","41ea80fe6","866c64c76","fe9df1b39","d34cb8ecf","37aa9437a","f372dbd4c","cfee4dd78","de734ad18","e15c13c7e","3de6c1565","ae185e015","b2ba37e1a","a15af4c9d","94e2fd04b","b901f856f","8e4fcfd0d","e417d5220","e03e25853"], files: 122, ins: 5050, del: 1355,
     desc: "Hovering a path to a local file — on Windows or inside WSL — previews it with no rule or integration: text with syntax colouring, Markdown rendered, an image, the first page of a PDF, or the text of a Word, Excel or PowerPoint file, read locally without Office. A folder lists what is in it, and a link — a WSL symlink such as /etc/os-release included — previews what it points to. Show in pane adds line numbers, zoom, and page and sheet pickers.",
   },
   {
