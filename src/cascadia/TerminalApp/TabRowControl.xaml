@@ -142,6 +142,17 @@
                     </Button>
 
                     <!--
+                        Outside control: programs that type or run actions from
+                        outside, and the questions they wait on. TerminalPage draws
+                        it (OutsidePanel::PaintBadge) and shows what hangs from it.
+                    -->
+                    <Button x:Name="OutsideButton"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed" />
+
+                    <!--
+                        The same without anybody being asked
+                        (experimental.controlPipeAsks off).
                         The control pipe badge (doc/control-pipe.md). Collapsed until
                         this window sees a pipe request, so a Terminal nothing drives
                         looks exactly as it did; from then on it stays, with a count of

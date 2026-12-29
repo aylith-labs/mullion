@@ -266,6 +266,9 @@
       <DependentUpon>TerminalPage.xaml</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
+    <ClCompile Include="TerminalPage.OutsideControl.cpp">
+      <DependentUpon>TerminalPage.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="TerminalPage.Streamer.cpp">
       <DependentUpon>TerminalPage.xaml</DependentUpon>
     </ClCompile>

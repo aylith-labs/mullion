@@ -547,6 +547,7 @@ namespace winrt::TerminalApp::implementation
                 ShowBellIndicator(false);
             }
             _TextMatchesSeen();
+            OutsideTyped({});
         }
     }
 
@@ -708,7 +709,7 @@ namespace winrt::TerminalApp::implementation
     //   has room for one of the two.
     bool Tab::_ProgressReplacesIcon() const
     {
-        return _showsProgress && (!::Mullion::Agents::IsIcon(_lastIconPath) || (_pinned && _pinnedToIcon));
+        return _outsideTyped || _showsProgress && (!::Mullion::Agents::IsIcon(_lastIconPath) || (_pinned && _pinnedToIcon));
     }
 
     void Tab::WorkingLook(const winrt::Microsoft::Terminal::UI::WorkingLook look)
@@ -737,6 +738,28 @@ namespace winrt::TerminalApp::implementation
         _textMatches += count;
         _tabStatus.WatchCount(_textMatches > 99 ? winrt::hstring{ L"99+" } : winrt::to_hstring(_textMatches));
         _tabStatus.ShowsWatch(true);
+    }
+
+    void Tab::OutsideAsks(const bool asks)
+    {
+        ASSERT_UI_THREAD();
+
+        if (std::exchange(_outsideAsks, asks) != asks)
+        {
+            _headerControl.ShowOutsideLine(asks);
+        }
+    }
+
+    void Tab::OutsideTyped(const winrt::hstring& toolTip)
+    {
+        ASSERT_UI_THREAD();
+
+        if (_outsideTyped || !toolTip.empty())
+        {
+            _outsideTyped = !toolTip.empty();
+            _headerControl.ShowOutsideSign(toolTip);
+            _UpdateCompactLook();
+        }
     }
 
     void Tab::_TextMatchesSeen()

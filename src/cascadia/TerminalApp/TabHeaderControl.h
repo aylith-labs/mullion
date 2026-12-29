@@ -18,6 +18,8 @@ namespace winrt::TerminalApp::implementation
         void HideGroup();
         void ShowIcon(const Windows::UI::Xaml::Controls::IconElement& icon);
         double GroupChipWidth();
+        void ShowOutsideLine(bool show);
+        void ShowOutsideSign(const winrt::hstring& toolTip);
         void GroupChipClickHandler(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& e);
 
         void RenameBoxLostFocusHandler(const winrt::Windows::Foundation::IInspectable& sender,

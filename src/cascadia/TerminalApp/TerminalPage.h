@@ -19,6 +19,7 @@
 #include "WindowListRequest.g.h"
 #include "Toast.h"
 #include "JumplistIconCache.h"
+#include "OutsidePanel.h"
 #include "ActivityRecord.h"
 
 #include "WindowsPackageManagerFactory.h"
@@ -231,6 +232,13 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeStatus ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, hstring requireContains);
         TerminalApp::ControlPipeHoverResult ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);
+
+        // Asking before a program outside does something. See
+        // TerminalPage.OutsideControl.cpp; UI thread only.
+        void OutsideControlChanged(bool asks, bool leads);
+        void OutsideControlNotify();
+        bool OutsideControlGoToTab(uint64_t id);
+        bool HasOutsideTab(uint64_t id) const;
 
         // A mullion:// link. See TerminalPage.Links.cpp
         safe_void_coroutine OpenLink(winrt::hstring text);
@@ -598,6 +606,24 @@ namespace winrt::TerminalApp::implementation
 
         winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
         void _FollowStreamerMode();
+
+        // What hangs from the badge. Null as long as nobody is asked.
+        std::shared_ptr<OutsidePanel::Panel> _outside;
+        std::optional<OutsidePanel::Badge> _outsideBadge;
+        Windows::UI::Xaml::FrameworkElement::LayoutUpdated_revoker _outsideLayout;
+        bool _outsideWired{ false };
+        // The newest entry whose tab was marked.
+        uint64_t _outsideMarked{ 0 };
+        // Every window's page; all of them are on this thread.
+        static inline std::vector<winrt::weak_ref<TerminalPage>> _outsidePages;
+        void _makeOutside(const Microsoft::Terminal::Settings::Model::OutsideControl& control);
+        void _outsideDrawn();
+        safe_void_coroutine _outsideTest();
+        void _placeOutside();
+        void _drawOutsideBadge();
+        void _outsideTabAsked(uint64_t id);
+        void _markTypedTabs(const Microsoft::Terminal::Settings::Model::OutsideControl& control);
+
         static ::Microsoft::Terminal::Core::ControlKeyStates _GetPressedModifierKeys() noexcept;
         static void _ClearKeyboardState(const WORD vkey, const WORD scanCode) noexcept;
         void _HookupKeyBindings(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap) noexcept;

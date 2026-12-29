@@ -1576,6 +1576,27 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void TerminalWindow::OutsideControlChanged(const bool asks, const bool leads)
+    {
+        if (_root)
+        {
+            _root->OutsideControlChanged(asks, leads);
+        }
+    }
+
+    void TerminalWindow::OutsideControlNotify()
+    {
+        if (_root)
+        {
+            _root->OutsideControlNotify();
+        }
+    }
+
+    bool TerminalWindow::HasOutsideTab(const uint64_t id) const
+    {
+        return _root && _root->HasOutsideTab(id);
+    }
+
     bool TerminalWindow::ShouldImmediatelyHandoffToElevated()
     {
         return _root != nullptr ? _root->ShouldImmediatelyHandoffToElevated(_settings) : false;

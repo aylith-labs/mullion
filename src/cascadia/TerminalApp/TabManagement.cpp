@@ -1445,6 +1445,9 @@ namespace winrt::TerminalApp::implementation
 
     void TerminalPage::_UpdatedSelectedTab(const winrt::TerminalApp::Tab& tab)
     {
+        // The line under the tab a question is about is only for one that isn't open.
+        const auto outside = wil::scope_exit([&]() { _outsideDrawn(); });
+
         // Unfocus all the tabs.
         for (const auto& tab : _tabs)
         {

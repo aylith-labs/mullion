@@ -62,6 +62,15 @@ namespace OutsidePanel
     Badge BadgeOf(const MTSM::OutsideControl& control);
     void PaintBadge(const WUXC::Button& button, const Kit& kit, const Badge& badge);
 
+    // A question in three lines of plain text, for a notification.
+    struct Notice
+    {
+        winrt::hstring title;
+        winrt::hstring text;
+        winrt::hstring reason;
+    };
+    Notice NoticeOf(const MTSM::OutsideQuestion& question);
+
     // Where there is room for it, in the coordinates of the parent.
     struct Place
     {

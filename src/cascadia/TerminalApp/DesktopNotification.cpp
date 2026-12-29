@@ -46,7 +46,7 @@ namespace winrt::TerminalApp::implementation
     {
         try
         {
-            if (!ShouldSendNotification())
+            if (!args.Always && !ShouldSendNotification())
             {
                 return;
             }
@@ -61,13 +61,17 @@ namespace winrt::TerminalApp::implementation
             //     </binding>
             //   </visual>
             // </toast>
-            auto toastXml = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02);
+            auto toastXml = ToastNotificationManager::GetTemplateContent(args.Detail.empty() ? ToastTemplateType::ToastText02 : ToastTemplateType::ToastText04);
             auto textNodes = toastXml.GetElementsByTagName(L"text");
 
             // First <text> is the title
             textNodes.Item(0).InnerText(args.Title);
             // Second <text> is the body
             textNodes.Item(1).InnerText(args.Message);
+            if (!args.Detail.empty())
+            {
+                textNodes.Item(2).InnerText(args.Detail);
+            }
 
             auto toastElement = toastXml.DocumentElement();
 
@@ -125,5 +129,24 @@ namespace winrt::TerminalApp::implementation
             // ignore the error.
             LOG_CAUGHT_EXCEPTION();
         }
+    }
+
+    void DesktopNotification::Withdraw(const winrt::hstring& tag)
+    {
+        try
+        {
+            const auto history = ToastNotificationManager::History();
+            if (IsPackaged())
+            {
+                history.Remove(tag, L"WindowsTerminal");
+                return;
+            }
+            wil::unique_cotaskmem_string aumid;
+            if (SUCCEEDED(GetCurrentProcessExplicitAppUserModelID(&aumid)))
+            {
+                history.Remove(tag, L"WindowsTerminal", aumid.get());
+            }
+        }
+        CATCH_LOG();
     }
 }

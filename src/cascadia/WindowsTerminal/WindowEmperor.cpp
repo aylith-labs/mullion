@@ -487,6 +487,9 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
 {
     _assertIsMainThread();
 
+    // Whatever comes of it, the windows have to know.
+    const auto follow = wil::scope_exit([&]() { FollowOutsideControl(); });
+
     if (!settings.ControlPipeEnabled())
     {
         _controlPipe.reset();
@@ -497,6 +500,16 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
     // slips in ahead of it.
     const auto asked = _controlPipeAsking->IsOn();
     _controlPipeAsking->TurnOn(settings.ControlPipeAsks());
+    if (_controlPipeAsking->IsOn() && !_outsideChanged)
+    {
+        _outsideChanged = _controlPipeAsking->Control().Changed(winrt::auto_revoke, [posted = _outsidePosted, window = _window.get()](auto&&, auto&&) {
+            // Any thread, and as often as programs ask: one message for all of them.
+            if (!posted->exchange(true) && !PostMessageW(window, WM_OUTSIDE_CONTROL, 0, 0))
+            {
+                posted->store(false);
+            }
+        });
+    }
     if (!asked && _controlPipeAsking->IsOn() && _controlPipeAsking->Control().WantsFirstStart())
     {
         [](winrt::Microsoft::Terminal::Settings::Model::OutsideControl control) -> winrt::fire_and_forget {
@@ -552,6 +565,123 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
     if (server->Start())
     {
         _controlPipe = std::move(server);
+    }
+}
+
+void WindowEmperor::FollowOutsideControl() const
+{
+    if (!_outsidePosted->exchange(true) && !PostMessageW(_window.get(), WM_OUTSIDE_CONTROL, 0, 0))
+    {
+        _outsidePosted->store(false);
+    }
+}
+
+// Tells every window what outside control has to show, and one of them that
+// questions open there: the one in front, or else the one with the tab that the
+// oldest question is about. Nothing here brings a window forward or moves the
+// keyboard; if Mullion isn't in front, the taskbar button flashes or a
+// notification leads there.
+void WindowEmperor::_followOutsideControl()
+{
+    _assertIsMainThread();
+    using winrt::Microsoft::Terminal::Settings::Model::OutsideBehind;
+
+    // Before anything is read: what changes from here on posts again.
+    _outsidePosted->store(false);
+
+    const auto& control = _controlPipeAsking->Control();
+    if (!control)
+    {
+        return;
+    }
+    const auto asks = _controlPipeAsking->IsOn();
+
+    // Lets waiting time run out, and comes back when it does so next.
+    const auto next = control.Tick();
+    if (!std::exchange(_outsideTimerIsSet, true))
+    {
+        _outsideTimer.Tick([this](auto&&, auto&&) {
+            _outsideTimer.Stop();
+            FollowOutsideControl();
+        });
+    }
+    _outsideTimer.Stop();
+    if (next >= 0)
+    {
+        _outsideTimer.Interval(std::chrono::milliseconds{ std::clamp<int64_t>(next, 20, 60'000) });
+        _outsideTimer.Start();
+    }
+
+    const auto questions = control.Questions();
+    const auto oldest = questions.Size() != 0 ? questions.GetAt(0) : nullptr;
+    const auto find = [&](auto&& wanted) -> AppHost* {
+        for (const auto& host : _windows)
+        {
+            // A small window has room for the one pane it was made for.
+            if (!host->Logic().PoppedOut() && wanted(*host))
+            {
+                return host.get();
+            }
+        }
+        return nullptr;
+    };
+    const auto foreground = GetForegroundWindow();
+    auto leads = find([&](AppHost& host) { return host.GetWindow()->GetHandle() == foreground; });
+    const auto isInFront = leads != nullptr;
+    if (!leads && oldest && oldest.Id() == _outsideQuestion)
+    {
+        // A question doesn't change windows while somebody is elsewhere.
+        leads = find([&](AppHost& host) { return &host == _outsideLeads; });
+    }
+    if (!leads && oldest)
+    {
+        const auto tab = oldest.Asks().GetAt(0).Request().Tab();
+        leads = find([&](AppHost& host) { return host.Logic().HasOutsideTab(tab); });
+    }
+    if (!leads)
+    {
+        leads = _mostRecentWindow();
+    }
+    _outsideLeads = leads;
+    _outsideQuestion = oldest ? oldest.Id() : 0;
+
+    for (const auto& host : _windows)
+    {
+        try
+        {
+            host->Logic().OutsideControlChanged(asks, host.get() == leads);
+        }
+        CATCH_LOG();
+    }
+
+    auto newest = _outsideCalled;
+    for (const auto& question : questions)
+    {
+        newest = std::max(newest, question.Id());
+    }
+    const auto isNew = std::exchange(_outsideCalled, newest) != newest;
+    if (!leads)
+    {
+        return;
+    }
+    if (isNew && !isInFront)
+    {
+        const auto behind = control.Behind();
+        // A window in the notification area has no taskbar button.
+        const auto hasButton = IsWindowVisible(leads->GetWindow()->GetHandle()) != FALSE;
+        if (behind == OutsideBehind::Notify || (behind == OutsideBehind::Flash && !hasButton))
+        {
+            _outsideNotified = true;
+            leads->Logic().OutsideControlNotify();
+        }
+        else if (behind == OutsideBehind::Flash)
+        {
+            leads->FlashUntilInFront();
+        }
+    }
+    else if (!oldest && std::exchange(_outsideNotified, false))
+    {
+        leads->Logic().OutsideControlNotify();
     }
 }
 
@@ -2168,6 +2298,15 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                 }
                 CATCH_LOG();
             }
+            return 0;
+        }
+        case WM_OUTSIDE_CONTROL:
+        {
+            try
+            {
+                _followOutsideControl();
+            }
+            CATCH_LOG();
             return 0;
         }
         case WM_NOTIFY_FROM_NOTIFICATION_AREA:

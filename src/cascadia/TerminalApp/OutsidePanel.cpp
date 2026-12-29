@@ -211,6 +211,50 @@ namespace OutsidePanel
         Tip(button, badge.tip);
     }
 
+    Notice NoticeOf(const MTSM::OutsideQuestion& question)
+    {
+        static constexpr size_t MaxChars = 200;
+        const auto oneLine = [](std::wstring text) {
+            std::replace(text.begin(), text.end(), L'\n', L' ');
+            if (text.size() > MaxChars)
+            {
+                // Not in the middle of a character.
+                text.resize(IS_HIGH_SURROGATE(text[MaxChars - 1]) ? MaxChars - 1 : MaxChars);
+                text.append(L"\x2026");
+            }
+            return hstring{ text };
+        };
+
+        std::wstring what;
+        std::wstring why;
+        for (const auto& ask : question.Asks())
+        {
+            const auto request = ask.Request();
+            const auto text = request.Kind() == Kind::Type ? _typedText(request) : question.Asks().Size() > 1 || request.Kind() == Kind::Act ? Did(request) : hstring{};
+            if (!text.empty())
+            {
+                what.append(what.empty() ? L"" : L", ").append(text);
+            }
+            if (why.empty() && !IsSilent(request.Reason()))
+            {
+                for (const auto& block : request.Reason().Blocks())
+                {
+                    why.append(why.empty() ? L"" : L" ");
+                    for (const auto& span : block.Spans())
+                    {
+                        why.append(span.Text);
+                    }
+                }
+            }
+        }
+        const auto name = NameOf(question);
+        return {
+            _titleText(question),
+            oneLine(std::move(what)),
+            why.empty() ? Plain(RS_(L"OutsideParts_GivesNoReason"), { name }) : Plain(RS_(L"OutsideControl_NoticeWhy"), { name, oneLine(std::move(why)) }),
+        };
+    }
+
 #pragma endregion
 
 #pragma region Life
@@ -2057,7 +2101,7 @@ namespace OutsidePanel
                 add(RS_(L"OutsideControl_Block"), L"block", [id](Panel& self) { self._control.BlockLike(id); });
             }
         }
-        add(RS_(L"OutsideControl_ShowInActivity"), L"activity", [name = entry.Name()](Panel& self) {
+        add(RS_(L"OutsideControl_ShowInActivity"), L"activity", [name = SearchFor(client.Host(), client.Path(), entry.Name())](Panel& self) {
             self.CloseList();
             self._host.openActivity(name);
         });

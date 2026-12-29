@@ -2358,4 +2358,16 @@ For all available options, run 'wt new-tab --help'.</value>
     <value>Press {0} to go to the question</value>
     <comment>{0} are keys.</comment>
   </data>
+  <data name="OutsideControl_TypedHere" xml:space="preserve">
+    <value>{0} typed here just now</value>
+    <comment>{0} is the name of a program outside. On a tab.</comment>
+  </data>
+  <data name="OutsideControl_NoticeWhy" xml:space="preserve">
+    <value>{0} says: {1}</value>
+    <comment>In a notification. {0} is the name of a program, {1} the reason it gives.</comment>
+  </data>
+  <data name="OutsideControl_TestReason" xml:space="preserve">
+    <value>A test. It types this one line if you allow it.</value>
+    <comment>The reason given with the test question that Settings can show.</comment>
+  </data>
 </root>

@@ -1078,6 +1078,18 @@ void AppHost::_WindowActivated(bool activated)
         QueryPerformanceCounter(&_lastActivatedTime);
         _virtualDesktopId = {};
     }
+    // The questions of outside control open in the window in front.
+    _windowManager->FollowOutsideControl();
+}
+
+// Flashes the taskbar button until this window comes to the front. It stays
+// where it is, and so does the keyboard.
+void AppHost::FlashUntilInFront() const
+{
+    FLASHWINFO flash{ sizeof(flash) };
+    flash.hwnd = _window->GetHandle();
+    flash.dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG;
+    FlashWindowEx(&flash);
 }
 
 safe_void_coroutine AppHost::HandleSummon(const winrt::TerminalApp::SummonWindowBehavior args) const

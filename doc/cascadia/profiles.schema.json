@@ -619,6 +619,7 @@
         "popOutPane",
         "readAloud",
         "toggleStreamerMode",
+        "openOutsideControl",
         "wt",
         "unbound"
       ],

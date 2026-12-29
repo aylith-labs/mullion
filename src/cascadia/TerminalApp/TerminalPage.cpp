@@ -6638,6 +6638,13 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
+        sui.OutsideTestRequested([weakThis{ get_weak() }](auto&&, auto&&) {
+            if (const auto page{ weakThis.get() })
+            {
+                page->_outsideTest();
+            }
+        });
+
         sui.ShowLoadWarningsDialog([weakThis{ get_weak() }](auto&& /*s*/, const Windows::Foundation::Collections::IVectorView<winrt::Microsoft::Terminal::Settings::Model::SettingsLoadWarnings>& warnings) {
             if (auto page{ weakThis.get() })
             {

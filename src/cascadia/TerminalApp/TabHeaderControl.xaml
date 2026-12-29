@@ -87,6 +87,12 @@
                      Height="16"
                      Margin="0,0,8,0"
                      Visibility="Collapsed" />
+            <!--  A program outside typed into the tab, which nobody has opened since  -->
+            <Border x:Name="OutsideSign"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    Visibility="Collapsed" />
             <FontIcon x:Name="HeaderPinIcon"
                       Margin="0,0,8,0"
                       AutomationProperties.AccessibilityView="Raw"
@@ -171,6 +177,15 @@
                       Glyph="&#xEC05;"
                       Visibility="{x:Bind TabStatus.IsInputBroadcastActive, Mode=OneWay}" />
         </StackPanel>
+        <!--  A question is about this tab, and it isn't the open one  -->
+        <Border x:Name="OutsideLine"
+                Grid.ColumnSpan="2"
+                Height="2"
+                Margin="0,0,0,-6"
+                VerticalAlignment="Bottom"
+                CornerRadius="1"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
         <TextBlock x:Name="HeaderTextBlock"
                    Grid.Column="1"
                    Text="{x:Bind Title, Mode=OneWay}"
