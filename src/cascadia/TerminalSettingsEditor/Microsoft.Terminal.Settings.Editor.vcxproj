@@ -77,6 +77,10 @@
     <ClInclude Include="Interaction.h">
       <DependentUpon>Interaction.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="OutsideControlPage.h">
+      <DependentUpon>OutsideControlPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="OutsidePrograms.h" />
     <ClInclude Include="Compatibility.h">
       <DependentUpon>Compatibility.xaml</DependentUpon>
     </ClInclude>
@@ -260,6 +264,9 @@
     <Page Include="Interaction.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="OutsideControlPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Compatibility.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -371,6 +378,10 @@
     <ClCompile Include="Interaction.cpp">
       <DependentUpon>Interaction.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="OutsideControlPage.cpp">
+      <DependentUpon>OutsideControlPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="OutsidePrograms.cpp" />
     <ClCompile Include="Compatibility.cpp">
       <DependentUpon>Compatibility.xaml</DependentUpon>
     </ClCompile>
@@ -595,6 +606,10 @@
     </Midl>
     <Midl Include="Interaction.idl">
       <DependentUpon>Interaction.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="OutsideControlPage.idl">
+      <DependentUpon>OutsideControlPage.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
     <Midl Include="Compatibility.idl">

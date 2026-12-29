@@ -1,0 +1,133 @@
+<!--
+    Copyright (c) Microsoft Corporation. All rights reserved. Licensed under
+    the MIT License. See LICENSE in the project root for license information.
+-->
+<Page x:Class="Microsoft.Terminal.Settings.Editor.OutsideControlPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:local="using:Microsoft.Terminal.Settings.Editor"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+      mc:Ignorable="d">
+
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="CommonResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <!--
+        What programs outside may do, and who was answered for good
+        (doc/control-pipe.md, "Asking first"). Only the switch belongs to
+        settings.json and waits for Save. The rest is kept by OutsideControl in
+        a file of its own and holds at once, the same as an answer to a question.
+    -->
+    <StackPanel Style="{StaticResource SettingsStackStyle}">
+
+        <!--  The file with the answers could not be read. It asks for everything.  -->
+        <muxc:InfoBar x:Name="BrokenFile"
+                      x:Uid="OutsideControlPage_Broken"
+                      Margin="0,0,0,4"
+                      IsClosable="False"
+                      IsOpen="False"
+                      Severity="Warning" />
+
+        <local:SettingsCard x:Name="OutsideEnabled"
+                            x:Uid="OutsideControlPage_Enabled">
+            <ToggleSwitch IsOn="{x:Bind ViewModel.ControlPipeEnabled, Mode=TwoWay}"
+                          Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+        </local:SettingsCard>
+
+        <!--
+            IsEnabled is set on each card and on the box in the header, from
+            code, never on the expander: that would keep the rows from being
+            looked at.
+        -->
+        <local:SettingsExpander x:Name="OutsideAsk"
+                                x:Uid="OutsideControlPage_Ask">
+            <local:SettingsExpander.Content>
+                <ComboBox x:Name="Preset"
+                          AutomationProperties.AccessibilityView="Content"
+                          SelectionChanged="Preset_SelectionChanged"
+                          Style="{StaticResource ComboBoxSettingStyle}">
+                    <ComboBoxItem x:Uid="OutsideControlPage_AskChanges" />
+                    <ComboBoxItem x:Uid="OutsideControlPage_AskAlways" />
+                    <ComboBoxItem x:Uid="OutsideControlPage_AskNever" />
+                    <ComboBoxItem x:Name="PresetMix"
+                                  x:Uid="OutsideControlPage_AskMix" />
+                </ComboBox>
+            </local:SettingsExpander.Content>
+            <local:SettingsExpander.Items>
+                <local:SettingsCard x:Name="OutsideSee"
+                                    x:Uid="OutsideControlPage_See">
+                    <Border x:Name="OutsideSeeRule" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="OutsideType"
+                                    x:Uid="OutsideControlPage_Type">
+                    <Border x:Name="OutsideTypeRule" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="OutsideAct"
+                                    x:Uid="OutsideControlPage_Act">
+                    <Border x:Name="OutsideActRule" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="OutsideFront"
+                                    x:Uid="OutsideControlPage_Front">
+                    <Border x:Name="OutsideFrontRule" />
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="OutsideNoAnswer"
+                                    x:Uid="OutsideControlPage_NoAnswer">
+                    <ComboBox x:Name="NoAnswer"
+                              AutomationProperties.AccessibilityView="Content"
+                              SelectionChanged="NoAnswer_SelectionChanged"
+                              Style="{StaticResource ComboBoxSettingStyle}">
+                        <ComboBoxItem x:Uid="OutsideControlPage_NoAnswer30" />
+                        <ComboBoxItem x:Uid="OutsideControlPage_NoAnswer60" />
+                        <ComboBoxItem x:Uid="OutsideControlPage_NoAnswer120" />
+                        <ComboBoxItem x:Uid="OutsideControlPage_NoAnswer300" />
+                    </ComboBox>
+                </local:SettingsCard>
+                <local:SettingsCard x:Name="OutsideBehind"
+                                    x:Uid="OutsideControlPage_Behind">
+                    <ComboBox x:Name="Behind"
+                              AutomationProperties.AccessibilityView="Content"
+                              SelectionChanged="Behind_SelectionChanged"
+                              Style="{StaticResource ComboBoxSettingStyle}">
+                        <ComboBoxItem x:Uid="OutsideControlPage_BehindFlash" />
+                        <ComboBoxItem x:Uid="OutsideControlPage_BehindNotify" />
+                        <ComboBoxItem x:Uid="OutsideControlPage_BehindNothing" />
+                    </ComboBox>
+                </local:SettingsCard>
+            </local:SettingsExpander.Items>
+        </local:SettingsExpander>
+
+        <local:SettingsCard x:Name="OutsideAllowAll"
+                            x:Uid="OutsideControlPage_AllowAll">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8">
+                <ComboBox x:Name="AllowAllFor"
+                          x:Uid="OutsideControlPage_AllowAllFor"
+                          MinWidth="148"
+                          SelectedIndex="1">
+                    <ComboBoxItem x:Uid="OutsideControlPage_AllowAll15" />
+                    <ComboBoxItem x:Uid="OutsideControlPage_AllowAll60" />
+                    <ComboBoxItem x:Uid="OutsideControlPage_AllowAll240" />
+                    <ComboBoxItem x:Uid="OutsideControlPage_AllowAll720" />
+                </ComboBox>
+                <Button x:Uid="OutsideControlPage_AllowAllStart"
+                        Click="AllowAllStart_Click" />
+            </StackPanel>
+        </local:SettingsCard>
+
+        <!--  In its place while it is on. Drawn in code, like the same line under the badge.  -->
+        <Border x:Name="AllowAllOn"
+                Visibility="Collapsed" />
+
+        <!--  A control and not a Border, so that a search result can lead here.  -->
+        <ContentControl x:Name="OutsidePrograms"
+                        HorizontalContentAlignment="Stretch"
+                        IsTabStop="False" />
+    </StackPanel>
+</Page>

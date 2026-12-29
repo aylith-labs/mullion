@@ -1821,6 +1821,10 @@
     <value>Compatibility</value>
     <comment>Header for the "compatibility" menu item. This navigates to a page that lets you see and modify settings related to compatibility with command line scenarios.</comment>
   </data>
+  <data name="Nav_OutsideControl.Content" xml:space="preserve">
+    <value>Outside control</value>
+    <comment>Header for a menu item. This navigates to a page about other programs that type into tabs or run actions, and which of them may.</comment>
+  </data>
   <data name="Nav_Activity.Content" xml:space="preserve">
     <value>Activity</value>
     <comment>Header for the "activity" menu item. This navigates to a page listing every program the terminal has started or been handed.</comment>
@@ -5828,5 +5832,340 @@ This action is applied immediately and cannot be undone.</value>
   </data>
   <data name="OutsideParts_Cut" xml:space="preserve">
     <value>Cut after 2,000 characters.</value>
+  </data>
+  <data name="OutsideControlPage_Enabled.Header" xml:space="preserve">
+    <value>Other programs can control Mullion</value>
+    <comment>A switch. Other programs may type into tabs, read them, and run actions.</comment>
+  </data>
+  <data name="OutsideControlPage_Ask.Header" xml:space="preserve">
+    <value>Ask me</value>
+    <comment>Followed by a list: before changes, every time, never.</comment>
+  </data>
+  <data name="OutsideControlPage_Ask.Description" xml:space="preserve">
+    <value>Before changes: reading is allowed, typing, actions and moving tabs to the front ask. Every time: reading asks too.</value>
+  </data>
+  <data name="OutsideControlPage_AskChanges.Content" xml:space="preserve">
+    <value>Before changes</value>
+  </data>
+  <data name="OutsideControlPage_AskAlways.Content" xml:space="preserve">
+    <value>Every time</value>
+  </data>
+  <data name="OutsideControlPage_AskNever.Content" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="OutsideControlPage_AskMix.Content" xml:space="preserve">
+    <value>My own mix</value>
+    <comment>Shown when the rows below match none of the other choices.</comment>
+  </data>
+  <data name="OutsideControlPage_See.Header" xml:space="preserve">
+    <value>See and read tabs</value>
+  </data>
+  <data name="OutsideControlPage_Type.Header" xml:space="preserve">
+    <value>Type in a tab</value>
+  </data>
+  <data name="OutsideControlPage_Act.Header" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideControlPage_Front.Header" xml:space="preserve">
+    <value>Bring a tab to the front</value>
+  </data>
+  <data name="OutsideControlPage_KindSee" xml:space="preserve">
+    <value>See and read tabs</value>
+  </data>
+  <data name="OutsideControlPage_KindType" xml:space="preserve">
+    <value>Type in a tab</value>
+  </data>
+  <data name="OutsideControlPage_KindAct" xml:space="preserve">
+    <value>Run an action</value>
+  </data>
+  <data name="OutsideControlPage_KindFront" xml:space="preserve">
+    <value>Bring a tab to the front</value>
+  </data>
+  <data name="OutsideControlPage_Allow" xml:space="preserve">
+    <value>Allow</value>
+  </data>
+  <data name="OutsideControlPage_Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="OutsideControlPage_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer.Header" xml:space="preserve">
+    <value>If I don’t answer</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer30.Content" xml:space="preserve">
+    <value>Refuse after 30 seconds</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer60.Content" xml:space="preserve">
+    <value>Refuse after 1 minute</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer120.Content" xml:space="preserve">
+    <value>Refuse after 2 minutes</value>
+  </data>
+  <data name="OutsideControlPage_NoAnswer300.Content" xml:space="preserve">
+    <value>Refuse after 5 minutes</value>
+  </data>
+  <data name="OutsideControlPage_Behind.Header" xml:space="preserve">
+    <value>If Mullion is not in front</value>
+  </data>
+  <data name="OutsideControlPage_BehindFlash.Content" xml:space="preserve">
+    <value>Flash the taskbar button</value>
+  </data>
+  <data name="OutsideControlPage_BehindNotify.Content" xml:space="preserve">
+    <value>Show a notification</value>
+  </data>
+  <data name="OutsideControlPage_BehindNothing.Content" xml:space="preserve">
+    <value>Do nothing</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll.Header" xml:space="preserve">
+    <value>Allow everything for a while</value>
+  </data>
+  <data name="OutsideControlPage_AllowAllFor.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>How long</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll15.Content" xml:space="preserve">
+    <value>15 minutes</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll60.Content" xml:space="preserve">
+    <value>1 hour</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll240.Content" xml:space="preserve">
+    <value>4 hours</value>
+  </data>
+  <data name="OutsideControlPage_AllowAll720.Content" xml:space="preserve">
+    <value>12 hours</value>
+  </data>
+  <data name="OutsideControlPage_AllowAllStart.Content" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="OutsideControlPage_AllAllowed" xml:space="preserve">
+    <value>Every program may do everything until {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideControlPage_StopNow" xml:space="preserve">
+    <value>Stop now</value>
+  </data>
+  <data name="OutsideControlPage_Broken.Title" xml:space="preserve">
+    <value>The saved answers could not be read</value>
+  </data>
+  <data name="OutsideControlPage_BrokenMore" xml:space="preserve">
+    <value>Mullion asks for everything again. The old file is still there: {0}</value>
+    <comment>{0} is the path of a file.</comment>
+  </data>
+  <data name="OutsideControlPage_Programs.Text" xml:space="preserve">
+    <value>Programs</value>
+    <comment>Heading of the list of programs that were allowed or blocked.</comment>
+  </data>
+  <data name="OutsideControlPage_Limits" xml:space="preserve">
+    <value>This can’t stop a program that presses keys as you, copies another program’s key, or edits Mullion’s own files.</value>
+  </data>
+  <data name="OutsideControlPage_Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="OutsideControlPage_FindName" xml:space="preserve">
+    <value>Find a program</value>
+  </data>
+  <data name="OutsideControlPage_ShowName" xml:space="preserve">
+    <value>Show programs</value>
+    <comment>For screen readers: followed by all, allowed, blocked.</comment>
+  </data>
+  <data name="OutsideControlPage_ShowAll" xml:space="preserve">
+    <value>All {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControlPage_ShowAllowed" xml:space="preserve">
+    <value>Allowed {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControlPage_ShowBlocked" xml:space="preserve">
+    <value>Blocked {0}</value>
+    <comment>{0} is a number.</comment>
+  </data>
+  <data name="OutsideControlPage_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="OutsideControlPage_AddName" xml:space="preserve">
+    <value>Add a program</value>
+  </data>
+  <data name="OutsideControlPage_Asked" xml:space="preserve">
+    <value>asked {0}</value>
+    <comment>{0} is like “2 days ago”.</comment>
+  </data>
+  <data name="OutsideControlPage_ChooseProgram" xml:space="preserve">
+    <value>Choose a program…</value>
+  </data>
+  <data name="OutsideControlPage_MakeKey" xml:space="preserve">
+    <value>Make a key for a script…</value>
+  </data>
+  <data name="OutsideControlPage_CantAdd" xml:space="preserve">
+    <value>That program runs other people’s scripts, or can’t be read. Make a key for the script instead.</value>
+  </data>
+  <data name="OutsideControlPage_Nobody" xml:space="preserve">
+    <value>No program has asked yet</value>
+  </data>
+  <data name="OutsideControlPage_NobodyMore" xml:space="preserve">
+    <value>When one wants to type or run something, Mullion asks you first. Your answer shows up here.</value>
+  </data>
+  <data name="OutsideControlPage_Test" xml:space="preserve">
+    <value>Show me a test question</value>
+  </data>
+  <data name="OutsideControlPage_ColumnName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="OutsideControlPage_ColumnMay" xml:space="preserve">
+    <value>May</value>
+    <comment>Heading above what each program may do without asking.</comment>
+  </data>
+  <data name="OutsideControlPage_ColumnLast" xml:space="preserve">
+    <value>Last request</value>
+  </data>
+  <data name="OutsideControlPage_NothingFound" xml:space="preserve">
+    <value>No program matches.</value>
+  </data>
+  <data name="OutsideControlPage_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="OutsideControlPage_Selected" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="OutsideControlPage_RowName" xml:space="preserve">
+    <value>{0}. {1}. {2}</value>
+    <comment>For screen readers. {0} is a program, {1} what it may do, {2} when it last asked.</comment>
+  </data>
+  <data name="OutsideControlPage_MaySee" xml:space="preserve">
+    <value>read</value>
+  </data>
+  <data name="OutsideControlPage_MayType" xml:space="preserve">
+    <value>type</value>
+  </data>
+  <data name="OutsideControlPage_MayAct" xml:space="preserve">
+    <value>run actions</value>
+  </data>
+  <data name="OutsideControlPage_MayFront" xml:space="preserve">
+    <value>bring to front</value>
+  </data>
+  <data name="OutsideControlPage_AsksEachTime" xml:space="preserve">
+    <value>Asks each time</value>
+  </data>
+  <data name="OutsideControlPage_Choose" xml:space="preserve">
+    <value>Choose a program to see what it may do.</value>
+  </data>
+  <data name="OutsideControlPage_Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="OutsideControlPage_TakeKeyBack" xml:space="preserve">
+    <value>Take the key back</value>
+  </data>
+  <data name="OutsideControlPage_StopAllowing" xml:space="preserve">
+    <value>Stop allowing</value>
+  </data>
+  <data name="OutsideControlPage_ForgetTip" xml:space="preserve">
+    <value>It asks again next time</value>
+  </data>
+  <data name="OutsideControlPage_MayAlways" xml:space="preserve">
+    <value>May always</value>
+    <comment>Followed by what a program may do without asking, like “Close tab”.</comment>
+  </data>
+  <data name="OutsideControlPage_OnlyInTab" xml:space="preserve">
+    <value>{0}, only in {1}</value>
+    <comment>{0} is like “Type in a tab”, {1} the title of a tab.</comment>
+  </data>
+  <data name="OutsideControlPage_KnownBy" xml:space="preserve">
+    <value>Known by</value>
+    <comment>Followed by how Mullion recognises the program.</comment>
+  </data>
+  <data name="OutsideControlPage_KnownByKey" xml:space="preserve">
+    <value>Its key</value>
+  </data>
+  <data name="OutsideControlPage_KnownByPublisher" xml:space="preserve">
+    <value>Its file and publisher</value>
+  </data>
+  <data name="OutsideControlPage_KnownByFile" xml:space="preserve">
+    <value>This exact file</value>
+  </data>
+  <data name="OutsideControlPage_KnownByName" xml:space="preserve">
+    <value>The name it gives, so it can’t be allowed</value>
+  </data>
+  <data name="OutsideControlPage_KnownByHost" xml:space="preserve">
+    <value>Any of the {0}</value>
+    <comment>{0} is like “PowerShell scripts”.</comment>
+  </data>
+  <data name="OutsideControlPage_Program" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="OutsideControlPage_Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="OutsideControlPage_NoPublisher" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="OutsideControlPage_RunsIn" xml:space="preserve">
+    <value>Runs in</value>
+  </data>
+  <data name="OutsideControlPage_CommandPrompt" xml:space="preserve">
+    <value>Command Prompt</value>
+  </data>
+  <data name="OutsideControlPage_RunsAnywhere" xml:space="preserve">
+    <value>Any program that shows the key</value>
+  </data>
+  <data name="OutsideControlPage_Added" xml:space="preserve">
+    <value>Allowed</value>
+    <comment>Followed by the day somebody allowed it.</comment>
+  </data>
+  <data name="OutsideControlPage_Ends" xml:space="preserve">
+    <value>Ends</value>
+    <comment>Followed by a time.</comment>
+  </data>
+  <data name="OutsideControlPage_EndsWithMullion" xml:space="preserve">
+    <value>When Mullion closes</value>
+  </data>
+  <data name="OutsideControlPage_Requests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="OutsideControlPage_RequestsNone" xml:space="preserve">
+    <value>{0}, none for {1} days</value>
+    <comment>{0} is how many requests there were.</comment>
+  </data>
+  <data name="OutsideControlPage_Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="OutsideControlPage_ShowRequests" xml:space="preserve">
+    <value>Show these requests in Activity</value>
+  </data>
+  <data name="OutsideControlPage_KeyTitle" xml:space="preserve">
+    <value>Make a key for a script</value>
+  </data>
+  <data name="OutsideControlPage_KeyWhat" xml:space="preserve">
+    <value>The script passes the key on with each request, so Mullion knows it again. Until you allow more, it asks.</value>
+  </data>
+  <data name="OutsideControlPage_KeyName" xml:space="preserve">
+    <value>Name of the script</value>
+  </data>
+  <data name="OutsideControlPage_KeyMake" xml:space="preserve">
+    <value>Make the key</value>
+  </data>
+  <data name="OutsideControlPage_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="OutsideControlPage_KeyFailed" xml:space="preserve">
+    <value>No key could be made. Try again.</value>
+  </data>
+  <data name="OutsideControlPage_KeyReady" xml:space="preserve">
+    <value>The key is ready</value>
+  </data>
+  <data name="OutsideControlPage_KeyOnce" xml:space="preserve">
+    <value>Copy it now: it is shown only this once. Put it in the script’s requests as “key”.</value>
+  </data>
+  <data name="OutsideControlPage_KeyLabel" xml:space="preserve">
+    <value>The key</value>
+  </data>
+  <data name="OutsideControlPage_KeyCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="OutsideControlPage_KeyCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="OutsideControlPage_Close" xml:space="preserve">
+    <value>Close</value>
   </data>
 </root>

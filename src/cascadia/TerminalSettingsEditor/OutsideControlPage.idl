@@ -1,0 +1,30 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+#include "ViewModelHelpers.idl.h"
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    runtimeclass OutsideControlViewModel : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        OutsideControlViewModel(Microsoft.Terminal.Settings.Model.CascadiaSettings settings);
+
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, ControlPipeEnabled);
+        // False: programs may do everything, whatever the page says below.
+        Boolean Asks { get; };
+
+        // Both go to another place, so MainPage does them. The argument is what
+        // to look for in the activity log.
+        void ShowActivity(String search);
+        event Windows.Foundation.TypedEventHandler<Object, String> ShowActivityRequested;
+        void AskTest();
+        event Windows.Foundation.TypedEventHandler<Object, Object> AskTestRequested;
+    }
+
+    // Not called OutsideControl, which is what keeps the answers.
+    [default_interface] runtimeclass OutsideControlPage : Windows.UI.Xaml.Controls.Page
+    {
+        OutsideControlPage();
+        OutsideControlViewModel ViewModel { get; };
+    }
+}

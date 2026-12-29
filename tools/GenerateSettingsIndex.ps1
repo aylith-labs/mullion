@@ -133,6 +133,7 @@ $ForkPages = @(
     "Documentation.xaml",
     "Integrations.xaml",
     "LinkTooltip.xaml",
+    "OutsideControlPage.xaml",
     "SessionRestore.xaml"
 )
 
@@ -165,6 +166,11 @@ $ClassMap = @{
     "Microsoft::Terminal::Settings::Editor::Interaction" = @{
         ResourceName    = "Nav_Interaction/Content"
         NavigationParam = "Interaction_Nav"
+        SubPage         = "BreadcrumbSubPage::None"
+    }
+    "Microsoft::Terminal::Settings::Editor::OutsideControlPage" = @{
+        ResourceName    = "Nav_OutsideControl/Content"
+        NavigationParam = "OutsideControl_Nav"
         SubPage         = "BreadcrumbSubPage::None"
     }
     "Microsoft::Terminal::Settings::Editor::LinkTooltip" = @{
@@ -340,6 +346,18 @@ foreach ($xamlFile in Get-ChildItem -Path $SourceDir -Filter *.xaml)
             NavigationParam = $ClassMap[$pageClass].NavigationParam
             SubPage         = $ClassMap[$pageClass].SubPage
             ElementName     = "AddNewButton"
+            File            = $filename
+        }
+    }
+    elseif ($filename -eq "OutsideControlPage.xaml")
+    {
+        # The list of programs, which is not a card
+        $entries += [pscustomobject]@{
+            ResourceName    = "OutsideControlPage_Programs/Text"
+            ParentPage      = $pageClass
+            NavigationParam = $ClassMap[$pageClass].NavigationParam
+            SubPage         = $ClassMap[$pageClass].SubPage
+            ElementName     = "OutsidePrograms"
             File            = $filename
         }
     }

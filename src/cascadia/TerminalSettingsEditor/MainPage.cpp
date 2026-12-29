@@ -13,6 +13,7 @@
 #include "LinkTooltip.h"
 #include "Integrations.h"
 #include "Activity.h"
+#include "OutsideControlPage.h"
 #include "Documentation.h"
 #include "Compatibility.h"
 #include "Extensions.h"
@@ -1144,6 +1145,24 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 contentFrame().Navigate(xaml_typename<Editor::Agents>(), winrt::make<NavigateToPageArgs>(winrt::make<AgentsViewModel>(_settingsClone), *this, elementToFocus));
                 _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_Agents/Content"), BreadcrumbSubPage::None));
             }
+            else if (*clickedItemTag == outsideControlTag)
+            {
+                const auto outside = winrt::make<OutsideControlViewModel>(_settingsClone);
+                outside.ShowActivityRequested([weakThis = get_weak()](auto&&, const winrt::hstring& search) {
+                    if (const auto page = weakThis.get())
+                    {
+                        page->NavigateToOutsideActivity(search);
+                    }
+                });
+                outside.AskTestRequested([weakThis = get_weak()](auto&&, auto&&) {
+                    if (const auto page = weakThis.get())
+                    {
+                        page->OutsideTestRequested.raise(*page, nullptr);
+                    }
+                });
+                contentFrame().Navigate(xaml_typename<Editor::OutsideControlPage>(), winrt::make<NavigateToPageArgs>(outside, *this, elementToFocus));
+                _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_OutsideControl/Content"), BreadcrumbSubPage::None));
+            }
             else if (*clickedItemTag == compatibilityTag)
             {
                 contentFrame().Navigate(xaml_typename<Editor::Compatibility>(), winrt::make<NavigateToPageArgs>(winrt::make<CompatibilityViewModel>(_settingsClone), *this, elementToFocus));
@@ -2136,6 +2155,24 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             if (const auto vm = page.ViewModel())
             {
                 vm.ShowOnlyKind(kind);
+            }
+        }
+    }
+
+    void MainPage::NavigateToOutsideControl()
+    {
+        _Navigate(box_value(hstring{ outsideControlTag }));
+        _SelectNavItemByTag(outsideControlTag);
+    }
+
+    void MainPage::NavigateToOutsideActivity(const winrt::hstring& search)
+    {
+        NavigateToActivity(L"controlPipe");
+        if (const auto page = contentFrame().Content().try_as<Editor::Activity>())
+        {
+            if (const auto vm = page.ViewModel())
+            {
+                vm.Filter(search);
             }
         }
     }

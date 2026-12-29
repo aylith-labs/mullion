@@ -237,9 +237,9 @@ namespace OutsideParts
 <Setter Property="Foreground" Value="{ThemeResource OutsideText}"/><Setter Property="Background" Value="{ThemeResource OutsideClear}"/><Setter Property="FontSize" Value="13"/><Setter Property="MinWidth" Value="0"/><Setter Property="MinHeight" Value="0"/><Setter Property="Height" Value="28"/><Setter Property="Padding" Value="11,0"/><Setter Property="CornerRadius" Value="4"/>
 <Setter Property="UseSystemFocusVisuals" Value="True"/><Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource OutsideText}"/><Setter Property="FocusVisualPrimaryThickness" Value="2"/><Setter Property="FocusVisualSecondaryThickness" Value="0"/><Setter Property="FocusVisualMargin" Value="-1"/>
 <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-<Grid CornerRadius="{TemplateBinding CornerRadius}">
+<Grid x:Name="All" CornerRadius="{TemplateBinding CornerRadius}">
 <VisualStateManager.VisualStateGroups>
-<VisualStateGroup x:Name="CommonStates"><VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Wash.Background" Value="{ThemeResource OutsideHover}"/></VisualState.Setters></VisualState><VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Wash.Background" Value="{ThemeResource OutsideSelected}"/></VisualState.Setters></VisualState><VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Face.Opacity" Value="0.5"/><Setter Target="Inner.Opacity" Value="0.5"/></VisualState.Setters></VisualState></VisualStateGroup>
+<VisualStateGroup x:Name="CommonStates"><VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Wash.Background" Value="{ThemeResource OutsideHover}"/></VisualState.Setters></VisualState><VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Wash.Background" Value="{ThemeResource OutsideSelected}"/></VisualState.Setters></VisualState><VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="All.Opacity" Value="0.45"/></VisualState.Setters></VisualState></VisualStateGroup>
 <VisualStateGroup x:Name="CheckStates"><VisualState x:Name="Checked"><VisualState.Setters><Setter Target="Face.Opacity" Value="1"/><Setter Target="Inner.Foreground" Value="{ThemeResource OutsideOnAccent}"/></VisualState.Setters></VisualState><VisualState x:Name="Unchecked"/><VisualState x:Name="Indeterminate"/></VisualStateGroup>
 </VisualStateManager.VisualStateGroups>
 <Border x:Name="Face" Background="{ThemeResource OutsideAccent}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"/>
@@ -552,6 +552,18 @@ namespace OutsideParts
         return NameOf(question.Name(), question.Client().Host());
     }
 
+    // What finds the requests of one program in the activity log: the file of
+    // one that Windows knows, else the name it gives.
+    inline winrt::hstring SearchFor(MTSM::OutsideHost host, const winrt::hstring& path, const winrt::hstring& name)
+    {
+        if (host != MTSM::OutsideHost::None || path.empty())
+        {
+            return name;
+        }
+        const std::wstring_view whole{ path };
+        return winrt::hstring{ whole.substr(whole.find_last_of(L"\\/") + 1) };
+    }
+
     // "Type", "List tabs", "Close tab"; what is done, without where.
     inline winrt::hstring Did(const MTSM::OutsideRequest& request)
     {
@@ -696,7 +708,11 @@ namespace OutsideParts
         }
         std::array<wchar_t, 80> name{};
         std::array<wchar_t, 80> date{};
-        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &time, L"dddd", name.data(), static_cast<int>(name.size()), nullptr);
+        // The name in the language of the texts, the numbers the way this PC
+        // writes them; the two need not be the same.
+        std::array<wchar_t, LOCALE_NAME_MAX_LENGTH> language{};
+        LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), language.data(), static_cast<int>(language.size()), 0);
+        GetDateFormatEx(language.data(), 0, &time, L"dddd", name.data(), static_cast<int>(name.size()), nullptr);
         GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &time, nullptr, date.data(), static_cast<int>(date.size()), nullptr);
         return winrt::hstring{ std::wstring{ name.data() } + L" " + date.data() };
     }

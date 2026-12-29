@@ -45,6 +45,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation::ViewFilt
             ForkPage{ L"Documentation_Nav", L"Microsoft.Terminal.Settings.Editor.Documentation" },
             ForkPage{ L"Integrations_Nav", L"Microsoft.Terminal.Settings.Editor.Integrations" },
             ForkPage{ L"LinkTooltip_Nav", L"Microsoft.Terminal.Settings.Editor.LinkTooltip" },
+            ForkPage{ L"OutsideControl_Nav", L"Microsoft.Terminal.Settings.Editor.OutsideControlPage" },
             ForkPage{ L"SessionRestore_Nav", L"Microsoft.Terminal.Settings.Editor.SessionRestore" },
         };
 
