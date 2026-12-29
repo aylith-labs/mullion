@@ -138,6 +138,14 @@ resolve in favour of this fork's behaviour, and divergence is the point.
 For the Terminal itself, its documentation and its history, see
 [microsoft/terminal](https://github.com/microsoft/terminal).
 
+## Privacy and code signing policy
+
+Mullion sends no usage reports and does not check for updates. What it does send, such as the
+request behind a link card, is listed on the [privacy page](https://mullion.aylith.com/privacy.html).
+
+Downloads are not signed yet. The [code signing policy](https://mullion.aylith.com/code-signing.html)
+says how they will be, who approves a release, and how to check a download today.
+
 ## License
 
 MIT, as upstream. See [LICENSE](LICENSE). Windows Terminal is © Microsoft Corporation;
