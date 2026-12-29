@@ -56,6 +56,15 @@ namespace winrt::TerminalApp::implementation
         return Agents::Find(winrt::get_self<TerminalPaneContent>(content)->Foreground.Program);
     }
 
+    // Method Description:
+    // - Writing to a program that does not read can block, so never on the UI thread.
+    // - Only to this pane: a draft is not typed into the other panes of a broadcast.
+    static safe_void_coroutine _writeInBackground(const winrt::Microsoft::Terminal::Control::TermControl control, const winrt::hstring text)
+    {
+        co_await winrt::resume_background();
+        control.WriteInputStringWithoutBroadcast(text, winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
+    }
+
     // An elevated window has its own files, which only an elevated one can write.
     static std::wstring_view _unsentTextPrefix(const bool elevated) noexcept
     {
@@ -193,8 +202,7 @@ namespace winrt::TerminalApp::implementation
             auto text = FilterStringForPaste(keeper.Kept(), CarriageReturnNewline | ControlCodes);
             text.insert(0, L"\x1b[200~");
             text.append(L"\x1b[201~");
-            // Only here: a draft is never typed into the other panes of a broadcast.
-            control.WriteInputStringWithoutBroadcast(winrt::hstring{ text }, winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
+            _writeInBackground(control, winrt::hstring{ text });
             break;
         }
         default:
