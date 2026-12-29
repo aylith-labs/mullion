@@ -638,6 +638,26 @@ namespace Microsoft::Terminal::LinkCard
         return text;
     }
 
+    // A label in the middle of a sentence: "pull requests", but "Jira tickets" and "GitHub
+    // checks". A name keeps its capital: that of the service, and any first word that has a
+    // capital further on.
+    inline std::wstring InSentence(const std::wstring_view label, const std::wstring_view service)
+    {
+        std::wstring text{ label };
+        const auto isUpper = [](const wchar_t ch) { return ch >= L'A' && ch <= L'Z'; };
+        if (text.empty() || !isUpper(text.front()))
+        {
+            return text;
+        }
+        const auto isService = !service.empty() && label.starts_with(service) && (label.size() == service.size() || label[service.size()] == L' ');
+        const auto word = label.substr(1, label.find(L' ') - 1);
+        if (!isService && std::none_of(word.begin(), word.end(), isUpper))
+        {
+            text.front() = static_cast<wchar_t>(text.front() - L'A' + L'a');
+        }
+        return text;
+    }
+
     // "412 KB", "3.1 KB", "1.8 MB": two digits are enough to tell files apart.
     inline std::wstring FileSize(const uint64_t bytes)
     {

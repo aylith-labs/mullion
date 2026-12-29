@@ -236,6 +236,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closed = true;
         ++_generation;
         _cancel();
+        const auto following = _inPane && std::exchange(_inPane->following, false);
         _badgeTimer.Stop();
         _copiedTimer.Stop();
         if (_storyboard)
@@ -255,6 +256,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (focus && _host.focusTerminal)
         {
             _host.focusTerminal();
+        }
+        if (following)
+        {
+            // Or no terminal would open a card again, with nothing on screen to say why.
+            FollowingChanged.raise(*this, nullptr);
         }
     }
 
@@ -514,7 +520,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (arrived)
         {
-            _open = _open && !_isLink();
+            _tabViews.clear();
+            _open = _open && _unfolds();
             _draw();
         }
     }
@@ -552,13 +559,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _tabViews.clear();
         _tabsAsked.clear();
         _tabsFailed.clear();
-        if (_mode == Mode::Ready && _link.preview.FileKind() == L"image" && !_picture)
+        if (_mode == Mode::Ready && _link.preview.FileKind() == L"image" && !_picture && !_inPane)
         {
             _fetchPicture(_link.preview.FilePath());
         }
         if (_opened)
         {
-            _open = _open && !_isLink();
+            _open = _open && _unfolds();
             _drawArrived();
         }
     }
@@ -609,6 +616,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             self->_operation = nullptr;
             self->_leadsAway = leadsAway;
+            if (self->_inPane)
+            {
+                self->_inPane->refreshing = false;
+            }
             if (again && (!preview || !preview.Error().empty()))
             {
                 // A second look that did not work out takes nothing away. Answers that came
@@ -925,7 +936,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void LinkCard::_decideSide()
     {
-        if (!_sample && !_moved && !_live && (!_anchored || _anchored->pane != _at.pane))
+        if (!_sample && !_inPane && !_moved && !_live && (!_anchored || _anchored->pane != _at.pane))
         {
             _side = ChooseSide(_at.link, _at.pane.height, _fullHeight());
         }
@@ -964,12 +975,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // control it was on.
     void LinkCard::_draw()
     {
-        if (_closed || !_opened || (_sample && !IsLoaded()))
+        if (_closed || !_opened)
+        {
+            return;
+        }
+        _tellTitle();
+        if ((_sample || _inPane) && !IsLoaded())
         {
             return;
         }
         _drawAfterMenu = false;
         _endAnimation();
+        // Not only what the last one had: a spinner may stand in for an icon for a while.
+        ++_drawings;
+        std::erase_if(_images, [this](const auto& image) { return image.second.drawing + 8 < _drawings; });
 
         std::wstring focused;
         auto state = FocusState::Unfocused;
@@ -1026,7 +1045,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LineHost().IsHitTestVisible(!_editor && !_sample);
         RestHost().IsHitTestVisible(_editor || !_sample);
 
-        if (_open)
+        if (_inPane && _editor)
+        {
+            _hidePage();
+            const auto editor = _buildEditor();
+            editor.Width(Length(_editorWidth()));
+            editor.HorizontalAlignment(HorizontalAlignment::Left);
+            editor.VerticalAlignment(VerticalAlignment::Top);
+            RestHost().Child(editor);
+        }
+        else if (_open)
         {
             RestHost().Child(_buildFull());
         }
@@ -1065,6 +1093,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto found = _parts.find(focused);
             const auto control = found == _parts.end() ? nullptr : found->second.get();
+            if (control && _inPane)
+            {
+                // Nothing measured the new one yet, and it takes no keyboard before that.
+                UpdateLayout();
+            }
             if (!control || !control.Focus(state))
             {
                 _focusLine(state);
@@ -1140,6 +1173,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_sample)
         {
             _layoutSample();
+            return;
+        }
+        if (_inPane)
+        {
+            _layoutInPane();
             return;
         }
         const auto shape = _shape();
@@ -1276,10 +1314,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_open)
         {
             _arrangeWebPage();
-            if (_tabKey == L"page" && !_pageShown)
+            if (_tabKey == L"page" && !_pageShown && _mode == Mode::Ready)
             {
                 _showPage();
             }
+        }
+        if (_inPane)
+        {
+            return;
         }
         _buildGrips();
         _placeGrips();
@@ -1306,7 +1348,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // One line to the full card and back. The line itself is in both, at the same place.
     void LinkCard::_toggle(const bool byPointer)
     {
-        if (_closed || _isLink() || _editor)
+        if (_closed || _inPane || _isLink() || _editor)
         {
             return;
         }
@@ -2099,7 +2141,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }));
         PointerMoved(Guarded([weakThis](auto&&, const PointerArgs& e) {
-            if (const auto self = weakThis.get(); self && !self->_closed && !self->_sample)
+            if (const auto self = weakThis.get(); self && !self->_closed && !self->_sample && !self->_inPane)
             {
                 if (self->_pointerOver)
                 {
@@ -2117,7 +2159,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Nothing done here is a selection, a paste or a scroll in the text behind it.
         // A settings page does scroll, with the pointer over a card or not.
         const auto keep = [weakThis](auto&&, const PointerArgs& e) {
-            if (const auto self = weakThis.get(); self && !self->_sample)
+            if (const auto self = weakThis.get(); self && !self->_sample && !self->_inPane)
             {
                 e.Handled(true);
             }
@@ -2175,6 +2217,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 // Every colour here was looked up once, and file icons come in two sets.
                 self->_tabViews.clear();
+                // The page has its theme in its address.
+                self->_pageShown = false;
                 self->_draw();
             }
         }));
@@ -2407,7 +2451,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // nothing to type in. Shortcuts are left alone, or Ctrl+C would not copy the words.
     bool LinkCard::TypingIsForShell()
     {
-        if (_sample || !_byMouse || IsShortcut(_isDown(VK_CONTROL), _isDown(VK_MENU)))
+        if (_sample || _inPane || !_byMouse || IsShortcut(_isDown(VK_CONTROL), _isDown(VK_MENU)))
         {
             return false;
         }
@@ -2535,6 +2579,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     bool LinkCard::FocusFirst()
     {
+        // A pane is asked for this whenever it becomes the active one, which a click on
+        // something in it does as well.
+        if (_inPane && ContainsFocus())
+        {
+            return true;
+        }
+        const auto how = _inPane ? FocusState::Programmatic : FocusState::Keyboard;
         if (_editor)
         {
             _focusField();
@@ -2543,13 +2594,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         for (const auto& key : { std::wstring{ L"fold" }, L"tab:" + std::wstring{ _tabKey }, std::wstring{ L"title" } })
         {
             const auto found = _parts.find(key);
-            if (const auto control = found == _parts.end() ? nullptr : found->second.get(); control && control.Focus(FocusState::Keyboard))
+            if (const auto control = found == _parts.end() ? nullptr : found->second.get(); control && control.Focus(how))
             {
                 return true;
             }
         }
         const auto first = WUXI::FocusManager::FindFirstFocusableElement(*this).try_as<Controls::Control>();
-        return first && first.Focus(FocusState::Keyboard);
+        return first && first.Focus(how);
     }
 
     void LinkCard::_keyDown(const KeyArgs& e)
@@ -2589,7 +2640,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             handled = _escape();
         }
-        else if (key == VirtualKey::Space && !_editor && (focused == LineHost() || name == L"title" || name == L"number" || name == L"time" || name == L"text"))
+        else if (key == VirtualKey::F5 && _inPane && !shift)
+        {
+            _refresh();
+            handled = true;
+        }
+        else if (key == VirtualKey::Space && !_editor && !_inPane && (focused == LineHost() || name == L"title" || name == L"number" || name == L"time" || name == L"text"))
         {
             // Enter follows the link, Space unfolds the card.
             _toggle(false);
@@ -2641,6 +2697,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _form.reset();
             _draw();
             return true;
+        }
+        if (_inPane)
+        {
+            // Nothing to close: a pane is closed like any other.
+            const auto page = ShowsPage();
+            _leavePage();
+            return page;
         }
         _requestClose(true);
         return true;

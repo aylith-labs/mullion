@@ -522,7 +522,7 @@ window.FEATURES = [
     notPublic: true,
     dateAdded: "2026-10-11",
     commits: ["4f5a6ea55","1856be798"], files: 26, ins: 1602, del: 354,
-    desc: "An integration can name its service's own page for the thing a link points at. The card and the link preview pane then offer a “Show Stith page” button that loads it in place — Stith's full session view instead of a dozen flat fields — and links that lead off that page open in your browser.",
+    desc: "An integration can name its service's own page for the thing a link points at. The full card and the preview pane then have a Page tab that loads it in place — Stith's full session view instead of a dozen flat fields — and links that lead off that page open in your browser.",
   },
   {
     id: "file-previews", title: "Preview local files on hover",
@@ -535,8 +535,8 @@ window.FEATURES = [
     id: "preview-pane", title: "A preview pane that follows the pointer",
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-11",
-    commits: ["da7452dd4","416b19d56","9db608aee","1fc43fed4","395a8c621"], files: 14, ins: 249, del: 56,
-    desc: "Show in pane puts a link's whole preview into a real pane with room to read it. Set it to follow hovered links and it shows each one the pointer crosses, with hover cards off in that tab; pin a link and hovering others only borrows the pane until you move away. Links inside a preview get previews of their own, one card per level.",
+    commits: ["da7452dd4","416b19d56","9db608aee","1fc43fed4","395a8c621","3da831e67","3124d9170","e60cfbee2","abef658d6"], files: 34, ins: 3222, del: 2005,
+    desc: "Show in pane puts a link's card into a pane beside your output, with room to read a long description, the comments or a file. Let it follow the pointer and it shows each link you point at, with no cards over the terminal; keep a link and others only show while you point at them. Links inside a preview get previews of their own.",
   },
   {
     id: "path-smarts", title: "Paths that resolve where they were printed",

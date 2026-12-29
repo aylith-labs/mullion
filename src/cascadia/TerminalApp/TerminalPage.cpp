@@ -5023,6 +5023,7 @@ namespace winrt::TerminalApp::implementation
         previewContent->SetPreviewProvider(*_hyperlinkPreviewService);
         if (const auto control = sender.try_as<Microsoft::Terminal::Control::TermControl>()) previewContent->SetLinkSettings(control.Settings());
         previewContent->HideTooltipsChanged({ get_weak(), &TerminalPage::_LinkPreviewHideTooltipsChanged });
+        previewContent->EditRuleRequested({ get_weak(), &TerminalPage::_EditHyperlinkRuleRequestedHandler });
         previewContent->ShowLink(eventArgs.Uri(), eventArgs.IntegrationHint(), eventArgs.ResolvedFilePath());
 
         // Built directly rather than through INewContentArgs, which today can only
@@ -5115,8 +5116,8 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    // The preview pane's "Pane only" switch, and the same event raised with the
-    // switch off when the pane closes -- which is what makes the hover cards come
+    // The preview pane follows the pointer or stops doing so, which it also does when
+    // the pane closes -- which is what makes the hover cards come
     // back rather than leaving the window mute with nothing to explain why.
     void TerminalPage::_LinkPreviewHideTooltipsChanged(const IInspectable& sender, const IInspectable& /*args*/)
     {
@@ -5982,6 +5983,7 @@ namespace winrt::TerminalApp::implementation
             previewContent->GetRoot().KeyDown({ this, &TerminalPage::_KeyDownHandler });
             previewContent->SetPreviewProvider(*_hyperlinkPreviewService);
             previewContent->HideTooltipsChanged({ get_weak(), &TerminalPage::_LinkPreviewHideTooltipsChanged });
+            previewContent->EditRuleRequested({ get_weak(), &TerminalPage::_EditHyperlinkRuleRequestedHandler });
 
             content = *previewContent;
         }

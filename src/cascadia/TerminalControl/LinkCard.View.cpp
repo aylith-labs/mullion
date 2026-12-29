@@ -151,6 +151,79 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return block;
     }
 
+    Media::ImageSource LinkCard::_keptImage(const std::wstring& key, const std::function<ImageSource()>& load, const Windows::Storage::Streams::IBuffer& bytes)
+    {
+        auto& kept = _images[key];
+        kept.drawing = _drawings;
+        if (kept.source)
+        {
+            return kept.source;
+        }
+        kept.source = load();
+        kept.bytes = bytes;
+        // One that failed is asked for again the next time.
+        const auto forget = [weakThis = get_weak(), key](auto&&, auto&&) {
+            if (const auto self = weakThis.get())
+            {
+                self->_images.erase(key);
+            }
+        };
+        if (const auto bitmap = kept.source.try_as<Media::Imaging::BitmapImage>())
+        {
+            bitmap.ImageFailed(forget);
+        }
+        else if (const auto svg = kept.source.try_as<Media::Imaging::SvgImageSource>())
+        {
+            svg.OpenFailed(forget);
+        }
+        return kept.source;
+    }
+
+    Media::ImageSource LinkCard::_imageFromUri(const winrt::hstring& uri)
+    {
+        return uri.empty() ? nullptr : _keptImage(std::wstring{ uri }, [&]() { return Previews::HyperlinkPreviewHelpers::ImageFromUri(uri); });
+    }
+
+    // The bytes are kept with it, so their place in memory stays their name.
+    Media::ImageSource LinkCard::_imageFromBytes(const Windows::Storage::Streams::IBuffer& bytes, const int32_t decodeHeight)
+    {
+        const auto key = fmt::format(FMT_COMPILE(L"bytes {} {}"), reinterpret_cast<uintptr_t>(winrt::get_abi(bytes)), decodeHeight);
+        return _keptImage(key, [&]() { return Previews::HyperlinkPreviewHelpers::ImageFromBytes(bytes, decodeHeight); }, bytes);
+    }
+
+    // The icon of an integration or of a button somebody made: a picture, or a glyph.
+    FrameworkElement LinkCard::_serviceIcon(const winrt::hstring& path)
+    {
+        try
+        {
+            const auto icon = winrt::Microsoft::Terminal::UI::IconPathConverter::IconWUX(path);
+            if (!icon)
+            {
+                return nullptr;
+            }
+            FrameworkElement element = icon;
+            // An icon loads its picture for itself, each time.
+            const auto wrapped = icon.try_as<Controls::IconSourceElement>();
+            const auto source = wrapped ? wrapped.IconSource().try_as<Controls::BitmapIconSource>() : nullptr;
+            if (const auto uri = source ? source.UriSource() : nullptr)
+            {
+                const auto kept = _keptImage(L"icon " + std::wstring{ uri.RawUri() }, [&]() {
+                    Media::Imaging::BitmapImage image;
+                    image.UriSource(uri);
+                    return image;
+                });
+                element = _bitmap(kept, 16, 16);
+                element.as<Controls::Image>().Stretch(Media::Stretch::Uniform);
+            }
+            element.Width(16);
+            element.Height(16);
+            Automation::AutomationProperties::SetAccessibilityView(element, Automation::Peers::AccessibilityView::Raw);
+            return element;
+        }
+        CATCH_LOG();
+        return nullptr;
+    }
+
     FrameworkElement LinkCard::_bitmap(const Media::ImageSource& source, const double width, const double height)
     {
         Controls::Image image;
@@ -189,7 +262,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             letter.VerticalAlignment(VerticalAlignment::Center);
             round.Children().Append(letter);
         }
-        if (const auto source = Previews::HyperlinkPreviewHelpers::ImageFromUri(uri))
+        if (const auto source = _imageFromUri(uri))
         {
             Shapes::Ellipse picture;
             Media::ImageBrush brush;
@@ -595,7 +668,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             else if (const auto file = preview.File())
             {
                 const auto name = file.Name().empty() ? file.Path() : file.Name();
-                logo = _bitmap(Previews::HyperlinkPreviewHelpers::ImageFromUri(Previews::HyperlinkPreviewHelpers::FileIconUri(name, _isDark())), 16, 16);
+                logo = _bitmap(_imageFromUri(Previews::HyperlinkPreviewHelpers::FileIconUri(name, _isDark())), 16, 16);
             }
             else if (const auto page = preview.WebPage(); page && page.Icon() && page.Icon().Length() > 0)
             {
@@ -603,17 +676,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             else if (!preview.IntegrationIcon().empty() && !preview.WebPage())
             {
-                try
-                {
-                    if (const auto icon = winrt::Microsoft::Terminal::UI::IconPathConverter::IconWUX(preview.IntegrationIcon()))
-                    {
-                        icon.Width(16);
-                        icon.Height(16);
-                        Automation::AutomationProperties::SetAccessibilityView(icon, Automation::Peers::AccessibilityView::Raw);
-                        logo = icon;
-                    }
-                }
-                CATCH_LOG();
+                logo = _serviceIcon(preview.IntegrationIcon());
             }
         }
         return logo ? logo : _icon(Glyph::Globe, Tone::Text);
@@ -630,7 +693,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         tile.Margin(ThicknessHelper::FromUniformLength(-2));
         tile.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
         slot.Children().Append(tile);
-        slot.Children().Append(_bitmap(Previews::HyperlinkPreviewHelpers::ImageFromBytes(bytes, 32), 16, 16));
+        slot.Children().Append(_bitmap(_imageFromBytes(bytes, 32), 16, 16));
         _iconTile = tile;
         if (_iconBytes == bytes)
         {
@@ -821,7 +884,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Controls::Grid::SetColumn(_line.tails, 2);
 
         const auto onlyLine = _isLink();
-        _line.root.Padding(ThicknessHelper::FromLengths(onlyLine ? 12 : 4, 4, _open ? 4 : 12, 4));
+        _line.root.Padding(ThicknessHelper::FromLengths(_inPane ? 14 : onlyLine ? 12 : 4, 4, _open ? 4 : 12, 4));
 
         if (_pinned)
         {
@@ -862,12 +925,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto nameless = isMessage && ready && preview.IsPartial() && preview.Author().empty();
 
         // The left end.
-        const auto fold = _foldButton();
-        fold.Margin(ThicknessHelper::FromLengths(0, 0, 8, 0));
-        _line.leads.Children().Append(fold);
-        auto logo = _logo();
-        const auto refused = _refused();
-        if (isFile && !refused)
+        if (!_inPane)
+        {
+            const auto fold = _foldButton();
+            fold.Margin(ThicknessHelper::FromLengths(0, 0, 8, 0));
+            _line.leads.Children().Append(fold);
+        }
+        const auto refreshing = _inPane && _inPane->refreshing;
+        auto logo = refreshing ? _ring(RS_(L"LinkCard_GettingDetails")) : _logo();
+        const auto refused = !_canOpen();
+        if (isFile && !refreshing && !refused)
         {
             const auto link = _linkButton(L"icon", logo, _openTip(), _openTip(), [](LinkCard& self) { self._openLink(); });
             link.IsTabStop(false);
@@ -1063,37 +1130,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             if (named)
             {
-                if (isFile && preview.File())
+                if (_inPane)
                 {
-                    const auto file = preview.File();
-                    const auto facts = _inRow();
-                    facts.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
-                    std::wstring full;
-                    const auto pixels = Dimensions(file.PixelWidth(), file.PixelHeight());
-                    if (!pixels.empty())
+                    // On the row under it, see _buildHead.
+                }
+                else if (isFile && preview.File())
+                {
+                    if (const auto facts = _fileFacts())
                     {
-                        const auto text = _text(winrt::hstring{ pixels }, Tone::Quiet, 13);
-                        facts.Children().Append(text);
-                        _line.roomy.push_back(text);
-                        full = RS_fmt(L"LinkCard_Pixels", pixels);
-                    }
-                    if (const auto size = file.Size())
-                    {
-                        const auto bytes = FileSize(size.Value());
-                        facts.Children().Append(_after(_text(winrt::hstring{ bytes }, Tone::Quiet, 13), pixels.empty() ? 0 : 12));
-                        full += (full.empty() ? L"" : L", ") + bytes;
-                    }
-                    if (const auto when = file.ChangedAt())
-                    {
-                        const auto text = _after(_text(_ago(when.Value()), Tone::Quiet, 13), 12);
-                        facts.Children().Append(text);
-                        _line.roomy.push_back(text);
-                        full += (full.empty() ? L"" : L". ") + RS_fmt(L"LinkCard_ChangedAt", std::wstring_view{ _exact(when.Value()) });
-                    }
-                    if (facts.Children().Size() > 0)
-                    {
-                        _tip(facts, winrt::hstring{ full });
-                        _line.size = facts;
                         _addTail(facts, 7);
                     }
                 }
@@ -1101,6 +1145,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     _addTail(state, 4);
                 }
+            }
+            if (_inPane)
+            {
+                _addPaneButtons();
+                LineHost().Content(_line.root);
+                return;
             }
             if (_link.settings.actionsEnabled && _link.settings.showInPane && !refused)
             {
@@ -1181,6 +1231,50 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LineHost().Content(_line.root);
     }
 
+    // How large the file is and when it was changed.
+    FrameworkElement LinkCard::_fileFacts()
+    {
+        const auto file = _link.preview.File();
+        const auto facts = _inRow();
+        facts.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+        // Under the name in a pane, where there is room for all of it.
+        const auto narrow = [&](const FrameworkElement& element) {
+            if (!_inPane)
+            {
+                _line.roomy.push_back(element);
+            }
+        };
+        std::wstring full;
+        const auto pixels = Dimensions(file.PixelWidth(), file.PixelHeight());
+        if (!pixels.empty())
+        {
+            const auto text = _text(winrt::hstring{ pixels }, Tone::Quiet, 13);
+            facts.Children().Append(text);
+            narrow(text);
+            full = RS_fmt(L"LinkCard_Pixels", pixels);
+        }
+        if (const auto size = file.Size())
+        {
+            const auto bytes = FileSize(size.Value());
+            facts.Children().Append(_after(_text(winrt::hstring{ bytes }, Tone::Quiet, 13), pixels.empty() ? 0 : 12));
+            full += (full.empty() ? L"" : L", ") + bytes;
+        }
+        if (const auto when = file.ChangedAt())
+        {
+            const auto text = _after(_text(_ago(when.Value()), Tone::Quiet, 13), 12);
+            facts.Children().Append(text);
+            narrow(text);
+            full += (full.empty() ? L"" : L". ") + RS_fmt(L"LinkCard_ChangedAt", std::wstring_view{ _exact(when.Value()) });
+        }
+        if (facts.Children().Size() == 0)
+        {
+            return nullptr;
+        }
+        _tip(facts, winrt::hstring{ full });
+        _line.size = facts;
+        return facts;
+    }
+
     // The site this address sends its visitors to, when that is another one and nobody said
     // yes to it yet. Empty otherwise.
     winrt::hstring LinkCard::_ledTo() const
@@ -1194,6 +1288,49 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return typed && typed->host != std::wstring_view{ page.Host() } ? page.Host() : winrt::hstring{};
     }
 
+    // Nothing more than its title is known of this page, or that it is a file.
+    bool LinkCard::_isKnownPage() const
+    {
+        using State = Previews::HyperlinkWebState;
+        const auto page = _link.preview ? _link.preview.WebPage() : nullptr;
+        const auto state = page ? page.State() : State::TurnedOff;
+        return page && (((state == State::TitleOnly || state == State::Details) && !page.Title().empty()) || (state == State::File && _link.preview.File()));
+    }
+
+    // Asks the page for its details, now or always.
+    FrameworkElement LinkCard::_askButtons()
+    {
+        const auto page = _link.preview.WebPage();
+        const auto split = _inRow();
+        auto tip = std::wstring{ RS_fmt(L"LinkCard_ShowPageDetailsTip", std::wstring_view{ page.Host() }) };
+        if (page.IsLocal())
+        {
+            tip += L". " + std::wstring{ RS_(L"LinkCard_OnYourNetworkTip") };
+        }
+        const auto show = _button(L"LinkCardButton", L"details", Glyph::Globe, RS_(L"LinkCard_ShowPageDetails"), winrt::hstring{ tip }, [](LinkCard& self) {
+            self._fetchWebPage(Previews::HyperlinkWebAllow::Once);
+        });
+        _name(show.button, RS_(L"LinkCard_ShowPageDetails"));
+        show.button.Height(28);
+        show.button.Padding(ThicknessHelper::FromLengths(9, 0, 9, 0));
+        show.button.CornerRadius({ 4, 0, 0, 4 });
+        _line.narrow.push_back(show.label);
+        split.Children().Append(show.button);
+        const auto when = _button(L"LinkCardButton", L"when", Glyph::Down, {}, RS_(L"LinkCard_WhenToShow"), [](LinkCard& self) {
+            if (const auto at = self._parts[L"when"].get())
+            {
+                self._showWhen(at);
+            }
+        });
+        when.button.Height(28);
+        when.button.MinWidth(0);
+        when.button.Padding(ThicknessHelper::FromLengths(5, 0, 5, 0));
+        when.button.CornerRadius({ 0, 4, 4, 0 });
+        when.button.Margin(ThicknessHelper::FromLengths(-1, 0, 0, 0));
+        split.Children().Append(when.button);
+        return split;
+    }
+
     // A web address nothing more is known about, or only its title: this line is the
     // whole card, so it has no arrow, and the More button the full card keeps at its foot.
     void LinkCard::_buildWebLine()
@@ -1204,7 +1341,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto state = page ? page.State() : State::TurnedOff;
         const auto file = preview ? preview.File() : nullptr;
         const auto refused = _refused();
-        const auto known = page && (((state == State::TitleOnly || state == State::Details) && !page.Title().empty()) || (state == State::File && file));
+        const auto known = _isKnownPage();
+        if (_inPane && _link.uri.empty())
+        {
+            _buildEmptyLine();
+            return;
+        }
 
         const auto note = [&](const winrt::hstring& text, const winrt::hstring& tip, const bool canGo) {
             const auto block = _text(text, Tone::Quiet, 13);
@@ -1232,6 +1374,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _tipWhenCut(title, name, _openTip());
             const auto link = _linkButton(L"title", title, name, {}, [](LinkCard& self) { self._openLink(); });
             _line.title = link;
+            if (_inPane)
+            {
+                title.TextWrapping(TextWrapping::Wrap);
+                title.MaxLines(3);
+                link.Margin(ThicknessHelper::FromLengths(0, 6, 0, 6));
+                Controls::Grid::SetColumn(link, 1);
+                _line.root.Children().Append(link);
+                _line.wraps = title;
+                _addPaneButtons();
+                return;
+            }
             _addText(link, 1);
 
             std::wstring what;
@@ -1263,7 +1416,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto text = _addressText(_warning.empty() ? address : _warning);
             _tipWhenCut(text, address, refused ? winrt::hstring{} : _openTip());
             FrameworkElement link = text;
-            if (!refused)
+            if (_inPane ? _canOpen() : !refused)
             {
                 link = _linkButton(L"title", text, address, {}, [](LinkCard& self) { self._openLink(); });
             }
@@ -1299,36 +1452,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _line.root.Children().Append(words);
         }
 
-        const auto ask = [&]() {
-            const auto split = _inRow();
-            auto tip = std::wstring{ RS_fmt(L"LinkCard_ShowPageDetailsTip", std::wstring_view{ page.Host() }) };
-            if (page.IsLocal())
-            {
-                tip += L". " + std::wstring{ RS_(L"LinkCard_OnYourNetworkTip") };
-            }
-            const auto show = _button(L"LinkCardButton", L"details", Glyph::Globe, RS_(L"LinkCard_ShowPageDetails"), winrt::hstring{ tip }, [](LinkCard& self) {
-                self._fetchWebPage(Previews::HyperlinkWebAllow::Once);
-            });
-            _name(show.button, RS_(L"LinkCard_ShowPageDetails"));
-            show.button.Height(28);
-            show.button.Padding(ThicknessHelper::FromLengths(9, 0, 9, 0));
-            show.button.CornerRadius({ 4, 0, 0, 4 });
-            _line.narrow.push_back(show.label);
-            split.Children().Append(show.button);
-            const auto when = _button(L"LinkCardButton", L"when", Glyph::Down, {}, RS_(L"LinkCard_WhenToShow"), [](LinkCard& self) {
-                if (const auto at = self._parts[L"when"].get())
-                {
-                    self._showWhen(at);
-                }
-            });
-            when.button.Height(28);
-            when.button.MinWidth(0);
-            when.button.Padding(ThicknessHelper::FromLengths(5, 0, 5, 0));
-            when.button.CornerRadius({ 0, 4, 4, 0 });
-            when.button.Margin(ThicknessHelper::FromLengths(-1, 0, 0, 0));
-            split.Children().Append(when.button);
-            _addTail(split, 2);
-        };
+        if (_inPane)
+        {
+            // What to do about it is under it, see _linkBody.
+            _addPaneButtons();
+            return;
+        }
+        const auto ask = [&]() { _addTail(_askButtons(), 2); };
 
         switch (state)
         {
@@ -1413,7 +1543,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (!onlyLine)
         {
-            _show(_line.logo, !_open || full.roomy);
+            _show(_line.logo, _inPane || !_open || full.roomy);
         }
         if (_line.stateWord)
         {
@@ -1687,10 +1817,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
         const auto look = LineLookFor(width);
-        const auto left = look.stateWord ? 44.0 : 14.0;
+        // Under the title of a line, but on its own in a pane.
+        const auto left = look.stateWord && !_inPane ? 44.0 : 14.0;
         const auto below = _side == Side::Below;
         const auto scroll = _rowsHost.as<Controls::ScrollViewer>();
-        scroll.Padding(ThicknessHelper::FromLengths(left, below ? 0 : 8, 14, below ? 8 : 0));
+        scroll.Padding(ThicknessHelper::FromLengths(left, below ? 0 : 8, 14, _inPane ? 4 : below ? 8 : 0));
         scroll.Margin(ThicknessHelper::FromLengths(0, below ? -2 : 0, 0, 0));
 
         for (auto& row : _rows)
