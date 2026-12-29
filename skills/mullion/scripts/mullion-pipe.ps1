@@ -11,10 +11,17 @@
 #
 # A pane is <window>.<tab>.<pane>, or <terminal>:<window>.<tab>.<pane> to talk to one Mullion
 # process only. Every request carries `reason` ($env:MULLION_REASON) and `caller`
-# ($env:MULLION_CALLER, or this script and its pid).
+# ($env:MULLION_CALLER, or this script and its pid). `send` and `focus` need a reason of yours:
+# a person may read it to decide.
+#
+# $env:MULLION_KEY is your key, if Mullion gave you one. Without one, set $env:MULLION_KEEP_KEY=1
+# if you can keep a key for later: the answer to a request can then come with one, printed on
+# stderr as "key: mk_...". It is yours alone. This script never stores it, and neither should
+# anything beside it: every agent runs this same file.
 #
 # The WSL front end (mullion-pipe) passes its arguments as `--args-file <path>`: one base64 line
-# each for reason, caller and every argument, so no quoting survives a trip through wsl.exe.
+# each for reason, caller and every argument, so no quoting survives a trip through wsl.exe. The
+# key is not in that file; it comes through the environment.
 
 $ErrorActionPreference = 'Stop'
 # Pane text is UTF-8 on the wire and stays UTF-8 on the way out; the console default is a code page.
@@ -29,6 +36,8 @@ if ($argv.Count -ge 2 -and $argv[0] -eq '--args-file') {
     $argv = @($lines | Select-Object -Skip 2)
 }
 if (-not $caller) { $caller = "mullion-pipe.ps1 (pid $PID, Windows)" }
+$ownKey = $env:MULLION_KEY
+$keepsKey = [bool]$ownKey -or ($env:MULLION_KEEP_KEY -eq '1')
 
 function Write-Usage {
     Get-Content -LiteralPath $PSCommandPath | Select-Object -Skip 3 -First 7 | ForEach-Object { $_.Substring(2) } | Write-Host
@@ -47,10 +56,25 @@ if ($rest.Count -gt 0 -and $rest[0] -match '^(\d+):(.+)$') {
 
 function New-Request([string]$op, [hashtable]$fields, [string]$why) {
     $request = [ordered]@{ op = $op }
-    foreach ($key in $fields.Keys) { $request[$key] = $fields[$key] }
+    foreach ($field in $fields.Keys) { $request[$field] = $fields[$field] }
     $request['reason'] = if ($reason) { $reason } else { $why }
     $request['caller'] = $caller
+    if ($ownKey) { $request['key'] = $ownKey }
+    if ($keepsKey) { $request['canKeepKey'] = $true }
     return ($request | ConvertTo-Json -Compress)
+}
+
+# The person who is asked reads the reason. "type into pane 1.0.3" would tell them nothing.
+function Assert-Reason {
+    if (-not $reason) {
+        [Console]::Error.WriteLine("Set MULLION_REASON first: why you $command, in words the person at this PC can decide by.")
+        exit 2
+    }
+}
+
+function Get-Failure($response) {
+    if ($response.message) { return "$($response.error): $($response.message)" }
+    return "$($response.error)"
 }
 
 function Get-Pipes {
@@ -76,6 +100,7 @@ function Invoke-Pipe([string]$name, [string[]]$requests, [switch]$StopUnlessOk) 
             $writer.WriteLine($request)
             $response = $reader.ReadLine() | ConvertFrom-Json
             $responses += $response
+            if ($response.key) { [Console]::Error.WriteLine("key: $($response.key)") }
             if ($StopUnlessOk -and -not $response.ok) { break }
         }
     } catch {
@@ -101,7 +126,7 @@ switch ($command) {
         $request = New-Request 'list-panes' $fields 'list panes'
         foreach ($name in $pipes) {
             foreach ($response in Invoke-Pipe $name @($request)) {
-                if (-not $response.ok) { [Console]::Error.WriteLine("${name}: $($response.error)"); continue }
+                if (-not $response.ok) { [Console]::Error.WriteLine("${name}: $(Get-Failure $response)"); continue }
                 foreach ($pane in $response.panes) {
                     [ordered]@{ terminal = Get-Terminal $name; id = $pane.id; title = $pane.title; process = $pane.process
                                 alive = $pane.alive; focused = $pane.focused; session = $pane.session } | ConvertTo-Json -Compress
@@ -114,20 +139,22 @@ switch ($command) {
         $lines = if ($rest.Count -gt 1) { [int]$rest[1] } else { 40 }
         $request = New-Request 'capture-pane' @{ pane = $rest[0]; lines = $lines } "read pane $($rest[0])"
         $found = $false
+        $failure = "No pane $($rest[0])."
         foreach ($name in $pipes) {
             $response = @(Invoke-Pipe $name @($request))[0]
             if ($response.ok) {
                 if ($pipes.Count -gt 1) { "--- terminal $(Get-Terminal $name)" }
                 $response.text
                 $found = $true
-            }
+            } elseif ($response.error -ne 'no-such-pane') { $failure = Get-Failure $response }
         }
-        if (-not $found) { [Console]::Error.WriteLine("No pane $($rest[0])."); exit 1 }
+        if (-not $found) { [Console]::Error.WriteLine($failure); exit 1 }
     }
     'send' {
         if ($rest.Count -lt 3 -or -not $rest[1]) { Write-Usage }
-        $text = New-Request 'send-input' @{ pane = $rest[0]; text = $rest[2]; requireContains = $rest[1] } "type into pane $($rest[0])"
-        $enter = New-Request 'send-input' @{ pane = $rest[0]; text = "`r"; requireContains = $rest[1] } "submit in pane $($rest[0])"
+        Assert-Reason
+        $text = New-Request 'send-input' @{ pane = $rest[0]; text = $rest[2]; requireContains = $rest[1] } ''
+        $enter = New-Request 'send-input' @{ pane = $rest[0]; text = "`r"; requireContains = $rest[1] } ''
         $sent = $false
         foreach ($name in $pipes) {
             $responses = @(Invoke-Pipe $name @($text, $enter) -StopUnlessOk)
@@ -135,29 +162,32 @@ switch ($command) {
                 "sent to terminal $(Get-Terminal $name) pane $($rest[0])"
                 $sent = $true
             } elseif ($responses[0].error -ne 'no-such-pane') {
-                [Console]::Error.WriteLine("terminal $(Get-Terminal $name): $(@($responses | Where-Object { -not $_.ok })[0].error)")
+                [Console]::Error.WriteLine("terminal $(Get-Terminal $name): $(Get-Failure @($responses | Where-Object { -not $_.ok })[0])")
             }
         }
         if (-not $sent) { exit 1 }
     }
     'focus' {
         if ($rest.Count -lt 1) { Write-Usage }
+        Assert-Reason
         $target = $rest[0]
         $fields = if ($target -match '^\{?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}?$') { @{ session = $target } } else { @{ pane = $target } }
-        $request = New-Request 'focus-pane' $fields "focus $target"
+        $request = New-Request 'focus-pane' $fields ''
         $focused = $false
+        $failure = "No pane $target."
         foreach ($name in $pipes) {
             $response = @(Invoke-Pipe $name @($request))[0]
             if ($response.ok) { "focused terminal $(Get-Terminal $name) pane $($response.id)"; $focused = $true; break }
+            if ($response.error -ne 'no-such-pane') { $failure = Get-Failure $response }
         }
-        if (-not $focused) { [Console]::Error.WriteLine("No pane $target."); exit 1 }
+        if (-not $focused) { [Console]::Error.WriteLine($failure); exit 1 }
     }
     { $_ -in 'skill', 'install-skill' } {
         $why = if ($command -eq 'skill') { 'print the agent skill' } else { 'install the agent skill' }
         $request = New-Request $command @{} $why
         foreach ($name in $pipes) {
             $response = @(Invoke-Pipe $name @($request))[0]
-            if (-not $response.ok) { [Console]::Error.WriteLine("terminal $(Get-Terminal $name): $($response.error)"); continue }
+            if (-not $response.ok) { [Console]::Error.WriteLine("terminal $(Get-Terminal $name): $(Get-Failure $response)"); continue }
             if ($command -eq 'skill') {
                 [Console]::Out.Write($response.text)
             } else {

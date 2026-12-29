@@ -3,7 +3,8 @@
 # its request to Windows PowerShell. Same commands; run `mullion-pipe` alone for the list.
 #
 # Arguments travel as a file of base64 lines (reason, caller, then each argument), because
-# quotes and backslashes do not survive wsl.exe's command line intact.
+# quotes and backslashes do not survive wsl.exe's command line intact. MULLION_KEY goes through the
+# environment instead, so that it is never in a file or on a command line.
 set -euo pipefail
 
 here=$(dirname "$(readlink -f "$0")")
@@ -16,5 +17,7 @@ trap 'rm -f "$argsfile"' EXIT
 	for arg in "$@"; do printf '%s' "$arg" | base64 -w0; echo; done
 } >"$argsfile"
 
+export MULLION_KEY=${MULLION_KEY:-} MULLION_KEEP_KEY=${MULLION_KEEP_KEY:-}
+export WSLENV="MULLION_KEY/w:MULLION_KEEP_KEY/w${WSLENV:+:$WSLENV}"
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
 	-File "$(wslpath -w "$here/mullion-pipe.ps1")" --args-file "$(wslpath -w "$argsfile")" | tr -d '\r'

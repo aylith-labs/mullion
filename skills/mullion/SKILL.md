@@ -7,7 +7,7 @@ description: Use to reach a tab or pane in Mullion (a Windows Terminal fork) fro
 
 Every Mullion process hosts `\\.\pipe\wt-control-<pid>`. Through it a process run by the same
 user can list every pane, read a pane's screen, type into one pane, and focus a pane, without
-touching the keyboard. The protocol is `doc/control-pipe.md` in the Mullion repo
+touching the keyboard. Mullion may ask the person at the PC before it lets you type or focus. The protocol is `doc/control-pipe.md` in the Mullion repo
 (https://github.com/aylith-labs/mullion/blob/main/doc/control-pipe.md).
 
 An agent session running in a Mullion tab is not reachable through agent-to-agent messaging that
@@ -44,8 +44,32 @@ prints `terminal` (the Mullion process id) too, and any command takes `<terminal
 talk to just that process.
 
 Every request carries a `reason` and a `caller`, and both are recorded in Mullion's Activity log
-and its tab-row badge. Set `MULLION_REASON` to say why, in words a person reading that log would
-understand. The caller is filled in for you; set `MULLION_CALLER` to name your program better.
+and its tab-row badge.
+
+- `MULLION_REASON`: why, in words the person at the PC can decide by. `send` and `focus` refuse
+  to run without it. Say what happens and what for: "Run the tests again after the fix in
+  `parser.ts`", not "type into pane 1.0.3". Up to 2,000 characters; bold, italics, code, lists and
+  links in Markdown are shown as such, pictures and HTML are not.
+- `MULLION_CALLER`: who is asking. What stands before the first comma or bracket is the name in
+  the question, so begin with your own: `MULLION_CALLER="Claude Code, session 6f1a (pid 4242)"`.
+
+## When Mullion asks first
+
+With asking turned on, `send` and `focus` wait until the person answers, for up to 60 seconds (30
+to 300 in Mullion's settings). Give the command that long. Reading is normally not asked about.
+
+| Answer | What to do |
+|---|---|
+| `denied` | The person said no. Don't send it again; tell them what you wanted and carry on without it. |
+| `no-answer` | Nobody answered or nobody is there. Go on with other work and try once more later. |
+| `blocked` | You, or this kind of request, are blocked. Stop using it. Don't come back under another name. |
+| `busy` | Too much is waiting already. Wait for what you have asked. |
+
+**Keys.** Windows can't tell one script from another, so an "always" for a script comes as a key.
+Set `MULLION_KEEP_KEY=1` only if you can keep one for later requests; the answer may then print
+`key: mk_...` on stderr. From then on set `MULLION_KEY` to it for each call. Keep it where only you
+use it. Never put it in this skill's folder, a repository, a log or a message, and never use a key
+another program was given: whoever has it may do what you may.
 
 ## Finding a session
 
@@ -71,6 +95,8 @@ id. Then `read` the pane and confirm it is the right one before sending anything
 - Never type into a pane that is a plain shell unless the user asked for that exact command
   there: text sent to a shell runs.
 - `focus` moves the user's focus and raises a window. Use it only when they ask to see something.
+- Don't get around a question: not with another way to type, not by changing Mullion's settings or
+  its `outside-control.json`.
 - The pipe exists only while `controlPipe` is not `false` in Mullion's settings. No pipe at all
   means Mullion is not running or the setting is off.
 
