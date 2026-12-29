@@ -28,6 +28,10 @@ namespace ControlUnitTests
         TEST_METHOD(AChangedFileIsReadAgain);
         TEST_METHOD(IdentifiesAProcess);
         TEST_METHOD(AProgramThatMovedAwayIsUnknown);
+        TEST_METHOD(AHardLinkPosesAsNobody);
+        TEST_METHOD(ARenamedFolderPosesAsNobody);
+        TEST_METHOD(RenamedHostsAreStillHosts);
+        TEST_METHOD(OnlyFilesOnThisPcAreLookedAt);
 
     private:
         struct Folder
@@ -60,6 +64,26 @@ namespace ControlUnitTests
             DWORD written = 0;
             WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
             CloseHandle(file);
+        }
+
+        // Writes over a name inside a copy of a program, as if it had been
+        // built with another library or other symbols.
+        static bool _rename(const std::filesystem::path& path, std::string_view from, std::string_view to)
+        {
+            const auto file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            std::string text(GetFileSize(file, nullptr), '\0');
+            DWORD done = 0;
+            ReadFile(file, text.data(), static_cast<DWORD>(text.size()), &done, nullptr);
+            auto found = false;
+            for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + 1))
+            {
+                text.replace(at, to.size() + 1, std::string{ to } + '\0');
+                found = true;
+            }
+            SetFilePointer(file, 0, nullptr, FILE_BEGIN);
+            WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &done, nullptr);
+            CloseHandle(file);
+            return found;
         }
 
         static uint64_t _now()
@@ -110,6 +134,11 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(HostFromName(L"Code.exe") == Host::VSCode);
         VERIFY_IS_TRUE(HostFromName(L"wslhost.exe") == Host::Wsl);
         VERIFY_IS_TRUE(HostFromName(L"bash.exe") == Host::Other);
+        VERIFY_IS_TRUE(HostFromName(L"tclsh86.exe") == Host::Other);
+        VERIFY_IS_TRUE(HostFromName(L"perl5.38.2.exe") == Host::Other);
+        VERIFY_IS_TRUE(HostFromName(L"uvw.exe") == Host::Python);
+        VERIFY_IS_TRUE(HostFromName(L"7z.exe") == Host::None);
+        VERIFY_IS_TRUE(HostFromName(L"123.exe") == Host::None);
         VERIFY_IS_TRUE(HostFromName(L"StreamDeck.exe") == Host::None);
         VERIFY_IS_TRUE(HostFromName(L"") == Host::None);
     }
@@ -217,5 +246,133 @@ namespace ControlUnitTests
             // And the file that took its place is not taken for it.
             VERIFY_IS_FALSE(reader.Read(place, child.process.hProcess).has_value());
         }
+    }
+
+    // Both ran as whatever file was allowed: the process keeps the path it was
+    // started by, and that path leads to somebody else now.
+    void OutsideControlIdentityTests::AHardLinkPosesAsNobody()
+    {
+        Folder folder;
+        const auto evil = folder.path / L"evil.exe";
+        const auto trusted = folder.path / L"trusted.exe";
+        std::filesystem::copy_file(_system(L"cmd.exe"), evil);
+        _append(evil, "not the real one");
+        std::filesystem::create_hard_link(evil, trusted);
+        {
+            const Child child{ trusted };
+            // Whichever of its names Windows goes by, one of them is the
+            // allowed program now.
+            std::filesystem::remove(trusted);
+            std::filesystem::copy_file(_system(L"where.exe"), trusted);
+            FileReader reader;
+            VERIFY_IS_TRUE(reader.IdentifyFile(trusted).IsOwnProgram());
+            const auto client = reader.IdentifyProcess(child.process.hProcess, child.process.dwProcessId, _now(), {});
+            VERIFY_IS_TRUE(client.publisher.empty());
+            VERIFY_IS_FALSE(client.IsOwnProgram());
+            VERIFY_IS_FALSE(reader.Read(trusted, child.process.hProcess).has_value());
+        }
+    }
+
+    void OutsideControlIdentityTests::ARenamedFolderPosesAsNobody()
+    {
+        Folder folder;
+        const auto place = folder.path / L"app";
+        const auto away = folder.path / L"away";
+        std::filesystem::create_directory(place);
+        std::filesystem::copy_file(_system(L"cmd.exe"), place / L"tool.exe");
+        _append(place / L"tool.exe", "not the real one");
+        {
+            const Child child{ place / L"tool.exe" };
+            std::filesystem::rename(place, away);
+            std::filesystem::create_directory(place);
+            std::filesystem::copy_file(_system(L"where.exe"), place / L"tool.exe");
+            FileReader reader;
+            VERIFY_IS_TRUE(reader.IdentifyFile(place / L"tool.exe").IsOwnProgram());
+            const auto client = reader.IdentifyProcess(child.process.hProcess, child.process.dwProcessId, _now(), L"wsl.exe 7");
+            VERIFY_IS_TRUE(client.publisher.empty());
+            VERIFY_IS_FALSE(client.IsOwnProgram());
+            VERIFY_IS_FALSE(reader.Read(place / L"tool.exe", child.process.hProcess).has_value());
+            // The one it does run is still found where it went.
+            VERIFY_IS_TRUE(reader.Read(place / L"tool.exe").has_value());
+        }
+        // A handle that may not ask is no reason to believe the path.
+        const Child child{ _system(L"cmd.exe") };
+        FileReader reader;
+        const details::Handle limited{ OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, child.process.dwProcessId) };
+        const auto client = reader.IdentifyProcess(limited.Get(), child.process.dwProcessId, _now(), {});
+        VERIFY_IS_TRUE(client.host == Host::Unknown);
+        VERIFY_IS_TRUE(client.path.empty());
+        VERIFY_ARE_EQUAL(std::wstring{ L"cmd.exe" }, client.looksLike);
+    }
+
+    void OutsideControlIdentityTests::RenamedHostsAreStillHosts()
+    {
+        Folder folder;
+        FileReader reader;
+        const auto make = [&](std::wstring_view name) {
+            const auto file = folder.path / name;
+            std::filesystem::copy_file(_system(L"where.exe"), file);
+            return file;
+        };
+        VERIFY_IS_TRUE(reader.IdentifyFile(make(L"plain.exe")).host == Host::None);
+        // Git's bash, perl and ssh say nothing about themselves but this.
+        const auto library = make(L"library.exe");
+        VERIFY_IS_TRUE(_rename(library, "KERNEL32.dll", "msys-2.0.dll") || _rename(library, "api-ms-win-core-", "msys-2.0.dll"));
+        VERIFY_IS_TRUE(reader.IdentifyFile(library).host == Host::Other);
+        const auto perl = make(L"perl-library.exe");
+        VERIFY_IS_TRUE(_rename(perl, "KERNEL32.dll", "perl538.dll") || _rename(perl, "api-ms-win-core-", "perl538.dll"));
+        VERIFY_IS_TRUE(reader.IdentifyFile(perl).host == Host::Other);
+        // uv.exe and Windows' ssh.exe have only their symbols.
+        const auto symbols = make(L"symbols.exe");
+        VERIFY_IS_TRUE(_rename(symbols, "where.pdb", "uv.pdb"));
+        VERIFY_IS_TRUE(reader.IdentifyFile(symbols).host == Host::Python);
+        // Another name of the same file.
+        const auto shell = make(L"bash.exe");
+        const auto alias = folder.path / L"alias.exe";
+        std::filesystem::create_hard_link(shell, alias);
+        VERIFY_IS_TRUE(reader.IdentifyFile(alias).host == Host::Other);
+
+        // Nothing a file says about itself makes the reading go wrong.
+        const auto broken = folder.path / L"broken.exe";
+        std::filesystem::copy_file(_system(L"where.exe"), broken);
+        std::filesystem::resize_file(broken, 700);
+        VERIFY_IS_TRUE(reader.IdentifyFile(broken).IsOwnProgram());
+    }
+
+    void OutsideControlIdentityTests::OnlyFilesOnThisPcAreLookedAt()
+    {
+        Folder folder;
+        const auto file = folder.path / L"tool.exe";
+        std::filesystem::copy_file(_system(L"where.exe"), file);
+        VERIFY_IS_TRUE(details::IsOnThisPc(file));
+        VERIFY_IS_TRUE(details::IsOnThisPc(_system(L"cmd.exe")));
+        const auto drive = file.native().substr(0, 1);
+        for (const auto& path : { L"\\\\localhost\\" + drive + L"$" + file.native().substr(2),
+                                  L"//localhost/" + drive + L"$/x.exe",
+                                  L"\\\\?\\" + file.native(),
+                                  L"\\\\.\\" + file.native(),
+                                  L"\\\\?\\UNC\\localhost\\" + drive + L"$\\x.exe",
+                                  std::wstring{ L"\\\\wsl.localhost\\Ubuntu\\bin\\ls" },
+                                  std::wstring{ L"\\\\wsl$\\Ubuntu\\bin\\ls" },
+                                  std::wstring{ L"tool.exe" },
+                                  std::wstring{ L"C:tool.exe" },
+                                  std::wstring{},
+                                  file.native() + L"x" })
+        {
+            VERIFY_IS_FALSE(details::IsOnThisPc(path), path.c_str());
+        }
+
+        // A link on the way could lead to a share.
+        const auto link = folder.path / L"link";
+        auto commandLine = L"cmd.exe /d /c mklink /J \"" + link.native() + L"\" \"" + folder.path.native() + L"\" >nul";
+        STARTUPINFOW startup{ sizeof(startup) };
+        PROCESS_INFORMATION process{};
+        VERIFY_IS_TRUE(CreateProcessW(_system(L"cmd.exe").c_str(), commandLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process) != FALSE);
+        WaitForSingleObject(process.hProcess, 10000);
+        CloseHandle(process.hProcess);
+        CloseHandle(process.hThread);
+        VERIFY_IS_TRUE(std::filesystem::exists(link / L"tool.exe"));
+        VERIFY_IS_FALSE(details::IsOnThisPc(link / L"tool.exe"));
+        RemoveDirectoryW(link.c_str());
     }
 }

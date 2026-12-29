@@ -60,6 +60,8 @@ namespace OutsideGate
             std::function<Time()> now;
             std::function<bool()> away{ IsAway };
             std::function<Time()> untilMidnight;
+            // How long after a save that failed the next try is.
+            uint32_t retryMilliseconds{ 5000 };
         };
 
         // `changed` is told what changed, on whichever thread changed it, and
@@ -94,6 +96,7 @@ namespace OutsideGate
                 const auto hex = ToHex(*hash);
                 _mutexName.append(hex.begin(), hex.end());
             }
+            _retry = CreateThreadpoolTimer([](PTP_CALLBACK_INSTANCE, void* self, PTP_TIMER) noexcept { static_cast<Service*>(self)->_again(); }, this, nullptr);
             const std::scoped_lock lock{ _lock };
             _sync();
             _savedAt = _world.now();
@@ -102,18 +105,49 @@ namespace OutsideGate
 
         ~Service()
         {
+            if (_retry)
+            {
+                SetThreadpoolTimer(_retry, nullptr, 0, 0);
+                WaitForThreadpoolTimerCallbacks(_retry, TRUE);
+            }
             Flush();
+            if (_retry)
+            {
+                SetThreadpoolTimer(_retry, nullptr, 0, 0);
+                WaitForThreadpoolTimerCallbacks(_retry, TRUE);
+                CloseThreadpoolTimer(_retry);
+            }
         }
 
         // Saves what isn't saved at once: when a program last asked, and how
-        // often.
+        // often. This is the last chance, so it waits a moment for a scanner or
+        // a sync program to let go of the file.
         void Flush()
         {
             const std::scoped_lock lock{ _lock };
-            _locked([&]() {
-                _sync();
-                _save();
-            });
+            for (auto i = 0; i < 4; i++)
+            {
+                if (i != 0)
+                {
+                    Sleep(100);
+                }
+                _locked([&]() {
+                    _sync();
+                    _save();
+                });
+                if (_saveError == ERROR_SUCCESS)
+                {
+                    break;
+                }
+            }
+        }
+
+        // Why the last save failed, or 0. What wasn't saved holds as long as
+        // this process runs, and is tried again until it is.
+        uint32_t SaveError()
+        {
+            const std::scoped_lock lock{ _lock };
+            return _saveError;
         }
 
         Service(const Service&) = delete;
@@ -135,6 +169,27 @@ namespace OutsideGate
             auto client = _files.IdentifyFile(path);
             client.pid = GetCurrentProcessId();
             return client;
+        }
+
+        // For a request nobody has looked at a pane for: decided if it is
+        // refused whatever the pane is, and otherwise nothing.
+        std::shared_ptr<Ticket> SubmitEarly(const Client& client, const Request& request)
+        {
+            std::shared_ptr<Ticket> ticket;
+            _do([&]() {
+                _sync();
+                const auto now = _world.now();
+                if (auto decision = _gate.Early(client, request, now))
+                {
+                    ticket = std::make_shared<Ticket>();
+                    ticket->_client = client;
+                    ticket->_request = request;
+                    ticket->_started = now;
+                    ticket->_decision = std::move(*decision);
+                    SetEvent(ticket->Event());
+                }
+            });
+            return ticket;
         }
 
         std::shared_ptr<Ticket> Submit(Client client, Request request)
@@ -180,7 +235,7 @@ namespace OutsideGate
                 {
                     if (waiting == ticket)
                     {
-                        _gate.HangUp(ask);
+                        _gate.HangUp(ask, _world.now());
                         break;
                     }
                 }
@@ -235,7 +290,7 @@ namespace OutsideGate
 
         void TabClosed(uint64_t tab)
         {
-            _do([&]() { _gate.TabClosed(tab); });
+            _do([&]() { _gate.TabClosed(tab, _world.now()); });
         }
 
         // ---- what a window shows ---------------------------------------------
@@ -339,7 +394,8 @@ namespace OutsideGate
         {
             uint64_t out = 0;
             _change([&]() {
-                if (const auto found = _entry(entry); found && !found->client.path.empty())
+                // Not for one the list doesn't show whole.
+                if (const auto found = _entry(entry); found && !found->client.path.empty() && !(found->cut && found->request.kind == Kind::Act))
                 {
                     out = _gate.AddProgram(found->client, found->request.kind, found->request.action, found->request.actionName, _world.now());
                 }
@@ -405,7 +461,7 @@ namespace OutsideGate
                 auto found = known.find(one.path);
                 if (found == known.end())
                 {
-                    found = known.emplace(one.path, _files.IdentifyFile(one.path)).first;
+                    found = known.emplace(one.path, _files.IdentifyFileHere(one.path)).first;
                 }
                 auto client = found->second;
                 if (IsUnderWsl(one.ancestry))
@@ -426,15 +482,17 @@ namespace OutsideGate
         static constexpr Time SaveUseEvery = 5 * 60 * Second;
 
         // Runs it under the lock, and tells about it afterwards.
+        // `save`: and try to save what isn't.
         template<typename F>
-        void _do(F&& what)
+        void _do(F&& what, bool save = false)
         {
             uint32_t changes = 0;
             {
                 const std::scoped_lock lock{ _lock };
+                const auto errorBefore = _saveError;
                 what();
                 const auto now = _world.now();
-                if (now - _savedAt > SaveUseEvery)
+                if (save || now - _savedAt > SaveUseEvery)
                 {
                     _savedAt = now;
                     _locked([&]() {
@@ -442,7 +500,7 @@ namespace OutsideGate
                         _save();
                     });
                 }
-                changes = _gate.TakeChanges();
+                changes = _gate.TakeChanges() | (errorBefore != _saveError ? ChangedSettings : 0u);
             }
             if (changes != 0 && _changed)
             {
@@ -484,8 +542,24 @@ namespace OutsideGate
             switch (_file.Read(saved))
             {
             case SavedFile::State::Read:
-                _gate.Load(std::move(saved));
+                if (_saveError != ERROR_SUCCESS)
+                {
+                    // Somebody else could write, and this process has something
+                    // it couldn't.
+                    auto merged = MergeSaved(_base, _gate.Export(), saved);
+                    _base = std::move(saved);
+                    _gate.Load(std::move(merged));
+                    _gate.ForgetUndo();
+                    _written.clear();
+                }
+                else
+                {
+                    _gate.Load(std::move(saved));
+                    _base = _gate.Export();
+                    _written = WriteSaved(_base);
+                }
                 _known = true;
+                _isBroken = false;
                 break;
             case SavedFile::State::Missing:
                 // Gone while this runs: what it said still holds, or deleting
@@ -499,16 +573,20 @@ namespace OutsideGate
                 break;
             case SavedFile::State::Broken:
                 _gate.LoadBroken();
-                _known = _file.KeepAside();
-                _broken = _known ? _file.Aside() : _file.Path();
+                _base = _gate.Export();
+                _known = false;
+                _isBroken = true;
+                _broken = _file.Path();
                 // So that the next start asks for everything too.
                 _written.clear();
                 _save();
                 break;
             case SavedFile::State::Busy:
-                if (!_known)
+                if (!_known && !_isUnread)
                 {
+                    _isUnread = true;
                     _gate.LoadBroken();
+                    _base = _gate.Export();
                 }
                 break;
             case SavedFile::State::Same:
@@ -520,15 +598,50 @@ namespace OutsideGate
         // Never over a file that hasn't been read.
         void _save()
         {
+            if (!_known && _isBroken && _file.KeepAside())
+            {
+                _known = true;
+                _broken = _file.Aside();
+            }
             if (!_known)
             {
+                _failed();
                 return;
             }
-            const auto saved = _gate.Export();
+            _isBroken = false;
+            auto saved = _gate.Export();
             auto text = WriteSaved(saved);
-            if (text != _written && _file.Write(saved))
+            if (text != _written)
             {
+                if (!_file.Write(saved))
+                {
+                    _failed();
+                    return;
+                }
                 _written = std::move(text);
+                _base = std::move(saved);
+            }
+            _saveError = ERROR_SUCCESS;
+        }
+
+        // Tries once more what couldn't be saved.
+        void _again() noexcept
+        try
+        {
+            _do([]() {}, true);
+        }
+        catch (...)
+        {
+        }
+
+        void _failed() noexcept
+        {
+            _saveError = _file.Error();
+            if (_retry)
+            {
+                auto due = -static_cast<int64_t>(_world.retryMilliseconds) * 10000;
+                FILETIME time{ static_cast<DWORD>(due), static_cast<DWORD>(due >> 32) };
+                SetThreadpoolTimer(_retry, &time, 0, 500);
             }
         }
 
@@ -559,8 +672,15 @@ namespace OutsideGate
         std::wstring _mutexName;
         std::filesystem::path _broken;
         std::string _written;
+        // What was in the file when this process last read or wrote it.
+        Saved _base;
+        DWORD _saveError{ ERROR_SUCCESS };
+        PTP_TIMER _retry{ nullptr };
         Time _savedAt{ 0 };
         // Whether what is in the file, or that there is none, is known.
         bool _known{ false };
+        // There, unreadable, and still in the way.
+        bool _isBroken{ false };
+        bool _isUnread{ false };
     };
 }

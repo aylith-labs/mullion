@@ -224,6 +224,7 @@ namespace winrt::TerminalApp::implementation
         // The control pipe. See TerminalPage.ControlPipe.cpp; UI thread only.
         Windows::Foundation::Collections::IVector<TerminalApp::ControlPipePaneInfo> ControlPipeListPanes(hstring containing);
         TerminalApp::ControlPipeInspection ControlPipeInspect(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, bool writes);
+        TerminalApp::ControlPipeRunning ControlPipeWouldEnd(uint32_t tabIndex, uint32_t paneId, hstring action);
         TerminalApp::ControlPipeCaptureResult ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines);
         TerminalApp::ControlPipeStatus ControlPipeSendInput(uint32_t tabIndex, uint32_t paneId, hstring text, hstring requireContains);
         TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
@@ -445,7 +446,7 @@ namespace winrt::TerminalApp::implementation
         static winrt::com_ptr<Tab> _GetTabImpl(const TerminalApp::Tab& tab);
         std::shared_ptr<Pane> _controlPipeFindPane(uint32_t tabIndex, uint32_t paneId) const;
         bool _controlPipeRefuses(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, bool nested) const;
-        std::vector<unsigned long> _controlPipeWouldEnd(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const;
+        void _controlPipeWouldEnd(const Microsoft::Terminal::Settings::Model::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, std::vector<unsigned long>& roots) const;
         bool _controlPipePaneIsShown(uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const;
         void _controlPipeForEachTerminalPane(const std::function<void(uint32_t, uint32_t, const winrt::guid&)>& visit);
 

@@ -7,9 +7,11 @@
 //
 // Everything a program could arrange is kept apart from that. Its command line
 // and its parent are for show. Its file is checked while a handle keeps the
-// file from being changed or moved, and only after Windows has named that same
-// file as the one the process runs, so a program can't start, move itself away
-// and leave a trusted file in its place.
+// file from being changed or moved, and only after Windows has said that the
+// process runs that very file. A path alone doesn't say it: a program can start,
+// rename the folder it is in, and put a trusted file where it was. Where Windows
+// doesn't say it, for whatever reason, the program is unknown, and asks each
+// time.
 //
 // What this does not see: a trusted program that was made to do something else
 // - a DLL put beside it, a debugger attached to it, a script host nobody told
@@ -67,6 +69,7 @@ namespace OutsideGate
             { L"pyw", Host::Python },
             { L"pypy", Host::Python },
             { L"uv", Host::Python },
+            { L"uvw", Host::Python },
             { L"uvx", Host::Python },
             { L"node", Host::Node },
             { L"bun", Host::Node },
@@ -87,6 +90,12 @@ namespace OutsideGate
             { L"bash", Host::Other },
             { L"sh", Host::Other },
             { L"zsh", Host::Other },
+            { L"dash", Host::Other },
+            { L"ksh", Host::Other },
+            { L"mksh", Host::Other },
+            { L"csh", Host::Other },
+            { L"tcsh", Host::Other },
+            { L"git-bash", Host::Other },
             { L"fish", Host::Other },
             { L"nu", Host::Other },
             { L"busybox", Host::Other },
@@ -96,8 +105,18 @@ namespace OutsideGate
             { L"perl", Host::Other },
             { L"wperl", Host::Other },
             { L"php", Host::Other },
+            { L"php-cgi", Host::Other },
+            { L"php-win", Host::Other },
+            { L"awk", Host::Other },
+            { L"gawk", Host::Other },
+            { L"julia", Host::Other },
+            { L"rscript", Host::Other },
+            { L"rterm", Host::Other },
+            { L"escript", Host::Other },
+            { L"erl", Host::Other },
             { L"lua", Host::Other },
             { L"luajit", Host::Other },
+            { L"tcl", Host::Other },
             { L"tclsh", Host::Other },
             { L"java", Host::Other },
             { L"javaw", Host::Other },
@@ -120,10 +139,15 @@ namespace OutsideGate
             { L"ssh", Host::Other },
             { L"socat", Host::Other },
             { L"ncat", Host::Other },
+            { L"nc", Host::Other },
+            { L"plink", Host::Other },
         };
+        // As it is, and without a version: tclsh86, perl5.38.2, lua54.
+        const auto version = lower.find_last_not_of(L"0123456789.-_");
+        const auto plain = std::wstring_view{ lower }.substr(0, version == std::wstring::npos ? 0 : version + 1);
         for (const auto& one : known)
         {
-            if (lower == one.name)
+            if (lower == one.name || plain == one.name)
             {
                 return one.host;
             }
@@ -162,7 +186,9 @@ namespace OutsideGate
         std::wstring publisher;
         std::string hash;
         std::wstring product;
-        std::wstring originalName;
+        // What it is by its contents and all of its names, when the name it
+        // was started by says nothing.
+        Host host{ Host::None };
     };
 
     namespace details
@@ -353,7 +379,253 @@ namespace OutsideGate
             return whole ? ToHex(*whole) : std::string{};
         }
 
-        inline void ReadVersion(FileFacts& facts)
+        // Whether the process runs this file, and not one that had its path
+        // once or has it now. The handle needs PROCESS_QUERY_INFORMATION, the
+        // file GENERIC_EXECUTE.
+        //
+        // ProcessImageFileMapping isn't documented. Windows compares the
+        // section the process was started from with the one of the file, so
+        // names play no part. It says nothing about the file's contents: a
+        // file written over while a process runs it still counts as the same,
+        // which Windows makes hard but not impossible. Should it ever go away or mean something else,
+        // the answer is no, and every program is unknown: never the other way.
+        inline bool RunsFile(HANDLE process, HANDLE file) noexcept
+        {
+            using Query = LONG(NTAPI*)(HANDLE, int, void*, ULONG, ULONG*);
+            static const auto query = reinterpret_cast<Query>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess")));
+            static constexpr auto processImageFileMapping = 44;
+            return query && process && file && query(process, processImageFileMapping, &file, sizeof(file), nullptr) == 0;
+        }
+
+        // The names a program file carries inside: that of its debug symbols,
+        // which most compilers leave in it, and those of the libraries it
+        // needs. A renamed ssh.exe or uv.exe has no other sign of what it is.
+        // For show and for less trust only, never for more.
+        class ImageNames
+        {
+        public:
+            explicit ImageNames(HANDLE file) noexcept :
+                _file{ file }
+            {
+                try
+                {
+                    _read();
+                }
+                catch (...)
+                {
+                }
+            }
+
+            std::string symbols;
+            std::vector<std::string> libraries;
+
+        private:
+            template<typename T>
+            bool _at(uint64_t offset, T& out) const noexcept
+            {
+                OVERLAPPED where{};
+                where.Offset = static_cast<DWORD>(offset);
+                where.OffsetHigh = static_cast<DWORD>(offset >> 32);
+                DWORD read = 0;
+                return ReadFile(_file, &out, sizeof(out), &read, &where) && read == sizeof(out);
+            }
+
+            std::string _text(uint64_t offset) const
+            {
+                std::string out;
+                std::array<char, 64> part{};
+                while (offset != 0 && out.size() < 512)
+                {
+                    OVERLAPPED where{};
+                    where.Offset = static_cast<DWORD>(offset);
+                    where.OffsetHigh = static_cast<DWORD>(offset >> 32);
+                    DWORD read = 0;
+                    if (!ReadFile(_file, part.data(), static_cast<DWORD>(part.size()), &read, &where) || read == 0)
+                    {
+                        break;
+                    }
+                    const std::string_view got{ part.data(), read };
+                    const auto end = got.find('\0');
+                    out.append(got.substr(0, end));
+                    if (end != std::string_view::npos)
+                    {
+                        break;
+                    }
+                    offset += read;
+                }
+                return out;
+            }
+
+            uint64_t _offsetOf(uint32_t address) const noexcept
+            {
+                for (const auto& section : _sections)
+                {
+                    if (address >= section.VirtualAddress && address - section.VirtualAddress < section.SizeOfRawData)
+                    {
+                        return static_cast<uint64_t>(section.PointerToRawData) + (address - section.VirtualAddress);
+                    }
+                }
+                return 0;
+            }
+
+            void _read()
+            {
+                IMAGE_DOS_HEADER dos{};
+                DWORD signature = 0;
+                IMAGE_FILE_HEADER header{};
+                WORD magic = 0;
+                if (!_at(0, dos) || dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew <= 0 ||
+                    !_at(dos.e_lfanew, signature) || signature != IMAGE_NT_SIGNATURE)
+                {
+                    return;
+                }
+                const auto headerAt = static_cast<uint64_t>(dos.e_lfanew) + sizeof(signature);
+                const auto optionalAt = headerAt + sizeof(header);
+                if (!_at(headerAt, header) || !_at(optionalAt, magic))
+                {
+                    return;
+                }
+                std::array<IMAGE_DATA_DIRECTORY, IMAGE_NUMBEROF_DIRECTORY_ENTRIES> directories{};
+                const auto directoriesAt = optionalAt + (magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC ? offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory) : offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory));
+                if (!_at(directoriesAt, directories))
+                {
+                    return;
+                }
+                for (WORD i = 0; i < std::min<WORD>(header.NumberOfSections, 96); i++)
+                {
+                    IMAGE_SECTION_HEADER section{};
+                    if (!_at(optionalAt + header.SizeOfOptionalHeader + i * sizeof(section), section))
+                    {
+                        break;
+                    }
+                    _sections.push_back(section);
+                }
+
+                const auto imports = _offsetOf(directories[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+                for (size_t i = 0; imports != 0 && i < 256; i++)
+                {
+                    IMAGE_IMPORT_DESCRIPTOR import{};
+                    if (!_at(imports + i * sizeof(import), import) || import.Name == 0)
+                    {
+                        break;
+                    }
+                    libraries.push_back(_text(_offsetOf(import.Name)));
+                }
+
+                const auto debug = _offsetOf(directories[IMAGE_DIRECTORY_ENTRY_DEBUG].VirtualAddress);
+                const auto count = std::min<size_t>(directories[IMAGE_DIRECTORY_ENTRY_DEBUG].Size / sizeof(IMAGE_DEBUG_DIRECTORY), 32);
+                for (size_t i = 0; debug != 0 && i < count; i++)
+                {
+                    IMAGE_DEBUG_DIRECTORY entry{};
+                    DWORD kind = 0;
+                    static constexpr DWORD rsds = 0x53445352;
+                    // "RSDS", a GUID and a number, then the path.
+                    if (_at(debug + i * sizeof(entry), entry) && entry.Type == IMAGE_DEBUG_TYPE_CODEVIEW &&
+                        _at(entry.PointerToRawData, kind) && kind == rsds)
+                    {
+                        symbols = _text(static_cast<uint64_t>(entry.PointerToRawData) + 24);
+                        break;
+                    }
+                }
+            }
+
+            HANDLE _file;
+            std::vector<IMAGE_SECTION_HEADER> _sections;
+        };
+
+        // A host by anything the file shows, or None.
+        inline Host HostFromFile(HANDLE file, const std::wstring& path, std::initializer_list<std::wstring_view> versionNames)
+        {
+            const auto wide = [](std::string_view text) { return std::wstring{ text.begin(), text.end() }; };
+            for (const auto name : versionNames)
+            {
+                if (const auto host = name.empty() ? Host::None : HostFromName(name); host != Host::None)
+                {
+                    return host;
+                }
+            }
+
+            const ImageNames image{ file };
+            auto symbols = wide(image.symbols);
+            symbols.resize(symbols.size() - (LowerInvariant(symbols).ends_with(L".pdb") ? 4 : 0));
+            if (const auto host = symbols.empty() ? Host::None : HostFromName(symbols); host != Host::None)
+            {
+                return host;
+            }
+            for (const auto& library : image.libraries)
+            {
+                // Git's and Cygwin's: bash, perl, ssh, env and what else comes
+                // with them. And an interpreter built as a library.
+                const auto name = LowerInvariant(wide(library));
+                if (name == L"msys-2.0.dll" || name == L"cygwin1.dll")
+                {
+                    return Host::Other;
+                }
+                if (const auto host = HostFromName(name); host != Host::None)
+                {
+                    return host;
+                }
+            }
+
+            // Every other name of the same file.
+            std::wstring link(32 * 1024, L'\0');
+            auto length = static_cast<DWORD>(link.size());
+            const auto find = FindFirstFileNameW(path.c_str(), 0, &length, link.data());
+            if (find == INVALID_HANDLE_VALUE)
+            {
+                return Host::None;
+            }
+            auto out = Host::None;
+            do
+            {
+                out = HostFromName(std::wstring_view{ link.c_str() });
+                length = static_cast<DWORD>(link.size());
+            } while (out == Host::None && FindNextFileNameW(find, &length, link.data()));
+            FindClose(find);
+            return out;
+        }
+
+        // Whether opening this path stays on this PC. A name in a log can be
+        // anything, and only looking at \\server\share sends that server this
+        // user's name and a hash made from the password.
+        inline bool IsOnThisPc(const std::wstring& path)
+        {
+            if (path.size() < 4 || path.size() >= 32 * 1024 || !IsAlnum(path[0]) || path[1] != L':' || path[2] != L'\\' || path.find(L'/') != std::wstring::npos)
+            {
+                return false;
+            }
+            const auto kind = GetDriveTypeW(path.substr(0, 3).c_str());
+            if (kind != DRIVE_FIXED && kind != DRIVE_REMOVABLE && kind != DRIVE_RAMDISK)
+            {
+                return false;
+            }
+            // subst can point a letter at a share.
+            std::array<wchar_t, 1024> device{};
+            if (!QueryDosDeviceW(path.substr(0, 2).c_str(), device.data(), static_cast<DWORD>(device.size())) || !std::wstring_view{ device.data() }.starts_with(L"\\Device\\"))
+            {
+                return false;
+            }
+            // So can a link, in any folder on the way. Each one is looked at
+            // before anything behind it is.
+            for (auto end = path.find(L'\\', 3);; end = path.find(L'\\', end + 1))
+            {
+                const auto part = path.substr(0, end);
+                const Handle there{ CreateFileW(part.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr) };
+                FILE_ATTRIBUTE_TAG_INFO tag{};
+                if (!there || !GetFileInformationByHandleEx(there.Get(), FileAttributeTagInfo, &tag, sizeof(tag)) ||
+                    ((tag.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(tag.ReparseTag)))
+                {
+                    return false;
+                }
+                if (end == std::wstring::npos)
+                {
+                    return true;
+                }
+            }
+        }
+
+        // `originalName` and `internalName`: what it was built as.
+        inline void ReadVersion(FileFacts& facts, std::wstring& originalName, std::wstring& internalName)
         {
             DWORD ignored = 0;
             const auto size = GetFileVersionInfoSizeExW(FILE_VER_GET_NEUTRAL, facts.path.c_str(), &ignored);
@@ -390,7 +662,8 @@ namespace OutsideGate
                 return CleanLine(value.substr(0, value.find(L'\0')), 128);
             };
             facts.product = read(L"ProductName");
-            facts.originalName = read(L"OriginalFilename");
+            originalName = read(L"OriginalFilename");
+            internalName = read(L"InternalName");
         }
 
         // The number of the file's last change in the volume's journal. A
@@ -484,7 +757,7 @@ namespace OutsideGate
         {
             // No sharing for writing or deleting: from here until the handle
             // closes, this file can't be changed, moved or replaced.
-            const details::Handle file{ CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
+            const details::Handle file{ CreateFileW(path.c_str(), process ? GENERIC_READ | GENERIC_EXECUTE : GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr) };
             if (!file)
             {
                 return std::nullopt;
@@ -495,10 +768,9 @@ namespace OutsideGate
             {
                 return std::nullopt;
             }
-            // Asked again now that the file can't move. Windows follows the
-            // running file when it is renamed, so if it still has this name,
-            // it is this file.
-            if (process && !details::SameNoCase(details::ImagePath(process), facts.path))
+            // Now that the file can't move: is it what the process runs? The
+            // path has to be right as well, because permissions name it.
+            if (process && (!details::RunsFile(process, file.Get()) || !details::SameNoCase(details::ImagePath(process), facts.path)))
             {
                 return std::nullopt;
             }
@@ -523,7 +795,10 @@ namespace OutsideGate
                     return std::nullopt;
                 }
             }
-            details::ReadVersion(facts);
+            std::wstring originalName;
+            std::wstring internalName;
+            details::ReadVersion(facts, originalName, internalName);
+            facts.host = details::HostFromFile(file.Get(), facts.path, { facts.path, originalName, internalName });
 
             if (!change.empty())
             {
@@ -543,16 +818,24 @@ namespace OutsideGate
         {
             Client client;
             client.path = path;
-            client.host = HostFromName(path);
             if (auto facts = Read(path))
             {
                 _apply(client, std::move(*facts));
             }
-            else if (client.host == Host::None)
-            {
-                client.host = Host::Unknown;
-            }
             return client;
+        }
+
+        // The same for a path nobody has chosen. One that leads off this PC
+        // isn't touched.
+        Client IdentifyFileHere(const std::wstring& path)
+        {
+            if (!details::IsOnThisPc(path))
+            {
+                Client client;
+                client.path = path;
+                return client;
+            }
+            return IdentifyFile(path);
         }
 
         // The program behind a process handle that has been open since the
@@ -574,30 +857,27 @@ namespace OutsideGate
             {
                 return client;
             }
-            client.path = details::ImagePath(process);
-            if (client.path.empty())
+            const auto path = details::ImagePath(process);
+            if (path.empty())
             {
                 return client;
             }
 
-            client.host = HostFromName(client.path);
-            if (auto facts = Read(client.path, process))
+            if (auto facts = Read(path, process))
             {
                 _apply(client, std::move(*facts));
-            }
-            else if (client.host == Host::None)
-            {
-                client.host = Host::Unknown;
-            }
-            if (IsUnderWsl(ancestry))
-            {
-                client.host = Host::Wsl;
+                if (IsUnderWsl(ancestry))
+                {
+                    client.host = Host::Wsl;
+                }
             }
 
             const auto parent = ancestry.substr(0, std::min(ancestry.find(L" < "), ancestry.size()));
             const auto parentName = CleanLine(parent.substr(0, parent.rfind(L' ')), MaxNameChars);
             const auto script = client.IsOwnProgram() ? std::wstring{} : ScriptOf(details::CommandLineOf(process));
-            client.looksLike = CleanLine(details::Leaf(client.path), MaxNameChars);
+            // The path stays empty for one that is unknown: it is only what it
+            // looks like.
+            client.looksLike = CleanLine(details::Leaf(path), MaxNameChars);
             if (!script.empty())
             {
                 client.looksLike += L" running " + script;
@@ -616,16 +896,10 @@ namespace OutsideGate
             client.publisher = std::move(facts.publisher);
             client.hash = std::move(facts.hash);
             client.product = std::move(facts.product);
-            // A copy of python.exe under another name is still Python. Its
-            // publisher signed the name it was built with.
-            if (client.host == Host::None)
-            {
-                client.host = HostFromName(client.path);
-            }
-            if (client.host == Host::None && !facts.originalName.empty())
-            {
-                client.host = HostFromName(facts.originalName);
-            }
+            // A copy of python.exe under another name is still Python, and a
+            // program made with Electron runs any script it is handed
+            // (ELECTRON_RUN_AS_NODE), whoever signed it.
+            client.host = facts.host;
         }
 
         std::mutex _lock;

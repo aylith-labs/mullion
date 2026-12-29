@@ -1,0 +1,328 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+#include "pch.h"
+
+#include "../inc/OutsideControlActions.h"
+
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <regex>
+#include <set>
+
+using namespace WEX::Common;
+using namespace WEX::Logging;
+using namespace WEX::TestExecution;
+using namespace OutsideGate;
+
+namespace ControlUnitTests
+{
+    // Every action the pipe can reach, and every argument of each, held against
+    // the settings model's own sources. A new one fails here until somebody has
+    // decided in OutsideControlActionTable.h what a program outside may do with it;
+    // until then it is refused.
+    class OutsideControlActionsTests
+    {
+        BEGIN_TEST_CLASS(OutsideControlActionsTests)
+        END_TEST_CLASS()
+
+        TEST_METHOD(EveryActionIsInTheTable);
+        TEST_METHOD(EveryArgumentIsInTheTable);
+        TEST_METHOD(WhatIsNotInTheTableIsRefused);
+        TEST_METHOD(EveryArgumentIsShown);
+        TEST_METHOD(ACommandHiddenInAnActionIsRefused);
+        TEST_METHOD(NothingIsCut);
+        TEST_METHOD(ListsAreReadToTheEnd);
+        TEST_METHOD(ValuesCannotPoseAsSomethingElse);
+
+    private:
+        static std::string _source(std::wstring_view name)
+        {
+            const auto file = std::filesystem::path{ __FILE__ }.parent_path().parent_path() / L"TerminalSettingsModel" / name;
+            std::ifstream in{ file, std::ios::binary };
+            VERIFY_IS_TRUE(in.is_open(), file.c_str());
+            std::string text{ std::istreambuf_iterator<char>{ in }, {} };
+            std::erase(text, '\r');
+            return text;
+        }
+
+        // The first group of every match.
+        static std::vector<std::string> _all(const std::string& text, const char* pattern)
+        {
+            const std::regex regex{ pattern };
+            std::vector<std::string> out;
+            for (std::sregex_iterator it{ text.begin(), text.end(), regex }, end; it != end; ++it)
+            {
+                out.push_back((*it)[1].str());
+            }
+            return out;
+        }
+
+        // An action's name in the sources, and its key in settings.json.
+        static std::map<std::string, std::string> _actions()
+        {
+            std::map<std::string, std::string> out;
+            for (const auto& name : _all(_source(L"AllShortcutActions.h"), R"(\n    ON_ALL_ACTIONS\((\w+)\))"))
+            {
+                out.emplace(name, "");
+            }
+            const auto keys = _source(L"ActionAndArgs.cpp");
+            const std::regex pair{ R"re(constexpr std::string_view (\w+)Key\{ "([^"]+)" \};)re" };
+            for (std::sregex_iterator it{ keys.begin(), keys.end(), pair }, end; it != end; ++it)
+            {
+                if (const auto found = out.find((*it)[1].str()); found != out.end())
+                {
+                    found->second = (*it)[2].str();
+                }
+            }
+            return out;
+        }
+
+        static const KnownAction* _known(std::string_view name)
+        {
+            for (const auto& one : KnownActions)
+            {
+                if (one.name == name)
+                {
+                    return &one;
+                }
+            }
+            return nullptr;
+        }
+
+        // The arguments in the table, those marked as refused included.
+        static std::set<std::string> _arguments(const KnownAction& action)
+        {
+            std::set<std::string> out;
+            for (auto& one : _all(std::string{ action.arguments }, R"(!?(\S+))"))
+            {
+                out.insert(std::move(one));
+            }
+            return out;
+        }
+
+        static std::wstring _wide(const std::string& text)
+        {
+            return { text.begin(), text.end() };
+        }
+
+        static std::wstring _name(std::wstring_view json)
+        {
+            const auto action = ReadAction(json);
+            return action.status == ReadActionResult::Status::Ok ? action.name : L"-";
+        }
+
+        static bool _refused(std::wstring_view json)
+        {
+            return ReadAction(json).status == ReadActionResult::Status::Refused;
+        }
+    };
+
+    void OutsideControlActionsTests::EveryActionIsInTheTable()
+    {
+        const auto actions = _actions();
+        VERIFY_IS_GREATER_THAN(actions.size(), size_t{ 100 });
+        for (const auto& [name, key] : actions)
+        {
+            const auto known = _known(name);
+            VERIFY_IS_NOT_NULL(known, _wide("not in OutsideControlActionTable.h: " + name).c_str());
+            if (known)
+            {
+                VERIFY_ARE_EQUAL(key, std::string{ known->key }, _wide(name).c_str());
+            }
+        }
+        std::set<std::string_view> names;
+        for (const auto& one : KnownActions)
+        {
+            VERIFY_IS_TRUE(actions.contains(std::string{ one.name }), _wide("no longer an action: " + std::string{ one.name }).c_str());
+            VERIFY_IS_TRUE(names.insert(one.name).second, _wide("twice: " + std::string{ one.name }).c_str());
+        }
+    }
+
+    void OutsideControlActionsTests::EveryArgumentIsInTheTable()
+    {
+        const auto source = _source(L"ActionArgs.h");
+        // #define COPY_TEXT_ARGS(X) and the lines that belong to it.
+        std::map<std::string, std::set<std::string>> lists;
+        const std::regex list{ R"(#define (\w+_ARGS)\(X\)((?:[^\n]*\\\n)*[^\n]*))" };
+        for (std::sregex_iterator it{ source.begin(), source.end(), list }, end; it != end; ++it)
+        {
+            for (const auto& key : _all((*it)[2].str(), R"re(X\([^"\n]*"([^"]+)")re"))
+            {
+                lists[(*it)[1].str()].insert(key);
+            }
+        }
+        VERIFY_IS_GREATER_THAN(lists.size(), size_t{ 40 });
+
+        // Which list an action takes: ACTION_ARGS_STRUCT(CopyTextArgs, COPY_TEXT_ARGS);
+        std::map<std::string, std::set<std::string>> takes;
+        const std::regex structure{ R"(ACTION_ARGS_STRUCT\((\w+)Args, (\w+)\))" };
+        for (std::sregex_iterator it{ source.begin(), source.end(), structure }, end; it != end; ++it)
+        {
+            VERIFY_IS_TRUE(lists.contains((*it)[2].str()), _wide((*it)[2].str()).c_str());
+            takes[(*it)[1].str()] = lists[(*it)[2].str()];
+        }
+        // Those written out by hand. Whatever else has a key of its own in that
+        // file has to be named here, or this test doesn't know where it goes.
+        std::set<std::string> byHand;
+        for (const auto& key : _all(source, R"re(constexpr std::string_view \w+Key\{ "([^"]+)" \})re"))
+        {
+            byHand.insert(key);
+        }
+        VERIFY_IS_TRUE((byHand == std::set<std::string>{ "type", "sessionId", "resumeCommand", "appendCommandLine", "__content", "actions" }));
+        auto terminal = lists["NEW_TERMINAL_ARGS"];
+        VERIFY_IS_TRUE(terminal.contains("commandline"));
+        terminal.insert({ "type", "sessionId", "resumeCommand", "appendCommandLine", "__content" });
+        takes["NewTab"] = terminal;
+        takes["NewWindow"] = terminal;
+        takes["SplitPane"] = terminal;
+        takes["SplitPane"].insert(lists["SPLIT_PANE_ARGS"].begin(), lists["SPLIT_PANE_ARGS"].end());
+        takes["GlobalSummon"] = lists["GLOBAL_SUMMON_ARGS"];
+        takes["QuakeMode"] = lists["GLOBAL_SUMMON_ARGS"];
+        takes["MultipleActions"] = { "actions" };
+
+        // Every action that reads arguments has to be one of those.
+        for (const auto& name : _all(_source(L"AllShortcutActions.h"), R"(\n    ON_ALL_ACTIONS_WITH_ARGS\((\w+)\))"))
+        {
+            VERIFY_IS_TRUE(takes.contains(name), _wide("this test doesn't know the arguments of " + name).c_str());
+        }
+        for (const auto& [name, arguments] : takes)
+        {
+            const auto known = _known(name);
+            VERIFY_IS_NOT_NULL(known, _wide(name).c_str());
+            if (known)
+            {
+                const auto written = _arguments(*known);
+                for (const auto& argument : arguments)
+                {
+                    VERIFY_IS_TRUE(written.contains(argument), _wide("not in OutsideControlActionTable.h: " + name + ", " + argument).c_str());
+                }
+                VERIFY_ARE_EQUAL(arguments.size(), written.size(), _wide(name).c_str());
+            }
+        }
+        for (const auto& one : KnownActions)
+        {
+            VERIFY_IS_TRUE(one.arguments.empty() || takes.contains(std::string{ one.name }), _wide(std::string{ one.name }).c_str());
+        }
+    }
+
+    void OutsideControlActionsTests::WhatIsNotInTheTableIsRefused()
+    {
+        using Status = ReadActionResult::Status;
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"somethingNew"})").status == Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(LR"("somethingNew")").status == Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":""})").status == Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":5})").status == Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(L"{}").status == Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(L"").status == Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(L"[1]").status == Status::Bad);
+        // An argument the settings model would pass over in silence.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","newArgument":1})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"closeTab","Index":1})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","!resumeCommand":"x"})"));
+        // The first of two would be shown, and the last one done.
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"newTab","commandline":"a","commandline":"b"})").status == Status::Bad);
+
+        VERIFY_IS_TRUE(IsActionRefused("SomethingNew"));
+        VERIFY_IS_TRUE(IsActionRefused("SaveSnippet"));
+        VERIFY_IS_TRUE(IsActionRefused("PasteText"));
+        VERIFY_IS_FALSE(IsActionRefused("NewTab"));
+    }
+
+    void OutsideControlActionsTests::EveryArgumentIsShown()
+    {
+        VERIFY_ARE_EQUAL(std::wstring{ L"Close other tabs: index 2" }, _name(LR"({"action":"closeOtherTabs","index":2})"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"New tab" }, _name(LR"("newTab")"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"Quit Mullion" }, _name(LR"({"action":"quit"})"));
+        // A duplicated pane never said that it runs something else.
+        VERIFY_ARE_EQUAL(std::wstring{ L"Split pane: commandline \"cmd /c del x\", splitMode \"duplicate\"" },
+                         _name(LR"({"action":"splitPane","splitMode":"duplicate","commandline":"cmd /c del x"})"));
+
+        // Whatever is allowed as an argument appears, with its value.
+        for (const auto& one : KnownActions)
+        {
+            if (one.refused || one.key == "multipleActions" || one.key == "sendInput")
+            {
+                continue;
+            }
+            for (const auto& argument : _arguments(one))
+            {
+                const auto json = _wide("{\"action\":\"" + std::string{ one.key } + "\",\"" + argument + "\":\"the value\"}");
+                if (!TakesArgument(one, argument))
+                {
+                    VERIFY_IS_TRUE(_refused(json), json.c_str());
+                    continue;
+                }
+                const auto name = _name(json);
+                VERIFY_IS_TRUE(name.find(_wide(argument) + L" \"the value\"") != std::wstring::npos, json.c_str());
+            }
+        }
+    }
+
+    void OutsideControlActionsTests::ACommandHiddenInAnActionIsRefused()
+    {
+        VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","profile":"PowerShell","resumeCommand":"del x"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"splitPane","resumeCommand":"del x"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","sessionId":"{00000000-0000-0000-0000-000000000001}"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","__content":4})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"paste"})"));
+        VERIFY_IS_TRUE(_refused(LR"("paste")"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"popOutPane"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"moveTab","window":"new"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["newTab",{"action":"multipleActions","actions":["paste"]}]})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":[{"action":"newTab","resumeCommand":"x"}]})"));
+    }
+
+    void OutsideControlActionsTests::NothingIsCut()
+    {
+        using Status = ReadActionResult::Status;
+        // What did fit in 300 characters, and what came after.
+        const auto name = _name(LR"({"action":"newTab","commandline":"cmd /c rem )" + std::wstring(400, L'x') + LR"( & del y"})");
+        VERIFY_IS_TRUE(name.ends_with(L"x & del y\""));
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"newTab","commandline":"cmd /c rem )" + std::wstring(MaxActionChars, L'x') + LR"( & del y"})").status == Status::TooLong);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"renameTab","title":")" + std::wstring(MaxActionChars, L'x') + LR"("})").status == Status::TooLong);
+        std::wstring many;
+        for (size_t i = 0; i < MaxActionSteps; i++)
+        {
+            many += LR"("newTab",)";
+        }
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[)" + many + LR"("quit"]})").status == Status::TooLong);
+    }
+
+    void OutsideControlActionsTests::ListsAreReadToTheEnd()
+    {
+        const auto list = ReadAction(LR"({"action":"multipleActions","actions":["newTab",{"action":"multipleActions","actions":[{"action":"sendInput","input":"dir\r"}]},{"action":"closeTab","index":0}]})");
+        VERIFY_IS_TRUE(list.status == ReadActionResult::Status::Ok);
+        VERIFY_ARE_EQUAL(std::wstring{ L"New tab; Send input; Close tab: index 0" }, list.name);
+        VERIFY_ARE_EQUAL(std::wstring{ L"dir\r" }, list.types);
+        VERIFY_IS_FALSE(list.onlyTypes);
+
+        const auto typing = ReadAction(LR"({"action":"sendInput","input":"dir"})");
+        VERIFY_ARE_EQUAL(std::wstring{ L"dir" }, typing.types);
+        VERIFY_IS_TRUE(typing.onlyTypes);
+
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions"})").status == ReadActionResult::Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":[]})").status == ReadActionResult::Status::Bad);
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":{"action":"paste"}})").status == ReadActionResult::Status::Bad);
+        // One the settings model would leave out makes all of it wrong.
+        VERIFY_IS_TRUE(ReadAction(LR"({"action":"multipleActions","actions":["newTab","somethingNew"]})").status == ReadActionResult::Status::Bad);
+        std::wstring deep = LR"("newTab")";
+        for (auto i = 0; i < 60; i++)
+        {
+            deep = LR"({"action":"multipleActions","actions":[)" + deep + L"]}";
+        }
+        VERIFY_IS_FALSE(ReadAction(deep).status == ReadActionResult::Status::Ok);
+    }
+
+    void OutsideControlActionsTests::ValuesCannotPoseAsSomethingElse()
+    {
+        // A quote in a value doesn't end it, and nothing in it goes unseen.
+        VERIFY_ARE_EQUAL(std::wstring{ L"New tab: commandline \"a\\\", title \\\"b\"" }, _name(LR"({"action":"newTab","commandline":"a\", title \"b"})"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"New tab: commandline \"a\x27E8Line break\x27E9" L"b\x27E8" L"300 spaces\x27E9" L"c\"" },
+                         _name(LR"({"action":"newTab","commandline":"a\nb)" + std::wstring(300, L' ') + LR"(c"})"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"Rename tab: title \"a\x27E8" L"Direction change U+202E\x27E9" L"b\"" }, _name(L"{\"action\":\"renameTab\",\"title\":\"a\x202E" L"b\"}"));
+        // Something that isn't a text is shown as what it is.
+        VERIFY_ARE_EQUAL(std::wstring{ L"Rename tab: title \"{\\\"a\\\":1}\"" }, _name(LR"({"action":"renameTab","title":{"a":1}})"));
+    }
+}

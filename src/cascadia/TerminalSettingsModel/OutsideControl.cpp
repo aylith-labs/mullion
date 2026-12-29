@@ -155,18 +155,25 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return winrt::make<OutsideRequest>(std::move(request));
     }
 
-    OutsideAsk::OutsideAsk(const Gate::Ask& ask) :
+    OutsideAsk::OutsideAsk(const Gate::Ask& ask, bool otherProcess) :
         _id{ ask.id },
         _when{ ask.at },
+        _restsUntil{ ask.shownAt + Gate::RestTime },
+        _otherProcess{ otherProcess },
         _client{ winrt::make<OutsideClient>(ask.client) },
         _request{ _shown(ask.request) }
     {
     }
 
     OutsideQuestion::OutsideQuestion(Gate::Question question) :
-        _question{ std::move(question) },
-        _asks{ _views<OutsideAsk, Model::OutsideAsk>(_question.asks) }
+        _question{ std::move(question) }
     {
+        std::vector<Model::OutsideAsk> asks;
+        for (const auto& ask : _question.asks)
+        {
+            asks.push_back(winrt::make<OutsideAsk>(ask, !_question.IsProven() && _question.IsFromAnother(ask)));
+        }
+        _asks = winrt::single_threaded_vector(std::move(asks)).GetView();
     }
 
     bool OutsideQuestion::CoversEnter() const noexcept
@@ -209,6 +216,16 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return _candidate.kinds[Gate::Gate::Index(_kind(kind))] || (kind == Model::OutsideKind::Act && !_candidate.actions.empty());
     }
 
+    IVectorView<hstring> OutsideCandidate::Actions() const
+    {
+        std::vector<hstring> names;
+        for (const auto& action : _candidate.actions)
+        {
+            names.emplace_back(action.second);
+        }
+        return winrt::single_threaded_vector(std::move(names)).GetView();
+    }
+
     // Never destroyed, like the threads that may still be in it when this DLL
     // goes. WindowEmperor calls Flush when the pipe stops.
     Model::OutsideControl OutsideControl::SharedInstance()
@@ -234,6 +251,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     Model::OutsideClient OutsideControl::Identify(uint64_t process, uint32_t processId, uint64_t connectedAt, const hstring& ancestry)
     {
         return winrt::make<OutsideClient>(_service->Identify(reinterpret_cast<HANDLE>(process), processId, connectedAt, ancestry));
+    }
+
+    Model::OutsideTicket OutsideControl::SubmitEarly(const Model::OutsideClient& client, const Model::OutsideRequest& request)
+    {
+        auto data = winrt::get_self<OutsideRequest>(request)->Data;
+        data.test = false;
+        auto ticket = _service->SubmitEarly(winrt::get_self<OutsideClient>(client)->Data, data);
+        return ticket ? winrt::make<OutsideTicket>(_service, std::move(ticket)) : nullptr;
     }
 
     Model::OutsideTicket OutsideControl::Submit(const Model::OutsideClient& client, const Model::OutsideRequest& request)
@@ -319,6 +344,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         _service->StopAllowAll();
     }
 
+    uint32_t OutsideControl::SaveError()
+    {
+        return _service->SaveError();
+    }
+
     Model::OutsideRule OutsideControl::RuleFor(Model::OutsideKind kind)
     {
         const auto index = Gate::Gate::Index(_kind(kind));
@@ -391,7 +421,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     hstring OutsideControl::AddKey(const hstring& name)
     {
         uint64_t program = 0;
-        return winrt::to_hstring(_service->AddKey(name, program));
+        return winrt::to_hstring(Gate::KeyFrom(_service->AddKey(name, program), Gate::ThisIssuer()));
     }
 
     IVectorView<Model::OutsideEntry> OutsideControl::Activity()

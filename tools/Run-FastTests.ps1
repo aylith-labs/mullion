@@ -26,6 +26,7 @@ $Tests = "$Root\src\cascadia\UnitTests_Control"
 $TaefSources = @(
     "$Tests\ControlPipeProtocolTests.cpp"
     "$Tests\OutsideControlTextTests.cpp"
+    "$Tests\OutsideControlActionsTests.cpp"
     "$Tests\OutsideControlGateTests.cpp"
     "$Tests\OutsideControlStoreTests.cpp"
     "$Tests\OutsideControlIdentityTests.cpp"

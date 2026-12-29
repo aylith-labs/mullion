@@ -24,7 +24,10 @@
 #include "TerminalPage.h"
 #include "LinkPreviewPaneContent.h"
 #include "PaneSessionCapture.h"
+#include "ControlPipeRunning.g.h"
+#include "../inc/OutsideControlActionTable.h"
 #include "../inc/OutsideControlText.h"
+#include "../TerminalSettingsModel/AllShortcutActions.h"
 
 using namespace winrt;
 using namespace winrt::Microsoft::Terminal::Control;
@@ -58,10 +61,35 @@ namespace
         return profile && profile.Elevate();
     }
 
+    // Whether these args would type a command into the shell they start, or
+    // bring back what only Mullion knows of. Restoring a window does that; no
+    // name of the action says so.
+    bool BringsSomethingBack(const MTSM::INewContentArgs& content)
+    {
+        const auto terminalArgs{ content ? content.try_as<MTSM::NewTerminalArgs>() : nullptr };
+        return terminalArgs && (!terminalArgs.ResumeCommand().empty() || terminalArgs.SessionId() != winrt::guid{} || terminalArgs.ContentId() != 0);
+    }
+
+    // As OutsideControlActionTable.h knows it: refused there, or not there at all.
+    bool IsRefusedByName(const MTSM::ShortcutAction action) noexcept
+    {
+        switch (action)
+        {
+#define ON_ALL_ACTIONS(name)           \
+    case MTSM::ShortcutAction::name: \
+        return ::OutsideGate::IsActionRefused(#name);
+            ALL_SHORTCUT_ACTIONS
+            INTERNAL_SHORTCUT_ACTIONS
+#undef ON_ALL_ACTIONS
+        default:
+            return true;
+        }
+    }
+
     // The actions run-action refuses, answered `action-not-allowed` before
     // anything is done. Everything else a key binding can do, the pipe can
-    // do. This is the only place the list lives; doc/control-pipe.md mirrors
-    // it.
+    // do. doc/control-pipe.md mirrors the list. When the pipe asks,
+    // OutsideControlActionTable.h refuses some more, by name.
     //
     // This looks at one action. The ones inside multipleActions and wt are
     // TerminalPage::_controlPipeRefuses' part.
@@ -80,6 +108,11 @@ namespace
         // These open a new window, which the pipe never does.
         case MTSM::ShortcutAction::NewWindow:
         case MTSM::ShortcutAction::OpenWorkspace:
+        case MTSM::ShortcutAction::PopOutPane:
+        // Types whatever is on the clipboard when it gets there, which any
+        // program can put there: nobody can say beforehand what that is.
+        // send-input says what it types.
+        case MTSM::ShortcutAction::PasteText:
         // These hand a URL or a folder to the shell, which opens a browser or
         // an Explorer window in front of whatever the user is doing.
         case MTSM::ShortcutAction::SearchForText:
@@ -103,6 +136,11 @@ namespace
         case MTSM::ShortcutAction::MovePane:
         {
             const auto moveArgs{ args ? args.try_as<MTSM::MovePaneArgs>() : nullptr };
+            return moveArgs && !moveArgs.Window().empty();
+        }
+        case MTSM::ShortcutAction::MoveTabGroup:
+        {
+            const auto moveArgs{ args ? args.try_as<MTSM::MoveTabGroupArgs>() : nullptr };
             return moveArgs && !moveArgs.Window().empty();
         }
 
@@ -137,11 +175,16 @@ namespace
         case MTSM::ShortcutAction::NewTab:
         {
             const auto tabArgs{ args ? args.try_as<MTSM::NewTabArgs>() : nullptr };
-            return OpensElevated(settings, tabArgs ? tabArgs.ContentArgs() : nullptr);
+            const auto content{ tabArgs ? tabArgs.ContentArgs() : nullptr };
+            return BringsSomethingBack(content) || OpensElevated(settings, content);
         }
         case MTSM::ShortcutAction::SplitPane:
         {
             const auto splitArgs{ args ? args.try_as<MTSM::SplitPaneArgs>() : nullptr };
+            if (splitArgs && BringsSomethingBack(splitArgs.ContentArgs()))
+            {
+                return true;
+            }
             // A duplicate copies the focused pane, which is never elevated
             // unless this window already is. Its content args can replace the
             // command and directory (GH#17481), never the elevation.
@@ -177,35 +220,38 @@ namespace
         // bad-action; it is not worth an app error in the log.
         return nullptr;
     }
+}
 
-    // An action's name and the text it types, with those of the actions in it:
-    // a person who allows a multipleActions has to see all of them.
-    void DescribeAction(const MTSM::ActionAndArgs& action, std::wstring& name, std::wstring& types)
+namespace winrt::TerminalApp::implementation
+{
+    struct ControlPipeRunning : ControlPipeRunningT<ControlPipeRunning>
     {
-        if (const auto args{ action.Args() })
+        explicit ControlPipeRunning(std::vector<unsigned long> roots) :
+            _roots{ std::move(roots) } {}
+
+        hstring Describe() const
         {
-            if (const auto many{ args.try_as<MTSM::MultipleActionsArgs>() })
+            // A question has room for a few of them, and for how many more.
+            static constexpr size_t shown = 5;
+            static constexpr size_t maxChars = 200;
+
+            const auto running = ::TerminalApp::SessionResume::RunningIn(_roots);
+            std::wstring out;
+            for (size_t i = 0; i < std::min(shown, running.size()); i++)
             {
-                if (const auto actions{ many.Actions() })
-                {
-                    for (const auto& one : actions)
-                    {
-                        DescribeAction(one, name, types);
-                    }
-                }
-                return;
+                out += out.empty() ? L"" : L"; ";
+                out += ::OutsideGate::CleanLine(::OutsideGate::RedactKeys(running[i]), maxChars);
             }
-            if (const auto input{ args.try_as<MTSM::SendInputArgs>() })
+            if (running.size() > shown)
             {
-                types.append(input.Input());
+                out += fmt::format(FMT_COMPILE(L"; +{}"), running.size() - shown);
             }
+            return hstring{ out };
         }
-        if (!name.empty())
-        {
-            name.append(L", ");
-        }
-        name.append(action.GenerateName());
-    }
+
+    private:
+        std::vector<unsigned long> _roots;
+    };
 }
 
 namespace winrt::TerminalApp::implementation
@@ -329,6 +375,7 @@ namespace winrt::TerminalApp::implementation
         // With no closed tab or pane left in this window, restoreLastClosed opens
         // the last closed window instead, and the pipe never opens a window.
         if ((action.Action() == MTSM::ShortcutAction::RestoreLastClosed && _previouslyClosedPanesAndTabs.empty()) ||
+            (nested && IsRefusedByName(action.Action())) ||
             IsRefusedOverPipe(action, _settings, _currentWindowSettings().SettingsUIHost()))
         {
             return true;
@@ -356,7 +403,8 @@ namespace winrt::TerminalApp::implementation
         {
             for (const auto& one : ConvertExecuteCommandlineToActions(commandline))
             {
-                if (_controlPipeRefuses(one, nested))
+                // A question about typing shows the text, and this one doesn't.
+                if (one.Action() == MTSM::ShortcutAction::SendInput || _controlPipeRefuses(one, nested))
                 {
                     return true;
                 }
@@ -366,17 +414,16 @@ namespace winrt::TerminalApp::implementation
     }
 
     // The root processes of the panes this action would close or restart, the
-    // pane it runs in first.
-    std::vector<unsigned long> TerminalPage::_controlPipeWouldEnd(const MTSM::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane) const
+    // pane it runs in first, and each once however many actions close it.
+    void TerminalPage::_controlPipeWouldEnd(const MTSM::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, std::vector<unsigned long>& roots) const
     {
-        std::vector<unsigned long> roots;
         const auto add = [&](const std::shared_ptr<Pane>& one) {
             const auto control = one ? one->GetTerminalControl() : nullptr;
             const auto connection = control ? control.Connection() : nullptr;
             const auto conpty = connection ? connection.try_as<ConptyConnection>() : nullptr;
             const auto handle = conpty ? conpty.RootProcessHandle() : 0;
             const auto pid = handle ? ::GetProcessId(reinterpret_cast<HANDLE>(handle)) : 0;
-            if (pid)
+            if (pid && std::find(roots.begin(), roots.end(), pid) == roots.end())
             {
                 roots.push_back(pid);
             }
@@ -441,6 +488,25 @@ namespace winrt::TerminalApp::implementation
             }
             break;
         }
+        case MTSM::ShortcutAction::CloseTabGroup:
+        {
+            const auto groupOf = [&](uint32_t index) {
+                const auto tabImpl = index < _tabs.Size() ? _GetTabImpl(_tabs.GetAt(index)) : nullptr;
+                return tabImpl ? tabImpl->Group() : nullptr;
+            };
+            if (const auto group = groupOf(tabIndex))
+            {
+                add(pane);
+                for (uint32_t i = 0; i < _tabs.Size(); i++)
+                {
+                    if (groupOf(i) == group)
+                    {
+                        addTab(i);
+                    }
+                }
+            }
+            break;
+        }
         case MTSM::ShortcutAction::CloseWindow:
         case MTSM::ShortcutAction::Quit:
             add(pane);
@@ -456,8 +522,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     for (const auto& one : actions)
                     {
-                        const auto more = _controlPipeWouldEnd(one, tabIndex, pane);
-                        roots.insert(roots.end(), more.begin(), more.end());
+                        _controlPipeWouldEnd(one, tabIndex, pane, roots);
                     }
                 }
             }
@@ -465,7 +530,18 @@ namespace winrt::TerminalApp::implementation
         default:
             break;
         }
-        return roots;
+    }
+
+    TerminalApp::ControlPipeRunning TerminalPage::ControlPipeWouldEnd(uint32_t tabIndex, uint32_t paneId, hstring action)
+    {
+        const auto parsed = ParseAction(action);
+        const auto pane = _controlPipeFindPane(tabIndex, paneId);
+        std::vector<unsigned long> roots;
+        if (parsed && pane)
+        {
+            _controlPipeWouldEnd(parsed, tabIndex, pane, roots);
+        }
+        return roots.empty() ? nullptr : winrt::make<implementation::ControlPipeRunning>(std::move(roots));
     }
 
     // Looks a request up for the question about it (doc/control-pipe.md,
@@ -488,13 +564,6 @@ namespace winrt::TerminalApp::implementation
             {
                 return as(TerminalApp::ControlPipeStatus::BadAction);
             }
-
-            std::wstring name;
-            std::wstring types;
-            DescribeAction(parsed, name, types);
-            result.ActionName = hstring{ ::OutsideGate::CleanLine(name, 300) };
-            result.Types = hstring{ types };
-            result.OnlyTypes = parsed.Action() == MTSM::ShortcutAction::SendInput;
             if (_controlPipeRefuses(parsed, true))
             {
                 return as(TerminalApp::ControlPipeStatus::ActionNotAllowed);
@@ -520,10 +589,6 @@ namespace winrt::TerminalApp::implementation
         if (writes && (!connection || connection.State() != ConnectionState::Connected))
         {
             return as(TerminalApp::ControlPipeStatus::Disconnected);
-        }
-        if (parsed)
-        {
-            result.Ends = hstring{ ::OutsideGate::CleanLine(::OutsideGate::RedactKeys(::TerminalApp::SessionResume::RunningIn(_controlPipeWouldEnd(parsed, tabIndex, pane))), 300) };
         }
         if (!requireContains.empty() && !control.ViewportContains(requireContains))
         {

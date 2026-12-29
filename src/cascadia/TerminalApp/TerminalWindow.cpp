@@ -1496,6 +1496,11 @@ namespace winrt::TerminalApp::implementation
         return _root->ControlPipeInspect(tabIndex, paneId, std::move(action), std::move(requireContains), writes);
     }
 
+    winrt::TerminalApp::ControlPipeRunning TerminalWindow::ControlPipeWouldEnd(uint32_t tabIndex, uint32_t paneId, winrt::hstring action)
+    {
+        return _root ? _root->ControlPipeWouldEnd(tabIndex, paneId, std::move(action)) : nullptr;
+    }
+
     winrt::TerminalApp::ControlPipeCaptureResult TerminalWindow::ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines)
     {
         if (!_root)

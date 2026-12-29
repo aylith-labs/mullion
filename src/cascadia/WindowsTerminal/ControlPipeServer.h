@@ -62,6 +62,9 @@ public:
     virtual Identity Identify(HANDLE process, uint32_t pid, uint64_t connectedAt, const std::wstring& ancestry) = 0;
     // For the record: "pwsh.exe running deploy.ps1, started by Code.exe".
     virtual std::wstring LooksLike(const Identity& client) const = 0;
+    // For a request no window has looked at yet: how it is refused, if it is
+    // whatever a window would say. Null if that can't be said yet.
+    virtual std::unique_ptr<Pending> Early(const Identity& client, const OutsideGate::Request& request) = 0;
     virtual std::unique_ptr<Pending> Submit(const Identity& client, OutsideGate::Request request) = 0;
     // For the list: a request that never got as far as Submit.
     virtual void Refused(const Identity& client, OutsideGate::Request request, OutsideGate::Outcome outcome, const std::wstring& result) = 0;
@@ -114,12 +117,15 @@ struct ControlPipeExchange
 {
     // In.
     const ControlPipe::Request* request{ nullptr };
-    // Only look: whether the pane is there, what the action is called, and
+    // Only look: whether the pane is there, which tab it is in, and
     // everything else the gate wants to know. Fills `facts` and does nothing.
     bool inspect{ false };
     // Out when inspecting. In otherwise: the pane that was looked at is the
     // one with this session, wherever its tab has moved since.
     OutsideGate::Request* facts{ nullptr };
+    // Out when inspecting: says which programs the action would end. For the
+    // pipe thread, because it takes a while. Empty if it ends none.
+    std::function<std::wstring()> ends;
     // hover-cell crosses twice, with its wait on the pipe thread in between:
     // first to hover, then with this set to look at what is shown.
     bool readHover{};

@@ -90,7 +90,7 @@ Every response carries `"ok"`. On failure:
 | `no-such-cell` | `hover-cell` only: the row or the column is outside what the pane shows. **Nothing was hovered.** |
 | `not-visible` | `hover-cell` only: the pane is not on screen, because its window is minimised or hidden, another tab is selected, or another pane is zoomed. **Nothing was hovered.** |
 | `action-failed` | `run-action` only: the action threw while it ran. Unlike the codes above, **it may have done part of its work**; the pane was already focused. |
-| `denied` | A person said no, this time, or the text is too long to be asked about. **Nothing was done.** |
+| `denied` | A person said no, this time, or the text or the action is too long to be asked about. **Nothing was done.** |
 | `blocked` | This program, or this kind of request, is blocked. **Nothing was done**, and asking again gives the same answer. |
 | `no-answer` | Nobody answered in time, or nobody is at the PC. **Nothing was done.** |
 | `busy` | Too many requests are waiting for an answer already. **Nothing was done.** |
@@ -289,19 +289,26 @@ one whose session was not there before the action ran; an action that opened non
 
 #### Refused actions
 
-These are answered `action-not-allowed` with nothing done. The list lives in one place,
-`IsRefusedOverPipe` in `TerminalPage.ControlPipe.cpp`, with the reason for each entry beside it.
+These are answered `action-not-allowed` with nothing done. The list lives in `IsRefusedOverPipe` in
+`TerminalPage.ControlPipe.cpp`, with the reason for each entry beside it.
 
 When Mullion [asks first](#asking-first), the actions inside `multipleActions` and `wt` are held to
-the same list. With asking off, only the outer action is looked at, so a refused action gets through
-inside one of those two.
+the same list, and so is every argument: `OutsideControlActionTable.h` names each action with the
+arguments it may have, and what isn't in there is refused. An argument Mullion doesn't know is
+refused too, instead of ignored. A test reads the settings model's sources and fails for an action
+or an argument the table doesn't name, so a new one is refused until somebody has decided. With
+asking off, only the outer action is looked at, so a refused action gets through inside one of those
+two.
 
 | Action | Why |
 |---|---|
 | `openSystemMenu` | `TrackPopupMenu` runs a nested modal message loop inside the pipe's `SendMessage`, so the pipe would re-enter itself under the menu. |
-| `newWindow`, `openWorkspace` | Open a new window. |
+| `paste` | Types what is on the clipboard at that moment. Any program can put something there, so nobody could say what they allow. `send-input` says what it types. |
+| `newTab`, `splitPane` with `resumeCommand`, `sessionId` or `__content`, and with `appendCommandLine` when it asks | They type a command into the new shell, or bring back something only Mullion knows of. |
+| `newWindow`, `openWorkspace`, `popOutPane` | Open a new window. |
+| `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
-| `moveTab`, `movePane` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
+| `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
 | `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` is allowed unless `settingsUIHost` is `"window"`. |
 | `searchWeb`, `openCWD` | Hand a URL or folder to the shell, which opens a browser or Explorer in front of the user. |
 | `exportBuffer` without a `path` | Shows a file picker, a modal dialog. With a `path` it writes the file and returns. |
@@ -423,14 +430,17 @@ Unless `experimental.controlPipeAsks` is off, a request goes through these in or
 applies decides:
 
 1. It is valid, with a `reason` and a `caller`.
-2. Its action isn't one of the [refused](#refused-actions).
-3. The program is blocked: `blocked`.
-4. Everything is allowed for an hour: it is done.
-5. There is a saved answer for this program and this kind of request: that one.
-6. The setting for the kind says allow or block: that.
-7. It would fail anyway (the pane is gone): that error, and nobody is asked.
-8. Nobody is at the PC (no input for 5 minutes, or it is locked): `no-answer` at once.
-9. A person is asked. No answer within 60 seconds (30 to 300) is `no-answer`.
+2. The program is blocked: `blocked`.
+3. It is longer than a question can show: `denied`.
+4. Its action isn't one of the [refused](#refused-actions).
+5. Everything is allowed for an hour: it is done.
+6. There is a saved answer for this program and this kind of request: that one.
+7. The setting for the kind says allow or block: that.
+8. It would fail anyway (the pane is gone): that error, and nobody is asked.
+9. Nobody is at the PC (no input for 5 minutes, or it is locked): `no-answer` at once.
+10. A person is asked. No answer within 60 seconds (30 to 300) is `no-answer`.
+
+The first four need no window, so a program that is blocked or sends too much doesn't slow one down.
 
 | Request | Kind | Unless changed |
 |---|---|---|
@@ -443,9 +453,17 @@ applies decides:
 A `multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
 action with exactly those arguments, because `newTab` with a command line is not `newTab`.
 
+The question names an action with every argument it was sent, each with its whole value. What the
+list can't show whole can't be allowed for later: an action of more than 1,000 characters or 20
+steps is `denied` without a question, and a longer text in the list has no "Allow next time". An
+action that closes panes also names the programs running in them.
+
 After a yes the pane is found again by its session, so a tab that moved meanwhile is still the
 right one, and `requireContains` is checked again. Requests of one program that arrive while its
-question is open join it; an answer covers what was shown and nothing later. The `"\r"` that
+question is open join it. A yes covers those that were on the screen for 700 ms, and nothing later: a
+request that joins at the last moment stays open. A no is possible at once and covers all of them. A
+request of another process that gives the same name is marked as one, and an answer for longer than
+once doesn't cover it. The `"\r"` that
 follows an allowed text within 10 seconds, to the same pane, is covered by that answer.
 
 At most 8 requests of one program wait, and 20 in all; one more is `busy`. A text of more than
@@ -482,9 +500,17 @@ by what the program says about itself:
 
 | The process | Name in the question | "Always" is tied to |
 |---|---|---|
+| One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | "Unknown program" and what it looks like | Nothing. It is asked about each time. |
 | Its own program, signed | Product name from its file | The file's path and publisher |
 | Its own program, not signed | File name | The file's content; a changed file asks again |
 | Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, VS Code, a shell or other interpreter), or anything from WSL | The start of `caller`, in quotes | A key |
+
+A file's path isn't enough, since a process keeps the path it was started with after its folder was
+renamed and another file put there. So Mullion compares the file with what the process really runs.
+Windows has no documented call for that; it uses `NtQueryInformationProcess` with
+`ProcessImageFileMapping`, and a program is unknown if that fails for whatever reason. A program that
+runs scripts is recognized by its file's own name, its version information and what it is built
+from, so a renamed copy or a hard link is still one.
 
 A blocked program of the last kind is blocked by the name it gives. The command line, the parent
 process and the script's file are shown under "can be made up" and decide nothing.
@@ -496,8 +522,8 @@ hour), the answer to that request carries the key, once:
 
 ```json
 {"op":"send-input","pane":"1.0.3","text":"npm test","canKeepKey":true}
-{"ok":true,"key":"mk_…"}
-{"op":"send-input","pane":"1.0.3","text":"npm test","key":"mk_…"}
+{"ok":true,"key":"mk_…@WindowsTerminalDev_8wekyb3d8bbwe"}
+{"op":"send-input","pane":"1.0.3","text":"npm test","key":"mk_…@WindowsTerminalDev_8wekyb3d8bbwe"}
 ```
 
 The key is 160 random bits. Mullion keeps a hash of it and shows it nowhere again: it is taken out of
@@ -505,9 +531,15 @@ the activity log, the list and every text a program sends. A wrong key, or one t
 none. Without `canKeepKey` the person can only allow an hour, and that then covers everything that
 runs in the same host in that one tab.
 
-`mullion-pipe` and `mullion-pipe.ps1` send `MULLION_KEY` along, print a key they receive on stderr,
-and say `canKeepKey` when `MULLION_KEEP_KEY=1` or a key is set. They store none: every agent runs
-the same file.
+Behind the `@` is the Mullion it is for: its package, or the path of its exe if it has none. Any
+program can open a pipe called `wt-control-<pid>`, and one that is sent a key has it. So before you
+send one, ask Windows which process is on the other end (`GetNamedPipeServerProcessId`), and compare
+its pid with the one in the pipe's name and its package or path with the key. The part behind the `@`
+is not a secret, and Mullion takes the key with or without it.
+
+`mullion-pipe` and `mullion-pipe.ps1` do that. They send `MULLION_KEY` only to the Mullion it is
+for, print a key they receive on stderr, and say `canKeepKey` when `MULLION_KEEP_KEY=1` or a key is
+set. They store none: every agent runs the same file.
 
 ### The reason
 
@@ -523,6 +555,10 @@ in this tab" live in memory and end with Mullion. A file that can't be read is s
 `outside-control.broken-<date>.json`, and Mullion asks about everything, reading included. It never
 counts as a yes.
 
+If the file can't be written, the settings page says so and Mullion tries again every 5 seconds.
+Until then your change holds in memory: a key you took back stays taken back, and a program you
+blocked stays blocked, until Mullion closes.
+
 ### What this does not protect against
 
 It stops a program from using the pipe without you knowing. It is no wall between programs that
@@ -530,10 +566,20 @@ run as you: Windows doesn't separate those, and one of them can
 
 - press keys and click with `SendInput` like you, without the pipe;
 - change `settings.json` or `outside-control.json`, and so allow itself anything;
+- write lines into the activity log, and so be offered as a program you have used before when asking
+  is turned on. The list says what each would be allowed;
 - read a key another program keeps in a file or its environment, and use it;
 - load itself into an allowed program, or start one that does what it is told: an allowed editor
   or launcher acts for whoever controls it;
+- start from a file and change what is in the file afterwards, which takes calls that no ordinary
+  program makes. Windows still says it runs that file. For a program in a folder that only an
+  administrator can write to, nobody can do that;
 - put another file by the same publisher at an allowed path, an older version for instance;
+- change its own file after it was blocked, or run in a way that makes it unknown. It is asked about
+  again then, not refused. While asking is off for a kind, or everything is allowed for an hour, that
+  covers unknown programs as well;
+- start a Mullion of its own. `mullion-pipe` tells it from yours by its package or its path, so a
+  key for a Mullion that lies in a folder other programs can write to is only as safe as that folder;
 - give any name. A name in quotes is a claim. A script that is blocked by name and comes back under
   another one is asked about again, not refused;
 - ask again right after a no, or fill the 20 places, so that others get `busy`.
@@ -636,12 +682,14 @@ so the client already has its answer before any of this happens.
 | Reading an action (`run-action`) | `ActionAndArgs::Deserialize`, the settings model's own parser |
 | Viewport read and match | `ControlCore::ReadViewportText`, `ControlCore::ViewportContains` |
 | Tests for the wire format | `src/cascadia/UnitTests_Control/ControlPipeProtocolTests.cpp` |
+| Which actions and arguments a program may ask for | `src/cascadia/inc/OutsideControlActionTable.h` |
+| An action the way a question shows it | `OutsideControlActions.h` beside it |
 | Asking first: the rules | `src/cascadia/inc/OutsideControlGate.h`, without WinRT or Windows calls |
 | Who is asking, keys, the file, the reason | `OutsideControlIdentity.h`, `OutsideControlKeys.h`, `OutsideControlStore.h`, `OutsideControlText.h` beside it |
 | All of them together, safe from any thread | `OutsideControlService.h` beside it |
 | The same for the windows and the settings pages | `OutsideControl` in `TerminalSettingsModel/OutsideControl.idl` |
 | Between the pipe and that | `src/cascadia/WindowsTerminal/ControlPipeAsking.h` |
-| Looking a request up without doing it | `TerminalPage::ControlPipeInspect` |
+| Looking a request up without doing it | `TerminalPage::ControlPipeInspect`; `ControlPipeWouldEnd` finds the panes an action would close, and the pipe's thread looks at what runs in them |
 | Tests for all of it | `src/cascadia/UnitTests_Control/OutsideControl*Tests.cpp` |
 | Describing a request for the record (`DescribeRequest`, `SummarizeCall`) | `src/cascadia/WindowsTerminal/ControlPipeProtocol.h` |
 | Identifying the client, reporting each request | `ControlPipeServer::_identifyClient`, `_report` |

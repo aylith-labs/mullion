@@ -769,28 +769,20 @@ void WindowEmperor::_inspectControlPipeRequest(ControlPipeExchange& exchange, Ap
                                                         winrt::hstring{ runsAction ? request.action : std::wstring{} },
                                                         winrt::hstring{ request.requireContains },
                                                         request.op == ControlPipe::Op::SendInput);
-    facts.actionName = found.ActionName;
     facts.tab = found.Tab;
     // A program chooses its tab's title too.
     facts.tabTitle = OutsideGate::CleanLine(found.TabTitle, OutsideGate::MaxTitleChars);
-    facts.ends = found.Ends;
+    if (target && runsAction)
+    {
+        if (const auto running = host->Logic().ControlPipeWouldEnd(address.tab, address.pane, winrt::hstring{ request.action }))
+        {
+            exchange.ends = [running]() { return std::wstring{ running.Describe() }; };
+        }
+    }
     if (found.SessionId != winrt::guid{})
     {
         facts.session = ::Microsoft::Console::Utils::GuidToString(found.SessionId);
     }
-    if (runsAction && !found.Types.empty())
-    {
-        facts.text = found.Types;
-        if (found.OnlyTypes)
-        {
-            facts.kind = OutsideGate::Kind::Type;
-        }
-        else
-        {
-            facts.alsoTypes = true;
-        }
-    }
-
     switch (found.Status)
     {
     case ControlPipeStatus::Ok:

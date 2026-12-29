@@ -11,8 +11,10 @@
 #pragma once
 
 #include <windows.h>
+#include <appmodel.h>
 #include <bcrypt.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -147,6 +149,50 @@ namespace OutsideGate
             }
         }
         return true;
+    }
+
+    // A key as it is handed out: with the Mullion that made it, so that a
+    // script can tell whether the program on the other end of a pipe is the one
+    // the key is for, before it sends it. Any program can make a pipe with the
+    // right name. `issuer`: a package family name, or the path of the exe.
+    inline std::string KeyFrom(std::string_view key, std::string_view issuer)
+    {
+        std::string out{ key };
+        if (!key.empty() && !issuer.empty())
+        {
+            out.push_back('@');
+            out.append(issuer);
+        }
+        return out;
+    }
+
+    // This Mullion's name in that sense.
+    inline std::string ThisIssuer()
+    {
+        std::wstring name(32 * 1024, L'\0');
+        auto length = static_cast<UINT32>(name.size());
+        if (GetCurrentPackageFamilyName(&length, name.data()) == ERROR_SUCCESS && length > 0)
+        {
+            name.resize(length - 1);
+        }
+        else
+        {
+            name.resize(GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size())));
+        }
+        std::string out;
+        if (!name.empty())
+        {
+            const auto size = static_cast<int>(name.size());
+            out.resize(std::max(0, WideCharToMultiByte(CP_UTF8, 0, name.data(), size, nullptr, 0, nullptr, nullptr)));
+            WideCharToMultiByte(CP_UTF8, 0, name.data(), size, out.data(), static_cast<int>(out.size()), nullptr, nullptr);
+        }
+        return out;
+    }
+
+    // The key without that. A script may send it either way.
+    inline std::string_view BareKey(std::string_view text) noexcept
+    {
+        return text.substr(0, text.find('@'));
     }
 
     // What is kept of a key. 160 random bits need no salt and no slow hash.

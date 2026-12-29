@@ -29,6 +29,10 @@ namespace ControlUnitTests
         TEST_METHOD(ADeletedFileUnblocksNobody);
         TEST_METHOD(AFileInUseIsNotWrittenOver);
         TEST_METHOD(ManyThreads);
+        TEST_METHOD(ASaveThatFailsIsReportedAndTriedAgain);
+        TEST_METHOD(WhatCouldNotBeSavedHoldsAnyway);
+        TEST_METHOD(EarlyAnswersTakeNoTurn);
+        TEST_METHOD(APathInTheLogIsNotTouchedOffThisPc);
 
     private:
         struct Fixture
@@ -42,16 +46,35 @@ namespace ControlUnitTests
             ~Fixture()
             {
                 std::error_code ignored;
+                Lock(false);
                 std::filesystem::remove_all(folder, ignored);
             }
 
-            std::unique_ptr<Service> Make()
+            // Whether the file can be written, by anybody.
+            void Lock(bool locked) const
+            {
+                SetFileAttributesW(File().c_str(), locked ? FILE_ATTRIBUTE_READONLY : FILE_ATTRIBUTE_NORMAL);
+            }
+
+            std::unique_ptr<Service> Make(uint32_t retry = 60000)
             {
                 Service::World world;
+                world.retryMilliseconds = retry;
                 world.now = [this]() { return time.load(); };
                 world.away = [this]() { return away.load(); };
                 world.untilMidnight = []() { return Hour; };
                 return std::make_unique<Service>(File(), [this](uint32_t what) { changes |= what; }, std::move(world));
+            }
+
+            std::string Read() const
+            {
+                std::string text;
+                const auto file = CreateFileW(File().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+                text.resize(GetFileSize(file, nullptr));
+                DWORD read = 0;
+                ReadFile(file, text.data(), static_cast<DWORD>(text.size()), &read, nullptr);
+                CloseHandle(file);
+                return text;
             }
 
             std::filesystem::path File() const { return folder / L"outside-control.json"; }
@@ -284,5 +307,103 @@ namespace ControlUnitTests
         clock.join();
         VERIFY_ARE_EQUAL(12 * 40, decided.load());
         VERIFY_ARE_EQUAL(size_t{ 0 }, service->Look([](const Gate& gate) { return gate.Questions().size(); }));
+    }
+
+    void OutsideControlServiceTests::ASaveThatFailsIsReportedAndTriedAgain()
+    {
+        Fixture fixture;
+        const auto service = fixture.Make(50);
+        uint64_t id = 0;
+        service->AddKey(L"deploy", id);
+        VERIFY_ARE_EQUAL(0u, service->SaveError());
+
+        fixture.Lock(true);
+        fixture.changes = 0;
+        VERIFY_IS_TRUE(service->Forget(id));
+        VERIFY_ARE_NOT_EQUAL(0u, service->SaveError());
+        VERIFY_IS_TRUE((fixture.changes & ChangedSettings) != 0);
+        VERIFY_IS_TRUE(fixture.Read().find("deploy") != std::string::npos);
+
+        // Nobody has to do anything for it to be saved after all.
+        fixture.changes = 0;
+        fixture.Lock(false);
+        for (auto i = 0; i < 100 && service->SaveError() != 0; i++)
+        {
+            Sleep(50);
+        }
+        VERIFY_ARE_EQUAL(0u, service->SaveError());
+        VERIFY_IS_TRUE((fixture.changes & ChangedSettings) != 0);
+        VERIFY_IS_TRUE(fixture.Read().find("deploy") == std::string::npos);
+    }
+
+    void OutsideControlServiceTests::WhatCouldNotBeSavedHoldsAnyway()
+    {
+        Fixture fixture;
+        const auto service = fixture.Make();
+        uint64_t id = 0;
+        auto request = _type();
+        request.key = service->AddKey(L"deploy", id);
+        service->SetProgramKind(id, Kind::Type, Rule::Allow);
+        Client shell;
+        shell.host = Host::PowerShell;
+        shell.path = L"C:\\pwsh.exe";
+        shell.pid = 2;
+        shell.started = 2;
+        VERIFY_IS_TRUE(service->Submit(shell, request)->Result().outcome == Outcome::AlwaysAllowed);
+        const auto withKey = fixture.Read();
+
+        fixture.Lock(true);
+        VERIFY_IS_TRUE(service->Forget(id));
+        service->Submit(_deck(), _type());
+        VERIFY_IS_TRUE(_answer(*service, Answer::Block).done);
+        VERIFY_ARE_NOT_EQUAL(0u, service->SaveError());
+
+        // Somebody writes the file with the key in it once more, which used to
+        // bring the key back and lift the block.
+        fixture.Lock(false);
+        fixture.Write(withKey + " ");
+        VERIFY_IS_FALSE(service->Submit(shell, request)->IsDecided());
+        VERIFY_IS_TRUE(service->Submit(_deck(), _type())->Result().outcome == Outcome::Blocked);
+
+        service->Flush();
+        VERIFY_ARE_EQUAL(0u, service->SaveError());
+        const auto next = fixture.Make();
+        VERIFY_IS_FALSE(next->Submit(shell, request)->IsDecided());
+        VERIFY_IS_TRUE(next->Submit(_deck(), _type())->Result().outcome == Outcome::Blocked);
+    }
+
+    void OutsideControlServiceTests::EarlyAnswersTakeNoTurn()
+    {
+        Fixture fixture;
+        const auto service = fixture.Make();
+        VERIFY_IS_NULL(service->SubmitEarly(_deck(), _type()).get());
+        auto large = _type();
+        large.text.assign(MaxAskedText + 1, L'x');
+        const auto ticket = service->SubmitEarly(_deck(), large);
+        VERIFY_IS_TRUE(ticket && ticket->IsDecided());
+        VERIFY_ARE_EQUAL(std::string{ "denied" }, Service::ReplyTo(*ticket).error);
+        service->Submit(_deck(), _type());
+        _answer(*service, Answer::Block);
+        VERIFY_ARE_EQUAL(std::string{ "blocked" }, Service::ReplyTo(*service->SubmitEarly(_deck(), _type())).error);
+    }
+
+    void OutsideControlServiceTests::APathInTheLogIsNotTouchedOffThisPc()
+    {
+        Fixture fixture;
+        const auto service = fixture.Make();
+        // This PC by the name of its own share: it can be opened, and isn't.
+        wchar_t system[MAX_PATH]{};
+        GetSystemDirectoryW(system, ARRAYSIZE(system));
+        const auto here = std::wstring{ system } + L"\\where.exe";
+        const auto share = L"\\\\localhost\\" + here.substr(0, 1) + L"$" + here.substr(2);
+        service->OfferFirstStart({ { fixture.time, here, L"a", {}, Kind::Type, {}, {} }, { fixture.time, share, L"b", {}, Kind::Type, {}, {} } });
+        const auto candidates = service->Look([](const Gate& gate) { return gate.FirstStart(); });
+        VERIFY_ARE_EQUAL(size_t{ 2 }, candidates.size());
+        for (const auto& candidate : candidates)
+        {
+            const auto isHere = details::SameNoCase(candidate.client.path, here);
+            VERIFY_ARE_EQUAL(isHere, candidate.canKeep);
+            VERIFY_ARE_EQUAL(isHere, candidate.client.host == Host::None);
+        }
     }
 }

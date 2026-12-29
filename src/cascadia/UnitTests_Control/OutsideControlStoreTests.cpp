@@ -24,6 +24,7 @@ namespace ControlUnitTests
         TEST_METHOD(AnythingElseIsBroken);
         TEST_METHOD(TheFileComesAndGoes);
         TEST_METHOD(ABrokenFileIsKeptAside);
+        TEST_METHOD(MergingLosesNoRefusal);
 
     private:
         static Saved _sample()
@@ -198,6 +199,69 @@ namespace ControlUnitTests
         DeleteFileW(file.Path().c_str());
         VERIFY_IS_TRUE(file.Read(seen) == SavedFile::State::Missing);
         std::filesystem::remove_all(folder);
+    }
+
+    void OutsideControlStoreTests::MergingLosesNoRefusal()
+    {
+        const auto base = _sample();
+        const auto find = [](const Saved& saved, const Program& program) { return store::FindSame(saved.programs, program); };
+        const auto& [deck, file, key, name] = std::tie(base.programs[0], base.programs[1], base.programs[2], base.programs[3]);
+        VERIFY_ARE_EQUAL(WriteSaved(base), WriteSaved(MergeSaved(base, base, base)));
+
+        // Taken back here, unchanged there; and the other way round.
+        auto changed = base;
+        changed.programs.erase(changed.programs.begin() + 2);
+        VERIFY_IS_NULL(find(MergeSaved(base, changed, base), key));
+        VERIFY_IS_NULL(find(MergeSaved(base, base, changed), key));
+        // Allowed more there in the meantime is still taken back.
+        auto more = base;
+        more.programs[2].kinds.fill(Rule::Allow);
+        VERIFY_IS_NULL(find(MergeSaved(base, changed, more), key));
+        VERIFY_IS_NULL(find(MergeSaved(base, more, changed), key));
+
+        // Blocked on one side, allowed or taken away on the other.
+        auto blocked = base;
+        blocked.programs[0].kinds.fill(Rule::Block);
+        blocked.programs[0].grants.clear();
+        auto allowed = base;
+        allowed.programs[0].kinds.fill(Rule::Allow);
+        auto gone = base;
+        gone.programs.erase(gone.programs.begin());
+        for (const auto& other : { base, allowed, gone })
+        {
+            VERIFY_IS_TRUE(find(MergeSaved(base, blocked, other), deck)->IsBlocked());
+            VERIFY_IS_TRUE(find(MergeSaved(base, other, blocked), deck)->IsBlocked());
+        }
+        // Unblocked here is unblocked.
+        auto unblocked = base;
+        unblocked.programs.pop_back();
+        VERIFY_IS_NULL(find(MergeSaved(base, unblocked, base), name));
+
+        // Each started something new, with the same number.
+        auto mine = base;
+        auto theirs = base;
+        mine.programs.push_back(file);
+        mine.programs.back().id = 7;
+        mine.programs.back().hash = ToHex(*HashKey("mine"));
+        theirs.programs.push_back(file);
+        theirs.programs.back().id = 7;
+        theirs.programs.back().hash = ToHex(*HashKey("theirs"));
+        const auto both = MergeSaved(base, mine, theirs);
+        VERIFY_ARE_EQUAL(size_t{ 6 }, both.programs.size());
+        VERIFY_ARE_EQUAL(uint64_t{ 7 }, find(both, theirs.programs.back())->id);
+        VERIFY_ARE_NOT_EQUAL(uint64_t{ 7 }, find(both, mine.programs.back())->id);
+
+        // Settings: whoever changed one.
+        mine = base;
+        mine.settings.kinds[0] = Rule::Block;
+        theirs = base;
+        theirs.settings.kinds[2] = Rule::Ask;
+        theirs.settings.noAnswerSeconds = 30;
+        const auto settings = MergeSaved(base, mine, theirs).settings;
+        VERIFY_IS_TRUE(settings.kinds[0] == Rule::Block && settings.kinds[2] == Rule::Ask);
+        VERIFY_ARE_EQUAL(30u, settings.noAnswerSeconds);
+        theirs.settings.kinds[0] = Rule::Allow;
+        VERIFY_IS_TRUE(MergeSaved(base, mine, theirs).settings.kinds[0] == Rule::Block);
     }
 
     void OutsideControlStoreTests::ABrokenFileIsKeptAside()

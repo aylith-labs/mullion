@@ -101,6 +101,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Kind(Model::OutsideKind value) noexcept { Data.kind = static_cast<::OutsideGate::Kind>(value); }
         bool AlsoTypes() const noexcept { return Data.alsoTypes; }
         void AlsoTypes(bool value) noexcept { Data.alsoTypes = value; }
+        bool TooLong() const noexcept { return Data.tooLong; }
+        void TooLong(bool value) noexcept { Data.tooLong = value; }
         int32_t Lines() const noexcept { return Data.lines; }
         void Lines(int32_t value) noexcept { Data.lines = value; }
         uint64_t Tab() const noexcept { return Data.tab; }
@@ -148,16 +150,20 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
     struct OutsideAsk : OutsideAskT<OutsideAsk>
     {
-        explicit OutsideAsk(const ::OutsideGate::Ask& ask);
+        OutsideAsk(const ::OutsideGate::Ask& ask, bool otherProcess);
 
         uint64_t Id() const noexcept { return _id; }
         int64_t When() const noexcept { return _when; }
         Model::OutsideClient Client() const { return _client; }
         Model::OutsideRequest Request() const { return _request; }
+        int64_t RestsUntil() const noexcept { return _restsUntil; }
+        bool OtherProcess() const noexcept { return _otherProcess; }
 
     private:
         uint64_t _id;
         int64_t _when;
+        int64_t _restsUntil;
+        bool _otherProcess;
         Model::OutsideClient _client{ nullptr };
         Model::OutsideRequest _request{ nullptr };
     };
@@ -168,7 +174,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         uint64_t Id() const noexcept { return _question.id; }
         uint32_t Revision() const noexcept { return _question.revision; }
-        int64_t RestsUntil() const noexcept { return _question.changedAt + ::OutsideGate::RestTime; }
+        int64_t RestsUntil() const noexcept { return _question.RestsUntil(); }
         int64_t Deadline() const noexcept { return _question.deadline; }
         hstring Name() const { return hstring{ _question.name }; }
         Model::OutsideClient Client() const { return _asks.GetAt(0).Client(); }
@@ -245,6 +251,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         bool CanKeep() const noexcept { return _candidate.canKeep; }
         bool Ticked() const noexcept { return _candidate.ticked; }
         bool Did(Model::OutsideKind kind) const;
+        Windows::Foundation::Collections::IVectorView<hstring> Actions() const;
 
     private:
         ::OutsideGate::Candidate _candidate;
@@ -262,6 +269,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         int64_t Now() const { return _service->Now(); }
 
         Model::OutsideClient Identify(uint64_t process, uint32_t processId, uint64_t connectedAt, const hstring& ancestry);
+        Model::OutsideTicket SubmitEarly(const Model::OutsideClient& client, const Model::OutsideRequest& request);
         Model::OutsideTicket Submit(const Model::OutsideClient& client, const Model::OutsideRequest& request);
         void Refused(const Model::OutsideClient& client, const Model::OutsideRequest& request, Model::OutsideOutcome outcome, const hstring& result);
         int64_t Tick();
@@ -278,6 +286,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void AllowAll(uint32_t minutes);
         void StopAllowAll();
 
+        uint32_t SaveError();
         Model::OutsideRule RuleFor(Model::OutsideKind kind);
         void SetRule(Model::OutsideKind kind, Model::OutsideRule rule);
         uint32_t NoAnswerSeconds();

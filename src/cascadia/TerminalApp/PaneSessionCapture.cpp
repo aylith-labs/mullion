@@ -1273,11 +1273,12 @@ exit 0
         return ResumePlan{ JoinArgv(rebuilt), true, captured.Cwd };
     }
 
-    std::wstring RunningIn(const std::vector<unsigned long>& rootPids)
+    std::vector<std::wstring> RunningIn(const std::vector<unsigned long>& rootPids)
     {
+        std::vector<std::wstring> running;
         if (rootPids.empty())
         {
-            return {};
+            return running;
         }
         const auto all = SnapshotProcesses();
         for (const auto root : rootPids)
@@ -1299,9 +1300,12 @@ exit 0
                 const auto process = std::find_if(all.begin(), all.end(), [&](const auto& one) { return one.Pid == *pid; });
                 commandLine = process == all.end() ? std::wstring{} : process->Name;
             }
-            return commandLine;
+            if (!commandLine.empty())
+            {
+                running.push_back(std::move(commandLine));
+            }
         }
-        return {};
+        return running;
     }
 
     CaptureOutput Capture(const std::vector<PaneProbe>& panes, bool urgent)
