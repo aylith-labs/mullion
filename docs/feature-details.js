@@ -1616,7 +1616,7 @@ window.FEATURE_DETAILS = {
     media: [
       { kind: "compare", before: "one-line-card-issue-upstream", after: "one-line-card-issue", caption: "Hovering a GitHub issue link: upstream's tooltip is the bare URL; Mullion's card shows the issue’s state, title and number, and opens into its description and details." },
       { base: "integration-previews-message", caption: "A chat message opened as the full card, with the replies under it." },
-      { base: "integration-previews-settings", caption: "Part of an integration’s page: credentials kept in Windows Credential Manager, never in settings.json, and which fields the card shows." },
+      { base: "integration-previews-settings", caption: "Part of the page for Jira: credentials kept in Windows Credential Manager, never in settings.json, and the fields of its card, on a sample ticket." },
     ],
     notes: [
       "Field choices are stored as overrides, not as the list of fields to show. A list could not tell \"I turned that off\" from \"that did not exist when I chose\", so every field a manifest gained later stayed hidden from anyone who had ever ticked a box. The older list form is still read.",
@@ -1627,17 +1627,17 @@ window.FEATURE_DETAILS = {
 
   "integration-pages": {
     media: [
-      { kind: "compare", pending: true, before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, after Show Stith page." },
+      { kind: "compare", pending: true, before: "integration-pages-card-upstream", after: "integration-pages-card", caption: "Hovering a Stith session link: a bare URL tooltip upstream; Stith's own session page inside the card in Mullion, on its Page tab." },
     ],
     problem:
       "Some services already have a better view of a thing than any card could rebuild. Stith's session view has tabs, grouped sections and live state; the card had a dozen flat fields, and the real page meant leaving the terminal for a browser.",
     how:
-      "A manifest's <code>embed</code> key is a URL template, expanded with the same values as a matcher's link; Stith's is <code>{{settings.baseUrl}}/embed/s/{{id}}?host=mullion</code>, its chromeless session view. When it is set, the card and the link preview pane show <em>Show Stith page</em>, and the page is loaded with <code>theme=dark</code> or <code>theme=light</code> appended to match the app. It is hosted by a WebView2 composition controller whose visual is a child of a XAML element, so it clips, scrolls and layers with the card; the first version parented a WebView2 window to the Terminal's top-level window, where the page loaded and was never drawn. Navigation within the page's origin is allowed, so its own tabs work; any other origin, and anything that asks for a new window, is cancelled and opened through the terminal's normal link handling. A certificate error is accepted only for the page's own origin. In the card the page grows the card to the pane and keeps it up while you read; <em>Esc</em>, a click on the terminal, <em>Hide Stith page</em>, a pane resize or switching tabs puts it away. In the pane the button swaps the summary and tab strip for the page and stays on, so each link shown there opens on its page.",
+      "A manifest's <code>embed</code> key is a URL template, expanded with the same values as a matcher's link; Stith's is <code>{{settings.baseUrl}}/embed/s/{{id}}?host=mullion</code>, its chromeless session view. When it is set, the full card and the preview pane have a <em>Page</em> tab, and the page is loaded with <code>theme=dark</code> or <code>theme=light</code> appended to match the app. It is hosted by a WebView2 composition controller whose visual is a child of a XAML element, so it clips, scrolls and layers with the card; the first version parented a WebView2 window to the Terminal's top-level window, where the page loaded and was never drawn. Navigation within the page's origin is allowed, so its own tabs work; any other origin, and anything that asks for a new window, is cancelled and opened through the terminal's normal link handling. A certificate error is accepted only for the page's own origin. In the card the page grows the card to the pane and keeps it up while you read; <em>Esc</em>, a click on the terminal, another tab of the card, a pane resize or switching tabs puts it away. In the pane the page takes the place of the text, and stays chosen, so each link shown there opens on its page.",
     steps: [
       "Open Settings → Integrations → <code>Stith</code> and check <code>Server</code> points at a running stith dashboard (it defaults to <code>https://stith.lvh.me</code>).",
       "In a pane, print a session link — <code>echo stith://session/&lt;id&gt;</code> with a real session id — and hover it. A bare <code>stith://</code> link is hoverable without OSC 8.",
-      "Press <code>Show Stith page</code>. The card grows and shows the session's own page, tabs and all, and stays open while the pointer is inside it.",
-      "Press <em>Esc</em> to put it away. Then press <code>Show in pane</code>, and in the pane press <code>Show Stith page</code>: every session link shown there now opens straight onto its page.",
+      "Open the full card with the arrow at its start and press its <code>Page</code> tab. The card grows and shows the session's own page, tabs and all, and stays open while the pointer is inside it.",
+      "Press <em>Esc</em> to put it away. Then press <code>Show in pane</code>, and in the pane press <code>Page</code>: every session link shown there now opens straight onto its page.",
     ],
     notes: [
       "Of the built-in integrations only Stith declares a page. A user manifest adds one with a single <code>embed</code> key.",
@@ -1655,13 +1655,13 @@ window.FEATURE_DETAILS = {
       "Print the path of a Markdown file and hover it. Switch between <code>Formatted</code> and <code>Raw text</code>.",
       "Hover the path of a PDF or an image and press <code>Show in pane</code>. Use <code>Fit</code> and the zoom buttons, and the page picker for a PDF.",
       "In a WSL pane, run <code>realpath ~/.bashrc</code> and hover the result. The file inside the distro previews the same way.",
-      "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card counts its folders and files and lists them, folders first.",
+      "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card lists what is in it, folders first.",
       "In an Ubuntu pane, run <code>echo /etc/os-release</code> and hover it. It is a symlink to <code>/usr/lib/os-release</code>: the card previews that file, and its arrow line names it.",
     ],
     media: [
       { kind: "compare", aligned: true, before: "file-previews-markdown-upstream", after: "file-previews-card", caption: "A Markdown file's path under the pointer: upstream does not detect the path, so nothing appears; Mullion renders the file, with its frontmatter as metadata and tabs for the formatted and the raw text." },
-      { base: "file-previews-folder", caption: "A folder's path: the card counts what is in it and lists it, folders first." },
-      { base: "file-previews-pane", caption: "A PDF in the pane: page picker, Fit and fixed zoom levels." },
+      { base: "file-previews-folder", caption: "A folder's path: the card lists what is in it, folders first." },
+      { base: "file-previews-pane", caption: "A PDF in the pane, with its pages in a list, Fit and three sizes." },
     ],
     notes: [
       "Paths on other computers aren’t opened or previewed from printed text, and neither is a path here that leads there through a link. The card says so and copies the path. Markdown previews load no pictures from the web.",
@@ -1674,24 +1674,29 @@ window.FEATURE_DETAILS = {
 
   "preview-pane": {
     problem:
-      "A hover card is the wrong place for a long Jira description or a comment thread: it is small, it goes when the pointer leaves, and reading three links in a row means three cards opening and closing over your output. Once previews contained links of their own, three cards could also pile up on screen at once, overlapping, with nothing able to close them until the pointer left the terminal.",
+      "A card over the terminal is the wrong place for a long description or a comment thread: it is small, it goes when the pointer leaves, and reading three links in a row means three cards opening and closing over your output. The first version of the pane had room, but a look of its own: a large logo, the address three times, and its switches loose at the bottom.",
     how:
-      "<em>Show in pane</em> on the card opens a pane holding the same preview — header, tabs, field groups, actions — and pressing it on a second link retargets that pane rather than splitting again. <em>Pane only — follow hovered links here</em> makes the pane follow: each link the pointer crosses replaces what it shows, and hover cards are suppressed in that tab until the pane closes. <em>Pin link</em> is separate: with a link pinned, hovering another shows it for as long as you are on it, and moving off restores the pinned one with the tab it was on; without a pin the last hovered link stays. Choosing <em>Show in pane</em> explicitly clears the pin. Links inside a preview's text are hoverable through the same rules and integrations as links in the buffer — always in the pane, and inside a hover card only with <code>hyperlink.tooltipNested</code> on — to at most four levels. Open previews are tracked in one registry rather than a counter, so opening one at a given depth closes every other at that depth or deeper, and closing one closes everything below it. In <em>Fit</em> mode an image or PDF page sizes to the pane's visible height, not just its width.",
+      "<em>Show in pane</em> opens a pane with the same card the link has over the terminal: status, tabs, fields and buttons are in the same places and do the same, only as large as the pane. The title and the buttons stay in view and only the text scrolls, and in a wide pane the lines stop at a width that is easy to read. In a narrow one a ticket keeps its number, and other parts make way. A second link takes the place of the first in the same pane. Two buttons at the end of the title belong to the pane. <em>Follow the links you point at</em> shows each link the pointer rests on, and no cards open in that tab until you turn it off or close the pane. <em>Keep this link</em> lets another link show only while you point at it; then the kept one is back, on the tab it was on. Choosing <em>Show in pane</em> lets go of a kept link. Links inside the text have previews of their own, to at most four levels.",
     steps: [
-      "Hover a link that has a preview — <code>echo https://github.com/microsoft/terminal/issues/8849</code> — and press <code>Show in pane</code>.",
-      "Turn on <code>Pane only — follow hovered links here</code> at the bottom of the pane. Move the pointer across other links: the pane follows, and no cards open.",
-      "Press <code>Pin link</code>, hover a different link, then move away. The pinned one comes back.",
-      "Hover a link inside the description in the pane: it gets a card of its own. To get the same inside hover cards, turn on <code>Link tooltips inside popovers</code> on the Link Tooltip page.",
+      "Point at a link that has a preview, such as <code>echo https://github.com/microsoft/terminal/issues/8849</code>, and press <code>Show in pane</code>.",
+      "Press the arrow at the end of the title, <code>Follow the links you point at</code>. Move the pointer over other links: the pane shows each one, and no cards open.",
+      "Press the pin, <code>Keep this link</code>, point at another link, then move away. The kept one comes back.",
+      "Point at a link inside the text in the pane: it gets a card of its own. To get the same inside the cards over the terminal, turn on <code>Link tooltips inside popovers</code> on the Link Tooltip page.",
+      "Press <code>F5</code> in the pane to ask again, or to read a file again. <code>Refresh</code> and <code>Close pane</code> are also under <code>…</code>.",
     ],
     settings: [
       { key: "hyperlink.previewInPane", def: "false", note: "Send a hovered link's details to a pane instead of a card. A rule can override it with <code>showInPane</code>." },
       { key: "hyperlink.tooltipNested", def: "false", note: "Preview links found inside a hover card's own content. In the pane they always are." },
     ],
     media: [
-      { base: "preview-pane-follow", caption: "A link’s details in a pane beside the output it came from, with Pin link and the follow switch at the bottom." },
+      { kind: "compare", before: "one-line-card-issue-upstream", after: "preview-pane-issue", caption: "The same link. Upstream has a tooltip with the address; Mullion opens the issue in a pane beside the output, with room to read it." },
+      { base: "preview-pane-follow", caption: "Following: the pane shows the pull request under the pointer, and says that no cards open meanwhile." },
+      { base: "preview-pane-comments", caption: "A ticket in the pane, with its comments." },
+      { base: "preview-pane-narrow", caption: "The same ticket in a narrow pane. Its number stays, and the buttons still fit." },
     ],
     notes: [
-      "The pane has a <code>Refresh</code> button, which refetches and, for a local file, rereads it.",
+      "A pane that comes back with its window starts empty, and says how to fill it.",
+      "A service's own page is a tab in the pane. It stays open for the next link that has one.",
     ],
   },
 
