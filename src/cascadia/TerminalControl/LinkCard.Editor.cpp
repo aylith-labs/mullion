@@ -43,13 +43,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // "Under the title of pull requests".
     winrt::hstring LinkCard::_kinds() const
     {
-        std::wstring label{ _sample ? _sample->kindLabel : _host.provider.GetFieldKindLabel(_link.preview.LinkService(), _link.preview.LinkKind()) };
+        const winrt::hstring label{ _sample ? _sample->kindLabel : _host.provider.GetFieldKindLabel(_link.preview.LinkService(), _link.preview.LinkKind()) };
         if (label.empty())
         {
             return RS_(L"LinkCard_LinksLikeThis");
         }
-        label.front() = til::tolower_ascii(label.front());
-        return winrt::hstring{ label };
+        return winrt::hstring{ InSentence(label, _service()) };
     }
 
     // Every field this kind of link can have. A sample has a value for each of them.

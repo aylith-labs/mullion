@@ -41,6 +41,7 @@ namespace ControlUnitTests
         TEST_METHOD(EmptyRowsAreNoChange);
         TEST_METHOD(AddingAndRemoving);
         TEST_METHOD(SaysHowLongAgo);
+        TEST_METHOD(NamesKeepTheirCapital);
         TEST_METHOD(WritesSizes);
         TEST_METHOD(SplitsAnAddress);
         TEST_METHOD(FindsLostIcons);
@@ -403,6 +404,23 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"2 y ago" }, ago(800 * 86400));
         VERIFY_ARE_EQUAL(std::wstring{ L"Yesterday" }, StartUpper(ago(86400)));
         VERIFY_ARE_EQUAL(std::wstring{ L"2 h ago" }, StartUpper(ago(7200)));
+    }
+
+    void LinkCardLayoutTests::NamesKeepTheirCapital()
+    {
+        VERIFY_ARE_EQUAL(std::wstring{ L"pull requests" }, InSentence(L"Pull requests", L"GitHub"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"commits" }, InSentence(L"Commits", L"GitHub"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"Jira tickets" }, InSentence(L"Jira tickets", L"Jira"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"Stith" }, InSentence(L"Stith", L"Stith"));
+        // Only the whole word is the name.
+        VERIFY_ARE_EQUAL(std::wstring{ L"slacker notes" }, InSentence(L"Slacker notes", L"Slack"));
+        // A name, whoever's it is.
+        VERIFY_ARE_EQUAL(std::wstring{ L"GitHub checks" }, InSentence(L"GitHub checks", L""));
+        VERIFY_ARE_EQUAL(std::wstring{ L"PDF files" }, InSentence(L"PDF files", L""));
+        // A capital in a later word says nothing about the first.
+        VERIFY_ARE_EQUAL(std::wstring{ L"tickets in Jira" }, InSentence(L"Tickets in Jira", L"Jira"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"web pages" }, InSentence(L"web pages", L""));
+        VERIFY_ARE_EQUAL(std::wstring{}, InSentence(L"", L"Jira"));
     }
 
     void LinkCardLayoutTests::WritesSizes()
