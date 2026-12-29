@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "ControlPipeServer.h"
 #include "AgentSkill.h"
+#include "../inc/OutsideControlActions.h"
 #include "../../types/inc/utils.hpp"
 
 #include <sddl.h>
@@ -92,7 +93,13 @@ try
     }
 
     client.pid = pid;
-    client.process.reset(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+    // Asking which file a process runs takes the greater right. Without it the
+    // client is one nobody can name.
+    client.process.reset(OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pid));
+    if (!client.process)
+    {
+        client.process.reset(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+    }
     client.exe = _imagePath(pid);
 
     std::unordered_map<DWORD, std::pair<DWORD, std::wstring>> table;
@@ -513,7 +520,8 @@ catch (...)
 }
 
 // What the request says about itself, before anybody has looked at the pane.
-static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const ControlPipe::CallDescription& description)
+// `error`: it is an action that can't be, or never from outside.
+static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const ControlPipe::CallDescription& description, std::optional<ControlPipe::Error>& error)
 {
     OutsideGate::Request facts;
     facts.op = description.op;
@@ -537,6 +545,28 @@ static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const 
     case ControlPipe::Op::RunAction:
         facts.kind = OutsideGate::Kind::Act;
         facts.action = ControlPipe::CanonicalAction(request.action);
+        {
+            auto action = OutsideGate::ReadAction(facts.action);
+            switch (action.status)
+            {
+            case OutsideGate::ReadActionResult::Status::Ok:
+                break;
+            case OutsideGate::ReadActionResult::Status::TooLong:
+                facts.tooLong = true;
+                break;
+            case OutsideGate::ReadActionResult::Status::Refused:
+                error = ControlPipe::Error::ActionNotAllowed;
+                break;
+            case OutsideGate::ReadActionResult::Status::Bad:
+            default:
+                error = ControlPipe::Error::BadAction;
+                break;
+            }
+            facts.actionName = std::move(action.name);
+            facts.text = std::move(action.types);
+            facts.kind = action.onlyTypes ? OutsideGate::Kind::Type : OutsideGate::Kind::Act;
+            facts.alsoTypes = !action.onlyTypes && !facts.text.empty();
+        }
         break;
     case ControlPipe::Op::InstallSkill:
         // Not an action settings.json knows, and not quoted like one, so it
@@ -625,7 +655,8 @@ try
                 if (_gate && _gate->IsOn())
                 {
                     outcome.decision = OutsideGate::Decision{ .outcome = OutsideGate::Outcome::NoReason };
-                    _note(connection, _factsOf(*request, description), OutsideGate::Outcome::NoReason, L"missing-reason");
+                    std::optional<ControlPipe::Error> ignored;
+                    _note(connection, _factsOf(*request, description, ignored), OutsideGate::Outcome::NoReason, L"missing-reason");
                 }
             }
         }
@@ -707,7 +738,40 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         return _dispatch(request, nullptr, outcome);
     }
 
-    auto facts = _factsOf(request, description);
+    if (!connection.identity)
+    {
+        const auto& client = connection.client;
+        connection.identity = _gate->Identify(client.process.get(), client.pid, connection.connectedAt, client.ancestry);
+    }
+
+    const auto refuse = [&](ControlPipeGate::Pending& decided) {
+        const auto [error, message] = decided.Refusal();
+        outcome.error = error;
+        const auto code = ControlPipe::ErrorCode(error);
+        decided.Completed(false, { code.begin(), code.end() });
+        return ControlPipe::ErrorResponse(error, message);
+    };
+    const auto impossible = [&](OutsideGate::Request facts, ControlPipe::Error error) {
+        outcome.error = error;
+        const auto code = ControlPipe::ErrorCode(error);
+        _note(connection, std::move(facts), OutsideGate::Outcome::NotAsked, { code.begin(), code.end() });
+        return ControlPipe::ErrorResponse(error);
+    };
+
+    // Whatever can be said without a window is said first. A program that is
+    // blocked, or sends more than a question can show, doesn't get to keep the
+    // UI thread busy with it.
+    std::optional<ControlPipe::Error> error;
+    auto facts = _factsOf(request, description, error);
+    if (const auto early = _gate->Early(connection.identity, facts))
+    {
+        outcome.decision = early->Result();
+        return refuse(*early);
+    }
+    if (error)
+    {
+        return impossible(std::move(facts), *error);
+    }
     if (request.op != ControlPipe::Op::ListPanes && request.op != ControlPipe::Op::InstallSkill)
     {
         ControlPipeExchange look;
@@ -723,17 +787,12 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         // from outside.
         if (look.error)
         {
-            outcome.error = look.error;
-            const auto code = ControlPipe::ErrorCode(*look.error);
-            _note(connection, std::move(facts), OutsideGate::Outcome::NotAsked, { code.begin(), code.end() });
-            return ControlPipe::ErrorResponse(*outcome.error);
+            return impossible(std::move(facts), *look.error);
         }
-    }
-
-    if (!connection.identity)
-    {
-        const auto& client = connection.client;
-        connection.identity = _gate->Identify(client.process.get(), client.pid, connection.connectedAt, client.ancestry);
+        if (look.ends)
+        {
+            facts.ends = look.ends();
+        }
     }
 
     const auto started = GetTickCount64();
@@ -766,11 +825,7 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
     outcome.decision = pending->Result();
     if (outcome.decision->verdict != OutsideGate::Verdict::Allowed)
     {
-        const auto [error, message] = pending->Refusal();
-        outcome.error = error;
-        const auto code = ControlPipe::ErrorCode(error);
-        pending->Completed(false, { code.begin(), code.end() });
-        return ControlPipe::ErrorResponse(error, message);
+        return refuse(*pending);
     }
 
     // The screen may have changed while a person thought about it, so the pane
@@ -787,7 +842,7 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         result += L", " + outcome.note;
     }
     pending->Completed(!outcome.error, result);
-    return ControlPipe::WithKey(response, std::exchange(outcome.decision->key, {}));
+    return ControlPipe::WithKey(response, OutsideGate::KeyFrom(std::exchange(outcome.decision->key, {}), OutsideGate::ThisIssuer()));
 }
 
 // Until a person has answered. False if the client left first, or we stop.

@@ -151,9 +151,10 @@ namespace Microsoft.Terminal.Settings.Model
 
     struct OutsideAnswered
     {
-        // False: nothing happened. The question had just changed, is gone, or
-        // doesn't offer this answer.
+        // False: nothing happened. The question had just changed, is gone,
+        // rests, or doesn't offer this answer.
         Boolean Done;
+        // How many requests it covered. A yes leaves those that still rest.
         UInt32 Requests;
         UInt64 Program;
         Boolean KeyGiven;
@@ -219,9 +220,13 @@ namespace Microsoft.Terminal.Settings.Model
         // Exactly as sent; to show it, use Typed.
         String Text;
         String Action;
+        // Everything the action would do, with every argument. Up to 1000
+        // characters: wrap it, and never cut it. What is cut can't be allowed.
         String ActionName;
         Boolean AlsoTypes;
-        // The running program this action would end.
+        // More than a question can show, so nobody is asked.
+        Boolean TooLong;
+        // The running programs this action would end, "a; b; +3".
         String Ends;
         String Needle;
         Int32 Lines;
@@ -266,6 +271,12 @@ namespace Microsoft.Terminal.Settings.Model
         Int64 When { get; };
         OutsideClient Client { get; };
         OutsideRequest Request { get; };
+        // It can't be allowed before; saying no is possible at once.
+        Int64 RestsUntil { get; };
+        // From another process than OutsideQuestion.Client, which only gives
+        // the same name. To be told apart in the list: an answer for longer
+        // than once doesn't cover it.
+        Boolean OtherProcess { get; };
     }
 
     // One program's question, as it was when it was asked for.
@@ -274,7 +285,10 @@ namespace Microsoft.Terminal.Settings.Model
         UInt64 Id { get; };
         // Goes up with every change. An answer names the one that was shown.
         UInt32 Revision { get; };
-        // The buttons rest until then. GiveAnswer refuses before.
+        // The buttons that allow something rest until then, when the first of
+        // the requests can be allowed. The ones that refuse, block or leave out
+        // never rest. A request that joins changes nothing about it; one that
+        // goes makes all that are left rest again.
         Int64 RestsUntil { get; };
         Int64 Deadline { get; };
         // In quotes unless Client.IsOwnProgram: then Windows confirms it.
@@ -325,6 +339,7 @@ namespace Microsoft.Terminal.Settings.Model
         UInt64 Program { get; };
         Boolean Ok { get; };
         String Result { get; };
+        // Not if the list doesn't show all of it.
         Boolean CanAllowNextTime { get; };
         Boolean AllowedNextTime { get; };
     }
@@ -340,6 +355,9 @@ namespace Microsoft.Terminal.Settings.Model
         Boolean CanKeep { get; };
         Boolean Ticked { get; };
         Boolean Did(OutsideKind kind);
+        // Did(Act): what it would go on being allowed to do, each in words. To
+        // be shown before somebody keeps it.
+        Windows.Foundation.Collections.IVectorView<String> Actions { get; };
     }
 
     [default_interface] runtimeclass OutsideControl
@@ -353,6 +371,8 @@ namespace Microsoft.Terminal.Settings.Model
 
         // For the pipe.
         OutsideClient Identify(UInt64 process, UInt32 processId, UInt64 connectedAt, String ancestry);
+        // Decided if it is refused whatever a window says about it, or null.
+        OutsideTicket SubmitEarly(OutsideClient client, OutsideRequest request);
         OutsideTicket Submit(OutsideClient client, OutsideRequest request);
         void Refused(OutsideClient client, OutsideRequest request, OutsideOutcome outcome, String result);
         Int64 Tick();
@@ -372,7 +392,11 @@ namespace Microsoft.Terminal.Settings.Model
         void AllowAll(UInt32 minutes);
         void StopAllowAll();
 
-        // Settings, saved at once in outside-control.json.
+        // Settings, saved at once in outside-control.json. If that fails, they
+        // hold until Mullion closes, and it is tried again every few seconds.
+        // SaveError says why, as a Win32 error, or 0; Changed comes with
+        // Settings when it does or no longer does.
+        UInt32 SaveError { get; };
         OutsideRule RuleFor(OutsideKind kind);
         void SetRule(OutsideKind kind, OutsideRule rule);
         UInt32 NoAnswerSeconds;
@@ -389,7 +413,9 @@ namespace Microsoft.Terminal.Settings.Model
         // 0: it runs other people's scripts, or can't be read. Reads the whole
         // file, so not on the UI thread.
         UInt64 AddProgram(String path);
-        // The key, to show once. Empty if none could be made.
+        // The key, to show once, with this Mullion's name behind an @. It
+        // belongs to the key: the helper scripts give it to no other program.
+        // Empty if none could be made.
         String AddKey(String name);
 
         // What was asked, newest first, of the last 500.

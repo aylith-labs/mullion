@@ -61,6 +61,12 @@ public:
         return std::make_shared<OutsideClient>(_control.Identify(reinterpret_cast<uint64_t>(process), pid, connectedAt, ancestry));
     }
 
+    std::unique_ptr<Pending> Early(const Identity& client, const OutsideGate::Request& request) override
+    {
+        auto ticket = _control.SubmitEarly(_clientOf(client), _requestOf(request));
+        return ticket ? std::make_unique<Asked>(std::move(ticket)) : nullptr;
+    }
+
     std::unique_ptr<Pending> Submit(const Identity& client, OutsideGate::Request request) override
     {
         return std::make_unique<Asked>(_control.Submit(_clientOf(client), _requestOf(request)));
@@ -141,6 +147,7 @@ private:
         out.Action(request.action);
         out.ActionName(request.actionName);
         out.AlsoTypes(request.alsoTypes);
+        out.TooLong(request.tooLong);
         out.Ends(request.ends);
         out.Needle(request.needle);
         out.Lines(request.lines);

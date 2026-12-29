@@ -162,6 +162,7 @@ namespace winrt::TerminalApp::implementation
 
         winrt::Windows::Foundation::Collections::IVector<winrt::TerminalApp::ControlPipePaneInfo> ControlPipeListPanes(winrt::hstring containing);
         winrt::TerminalApp::ControlPipeInspection ControlPipeInspect(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, bool writes);
+        winrt::TerminalApp::ControlPipeRunning ControlPipeWouldEnd(uint32_t tabIndex, uint32_t paneId, winrt::hstring action);
         winrt::TerminalApp::ControlPipeCaptureResult ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines);
         winrt::TerminalApp::ControlPipeStatus ControlPipeSendInput(uint32_t tabIndex, uint32_t paneId, winrt::hstring text, winrt::hstring requireContains);
         void OpenLink(const winrt::hstring& link);

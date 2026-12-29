@@ -14,6 +14,7 @@ Abstract:
 #pragma once
 
 #include "ControlPipeProtocol.h"
+#include "../inc/OutsideControlActions.h"
 #include "../inc/ActivityLogReader.h"
 
 #include <winrt/Microsoft.Terminal.Settings.Model.h>
@@ -70,19 +71,19 @@ namespace ControlPipe
                 {
                     continue;
                 }
-                used.Kind = IsSendInput(*action) ? MTSM::OutsideKind::Type : MTSM::OutsideKind::Act;
+                // What can't be asked for any more, or can't be shown whole, is
+                // nothing to keep. One that also types would have needed a yes
+                // to the text.
+                const auto read = OutsideGate::ReadAction(*action);
+                if (read.status != OutsideGate::ReadActionResult::Status::Ok || (!read.onlyTypes && !read.types.empty()))
+                {
+                    continue;
+                }
+                used.Kind = read.onlyTypes ? MTSM::OutsideKind::Type : MTSM::OutsideKind::Act;
                 if (used.Kind == MTSM::OutsideKind::Act)
                 {
                     used.Action = *action;
-                    try
-                    {
-                        const auto parsed = MTSM::ActionAndArgs::Deserialize(winrt::hstring{ L"{\"actions\":[" + *action + L"]}" });
-                        used.ActionName = parsed && parsed.Size() == 1 ? parsed.GetAt(0).GenerateName() : winrt::hstring{};
-                    }
-                    catch (...)
-                    {
-                        continue;
-                    }
+                    used.ActionName = read.name;
                 }
             }
             else

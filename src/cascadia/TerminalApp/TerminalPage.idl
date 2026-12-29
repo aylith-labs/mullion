@@ -168,14 +168,16 @@ namespace TerminalApp
         UInt64 Tab;
         String TabTitle;
         Guid SessionId;
-        // run-action: the action in words.
-        String ActionName;
-        // run-action: the text it types, and whether that is all it does.
-        String Types;
-        Boolean OnlyTypes;
-        // run-action: the command line of a running program it would end.
-        String Ends;
     };
+
+    // The panes a run-action would close or restart. Made on the UI thread,
+    // which knows them; asked on any other, because finding out what runs in
+    // them means looking at every process.
+    [default_interface] runtimeclass ControlPipeRunning
+    {
+        // The command lines of the programs in them, or empty.
+        String Describe();
+    }
 
     // One control pipe request, as the tab row's pipe badge lists it. Built by
     // WindowEmperor from what the pipe thread recorded; the full record, text

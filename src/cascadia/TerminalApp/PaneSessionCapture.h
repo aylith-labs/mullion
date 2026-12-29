@@ -218,10 +218,10 @@ namespace TerminalApp::SessionResume
     // the healthy-probe spacing, never the backoff.
     CaptureOutput Capture(const std::vector<PaneProbe>& panes, bool urgent = false);
 
-    // The command line of the first program running in one of these panes,
-    // given by their root processes: what somebody would miss if the pane was
+    // The command lines of the programs running in these panes, given by their
+    // root processes, one for each: what somebody would miss if the panes were
     // closed. A bare shell is none, and what runs inside WSL can't be seen from
-    // here. One process snapshot, so it may be called on the UI thread for
-    // something that happens once in a while.
-    std::wstring RunningIn(const std::vector<unsigned long>& rootPids);
+    // here. Looks at every process and reads the memory of some, so not on the
+    // UI thread.
+    std::vector<std::wstring> RunningIn(const std::vector<unsigned long>& rootPids);
 }
