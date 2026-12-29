@@ -40,6 +40,7 @@ namespace ControlUnitTests
         TEST_METHOD(TestClearScreen);
         TEST_METHOD(TestClearAll);
         TEST_METHOD(TestReadEntireBuffer);
+        TEST_METHOD(TestReadViewportBeforeInitialize);
 
         TEST_METHOD(TestSelectCommandSimple);
         TEST_METHOD(TestSelectOutputSimple);
@@ -398,6 +399,22 @@ namespace ControlUnitTests
         Log::Comment(L"Check the buffer contents");
         VERIFY_ARE_EQUAL(L"This is some text\r\nwith varying amounts\r\nof whitespace\r\n",
                          core->ReadEntireBuffer());
+    }
+
+    // The control pipe can ask for the text of a pane that was never drawn.
+    void ControlCoreTests::TestReadViewportBeforeInitialize()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+
+        VERIFY_ARE_EQUAL(L"", core->ReadViewportText(0));
+        VERIFY_IS_FALSE(core->ViewportContains(L"Foo"));
+
+        _standardInit(core);
+        conn->WriteInput(winrt_wstring_to_array_view(L"Foo"));
+        VERIFY_ARE_EQUAL(L"Foo", core->ReadViewportText(0));
+        VERIFY_IS_TRUE(core->ViewportContains(L"Foo"));
     }
 
     static void _writePrompt(const winrt::com_ptr<MockConnection>& conn, const std::wstring_view& path)

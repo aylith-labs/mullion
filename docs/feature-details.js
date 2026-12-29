@@ -687,6 +687,37 @@ window.FEATURE_DETAILS = {
     ],
   },
 
+  "keep-unsent-text": {
+    problem:
+      "Mullion can reopen an agent's conversation after a restart, but not the message you were still writing. Agents save a message once you send it, not before. Close the window, sign out, or lose power, and a half-written page of instructions is gone.",
+    how:
+      "Every two seconds Mullion reads the agent's prompt off the screen and saves the text in a file next to your settings. When the pane is restored and the agent has its conversation open again, Mullion pastes the text into the prompt, without Enter. Each agent draws its prompt differently, so Mullion knows the frame, the marks and the wrapping of each one. An agent it doesn't know is left alone. Long pastes, which agents show only as a short stand-in, come back in full if you pasted them in this pane.",
+    steps: [
+      "Under Settings → Session Restore, set <code>When Terminal starts</code> to restore the layout.",
+      "Open <code>Resume programs</code> and turn on <code>Keep text you have not sent</code>.",
+      "Start Claude Code or another agent from the list below, send it one message, then type another and don't send it.",
+      "Close Mullion and open it again. The conversation is back, with your text in the prompt.",
+    ],
+    settings: [
+      { key: "keepUnsentText", def: "false", note: "Keep text typed into an agent and not sent. Turning it off deletes the saved text." },
+    ],
+    media: [
+      { kind: "compare", before: "keep-unsent-text-off", after: "keep-unsent-text", caption: "Claude Code after Mullion was killed and started again. With the setting off, the prompt is empty; with it on, the two lines that were never sent are back." },
+      { base: "keep-unsent-text-settings", caption: "The setting, under Session Restore, Resume programs." },
+    ],
+    notes: [
+      "Works for Claude Code, Cline, Codex, Copilot, Gemini, Kilo, Kimi, Mastra Code, omp, OpenCode, pi and Qwen Code.",
+      "After a crash, the last two seconds of typing can be missing.",
+      "Text too long for the prompt to show at once comes back as the last version that did fit.",
+      "Pictures attached to a prompt are not kept.",
+      "An agent opened without sending anything has no conversation to go back to, so its text is not put back either.",
+      "Until you send it, the text is in a plain file that any program running as you can read. It is deleted when you send or clear the text, and when you turn the setting off.",
+      "An agent that changes how its prompt looks needs an update of Mullion before its text is kept again.",
+    ],
+    upstream:
+      "Upstream restores windows and text output, not running programs, so there is no agent to give the text back to.",
+  },
+
   "cell-size": {
     problem:
       "To draw a picture, a program works out how many rows and columns it needs, and for that it asks the terminal how large a cell is. Upstream always answers 10 by 20 pixels, whatever the font, its size, the line height and the display scaling. With any other shape of cell the picture gets a box that does not match it, and is shown with empty bands beside or above it.",

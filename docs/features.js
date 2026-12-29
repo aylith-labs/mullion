@@ -273,6 +273,13 @@ window.FEATURES = [
     desc: "Ctrl+Shift+O puts a letter on every link on screen; type the letter and the link opens. Two more actions copy the link or show its card instead. It covers everything Mullion treats as a link: web addresses, file paths, links a program marked, and matches from your own rules.",
   },
   {
+    id: "keep-unsent-text", title: "Text you typed into an agent and did not send comes back",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    dateAdded: "2026-12-29",
+    commits: ["e1360ec1d","66195e6ba"], files: 20, ins: 4384, del: 8,
+    desc: "Coding agents don't save what is in their prompt until you send it, so a restart or a crash loses it. With this setting on, Mullion keeps that text and puts it back in the prompt when the agent's conversation is reopened. It never sends it. Works for twelve agents, with nothing to install in them. Off by default.",
+  },
+  {
     id: "cell-size", title: "Pictures fit their box: programs are told the real size of a cell",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-12-28",
@@ -372,7 +379,7 @@ window.FEATURES = [
     cat: "automation", catLabel: "Automation", kind: "feature",
     standout: true,
     dateAdded: "2026-08-16",
-    commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2","19d3a32ea"], files: 25, ins: 3245, del: 164,
+    commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2","19d3a32ea","788507e8d"], files: 26, ins: 3272, del: 164,
     desc: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
   },
   {

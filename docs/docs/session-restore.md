@@ -49,6 +49,18 @@ This is not "run the command again": the agent is asked to resume, so the histor
 Which agents that works for is on the [Agents](agents.md) page. When Mullion cannot tell which
 conversation a Claude Code pane had open, it starts Claude Code without one instead of guessing.
 
+**Keep text you have not sent** — off by default. What you typed into an agent and did not send
+is in its prompt again after a restart, a crash or a shutdown. It is not sent: you still press
+Enter. The Terminal reads the prompt off the screen every two seconds, so the last moments
+before a crash can be missing. It works for Claude Code, Cline, Codex, Copilot, Gemini, Kilo,
+Kimi, Mastra Code, omp, OpenCode, pi and Qwen Code, in a pane of their own. For agents
+inside shefrd, shefrd has a setting of its own. Not kept are pictures, and text in a prompt so full that it scrolls, of which
+the last version that fitted comes back. The key is `keepUnsentText`.
+
+> [!NOTE]
+> Until you send it, the text is in a file beside your settings, readable by anything that runs
+> as you. Turning the setting off removes those files.
+
 **Resume session multiplexers** — a pane running shefrd, herdr, tmux, screen or zellij
 reattaches to the session its server is still holding. The server outlived the Terminal, so
 nothing was lost in the first place; this just reconnects to it.

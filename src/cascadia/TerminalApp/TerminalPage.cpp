@@ -370,6 +370,8 @@ namespace winrt::TerminalApp::implementation
             _RefreshUIForSettingsReload();
         }
 
+        _SetUpUnsentText();
+
         // Upon settings update we reload the system settings for scrolling as well.
         // TODO: consider reloading this value periodically.
         _systemRowsToScroll = _ReadSystemRowsToScroll();
@@ -4761,6 +4763,12 @@ namespace winrt::TerminalApp::implementation
         // an indefinite amount of time. Avoid freezes and deadlocks by running this on a background thread.
         assert(!dispatcher.HasThreadAccess());
         control.WriteInputString(text, WriteInputStringType::Clipboard);
+
+        co_await wil::resume_foreground(dispatcher);
+        if (const auto strongThis = weakThis.get())
+        {
+            strongThis->_RememberPaste(control.ContentId(), text);
+        }
     }
     CATCH_LOG();
 

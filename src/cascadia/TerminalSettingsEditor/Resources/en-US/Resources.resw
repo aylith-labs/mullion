@@ -704,6 +704,13 @@
   <data name="Globals_ResumeAgents.Description" xml:space="preserve">
     <value>A pane running Claude Code, Codex, Copilot or another known agent reopens the same conversation, keeping the flags it was started with.</value>
   </data>
+  <data name="Globals_KeepUnsentText.Header" xml:space="preserve">
+    <value>Keep text you have not sent</value>
+    <comment>Header for a control to toggle saving what is typed into a coding agent's prompt and not sent yet.</comment>
+  </data>
+  <data name="Globals_KeepUnsentText.Description" xml:space="preserve">
+    <value>What you typed into an agent is in its prompt again after a restart or a crash. Until you send it, it is saved in a file beside your settings.</value>
+  </data>
   <data name="Globals_ResumeMultiplexers.Header" xml:space="preserve">
     <value>Resume session multiplexers</value>
     <comment>Header for a control to toggle bringing back terminal multiplexers (shefrd, herdr, tmux, screen, zellij) that were running when Terminal last closed.</comment>

@@ -324,6 +324,9 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::CaptureResumeCommandsNow(uint32_t timeoutMs)
     try
     {
+        // The last chance for what was typed since the last look.
+        _LookForUnsentText();
+
         if (!_resumeEnabled())
         {
             return;
@@ -522,6 +525,7 @@ namespace winrt::TerminalApp::implementation
             // never submit it. The control pipe learned this the same way.
             control.WriteInputStringWithoutBroadcast(command, winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
             control.WriteInputStringWithoutBroadcast(L"\r", winrt::Microsoft::Terminal::Control::WriteInputStringType::Raw);
+            _OweUnsentText(control);
         }
         CATCH_LOG();
     }
