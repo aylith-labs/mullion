@@ -17,11 +17,27 @@
 window.RELEASE = "b86e596";
 window.FEATURES = [
   {
+    id: "one-line-card", title: "Links answer in one line, and open into a full card",
+    cat: "links", catLabel: "Links", kind: "feature",
+    after: "b86e596",
+    dateAdded: "2026-12-28",
+    commits: ["75d2577ea","740e915dd","8af75507b","f4146411e","59fb55ef8","e353e1c13","b906ebb08","68d5e9bf8","b7d88b914","1d6651761","bbcd5488b","293801222","04a5782e7","761cfe8ae","48071e861","79c701188","dce1ebf94","a45472cab","68a789a6f","9d3f50261","bed21db62","0a2010ce0","97d5c063d","e538f7c1e","6e4923481","bddff0862","3c564a618","021d3f1c7","07131461e","ed9564f9c","51c0ef55c","195762c2d","f0f5cb9e1","0f1a5d1b9","fb6496a89","17111c143"], files: 194, ins: 22335, del: 5506,
+    desc: "Point at a link and one line says what it is: the state of a pull request or ticket, its title, its number and whether it is waiting for you. An arrow opens the same card in place, with the description, the comments and the details in tabs. Change a Jira status there and take it back with Undo, choose which fields the line shows, drag the card to a size that stays, or pin it and point at the next link.",
+  },
+  {
+    id: "tab-title-dots", title: "Long tab titles end in “…” instead of half a letter",
+    cat: "ui", catLabel: "UI & theming", kind: "fix",
+    after: "b86e596",
+    dateAdded: "2026-12-28",
+    commits: ["cec52da15","08ceff81b"], files: 2, ins: 181, del: 149,
+    desc: "A tab title that does not fit its tab ends in “…”, so you can see that there is more of it. It used to stop wherever the tab ended, often in the middle of a letter, as it still does upstream (#4240). The same goes for the tabs at the left or right side of the window.",
+  },
+  {
     id: "reopen-windows", title: "Reopen a closed window, and get every window back at the next launch",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     after: "07fccd4",
     dateAdded: "2026-12-28",
-    commits: ["ee49a8443"], files: 14, ins: 500, del: 49,
+    commits: ["ee49a8443","db08ddd7e"], files: 18, ins: 637, del: 50,
     desc: "Close a window full of tabs by mistake and it is in the window menu under Recently closed windows, with its tabs, panes, position and what was on screen. Close several windows one after another and the next launch brings all of them back, not only the one you closed last.",
   },
   {
@@ -133,7 +149,7 @@ window.FEATURES = [
     id: "early-upstream-fixes", title: "Upstream bugs, fixed without waiting",
     cat: "ui", catLabel: "UI & theming", kind: "fix",
     dateAdded: "2026-10-22",
-    hub: ["kitty-graphics", "close-tab-tooltip", "infobar-follows-pane", "split-pane-duplicate-command", "scroll-marks-after-clear", "caption-close-tooltip"],
+    hub: ["tab-title-dots", "kitty-graphics", "close-tab-tooltip", "infobar-follows-pane", "split-pane-duplicate-command", "scroll-marks-after-clear", "caption-close-tooltip"],
     desc: "Upstream bugs fixed here instead of waiting in their queue: a reviewed pull request cherry-picked with its authorship, or a small fix written here for an issue nobody has picked up. Each one has its own page.",
   },
   {
@@ -206,7 +222,7 @@ window.FEATURES = [
     cat: "automation", catLabel: "Automation", kind: "feature",
     standout: true,
     dateAdded: "2026-08-16",
-    commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2"], files: 25, ins: 2695, del: 135,
+    commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2","19d3a32ea"], files: 25, ins: 3245, del: 164,
     desc: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
   },
   {
@@ -317,7 +333,7 @@ window.FEATURES = [
     cat: "automation", catLabel: "Automation", kind: "feature",
     standout: true,
     dateAdded: "2026-09-02",
-    commits: ["a01b20b26","971b6b5bc","4952c5662","44ad679f3","fba93b7d9","c95c0ef27","a57e09b68","b44bdcbd8","5635578c9","f99c32111","3cbcdeed2"], files: 47, ins: 4270, del: 652,
+    commits: ["a01b20b26","971b6b5bc","4952c5662","44ad679f3","fba93b7d9","c95c0ef27","a57e09b68","b44bdcbd8","5635578c9","f99c32111","3cbcdeed2","1e924d723"], files: 50, ins: 4576, del: 705,
     desc: "Reopening the terminal puts back the programs the panes were running, not just the shells. A coding agent returns to the same conversation with the flags it was started with; a multiplexer reattaches to the session its server is still holding; anything else can be listed by name and re-run. Panes that resume nothing repaint their saved scrollback instead, so a crash costs you the process, not the history.",
   },
   {
@@ -339,7 +355,7 @@ window.FEATURES = [
     cat: "links", catLabel: "Links", kind: "feature",
     standout: true,
     dateAdded: "2026-09-03",
-    commits: ["a132cbf1b","4f09879e0","3f221ee31","3e2d47c43","c4e76ecd3","6d5bb489e","00c60649b","1999467fd","b9a41937a","96efce779","da8e5c5b5","0ac2f9319","011d9332c","52c91cfe6","2fdc7201b","f44d11a0f","ec6250b4e","9635ce5aa","a1f50450e","f6267143b","fe958aa7b","0865e3ef6"], files: 125, ins: 18424, del: 1866,
+    commits: ["a132cbf1b","4f09879e0","3f221ee31","3e2d47c43","c4e76ecd3","6d5bb489e","00c60649b","1999467fd","b9a41937a","96efce779","da8e5c5b5","0ac2f9319","011d9332c","52c91cfe6","2fdc7201b","f44d11a0f","ec6250b4e","9635ce5aa","a1f50450e","f6267143b","fe958aa7b","0865e3ef6","d20dc21ab","241012875","e4c7abd92"], files: 130, ins: 18646, del: 1908,
     desc: "Hovering a pull request, a Jira key, a Slack permalink or a session id shows what that service knows about it — title, status, assignee, checks, description, comments — fetched live and cached. Six integrations ship built in, each a JSON manifest you can override or add to; credentials go to Windows Credential Manager, never settings.json, and are only ever sent to the configured host.",
   },
   {
@@ -354,7 +370,7 @@ window.FEATURES = [
     id: "file-previews", title: "Preview local files on hover",
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-10",
-    commits: ["4af7de077","096cfaefd","7907f1392","b2c1233f2","0153330ae","fba94e74f","41ea80fe6","866c64c76","fe9df1b39","d34cb8ecf","37aa9437a","f372dbd4c","cfee4dd78","de734ad18","e15c13c7e"], files: 117, ins: 4119, del: 1306,
+    commits: ["4af7de077","096cfaefd","7907f1392","b2c1233f2","0153330ae","fba94e74f","41ea80fe6","866c64c76","fe9df1b39","d34cb8ecf","37aa9437a","f372dbd4c","cfee4dd78","de734ad18","e15c13c7e","3de6c1565","ae185e015","b2ba37e1a","a15af4c9d","94e2fd04b","b901f856f","8e4fcfd0d","e417d5220"], files: 122, ins: 4973, del: 1351,
     desc: "Hovering a path to a local file — on Windows or inside WSL — previews it with no rule or integration: text with syntax colouring, Markdown rendered, an image, the first page of a PDF, or the text of a Word, Excel or PowerPoint file, read locally without Office. A folder lists what is in it, and a link — a WSL symlink such as /etc/os-release included — previews what it points to. Show in pane adds line numbers, zoom, and page and sheet pickers.",
   },
   {
@@ -376,7 +392,7 @@ window.FEATURES = [
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     standout: true,
     dateAdded: "2026-09-06",
-    commits: ["846555d1a","419378f9e","3d8e09962","5c5c73f9a","f1e9417d1","b2fb62368","90372db01","e9b604904","d4ba5553d","78517a7ed","3e5242459","a96c58827","dbd4d4f15","a6f4c9593","c408f0611","5fed97557","fb072334c"], files: 29, ins: 2264, del: 877,
+    commits: ["846555d1a","419378f9e","3d8e09962","5c5c73f9a","f1e9417d1","b2fb62368","90372db01","e9b604904","d4ba5553d","78517a7ed","3e5242459","a96c58827","dbd4d4f15","a6f4c9593","c408f0611","5fed97557","fb072334c","08ceff81b","d5baa0a87","3d90164da","6c331b60b"], files: 32, ins: 2324, del: 905,
     desc: "The tab strip can sit at the top, bottom, left or right of the window. Left and right make it a vertical sidebar you widen by dragging its inner edge, so tabs named after what runs in them stay readable past the first handful. Changing it reflows a running window — every tab stays where it was, no restart.",
   },
   {
