@@ -42,7 +42,14 @@ namespace ControlUnitTests
         TEST_METHOD(ANeedleIsNotAWayToReadTheScreen);
         TEST_METHOD(RequestsOfOneProgramJoin);
         TEST_METHOD(AnAnswerCoversWhatWasShown);
-        TEST_METHOD(AnswersRestAfterAChange);
+        TEST_METHOD(OnlyAYesRests);
+        TEST_METHOD(AJoiningRequestLeavesTheRestAlone);
+        TEST_METHOD(WhatIsLeftRestsAgain);
+        TEST_METHOD(AnotherProcessWithTheSameNameIsSeen);
+        TEST_METHOD(AHiddenProgramAsksEachTime);
+        TEST_METHOD(SomeAnswersNeedNoPane);
+        TEST_METHOD(WhatWasCutCannotBeAllowed);
+        TEST_METHOD(ABrokenFileUnblocksNobody);
         TEST_METHOD(LimitsOfWaiting);
         TEST_METHOD(TimeRunsOut);
         TEST_METHOD(HangingUpClosesTheQuestion);
@@ -400,7 +407,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(world.gate.Submit(_deck(), _type(), now + Day, false).verdict == Verdict::Allowed);
         VERIFY_IS_TRUE(world.gate.Submit(_deck(), _type(L"x", 2), now + Day, false).verdict == Verdict::Waiting);
         VERIFY_ARE_EQUAL(size_t{ 0 }, world.gate.Export().programs.size());
-        world.gate.TabClosed(1);
+        world.gate.TabClosed(1, now);
         VERIFY_ARE_EQUAL(size_t{ 0 }, world.gate.Programs().size());
         VERIFY_IS_TRUE(world.gate.Submit(_deck(), _type(), now + Day, false).verdict == Verdict::Waiting);
 
@@ -415,7 +422,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(two.gate.Submit(_deck(), _type(L"x", 2), now, false).verdict == Verdict::Waiting);
 
         // A question about a tab that closes is over.
-        two.gate.TabClosed(2);
+        two.gate.TabClosed(2, now);
         VERIFY_ARE_EQUAL(std::string{ "no-such-pane" }, two.told.back().error);
         VERIFY_ARE_EQUAL(size_t{ 0 }, two.gate.Questions().size());
     }
@@ -573,16 +580,216 @@ namespace ControlUnitTests
         VERIFY_IS_FALSE(world.gate.Give(77, 1, Answer::AllowOnce, now + Second * 5).done);
     }
 
-    void OutsideControlGateTests::AnswersRestAfterAChange()
+    void OutsideControlGateTests::OnlyAYesRests()
     {
+        for (const auto answer : { Answer::AllowOnce, Answer::Always, Answer::AlwaysInThisTab, Answer::OneHour, Answer::EverythingOneHour })
+        {
+            World world;
+            world.gate.Submit(_deck(), _type(), now, false);
+            VERIFY_ARE_EQUAL(rested, world.gate.Questions()[0].RestsUntil());
+            VERIFY_IS_FALSE(world.Answer(answer, rested - 1).done);
+            VERIFY_ARE_EQUAL(size_t{ 0 }, world.told.size());
+            VERIFY_IS_TRUE(world.Answer(answer, rested).done);
+        }
+        for (const auto answer : { Answer::RefuseOnce, Answer::Block })
+        {
+            World world;
+            world.gate.Submit(_deck(), _type(), now, false);
+            VERIFY_IS_TRUE(world.Answer(answer, now).done);
+            VERIFY_IS_TRUE(world.told.at(0).verdict == Verdict::Refused);
+        }
         World world;
         world.gate.Submit(_deck(), _type(), now, false);
-        VERIFY_IS_FALSE(world.Answer(Answer::AllowOnce, now + RestTime - 1).done);
-        world.gate.Submit(_deck(), _type(), now + 600, false);
-        VERIFY_IS_FALSE(world.Answer(Answer::AllowOnce, now + RestTime).done);
-        const auto& question = world.gate.Questions().at(0);
-        VERIFY_IS_FALSE(world.gate.LeaveOut(question.id, question.asks[0].id, now + RestTime));
-        VERIFY_IS_TRUE(world.Answer(Answer::AllowOnce, now + 600 + RestTime).done);
+        world.gate.Submit(_deck(), _type(), now, false);
+        const auto question = world.gate.Questions()[0];
+        VERIFY_IS_TRUE(world.gate.LeaveOut(question.id, question.asks[1].id, now));
+        // A no from a card that has changed since is still a no.
+        VERIFY_IS_TRUE(world.gate.Give(question.id, question.revision, Answer::RefuseOnce, now).done);
+        VERIFY_ARE_EQUAL(size_t{ 2 }, world.told.size());
+
+        // And a block works when all it was about has just hung up.
+        World gone;
+        const auto first = gone.gate.Submit(_deck(), _type(), now, false);
+        gone.gate.Submit(_deck(), _type(), now, false);
+        gone.gate.HangUp(first.ask, now);
+        VERIFY_IS_TRUE(gone.gate.Give(gone.gate.Questions()[0].id, 1, Answer::Block, now).done);
+        VERIFY_ARE_EQUAL(size_t{ 0 }, gone.gate.Questions().size());
+        VERIFY_IS_TRUE(gone.told.back().outcome == Outcome::Blocked);
+    }
+
+    void OutsideControlGateTests::AJoiningRequestLeavesTheRestAlone()
+    {
+        // One more every 600 ms would keep the buttons asleep for good.
+        World world;
+        const auto shown = world.gate.Submit(_deck(), _type(L"a"), now, false);
+        world.gate.Submit(_deck(), _type(L"b"), now + 600, false);
+        VERIFY_ARE_EQUAL(rested, world.gate.Questions()[0].RestsUntil());
+        const auto answered = world.Answer(Answer::Always, rested);
+        VERIFY_IS_TRUE(answered.done);
+        VERIFY_ARE_EQUAL(1u, answered.requests);
+        VERIFY_ARE_EQUAL(shown.ask, world.told.at(0).ask);
+        // The one that has only just come up stays, whatever revision is named.
+        VERIFY_ARE_EQUAL(size_t{ 1 }, world.told.size());
+        VERIFY_ARE_EQUAL(std::wstring{ L"b" }, world.gate.Questions().at(0).asks.at(0).request.text);
+    }
+
+    void OutsideControlGateTests::WhatIsLeftRestsAgain()
+    {
+        World world;
+        const auto harmless = world.gate.Submit(_shell(), _type(L"dir"), now, false);
+        world.gate.Submit(_shell(), _type(L"rm x"), now + 1, false);
+        const auto id = world.gate.Questions().at(0).id;
+        // The first one hangs up as the click comes: the other one moves up to
+        // where it was.
+        const auto later = now + 10 * Second;
+        world.gate.HangUp(harmless.ask, later);
+        VERIFY_IS_FALSE(world.gate.Give(id, 2, Answer::AllowOnce, later).done);
+        VERIFY_IS_FALSE(world.gate.Give(id, 3, Answer::AllowOnce, later + RestTime - 1).done);
+        // The old card is not the new one, however long it was looked at.
+        VERIFY_IS_FALSE(world.gate.Give(id, 2, Answer::AllowOnce, later + RestTime).done);
+        VERIFY_IS_TRUE(world.gate.Give(id, 3, Answer::AllowOnce, later + RestTime).done);
+
+        // The same when its tab closes, or somebody takes it out.
+        World tabs;
+        tabs.gate.Submit(_shell(), _type(L"dir", 1), now, false);
+        tabs.gate.Submit(_shell(), _type(L"rm x", 2), now, false);
+        tabs.gate.TabClosed(1, later);
+        VERIFY_IS_FALSE(tabs.Answer(Answer::AllowOnce, later).done);
+        VERIFY_IS_TRUE(tabs.Answer(Answer::AllowOnce, later + RestTime).done);
+    }
+
+    void OutsideControlGateTests::AnotherProcessWithTheSameNameIsSeen()
+    {
+        const auto keeps = [](Request request) {
+            request.canKeepKey = true;
+            return request;
+        };
+        World world;
+        world.gate.Submit(_shell(20), keeps(_type(L"dir")), now, false);
+        world.gate.Submit(_shell(99), keeps(_of(Kind::Act, L"{\"action\":\"quit\"}")), now, false);
+        const auto question = world.gate.Questions().at(0);
+        VERIFY_IS_TRUE(question.SeveralProcesses());
+        VERIFY_IS_FALSE(question.IsFromAnother(question.asks[0]));
+        VERIFY_IS_TRUE(question.IsFromAnother(question.asks[1]));
+
+        // The key is for what its own program asked, not for what the other one
+        // slipped in.
+        VERIFY_IS_TRUE(world.Answer(Answer::Always).done);
+        VERIFY_ARE_EQUAL(size_t{ 1 }, world.gate.Programs().size());
+        const auto& program = world.gate.Programs()[0];
+        VERIFY_IS_TRUE(program.kinds[Gate::Index(Kind::Type)] == Rule::Allow);
+        VERIFY_ARE_EQUAL(size_t{ 0 }, program.grants.size());
+        VERIFY_IS_FALSE(world.told.at(0).key.empty());
+        VERIFY_IS_TRUE(world.told.at(1).key.empty());
+
+        // Without a key the same: an hour in a tab is for the tab that the
+        // program in the title asked for.
+        World hour;
+        hour.gate.Submit(_shell(20), _type(L"dir", 1), now, false);
+        hour.gate.Submit(_shell(99), _type(L"dir", 2), now, false);
+        VERIFY_IS_TRUE(hour.Answer(Answer::OneHour).done);
+        VERIFY_ARE_EQUAL(size_t{ 1 }, hour.gate.Programs().at(0).grants.size());
+        VERIFY_ARE_EQUAL(uint64_t{ 1 }, hour.gate.Programs()[0].grants[0].tab);
+    }
+
+    void OutsideControlGateTests::AHiddenProgramAsksEachTime()
+    {
+        World world;
+        uint64_t id = 0;
+        auto request = _type();
+        request.key = world.gate.AddKey(L"deploy", now, id);
+        request.canKeepKey = true;
+        VERIFY_IS_TRUE(world.gate.SetProgramKind(id, Kind::Type, Rule::Allow));
+        VERIFY_IS_TRUE(world.gate.Submit(_shell(), request, now, false).outcome == Outcome::AlwaysAllowed);
+
+        // Not even with the key of one that is allowed.
+        Client hidden;
+        hidden.pid = 5;
+        hidden.started = 5;
+        VERIFY_IS_TRUE(world.gate.Submit(hidden, request, now, false).verdict == Verdict::Waiting);
+        const auto question = world.gate.Questions().at(0);
+        for (const auto answer : { Answer::Always, Answer::AlwaysInThisTab, Answer::OneHour })
+        {
+            VERIFY_IS_FALSE(question.Offers(answer));
+            VERIFY_IS_FALSE(world.Answer(answer).done);
+        }
+        VERIFY_IS_TRUE(question.Offers(Answer::AllowOnce) && question.Offers(Answer::Block));
+        VERIFY_IS_TRUE(world.Answer(Answer::AllowOnce).done);
+        VERIFY_IS_TRUE(world.gate.Submit(hidden, request, rested, false).verdict == Verdict::Waiting);
+
+        // What is blocked stays blocked.
+        VERIFY_IS_TRUE(world.gate.SetProgramKind(id, Kind::Type, Rule::Block));
+        VERIFY_IS_TRUE(world.gate.Submit(hidden, request, rested, false).outcome == Outcome::Blocked);
+    }
+
+    void OutsideControlGateTests::SomeAnswersNeedNoPane()
+    {
+        World world;
+        auto request = _type();
+        request.tab = 0;
+        VERIFY_IS_FALSE(world.gate.Early(_deck(), request, now).has_value());
+        auto large = request;
+        large.text.assign(MaxAskedText + 1, L'x');
+        VERIFY_IS_TRUE(world.gate.Early(_deck(), large, now)->outcome == Outcome::TooLong);
+        large = request;
+        large.needle.assign(MaxAskedText + 1, L'x');
+        VERIFY_IS_TRUE(world.gate.Early(_deck(), large, now)->outcome == Outcome::TooLong);
+        large = request;
+        large.tooLong = true;
+        VERIFY_IS_TRUE(world.gate.Early(_deck(), large, now)->outcome == Outcome::TooLong);
+        VERIFY_IS_TRUE(world.gate.Submit(_deck(), large, now, false).outcome == Outcome::TooLong);
+        // Nobody was asked.
+        VERIFY_ARE_EQUAL(size_t{ 0 }, world.gate.Questions().size());
+
+        // A permission for one tab: which tab it is can only be said later.
+        world.gate.Submit(_deck(), _type(), now, false);
+        world.Answer(Answer::AlwaysInThisTab);
+        large = request;
+        large.text.assign(MaxAskedText + 1, L'x');
+        VERIFY_IS_FALSE(world.gate.Early(_deck(), large, now).has_value());
+        large.tab = 2;
+        VERIFY_IS_TRUE(world.gate.Submit(_deck(), large, now, false).outcome == Outcome::TooLong);
+
+        world.gate.SetKind(Kind::Act, Rule::Block);
+        VERIFY_IS_TRUE(world.gate.Early(_deck(), _of(Kind::Act, L"x"), now)->outcome == Outcome::RefusedBySetting);
+        world.gate.BlockProgram(_deck(), {}, now);
+        const auto before = world.gate.Programs().back().requests;
+        VERIFY_IS_TRUE(world.gate.Early(_deck(), request, now)->outcome == Outcome::Blocked);
+        VERIFY_ARE_EQUAL(before + 1, world.gate.Programs().back().requests);
+    }
+
+    void OutsideControlGateTests::WhatWasCutCannotBeAllowed()
+    {
+        const auto refused = [](World& world, const Request& request) {
+            const auto decision = world.gate.Submit(_deck(), request, now, true);
+            VERIFY_IS_TRUE(decision.outcome == Outcome::Away);
+            world.gate.Finished(_deck(), request, decision, false, L"no-answer", now, now);
+            return world.gate.Activity().front();
+        };
+        World world;
+        // Longer than the list keeps, with the part that matters at the end.
+        auto entry = refused(world, _type(std::wstring(MaxListedText, L'x') + L"; rm x\r"));
+        VERIFY_IS_TRUE(entry.cut);
+        VERIFY_IS_FALSE(world.gate.AllowNextTime(entry.id, true, now + Hour));
+        // A key was taken out of it, so the list shows something else.
+        entry = refused(world, _type(L"echo mk_abcdefghijklmnopqrstuvwxyz234567"));
+        VERIFY_IS_FALSE(world.gate.AllowNextTime(entry.id, true, now + Hour));
+        entry = refused(world, _of(Kind::Act, L"{\"action\":\"renameTab\",\"title\":\"" + std::wstring(MaxListedText, L'x') + L"\"}"));
+        VERIFY_IS_FALSE(world.gate.AllowNextTime(entry.id, true, now + Hour));
+        // As long as it is all there, it can.
+        entry = refused(world, _type(std::wstring(MaxListedText, L'x')));
+        VERIFY_IS_FALSE(entry.cut);
+        VERIFY_IS_TRUE(world.gate.AllowNextTime(entry.id, true, now + Hour));
+    }
+
+    void OutsideControlGateTests::ABrokenFileUnblocksNobody()
+    {
+        World world;
+        world.gate.BlockProgram(_deck(), {}, now);
+        world.gate.AddProgram(_unsigned(), Kind::Type, {}, {}, now);
+        world.gate.LoadBroken();
+        VERIFY_IS_TRUE(world.gate.Submit(_deck(), _type(), now, false).outcome == Outcome::Blocked);
+        VERIFY_IS_TRUE(world.gate.Submit(_unsigned(), _type(), now, false).verdict == Verdict::Waiting);
     }
 
     void OutsideControlGateTests::LimitsOfWaiting()
@@ -627,11 +834,11 @@ namespace ControlUnitTests
         World world;
         const auto first = world.gate.Submit(_deck(), _type(), now, false);
         const auto second = world.gate.Submit(_deck(), _type(), now, false);
-        world.gate.HangUp(first.ask);
+        world.gate.HangUp(first.ask, now);
         VERIFY_ARE_EQUAL(size_t{ 1 }, world.gate.Questions().at(0).asks.size());
-        world.gate.HangUp(second.ask);
+        world.gate.HangUp(second.ask, now);
         VERIFY_ARE_EQUAL(size_t{ 0 }, world.gate.Questions().size());
-        world.gate.HangUp(second.ask);
+        world.gate.HangUp(second.ask, now);
         VERIFY_ARE_EQUAL(size_t{ 2 }, world.told.size());
     }
 

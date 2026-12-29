@@ -382,6 +382,158 @@ namespace OutsideGate
         return std::nullopt;
     }
 
+    namespace store
+    {
+        // Whether two entries are the answer about one program.
+        inline bool SameProgram(const Program& a, const Program& b) noexcept
+        {
+            if (a.tie != b.tie)
+            {
+                return false;
+            }
+            switch (a.tie)
+            {
+            case Tie::Publisher:
+                return a.publisher == b.publisher && details::SameNoCase(a.path, b.path);
+            case Tie::File:
+                return a.hash == b.hash;
+            case Tie::Key:
+                return SameHash(a.keyHash, b.keyHash);
+            case Tie::Name:
+                return details::SameNoCase(a.name, b.name);
+            default:
+                return false;
+            }
+        }
+
+        inline const Program* FindSame(const std::vector<Program>& programs, const Program& program) noexcept
+        {
+            const auto found = std::find_if(programs.begin(), programs.end(), [&](const Program& other) { return SameProgram(other, program); });
+            return found == programs.end() ? nullptr : &*found;
+        }
+
+        // Whoever changed it from what both started with. If both did, the
+        // stricter one.
+        inline Rule MergeRule(Rule base, Rule mine, Rule theirs) noexcept
+        {
+            if (mine == base || mine == theirs)
+            {
+                return theirs;
+            }
+            if (theirs == base)
+            {
+                return mine;
+            }
+            return mine == Rule::Block || theirs == Rule::Block ? Rule::Block : Rule::Ask;
+        }
+
+        inline bool SameAnswer(const Program& a, const Program& b) noexcept
+        {
+            return a.kinds == b.kinds && a.grants == b.grants;
+        }
+    }
+
+    // What this process wants saved and couldn't save, together with what
+    // somebody else wrote in the meantime. `base` is what both started from.
+    // What was taken back on either side stays taken back, and a block on
+    // either side stays.
+    inline Saved MergeSaved(const Saved& base, const Saved& mine, const Saved& theirs)
+    {
+        using namespace store;
+
+        Saved out;
+        out.settings = theirs.settings;
+        for (size_t i = 0; i < KindCount; i++)
+        {
+            out.settings.kinds[i] = MergeRule(base.settings.kinds[i], mine.settings.kinds[i], theirs.settings.kinds[i]);
+        }
+        if (mine.settings.noAnswerSeconds != base.settings.noAnswerSeconds)
+        {
+            out.settings.noAnswerSeconds = mine.settings.noAnswerSeconds;
+        }
+        if (mine.settings.behind != base.settings.behind)
+        {
+            out.settings.behind = mine.settings.behind;
+        }
+        out.settings.firstStartDone = mine.settings.firstStartDone || theirs.settings.firstStartDone;
+
+        for (const auto& their : theirs.programs)
+        {
+            const auto before = FindSame(base.programs, their);
+            const auto my = FindSame(mine.programs, their);
+            if (!my)
+            {
+                // Taken away here, unless it was blocked there since.
+                const auto blockedSince = before && their.IsBlocked() && !before->IsBlocked();
+                if (!before || blockedSince)
+                {
+                    out.programs.push_back(their);
+                }
+                continue;
+            }
+            auto one = their;
+            for (size_t i = 0; i < KindCount; i++)
+            {
+                one.kinds[i] = MergeRule(before ? before->kinds[i] : Rule::Unset, my->kinds[i], their.kinds[i]);
+            }
+            const auto has = [](const Program* program, const Grant& grant) {
+                return program && std::find(program->grants.begin(), program->grants.end(), grant) != program->grants.end();
+            };
+            std::erase_if(one.grants, [&](const Grant& grant) { return has(before, grant) && !has(my, grant); });
+            for (const auto& grant : my->grants)
+            {
+                if (!has(before, grant) && !has(&one, grant))
+                {
+                    one.grants.push_back(grant);
+                }
+            }
+            if (one.IsBlocked())
+            {
+                one.grants.clear();
+            }
+            if (one.IsBlocked() != their.IsBlocked())
+            {
+                one.since = my->since;
+            }
+            one.lastRequest = std::max(my->lastRequest, their.lastRequest);
+            one.requests = std::max(my->requests, their.requests);
+            if (!one.IsEmpty())
+            {
+                out.programs.push_back(std::move(one));
+            }
+        }
+
+        uint64_t next = 1;
+        for (const auto* programs : { &mine.programs, &theirs.programs })
+        {
+            for (const auto& program : *programs)
+            {
+                next = std::max(next, program.id + 1);
+            }
+        }
+        for (const auto& my : mine.programs)
+        {
+            if (FindSame(theirs.programs, my))
+            {
+                continue;
+            }
+            // New here, or taken away there. What was taken away comes back
+            // only as a block.
+            const auto before = FindSame(base.programs, my);
+            if (before && (SameAnswer(*before, my) || !my.IsBlocked()))
+            {
+                continue;
+            }
+            auto one = my;
+            if (std::any_of(out.programs.begin(), out.programs.end(), [&](const Program& other) { return other.id == one.id; }))
+            {
+                one.id = next++;
+            }
+            out.programs.push_back(std::move(one));
+        }
+        return out;
+    }
+
     // The file, shared with every other Mullion of the same package: an
     // elevated one has the same folder.
     class SavedFile
@@ -424,6 +576,7 @@ namespace OutsideGate
             }
             if (there != ERROR_SUCCESS)
             {
+                _error = there;
                 _known = false;
                 return State::Busy;
             }
@@ -431,6 +584,7 @@ namespace OutsideGate
             std::string text;
             if (!_readAll(text))
             {
+                _error = GetLastError();
                 _known = false;
                 return State::Busy;
             }
@@ -461,7 +615,8 @@ namespace OutsideGate
             aside.replace_filename(_path.stem().native() + suffix);
             if (!MoveFileExW(_path.c_str(), aside.c_str(), MOVEFILE_WRITE_THROUGH))
             {
-                return GetLastError() == ERROR_FILE_NOT_FOUND;
+                _error = GetLastError();
+                return _error == ERROR_FILE_NOT_FOUND;
             }
             _aside = aside;
             _known = false;
@@ -473,6 +628,9 @@ namespace OutsideGate
         }
 
         const std::filesystem::path& Aside() const noexcept { return _aside; }
+
+        // Why the last thing that went wrong did. Never 0.
+        DWORD Error() const noexcept { return _error == ERROR_SUCCESS ? ERROR_WRITE_FAULT : _error; }
 
         // All of it or none: written beside the file, flushed, and moved over
         // it. A crash or a full disk leaves the old file.
@@ -486,10 +644,12 @@ namespace OutsideGate
                 const auto file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
                 if (file == INVALID_HANDLE_VALUE)
                 {
+                    _error = GetLastError();
                     return false;
                 }
                 DWORD written = 0;
                 const auto whole = WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) && written == text.size() && FlushFileBuffers(file);
+                _error = whole ? ERROR_SUCCESS : GetLastError();
                 CloseHandle(file);
                 if (!whole)
                 {
@@ -499,6 +659,7 @@ namespace OutsideGate
             }
             if (!MoveFileExW(temporary.c_str(), _path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
             {
+                _error = GetLastError();
                 DeleteFileW(temporary.c_str());
                 return false;
             }
@@ -552,7 +713,9 @@ namespace OutsideGate
                 DWORD read = 0;
                 good = ReadFile(file, out.data(), static_cast<DWORD>(out.size()), &read, nullptr) && read == out.size();
             }
+            const auto error = GetLastError();
             CloseHandle(file);
+            SetLastError(error);
             if (good && out.starts_with("\xEF\xBB\xBF"))
             {
                 out.erase(0, 3);
@@ -563,6 +726,7 @@ namespace OutsideGate
         std::filesystem::path _path;
         std::filesystem::path _aside;
         Stamp _stamp;
+        DWORD _error{ ERROR_SUCCESS };
         bool _known{ false };
     };
 }

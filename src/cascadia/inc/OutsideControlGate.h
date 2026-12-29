@@ -16,7 +16,9 @@
 //   publisher, the hash of a file, or a key. Never to a name, a command line or
 //   a parent process, which anybody can make up. A name can only be blocked.
 // * An answer covers what was shown when it was given, and the kind of request
-//   it was given for.
+//   it was given for. What was cut wasn't shown, and can't be allowed.
+// * Saying no works at once. Only saying yes has to wait until it can't be a
+//   click that was meant for something else.
 
 #pragma once
 
@@ -38,8 +40,8 @@ namespace OutsideGate
     inline constexpr size_t MaxWaitingPerProgram = 8;
     inline constexpr size_t MaxWaiting = 20;
     inline constexpr size_t MaxActivity = 500;
-    // How long a question rests after it appears or changes, so that a click
-    // meant for something else can't answer it.
+    // How long a request has to have been on screen in its place before it can
+    // be allowed, so that a click meant for something else can't do it.
     inline constexpr Time RestTime = 700;
     inline constexpr Time EnterTime = 10 * Second;
     inline constexpr Time FirstStartTicked = 7 * Day;
@@ -82,7 +84,7 @@ namespace OutsideGate
         Wsl,
         Other,
         // Windows could not say which file this is. Never allowed for longer
-        // than once without a key.
+        // than once, not even with a key: whoever asks may be hiding.
         Unknown,
     };
 
@@ -148,7 +150,9 @@ namespace OutsideGate
         std::wstring action;
         std::wstring actionName;
         bool alsoTypes{ false };
-        // Act: the running program it would end, if it does.
+        // Something of it would have to be cut to be shown.
+        bool tooLong{ false };
+        // Act: the running programs it would end, if it does.
         std::wstring ends;
         std::wstring needle;
         int32_t lines{ 0 };
@@ -339,6 +343,8 @@ namespace OutsideGate
         // The question's revision that first showed it.
         uint32_t revision{ 0 };
         Time at{ 0 };
+        // Since when it has been where it is now on the card.
+        Time shownAt{ 0 };
         Client client;
         Request request;
     };
@@ -360,7 +366,9 @@ namespace OutsideGate
     {
         uint64_t id{ 0 };
         uint32_t revision{ 0 };
-        Time changedAt{ 0 };
+        // The revision that last took a request away. A yes to an older one is
+        // to a card that looked different.
+        uint32_t shrunk{ 0 };
         Time deadline{ 0 };
         std::wstring who;
         std::wstring name;
@@ -386,15 +394,45 @@ namespace OutsideGate
         // that says they belong together.
         bool SeveralProcesses() const noexcept
         {
-            return std::any_of(asks.begin(), asks.end(), [&](const Ask& ask) { return !ask.client.SameProcess(Asker()); });
+            return std::any_of(asks.begin(), asks.end(), [&](const Ask& ask) { return IsFromAnother(ask); });
+        }
+
+        bool IsFromAnother(const Ask& ask) const noexcept
+        {
+            return !ask.client.SameProcess(Asker());
+        }
+
+        // Whether its file or its key says who it is, so that another process
+        // with the same one is the same program.
+        bool IsProven() const noexcept
+        {
+            return Asker().host != Host::Unknown && (Asker().IsOwnProgram() || keyed != 0);
+        }
+
+        // From when on something in it can be allowed: what has been there
+        // longest.
+        Time RestsUntil() const noexcept
+        {
+            auto first = asks.front().shownAt;
+            for (const auto& ask : asks)
+            {
+                first = std::min(first, ask.shownAt);
+            }
+            return first + RestTime;
         }
     };
+
+    // Whether an answer allows anything.
+    inline bool IsYes(Answer answer) noexcept
+    {
+        return answer != Answer::RefuseOnce && answer != Answer::Block;
+    }
 
     inline bool Question::Offers(Answer answer) const noexcept
     {
         const auto& client = Asker();
-        const auto known = client.IsOwnProgram() || keyed != 0 || CanKeepKey();
-        const auto inATab = std::any_of(asks.begin(), asks.end(), [](const Ask& ask) { return ask.request.tab != 0; });
+        const auto known = client.host != Host::Unknown && (client.IsOwnProgram() || keyed != 0 || CanKeepKey());
+        const auto inATab = std::any_of(asks.begin(), asks.end(), [&](const Ask& ask) { return ask.request.tab != 0 && (IsProven() || !IsFromAnother(ask)); });
         switch (answer)
         {
         case Answer::Always:
@@ -402,7 +440,7 @@ namespace OutsideGate
         case Answer::AlwaysInThisTab:
             return known && inATab;
         case Answer::OneHour:
-            return known || (inATab && client.host != Host::Unknown);
+            return known || (inATab && client.host != Host::Unknown && client.host != Host::None);
         case Answer::Block:
             // Without a file, a key or a name there is nothing to block.
             return client.IsOwnProgram() || keyed != 0 || !name.empty();
@@ -439,6 +477,8 @@ namespace OutsideGate
         bool ok{ false };
         // "ok", or the error, with what came back.
         std::wstring result;
+        // The list doesn't show all of it, so nothing here can allow it.
+        bool cut{ false };
         bool nextTime{ false };
         // What makes two requests the same one, for "Allow next time".
         std::wstring same;
@@ -552,11 +592,22 @@ namespace OutsideGate
 
         // The file was there and could not be read. Everything asks, reading
         // included, and nobody is offered "allow what you used before".
+        // Who is blocked stays blocked: breaking the file is no way out.
         void LoadBroken()
         {
             Saved saved;
             saved.settings.kinds.fill(Rule::Ask);
             saved.settings.firstStartDone = true;
+            for (const auto& program : _programs)
+            {
+                if (!program.temporary && std::find(program.kinds.begin(), program.kinds.end(), Rule::Block) != program.kinds.end())
+                {
+                    auto blocked = program;
+                    blocked.grants.clear();
+                    std::replace(blocked.kinds.begin(), blocked.kinds.end(), Rule::Allow, Rule::Ask);
+                    saved.programs.push_back(std::move(blocked));
+                }
+            }
             Load(std::move(saved));
             _candidates.clear();
         }
@@ -603,6 +654,38 @@ namespace OutsideGate
 
         // ---- a request -------------------------------------------------------
 
+        // What can be said before anybody has looked at the pane, so that a
+        // program that is blocked, or sends more than a question can show,
+        // costs a window nothing. Nothing if that is not for here to say.
+        std::optional<Decision> Early(const Client& client, const Request& request, Time now)
+        {
+            Tick(now);
+            if (request.test)
+            {
+                return std::nullopt;
+            }
+            const auto keyHash = _keyOf(request);
+            const auto matches = _matching(client, ShownName(client, request.caller), keyHash);
+            // In a tab nobody has looked up, any tab's permission may do.
+            auto decision = _rule(client, request, matches, now, true);
+            if (!decision && IsTooLong(request))
+            {
+                decision = Decision{ .outcome = Outcome::TooLong };
+            }
+            if (!decision || decision->verdict == Verdict::Allowed)
+            {
+                return std::nullopt;
+            }
+            _count(matches, now);
+            return decision;
+        }
+
+        // More than a question can show whole.
+        static bool IsTooLong(const Request& request) noexcept
+        {
+            return request.tooLong || request.text.size() > MaxAskedText || request.action.size() > MaxAskedText || request.needle.size() > MaxAskedText;
+        }
+
         // The rules in their order. `away`: nobody is at the PC.
         Decision Submit(const Client& client, Request request, Time now, bool away)
         {
@@ -615,10 +698,10 @@ namespace OutsideGate
 
             const auto keyHash = _keyOf(request);
             const auto matches = _matching(client, name, keyHash);
-            for (const auto program : matches)
+            _count(matches, now);
+            if (auto decision = _rule(client, request, matches, now, false))
             {
-                program->lastRequest = now;
-                program->requests++;
+                return *decision;
             }
 
             Decision decision;
@@ -629,49 +712,6 @@ namespace OutsideGate
                 decision.at = at;
                 return decision;
             };
-
-            for (const auto program : matches)
-            {
-                if (program->IsBlocked())
-                {
-                    return say(Verdict::Refused, Outcome::Blocked, program, program->since);
-                }
-            }
-
-            if (_allowAllUntil > now)
-            {
-                return say(Verdict::Allowed, Outcome::AllAllowed, nullptr, _allowAllUntil);
-            }
-
-            // A saved answer, or else the setting for that kind.
-            const Program* answer = nullptr;
-            auto exact = false;
-            auto rule = _saved(matches, request.kind, request, answer, &exact);
-            rule = rule == Rule::Unset ? _settings.kinds[Index(request.kind)] : rule;
-            if (request.kind == Kind::Act && request.alsoTypes)
-            {
-                // Whichever is stricter. A yes to exactly this action was a yes
-                // to the text in it.
-                const Program* typing = nullptr;
-                auto type = _saved(matches, Kind::Type, request, typing);
-                type = type == Rule::Unset ? _settings.kinds[Index(Kind::Type)] : type;
-                if ((type == Rule::Block && rule != Rule::Block) || (type == Rule::Ask && rule == Rule::Allow && !exact))
-                {
-                    rule = type;
-                    answer = typing;
-                }
-            }
-            if (rule == Rule::Block)
-            {
-                return answer ? say(Verdict::Refused, Outcome::Blocked, answer, answer->since) :
-                                say(Verdict::Refused, Outcome::RefusedBySetting);
-            }
-            if (rule == Rule::Allow)
-            {
-                return !answer           ? say(Verdict::Allowed, Outcome::AllowedBySetting) :
-                       answer->temporary ? say(Verdict::Allowed, Outcome::AllowedForNow, answer, answer->until) :
-                                           say(Verdict::Allowed, Outcome::AlwaysAllowed, answer, answer->since);
-            }
 
             const auto who = _who(client, name, matches, keyHash);
             // Both are used up by this, so not on a request that fails anyway.
@@ -697,7 +737,7 @@ namespace OutsideGate
                 {
                     const Program* seeing = nullptr;
                     const auto see = _saved(matches, Kind::See, request, seeing);
-                    tell = see == Rule::Allow || (see == Rule::Unset && _settings.kinds[Index(Kind::See)] == Rule::Allow);
+                    tell = (see == Rule::Allow && client.host != Host::Unknown) || (see == Rule::Unset && _settings.kinds[Index(Kind::See)] == Rule::Allow);
                 }
                 if (tell)
                 {
@@ -705,7 +745,7 @@ namespace OutsideGate
                     return say(Verdict::Refused, Outcome::NotAsked);
                 }
             }
-            if (request.text.size() > MaxAskedText || request.action.size() > MaxAskedText)
+            if (IsTooLong(request))
             {
                 return say(Verdict::Refused, Outcome::TooLong);
             }
@@ -713,13 +753,14 @@ namespace OutsideGate
             {
                 return say(Verdict::Refused, Outcome::Away);
             }
-            const auto keyed = _programWithKey(keyHash);
+            const auto keyed = client.host == Host::Unknown ? nullptr : _programWithKey(keyHash);
             return _ask(client, std::move(request), name, keyed ? keyed->id : 0, now, who);
         }
 
         // The program let go of the pipe while it waited.
-        void HangUp(uint64_t ask)
+        void HangUp(uint64_t ask, Time now)
         {
+            Tick(now);
             _decide(ask, Outcome::HungUp);
         }
 
@@ -727,6 +768,7 @@ namespace OutsideGate
         // ended. Every other call does this first.
         void Tick(Time now)
         {
+            _now = std::max(_now, now);
             for (size_t i = 0; i < _questions.size();)
             {
                 if (_questions[i].deadline > now)
@@ -772,19 +814,25 @@ namespace OutsideGate
         // ---- an answer -------------------------------------------------------
 
         // `revision` is the question as it was on screen. What joined later
-        // stays unanswered.
+        // stays unanswered. A yes covers what has been there long enough to be
+        // read, and leaves the rest; a no needs no time at all.
         Answered Give(uint64_t id, uint32_t revision, Answer answer, Time now)
         {
             Tick(now);
             Answered out;
             const auto question = _find(id);
-            if (!question || revision > question->revision || now - question->changedAt < RestTime)
+            if (!question || revision > question->revision || (IsYes(answer) && revision < question->shrunk))
             {
                 return out;
             }
             std::vector<Ask> asks;
-            std::copy_if(question->asks.begin(), question->asks.end(), std::back_inserter(asks), [&](const Ask& ask) { return ask.revision <= revision; });
-            if (asks.empty())
+            std::copy_if(question->asks.begin(), question->asks.end(), std::back_inserter(asks), [&](const Ask& ask) {
+                return ask.revision <= revision && (!IsYes(answer) || now - ask.shownAt >= RestTime);
+            });
+            // A program can be blocked by the card of a request it has already
+            // given up; anything else is about what is there.
+            const auto isTest = question->asks.front().request.test;
+            if (asks.empty() && (answer != Answer::Block || isTest))
             {
                 return out;
             }
@@ -794,7 +842,7 @@ namespace OutsideGate
             const auto name = question->name;
             const auto keyed = _byId(question->keyed);
             // The test question shows every button and saves nothing.
-            if (asks.front().request.test)
+            if (isTest)
             {
                 answer = answer == Answer::Block || answer == Answer::RefuseOnce ? Answer::RefuseOnce : Answer::AllowOnce;
             }
@@ -862,6 +910,11 @@ namespace OutsideGate
                 for (const auto& ask : asks)
                 {
                     const auto& request = ask.request;
+                    if (!question->IsProven() && question->IsFromAnother(ask))
+                    {
+                        // It only used the same name. It is allowed this once.
+                        continue;
+                    }
                     if (inTab && request.tab == 0)
                     {
                         // Listing the tabs is not something one tab can allow.
@@ -965,7 +1018,7 @@ namespace OutsideGate
             {
                 const auto takesKey = giveKey && ask.client.SameProcess(client);
                 giveKey = giveKey && !takesKey;
-                _decide(ask.id, outcome, out.program, takesKey ? key : std::string{}, now);
+                _decide(ask.id, outcome, out.program, takesKey ? key : std::string{});
             }
             if (answer == Answer::Block)
             {
@@ -986,13 +1039,20 @@ namespace OutsideGate
         {
             Tick(now);
             const auto question = _find(id);
-            if (!question || now - question->changedAt < RestTime ||
+            if (!question ||
                 std::none_of(question->asks.begin(), question->asks.end(), [&](const Ask& a) { return a.id == ask; }))
             {
                 return false;
             }
-            _decide(ask, Outcome::RefusedByYou, 0, {}, now);
+            _decide(ask, Outcome::RefusedByYou);
             return true;
+        }
+
+        // The programs may have other numbers now, so there is nothing left
+        // that could be taken back by its number.
+        void ForgetUndo() noexcept
+        {
+            _undo = {};
         }
 
         // Takes back what the last answer saved. What was already done with it
@@ -1184,12 +1244,13 @@ namespace OutsideGate
         }
 
         // "Only in this tab" ends with the tab, and so does a question about it.
-        void TabClosed(uint64_t tab)
+        void TabClosed(uint64_t tab, Time now)
         {
             if (tab == 0)
             {
                 return;
             }
+            Tick(now);
             for (auto& program : _programs)
             {
                 if (std::erase_if(program.grants, [&](const Grant& grant) { return grant.tab == tab; }))
@@ -1212,7 +1273,7 @@ namespace OutsideGate
             }
             for (const auto ask : gone)
             {
-                _decide(ask, Outcome::NotAsked, 0, {}, 0, "no-such-pane");
+                _decide(ask, Outcome::NotAsked, 0, {}, "no-such-pane");
             }
         }
 
@@ -1332,16 +1393,27 @@ namespace OutsideGate
             entry.waited = decision.ask != 0 ? now - started : 0;
             entry.ok = ok;
             entry.result = std::move(result);
-            entry.same = decision.outcome == Outcome::Away ? _sameAs(client, name, request) : std::wstring{};
             // No key leaves here, whichever field it was put in.
             entry.request.key.clear();
             entry.decision.key.clear();
-            CutTo(entry.request.text, MaxListedText);
-            CutTo(entry.request.action, MaxListedText);
-            for (auto* field : { &entry.request.text, &entry.request.action, &entry.request.actionName, &entry.request.needle, &entry.request.reason, &entry.request.caller, &entry.request.tabTitle, &entry.client.looksLike, &entry.name })
+            for (auto* field : { &entry.request.text, &entry.request.action, &entry.request.needle })
+            {
+                entry.cut |= CutTo(*field, MaxListedText);
+            }
+            for (auto* field : { &entry.request.text, &entry.request.action, &entry.request.actionName, &entry.request.needle })
+            {
+                auto clean = RedactKeys(*field);
+                entry.cut |= clean != *field;
+                *field = std::move(clean);
+            }
+            for (auto* field : { &entry.request.ends, &entry.request.reason, &entry.request.caller, &entry.request.tabTitle, &entry.client.looksLike, &entry.name })
             {
                 *field = RedactKeys(*field);
             }
+            entry.cut |= request.tooLong;
+            // "Allow next time" is a yes to what the list shows, so not to
+            // something it doesn't show whole.
+            entry.same = decision.outcome == Outcome::Away && !entry.cut ? _sameAs(client, name, request) : std::wstring{};
             _activity.push_front(std::move(entry));
             if (_activity.size() > MaxActivity)
             {
@@ -1428,9 +1500,83 @@ namespace OutsideGate
             Time until;
         };
 
+        // For a program Windows can't name, a key only tells whether it is
+        // blocked: see _rule and Offers.
         static std::optional<Hash> _keyOf(const Request& request) noexcept
         {
-            return LooksLikeKey(request.key) ? HashKey(request.key) : std::nullopt;
+            const auto key = BareKey(request.key);
+            return LooksLikeKey(key) ? HashKey(key) : std::nullopt;
+        }
+
+        // Whoever it is about has asked once more.
+        static void _count(const std::vector<Program*>& matches, Time now) noexcept
+        {
+            for (const auto program : matches)
+            {
+                program->lastRequest = now;
+                program->requests++;
+            }
+        }
+
+        // Rules 3 to 6: blocked, everything allowed, a saved answer, the
+        // setting. Nothing if it is to be asked. `anyTab`: what is allowed in
+        // some tab counts as allowed.
+        std::optional<Decision> _rule(const Client& client, const Request& request, const std::vector<Program*>& matches, Time now, bool anyTab) const
+        {
+            Decision decision;
+            const auto say = [&](Verdict verdict, Outcome outcome, const Program* program = nullptr, Time at = 0) {
+                decision.verdict = verdict;
+                decision.outcome = outcome;
+                decision.program = program ? program->id : 0;
+                decision.at = at;
+                return decision;
+            };
+
+            for (const auto program : matches)
+            {
+                if (program->IsBlocked())
+                {
+                    return say(Verdict::Refused, Outcome::Blocked, program, program->since);
+                }
+            }
+
+            if (_allowAllUntil > now)
+            {
+                return say(Verdict::Allowed, Outcome::AllAllowed, nullptr, _allowAllUntil);
+            }
+
+            // A saved answer, or else the setting for that kind.
+            const Program* answer = nullptr;
+            auto exact = false;
+            auto rule = _saved(matches, request.kind, request, answer, &exact, anyTab);
+            rule = rule == Rule::Unset ? _settings.kinds[Index(request.kind)] : rule;
+            if (request.kind == Kind::Act && request.alsoTypes)
+            {
+                // Whichever is stricter. A yes to exactly this action was a yes
+                // to the text in it.
+                const Program* typing = nullptr;
+                auto type = _saved(matches, Kind::Type, request, typing, nullptr, anyTab);
+                type = type == Rule::Unset ? _settings.kinds[Index(Kind::Type)] : type;
+                if ((type == Rule::Block && rule != Rule::Block) || (type == Rule::Ask && rule == Rule::Allow && !exact))
+                {
+                    rule = type;
+                    answer = typing;
+                }
+            }
+            if (rule == Rule::Block)
+            {
+                return answer ? say(Verdict::Refused, Outcome::Blocked, answer, answer->since) :
+                                say(Verdict::Refused, Outcome::RefusedBySetting);
+            }
+            // Whoever hides what it is doesn't get what somebody else was
+            // allowed.
+            if (rule == Rule::Allow && (!answer || client.host != Host::Unknown))
+            {
+                return !answer           ? say(Verdict::Allowed, Outcome::AllowedBySetting) :
+                       answer->temporary ? say(Verdict::Allowed, Outcome::AllowedForNow, answer, answer->until) :
+                                           say(Verdict::Allowed, Outcome::AlwaysAllowed, answer, answer->since);
+            }
+            return std::nullopt;
         }
 
         // Every saved answer that is about this program.
@@ -1483,7 +1629,7 @@ namespace OutsideGate
         // What the saved answers say about one kind. A refusal wins over a
         // permission, and a permission over "ask".
         // `exact`: the permission is for this action and no other.
-        static Rule _saved(const std::vector<Program*>& matches, Kind kind, const Request& request, const Program*& by, bool* exact = nullptr)
+        static Rule _saved(const std::vector<Program*>& matches, Kind kind, const Request& request, const Program*& by, bool* exact = nullptr, bool anyTab = false)
         {
             auto out = Rule::Unset;
             for (const auto program : matches)
@@ -1493,7 +1639,7 @@ namespace OutsideGate
                 {
                     for (const auto& grant : program->grants)
                     {
-                        if (grant.kind == kind && (grant.tab == 0 || grant.tab == request.tab) && (kind != Kind::Act || grant.action == request.action))
+                        if (grant.kind == kind && (grant.tab == 0 || grant.tab == request.tab || anyTab) && (kind != Kind::Act || grant.action == request.action))
                         {
                             rule = Rule::Allow;
                             if (exact)
@@ -1516,7 +1662,7 @@ namespace OutsideGate
         // What makes two requests come from "one program".
         static std::wstring _who(const Client& client, const std::wstring& name, const std::vector<Program*>& matches, const std::optional<Hash>& keyHash)
         {
-            if (keyHash)
+            if (keyHash && client.host != Host::Unknown)
             {
                 for (const auto program : matches)
                 {
@@ -1623,12 +1769,12 @@ namespace OutsideGate
                 question = std::prev(_questions.end());
             }
             question->revision++;
-            question->changedAt = now;
 
             Ask ask;
             ask.id = ++_nextAsk;
             ask.revision = question->revision;
             ask.at = now;
+            ask.shownAt = now;
             ask.client = client;
             ask.request = std::move(request);
             decision.verdict = Verdict::Waiting;
@@ -1651,7 +1797,7 @@ namespace OutsideGate
         }
 
         // Takes a request off its question and tells whoever waits.
-        void _decide(uint64_t ask, Outcome outcome, uint64_t program = 0, std::string key = {}, Time now = 0, std::string error = {})
+        void _decide(uint64_t ask, Outcome outcome, uint64_t program = 0, std::string key = {}, std::string error = {})
         {
             for (auto question = _questions.begin(); question != _questions.end(); ++question)
             {
@@ -1667,10 +1813,15 @@ namespace OutsideGate
                 }
                 else
                 {
-                    // What is left is a new question to read, but it was asked
-                    // when it was asked.
+                    // What is left moves up to where something else was, and
+                    // the program in front may be another one. So it rests
+                    // again, but it was asked when it was asked.
                     question->revision++;
-                    question->changedAt = now != 0 ? now : question->changedAt;
+                    question->shrunk = question->revision;
+                    for (auto& left : question->asks)
+                    {
+                        left.shownAt = _now;
+                    }
                     question->deadline = std::max(question->deadline, question->asks.front().at + static_cast<Time>(_settings.noAnswerSeconds) * Second);
                 }
                 _changes |= ChangedQuestions;
@@ -1802,6 +1953,8 @@ namespace OutsideGate
         std::deque<Entry> _activity;
         Undo _undo;
         Time _allowAllUntil{ 0 };
+        // The latest anybody has said.
+        Time _now{ 0 };
         size_t _unseen{ 0 };
         uint64_t _awaySeen{ 0 };
         uint32_t _changes{ 0 };

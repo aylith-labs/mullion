@@ -3,7 +3,7 @@
 
 #include "pch.h"
 
-#include "../inc/OutsideControlText.h"
+#include "../inc/OutsideControlGate.h"
 
 using namespace WEX::Common;
 using namespace WEX::Logging;
@@ -289,7 +289,13 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"\xD83D\xDC69\xD83D\xDC69 \x2764" }, family.text);
         VERIFY_ARE_EQUAL(std::wstring{ L"a\tb\nc\nd" }, Clean(L"a\tb\r\nc\rd").text);
         // A pile of marks would reach over the lines around it.
-        VERIFY_ARE_EQUAL(26u, Clean(L"a" + std::wstring(30, L'\x0301')).hidden);
+        VERIFY_ARE_EQUAL(28u, Clean(L"a" + std::wstring(30, L'\x0301')).hidden);
+        // Every script's marks pile up, not only accents. Two are in use.
+        VERIFY_ARE_EQUAL(28u, Clean(L"\x0E01" + std::wstring(30, L'\x0E49')).hidden);
+        VERIFY_ARE_EQUAL(28u, Clean(L"\x05D0" + std::wstring(30, L'\x05B8')).hidden);
+        VERIFY_ARE_EQUAL(28u, Clean(L"\x0628" + std::wstring(30, L'\x064B')).hidden);
+        VERIFY_ARE_EQUAL(0u, Clean(L"Vi\x1EC7t Vie\x0323\x0302t \x0E1B\x0E31\x0E48 \x0921\x094D").hidden);
+        VERIFY_IS_TRUE(ShownName({}, L"a" + std::wstring(30, L'\x0E49')).size() <= 3);
         VERIFY_ARE_EQUAL(0u, Clean(L"\x05D0\x05D1 \x0627\x0644 \x65E5\x672C").hidden);
     }
 
@@ -333,6 +339,9 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"a[Direction change U+202E]b" }, draw(L"a\x202E" L"b"));
         VERIFY_ARE_EQUAL(std::wstring{ L"a[Zero-width space U+200B]b[No-break space U+00A0]" }, draw(L"a\x200B" L"b\x00A0"));
         VERIFY_ARE_EQUAL(std::wstring{ L"[Hidden character U+E0041]" }, draw(L"\xDB40\xDC41"));
+        // A pile of marks would cover up the text around it.
+        VERIFY_ARE_EQUAL(std::wstring{ L"a\x0301\x0301[28 more marks]b" }, draw(L"a" + std::wstring(30, L'\x0301') + L"b"));
+        VERIFY_ARE_EQUAL(std::wstring{ L"\x0E01\x0E49\x0E49[1 more marks]" }, draw(L"\x0E01\x0E49\x0E49\x0E49"));
         VERIFY_IS_TRUE(IsEnter(L"\r"));
         VERIFY_IS_FALSE(IsEnter(L"x\r"));
         VERIFY_IS_FALSE(IsEnter(L""));

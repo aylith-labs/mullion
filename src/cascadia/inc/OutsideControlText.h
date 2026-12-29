@@ -120,12 +120,32 @@ namespace OutsideGate
     }
 
     // Marks drawn on top of the character before them. A pile of them reaches
-    // over the lines above and below, out of the box the text is in.
+    // over the lines above and below, out of the box the text is in. Every
+    // script's are meant: Thai and Hebrew marks pile up as well as accents do.
     inline bool IsCombining(char32_t ch) noexcept
     {
-        return (ch >= 0x0300 && ch <= 0x036F) || (ch >= 0x0483 && ch <= 0x0489) || (ch >= 0x1AB0 && ch <= 0x1AFF) ||
-               (ch >= 0x1DC0 && ch <= 0x1DFF) || (ch >= 0x20D0 && ch <= 0x20FF) || (ch >= 0xFE20 && ch <= 0xFE2F);
+        if (ch < 0x0300)
+        {
+            return false;
+        }
+        if ((ch >= 0x0300 && ch <= 0x036F) || (ch >= 0x0483 && ch <= 0x0489) || (ch >= 0x1AB0 && ch <= 0x1AFF) ||
+            (ch >= 0x1DC0 && ch <= 0x1DFF) || (ch >= 0x20D0 && ch <= 0x20FF) || (ch >= 0xFE20 && ch <= 0xFE2F))
+        {
+            return true;
+        }
+        if (ch > 0xFFFF)
+        {
+            return (ch >= 0x1D165 && ch <= 0x1D1AD) || (ch >= 0x1E8D0 && ch <= 0x1E8D6) || (ch >= 0x1E944 && ch <= 0x1E94A) ||
+                   (ch >= 0x10A01 && ch <= 0x10A3F) || (ch >= 0x11000 && ch <= 0x11046) || (ch >= 0x16AF0 && ch <= 0x16AF4);
+        }
+        const auto unit = static_cast<wchar_t>(ch);
+        WORD type = 0;
+        return GetStringTypeW(CT_CTYPE3, &unit, 1, &type) && (type & C3_NONSPACING) != 0;
     }
+
+    // As many marks as a letter carries in the languages people write to each
+    // other in. One more is there to cover something up.
+    inline constexpr size_t MaxCombining = 2;
 
     namespace details
     {
@@ -192,12 +212,10 @@ namespace OutsideGate
         uint32_t hidden{ 0 };
     };
 
-    // Line breaks become \n, and what cannot be seen goes. Four marks on one
-    // character are more than any language uses; the rest of a pile goes too.
+    // Line breaks become \n, and what cannot be seen goes, as does the rest of
+    // a pile of marks.
     inline Cleaned Clean(std::wstring_view text)
     {
-        static constexpr size_t maxCombining = 4;
-
         Cleaned out;
         out.text.reserve(text.size());
         size_t combining = 0;
@@ -217,7 +235,7 @@ namespace OutsideGate
             if (hidden == Hidden::No)
             {
                 combining = IsCombining(ch) ? combining + 1 : 0;
-                if (combining > maxCombining)
+                if (combining > MaxCombining)
                 {
                     hidden = Hidden::Counted;
                 }
@@ -469,6 +487,25 @@ namespace OutsideGate
                 else
                 {
                     plain.append(end - i, L' ');
+                }
+                i = end;
+                continue;
+            }
+            if (IsCombining(ch))
+            {
+                size_t marks = 0;
+                auto end = i;
+                while (end < text.size() && IsCombining(details::CodePointAt(text, end, units)))
+                {
+                    if (++marks <= MaxCombining)
+                    {
+                        plain.append(text.substr(end, units));
+                    }
+                    end += units;
+                }
+                if (marks > MaxCombining)
+                {
+                    name(std::to_wstring(marks - MaxCombining) + L" more marks");
                 }
                 i = end;
                 continue;
