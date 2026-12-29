@@ -43,14 +43,16 @@ saved.
 Until every required setting and credential is filled in, the integration shows **Not
 configured** and is never contacted at all.
 
-**Show in tooltip** — a checkbox per field, choosing which ones appear on the card and in
-what order. Leave them all clear to use the integration's own defaults. When an integration
+**Fields under the title** — rows of fields under the title of a card, such as priority and type.
+Each kind of link has its own rows, and **Edit fields** in a card's **⋯** menu opens the same editor.
+
+**Fields in Details** — a checkbox per field, choosing which ones the card's Details tab lists.
+What you leave alone keeps the integration's own default. When an integration
 groups its fields ("Details", "Development"), each group gets a tri-state header checkbox
 that selects or clears the whole group at once.
 
-**Show as tabs** — longer content the integration can fetch, shown behind a small tab strip
-rather than among the fields: a description, a list of comments. With no tab enabled the
-card shows no tab strip.
+**Tabs** — longer content the integration can fetch, shown behind a small tab strip
+rather than among the fields: a description, a list of comments. Each has a switch.
 
 **Detect in output** — patterns this integration can recognise in plain terminal output,
 each with an **Add as rule** button. Pressing it creates a matching rule on the
@@ -62,8 +64,9 @@ the opt-in step that makes a bare `ACME-8209` in your build log hoverable.
 ## What a card can do
 
 Beyond showing fields, an integration can declare **actions** — something the card does to
-the thing behind the link. Jira's status transitions are the worked example: pick one,
-press Apply, and the badge on the card changes.
+the thing behind the link. Jira's status transitions are the worked example: press the
+status on the card, choose another one, and the badge changes. **Undo** puts it back, when the
+workflow allows it.
 
 Any preview can also be sent to a pane instead of a hover card, with **Show in pane**, which
 is the better surface for a long description or a comment thread.
