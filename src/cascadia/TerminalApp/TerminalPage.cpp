@@ -994,6 +994,7 @@ namespace winrt::TerminalApp::implementation
         {
             Grid::SetRow(footer, 1);
             footer.HorizontalAlignment(HorizontalAlignment::Stretch);
+            footer.ClearValue(FrameworkElement::MinWidthProperty());
             _tabStripPanel.Children().Append(footer);
         }
     }

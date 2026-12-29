@@ -78,7 +78,7 @@
         </mux:TabView.TabStripHeader>
 
         <mux:TabView.TabStripFooter>
-            <Grid>
+            <Grid x:Name="TabRowFooter">
                 <!--
                     Two columns, because a single cell is what made the badge
                     invisible for as long as it existed. TabStripFooter is sized to
@@ -110,10 +110,12 @@
                     staged. Sits just outboard of the new tab button, and hidden
                     entirely on a normal install so it costs a real user nothing.
                 -->
-                <StackPanel Grid.Column="1"
+                <StackPanel x:Name="TabRowBadges"
+                            Grid.Column="1"
                             Margin="4,4,8,6"
                             VerticalAlignment="Center"
                             Orientation="Horizontal"
+                            SizeChanged="OnTabRowBadgesSizeChanged"
                             Spacing="6">
 
                     <!--

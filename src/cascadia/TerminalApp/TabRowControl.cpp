@@ -442,6 +442,20 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
+    // - A badge came, went or got a longer text. The TabView shares out the width
+    //   of the row only when the window or a tab changes, so a badge that grew was
+    //   cut off, or pushed the last one out. It does so again when the MinWidth of
+    //   the footer changes (TabView::OnFooterSizeChanged), and leaves it that much.
+    void TabRowControl::OnTabRowBadgesSizeChanged(const winrt::Windows::Foundation::IInspectable&, const winrt::Windows::UI::Xaml::SizeChangedEventArgs&)
+    {
+        // The strip at the side has borrowed the footer, and stretches it.
+        if (TabView().TabStripFooter())
+        {
+            TabRowFooter().MinWidth(std::ceil(NewTabButton().DesiredSize().Width + TabRowBadges().DesiredSize().Width));
+        }
+    }
+
+    // Method Description:
     // - Bound in the Xaml editor to the [+] button.
     // Arguments:
     // <unused>
