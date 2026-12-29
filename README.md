@@ -15,11 +15,11 @@ ever take them. Named for the upright bar between window panes.
 
 ## Try it
 
-Download `mullion-windows-x64-portable.zip` from the
+Download `mullion-windows-x64-portable.zip` (or `mullion-windows-arm64-portable.zip`) from the
 [latest release](https://github.com/aylith-labs/mullion/releases/latest), extract the whole
 archive into a writable folder, and run `mullion.exe`. Settings stay beside the application,
 and nothing is installed or registered: no MSIX, no Developer Mode. Windows 10 version 2004
-or newer, x64.
+or newer. The ARM64 ZIP is new: tested on an ARM64 machine, but not yet used day to day.
 
 ## What it adds
 
