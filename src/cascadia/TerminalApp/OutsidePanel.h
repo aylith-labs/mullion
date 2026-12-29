@@ -20,6 +20,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace OutsidePanel
 {
@@ -137,17 +138,34 @@ namespace OutsidePanel
         Panel(const MTSM::OutsideControl& control, Host host);
         void _start();
 
+        // Where a button that allows something stands, and until when a click on it
+        // counts for nothing because it came to stand there only just now.
+        struct Spot
+        {
+            double left{ 0 };
+            double top{ 0 };
+            double width{ 0 };
+            int64_t until{ 0 };
+        };
+
         int64_t _now() const { return _control.Now(); }
-        bool _isResting() const { return !_active || _now() < std::max(_restsUntil, _askedUntil); }
+        int64_t _askedUntil() const;
+        bool _isResting() const { return !_active || _now() < std::max(_restsUntil, _askedUntil()); }
         // How many of the requests a yes covers: those that were on screen long
         // enough. All of them, while none was.
         uint32_t _readyOf(const MTSM::OutsideQuestion& question) const;
-        bool _mayAllow(int64_t pressed, bool byPointer);
+        bool _mayAllow(int64_t pressed, bool byPointer, const std::wstring& key = {});
         void _rest();
         void _lookInFront();
-        void _restOnceSeen(int64_t& until);
-        void _dim();
-        WUX::FrameworkElement _hideSecrets(const WUX::FrameworkElement& content, const WUXC::Panel& notes, bool isShown, std::wstring key, std::function<void(Panel&)> toggle);
+        void _onceSeen();
+        void _showRest();
+        void _lookWhere();
+        bool _isUnhidden(const MTSM::OutsideQuestion& question) const;
+        void _notAllowing();
+        void _letGo();
+        void _holdScroll(std::wstring key, const WUXC::ScrollViewer& scroll);
+        void _scrollBack(std::wstring_view prefix);
+        WUX::FrameworkElement _hideSecrets(const WUX::FrameworkElement& content, const WUXC::Panel& notes, bool isShown, bool blocks, std::wstring key, std::function<void(Panel&)> toggle);
         void _onTimer();
         void _later(std::function<void()> action);
 
@@ -170,7 +188,8 @@ namespace OutsidePanel
         WUXC::TextBlock _title(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _what(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _asks(const MTSM::OutsideQuestion& question);
-        WUX::FrameworkElement _whole(const WUX::FrameworkElement& content);
+        WUX::FrameworkElement _whole(const WUX::FrameworkElement& content, std::wstring key);
+        void _addNotes(const WUXC::StackPanel& to, const MTSM::OutsideRequest& request);
         WUXC::TextBlock _stops(const MTSM::OutsideRequest& request);
         WUX::FrameworkElement _answersOf(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _detailsOf(const MTSM::OutsideQuestion& question);
@@ -231,29 +250,41 @@ namespace OutsidePanel
         std::map<uint64_t, bool> _picks;
 
         int64_t _restsUntil{ 0 };
-        // The same, as the engine counts it.
-        int64_t _askedUntil{ 0 };
         uint32_t _restTurn{ 0 };
         bool _active{ true };
-        // What streamer mode hides and somebody asked to see: which question in
-        // which version, and whether it is that of the open row.
+        // The question that stands there, in the version that was drawn.
+        uint64_t _drawnQuestion{ 0 };
+        uint32_t _drawnRevision{ 0 };
+        // What streamer mode hides and somebody asked to see: which requests of a
+        // question, which other card, and whether it is that of the open row.
+        std::unordered_set<uint64_t> _unhiddenAsks;
         std::wstring _unhidden;
         bool _rowUnhidden{ false };
-        // The buttons stand somewhere else since the person last looked.
-        int64_t _movedUntil{ 0 };
+        // Something that would be allowed is hidden now. Nobody can say yes to that.
+        bool _hidden{ false };
+        bool _hiding{ false };
+        std::unordered_map<std::wstring, Spot> _spots;
+        // As tall and as wide as it has been for this question. A request that comes
+        // and goes would move the buttons each time.
+        double _upper{ 0 };
+        double _lower{ 0 };
+        double _onceWidth{ 0 };
+        // Long texts, and how far down in them somebody is.
+        std::unordered_map<std::wstring, WUXC::ScrollViewer> _scrolls;
+        std::unordered_map<std::wstring, double> _offsets;
         // The person's own last answer: a double click is one answer.
         int64_t _answeredAt{ 0 };
         uint32_t _ready{ 0 };
-        std::wstring _lastParts;
         std::wstring _lastShape;
         std::wstring _lastTop;
         double _lastLeft{ -1 };
+        double _lastWidth{ 0 };
         Place _place;
         double _wanted{ 496 };
 
         // What of the drawing changes by itself.
         std::vector<Clock> _clocks;
-        std::vector<WUX::UIElement> _resting;
+        std::unordered_map<std::wstring, WUXC::Control> _resting;
         std::vector<WUXC::Button> _answers;
         std::unordered_map<std::wstring, winrt::weak_ref<WUXC::Control>> _keys;
     };

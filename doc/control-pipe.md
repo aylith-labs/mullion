@@ -524,7 +524,9 @@ request of another process that gives the same name is marked: any yes allows th
 It never takes the keyboard. Typing goes on in the shell and a key that is held down presses nothing.
 A button that allows something works only after what it stands for has been on screen for 0.7
 seconds in the window somebody works in, counted from when it was drawn: coming back to Mullion starts
-that time again. Refusing and blocking work at once. A request that joins a question rests alone: it is
+that time again. A click also counts for nothing until the button has stood in its place that long. A
+request that comes and goes doesn't move the buttons, so it can't keep a yes from working. Refusing
+and blocking work at once. A request that joins a question rests alone: it is
 drawn faint, and until then a yes covers only the others, with the number on the button. `Ctrl+Shift+Y`
 (`openOutsideControl`) puts the keyboard on the question, not on a button; Tab and the arrows go on
 from there, Esc goes back. A screen reader hears a question arrive.
@@ -535,7 +537,14 @@ pressing it brings Mullion forward and answers nothing. A window without a taskb
 sends one, unless it is to do nothing.
 
 Streamer mode puts dots over what looks like a secret here too, in the text, the reason and the list.
-A line says so, and shows it with a press.
+A line says so, and shows it with a press. Until then nothing can be allowed, since the dots may cover
+the command itself; refusing works. What was shown stays so for these requests, and one that joins them
+with something to hide is hidden again.
+
+An action that closes or restarts tabs or panes is only allowed once at a time. "Everything for an
+hour", "Allow everything for a while" and "Allow" for running actions cover those too, and say so where
+they are chosen. An action that can also put the window in front of others says that as well, and so
+does one that is asked about a second time because what it would end has changed.
 
 The badge appears with the first request and opens a list of the latest ones. The first time
 Mullion asks, it offers the programs the activity log knows, so that the ones in daily use can be

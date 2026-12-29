@@ -688,10 +688,13 @@ namespace OutsideSettings
         {
             const auto kind = Kinds[i];
             const auto line = Columns({ -1, 0 }, 8);
-            const auto label = At(line, 0, _kit->Text(_kindName(kind), Tone::Text, 13));
-            TipWhenCut(label, _kindName(kind));
+            // Allowed for good, it asks for none of them. A question about one that
+            // closes something doesn't offer that, so it is said here.
+            const auto what = kind == MTSM::OutsideKind::Act ? RS_(L"OutsideControlPage_KindActCloses") : _kindName(kind);
+            const auto label = At(line, 0, _kit->Text(what, Tone::Text, 13));
+            TipWhenCut(label, what);
             const auto rule = static_cast<int32_t>(std::find(Rules.begin(), Rules.end(), rules[i]) - Rules.begin());
-            const auto choices = Choices(*_kit, hstring{ std::wstring{ _kindName(kind) } + L", " + name }, words, rule, 24, _with([id, kind](Programs& self, int32_t which) {
+            const auto choices = Choices(*_kit, hstring{ std::wstring{ what } + L", " + name }, words, rule, 24, _with([id, kind](Programs& self, int32_t which) {
                                              if (!self._control.SetProgramRule(id, kind, Rules[static_cast<size_t>(which)]))
                                              {
                                                  // Back to what holds.

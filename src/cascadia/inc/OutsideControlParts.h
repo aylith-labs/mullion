@@ -480,6 +480,17 @@ namespace OutsideParts
         }));
     }
 
+    // Marks above and below a letter can reach out of their line, onto what stands
+    // there. No further than this.
+    inline void ClipToSize(const WUX::FrameworkElement& element)
+    {
+        element.SizeChanged(Guarded([](const winrt::Windows::Foundation::IInspectable& sender, const WUX::SizeChangedEventArgs& e) {
+            WUX::Media::RectangleGeometry area;
+            area.Rect({ 0, 0, e.NewSize().Width, e.NewSize().Height });
+            sender.as<WUX::UIElement>().Clip(area);
+        }));
+    }
+
     // A key that is held down presses nothing. The first press of it does, so
     // whoever holds Enter in the terminal and lands on a button has to let go first.
     inline bool IsHeldPress(const WUX::Input::KeyRoutedEventArgs& e)
@@ -798,6 +809,16 @@ namespace OutsideParts
         }
     }
 
+    // What came of something that was allowed and yet not done. Empty if it was.
+    inline winrt::hstring ResultOf(const MTSM::OutsideEntry& entry)
+    {
+        using O = MTSM::OutsideOutcome;
+        const auto outcome = entry.Outcome();
+        const auto allowed = outcome == O::AllowedByYou || outcome == O::EnterFollowed || outcome == O::AllowedNextTime || outcome == O::AlwaysAllowed || outcome == O::AllowedForNow || outcome == O::AllowedBySetting || outcome == O::AllAllowed;
+        const auto result = entry.Result();
+        return !allowed || entry.Ok() || result.empty() ? winrt::hstring{} : result == L"changed" ? RS_(L"OutsideParts_ChangedMeanwhile") : result;
+    }
+
 #pragma endregion
 
     // The program as Windows confirms it, never one it claims to be.
@@ -872,6 +893,10 @@ namespace OutsideParts
         WUXC::Button button;
         button.Style(kit.Style(style));
         button.Content(content);
+        if (const auto row = content.try_as<WUX::FrameworkElement>(); row && style == L"OutsideRow")
+        {
+            ClipToSize(row);
+        }
         Name(button, name);
         Tip(button, tip);
         if (click)
@@ -954,6 +979,8 @@ namespace OutsideParts
         bool open{ false };
         // Given the button that opens and folds it, to say what a press does.
         std::function<void(const WUXC::Button&, bool open)> wire;
+        // Given what it scrolls in, for whoever draws it anew at the same place.
+        std::function<void(const WUXC::ScrollViewer&)> scrolls;
     };
 
     namespace details
@@ -1152,6 +1179,10 @@ namespace OutsideParts
             scroll.IsTabStop(open);
             scroll.AllowFocusOnInteraction(false);
             Name(scroll, RS_(L"OutsideParts_WholeReason"));
+            if (look.scrolls)
+            {
+                look.scrolls(scroll);
+            }
 
             WUXC::Grid stack;
             stack.Children().Append(scroll);

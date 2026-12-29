@@ -616,7 +616,7 @@ namespace OutsideSettings
         facts.push_back({ RS_(L"OutsideActivity_ColumnAnswer"), how });
         if (entry.result != L"ok" && !entry.result.empty() && (entry.answer.empty() || entry.answer == L"allowed"))
         {
-            facts.push_back({ RS_(L"OutsideActivity_Result"), hstring{ entry.outcome.empty() ? entry.result : entry.outcome }, true });
+            facts.push_back({ RS_(L"OutsideActivity_Result"), entry.result == L"changed" ? RS_(L"OutsideParts_ChangedMeanwhile") : hstring{ entry.outcome.empty() ? entry.result : entry.outcome }, entry.result != L"changed" });
         }
 
         const auto startedBy = [](const std::wstring& what, const std::wstring& parent) {

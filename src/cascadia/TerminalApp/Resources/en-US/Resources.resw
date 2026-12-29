@@ -2066,7 +2066,7 @@ For all available options, run 'wt new-tab --help'.</value>
     <value>For 1 hour</value>
   </data>
   <data name="OutsideControl_EverythingOneHour" xml:space="preserve">
-    <value>Everything from every program, for 1 hour</value>
+    <value>Everything from every program for 1 hour, also closing tabs</value>
   </data>
   <data name="OutsideControl_AllowOneHour" xml:space="preserve">
     <value>Allow for 1 hour</value>
@@ -2451,5 +2451,29 @@ For all available options, run 'wt new-tab --help'.</value>
   <data name="NewTmuxWindowMenuItem" xml:space="preserve">
     <value>New tmux window</value>
     <comment>An item of the new tab menu, while tmux is attached to. {Locked="tmux"}</comment>
+  </data>
+  <data name="OutsideParts_ChangedMeanwhile" xml:space="preserve">
+    <value>Not done: what it would have stopped had changed</value>
+    <comment>What came of a request that was allowed.</comment>
+  </data>
+  <data name="OutsideControl_SecretsFirst" xml:space="preserve">
+    <value>To allow this, first show what streamer mode hides</value>
+    <comment>Followed by a button that shows it.</comment>
+  </data>
+  <data name="OutsideControl_AskedAgain" xml:space="preserve">
+    <value>What this stops has changed, so Mullion asks again</value>
+    <comment>You allowed it a moment ago, and it was not done.</comment>
+  </data>
+  <data name="OutsideControl_AlsoFront" xml:space="preserve">
+    <value>Can also put this window in front of others</value>
+    <comment>An action that a program wants to run.</comment>
+  </data>
+  <data name="OutsideControl_AlsoCloses" xml:space="preserve">
+    <value>Also closes tabs</value>
+    <comment>Above a list of times, in the menu of "Allow all for a while".</comment>
+  </data>
+  <data name="OutsideControl_Result" xml:space="preserve">
+    <value>Result</value>
+    <comment>What came of a request.</comment>
   </data>
 </root>

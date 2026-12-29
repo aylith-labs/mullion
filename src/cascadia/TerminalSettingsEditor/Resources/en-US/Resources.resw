@@ -5954,7 +5954,7 @@ This action is applied immediately and cannot be undone.</value>
     <comment>Followed by a list: before changes, every time, never.</comment>
   </data>
   <data name="OutsideControlPage_Ask.Description" xml:space="preserve">
-    <value>Before changes: reading is allowed, typing, actions and moving tabs to the front ask. Every time: reading asks too.</value>
+    <value>Before changes: reading is allowed, typing, actions and moving tabs to the front ask. Every time: reading asks too. Never: programs can also close tabs without asking.</value>
   </data>
   <data name="OutsideControlPage_AskChanges.Content" xml:space="preserve">
     <value>Before changes</value>
@@ -6390,5 +6390,19 @@ This action is applied immediately and cannot be undone.</value>
   <data name="OutsideControlPage_NotSavedMore" xml:space="preserve">
     <value>{0} They hold until Mullion closes, and Mullion keeps trying to save them.</value>
     <comment>{0} is a sentence from Windows that says why.</comment>
+  </data>
+  <data name="OutsideParts_ChangedMeanwhile" xml:space="preserve">
+    <value>Not done: what it would have stopped had changed</value>
+    <comment>What came of a request that was allowed.</comment>
+  </data>
+  <data name="OutsideControlPage_Act.Description" xml:space="preserve">
+    <value>Allow also lets programs close and restart tabs.</value>
+  </data>
+  <data name="OutsideControlPage_KindActCloses" xml:space="preserve">
+    <value>Run actions, close tabs</value>
+    <comment>Followed by allow, ask, block.</comment>
+  </data>
+  <data name="OutsideControlPage_AllowAll.Description" xml:space="preserve">
+    <value>Every program, also for closing tabs.</value>
   </data>
 </root>
