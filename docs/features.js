@@ -28,8 +28,8 @@ window.FEATURES = [
     id: "agents-page", title: "See which coding agent is in which tab",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",
-    commits: ["cc28bdb66","9948fe941","25d8d37f9"], files: 57, ins: 3054, del: 109,
-    desc: "A tab shows the icon of the coding agent that runs in it, in brand colors or in one color. While it works the tab shows one of six animations, or a mark that doesn't move. A new page, Agents, lists the agents Mullion knows and what a program can report.",
+    commits: ["cc28bdb66","9948fe941","25d8d37f9","737dee9ac"], files: 74, ins: 3559, del: 118,
+    desc: "A tab shows the icon of the coding agent that runs in it, in brand colors or in one color. While it works the tab shows one of six animations, or a mark that doesn't move. When it is idle, the tab can say why: scheduled for 14:30, or waiting on three other agents. A new page, Agents, lists the agents Mullion knows and what a program can report.",
   },
   {
     id: "shaders", title: "Cursor trails and other shaders, in GLSL too",

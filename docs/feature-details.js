@@ -44,6 +44,7 @@ window.FEATURE_DETAILS = {
     ],
     notes: [
       "The <a href=\"docs/?t=agents\">documentation</a> shows how your own program can report what it is doing.",
+      "An agent can say why it is idle: scheduled, listening for something, or waiting on other agents. Its tab then has a small clock, and the tooltip says until when.",
       "An agent inside tmux or another multiplexer is only seen when it reports a status itself.",
       "If you turned animations off, nothing moves.",
     ],
