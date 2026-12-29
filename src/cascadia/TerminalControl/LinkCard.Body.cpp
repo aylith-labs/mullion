@@ -92,20 +92,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto below = _side == Side::Below;
         Controls::Grid root;
-        for (auto row = 0; row < 5; ++row)
+        for (auto row = 0; row < 6; ++row)
         {
             // The text takes what the rest leaves.
-            _addRow(root, 1, row == (below ? 3 : 1) ? GridUnitType::Star : GridUnitType::Auto);
+            _addRow(root, 1, row == (below ? 4 : 1) ? GridUnitType::Star : GridUnitType::Auto);
         }
         _full.root = root;
 
         const auto tabs = _tabs();
-        if (std::none_of(tabs.begin(), tabs.end(), [&](const auto& tab) { return tab.key == _tabKey; }))
+        // In a pane the page stays for the next link, which has to arrive first.
+        const auto waits = _inPane && _mode == Mode::Loading;
+        if (!waits && std::none_of(tabs.begin(), tabs.end(), [&](const auto& tab) { return tab.key == _tabKey; }))
         {
+            if (_tabKey == L"page")
+            {
+                _hidePage();
+            }
             _tabKey = tabs.empty() ? winrt::hstring{} : tabs.front().key;
         }
 
-        if (const auto warning = _warning.empty() ? nullptr : _buildWarning())
+        // An address on its own already is the one a browser goes by.
+        if (const auto warning = _warning.empty() || (_isLink() && !_isKnownPage()) ? nullptr : _buildWarning())
         {
             _put(root, warning, below ? 0 : 4, 0);
         }
@@ -113,13 +120,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             _put(root, head, below ? 1 : 3, 0);
         }
+        if (const auto rows = _inPane ? _buildRows() : nullptr)
+        {
+            // Those of the one line, which a pane never is.
+            _full.readable.push_back(rows);
+            _put(root, rows, 2, 0);
+        }
         if (_mode == Mode::Ready && tabs.size() > 1)
         {
-            _put(root, _buildTabs(), below ? 2 : 0, 0);
+            _put(root, _buildTabs(), below ? 3 : 0, 0);
         }
         _full.area = Controls::Border{};
-        _put(root, _full.area, below ? 3 : 1, 0);
-        _put(root, _buildFoot(), below ? 4 : 2, 0);
+        _put(root, _full.area, below ? 4 : 1, 0);
+        _put(root, _buildFoot(), below ? 5 : 2, 0);
         _fillArea();
         return root;
     }
@@ -154,8 +167,44 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Controls::StackPanel head;
         head.Padding(below ? ThicknessHelper::FromLengths(14, _pinned ? 6 : 0, 14, 6) : ThicknessHelper::FromLengths(14, 10, 14, 2));
         head.Spacing(6);
+        if (_inPane)
+        {
+            _full.readable.push_back(head);
+        }
+        if (IsFollowing())
+        {
+            head.Children().Append(_followingLine());
+        }
 
-        if (_mode == Mode::Ready && !_isFile())
+        if (_inPane && _isFile())
+        {
+            if (const auto file = preview.File())
+            {
+                Controls::Grid row;
+                _addColumn(row, 0, GridUnitType::Auto);
+                _addColumn(row, 1, GridUnitType::Star);
+                if (const auto facts = _fileFacts())
+                {
+                    row.ColumnSpacing(12);
+                    _put(row, facts, 0, 0);
+                }
+                if (!file.Folder().empty())
+                {
+                    const auto folder = _text(file.Folder(), Tone::Quiet, 13);
+                    _tipWhenCut(folder, file.Path().empty() ? file.Folder() : file.Path());
+                    _put(row, folder, 0, 1);
+                }
+                head.Children().Append(row);
+            }
+        }
+        else if (_inPane && (_mode == Mode::Failed || _mode == Mode::SignedOut))
+        {
+            // There is no link next to a pane that says which one this is about.
+            const auto text = _crumb() == _address() ? _addressText(_address()) : _text(_crumb(), Tone::Quiet, 13);
+            _tipWhenCut(text, _crumb());
+            head.Children().Append(_addressLink(L"number", text, _address(), _openTip()));
+        }
+        else if (_mode == Mode::Ready && !_isFile() && (!_isLink() || _isKnownPage()))
         {
             Controls::Grid row;
             row.Height(20);
@@ -189,13 +238,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _full.owner = owner;
                 _put(crumb, owner, 0, 0);
             }
+            const auto number = page ? winrt::hstring{ HostEnd(page.Host(), 40) } : preview.Number();
             if (!place.empty())
             {
                 const auto text = _text(winrt::hstring{ place }, Tone::Quiet, 13);
                 const auto element = _addressLink(L"project", text, parent.empty() ? preview.ProjectUri() : preview.ParentUri(), parent.empty() ? winrt::hstring{ project } : parent);
                 _put(crumb, element, 0, 1);
+                if (_inPane && !number.empty())
+                {
+                    _full.place = element;
+                }
             }
-            const auto number = page ? winrt::hstring{ HostEnd(page.Host(), 40) } : preview.Number();
             if (!number.empty())
             {
                 const auto text = _text(number, Tone::Text, 13, true);
@@ -238,6 +291,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     const auto role = preview.AuthorRole().empty() ? RS_(L"LinkCard_Author") : preview.AuthorRole();
                     _tip(who, role + L": " + preview.Author());
                     _put(row, who, 0, 1);
+                    _full.yielding.push_back(who);
                 }
                 if (const auto when = preview.ChangedAt())
                 {
@@ -245,6 +299,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     ago.Margin(ThicknessHelper::FromLengths(10, 1, 0, 0));
                     _line.time = ago;
                     _put(row, ago, 0, 2);
+                    _full.yielding.push_back(ago);
                 }
                 if (const auto checks = preview.Checks(); checks && checks.State() != Previews::HyperlinkChecksState::None)
                 {
@@ -309,7 +364,23 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _tip(need, preview.Ask());
                 _put(row, need, 0, 5);
             }
-            head.Children().Append(row);
+            if (const auto state = _inPane ? _state() : nullptr)
+            {
+                // Next to what it is the state of, however wide the pane is.
+                Controls::Grid both;
+                both.ColumnSpacing(10);
+                _addColumn(both, 0, GridUnitType::Auto);
+                _addColumn(both, 1, GridUnitType::Star);
+                row.VerticalAlignment(VerticalAlignment::Center);
+                _put(both, state, 0, 0);
+                _put(both, row, 0, 1);
+                _full.facts = both;
+                head.Children().Append(both);
+            }
+            else
+            {
+                head.Children().Append(row);
+            }
         }
 
         if (!_notice.empty())
@@ -476,6 +547,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             const auto text = _holdText();
             _tabKey = key;
+            if (_inPane)
+            {
+                _inPane->page = key == L"page";
+            }
             if (key != L"page")
             {
                 _hidePage();
@@ -533,7 +608,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _full.body = nullptr;
         _full.picture = nullptr;
         const auto problem = _mode == Mode::Failed || _mode == Mode::SignedOut;
-        if (_isPicture() && !problem)
+        if (const auto view = _inPane && !problem ? _fileView() : nullptr)
+        {
+            _full.area.Child(view);
+            return;
+        }
+        if (_isPicture() && !problem && !_inPane)
         {
             _full.picture = _buildPictureBox().as<Controls::Border>();
             _full.area.Child(_full.picture);
@@ -564,7 +644,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 view = _bodyFor(_tabKey);
                 UI::HiddenText::Apply(view);
-                _tabViews.insert_or_assign(key, view);
+                if (!_isLink())
+                {
+                    _tabViews.insert_or_assign(key, view);
+                }
             }
             _detach(view);
         }
@@ -575,11 +658,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         body.AllowFocusOnInteraction(true);
         body.Child(view);
         _full.body = body;
+        // Lines as they were written. In a pane they can be read to their end.
+        const auto wide = _inPane && _tabKey == L"raw";
+        if (_inPane)
+        {
+            body.HorizontalAlignment(HorizontalAlignment::Left);
+            if (!wide)
+            {
+                _full.readable.push_back(body);
+            }
+        }
         Controls::ScrollViewer scroll;
-        scroll.HorizontalScrollMode(Controls::ScrollMode::Disabled);
-        scroll.HorizontalScrollBarVisibility(Controls::ScrollBarVisibility::Disabled);
+        scroll.HorizontalScrollMode(wide ? Controls::ScrollMode::Auto : Controls::ScrollMode::Disabled);
+        scroll.HorizontalScrollBarVisibility(wide ? Controls::ScrollBarVisibility::Auto : Controls::ScrollBarVisibility::Disabled);
         scroll.VerticalScrollBarVisibility(Controls::ScrollBarVisibility::Auto);
-        scroll.AllowFocusOnInteraction(false);
+        scroll.AllowFocusOnInteraction(static_cast<bool>(_inPane));
         scroll.IsTabStop(true);
         scroll.UseSystemFocusVisuals(true);
         scroll.FocusVisualPrimaryBrush(_brush(Tone::Text));
@@ -781,14 +874,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             try
             {
-                const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(text, L"", _link.preview ? _link.preview.IntegrationId() : winrt::hstring{});
-                Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, settings, true, 0);
+                const auto base = _inPane && _link.preview ? _link.preview.ResolvedUri() : winrt::hstring{};
+                const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(text, base, _link.preview ? _link.preview.IntegrationId() : winrt::hstring{});
+                Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, settings, !_inPane, 0);
                 view.IsTextSelectionEnabled(!_sample);
                 return view;
             }
             CATCH_LOG();
         }
-        const auto view = Previews::HyperlinkPreviewHelpers::CreateTextView(text, _host.provider, settings, true, 0);
+        const auto view = Previews::HyperlinkPreviewHelpers::CreateTextView(text, _host.provider, settings, !_inPane, 0);
         view.IsTextSelectionEnabled(true);
         return view;
     }
@@ -797,6 +891,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto& preview = _link.preview;
         const auto shape = _shape();
+        if (shape == Shape::Link)
+        {
+            return _linkBody();
+        }
         if (shape == Shape::Message)
         {
             return _message();
@@ -810,15 +908,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto sections = preview.FileSections();
             if (sections && sections.Size() > 0)
             {
-                // The same limit as the card had before: the rest is for the pane.
+                // The rest is for the pane, and what is too much for that is for its app.
+                const size_t most = _inPane ? 262144 : 65536;
                 std::wstring source{ sections.GetAt(0).Body() };
-                const auto cut = source.size() > 65536;
-                source.resize(std::min<size_t>(source.size(), 65536));
+                const auto cut = source.size() > most;
+                source.resize(std::min(source.size(), most));
                 Controls::StackPanel panel;
                 panel.Spacing(8);
                 if (cut)
                 {
-                    panel.Children().Append(_sayText(RS_(L"LinkCard_Shortened")));
+                    panel.Children().Append(_sayText(_inPane ? RS_(L"LinkCard_ShortenedInPane") : RS_(L"LinkCard_Shortened")));
                 }
                 try
                 {
@@ -1059,7 +1158,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             image.Stretch(Media::Stretch::UniformToFill);
             image.HorizontalAlignment(HorizontalAlignment::Center);
             image.VerticalAlignment(VerticalAlignment::Center);
-            image.Source(Previews::HyperlinkPreviewHelpers::ImageFromBytes(page.Picture(), 720));
+            image.Source(_imageFromBytes(page.Picture(), 720));
             frame.Child(image);
             _webPicture = frame;
             panel.Children().Append(frame);
@@ -1103,7 +1202,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto text = _valueText(field.Label(), value, Tone::Text);
         text.TextWrapping(TextWrapping::Wrap);
         FrameworkElement element = text;
-        if (_isWeb(field.LinkUri()))
+        if (_isWeb(field.LinkUri()) && _inPane && !field.When())
+        {
+            // Where it leads can be looked at from here, as with a link in the text.
+            const auto name = UI::HiddenText::Real(text);
+            const auto link = _linkButton(L"detail:" + field.Key() + value, text, {}, {}, [](LinkCard&) {});
+            UI::HiddenText::Label(link, field.Label());
+            _name(link, name);
+            link.NavigateUri(WF::Uri{ field.LinkUri() });
+            // This also opens it when it is clicked.
+            Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(link, _host.provider, _host.settings(), false, 0);
+            element = link;
+        }
+        else if (_isWeb(field.LinkUri()))
         {
             element = _addressLink(L"detail:" + field.Key() + value, text, field.LinkUri(), field.When() ? _exact(field.When().Value()) : winrt::hstring{}, field.Label());
         }
@@ -1120,7 +1231,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FrameworkElement mark{ nullptr };
         if (!field.IconUri().empty())
         {
-            if (const auto source = Previews::HyperlinkPreviewHelpers::ImageFromUri(field.IconUri()))
+            if (const auto source = _imageFromUri(field.IconUri()))
             {
                 mark = _bitmap(source, 14, 14);
             }
@@ -1264,6 +1375,56 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             show(element, !look.roomy);
         }
+        if (_full.facts)
+        {
+            // Its number stays, however little room there is. Before that goes where it
+            // belongs, then who wrote it, then when, then the words next to a sign
+            // and the sign.
+            for (const auto& element : _full.yielding)
+            {
+                show(element, true);
+            }
+            for (const auto& element : _full.tight)
+            {
+                show(element.Parent().as<FrameworkElement>(), true);
+            }
+            _full.crumbColumn.MaxWidth(std::numeric_limits<double>::infinity());
+            _full.crumb.InvalidateMeasure();
+            if (_full.place)
+            {
+                show(_full.place, true);
+                _full.place.InvalidateMeasure();
+                _full.place.Measure(NoLimit);
+            }
+            _full.facts.Measure(NoLimit);
+            auto missing = _full.facts.DesiredSize().Width - (_textWidth(width) - 28);
+            if (_full.place)
+            {
+                // Two letters of it say nothing.
+                const auto room = _full.place.DesiredSize().Width;
+                const auto stays = room - missing >= std::min(48.0f, room);
+                show(_full.place, stays);
+                missing = stays ? 0 : missing - room;
+            }
+            for (const auto& element : _full.yielding)
+            {
+                if (missing > 0)
+                {
+                    missing -= element.DesiredSize().Width;
+                    show(element, false);
+                }
+            }
+            for (const auto& element : _full.tight)
+            {
+                if (missing > 0 && !look.roomy)
+                {
+                    missing -= element.DesiredSize().Width;
+                    show(element, false);
+                    show(element.Parent().as<FrameworkElement>(), missing <= 0);
+                }
+            }
+            _full.facts.InvalidateMeasure();
+        }
         if (_full.crumb)
         {
             // As wide as its words, and the first to give way when that is too much.
@@ -1273,9 +1434,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _full.crumb.InvalidateMeasure();
         }
 
+        const auto text = _textWidth(width);
         if (_groups && _tabViews.contains(std::wstring{ _tabKey }) && _loose)
         {
-            const auto fits = static_cast<int32_t>((width - 28 + 24) / (190 + 24));
+            const auto fits = static_cast<int32_t>((text - 28 + 24) / (190 + 24));
             const auto columns = std::clamp(fits, 1, std::max(1, gsl::narrow_cast<int32_t>(_sections.size())));
             _groups.ColumnDefinitions().Clear();
             _groups.RowDefinitions().Clear();
@@ -1298,7 +1460,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (_webPicture)
         {
-            _webPicture.Height(Length(std::round((width - 28) * 17 / 40)));
+            _webPicture.Height(Length(std::round((text - 28) * 17 / 40)));
         }
 
         // The actions of a rule that do not fit wait under More.
@@ -1352,7 +1514,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _pageHost.EscapePressed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
-                    self->_requestClose(true);
+                    self->_inPane ? self->_leavePage() : self->_requestClose(true);
                 }
             }));
         }
@@ -1379,24 +1541,25 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         foot.Background(_brush(Tone::Band));
         foot.BorderBrush(_brush(Tone::Divider));
         foot.BorderThickness(ThicknessHelper::FromLengths(0, 1, 0, below ? 0 : 1));
-        const auto growsLeft = _sample ? false : _anchored ? _anchored->anchor.growsLeft : StartOf(_at.link, _at.pointer) > _at.pane.width * 0.62;
+        const auto growsLeft = _sample || _inPane ? false : _anchored ? _anchored->anchor.growsLeft : StartOf(_at.link, _at.pointer) > _at.pane.width * 0.62;
         // The size grip is in the corner next to it.
-        foot.Padding(ThicknessHelper::FromLengths(below && growsLeft ? 26 : 6, 5, below && !growsLeft ? 26 : 6, 0));
+        foot.Padding(_inPane ? ThicknessHelper::FromLengths(6, 5, 6, 0) : ThicknessHelper::FromLengths(below && growsLeft ? 26 : 6, 5, below && !growsLeft ? 26 : 6, 0));
         _addColumn(foot, 1, GridUnitType::Star);
         _addColumn(foot, 0, GridUnitType::Auto);
 
         const auto left = _across();
         _full.foot = left;
+        const auto empty = _inPane && _link.uri.empty();
         const auto add = [&](const Controls::Button& button) {
             button.Margin(ThicknessHelper::FromLengths(left.Children().Size() ? 2 : 0, 0, 0, 0));
             left.Children().Append(button);
         };
-        if (settings.actionsEnabled)
+        if (settings.actionsEnabled && !empty)
         {
-            if (!_refused())
+            if (_canOpen())
             {
                 const auto runs = isFile && _link.preview.File() && _link.preview.File().Runs();
-                add(_button(L"LinkCardSubtle", L"openFoot", runs ? Glyph::Folder : Glyph::Open, _openName(), isFile ? _openTip() : RS_(L"LinkCard_CtrlClick"), [](LinkCard& self) { self._openLink(); }).button);
+                add(_button(L"LinkCardSubtle", L"openFoot", runs ? Glyph::Folder : Glyph::Open, _openName(), isFile || _inPane ? _openTip() : RS_(L"LinkCard_CtrlClick"), [](LinkCard& self) { self._openLink(); }).button);
             }
             if (settings.showCopyLink || settings.showCopyPath)
             {
@@ -1411,7 +1574,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             // A choice that is not the state is what such a card is for: which of several
             // repositories was meant, say.
-            if (const auto actions = _mode == Mode::Ready ? _link.preview.Actions() : nullptr)
+            if (const auto actions = _mode == Mode::Ready && _link.preview ? _link.preview.Actions() : nullptr)
             {
                 for (const auto& action : actions)
                 {
@@ -1445,17 +1608,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }).button;
                 if (!action.Icon().empty())
                 {
-                    try
+                    if (const auto icon = _serviceIcon(action.Icon()))
                     {
-                        if (const auto icon = winrt::Microsoft::Terminal::UI::IconPathConverter::IconWUX(action.Icon()))
-                        {
-                            icon.Width(16);
-                            icon.Height(16);
-                            icon.Margin(ThicknessHelper::FromLengths(0, 0, 7, 0));
-                            button.Content().as<Controls::StackPanel>().Children().InsertAt(0, icon);
-                        }
+                        icon.Margin(ThicknessHelper::FromLengths(0, 0, 7, 0));
+                        button.Content().as<Controls::StackPanel>().Children().InsertAt(0, icon);
                     }
-                    CATCH_LOG();
                 }
                 add(button);
                 _full.custom.emplace_back(id, button);
@@ -1538,6 +1695,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void LinkCard::_showMore(const FrameworkElement& at, const std::optional<WF::Point> point)
     {
+        if (_link.uri.empty() && _inPane)
+        {
+            Controls::MenuFlyout menu;
+            _addClosePane(menu);
+            _openMenu(at, menu, point);
+            return;
+        }
         const auto& preview = _link.preview;
         const auto& settings = _link.settings;
         const auto isFile = _isFile();
@@ -1580,7 +1744,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _addItem(menu, L'\uE8C8', RS_(L"LinkCard_CopyAsShown"), [link](LinkCard& self) { self._copyText(link); });
                 }
             }
-            if (!refused && (!settings.showInPane || !_open))
+            if (!_inPane && !refused && (!settings.showInPane || !_open))
             {
                 _addItem(menu, L'\uE90D', RS_(L"LinkCard_ShowInPane"), [](LinkCard& self) {
                     self._host.act(self._link, L"showInPane");
@@ -1649,12 +1813,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
 
-        auto resized = _live.has_value();
-        if (!resized && _host.provider)
+        if (_inPane)
         {
-            resized = _host.provider.GetCardSize(static_cast<Previews::HyperlinkCardKind>(_shape()), _isLine()) != nullptr;
+            if (_canRefresh())
+            {
+                _addItem(menu, L'\uE72C', RS_(L"LinkCard_Refresh"), [](LinkCard& self) { self._refresh(); }, L"F5");
+            }
         }
-        _addItem(menu, L'\uE740', RS_(L"LinkCard_ResetSize"), [](LinkCard& self) { self._resetSize(); }, {}, resized);
+        else
+        {
+            auto resized = _live.has_value();
+            if (!resized && _host.provider)
+            {
+                resized = _host.provider.GetCardSize(static_cast<Previews::HyperlinkCardKind>(_shape()), _isLine()) != nullptr;
+            }
+            _addItem(menu, L'\uE740', RS_(L"LinkCard_ResetSize"), [](LinkCard& self) { self._resetSize(); }, {}, resized);
+        }
         if (_pinned)
         {
             _addItem(menu, L'\uE7C2', RS_(L"LinkCard_MoveWithArrows"), [](LinkCard& self) {
@@ -1680,6 +1854,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 self._requestClose(false);
             } }, rule);
+        if (_inPane)
+        {
+            _addClosePane(menu);
+        }
         _openMenu(at, menu, point);
     }
 
@@ -1979,6 +2157,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto weakThis{ get_weak() };
         const auto provider{ _host.provider };
         const auto dispatcher{ Dispatcher() };
+        const auto link = _inPane ? _inPane->link : 0;
         _acting = true;
         _notice = {};
 
@@ -1992,7 +2171,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         co_await winrt::resume_foreground(dispatcher);
         const auto self = weakThis.get();
-        if (!self || self->_closed)
+        if (!self || self->_closed || (self->_inPane && self->_inPane->link != link))
         {
             co_return;
         }

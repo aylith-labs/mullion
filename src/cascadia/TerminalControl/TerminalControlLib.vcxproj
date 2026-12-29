@@ -107,6 +107,7 @@
     </ClCompile>
     <ClCompile Include="LinkCard.Body.cpp" />
     <ClCompile Include="LinkCard.Editor.cpp" />
+    <ClCompile Include="LinkCard.Pane.cpp" />
     <ClCompile Include="LinkCard.View.cpp" />
     <ClCompile Include="WebEmbedHost.cpp">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>

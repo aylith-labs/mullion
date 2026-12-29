@@ -41,6 +41,31 @@ It launches `mult` in the `-From` state, attaches cdb, flips the setting in
 `settings.json` (which hot-reloads: `AppLogic::_RegisterSettingsChange` watches
 the folder), and logs every first-chance throw with a stack.
 
+### The window vanished and there is no crash record
+
+**"No Application Error" does not mean "no crash".** A process inherits its error mode,
+and with `SEM_NOGPFAULTERRORBOX` (2) in it a crash leaves no event and no dump. Mullion
+clears that flag at the start of `wWinMain`. Before you conclude anything from an empty
+log, check that the build has that line; one without it depends on how it was started:
+
+| Started by | A crash leaves a record |
+|---|---|
+| PowerShell `Start-Process`, no `-Environment` | yes, it starts with mode 0 |
+| PowerShell `Start-Process -Environment` | only if the shell's own mode lacks the flag. An agent's shell has it (mode 3). |
+| node's `spawn` | no. node sets the flag itself, whatever started node. |
+| `Invoke-OnOwnDesktop.ps1` (windows-control) | yes for what the script starts, unless the script goes through node |
+
+```powershell
+pwsh .\.claude\skills\terminal-fork-diagnostics\scripts\Get-ErrorMode.ps1 -Id <pid>
+```
+
+- With a record there is an Application Error event (id 1000), and on this machine a dump:
+  `%LOCALAPPDATA%\CrashDumps\mullion.exe.<pid>.dmp`.
+- The exit code works without any record. Open the process while it still runs
+  (`$p = [Diagnostics.Process]::GetProcessById($id); [void]$p.Handle`) and read
+  `$p.ExitCode` once it is gone: `0` is a normal close, `0xFFFFFFFF` is PowerShell's
+  `Stop-Process` or .NET's `Kill()`, `0xC…` is a crash and names the exception.
+
 ### Reading the log
 
 The gold is not the stack, it is the WIL line just after it:

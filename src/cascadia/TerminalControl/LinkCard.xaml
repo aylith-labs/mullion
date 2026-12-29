@@ -444,16 +444,19 @@
                                     <VisualState x:Name="Checked">
                                         <VisualState.Setters>
                                             <Setter Target="Wash.Background" Value="{ThemeResource LinkCardAccent}" />
+                                            <Setter Target="Inner.Foreground" Value="{ThemeResource LinkCardOnAccent}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="CheckedPointerOver">
                                         <VisualState.Setters>
                                             <Setter Target="Wash.Background" Value="{ThemeResource LinkCardAccent}" />
+                                            <Setter Target="Inner.Foreground" Value="{ThemeResource LinkCardOnAccent}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="CheckedPressed">
                                         <VisualState.Setters>
                                             <Setter Target="Wash.Background" Value="{ThemeResource LinkCardAccent}" />
+                                            <Setter Target="Inner.Foreground" Value="{ThemeResource LinkCardOnAccent}" />
                                             <Setter Target="Inner.Opacity" Value="0.8" />
                                         </VisualState.Setters>
                                     </VisualState>
@@ -708,30 +711,27 @@
 
         <!--  A shadow 8 down and 16 soft. ThemeShadow only falls on receivers, and the
               pane under the card is its ancestor, which cannot be one.  -->
-        <Border Margin="-12,-4,-12,-20"
-                Background="{ThemeResource LinkCardShadow}"
-                CornerRadius="20"
-                IsHitTestVisible="False" />
-        <Border Margin="-7,1,-7,-15"
-                Background="{ThemeResource LinkCardShadow}"
-                CornerRadius="15"
-                IsHitTestVisible="False" />
-        <Border Margin="-4,4,-4,-12"
-                Background="{ThemeResource LinkCardShadow}"
-                CornerRadius="12"
-                IsHitTestVisible="False" />
-        <Border Margin="-1,7,-1,-9"
-                Background="{ThemeResource LinkCardShadow}"
-                CornerRadius="9"
-                IsHitTestVisible="False" />
-        <Border Margin="2,10,2,-6"
-                Background="{ThemeResource LinkCardShadow}"
-                CornerRadius="6"
-                IsHitTestVisible="False" />
-        <Border Margin="4,12,4,-4"
-                Background="{ThemeResource LinkCardShadow}"
-                CornerRadius="4"
-                IsHitTestVisible="False" />
+        <Grid x:Name="Shadow"
+              IsHitTestVisible="False">
+            <Border Margin="-12,-4,-12,-20"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="20" />
+            <Border Margin="-7,1,-7,-15"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="15" />
+            <Border Margin="-4,4,-4,-12"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="12" />
+            <Border Margin="-1,7,-1,-9"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="9" />
+            <Border Margin="2,10,2,-6"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="6" />
+            <Border Margin="4,12,4,-4"
+                    Background="{ThemeResource LinkCardShadow}"
+                    CornerRadius="4" />
+        </Grid>
 
         <Border x:Name="Frame"
                 Margin="-1"

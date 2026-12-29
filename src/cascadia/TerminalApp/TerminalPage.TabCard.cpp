@@ -12,12 +12,12 @@
 // A tab with neither keeps its plain tooltip.
 //
 // The card is a stack of parts in one frame, built by TabCard::BuildFrame. The
-// session is drawn by LinkPreviewPaneContent, the same view the link preview pane
-// uses, so a field or a tab added to the integration shows up here by itself.
+// session is drawn by LinkPreviewView, which also shows a link inside a preview, so a
+// field or a tab added to the integration shows up here by itself.
 
 #include "pch.h"
 #include "TerminalPage.h"
-#include "LinkPreviewPaneContent.h"
+#include "LinkPreviewView.h"
 #include "PaneSessionCapture.h"
 #include "Tab.h"
 #include "../../types/inc/utils.hpp"
@@ -258,7 +258,7 @@ namespace winrt::TerminalApp::implementation
             frame.RequestedTheme(item.ActualTheme());
             frame.CornerRadius({ 8, 8, 8, 8 });
             frame.BorderThickness({ 1, 1, 1, 1 });
-            // The same surface LinkPreviewPaneContent paints itself with.
+            // The same surface LinkPreviewView paints itself with.
             frame.Background(winrt::WUX::Media::SolidColorBrush{ dark ? winrt::Windows::UI::Color{ 255, 40, 40, 40 } : winrt::Windows::UI::Color{ 255, 249, 249, 249 } });
             frame.BorderBrush(winrt::WUX::Media::SolidColorBrush{ winrt::Windows::UI::Color{ 100, 128, 128, 128 } });
             frame.Child(layout);
@@ -402,9 +402,9 @@ namespace winrt::TerminalApp::implementation
                 titleText.Visibility(winrt::WUX::Visibility::Collapsed);
             }
 
-            view = winrt::make_self<LinkPreviewPaneContent>();
+            view = winrt::make_self<LinkPreviewView>();
             view->SetPreviewProvider(*strongPage->_hyperlinkPreviewService);
-            view->SetLinkSettings(settings, true, 1);
+            view->SetLinkSettings(settings, 1);
             // Focus: the tab is right there.
             view->HideActions();
             view->HostWindow(strongPage->_hostingHwnd ? reinterpret_cast<uint64_t>(*strongPage->_hostingHwnd) : 0);
@@ -446,7 +446,7 @@ namespace winrt::TerminalApp::implementation
                 PlaceInRow(scroll, ChoicesRow);
             }
 
-            PlaceInRow(view->GetRoot(), SessionRow);
+            PlaceInRow(*view, SessionRow);
 
             localText = winrt::WUXC::TextBlock{};
             localText.TextWrapping(winrt::WUX::TextWrapping::Wrap);
@@ -633,7 +633,7 @@ namespace winrt::TerminalApp::implementation
         winrt::WUXC::Button closeButton{ nullptr };
         winrt::WUXC::TextBlock localText{ nullptr };
         winrt::WUXC::TextBlock statusText{ nullptr };
-        winrt::com_ptr<LinkPreviewPaneContent> view;
+        winrt::com_ptr<LinkPreviewView> view;
         winrt::WUX::DispatcherTimer showTimer;
         winrt::WUX::DispatcherTimer hideTimer;
         winrt::hstring uri;

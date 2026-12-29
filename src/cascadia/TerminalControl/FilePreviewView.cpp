@@ -3,6 +3,8 @@
 #include "pch.h"
 #include "HyperlinkPreview.h"
 #include <cmath>
+#include <limits>
+#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include "../inc/LintelFileTypes.g.h"
 #include "../UIMarkdown/SyntaxHighlight.h"
@@ -21,16 +23,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         using Windows::Data::Pdf::PdfDocument;
         struct FileImageState
         {
-            weak_ref<Controls::Image> image;
+            // Neither has a handler, so nothing but this keeps the object apart from what is
+            // drawn, and a weak reference to it is empty by the time the file has been read.
+            Controls::Image image{ nullptr };
+            Controls::TextBlock status{ nullptr };
             weak_ref<Controls::ScrollViewer> scroll;
-            weak_ref<Controls::ScrollViewer> viewport;
-            weak_ref<Controls::StackPanel> toolbar;
-            FrameworkElement::SizeChanged_revoker viewportChanged;
             weak_ref<Controls::Primitives::ToggleButton> fitButton;
             double width = 0;
             double height = 0;
-            bool fit = false;
-            weak_ref<Controls::TextBlock> status;
+            bool fit = true;
+            // A small picture is shown as it is until Fit is asked for.
+            bool enlarge = false;
             weak_ref<Controls::ComboBox> pages;
             PdfDocument document{ nullptr };
             uint32_t generation = 0;
@@ -38,27 +41,26 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             bool compact = false;
         };
 
+        // The pane says the size of a picture in its header, and the page in its picker.
+        void SetStatus(const Controls::TextBlock& status, const hstring& text)
+        {
+            status.Text(text);
+            status.Visibility(text.empty() ? Visibility::Collapsed : Visibility::Visible);
+        }
+
         void SizeImage(const std::shared_ptr<FileImageState>& state)
         {
-            const auto image = state->image.get();
+            const auto& image = state->image;
             const auto scroll = state->scroll.get();
             if (!image || !scroll || state->compact || state->width <= 0 || state->height <= 0) return;
             double scale = 1;
             if (state->fit)
             {
-                // Fit within the pane's visible body, not only the media scroller's
-                // maximum. A short pane must still show the entire image/page.
+                // The scroller is as large as the pane has room for.
                 const auto width = scroll.ActualWidth() - 16;
-                auto height = scroll.MaxHeight() - 16;
-                if (const auto viewport = state->viewport.get(); viewport && viewport.ActualHeight() > 0)
-                {
-                    double chrome = 12;
-                    if (const auto toolbar = state->toolbar.get()) chrome += toolbar.ActualHeight();
-                    if (const auto status = state->status.get()) chrome += status.ActualHeight();
-                    height = std::min(height, viewport.ActualHeight() - chrome - 16);
-                }
+                const auto height = scroll.ActualHeight() - 16;
                 if (width <= 0 || height <= 0) return;
-                scale = std::min(width / state->width, height / state->height);
+                scale = std::min({ width / state->width, height / state->height, state->enlarge ? std::numeric_limits<double>::infinity() : 1.0 });
             }
             image.Width(state->width * scale);
             image.Height(state->height * scale);
@@ -92,8 +94,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 state->width = bitmap.PixelWidth();
                 state->height = bitmap.PixelHeight();
                 SizeImage(state);
-                if (const auto image = state->image.get()) image.Source(bitmap);
-                if (const auto status = state->status.get()) status.Text(L"Page " + to_hstring(index + 1) + L" of " + to_hstring(document.PageCount()));
+                if (const auto& image = state->image) image.Source(bitmap);
+                if (const auto& status = state->status) SetStatus(status, state->compact ? L"Page " + to_hstring(index + 1) + L" of " + to_hstring(document.PageCount()) : hstring{});
             }
             catch (const hresult_error& error)
             {
@@ -102,7 +104,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             catch (...) { failure = L"File could not be rendered."; }
             co_await ui;
             if (!failure.empty() && !state->closed && state->generation == generation)
-                if (const auto status = state->status.get()) status.Text(failure);
+                if (const auto& status = state->status) SetStatus(status, failure);
         }
 
         fire_and_forget LoadImage(std::shared_ptr<FileImageState> state, hstring path, bool pdf)
@@ -149,8 +151,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     state->width = width;
                     state->height = height;
                     SizeImage(state);
-                    if (const auto status = state->status.get()) status.Text(to_hstring(width) + L" × " + to_hstring(height));
-                    if (const auto image = state->image.get()) image.Source(bitmap);
+                    if (const auto& status = state->status) SetStatus(status, state->compact ? to_hstring(width) + L" × " + to_hstring(height) : hstring{});
+                    if (const auto& image = state->image) image.Source(bitmap);
                 }
             }
             catch (const hresult_error& error)
@@ -160,7 +162,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             catch (...) { failure = L"File could not be rendered."; }
             co_await ui;
             if (!failure.empty() && !state->closed && state->generation == generation)
-                if (const auto status = state->status.get()) status.Text(failure);
+                if (const auto& status = state->status) SetStatus(status, failure);
         }
     }
 
@@ -169,10 +171,37 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         using namespace Windows::UI::Xaml;
         namespace Controls = Windows::UI::Xaml::Controls;
         if (!preview || preview.FileKind().empty() || !preview.Error().empty()) return nullptr;
-        Controls::StackPanel root;
-        root.Spacing(6);
+        // In a pane this fills what it is given: one row of tools, and below it the file,
+        // which is the only thing that scrolls.
+        Controls::Panel root{ nullptr };
+        Controls::StackPanel tools;
         Controls::ScrollViewer scroll;
-        scroll.MaxHeight(compact ? 560 : 800);
+        if (compact)
+        {
+            Controls::StackPanel list;
+            list.Spacing(6);
+            scroll.MaxHeight(560);
+            root = list;
+        }
+        else
+        {
+            Controls::Grid grid;
+            for (auto row = 0; row < 3; ++row)
+            {
+                Controls::RowDefinition definition;
+                definition.Height({ 1, row == 2 ? GridUnitType::Star : GridUnitType::Auto });
+                grid.RowDefinitions().Append(definition);
+            }
+            tools.Orientation(Controls::Orientation::Horizontal);
+            tools.Spacing(4);
+            grid.Children().Append(tools);
+            Controls::Grid::SetRow(scroll, 2);
+            root = grid;
+        }
+        const auto addTool = [&](const FrameworkElement& tool) {
+            tools.Margin({ 0, 0, 0, 8 });
+            tools.Children().Append(tool);
+        };
         scroll.HorizontalScrollBarVisibility(Controls::ScrollBarVisibility::Auto);
         scroll.VerticalScrollBarVisibility(Controls::ScrollBarVisibility::Auto);
         if (preview.FileKind() == L"image" || preview.FileKind() == L"pdf")
@@ -184,40 +213,44 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             Controls::TextBlock status;
             status.Text(L"Loading preview…");
             status.TextWrapping(TextWrapping::Wrap);
-            state->status = make_weak(status);
+            state->status = status;
             if (!compact && preview.FileKind() == L"pdf")
             {
                 Controls::ComboBox pages;
+                Automation::AutomationProperties::SetName(pages, L"Page");
                 state->pages = make_weak(pages);
                 pages.SelectionChanged([state](const Windows::Foundation::IInspectable& sender, const Controls::SelectionChangedEventArgs&) {
                     const auto index = sender.as<Controls::ComboBox>().SelectedIndex();
                     if (!state->closed && index >= 0) RenderPage(state, static_cast<uint32_t>(index));
                 });
-                root.Children().Append(pages);
+                addTool(pages);
             }
             Controls::Image image;
             image.Stretch(Media::Stretch::Uniform);
-            state->image = make_weak(image);
+            Automation::AutomationProperties::SetName(image, preview.Title());
+            state->image = image;
             scroll.Content(image);
             if (!compact)
             {
                 scroll.ZoomMode(Controls::ZoomMode::Enabled);
                 scroll.MinZoomFactor(0.25f);
                 scroll.MaxZoomFactor(4.0f);
-                Controls::StackPanel zoom;
-                state->toolbar = make_weak(zoom);
-                zoom.Orientation(Controls::Orientation::Horizontal);
+                Controls::Grid::SetRow(status, 1);
+                image.HorizontalAlignment(HorizontalAlignment::Center);
+                image.VerticalAlignment(VerticalAlignment::Center);
                 Controls::Primitives::ToggleButton fit;
                 fit.Content(box_value(L"Fit"));
+                fit.IsChecked(true);
                 Controls::ToolTipService::SetToolTip(fit, box_value(L"Fit the whole image or page"));
                 state->fitButton = make_weak(fit);
                 fit.Click([state](auto&&, auto&&) {
                     state->fit = true;
+                    state->enlarge = true;
                     if (const auto button = state->fitButton.get()) button.IsChecked(true);
                     SizeImage(state);
                     if (const auto view = state->scroll.get()) view.ChangeView(0.0, 0.0, 1.0f, true);
                 });
-                zoom.Children().Append(fit);
+                addTool(fit);
                 for (const auto factor : { 0.5f, 1.0f, 2.0f })
                 {
                     Controls::Button button;
@@ -228,30 +261,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         SizeImage(state);
                         if (const auto view = state->scroll.get()) view.ChangeView(0.0, 0.0, factor, true);
                     });
-                    zoom.Children().Append(button);
+                    addTool(button);
                 }
-                root.Children().Append(zoom);
             }
             root.Children().Append(status);
             root.Unloaded([state](auto&&, auto&&) {
                 state->closed = true; ++state->generation; state->document = nullptr;
-                state->viewportChanged.revoke();
             });
-            root.Loaded([state, path = preview.FilePath(), pdf = preview.FileKind() == L"pdf"](const Windows::Foundation::IInspectable& sender, auto&&) {
+            root.Loaded([state, path = preview.FilePath(), pdf = preview.FileKind() == L"pdf"](auto&&, auto&&) {
                 state->closed = false;
-                auto parent = Media::VisualTreeHelper::GetParent(sender.as<DependencyObject>());
-                while (parent)
-                {
-                    if (const auto viewport = parent.try_as<Controls::ScrollViewer>())
-                    {
-                        state->viewport = make_weak(viewport);
-                        state->viewportChanged = viewport.SizeChanged(auto_revoke, [weak = std::weak_ptr<FileImageState>{ state }](auto&&, auto&&) {
-                            if (const auto current = weak.lock(); current && !current->closed && current->fit) SizeImage(current);
-                        });
-                        break;
-                    }
-                    parent = Media::VisualTreeHelper::GetParent(parent);
-                }
                 LoadImage(state, path, pdf);
             });
         }
@@ -311,11 +329,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 std::wstring result;
                 size_t start = 0;
                 size_t line = 1;
+                // As wide as the last one, so that every line starts at the same place.
+                const auto digits = std::to_wstring(std::count(body.begin(), body.end(), L'\n') + (body.ends_with(L'\n') ? 0 : 1)).size();
                 while (start < body.size())
                 {
                     const auto end = body.find(L'\n', start);
                     if (compact && line > 200) { more = true; break; }
-                    if (numbered && !compact) result += std::to_wstring(line) + L"  ";
+                    if (numbered && !compact)
+                    {
+                        const auto number = std::to_wstring(line);
+                        result.append(digits - std::min(digits, number.size()), L' ').append(number).append(2, L' ');
+                    }
                     result.append(body, start, end == std::wstring::npos ? body.size() - start : end - start + 1);
                     if (end == std::wstring::npos) break;
                     start = end + 1;
@@ -377,13 +401,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (!compact && sections.Size() > 1)
             {
                 Controls::ComboBox selector;
+                Automation::AutomationProperties::SetName(selector, L"Part of the file");
                 for (const auto& section : sections) selector.Items().Append(box_value(section.Label()));
                 selector.SelectionChanged([show](const Windows::Foundation::IInspectable& sender, const Controls::SelectionChangedEventArgs&) {
                     const auto index = sender.as<Controls::ComboBox>().SelectedIndex();
                     if (index >= 0) show(static_cast<uint32_t>(index));
                 });
                 selector.SelectedIndex(0);
-                root.Children().Append(selector);
+                addTool(selector);
             }
             scroll.Content(text);
             show(0);

@@ -2,7 +2,7 @@
     Copyright (c) Microsoft Corporation. All rights reserved. Licensed under
     the MIT License. See LICENSE in the project root for license information.
 -->
-<UserControl x:Class="TerminalApp.LinkPreviewPaneContent"
+<UserControl x:Class="TerminalApp.LinkPreviewView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -33,80 +33,15 @@
     <Grid x:Name="RootLayout"
           Padding="12,10"
           Background="{ThemeResource PageBackground}"
-          RowSpacing="8">
+          RowSpacing="4">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!--  Which integration answered, and the two things you can do to the pane itself.  -->
-        <Grid x:Name="PaneChromeHeader" Grid.Row="0"
-              ColumnSpacing="6">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <ContentControl x:Name="HeaderIcon"
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            IsTabStop="False" />
-            <TextBlock x:Name="IntegrationName"
-                       Grid.Column="1"
-                       VerticalAlignment="Center"
-                       Opacity="0.7" />
-            <!--  MinWidth/MinHeight are zeroed because the default style floors the ring above 16 px.  -->
-            <mux:ProgressRing x:Name="LoadingRing"
-                              Grid.Column="2"
-                              Width="16"
-                              Height="16"
-                              MinWidth="0"
-                              MinHeight="0"
-                              HorizontalAlignment="Left"
-                              VerticalAlignment="Center"
-                              IsActive="False"
-                              Visibility="Collapsed" />
-
-            <!--  "Show <integration> page": labelled from code with the integration's name, and only shown when it has a page to show.  -->
-            <Button x:Name="EmbedButton"
-                    Grid.Column="3"
-                    Padding="8,2"
-                    Click="_embedClick"
-                    Visibility="Collapsed" />
-            <Button x:Name="RefreshButton"
-                    x:Uid="LinkPreviewRefreshButton"
-                    Grid.Column="4"
-                    Padding="6,2"
-                    Click="_refreshClick">
-                <FontIcon FontFamily="Segoe UI, Segoe Fluent Icons, Segoe MDL2 Assets"
-                          FontSize="12"
-                          Glyph="&#xE72C;" />
-            </Button>
-            <Button x:Name="CloseButton"
-                    x:Uid="LinkPreviewCloseButton"
-                    Grid.Column="5"
-                    Padding="6,2"
-                    Click="_closeClick">
-                <FontIcon FontFamily="Segoe UI, Segoe Fluent Icons, Segoe MDL2 Assets"
-                          FontSize="12"
-                          Glyph="&#xE8BB;" />
-            </Button>
-        </Grid>
-
-        <StackPanel Grid.Row="1" Spacing="6">
-            <HyperlinkButton x:Name="SourceLink" Padding="0" HorizontalAlignment="Left">
-                <TextBlock x:Name="SourceLinkText" TextWrapping="Wrap" />
-            </HyperlinkButton>
-
+        <StackPanel Grid.Row="0" Spacing="6">
             <!--
                 The ticket and whatever it hangs off, the way Jira's own breadcrumb
                 reads: AT-33 / AT-144, each with its work type's icon. Filled in by
@@ -118,7 +53,7 @@
                         Spacing="4" />
 
             <TextBlock x:Name="TitleText"
-                       FontSize="18"
+                       FontSize="15"
                        FontWeight="SemiBold"
                        IsTextSelectionEnabled="True"
                        TextWrapping="Wrap">
@@ -222,19 +157,19 @@
         </StackPanel>
 
         <TextBlock x:Name="ErrorText"
-                   Grid.Row="2"
+                   Grid.Row="1"
                    Opacity="0.8"
                    TextWrapping="Wrap"
                    Visibility="Collapsed" />
 
         <StackPanel x:Name="TabStrip"
-                    Grid.Row="3"
+                    Grid.Row="2"
                     Orientation="Horizontal"
                     Spacing="2"
                     Visibility="Collapsed" />
 
         <ScrollViewer x:Name="ContentScroll"
-                      Grid.Row="4"
+                      Grid.Row="3"
                       HorizontalScrollBarVisibility="Disabled"
                       HorizontalScrollMode="Disabled"
                       IsTabStop="False"
@@ -258,22 +193,10 @@
             a Background: without one it is not hit-testable.
         -->
         <Grid x:Name="EmbedHost"
-              Grid.Row="3"
+              Grid.Row="2"
               Grid.RowSpan="2"
               Background="Transparent"
               Visibility="Collapsed" />
 
-
-
-        <StackPanel Grid.Row="6" Spacing="8">
-            <ToggleButton x:Name="PinLinkButton"
-                          Content="Pin link"
-                          HorizontalAlignment="Left"
-                          ToolTipService.ToolTip="Keep this link. Other hovered links appear temporarily."
-                          Click="_pinClick" />
-            <ToggleSwitch x:Name="HideTooltipsSwitch"
-                          x:Uid="LinkPreviewHideTooltipsSwitch"
-                          Toggled="_hideTooltipsToggled" />
-        </StackPanel>
     </Grid>
 </UserControl>

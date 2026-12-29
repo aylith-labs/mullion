@@ -1120,9 +1120,10 @@ namespace
             filter.IgnorableServerCertificateErrors().Append(ChainValidationResult::IncompleteChain);
         }
 
-        WWH::HttpClient client{ filter };
-        client.DefaultRequestHeaders().UserAgent().TryParseAdd(L"WindowsTerminal");
-        return client;
+        // Nothing goes into its DefaultRequestHeaders: several requests are sent with one client
+        // at the same moment, and with headers in there Windows now and then refuses one of
+        // them (E_CHANGED_STATE) before it is sent.
+        return WWH::HttpClient{ filter };
     }
 
     std::wstring BasicAuthToken(const std::wstring& user, const std::wstring& password)
@@ -1180,6 +1181,7 @@ namespace
 
         const WWH::HttpMethod method{ winrt::hstring{ call.Method.empty() ? std::wstring_view{ L"GET" } : call.Method } };
         const WWH::HttpRequestMessage request{ method, Uri{ winrt::hstring{ url } } };
+        request.Headers().UserAgent().TryParseAdd(L"WindowsTerminal");
 
         if (call.Headers)
         {
