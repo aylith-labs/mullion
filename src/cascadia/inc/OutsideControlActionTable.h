@@ -106,7 +106,7 @@ namespace OutsideGate
         // A new window.
         { "PopOutPane", "popOutPane", "", true },
         { "ReadAloud", "readAloud", "" },
-        { "ToggleStreamerMode", "toggleStreamerMode", "" },
+        { "ToggleStreamerMode", "toggleStreamerMode", "", false, L"Turn streamer mode, which hides secrets, on or off" },
         // These two bring a window to the front, or hide it.
         { "GlobalSummon", "globalSummon", "name desktop monitor toggleVisibility dropdownDuration", true },
         { "QuakeMode", "quakeMode", "name desktop monitor toggleVisibility dropdownDuration", true },
@@ -222,14 +222,24 @@ namespace OutsideGate
             "ToggleAlwaysOnTop",
             "ToggleFullscreen",
             "SetFullScreen",
+            // Windows activates a window it maximizes or restores.
+            "SetMaximized",
         };
         return details::IsOneOf(name, names);
+    }
+
+    // A window with this name drops down over the others, whatever it was
+    // before. TerminalWindow compares it just like this.
+    inline bool IsDropDownName(std::wstring_view name) noexcept
+    {
+        return name == L"_quake";
     }
 
     // Where an action may stand in a multipleActions.
     enum class InList
     {
-        // It leaves the pane, the tab and the focus where they are.
+        // It leaves the pane and the tab as they are, so what comes after it
+        // still acts there. The search box or a name box may take the keyboard.
         Anywhere,
         // What comes after it could act somewhere else than the question says.
         // This is also for an action nobody has thought about.

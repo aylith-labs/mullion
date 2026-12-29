@@ -23,6 +23,7 @@
 #include "pch.h"
 #include "TerminalPage.h"
 #include "LinkPreviewPaneContent.h"
+#include "PoppedOutPaneContent.h"
 #include "PaneSessionCapture.h"
 #include "ControlPipeRunning.g.h"
 #include "../inc/OutsideControlActionTable.h"
@@ -163,6 +164,13 @@ namespace
                 return settingsUIHost == MTSM::SettingsUIHost::Window;
             }
             return true;
+        }
+
+        // The window would drop down over whatever is in front.
+        case MTSM::ShortcutAction::RenameWindow:
+        {
+            const auto renameArgs{ args ? args.try_as<MTSM::RenameWindowArgs>() : nullptr };
+            return renameArgs && ::OutsideGate::IsDropDownName(renameArgs.Name());
         }
 
         // Without a path it shows a file picker, a modal dialog of its own.
@@ -428,7 +436,15 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_controlPipeWouldEnd(const MTSM::ActionAndArgs& action, uint32_t tabIndex, const std::shared_ptr<Pane>& pane, ControlPipeEnding& ending) const
     {
         const auto add = [&](const std::shared_ptr<Pane>& one) {
-            const auto control = one ? one->GetTerminalControl() : nullptr;
+            auto control = one ? one->GetTerminalControl() : nullptr;
+            if (one && !control)
+            {
+                // The place of a pane in a small window of its own. Closing it
+                // closes the program there.
+                const auto place = PoppedOutPaneContent::Find(one->GetContent());
+                const auto program = place ? place->Program() : nullptr;
+                control = program ? program.GetTermControl() : nullptr;
+            }
             if (!control)
             {
                 return;

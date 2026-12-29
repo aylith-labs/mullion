@@ -110,24 +110,22 @@ namespace OutsideGate
 
         ~Service()
         {
-            if (_tell)
+            // Either of them can set the other one, so first neither is set
+            // any more.
             {
-                SetThreadpoolTimer(_tell, nullptr, 0, 0);
-                WaitForThreadpoolTimerCallbacks(_tell, TRUE);
-                CloseThreadpoolTimer(std::exchange(_tell, nullptr));
+                const std::scoped_lock lock{ _lock };
+                _isClosing = true;
             }
-            if (_retry)
+            for (const auto timer : { _tell, _retry })
             {
-                SetThreadpoolTimer(_retry, nullptr, 0, 0);
-                WaitForThreadpoolTimerCallbacks(_retry, TRUE);
+                if (timer)
+                {
+                    SetThreadpoolTimer(timer, nullptr, 0, 0);
+                    WaitForThreadpoolTimerCallbacks(timer, TRUE);
+                    CloseThreadpoolTimer(timer);
+                }
             }
             Flush();
-            if (_retry)
-            {
-                SetThreadpoolTimer(_retry, nullptr, 0, 0);
-                WaitForThreadpoolTimerCallbacks(_retry, TRUE);
-                CloseThreadpoolTimer(_retry);
-            }
         }
 
         // Saves what isn't saved at once: when a program last asked, and how
@@ -541,7 +539,7 @@ namespace OutsideGate
         uint32_t _toTell() noexcept
         {
             const auto now = GetTickCount64();
-            if (_untold == ChangedActivity && _tell && now - _toldAt < _world.tellMilliseconds)
+            if (_untold == ChangedActivity && _tell && !_isClosing && now - _toldAt < _world.tellMilliseconds)
             {
                 if (!std::exchange(_tellIsSet, true))
                 {
@@ -706,7 +704,7 @@ namespace OutsideGate
         void _failed() noexcept
         {
             _saveError = _file.Error();
-            if (_retry)
+            if (_retry && !_isClosing)
             {
                 auto due = -static_cast<int64_t>(_world.retryMilliseconds) * 10000;
                 FILETIME time{ static_cast<DWORD>(due), static_cast<DWORD>(due >> 32) };
@@ -750,6 +748,7 @@ namespace OutsideGate
         uint32_t _untold{ 0 };
         uint64_t _toldAt{ 0 };
         bool _tellIsSet{ false };
+        bool _isClosing{ false };
         Time _savedAt{ 0 };
         // Whether what is in the file, or that there is none, is known.
         bool _known{ false };

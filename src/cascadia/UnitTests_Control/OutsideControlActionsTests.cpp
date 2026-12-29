@@ -224,6 +224,12 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","newArgument":1})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"closeTab","Index":1})"));
         VERIFY_IS_TRUE(_refused(LR"({"action":"newTab","!resumeCommand":"x"})"));
+        // quakeMode by another name.
+        VERIFY_IS_TRUE(_refused(LR"({"action":"renameWindow","name":"_quake"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"renameWindow","name":"\u005fquake"})"));
+        VERIFY_IS_TRUE(_refused(LR"({"action":"multipleActions","actions":["scrollUp",{"action":"renameWindow","name":"_quake"}]})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"renameWindow","name":"quake"})"));
+        VERIFY_IS_FALSE(_refused(LR"({"action":"renameTab","title":"_quake"})"));
         // The first of two would be shown, and the last one done.
         VERIFY_IS_TRUE(ReadAction(LR"({"action":"newTab","commandline":"a","commandline":"b"})").status == Status::Bad);
 
@@ -237,6 +243,8 @@ namespace ControlUnitTests
     {
         VERIFY_ARE_EQUAL(std::wstring{ L"Close other tabs: index 2" }, _name(LR"({"action":"closeOtherTabs","index":2})"));
         VERIFY_ARE_EQUAL(std::wstring{ L"New tab" }, _name(LR"("newTab")"));
+        // On or off is all that its own name says.
+        VERIFY_IS_TRUE(_name(LR"("toggleStreamerMode")").find(L"secrets") != std::wstring::npos);
         VERIFY_ARE_EQUAL(std::wstring{ L"Select all" }, _name(LR"({"action":"selectAll"})"));
         // It would end what runs in other windows too.
         VERIFY_IS_TRUE(_refused(LR"("quit")"));
@@ -372,7 +380,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(ReadAction(LR"({"action":"closeTab","index":3})").closes);
         VERIFY_IS_TRUE(ReadAction(LR"("restartConnection")").closes);
         VERIFY_IS_FALSE(ReadAction(LR"("newTab")").closes);
-        for (const auto json : { LR"("toggleAlwaysOnTop")", LR"("toggleFullscreen")", LR"({"action":"setFullScreen","isFullScreen":true})", LR"({"action":"multipleActions","actions":["scrollUp","toggleFullscreen"]})" })
+        for (const auto json : { LR"("toggleAlwaysOnTop")", LR"("toggleFullscreen")", LR"({"action":"setFullScreen","isFullScreen":true})", LR"({"action":"setMaximized","isMaximized":false})", LR"({"action":"multipleActions","actions":["scrollUp","toggleFullscreen"]})" })
         {
             VERIFY_IS_TRUE(ReadAction(json).comesToFront, json);
         }

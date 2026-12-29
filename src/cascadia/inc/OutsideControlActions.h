@@ -172,6 +172,11 @@ namespace OutsideGate
                     return;
                 }
                 const auto& value = json[argument];
+                if (known->key == "renameWindow" && value.isString() && IsDropDownName(WideOf(value.asString())))
+                {
+                    out.status = Status::Refused;
+                    return;
+                }
                 if (isList)
                 {
                     if (!value.isArray())

@@ -316,6 +316,7 @@ two.
 | In `multipleActions` (when it asks): `sendInput`, `exportBuffer`, `restoreLastClosed`, and everything that closes or restarts a pane or moves tabs to shefrd | A question is about one text, or about what would end in one place. Send it as a request of its own. |
 | In `multipleActions` (when it asks): any step behind one that changes the focus, the tab or the pane | It would act somewhere else than the question says. An action Mullion has no place for in a list counts as one that does. |
 | `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
+| `renameWindow` to `_quake` | A window with that name drops down over the others. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
 | `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
 | `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` is allowed unless `settingsUIHost` is `"window"`. |
@@ -463,7 +464,7 @@ Windows are told about what was only added to the list once a second at most.
 | `ping`, `skill` | none | never asked about |
 
 `run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`, except
-when it only types. `toggleAlwaysOnTop`, `toggleFullscreen` and `setFullScreen` can put the window above
+when it only types. `toggleAlwaysOnTop`, `toggleFullscreen`, `setFullScreen` and `setMaximized` can put the window above
 others, so they need a yes to both kinds: running an action and bringing a tab to the front. "Always"
 for an action means that action with exactly those arguments, because `newTab` with a command line is
 not `newTab`.
@@ -477,7 +478,8 @@ The question names an action with every argument it was sent, each with its whol
 `"` and `\` have a `\` before them, and what has no picture is named between ⟨ and ⟩. What the
 list can't show whole can't be allowed for later: an action of more than 1,000 characters or 20
 steps is `denied` without a question, and a longer text in the list has no "Allow next time". An
-action that closes panes also names the programs running in them.
+action that closes panes also names the programs running in them, those in a popped-out window that
+belongs to one of them included. A scratchpad has no program, so it isn't named.
 
 After a yes the pane is found again by a number that only Mullion gives and gives once, so a tab that
 moved meanwhile is still the right one, and `requireContains` is checked again. A session isn't enough,
@@ -633,6 +635,9 @@ run as you: Windows doesn't separate those, and one of them can
   To get a key that way, a Mullion that starts later has to be given the same process id by chance;
 - start a Mullion of its own. `mullion-pipe` tells it from yours by its package or its path, so a
   key for a Mullion that lies in a folder other programs can write to is only as safe as that folder;
+- answer on a pipe with Mullion's name. `mullion-pipe` talks to Mullion only. A client of your own has to
+  look for itself who made the pipe before it believes what is said there;
+- turn streamer mode off once it may run any action, so that secrets show on a screen you share;
 - give any name. A name in quotes is a claim. A script that is blocked by name and comes back under
   another one is asked about again, not refused;
 - ask again right after a no, or fill the 20 places, so that others get `busy`.
