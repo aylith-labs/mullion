@@ -2556,7 +2556,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
     const auto admin = _app.Logic().IsRunningElevated();
     const auto filenamePrefix = admin ? L"elevated_"sv : L"buffer_"sv;
     const auto persistBuffers = firstWindowPreference == FirstWindowPreference::PersistedLayoutAndContent;
+    const auto unsentPrefix = admin ? L"unsent-elevated_"sv : L"unsent_"sv;
     std::unordered_set<std::wstring, til::transparent_hstring_hash, til::transparent_hstring_equal_to> bufferFilenames;
+    // Text typed into an agent and not sent (TerminalPage.UnsentText.cpp). Goes with the layout,
+    // whether or not what is on the screen is kept.
+    std::unordered_set<std::wstring, til::transparent_hstring_hash, til::transparent_hstring_equal_to> unsentFilenames;
 
     if (persistBuffers)
     {
@@ -2569,7 +2573,10 @@ void WindowEmperor::_finalizeSessionPersistence() const
                 bufferFilenames.emplace(std::move(filename));
             }
         }
+    }
 
+    if (wantsPersistence)
+    {
         // Windows that closed earlier wrote theirs then, and need them when they
         // are opened again: recently closed ones, saved workspaces, and those that
         // _restoreWindowsClosedOnTheWayOut just queued for the next launch.
@@ -2594,7 +2601,11 @@ void WindowEmperor::_finalizeSessionPersistence() const
                 {
                     if (const auto sessionId = terminal.SessionId(); sessionId != winrt::guid{})
                     {
-                        bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId));
+                        if (persistBuffers)
+                        {
+                            bufferFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), filenamePrefix, sessionId));
+                        }
+                        unsentFilenames.emplace(fmt::format(FMT_COMPILE(L"{}{}.txt"), unsentPrefix, sessionId));
                     }
                 }
             }
@@ -2619,9 +2630,8 @@ void WindowEmperor::_finalizeSessionPersistence() const
     }
 
     // Now remove the "buffer_{guid}.txt" files that shouldn't be there.
-    if (_needsPersistenceCleanup)
-    {
-        const auto filter = fmt::format(FMT_COMPILE(L"{}\\{}*"), settingsDirectory.native(), filenamePrefix);
+    const auto removeOthers = [&](const std::wstring_view prefix, const auto& filenames) {
+        const auto filter = fmt::format(FMT_COMPILE(L"{}\\{}*"), settingsDirectory.native(), prefix);
 
         // This could also use std::filesystem::directory_iterator.
         // I was just slightly bothered by how it doesn't have a O(1) .filename()
@@ -2638,12 +2648,18 @@ void WindowEmperor::_finalizeSessionPersistence() const
         {
             const auto nameLen = wcsnlen_s(&ffd.cFileName[0], ARRAYSIZE(ffd.cFileName));
             const std::wstring_view filename{ &ffd.cFileName[0], nameLen };
-            if (!bufferFilenames.contains(filename))
+            if (!filenames.contains(filename))
             {
                 std::filesystem::remove(settingsDirectory / filename);
             }
         } while (FindNextFileW(handle.get(), &ffd));
+    };
+    if (_needsPersistenceCleanup)
+    {
+        removeOthers(filenamePrefix, bufferFilenames);
     }
+    // What somebody typed is not left lying around for a pane that will not come back.
+    removeOthers(unsentPrefix, unsentFilenames);
 }
 
 void WindowEmperor::_notificationAreaMenuRequested(const WPARAM wParam)

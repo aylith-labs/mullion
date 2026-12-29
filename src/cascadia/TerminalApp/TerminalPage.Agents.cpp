@@ -56,7 +56,7 @@ namespace winrt::TerminalApp::implementation
 
     // Method Description:
     // - The agent in a pane, or null.
-    static const Agents::Agent* _agentIn(const winrt::TerminalApp::TerminalPaneContent& content)
+    const Agents::Agent* TerminalPage::_agentIn(const winrt::TerminalApp::TerminalPaneContent& content)
     {
         if (const auto status = content.GetTermControl().GetProgramStatus())
         {

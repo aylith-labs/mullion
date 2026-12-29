@@ -31,6 +31,11 @@ namespace TerminalAppLocalTests
     class SettingsTests;
 }
 
+namespace Mullion::Agents
+{
+    struct Agent;
+}
+
 // Only named by reference here; the definition is in SlotPromotion.h, which
 // TerminalPage.SlotPromotion.cpp includes.
 namespace TerminalApp::SlotPromotion
@@ -58,6 +63,8 @@ namespace winrt::Microsoft::Terminal::Settings
 
 namespace winrt::TerminalApp::implementation
 {
+    struct TerminalPaneContent;
+
     struct TerminalSettingsCache;
 
     inline constexpr uint32_t DefaultRowsToScroll{ 3 };
@@ -609,6 +616,16 @@ namespace winrt::TerminalApp::implementation
         void _WatchForAgents(const Microsoft::Terminal::Control::TermControl& control);
         safe_void_coroutine _LookForAgents();
         void _UpdateAllTabIcons();
+        static const ::Mullion::Agents::Agent* _agentIn(const winrt::TerminalApp::TerminalPaneContent& content);
+
+        // Text typed into an agent and not sent. See TerminalPage.UnsentText.cpp.
+        SafeDispatcherTimer _unsentTextTimer;
+        void _SetUpUnsentText();
+        void _LookForUnsentText();
+        void _LookAtPrompt(const winrt::TerminalApp::TerminalPaneContent& content);
+        void _OweUnsentText(const Microsoft::Terminal::Control::TermControl& control);
+        void _RememberPaste(uint64_t contentId, std::wstring_view text);
+        winrt::com_ptr<TerminalPaneContent> _ContentOf(uint64_t contentId) const;
         winrt::hstring _AgentIcon(const winrt::TerminalApp::IPaneContent& content) const;
         winrt::Microsoft::Terminal::UI::WorkingLook _WorkingLook() const;
 

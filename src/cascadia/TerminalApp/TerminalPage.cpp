@@ -367,6 +367,8 @@ namespace winrt::TerminalApp::implementation
             _RefreshUIForSettingsReload();
         }
 
+        _SetUpUnsentText();
+
         // Upon settings update we reload the system settings for scrolling as well.
         // TODO: consider reloading this value periodically.
         _systemRowsToScroll = _ReadSystemRowsToScroll();
@@ -4687,6 +4689,8 @@ namespace winrt::TerminalApp::implementation
         co_await wil::resume_foreground(dispatcher);
         if (const auto strongThis = weakThis.get())
         {
+            strongThis->_RememberPaste(sourceId, text);
+
             if (const auto& tab{ strongThis->_GetFocusedTabImpl() })
             {
                 if (tab->TabStatus().IsInputBroadcastActive())

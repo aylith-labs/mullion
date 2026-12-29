@@ -6,6 +6,7 @@
 #include "BellEventArgs.g.h"
 #include "NotificationEventArgs.g.h"
 #include "BasicPaneEvents.h"
+#include "../inc/PromptBox.h"
 
 namespace Mullion::Agents
 {
@@ -85,6 +86,9 @@ namespace winrt::TerminalApp::implementation
             std::chrono::steady_clock::time_point NextLook{};
         };
         ForegroundProgram Foreground;
+
+        // What its agent's prompt holds. See TerminalPage.UnsentText.cpp.
+        ::Mullion::PromptBox::Keeper UnsentText;
 
         winrt::hstring Title() { return _control.Title(); }
         uint64_t TaskbarState() { return _control.TaskbarState(); }

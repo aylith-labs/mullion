@@ -2751,6 +2751,11 @@
           "description": "When set to true, a pane that was running a known coding agent (claude, codex, copilot, and similar) reopens the same conversation on the next start, keeping the flags it was launched with. Requires firstWindowPreference to be persistedLayout or persistedLayoutAndContent.",
           "type": "boolean"
         },
+        "keepUnsentText": {
+          "default": false,
+          "description": "When set to true, text typed into a coding agent and not sent is saved every two seconds in a file beside the settings, and put back into the agent's prompt, without sending it, when the pane is restored and resumeAgents reopens the conversation. Works for Claude Code, Cline, Codex, Copilot, Gemini, Kilo, Kimi, Mastra Code, omp, OpenCode, pi and Qwen Code. Turning it off removes the saved files.",
+          "type": "boolean"
+        },
         "resumeMultiplexers": {
           "default": true,
           "description": "When set to true, a pane that was running a session multiplexer (shefrd, herdr, tmux, screen, zellij) re-runs it on the next start, reattaching to the session its server is still holding. Requires firstWindowPreference to be persistedLayout or persistedLayoutAndContent.",
