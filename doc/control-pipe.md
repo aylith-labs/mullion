@@ -94,7 +94,7 @@ Every response carries `"ok"`. On failure:
 | `blocked` | This program, or this kind of request, is blocked. **Nothing was done**, and asking again gives the same answer. |
 | `no-answer` | Nobody answered in time, or nobody is at the PC. **Nothing was done.** |
 | `busy` | Too many requests are waiting for an answer already. **Nothing was done.** |
-| `changed` | `run-action` only: the panes it would close, or what runs in them, are not what the question said any more. **Nothing was done.** Look again before you send it again. |
+| `changed` | `run-action` only: each of the 3 times it was allowed, it would by then have closed other panes or ended other programs than the question said. **Nothing was done.** Look again before you send it again. |
 
 The last four are new in protocol version 3 and only come when Mullion [asks first](#asking-first).
 They carry a `message` in plain words, to show rather than to compare.
@@ -268,6 +268,10 @@ onto another pane is unzoomed), each step skipped when it is already so. **The w
 raised, restored or activated**; there is no summon, unlike `focus-pane`. Then the action goes
 through the window's normal dispatch, the same one a key binding uses.
 
+`sendInput` on its own is the exception: it is done like `send-input`, so no tab is selected. Nothing
+the pipe types goes to more than one pane, even where typing is broadcast to all panes of a tab. In a
+popped-out window, `newTab` and `openSettings` go to the window it came from, which isn't raised.
+
 `handled` is the dispatcher's answer: `false` is an action that parsed but that nothing took here
 (`copy` with no selection, say), which is not an error. `globalSummon` and `quakeMode` always
 answer `handled:false`: they are hotkeys the window manager registers, and their in-window handlers
@@ -296,7 +300,8 @@ These are answered `action-not-allowed` with nothing done. The list lives in `Is
 When Mullion [asks first](#asking-first), the actions inside `multipleActions` and `wt` are held to
 the same list, and so is every argument: `OutsideControlActionTable.h` names each action with the
 arguments it may have, and what isn't in there is refused. An argument Mullion doesn't know is
-refused too, instead of ignored. A test reads the settings model's sources and fails for an action
+refused too, instead of ignored. A `multipleActions` is for steps that stay where they are: it types
+nothing and closes nothing, and a step that changes the focus, the tab or the pane can only be the last. A test reads the settings model's sources and fails for an action
 or an argument the table doesn't name, so a new one is refused until somebody has decided. With
 asking off, only the outer action is looked at, so a refused action gets through inside one of those
 two.
@@ -307,10 +312,9 @@ two.
 | `paste` | Types what is on the clipboard at that moment. Any program can put something there, so nobody could say what they allow. `send-input` says what it types. |
 | `newTab`, `splitPane` with `resumeCommand`, `sessionId` or `__content`, and with `appendCommandLine` when it asks | They type a command into the new shell, or bring back something only Mullion knows of. |
 | `newWindow`, `openWorkspace`, `popOutPane` | Open a new window. |
-| `newTab`, `openSettings` in a popped-out window (when it asks) | Go to the window it came from and raise that. |
-| `quit` (when it asks) | Ends what runs in every window, and the question is about one. |
-| `sendInput` in `multipleActions`, in a tab where typing is broadcast (when it asks) | Would type into panes the question isn't about. |
-| In `multipleActions`, after another step (when it asks): `sendInput`, `exportBuffer`, `restoreLastClosed`, and everything that closes or restarts a pane | The question is about one tab and what runs in it. After another step they would act somewhere else. |
+| `quit` | Ends what runs in every window, and a request is about one pane. |
+| In `multipleActions` (when it asks): `sendInput`, `exportBuffer`, `restoreLastClosed`, and everything that closes or restarts a pane or moves tabs to shefrd | A question is about one text, or about what would end in one place. Send it as a request of its own. |
+| In `multipleActions` (when it asks): any step behind one that changes the focus, the tab or the pane | It would act somewhere else than the question says. An action Mullion has no place for in a list counts as one that does. |
 | `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
 | `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
@@ -435,9 +439,11 @@ Unless `experimental.controlPipeAsks` is off, a request goes through these in or
 applies decides:
 
 1. It is valid, with a `reason` and a `caller`.
-2. The program is blocked: `blocked`.
-3. It is longer than a question can show: `denied`.
-4. Its action isn't one of the [refused](#refused-actions).
+2. It is longer than a question can show: `denied`, whoever sends it and whatever is allowed. What was
+   not read to the end can't be said to be one thing or another.
+3. The program is blocked: `blocked`.
+4. Its action is one of the [refused](#refused-actions): `action-not-allowed`. If 6 or 7 say no to it as
+   well, that is the answer.
 5. Everything is allowed for an hour: it is done.
 6. There is a saved answer for this program and this kind of request: that one.
 7. The setting for the kind says allow or block: that.
@@ -446,6 +452,7 @@ applies decides:
 10. A person is asked. No answer within 60 seconds (30 to 300) is `no-answer`.
 
 The first four need no window, so a program that is blocked or sends too much doesn't slow one down.
+Windows are told about what was only added to the list once a second at most.
 
 | Request | Kind | Unless changed |
 |---|---|---|
@@ -456,28 +463,40 @@ The first four need no window, so a program that is blocked or sends too much do
 | `ping`, `skill` | none | never asked about |
 
 `run-action` selects the tab it acts in, within its window, whatever is set for `focus-pane`, except
-when it only types. `toggleAlwaysOnTop` and the full screen actions count as running an action too,
-although they can put the window above others. A `multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
-action with exactly those arguments, because `newTab` with a command line is not `newTab`.
+when it only types. `toggleAlwaysOnTop`, `toggleFullscreen` and `setFullScreen` can put the window above
+others, so they need a yes to both kinds: running an action and bringing a tab to the front. "Always"
+for an action means that action with exactly those arguments, because `newTab` with a command line is
+not `newTab`.
 
-The question names an action with every argument it was sent, each with its whole value. What the
+An action that closes panes or restarts one can only be allowed once, or refused: what it would end the
+next time, nobody has seen. That is so for `closePane`, `closeOtherPanes`, `closeTab`, `closeOtherTabs`,
+`closeTabsAfter`, `closeTabGroup`, `closeWindow`, `restartConnection` and the two that move tabs to shefrd.
+Who may run any action (a setting for the kind or for the program) may do these too.
+
+The question names an action with every argument it was sent, each with its whole value. In a value,
+`"` and `\` have a `\` before them, and what has no picture is named between ⟨ and ⟩. What the
 list can't show whole can't be allowed for later: an action of more than 1,000 characters or 20
 steps is `denied` without a question, and a longer text in the list has no "Allow next time". An
-action that closes panes also names the programs running in them. "Always" for such an action means
-in any tab, whatever runs there then.
+action that closes panes also names the programs running in them.
 
-After a yes the pane is found again by its session, so a tab that moved meanwhile is still the
-right one, and `requireContains` is checked again. If two panes have that session, neither is. An
-action that closes panes is only done if they and the programs in them are still those the question
-named; otherwise it is `changed`. Requests of one program that arrive while its
-question is open join it. A yes covers those that were on the screen for 700 ms, and nothing later: a
-request that joins at the last moment stays open. A no is possible at once and covers all of them. A
-request of another process that gives the same name is marked as one, and an answer for longer than
-once doesn't cover it. The `"\r"` that
-follows an allowed text within 10 seconds, to the same pane, is covered by that answer.
+After a yes the pane is found again by a number that only Mullion gives and gives once, so a tab that
+moved meanwhile is still the right one, and `requireContains` is checked again. A session isn't enough,
+because whoever starts a pane can choose it: a request that names a session two panes have gets
+`no-such-pane`. An action that closes panes is only done if the tabs, the panes and the programs in them
+are still those the question named. If they aren't, nothing is done and the person is asked again, with
+what would end now. "Next time" is for the same tabs, panes and programs too.
+
+Requests of one program that arrive while its question is open join it. A yes covers those that a card
+has shown in one place for 700 ms, and nothing else. A request that joins at the last moment stays open,
+and so does one that moved up because another before it went away. Nothing can be allowed that no card
+has shown. A no is possible at once and covers all of them. A request of another process that gives the
+same name is marked as one, and an answer for longer than once doesn't cover it. The `"\r"` that follows
+an allowed text within 10 seconds, to the same pane, is covered by that answer, unless the text ended
+with an Enter itself.
 
 At most 8 requests of one program wait, and 20 in all; one more is `busy`. A text of more than
-16,384 characters is `denied` without a question, since nobody would read it. `needle-gone` is
+16,384 characters is `denied` without a question, since nobody would read it, and so is a
+`requireContains` or `containing` of that length. `needle-gone` is
 answered early only to a program that may read that tab; others are asked first, or the error would
 tell them what is on the screen.
 
@@ -496,8 +515,8 @@ request of another process that gives the same name is marked: any yes allows th
 
 It never takes the keyboard. Typing goes on in the shell and a key that is held down presses nothing.
 A button that allows something works only after what it stands for has been on screen for 0.7
-seconds in the window somebody works in: coming back to Mullion starts that time again. Refusing and
-blocking work at once. A request that joins a question rests alone: it is
+seconds in the window somebody works in, counted from when it was drawn: coming back to Mullion starts
+that time again. Refusing and blocking work at once. A request that joins a question rests alone: it is
 drawn faint, and until then a yes covers only the others, with the number on the button. `Ctrl+Shift+Y`
 (`openOutsideControl`) puts the keyboard on the question, not on a button; Tab and the arrows go on
 from there, Esc goes back. A screen reader hears a question arrive.
@@ -527,7 +546,7 @@ by what the program says about itself:
 | One that Windows can't say enough about: its file isn't the one it runs, or it runs as administrator or as another user | The start of `caller`, in quotes, with a warning | Nothing. It is asked about each time. |
 | Its own program, signed | Product name from its file | The file's path and publisher |
 | Its own program, not signed | File name | The file's path and content; a changed file, or a copy elsewhere, asks again. Blocked, it is blocked wherever it lies. |
-| Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, VS Code, a shell or other interpreter), or anything from WSL | The start of `caller`, in quotes | A key |
+| Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, AutoHotkey, VS Code, a shell or other interpreter, an editor or a debugger that takes commands), the exe of a .NET program, or anything from WSL | The start of `caller`, in quotes | A key |
 
 A file's path isn't enough, since a process keeps the path it was started with after its folder was
 renamed and another file put there. So Mullion compares the file with what the process really runs.
@@ -535,6 +554,12 @@ Windows has no documented call for that; it uses `NtQueryInformationProcess` wit
 `ProcessImageFileMapping`, and a program is unknown if that fails for whatever reason. A program that
 runs scripts is recognized by its file's own name, its version information and what it is built
 from, so a renamed copy or a hard link is still one.
+
+The exe of most .NET programs only starts the library beside it, and stays the same file with the same
+signature when that library is another one. So an exe counts as one that runs scripts if it looks for
+.NET (`hostfxr`), or if a `.dll` or `.runtimeconfig.json` of the same name lies beside it at that moment.
+That can take in a program that only happens to have such a library. It works like a script then: it
+needs a key to be allowed for good.
 
 A blocked program of the last kind is blocked by the name it gives. The command line, the parent
 process and the script's file are shown under "can be made up" and decide nothing.
@@ -558,12 +583,13 @@ runs in the same host in that one tab.
 Behind the `@` is the Mullion it is for: its package, or the path of its exe if it has none. Any
 program can open a pipe called `wt-control-<pid>`, and one that is sent a key has it. So before you
 send one, ask Windows which process is on the other end (`GetNamedPipeServerProcessId`), and compare
-its pid with the one in the pipe's name and its package or path with the key. The part behind the `@`
+its pid with the one in the pipe's name and its package or path with the key. A text you type is worth
+the same check: whoever is on the other end reads it. The part behind the `@`
 is not a secret, and Mullion takes the key with or without it.
 
 `mullion-pipe` and `mullion-pipe.ps1` do that. They send `MULLION_KEY` only to the Mullion it is
 for, print a key they receive on stderr, and say `canKeepKey` when `MULLION_KEEP_KEY=1` or a key is
-set. They store none: every agent runs the same file.
+set. `send` and `focus` send nothing at all to a program that isn't a Mullion. They store none: every agent runs the same file.
 
 ### The reason
 
@@ -593,9 +619,9 @@ run as you: Windows doesn't separate those, and one of them can
 - write lines into the activity log, and so be offered as a program you have used before when asking
   is turned on. The list says what each would be allowed;
 - read a key another program keeps in a file or its environment, and use it;
-- load itself into an allowed program, change a library that lies beside it (the exe of a .NET
-  program is only a starter for one), or start one that does what it is told: an allowed editor or
-  launcher acts for whoever controls it;
+- load itself into an allowed program, change a library that lies beside it, or start one that does what
+  it is told: an allowed editor or launcher acts for whoever controls it. Mullion knows the common ones
+  that run scripts. One it doesn't know, or one that hides what it is, counts as a program of its own;
 - start from a file and change what is in the file afterwards, which takes calls that no ordinary
   program makes. Windows still says it runs that file. For a program in a folder that only an
   administrator can write to, nobody can do that;
