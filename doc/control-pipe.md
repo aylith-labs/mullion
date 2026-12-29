@@ -44,6 +44,10 @@ The `controlPipe` global setting, **default `true` in this fork**:
 It is re-read on every settings reload, so flipping it takes effect without restarting the Terminal.
 With it off, the pipe does not exist and a client sees nothing to connect to.
 
+`experimental.controlPipeAsks`, **default `false`**, makes Mullion ask before a program may type,
+run an action or bring a tab to the front. See [Asking first](#asking-first). It is off until there
+is a question to show: turned on before that, such requests wait and end as `no-answer`.
+
 ## Connecting
 
 ```
@@ -57,7 +61,8 @@ dev build, an elevated one — coexist with no coordination between them.
 The pipe is created with an explicit DACL granting **the current user's SID and nothing else**
 (`D:P(A;;GA;;;<sid>)`), and with `PIPE_REJECT_REMOTE_CLIENTS`. The first instance is created with
 `FILE_FLAG_FIRST_PIPE_INSTANCE`, so a name someone else already owns fails loudly rather than
-quietly making us a second instance of somebody else's pipe. Up to 4 clients are served at once.
+quietly making us a second instance of somebody else's pipe. Up to 4 clients are served at once. A
+request that waits for a person doesn't count: its place goes to the next client.
 
 ## Wire format
 
@@ -81,6 +86,13 @@ Every response carries `"ok"`. On failure:
 | `bad-action` | `run-action` only: the `action` is a name or an object, but the settings model does not read it as an action (an unknown name, `"unbound"`, arguments its parser refuses). **Nothing was done**, not even the focus move. |
 | `action-not-allowed` | `run-action` only: an action the pipe refuses to run - see [the list](#refused-actions). **Nothing was done**, not even the focus move. |
 | `action-failed` | `run-action` only: the action threw while it ran. Unlike the codes above, **it may have done part of its work**; the pane was already focused. |
+| `denied` | A person said no, this time, or the text is too long to be asked about. **Nothing was done.** |
+| `blocked` | This program, or this kind of request, is blocked. **Nothing was done**, and asking again gives the same answer. |
+| `no-answer` | Nobody answered in time, or nobody is at the PC. **Nothing was done.** |
+| `busy` | Too many requests are waiting for an answer already. **Nothing was done.** |
+
+The last four are new in protocol version 3 and only come when Mullion [asks first](#asking-first).
+They carry a `message` in plain words, to show rather than to compare.
 
 Unknown members in a request are ignored, so adding a field later doesn't break an existing client.
 
@@ -98,8 +110,8 @@ This is required rather than inferred because the server can only see the proces
 the pipe, and for anything in WSL that is a throwaway `powershell.exe` whose parent is
 `wslhost.exe` - the same two names for every WSL client on the machine. The Windows side records
 the whole parent chain it can see (`ancestry`, under [Recording](#recording)); past `wslhost.exe`,
-only the client can say who it is. Both are capped at 300 characters. The examples below leave them
-out for brevity; a real request has them:
+only the client can say who it is. A `reason` is capped at 2,000 characters and a `caller` at 300.
+The examples below leave them out for brevity; a real request has them:
 
 ```json
 {"op":"list-panes","reason":"find the pane showing session 6f1a... to rename it","caller":"stith-server live-rename.ts (pid 4242)"}
@@ -109,10 +121,10 @@ out for brevity; a real request has them:
 
 ```json
 {"op":"ping"}
-{"ok":true,"version":2,"pid":24680,"windows":[1,2],"skill":"send {\"op\":\"skill\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill"}
+{"ok":true,"version":3,"asks":false,"pid":24680,"windows":[1,2],"skill":"send {\"op\":\"skill\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill"}
 ```
 
-`skill` is how an agent that has never seen this pipe finds out how to drive it; see
+`asks` says whether a request may have to wait for a person. `skill` is how an agent that has never seen this pipe finds out how to drive it; see
 [skill](#skill-and-install-skill).
 
 ### list-panes
@@ -276,6 +288,10 @@ one whose session was not there before the action ran; an action that opened non
 These are answered `action-not-allowed` with nothing done. The list lives in one place,
 `IsRefusedOverPipe` in `TerminalPage.ControlPipe.cpp`, with the reason for each entry beside it.
 
+When Mullion [asks first](#asking-first), the actions inside `multipleActions` and `wt` are held to
+the same list. Without asking, only the outer action is looked at, so today a refused action gets
+through inside one of those two.
+
 | Action | Why |
 |---|---|
 | `openSystemMenu` | `TrackPopupMenu` runs a nested modal message loop inside the pipe's `SendMessage`, so the pipe would re-enter itself under the menu. |
@@ -348,14 +364,121 @@ updating Mullion.
 - **Clean lifetime.** The pipe comes up with the process and goes away with it. Turning the setting
   off cancels the in-flight I/O and joins the threads; a client dying mid-request is ordinary.
 
+## Asking first
+
+With `experimental.controlPipeAsks` on, a request goes through these in order, and the first that
+applies decides:
+
+1. It is valid, with a `reason` and a `caller`.
+2. Its action isn't one of the [refused](#refused-actions).
+3. The program is blocked: `blocked`.
+4. Everything is allowed for an hour: it is done.
+5. There is a saved answer for this program and this kind of request: that one.
+6. The setting for the kind says allow or block: that.
+7. It would fail anyway (the pane is gone): that error, and nobody is asked.
+8. Nobody is at the PC (no input for 5 minutes, or it is locked): `no-answer` at once.
+9. A person is asked. No answer within 60 seconds (30 to 300) is `no-answer`.
+
+| Request | Kind | Unless changed |
+|---|---|---|
+| `list-panes`, `capture-pane` | See and read tabs | allow |
+| `send-input`, `run-action` with `sendInput` | Type in a tab | ask |
+| `run-action` with any other action, `install-skill` | Run an action | ask |
+| `focus-pane` | Bring a tab to the front | ask |
+| `ping`, `skill` | none | never asked about |
+
+A `multipleActions` that also types needs a yes to both kinds. "Always" for an action means that
+action with exactly those arguments, because `newTab` with a command line is not `newTab`.
+
+After a yes the pane is found again by its session, so a tab that moved meanwhile is still the
+right one, and `requireContains` is checked again. Requests of one program that arrive while its
+question is open join it; an answer covers what was shown and nothing later. The `"\r"` that
+follows an allowed text within 10 seconds, to the same pane, is covered by that answer.
+
+At most 8 requests of one program wait, and 20 in all; one more is `busy`. A text of more than
+16,384 characters is `denied` without a question, since nobody would read it. `needle-gone` is
+answered early only to a program that may read that tab; others are asked first, or the error would
+tell them what is on the screen.
+
+**For a client:** wait for the answer as long as it takes, at least 60 seconds. Hanging up closes the
+question. Don't repeat a request that was `denied`.
+
+### Who is asking
+
+Mullion goes by what Windows says about the process on the pipe, looked up when it connects, never
+by what the program says about itself:
+
+| The process | Name in the question | "Always" is tied to |
+|---|---|---|
+| Its own program, signed | Product name from its file | The file's path and publisher |
+| Its own program, not signed | File name | The file's content; a changed file asks again |
+| Something that runs other people's scripts (PowerShell, `cmd`, Python, Node, Windows Script Host, VS Code, a shell or other interpreter), or anything from WSL | The start of `caller`, in quotes | A key |
+
+A blocked program of the last kind is blocked by the name it gives. The command line, the parent
+process and the script's file are shown under "can be made up" and decide nothing.
+
+### Keys
+
+A script says it can keep a key with `"canKeepKey":true`. If the person then chooses "always" (or an
+hour), the answer to that request carries the key, once:
+
+```json
+{"op":"send-input","pane":"1.0.3","text":"npm test","canKeepKey":true}
+{"ok":true,"key":"mk_…"}
+{"op":"send-input","pane":"1.0.3","text":"npm test","key":"mk_…"}
+```
+
+The key is 160 random bits. Mullion keeps a hash of it and shows it nowhere again: it is taken out of
+the activity log, the list and every text a program sends. A wrong key, or one taken back, counts as
+none. Without `canKeepKey` the person can only allow an hour, and that then covers everything that
+runs in the same host in that one tab.
+
+`mullion-pipe` and `mullion-pipe.ps1` send `MULLION_KEY` along, print a key they receive on stderr,
+and say `canKeepKey` when `MULLION_KEEP_KEY=1` or a key is set. They store none: every agent runs
+the same file.
+
+### The reason
+
+It is shown to the person as a small part of Markdown: bold, italics, code, code blocks, lists and
+links. A link shows its real address beside its name and can't be pressed. There is no HTML, and
+pictures are dropped; nothing is ever fetched. Control characters, invisible ones and those that
+change the direction of text are taken out, of the reason and of the name.
+
+### Where the answers are kept
+
+`outside-control.json` beside `settings.json`, written whole or not at all. "For an hour" and "only
+in this tab" live in memory and end with Mullion. A file that can't be read is set aside as
+`outside-control.broken-<date>.json`, and Mullion asks about everything, reading included. It never
+counts as a yes.
+
+### What this does not protect against
+
+It stops a program from using the pipe without you knowing. It is no wall between programs that
+run as you: Windows doesn't separate those, and one of them can
+
+- press keys and click with `SendInput` like you, without the pipe;
+- change `settings.json` or `outside-control.json`, and so allow itself anything;
+- read a key another program keeps in a file or its environment, and use it;
+- load itself into an allowed program, or start one that does what it is told: an allowed editor
+  or launcher acts for whoever controls it;
+- put another file by the same publisher at an allowed path, an older version for instance;
+- give any name. A name in quotes is a claim. A script that is blocked by name and comes back under
+  another one is asked about again, not refused;
+- ask again right after a no, or fill the 20 places, so that others get `busy`.
+
+A program that runs as administrator or as another user is outside of this altogether. And a yes is
+a yes to what was shown: what a shell does with the text, or an action with its arguments, isn't
+looked into.
+
 ## Security
 
 The pipe can type into the user's shells, so:
 
-- The DACL is the whole story: current user SID only, no `PIPE_ACCESS_*` defaults, not Everyone, not
-  Authenticated Users, no remote clients.
-- The op set is exactly the six above. Five of them have no file access, no settings mutation, no
-  way to spawn a pane or a process and no way to close one.
+- Unless Mullion [asks first](#asking-first), the DACL is the whole story: current user SID only, no
+  `PIPE_ACCESS_*` defaults, not Everyone, not Authenticated Users, no remote clients.
+- The op set is exactly the eight above. Apart from `run-action` and `install-skill`, which writes
+  the skill's own files, they have no file access, no settings mutation, no way to spawn a pane or a
+  process and no way to close one.
 - `run-action` is the exception, and knowingly so: it can do nearly anything a key binding can,
   which includes opening tabs and panes (and so starting processes) and closing them. It is a
   deny-list, not an allow-list, because the point is that the vocabulary is the settings file's;
@@ -394,6 +517,8 @@ writing garbage into the pipe is exactly the one worth knowing about. Two places
 | `reason`, `caller` | What the client said: why it asked, and who it is. Empty on a request refused for lacking them. |
 | `outcome` | How it ended: `ok`, or the error code it was answered, plus what came back (`3 panes`, `812 chars`, the pane focus-pane landed on, and for run-action the pane it ran in and `handled` or `not handled`: `ok, 1.0.3 handled`). Records written before version 2 kept this in `reason`; the Activity page reads them that way. |
 | `op`, `target`, `result` | The same, unpacked, for a script that would rather not parse `commandLine`. |
+| `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `timeout`, `away`, `hungUp`, `limit` or `noReason`. |
+| `answerAfterMs`, `answerSince` | How long the program waited, and since when or until when a saved answer holds, in milliseconds since 1970. Left out where there is none. |
 
 send-input text and a run-action's JSON are kept in full up to 4096 characters, then cut with a count of what was dropped;
 filters and needles up to 256; an unparsed line's first 512 bytes. The log is governed by the
@@ -431,6 +556,13 @@ so the client already has its answer before any of this happens.
 | Reading an action (`run-action`) | `ActionAndArgs::Deserialize`, the settings model's own parser |
 | Viewport read and match | `ControlCore::ReadViewportText`, `ControlCore::ViewportContains` |
 | Tests for the wire format | `src/cascadia/UnitTests_Control/ControlPipeProtocolTests.cpp` |
+| Asking first: the rules | `src/cascadia/inc/OutsideControlGate.h`, without WinRT or Windows calls |
+| Who is asking, keys, the file, the reason | `OutsideControlIdentity.h`, `OutsideControlKeys.h`, `OutsideControlStore.h`, `OutsideControlText.h` beside it |
+| All of them together, safe from any thread | `OutsideControlService.h` beside it |
+| The same for the windows and the settings pages | `OutsideControl` in `TerminalSettingsModel/OutsideControl.idl` |
+| Between the pipe and that | `src/cascadia/WindowsTerminal/ControlPipeAsking.h` |
+| Looking a request up without doing it | `TerminalPage::ControlPipeInspect` |
+| Tests for all of it | `src/cascadia/UnitTests_Control/OutsideControl*Tests.cpp` |
 | Describing a request for the record (`DescribeRequest`, `SummarizeCall`) | `src/cascadia/WindowsTerminal/ControlPipeProtocol.h` |
 | Identifying the client, reporting each request | `ControlPipeServer::_identifyClient`, `_report` |
 | Writing the `controlPipe` event, broadcasting to windows | `WindowEmperor::_setupControlPipe`'s observer, `_broadcastControlPipeCall` |
