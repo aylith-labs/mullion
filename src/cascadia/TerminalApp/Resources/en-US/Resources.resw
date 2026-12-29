@@ -2003,7 +2003,7 @@ For all available options, run 'wt new-tab --help'.</value>
   </data>
   <data name="OutsideControl_AllowSome" xml:space="preserve">
     <value>Allow {0} once</value>
-    <comment>{0} is a number above 1.</comment>
+    <comment>{0} is a number, and can be 1 while more are listed.</comment>
   </data>
   <data name="OutsideControl_Always" xml:space="preserve">
     <value>Always allow</value>
@@ -2369,5 +2369,21 @@ For all available options, run 'wt new-tab --help'.</value>
   <data name="OutsideControl_TestReason" xml:space="preserve">
     <value>A test. It types this one line if you allow it.</value>
     <comment>The reason given with the test question that Settings can show.</comment>
+  </data>
+  <data name="OutsideControl_ScrollForAll" xml:space="preserve">
+    <value>There is more. Scroll to read all of it</value>
+  </data>
+  <data name="OutsideControl_OtherProcess" xml:space="preserve">
+    <value>From another process that gives the same name. Any yes allows it only this once</value>
+  </data>
+  <data name="OutsideControl_MayThisAct" xml:space="preserve">
+    <value>run exactly this action in any tab</value>
+    <comment>After "may".</comment>
+  </data>
+  <data name="OutsideControl_Action" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="OutsideControl_TiedUnknown" xml:space="preserve">
+    <value>Nothing. Windows can’t tell which program this is, so it asks each time.</value>
   </data>
 </root>

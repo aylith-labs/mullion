@@ -480,8 +480,14 @@ The question hangs under a badge in the tab row of one window: the one in front,
 with the tab it is about. It names the program and the tab, shows the whole text or action, and the reason
 in a frame of its own that says whose words they are. Other programs that wait are listed below it.
 
-It never takes the keyboard. Typing goes on in the shell, a key that is held down presses nothing,
-and the buttons rest for 0.7 seconds whenever what they stand for has changed. `Ctrl+Shift+Y`
+Nothing in it is cut off. A text or an action that needs more room scrolls, and a line under it says
+that there is more. A program Windows can't confirm says so and can only be allowed once, and a
+request of another process that gives the same name is marked: any yes allows that one only this once.
+
+It never takes the keyboard. Typing goes on in the shell and a key that is held down presses nothing.
+A button that allows something works only after what it stands for has been on screen for 0.7
+seconds; refusing and blocking work at once. A request that joins a question rests alone: it is
+drawn faint, and until then a yes covers only the others, with the number on the button. `Ctrl+Shift+Y`
 (`openOutsideControl`) puts the keyboard on the question, not on a button; Tab and the arrows go on
 from there, Esc goes back. A screen reader hears a question arrive.
 
@@ -491,7 +497,10 @@ nothing.
 
 The badge appears with the first request and opens a list of the latest ones. The first time
 Mullion asks, it offers the programs the activity log knows, so that the ones in daily use can be
-allowed together.
+allowed together, and lists the actions each of them would go on being allowed.
+
+If an answer can't be saved, Settings says so and why. It holds until Mullion closes, and Mullion
+keeps trying to save it.
 
 ### Who is asking
 

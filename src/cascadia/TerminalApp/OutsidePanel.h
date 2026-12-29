@@ -134,6 +134,10 @@ namespace OutsidePanel
 
         int64_t _now() const { return _control.Now(); }
         bool _isResting() const { return _now() < _restsUntil; }
+        // How many of the requests a yes covers: those that were on screen long
+        // enough. All of them, while none was.
+        uint32_t _readyOf(const MTSM::OutsideQuestion& question) const;
+        bool _mayAllow(int64_t pressed, bool byPointer);
         void _rest();
         void _onTimer();
         void _later(std::function<void()> action);
@@ -141,6 +145,7 @@ namespace OutsidePanel
         void _draw(bool rows);
         void _layOut();
         std::wstring _shape() const;
+        std::wstring _parts() const;
         const MTSM::OutsideQuestion* _current() const;
         void _guard(const WUXC::Primitives::ButtonBase& button, std::wstring key, bool rests, std::function<void(Panel&)> action);
         WUXC::Button _button(std::wstring_view style, const winrt::hstring& text, const winrt::hstring& tip, std::wstring key, bool rests, std::function<void(Panel&)> action);
@@ -156,6 +161,8 @@ namespace OutsidePanel
         WUXC::TextBlock _title(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _what(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _asks(const MTSM::OutsideQuestion& question);
+        WUX::FrameworkElement _whole(const WUX::FrameworkElement& content);
+        WUXC::TextBlock _stops(const MTSM::OutsideRequest& request);
         WUX::FrameworkElement _answersOf(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _detailsOf(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _othersOf(const MTSM::OutsideQuestion& question);
@@ -215,6 +222,12 @@ namespace OutsidePanel
         std::map<uint64_t, bool> _picks;
 
         int64_t _restsUntil{ 0 };
+        // The buttons stand somewhere else since the person last looked.
+        int64_t _movedUntil{ 0 };
+        // The person's own last answer: a double click is one answer.
+        int64_t _answeredAt{ 0 };
+        uint32_t _ready{ 0 };
+        std::wstring _lastParts;
         std::wstring _lastShape;
         std::wstring _lastTop;
         double _lastLeft{ -1 };
