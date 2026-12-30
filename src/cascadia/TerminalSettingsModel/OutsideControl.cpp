@@ -32,6 +32,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     static_assert(static_cast<int>(OutsideAnswer::Block) == static_cast<int>(Gate::Answer::Block));
     static_assert(static_cast<int>(OutsideOutcome::EnterFollowed) == static_cast<int>(Gate::Outcome::EnterFollowed));
     static_assert(static_cast<int>(OutsideOutcome::LinkFollowed) == static_cast<int>(Gate::Outcome::LinkFollowed));
+    static_assert(static_cast<int>(OutsideOutcome::AlreadyInFront) == static_cast<int>(Gate::Outcome::AlreadyInFront));
     static_assert(static_cast<int>(OutsideOriginBy::Program) == static_cast<int>(Gate::OriginBy::Program));
     static_assert(static_cast<int>(OutsideKeeps::Cannot) == static_cast<int>(Gate::Keeps::Cannot));
     static_assert(static_cast<int>(OutsideOutcome::NotAsked) == static_cast<int>(Gate::Outcome::NotAsked));
@@ -364,7 +365,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return _service->TakeBack(undo);
     }
 
-    Model::OutsideTicket OutsideControl::AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason)
+    Model::OutsideTicket OutsideControl::AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason, const hstring& where)
     {
         Gate::Request request;
         request.kind = Gate::Kind::Type;
@@ -376,6 +377,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         request.reason = reason;
         request.caller = L"Mullion";
         request.origin.by = Gate::OriginBy::Person;
+        request.origin.where = where;
+        request.origin = Gate::CleanOrigin(request.origin);
         request.test = true;
         return winrt::make<OutsideTicket>(_service, _service->Submit(_service->IdentifyThis(), std::move(request)));
     }
@@ -542,6 +545,16 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     void OutsideControl::ExpectFocus()
     {
         _service->ExpectFocus();
+    }
+
+    bool OutsideControl::WaitsForFront()
+    {
+        return _service->WaitsForFront();
+    }
+
+    void OutsideControl::NowInFront(uint64_t pane)
+    {
+        _service->NowInFront(pane);
     }
 
     bool OutsideControl::WantsFirstStart()

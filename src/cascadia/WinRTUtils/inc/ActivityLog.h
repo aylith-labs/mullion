@@ -183,8 +183,8 @@ namespace Microsoft::Terminal::ActivityLog
         // controlPipe, when Mullion asks before a program may act: how it was
         // decided ("allowed", "refused", "blocked", "noAnswer"), by whom or
         // what ("person", "saved", "setting", "allowAll", "nextTime",
-        // "textBefore", "link", "timeout", "away", "hungUp", "limit",
-        // "tooLong", "noReason"),
+        // "textBefore", "link", "inFront", "timeout", "away", "hungUp",
+        // "limit", "tooLong", "noReason"),
         // after how long, and since when or until when that answer holds, in
         // milliseconds since 1970.
         std::wstring answer;

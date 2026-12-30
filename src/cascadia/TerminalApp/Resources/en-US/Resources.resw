@@ -1806,49 +1806,11 @@ For all available options, run 'wt new-tab --help'.</value>
     <value>Yesterday, {0}</value>
     <comment>{0} is a time.</comment>
   </data>
-  <data name="OutsideParts_YouAllowed" xml:space="preserve">
-    <value>You allowed it</value>
-  </data>
-  <data name="OutsideParts_AlwaysAllowed" xml:space="preserve">
-    <value>Always allowed</value>
-  </data>
-  <data name="OutsideParts_AllowedUntil" xml:space="preserve">
-    <value>Until {0}</value>
-    <comment>{0} is a time. Allowed until then.</comment>
-  </data>
-  <data name="OutsideParts_AllowedInTab" xml:space="preserve">
-    <value>Allowed in this tab</value>
-  </data>
-  <data name="OutsideParts_ReadingAllowed" xml:space="preserve">
-    <value>Reading is allowed</value>
-  </data>
-  <data name="OutsideParts_AllowedBySetting" xml:space="preserve">
-    <value>Allowed in Settings</value>
-  </data>
-  <data name="OutsideParts_AllAllowedUntil" xml:space="preserve">
-    <value>All until {0}</value>
-    <comment>{0} is a time. Every program may do everything until then.</comment>
-  </data>
-  <data name="OutsideParts_AllAllowed" xml:space="preserve">
-    <value>All allowed</value>
-  </data>
   <data name="OutsideParts_Blocked" xml:space="preserve">
     <value>Blocked</value>
   </data>
-  <data name="OutsideParts_YouRefused" xml:space="preserve">
-    <value>You refused it</value>
-  </data>
-  <data name="OutsideParts_NoReason" xml:space="preserve">
-    <value>Refused, no reason</value>
-  </data>
   <data name="OutsideParts_Refused" xml:space="preserve">
     <value>Refused</value>
-  </data>
-  <data name="OutsideParts_NoAnswer" xml:space="preserve">
-    <value>No answer</value>
-  </data>
-  <data name="OutsideParts_NotDone" xml:space="preserve">
-    <value>Not done</value>
   </data>
   <data name="OutsideParts_Why" xml:space="preserve">
     <value>Why</value>
@@ -2391,10 +2353,6 @@ For all available options, run 'wt new-tab --help'.</value>
     <value>New tmux window</value>
     <comment>An item of the new tab menu, while tmux is attached to. {Locked="tmux"}</comment>
   </data>
-  <data name="OutsideParts_ChangedMeanwhile" xml:space="preserve">
-    <value>Not done: what it would have stopped had changed</value>
-    <comment>What came of a request that was allowed.</comment>
-  </data>
   <data name="OutsideParts_Allowed" xml:space="preserve">
     <value>Allowed</value>
     <comment>In bold. Followed by one of the OutsideParts_Why… texts.</comment>
@@ -2502,6 +2460,13 @@ For all available options, run 'wt new-tab --help'.</value>
   </data>
   <data name="OutsideParts_EndNextTime" xml:space="preserve">
     <value>You had pressed “Allow next time”</value>
+  </data>
+  <data name="OutsideParts_WhyInFront" xml:space="preserve">
+    <value>, already in front</value>
+    <comment>Follows “Allowed”.</comment>
+  </data>
+  <data name="OutsideParts_EndInFront" xml:space="preserve">
+    <value>The tab was already in front, so nothing changed</value>
   </data>
   <data name="OutsideParts_EndLink" xml:space="preserve">
     <value>You had just opened the link to it</value>

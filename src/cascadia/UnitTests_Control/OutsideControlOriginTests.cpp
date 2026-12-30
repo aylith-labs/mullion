@@ -370,6 +370,151 @@ namespace ControlUnitTests
             VERIFY_ARE_EQUAL(deadline, asking.gate.Questions().at(0).deadline);
         }
 
+        // focus-pane for a pane that is in front as it comes in.
+        static Request _there(std::wstring caller = L"deck-server main.ts focus (pid 4)")
+        {
+            auto request = _front(std::move(caller));
+            request.pane = 7;
+            request.inFront = true;
+            return request;
+        }
+
+        TEST_METHOD(ATabInFrontNeedsNoQuestion)
+        {
+            World world;
+            const auto decision = world.gate.Submit(_script(), _there(), now, false);
+            VERIFY_IS_TRUE(decision.verdict == Verdict::Allowed && decision.outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(decision.key.empty() && decision.program == 0);
+            VERIFY_IS_TRUE(world.gate.Questions().empty() && world.gate.Programs().empty());
+            world.gate.Finished(_script(), _there(), decision, true, L"ok", now, now);
+            VERIFY_IS_TRUE(world.gate.Activity().front().decision.outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(world.gate.Activity().front().same.empty());
+            VERIFY_ARE_EQUAL(size_t{ 0 }, world.gate.Missed());
+            // Nobody has to be there for it, and Windows doesn't have to know who it is.
+            VERIFY_IS_TRUE(world.gate.Submit(_script(), _there(), now, true).outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(world.gate.Submit(_script(Host::Unknown), _there(), now, false).outcome == Outcome::AlreadyInFront);
+
+            // It is about nothing else, and the next one is asked again.
+            auto typing = _there();
+            typing.kind = Kind::Type;
+            typing.op = L"send-input";
+            typing.text = L"dir";
+            VERIFY_IS_TRUE(world.gate.Submit(_script(), typing, now, false).verdict == Verdict::Waiting);
+            VERIFY_IS_TRUE(world.gate.Submit(_script(), _front(), now, false).verdict == Verdict::Waiting);
+
+            // A pane that is gone isn't in front.
+            auto gone = _there();
+            gone.failsWith = "no-such-pane";
+            VERIFY_IS_TRUE(world.gate.Submit(_script(), gone, now, false).outcome == Outcome::NotAsked);
+        }
+
+        TEST_METHOD(ABlockIsStrongerThanATabInFront)
+        {
+            World kind;
+            kind.gate.SetKind(Kind::Front, Rule::Block);
+            VERIFY_IS_TRUE(kind.gate.Submit(_script(), _there(), now, false).outcome == Outcome::RefusedBySetting);
+
+            World program;
+            program.gate.Submit(_script(), _front(), now, false);
+            VERIFY_IS_TRUE(program.Answer(Answer::Block).done);
+            VERIFY_IS_TRUE(program.gate.Submit(_script(), _there(), rested, false).outcome == Outcome::Blocked);
+        }
+
+        TEST_METHOD(WhoMayNotSeeIsNotToldWhatIsInFront)
+        {
+            for (const auto rule : { Rule::Ask, Rule::Block })
+            {
+                World world;
+                world.gate.SetKind(Kind::See, rule);
+                VERIFY_IS_TRUE(world.gate.Submit(_script(), _there(), now, false).verdict == Verdict::Waiting);
+                // Nor by its question closing when it gets there.
+                world.gate.NowInFront(7, now + 1);
+                VERIFY_ARE_EQUAL(size_t{ 1 }, world.gate.Questions().size());
+                VERIFY_IS_TRUE(world.told.empty());
+            }
+
+            // The program's own rule counts before the setting.
+            World own;
+            const auto id = own.gate.AddProgram(_own(), Kind::See, {}, {}, now);
+            own.gate.SetKind(Kind::See, Rule::Ask);
+            VERIFY_IS_TRUE(own.gate.Submit(_own(), _there(), now, false).outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(own.gate.SetProgramKind(id, Kind::See, Rule::Ask));
+            own.gate.SetKind(Kind::See, Rule::Allow);
+            VERIFY_IS_TRUE(own.gate.Submit(_own(), _there(), now, false).verdict == Verdict::Waiting);
+        }
+
+        TEST_METHOD(ATabInFrontCountsForNothing)
+        {
+            // Not for a program with a saved answer about something else.
+            World saved;
+            saved.gate.AddProgram(_own(), Kind::Type, {}, {}, now);
+            const auto requests = saved.gate.Programs().at(0).requests;
+            VERIFY_IS_TRUE(saved.gate.Submit(_own(), _there(), now + 1, false).outcome == Outcome::AlreadyInFront);
+            VERIFY_ARE_EQUAL(requests, saved.gate.Programs().at(0).requests);
+
+            // Not on the first card.
+            World first;
+            first.gate.OfferFirstStart({ { now - Day, L"deck-server main.ts focus", _script(), Kind::Front, {} }, { now - Day, L"deck-server main.ts focus", _script(), Kind::Front, {} } }, now);
+            VERIFY_ARE_EQUAL(size_t{ 1 }, first.gate.FirstStart().size());
+            const auto decision = first.gate.Submit(_script(), _there(), now, false);
+            first.gate.Finished(_script(), _there(), decision, true, L"ok", now, now);
+            VERIFY_ARE_EQUAL(now - Day, first.gate.FirstStart()[0].last);
+            VERIFY_IS_TRUE(first.gate.FirstStart()[0].key == Keeps::NotKnown);
+
+            // "Allow next time" stays for the time it is needed.
+            World next;
+            auto request = _there();
+            request.inFront = false;
+            const auto away = next.gate.Submit(_script(), request, now, true);
+            next.gate.Finished(_script(), request, away, false, L"no-answer", now, now);
+            VERIFY_IS_TRUE(next.gate.AllowNextTime(next.gate.Activity().front().id, true, now + Hour));
+            VERIFY_IS_TRUE(next.gate.Submit(_script(), _there(), now, false).outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(next.gate.Submit(_script(), request, now, false).outcome == Outcome::AllowedNextTime);
+
+            // But a link has led somewhere then, and lets nobody else in.
+            World link;
+            link.gate.ExpectFocus(now);
+            VERIFY_IS_TRUE(link.gate.Submit(_script(), _there(), now, false).outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(link.gate.Submit(_script(), _front(), now, false).verdict == Verdict::Waiting);
+        }
+
+        TEST_METHOD(GoingToTheTabEndsItsQuestion)
+        {
+            World world;
+            auto request = _there();
+            request.inFront = false;
+            VERIFY_IS_FALSE(world.gate.WaitsForFront());
+            const auto asked = world.gate.Submit(_script(), request, now, false);
+            VERIFY_IS_TRUE(world.gate.WaitsForFront());
+            // Another pane, or a window of another program.
+            world.gate.NowInFront(8, now + 1);
+            world.gate.NowInFront(0, now + 1);
+            VERIFY_IS_TRUE(world.told.empty());
+
+            world.gate.NowInFront(7, now + 2);
+            VERIFY_ARE_EQUAL(size_t{ 1 }, world.told.size());
+            VERIFY_ARE_EQUAL(asked.ask, world.told[0].ask);
+            VERIFY_IS_TRUE(world.told[0].verdict == Verdict::Allowed && world.told[0].outcome == Outcome::AlreadyInFront);
+            VERIFY_IS_TRUE(world.told[0].key.empty());
+            // The card closes, and doesn't say that nobody answered.
+            VERIFY_IS_TRUE(world.gate.Questions().empty() && !world.gate.Over());
+            VERIFY_IS_FALSE(world.gate.WaitsForFront());
+
+            // What else is in the question goes on.
+            World both;
+            both.gate.Submit(_script(), request, now, false);
+            auto typing = request;
+            typing.kind = Kind::Type;
+            typing.op = L"send-input";
+            typing.text = L"dir";
+            const auto text = both.gate.Submit(_script(), typing, now, false);
+            both.gate.NowInFront(7, now + 1);
+            VERIFY_ARE_EQUAL(size_t{ 1 }, both.told.size());
+            VERIFY_ARE_EQUAL(size_t{ 1 }, both.gate.Questions().at(0).asks.size());
+            VERIFY_ARE_EQUAL(text.ask, both.gate.Questions().at(0).asks.at(0).id);
+            VERIFY_IS_FALSE(both.gate.WaitsForFront());
+        }
+
         TEST_METHOD(WhatNobodyAnsweredIsKeptForAMoment)
         {
             World world;
@@ -521,6 +666,8 @@ namespace ControlUnitTests
             };
             VERIFY_IS_TRUE(end(Outcome::AllowedByYou) == End{ Ending::ByYou });
             VERIFY_IS_TRUE(end(Outcome::LinkFollowed) == End{ Ending::AfterLink });
+            VERIFY_IS_TRUE(end(Outcome::AlreadyInFront) == End{ Ending::AlreadyInFront });
+            VERIFY_IS_TRUE(OutcomeOf(L"allowed", L"inFront", 0, now) == Outcome::AlreadyInFront);
             VERIFY_IS_TRUE(end(Outcome::AllowedForNow, Kind::Type, now) == End{ Ending::Until });
             VERIFY_IS_TRUE(end(Outcome::AllowedForNow) == End{ Ending::InTab });
             VERIFY_IS_TRUE(end(Outcome::AllowedBySetting, Kind::See, 0, L"ok, 2 panes") == End{ Ending::Reading });

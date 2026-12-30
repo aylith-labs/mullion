@@ -188,6 +188,8 @@ namespace OutsideGate
         std::string failsWith;
         // The test question from Settings: always asked.
         bool test{ false };
+        // focus-pane: that pane was the one in front when it was looked up.
+        bool inFront{ false };
         // Who started it, as the program tells it. For show, and for nothing
         // that is decided in here (OutsideControlOrigin.h).
         Origin origin;
@@ -282,6 +284,9 @@ namespace OutsideGate
         EnterFollowed,
         // The way back from a link that somebody had just followed.
         LinkFollowed,
+        // The tab was in front already, or came there while the question was
+        // open: a yes would change nothing.
+        AlreadyInFront,
         Blocked,
         RefusedBySetting,
         RefusedByYou,
@@ -328,6 +333,8 @@ namespace OutsideGate
             return { L"allowed", L"textBefore" };
         case Outcome::LinkFollowed:
             return { L"allowed", L"link" };
+        case Outcome::AlreadyInFront:
+            return { L"allowed", L"inFront" };
         case Outcome::Blocked:
             return { L"blocked", asked ? L"person" : L"saved" };
         case Outcome::RefusedBySetting:
@@ -808,9 +815,19 @@ namespace OutsideGate
                 return _ask(client, std::move(request), L"Mullion", nullptr, now);
             }
 
-            _learnKey(client, name, request);
             const auto keyHash = _keyOf(request);
             const auto matches = _matching(client, name, keyHash);
+            // Before anything is counted or used up: nothing is done for it.
+            if (request.inFront && _changesNothing(client, request, matches) && !IsTooLong(request) && !_rule(client, request, matches, now, false))
+            {
+                // It has come, if that was the way back.
+                if (client.host != Host::Unknown)
+                {
+                    _linkUntil = 0;
+                }
+                return Decision{ .verdict = Verdict::Allowed, .outcome = Outcome::AlreadyInFront };
+            }
+            _learnKey(client, name, request);
             _count(matches, now);
             if (IsTooLong(request))
             {
@@ -862,9 +879,7 @@ namespace OutsideGate
                 auto tell = true;
                 if (request.failsWith == "needle-gone")
                 {
-                    const Program* seeing = nullptr;
-                    const auto see = _saved(client, matches, Kind::See, request, seeing);
-                    tell = (see == Rule::Allow && client.host != Host::Unknown) || (see == Rule::Unset && _settings.kinds[Index(Kind::See)] == Rule::Allow);
+                    tell = _maySee(client, request, matches);
                 }
                 if (tell)
                 {
@@ -887,6 +902,40 @@ namespace OutsideGate
         {
             Tick(now);
             _linkUntil = now + LinkTime;
+        }
+
+        // Whether a question is open that ends by itself once its tab is in front.
+        bool WaitsForFront() const noexcept
+        {
+            return std::any_of(_questions.begin(), _questions.end(), [](const Question& question) {
+                return std::any_of(question.asks.begin(), question.asks.end(), [](const Ask& ask) { return _isToFront(ask.request); });
+            });
+        }
+
+        // This pane is the one in front now. Whoever waits to bring it there has
+        // nothing to wait for any more. 0: none of ours is.
+        void NowInFront(uint64_t pane, Time now)
+        {
+            Tick(now);
+            if (pane == 0)
+            {
+                return;
+            }
+            std::vector<uint64_t> there;
+            for (const auto& question : _questions)
+            {
+                for (const auto& ask : question.asks)
+                {
+                    if (ask.request.pane == pane && _changesNothing(ask.client, ask.request, _matching(ask.client, ShownName(ask.client, ask.request.caller), _keyOf(ask.request))))
+                    {
+                        there.push_back(ask.id);
+                    }
+                }
+            }
+            for (const auto ask : there)
+            {
+                _decide(ask, Outcome::AlreadyInFront);
+            }
         }
 
         // The program let go of the pipe while it waited.
@@ -1597,7 +1646,7 @@ namespace OutsideGate
                 _enters.push_back({ client, _who(client, name, _matching(client, name, keyHash), keyHash), request.pane, request.session, now + EnterTime });
             }
 
-            if (ok && request.kind != Kind::See)
+            if (ok && request.kind != Kind::See && decision.outcome != Outcome::AlreadyInFront)
             {
                 _used(client, name, now);
             }
@@ -1942,6 +1991,26 @@ namespace OutsideGate
             return std::nullopt;
         }
 
+        static bool _isToFront(const Request& request) noexcept
+        {
+            return request.op == L"focus-pane" && !request.test;
+        }
+
+        // Whether it may find out what is on the screen without a question.
+        bool _maySee(const Client& client, const Request& request, const std::vector<Program*>& matches) const
+        {
+            const Program* by = nullptr;
+            const auto see = _saved(client, matches, Kind::See, request, by);
+            return (see == Rule::Allow && client.host != Host::Unknown) || (see == Rule::Unset && _settings.kinds[Index(Kind::See)] == Rule::Allow);
+        }
+
+        // To bring a tab to the front that is there already. A quick answer to
+        // that says what is in front, so only somebody who may see it gets one.
+        bool _changesNothing(const Client& client, const Request& request, const std::vector<Program*>& matches) const
+        {
+            return _isToFront(request) && request.failsWith.empty() && _maySee(client, request, matches);
+        }
+
         // Every saved answer that is about this program.
         std::vector<Program*> _matching(const Client& client, const std::wstring& name, const std::optional<Hash>& keyHash)
         {
@@ -2225,7 +2294,7 @@ namespace OutsideGate
         void _tell(uint64_t ask, Outcome outcome, uint64_t program = 0, std::string key = {}, std::string error = {})
         {
             Decision decision;
-            decision.verdict = outcome == Outcome::AllowedByYou || outcome == Outcome::AllAllowed ? Verdict::Allowed : Verdict::Refused;
+            decision.verdict = outcome == Outcome::AllowedByYou || outcome == Outcome::AllAllowed || outcome == Outcome::AlreadyInFront ? Verdict::Allowed : Verdict::Refused;
             decision.outcome = outcome;
             decision.ask = ask;
             decision.program = program;

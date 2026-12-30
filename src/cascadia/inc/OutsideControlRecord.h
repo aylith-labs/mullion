@@ -55,6 +55,7 @@ namespace OutsideGate
                    by == L"nextTime"   ? Outcome::AllowedNextTime :
                    by == L"textBefore" ? Outcome::EnterFollowed :
                    by == L"link"       ? Outcome::LinkFollowed :
+                   by == L"inFront"    ? Outcome::AlreadyInFront :
                                          Outcome::AllowedByYou;
         }
         if (answer == L"blocked")
@@ -88,6 +89,7 @@ namespace OutsideGate
         EnterAfterText,
         NextTime,
         AfterLink,
+        AlreadyInFront,
         Always,
         Until,
         InTab,
@@ -145,7 +147,7 @@ namespace OutsideGate
     // Nothing somebody would have to look at.
     inline bool IsQuiet(Ending ending) noexcept
     {
-        return ending == Ending::Reading || ending == Ending::BySetting || ending >= Ending::Free;
+        return ending == Ending::AlreadyInFront || ending == Ending::Reading || ending == Ending::BySetting || ending >= Ending::Free;
     }
 
     // From "ok", "ok, 2 panes" or the code of an error.
@@ -177,6 +179,8 @@ namespace OutsideGate
             return allowed(Ending::NextTime);
         case Outcome::LinkFollowed:
             return allowed(Ending::AfterLink);
+        case Outcome::AlreadyInFront:
+            return allowed(Ending::AlreadyInFront);
         case Outcome::AlwaysAllowed:
             return allowed(Ending::Always);
         case Outcome::AllowedForNow:

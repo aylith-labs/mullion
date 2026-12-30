@@ -641,6 +641,28 @@ void WindowEmperor::_followOutsideControl()
         _outsideTimer.Start();
     }
 
+    // Somebody goes to that tab by a click, a key, the taskbar or another
+    // program's window closing. Looking a few times a second, for as long as it
+    // is asked, sees all of them. The first look is before any card is drawn.
+    if (control.WaitsForFront())
+    {
+        control.NowInFront(_paneInFront());
+        if (!_outsideFrontTimer)
+        {
+            _outsideFrontTimer.Interval(std::chrono::milliseconds{ 250 });
+            _outsideFrontTimer.Tick([this](auto&&, auto&&) {
+                const auto& asked = _controlPipeAsking->Control();
+                if (!asked.WaitsForFront())
+                {
+                    _outsideFrontTimer.Stop();
+                    return;
+                }
+                asked.NowInFront(_paneInFront());
+            });
+        }
+        _outsideFrontTimer.Start();
+    }
+
     const auto questions = control.Questions();
     const auto oldest = questions.Size() != 0 ? questions.GetAt(0) : nullptr;
     const auto find = [&](auto&& wanted) -> AppHost* {
@@ -712,6 +734,32 @@ void WindowEmperor::_followOutsideControl()
     {
         leads->Logic().OutsideControlNotify();
     }
+}
+
+// The ContentId of the terminal pane somebody works in: the active one of the
+// selected tab of the window in the foreground. 0 if that is none of ours.
+uint64_t WindowEmperor::_paneInFront() const
+{
+    _assertIsMainThread();
+
+    const auto foreground = GetForegroundWindow();
+    for (const auto& host : _windows)
+    {
+        const auto window = host->GetWindow();
+        if (!foreground || !window || window->GetHandle() != foreground)
+        {
+            continue;
+        }
+        for (const auto& pane : host->Logic().ControlPipeListPanes({}))
+        {
+            if (pane.Focused)
+            {
+                return pane.ContentId;
+            }
+        }
+        break;
+    }
+    return 0;
 }
 
 // Hand one recorded request to every window's tab row. The badge counts it and
@@ -799,6 +847,7 @@ void WindowEmperor::_inspectControlPipeRequest(ControlPipeExchange& exchange, Ap
     if (found.Pane != 0)
     {
         facts.pane = found.Pane;
+        facts.inFront = request.op == ControlPipe::Op::FocusPane && found.Pane == _paneInFront();
     }
     // A program chooses its tab's title too.
     facts.tabTitle = OutsideGate::CleanLine(found.TabTitle, OutsideGate::MaxTitleChars);
@@ -1024,6 +1073,13 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
         AppHost* target = nullptr;
         ControlPipe::PaneAddress address{};
         resolvePane(target, address);
+
+        // It was there already, and that is all that was allowed.
+        if (target && exchange.facts && exchange.facts->inFront)
+        {
+            exchange.focused = address;
+            return;
+        }
 
         if (!target || target->Logic().ControlPipeFocusPane(address.tab, address.pane) != winrt::TerminalApp::ControlPipeStatus::Ok)
         {

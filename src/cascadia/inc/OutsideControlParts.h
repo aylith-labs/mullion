@@ -104,6 +104,7 @@ namespace OutsideParts
         Terminal,
         Person,
         Agent,
+        Tab,
     };
 
     namespace details
@@ -162,6 +163,8 @@ namespace OutsideParts
                 return { L"M 6.8 6.5 a 3.2 3.2 0 1 0 6.4 0 a 3.2 3.2 0 1 0 -6.4 0 z M 3.8 17 c 0.5 -3.4 3 -5 6.2 -5 s 5.7 1.6 6.2 5", L"" };
             case Mark::Agent:
                 return { L"M 5.5 7 h 9 a 2 2 0 0 1 2 2 v 5.5 a 2 2 0 0 1 -2 2 h -9 a 2 2 0 0 1 -2 -2 V 9 a 2 2 0 0 1 2 -2 z M 10 7 V 3.5 M 7.5 11 v 1.5 M 12.5 11 v 1.5", L"" };
+            case Mark::Tab:
+                return { L"M 1.8 15.5 h 2.4 v -8 a 2 2 0 0 1 2 -2 h 7.6 a 2 2 0 0 1 2 2 v 8 h 2.4", L"" };
             case Mark::Terminal:
             default:
                 return card(Glyph::Terminal);
@@ -641,11 +644,12 @@ namespace OutsideParts
         }
     }
 
-    // "in mullion", or only "mullion" after "Bring to the front".
+    // "in mullion", or only "mullion" after "Bring to the front" and "Close tab".
+    // The tab by its name alone: the whole title is in the details.
     inline winrt::hstring Where(const MTSM::OutsideRequest& request)
     {
-        const auto title = request.TabTitle();
-        return title.empty() || request.Kind() == MTSM::OutsideKind::Front ? title : Plain(RS_(L"OutsideParts_InTab"), { title });
+        const auto name = request.Title().Name;
+        return name.empty() || request.Kind() == MTSM::OutsideKind::Front || request.Closes() ? name : Plain(RS_(L"OutsideParts_InTab"), { name });
     }
 
     inline Mark MarkOf(MTSM::OutsideKind kind) noexcept
@@ -679,16 +683,6 @@ namespace OutsideParts
             return RS_(L"OutsideParts_AllOther");
         }
     }
-
-    struct Answer
-    {
-        Mark mark;
-        Tone tone;
-        winrt::hstring text;
-    };
-
-    // How a request ended. `at` is what it is allowed until, for the answers that end.
-    Answer AnswerOf(MTSM::OutsideOutcome outcome, MTSM::OutsideKind kind, int64_t at);
 
     namespace details
     {
@@ -780,54 +774,6 @@ namespace OutsideParts
         std::array<wchar_t, 80> date{};
         GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &time, nullptr, date.data(), static_cast<int>(date.size()), nullptr);
         return winrt::hstring{ std::wstring{ date.data() } + L" " + std::wstring{ ClockOf(when) } };
-    }
-
-    inline Answer AnswerOf(MTSM::OutsideOutcome outcome, MTSM::OutsideKind kind, int64_t at)
-    {
-        using O = MTSM::OutsideOutcome;
-        switch (outcome)
-        {
-        case O::AllowedByYou:
-        case O::EnterFollowed:
-        case O::AllowedNextTime:
-            return { Mark::Check, Tone::Good, RS_(L"OutsideParts_YouAllowed") };
-        case O::AlwaysAllowed:
-            return { Mark::Check, Tone::Good, RS_(L"OutsideParts_AlwaysAllowed") };
-        case O::AllowedForNow:
-            return { Mark::Clock, Tone::Good, at > 0 ? winrt::hstring{ RS_fmt(L"OutsideParts_AllowedUntil", std::wstring_view{ ClockOf(at) }) } : RS_(L"OutsideParts_AllowedInTab") };
-        case O::AllowedBySetting:
-            return kind == MTSM::OutsideKind::See ? Answer{ Mark::Eye, Tone::Quiet, RS_(L"OutsideParts_ReadingAllowed") } :
-                                                    Answer{ Mark::Check, Tone::Quiet, RS_(L"OutsideParts_AllowedBySetting") };
-        case O::AllAllowed:
-            return { Mark::Clock, Tone::Need, at > 0 ? winrt::hstring{ RS_fmt(L"OutsideParts_AllAllowedUntil", std::wstring_view{ ClockOf(at) }) } : RS_(L"OutsideParts_AllAllowed") };
-        case O::Blocked:
-        case O::RefusedBySetting:
-            return { Mark::No, Tone::Bad, RS_(L"OutsideParts_Blocked") };
-        case O::RefusedByYou:
-            return { Mark::No, Tone::Bad, RS_(L"OutsideParts_YouRefused") };
-        case O::NoReason:
-            return { Mark::No, Tone::Bad, RS_(L"OutsideParts_NoReason") };
-        case O::Busy:
-        case O::TooLong:
-            return { Mark::No, Tone::Bad, RS_(L"OutsideParts_Refused") };
-        case O::NoAnswer:
-        case O::Away:
-        case O::HungUp:
-            return { Mark::Clock, Tone::Need, RS_(L"OutsideParts_NoAnswer") };
-        case O::NotAsked:
-        default:
-            return { Mark::Close, Tone::Quiet, RS_(L"OutsideParts_NotDone") };
-        }
-    }
-
-    // What came of something that was allowed and yet not done. Empty if it was.
-    inline winrt::hstring ResultOf(const MTSM::OutsideEntry& entry)
-    {
-        using O = MTSM::OutsideOutcome;
-        const auto outcome = entry.Outcome();
-        const auto allowed = outcome == O::AllowedByYou || outcome == O::EnterFollowed || outcome == O::AllowedNextTime || outcome == O::AlwaysAllowed || outcome == O::AllowedForNow || outcome == O::AllowedBySetting || outcome == O::AllAllowed;
-        const auto result = entry.Result();
-        return !allowed || entry.Ok() || result.empty() ? winrt::hstring{} : result == L"changed" ? RS_(L"OutsideParts_ChangedMeanwhile") : result;
     }
 
     // How a request ended: "**Refused**, no answer", and when its row is open
@@ -929,6 +875,8 @@ namespace OutsideParts
                 return { RS_(L"OutsideParts_WhyByYou"), RS_(L"OutsideParts_EndNextTime") };
             case E::AfterLink:
                 return { RS_(L"OutsideParts_WhyByYou"), RS_(L"OutsideParts_EndLink") };
+            case E::AlreadyInFront:
+                return { RS_(L"OutsideParts_WhyInFront"), RS_(L"OutsideParts_EndInFront") };
             case E::Always:
                 return { RS_(L"OutsideParts_WhyAlways"), at > 0 ? Plain(RS_(L"OutsideParts_EndAlways"), { DateOf(at, now, true) }) : RS_(L"OutsideParts_EndAlwaysOnce") };
             case E::Until:
@@ -1291,6 +1239,9 @@ namespace OutsideParts
         bool mono{ false };
         // Put after the value.
         WUX::FrameworkElement extra{ nullptr };
+        // Put in front of it, bold and in this tone.
+        winrt::hstring strong;
+        Tone strongTone{ Tone::Text };
     };
 
     // `selectable`: text that can be selected takes the keyboard when it is clicked.
@@ -1310,8 +1261,16 @@ namespace OutsideParts
             WUXC::Grid::SetRow(label, row);
 
             const auto value = kit.Wrapped(fact.mono ? kit.Mono(fact.value) : kit.Text(fact.value, Tone::Text, 13));
+            if (!fact.strong.empty())
+            {
+                const auto strong = RunOf(fact.strong, true);
+                strong.Foreground(kit.Brush(fact.strongTone));
+                value.Text(winrt::hstring{});
+                value.Inlines().Append(strong);
+                value.Inlines().Append(RunOf(fact.value));
+            }
             value.IsTextSelectionEnabled(selectable);
-            Name(value, winrt::hstring{ std::wstring{ fact.label } + L": " + fact.value });
+            Name(value, winrt::hstring{ std::wstring{ fact.label } + L": " + fact.strong + fact.value });
             if (fact.extra)
             {
                 const auto line = Row(10);

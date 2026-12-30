@@ -46,8 +46,9 @@ namespace ControlPipe
         auto before = winrt::single_threaded_vector<MTSM::OutsideUsedBefore>();
         for (const auto& entry : AL::ReadRecent(20000))
         {
-            // What was refused or went wrong is no habit to keep up.
-            if (entry.kind != AL::Kind::ControlPipe || entry.result != L"ok" || entry.exe.empty())
+            // What was refused or went wrong is no habit to keep up, and for a tab
+            // that was in front already nothing was done.
+            if (entry.kind != AL::Kind::ControlPipe || entry.result != L"ok" || entry.exe.empty() || entry.answeredBy == L"inFront")
             {
                 continue;
             }

@@ -82,6 +82,7 @@ namespace Microsoft.Terminal.Settings.Model
         AllowedNextTime,
         EnterFollowed,
         LinkFollowed,
+        AlreadyInFront,
         Blocked,
         RefusedBySetting,
         RefusedByYou,
@@ -294,6 +295,8 @@ namespace Microsoft.Terminal.Settings.Model
         UInt64 Pane;
         String Session;
         UInt64 Tab;
+        // focus-pane: Pane was in front when it was looked up.
+        Boolean InFront;
         // Whole, up to 200 characters.
         String TabTitle;
         OutsideTitle Title { get; };
@@ -478,7 +481,8 @@ namespace Microsoft.Terminal.Settings.Model
         Boolean CanTakeBack(UInt64 undo);
         Boolean TakeBack(UInt64 undo);
         // The test question from Settings. The caller types it if it is allowed.
-        OutsideTicket AskTest(UInt64 tab, String session, String tabTitle, String text, String reason);
+        // `where`: what was pressed for it, as in OutsideOrigin.
+        OutsideTicket AskTest(UInt64 tab, String session, String tabTitle, String text, String reason, String where);
 
         // 0: not on.
         Int64 AllowAllUntil { get; };
@@ -529,6 +533,10 @@ namespace Microsoft.Terminal.Settings.Model
         // Right before a stith: link is opened: whoever answers it asks for a
         // tab. One focus-pane within 10 seconds needs no question.
         void ExpectFocus();
+        // Whether a question is open that ends, allowed, as soon as its tab is in
+        // front. Then somebody has to say which pane is (0: none of ours).
+        Boolean WaitsForFront { get; };
+        void NowInFront(UInt64 pane);
 
         // The question at the first start. Nothing is allowed until it is
         // answered, and nobody has to. FirstStart has one row for two names of

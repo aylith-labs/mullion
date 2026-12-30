@@ -121,6 +121,7 @@ private:
     bool _focusWaitingProgram() const;
     void _setupAumid(const std::wstring& aumid);
     void _followOutsideControl();
+    uint64_t _paneInFront() const;
     void _setupControlPipe(const winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings& settings);
     void _handleControlPipeRequest(ControlPipeExchange& exchange) const;
     void _inspectControlPipeRequest(ControlPipeExchange& exchange, AppHost* target, const ControlPipe::PaneAddress& address) const;
@@ -168,6 +169,8 @@ private:
     winrt::Microsoft::Terminal::Settings::Model::OutsideControl::Changed_revoker _outsideChanged;
     SafeDispatcherTimer _outsideTimer;
     bool _outsideTimerIsSet = false;
+    // Runs while a question waits that ends once its tab is in front.
+    SafeDispatcherTimer _outsideFrontTimer;
     bool _outsideNotified = false;
     // The window that shows the questions, and the one it was chosen for.
     AppHost* _outsideLeads = nullptr;

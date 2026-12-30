@@ -110,6 +110,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void AskedAgain(bool value) noexcept { Data.askedAgain = value; }
         uint64_t Pane() const noexcept { return Data.pane; }
         void Pane(uint64_t value) noexcept { Data.pane = value; }
+        bool InFront() const noexcept { return Data.inFront; }
+        void InFront(bool value) noexcept { Data.inFront = value; }
         bool TooLong() const noexcept { return Data.tooLong; }
         void TooLong(bool value) noexcept { Data.tooLong = value; }
         int32_t Lines() const noexcept { return Data.lines; }
@@ -301,7 +303,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         bool LeaveOut(uint64_t question, uint64_t ask);
         bool CanTakeBack(uint64_t undo);
         bool TakeBack(uint64_t undo);
-        Model::OutsideTicket AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason);
+        Model::OutsideTicket AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason, const hstring& where);
 
         int64_t AllowAllUntil();
         void AllowAll(uint32_t minutes);
@@ -333,6 +335,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         uint64_t AllowLike(uint64_t entry);
         uint64_t BlockLike(uint64_t entry);
         void ExpectFocus();
+        bool WaitsForFront();
+        void NowInFront(uint64_t pane);
 
         bool WantsFirstStart();
         void OfferFirstStart(const Windows::Foundation::Collections::IVectorView<Model::OutsideUsedBefore>& before);

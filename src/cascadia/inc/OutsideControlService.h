@@ -468,6 +468,16 @@ namespace OutsideGate
             _do([&]() { _gate.ExpectFocus(_world.now()); });
         }
 
+        bool WaitsForFront()
+        {
+            return Look([](const Gate& gate) { return gate.WaitsForFront(); });
+        }
+
+        void NowInFront(uint64_t pane)
+        {
+            _do([&]() { _gate.NowInFront(pane, _world.now()); });
+        }
+
         // Who used the pipe before, from the log. `path` instead of a client:
         // the file is looked at as it is today.
         struct UsedBefore

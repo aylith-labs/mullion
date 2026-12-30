@@ -858,6 +858,9 @@ std::string ControlPipeServer::_ask(Connection& connection, const ControlPipe::R
         // the panes it closes. That those are the same tabs and panes is checked
         // where it is done, and so are requireContains and whether the pane is still
         // there.
+        // Nothing is done for a tab that is in front. By now it may be somewhere
+        // else, and nobody said that it may be brought back.
+        facts.inFront = outcome.decision->outcome == OutsideGate::Outcome::AlreadyInFront;
         std::string response;
         if (waited != 0 && look.ends && look.ends() != facts.ends)
         {

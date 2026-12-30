@@ -500,7 +500,8 @@ applies decides:
 5. Everything is allowed for an hour: it is done.
 6. There is a saved answer for this program and this kind of request: that one.
 7. The setting for the kind says allow or block: that.
-   Next come "Allow next time" and a [link](#who-started-it) somebody has just followed.
+   Next come a tab that [is in front already](#a-tab-that-is-in-front-already), "Allow next time" and a
+   [link](#who-started-it) somebody has just followed.
 8. It would fail anyway (the pane is gone): that error, and nobody is asked.
 9. Nobody is at the PC (no input for 5 minutes, or it is locked): `no-answer` at once.
 10. A person is asked. No answer within 60 seconds (30 to 300) is `no-answer`.
@@ -549,6 +550,16 @@ same name is marked as one, and an answer for longer than once doesn't cover it.
 an allowed text within 10 seconds, to the same pane, is covered by that answer, unless the text ended
 with an Enter itself.
 
+#### A tab that is in front already
+
+`focus-pane` for the pane somebody works in, the active one of the selected tab of the window in the
+foreground, would change nothing. So nobody is asked: it is `ok` at once, recorded as allowed by
+`inFront`, and nothing is done for it. It counts for no saved answer and gives no key. If somebody goes to
+the tab while its question is open, that ends the same way, and the card closes.
+
+A block comes first. And a program that would be asked, or refused, if it wanted to read tabs is asked here
+too, since the answer would tell it what is in front.
+
 At most 8 requests of one program wait, and 20 in all; one more is `busy`. A text of more than
 16,384 characters is `denied` without a question, since nobody would read it, and so is a
 `requireContains` or `containing` of that length. `needle-gone` is
@@ -585,7 +596,7 @@ from there, Esc goes back. A screen reader hears a question arrive.
 
 With Mullion behind another window its taskbar button flashes until it comes forward. In Settings it
 can be a notification instead that says who asks and why, or nothing. The notification has no buttons:
-pressing it brings Mullion forward and answers nothing. A window without a taskbar button always
+pressing it brings Mullion forward and answers nothing, unless that alone brings the tab to the front that was asked for. A window without a taskbar button always
 sends one, unless it is to do nothing.
 
 Streamer mode puts dots over what looks like a secret here too, in the text, the reason and the list.
@@ -769,7 +780,7 @@ writing garbage into the pipe is exactly the one worth knowing about. Two places
 | `reason`, `caller` | What the client said: why it asked, and who it is. Empty on a request refused for lacking them. |
 | `outcome` | How it ended: `ok`, or the error code it was answered, plus what came back (`3 panes`, `812 chars`, the pane focus-pane landed on, and for run-action the pane it ran in and `handled` or `not handled`: `ok, 1.0.3 handled`; for hover-cell the kind: `ok, line`). Records written before version 2 kept this in `reason`; the Activity page reads them that way. |
 | `op`, `target`, `result` | The same, unpacked, for a script that would rather not parse `commandLine`. |
-| `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `link`, `timeout`, `away`, `hungUp`, `limit` (too many waiting), `tooLong` or `noReason`. The Activity page counts `noAnswer` as refused, since nothing was done. |
+| `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `link`, `inFront` (the tab was there already), `timeout`, `away`, `hungUp`, `limit` (too many waiting), `tooLong` or `noReason`. The Activity page counts `noAnswer` as refused, since nothing was done. |
 | `title`, `detail` | Only when Mullion asks. The tab's title then, and the action's name in words. |
 | `looksLike` | Only when Mullion asks. What the program looks like: `pwsh.exe running deploy.ps1, started by Code.exe`. Can be made up. |
 | `origin` | An object with what the request said about [who started it](#who-started-it), cleaned. Left out if it said nothing. |
