@@ -5,7 +5,7 @@
   <img alt="Mullion: A Windows terminal built for working with agents. Conversations that come back after a restart; pictures drawn right in the pane; cards for links, issues and files; a control pipe other programs can drive." src="docs/media/readme-hero-light.png">
 </picture></a>
 
-**Windows Terminal, with more in it.** A personal fork of
+**A Windows terminal built for working with agents.** A personal fork of
 [microsoft/terminal](https://github.com/microsoft/terminal) that evolves on its own terms:
 features land here because they belong in *this* terminal, whether or not upstream would
 ever take them. Named for the upright bar between window panes.

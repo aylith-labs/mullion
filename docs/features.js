@@ -714,6 +714,6 @@ window.FEATURES = [
     cat: "deploy", catLabel: "Deploy system", kind: "feature",
     dateAdded: "2026-10-05",
     commits: ["384994fdf","89ac3d9b6","3923a3f50","8fc3229d6","2f577a5d4","5e87466e1","fdff26336","95fd7824b","c57b12f02","7c27a0a89"], files: 38, ins: 671, del: 69,
-    desc: "Mullion can be downloaded as a portable x64 ZIP: extract it anywhere writable, run mullion.exe, and settings stay in that folder — no package registration, no Developer Mode. Each ZIP is made from an existing green CI build rather than a fresh compile, and only comes out once a clean Windows machine has extracted it, opened a window, created its settings and run a command in it.",
+    desc: "Mullion can be downloaded as a portable ZIP, for x64 or ARM64: extract it anywhere writable, run mullion.exe, and settings stay in that folder — no package registration, no Developer Mode. Each ZIP is made from an existing green CI build rather than a fresh compile, and only comes out once a clean Windows machine of that kind has extracted it, opened a window and run a command in it.",
   },
 ];
