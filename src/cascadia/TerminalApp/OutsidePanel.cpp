@@ -2589,7 +2589,7 @@ namespace OutsidePanel
         WUXC::Border box;
         box.Background(_kit->Brush(Tone::Hover));
         box.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
-        box.Margin(Sides(0, 2, 0, 2));
+        // No margin: the row that was pressed would move by it.
         box.Child(column);
         return box;
     }
