@@ -6309,10 +6309,6 @@ This action is applied immediately and cannot be undone.</value>
     <value>Refused {0}</value>
     <comment>{0} is a number.</comment>
   </data>
-  <data name="OutsideActivity_NoAnswer" xml:space="preserve">
-    <value>No answer {0}</value>
-    <comment>{0} is a number.</comment>
-  </data>
   <data name="OutsideActivity_ColumnTime" xml:space="preserve">
     <value>Time</value>
   </data>
@@ -6321,9 +6317,6 @@ This action is applied immediately and cannot be undone.</value>
   </data>
   <data name="OutsideActivity_ColumnRequest" xml:space="preserve">
     <value>Request</value>
-  </data>
-  <data name="OutsideActivity_ColumnAnswer" xml:space="preserve">
-    <value>Answer</value>
   </data>
   <data name="OutsideActivity_NothingFound" xml:space="preserve">
     <value>No request matches.</value>
@@ -6337,27 +6330,15 @@ This action is applied immediately and cannot be undone.</value>
   <data name="OutsideActivity_SeveralRequests" xml:space="preserve">
     <value>Different requests</value>
   </data>
-  <data name="OutsideActivity_Before" xml:space="preserve">
-    <value>Before the update</value>
-    <comment>Instead of an answer: the request is from before Mullion asked.</comment>
-  </data>
-  <data name="OutsideActivity_BeforeMore" xml:space="preserve">
-    <value>No question was asked then</value>
-  </data>
-  <data name="OutsideActivity_NotAsked" xml:space="preserve">
-    <value>Not asked</value>
-  </data>
   <data name="OutsideActivity_Text" xml:space="preserve">
     <value>Text</value>
-  </data>
-  <data name="OutsideActivity_LooksLike" xml:space="preserve">
-    <value>Looks like</value>
   </data>
   <data name="OutsideActivity_Processes" xml:space="preserve">
     <value>Processes</value>
   </data>
   <data name="OutsideActivity_Result" xml:space="preserve">
     <value>Result</value>
+    <comment>Name of a column, and the label of what came of a request.</comment>
   </data>
   <data name="OutsideActivity_First" xml:space="preserve">
     <value>First</value>
@@ -6365,26 +6346,6 @@ This action is applied immediately and cannot be undone.</value>
   <data name="OutsideActivity_StartedBy" xml:space="preserve">
     <value>{0}, started by {1}</value>
     <comment>Both are programs.</comment>
-  </data>
-  <data name="OutsideActivity_Since" xml:space="preserve">
-    <value>{0}. Since {1}</value>
-    <comment>{0} is an answer like “Blocked”, {1} a day.</comment>
-  </data>
-  <data name="OutsideActivity_AnswerAfter" xml:space="preserve">
-    <value>{0}. {1}</value>
-    <comment>{0} is an answer, {1} is like “After 4 seconds”.</comment>
-  </data>
-  <data name="OutsideActivity_AfterSecond" xml:space="preserve">
-    <value>After 1 second</value>
-  </data>
-  <data name="OutsideActivity_AfterSeconds" xml:space="preserve">
-    <value>After {0} seconds</value>
-  </data>
-  <data name="OutsideActivity_AfterMinutes" xml:space="preserve">
-    <value>After {0} minutes</value>
-  </data>
-  <data name="OutsideActivity_AfterMinute" xml:space="preserve">
-    <value>After 1 minute</value>
   </data>
   <data name="OutsideControlPage_NotSaved.Title" xml:space="preserve">
     <value>Your changes could not be saved</value>
@@ -6762,5 +6723,13 @@ This action is applied immediately and cannot be undone.</value>
   <data name="OutsideControlPage_KindActCloses" xml:space="preserve">
     <value>Run actions, close tabs</value>
     <comment>Followed by allow, ask, block.</comment>
+  </data>
+  <data name="OutsideActivity_Tab" xml:space="preserve">
+    <value>Tab</value>
+    <comment>Label. Beside it stands the whole title of the tab.</comment>
+  </data>
+  <data name="OutsideActivity_ProcessOf" xml:space="preserve">
+    <value>{0}, process {1}</value>
+    <comment>{0} is the path of a program, {1} the number of its process.</comment>
   </data>
 </root>
