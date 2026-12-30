@@ -1191,6 +1191,12 @@ namespace
                 {
                     continue;
                 }
+                // Appended, it would come after ours, and a service that looks at the
+                // first name would see the wrong program.
+                if (til::equals_insensitive_ascii(header.first, L"User-Agent"))
+                {
+                    request.Headers().UserAgent().Clear();
+                }
                 request.Headers().TryAppendWithoutValidation(winrt::hstring{ header.first },
                                                              winrt::hstring{ Expand(header.second, context, Escape::None) });
             }
