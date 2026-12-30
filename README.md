@@ -2,7 +2,7 @@
 
 <a href="https://mullion.aylith.com"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme-hero-dark.png">
-  <img alt="Mullion: Windows Terminal, with more in it. Hover previews for links, issues and files; tabs on any edge; a control pipe; sessions that come back." src="docs/media/readme-hero-light.png">
+  <img alt="Mullion: A Windows terminal built for working with agents. Conversations that come back after a restart; pictures drawn right in the pane; cards for links, issues and files; a control pipe other programs can drive." src="docs/media/readme-hero-light.png">
 </picture></a>
 
 **Windows Terminal, with more in it.** A personal fork of
