@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- The banner of README.md: docs/media/readme-hero-{light,dark}.png, 1920x960.
+     Its headline is the one of docs/index.html; its pictures are docs/media ones.
+     To draw it again, once with #light and once with #dark:
+
+       chrome --headless --user-data-dir=<a new folder> --hide-scrollbars
+         --window-size=1280,640 --force-device-scale-factor=1.5
+         --allow-file-access-from-files
+         --screenshot=<repo>\docs\media\readme-hero-light.png
+         file:///<repo>/doc/readme-hero.html#light
+
+     On Windows, for the Segoe fonts. -->
+<html lang="en">
+<meta charset="utf-8" />
+<title>README banner</title>
+<style>
+  :root { --bg: #f4f4f3; --text: #1b1b1b; --soft: #4f4f4f; --accent: #005fb8; --fill: #005fb81a; --line: #00000009; --edge: #b9c6d3; --shade: #0003; --glow: #c9dcf2; }
+  :root.dark { --bg: #141414; --text: #f5f5f5; --soft: #bdbdbd; --accent: #60cdff; --fill: #60cdff1f; --line: #ffffff08; --edge: #46525c; --shade: #000a; --glow: #12303f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1280px; height: 640px; overflow: hidden; color: var(--text); font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+    background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 40px 40px,
+      radial-gradient(420px 260px at 8% 100%, var(--glow), transparent), radial-gradient(520px 260px at 88% 0, var(--glow), transparent), var(--bg); }
+  .t { position: absolute; left: 64px; top: 64px; width: 480px; }
+  .b { display: flex; align-items: center; gap: 16px; font: 600 34px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .b svg { width: 48px; height: 48px; margin-left: -1px; fill: none; stroke: var(--accent); stroke-width: 1.7; }
+  .b .f { fill: var(--fill); }
+  .p { display: inline-block; margin-top: 32px; padding: 6px 15px 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 20px; background: var(--fill); color: var(--accent); font-size: 15px; font-weight: 600; }
+  h1 { margin-top: 20px; font: 700 48px/1.1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; }
+  h1 b { color: var(--accent); font-weight: inherit; white-space: nowrap; }
+  ul { margin-top: 26px; padding: 0; list-style: none; font-size: 17.5px; line-height: 34px; color: var(--soft); }
+  li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 12px; border-radius: 2px; background: var(--accent); vertical-align: 2px; }
+  li b { color: var(--text); font-weight: 600; }
+  .u { position: absolute; left: 64px; bottom: 44px; font: 15px "Cascadia Mono", Consolas, monospace; color: var(--soft); }
+  .s { position: absolute; overflow: hidden; border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 14px 34px var(--shade); }
+  .s img { position: absolute; left: 0; top: 0; }
+</style>
+<body>
+<div class="t">
+  <div class="b"><svg viewBox="0 0 26 26"><rect class="f" x="2" y="3" width="22" height="20" rx="4" /><path d="M13 3v20M2 8.8h22" /></svg>Mullion</div>
+  <span class="p">A fork of Windows Terminal</span>
+  <h1>A Windows terminal built for working <b>with agents.</b></h1>
+  <ul>
+    <li><b>Conversations that come back</b> after a restart</li>
+    <li><b>Pictures</b> drawn right in the pane</li>
+    <li><b>Cards</b> for links, issues and files</li>
+    <li><b>A control pipe</b> other programs can drive</li>
+  </ul>
+</div>
+<div class="u">mullion.aylith.com</div>
+<!-- left, top, width, height; then how wide the whole picture is drawn -->
+<div class="s" style="left:562px;top:52px;width:690px;height:388px"><img data-m="home-agents-*.webp" width="690" /></div>
+<div class="s" style="left:590px;top:300px;width:424px;height:276px"><img data-m="one-line-card-pinned-*.png" width="544" /></div>
+<div class="s" style="left:1026px;top:254px;width:400px;height:326px"><img data-m="file-previews-card-*.png" width="556" /></div>
+<script>
+  var th = location.hash === "#dark" ? "dark" : "light";
+  document.documentElement.className = th;
+  document.querySelectorAll("[data-m]").forEach(function (i) { i.src = "../docs/media/" + i.dataset.m.replace("*", th); });
+</script>
+</body>
+</html>

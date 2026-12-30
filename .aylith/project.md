@@ -1,6 +1,6 @@
 ---
 name: Mullion
-tagline: Windows Terminal, with more in it
+tagline: A Windows terminal built for working with agents
 description: >-
   A Windows Terminal fork that evolves on its own terms: agent-aware links and
   cards, sessions that come back after a crash, a control pipe for outside

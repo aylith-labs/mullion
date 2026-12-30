@@ -88,6 +88,27 @@ html:not(.js) .up-else { display: inline !important; }
 .theme-menu .tick { margin-left: auto; color: var(--accent); visibility: hidden; }
 .theme-menu [aria-checked="true"] .tick { visibility: visible; }
 
+/* The agents that can take the install prompt: a filter, the list, and a line
+ * about the row that Enter would press. Only the list scrolls. */
+.agm { display: flex; flex-direction: column; width: min(23rem, calc(100vw - 32px)); overflow: hidden; }
+.agm > :not(.ag-l) { flex: none; }
+.ag-f { position: relative; padding: 8px 8px 6px; }
+.ag-f svg { position: absolute; left: 20px; top: 19px; width: 18px; height: 18px; fill: none; stroke: var(--text-tertiary); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.ag-f input { width: 100%; height: 40px; padding: 0 12px 0 38px; border: 1px solid var(--text-tertiary); border-radius: 6px; background: var(--card); color: var(--text); font: inherit; font-size: 1rem; }
+.ag-f input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-radius: 6px; }
+.ag-l { flex: 0 1 auto; min-height: 44px; max-height: 21rem; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px; }
+.ag-l > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: .95rem; text-align: left; text-decoration: none; cursor: pointer; }
+.ag-l > [aria-selected="true"] { background: var(--control-hover); box-shadow: inset 3px 0 0 var(--accent); }
+.ag-l svg { flex: none; width: 18px; height: 18px; }
+.ag-l small { margin-left: auto; font-size: .84rem; color: var(--muted); }
+.ag-l .ok, .ag-0 .ok { color: var(--success); font-weight: 600; }
+.ag-l .bad, .ag-0 .bad { color: var(--bug); font-weight: 600; }
+.ag-0 { padding: 6px 20px 14px; }
+.ag-0 p { margin: 0 0 10px; }
+.ag-0 .btn { min-width: 8rem; }
+.agm .ag-d { margin: 6px 0 0; padding: 9px 12px 10px 20px; border-top: 1px solid var(--border); font-size: .84rem; line-height: 1.4; color: var(--muted); max-width: none; }
+.agm .ag-d code { padding: 0; border: 0; background: none; font-size: .88em; }
+
 .split .sp-m { border-radius: 6px 0 0 6px; }
 .split .sp-c { border-radius: 0 6px 6px 0; padding: 0; width: 45px; }
 .split .btn-secondary { box-shadow: none; }
@@ -466,6 +487,6 @@ html:not(.js) .cr { margin-top: 20px; }
 
 /* ---------------------------------------------------------------- fingers */
 @media (pointer: coarse) {
-  .hm .go, .lnk, .menu :is(button, a), .zlinks .btn, .car-n .icon-btn, .cg span, .cw-l button, .cv-2 h3 button, .hm .cv-back { min-height: 44px; }
+  .hm .go, .lnk, .menu :is(button, a), .ag-l > *, .ag-0 .btn, .zlinks .btn, .car-n .icon-btn, .cg span, .cw-l button, .cv-2 h3 button, .hm .cv-back { min-height: 44px; }
   .car-n .icon-btn { width: 44px; }
 }

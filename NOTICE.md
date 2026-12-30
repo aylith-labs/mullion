@@ -2138,7 +2138,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 **Source**: [https://github.com/lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)
 
-The marks of coding agents in `src/cascadia/inc/AgentIcons.g.h` are made from this collection.
+The marks of coding agents in `src/cascadia/inc/AgentIcons.g.h` and `docs/agents.svg` are made from this collection.
 The marks themselves belong to their owners.
 
 ### License

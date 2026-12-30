@@ -138,24 +138,34 @@
   });
 
   // ---------------------------------------------------------------- the install prompt
-  // The text is the one in the "Open prompt in Claude Code" link, so the two
-  // can't differ. The word "Copied" is taken away first, so a second copy
+  // The text is the one in the link that opens Claude Code, so the two can't
+  // differ. The word "Copied" is taken away first, so a second copy
   // shows and speaks it again.
   var said = tag("div", "said"), saying = 0;
   said.setAttribute("role", "status");
   document.body.appendChild(said);
 
+  function prompt() { return new URL($("[data-open-in]").href).searchParams.get("q"); }
   function copyPrompt(pop, by) {
-    var s = $(".ppop-s", pop), text = new URL($("[data-open-in]").href).searchParams.get("q");
-    clearTimeout(saying);
-    s.textContent = said.textContent = "";
+    var s = $(".ppop-s", pop);
+    s.textContent = "";
     quiet(by);
+    copy(prompt(), pop, by, function (ok) {
+      s.classList.toggle("bad", !ok);
+      s.textContent = ok ? "Copied" : "Not copied";
+    });
+  }
+
+  // Copies text and says so, unless the popover is closed by then.
+  function copy(text, pop, by, tell) {
+    clearTimeout(saying);
+    said.textContent = "";
     function done(ok) {
       clearTimeout(saying);
       saying = setTimeout(function () {
         if (!openNow || openNow.pop !== pop) { return; }
-        s.classList.toggle("bad", !ok);
-        s.textContent = said.textContent = ok ? "Copied" : "Not copied";
+        said.textContent = ok ? "Copied" : "Not copied";
+        tell(ok);
       }, 120);
     }
     function fallback() {
@@ -174,9 +184,123 @@
     else { fallback(); }
   }
 
+  // ---------------------------------------------------------------- the prompt in an agent
+  // The agents are the ones in the page's "All 17 agents" list, in its order.
+  // Here is how each takes a prompt for a session that stays open: a link that
+  // opens it with the prompt typed in, or the start of a command that the prompt
+  // goes behind. Both only as its own documentation or source has it. One that
+  // is not here, or has neither, gets the prompt to paste. k is more words to
+  // find it by.
+  var TAKES = {
+    "Claude Code": { k: "anthropic" },
+    "Codex": { run: "codex", k: "openai chatgpt" },              // learn.chatgpt.com/docs/developer-commands, codex-rs/tui/src/cli.rs
+    "Copilot": { run: "copilot -i", k: "github" },               // docs.github.com, Copilot CLI command reference
+    "Devin": { run: "devin", k: "cognition" },                   // docs.devin.ai/cli/reference/commands
+    "Droid": { run: "droid", k: "factory" },                     // docs.factory.com/droid-cli/cli-reference
+    "Kimi": { k: "moonshot" },                                   // its --prompt answers once and quits
+    "Mastra Code": { run: "mastracode --tui-initial-prompt" },   // code.mastra.ai
+    "pi": { run: "pi" },                                         // pi-mono, packages/coding-agent/docs/cli.md
+    "omp": { run: "omp", k: "oh my pi" },                        // oh-my-pi, docs/cli-reference.md
+    "Hermes": { run: "hermes chat -q", k: "nous" },              // hermesagent.com/docs/reference/cli-commands
+    "opencode": { run: "opencode --prompt", k: "open code" },    // opencode, docs/v1/content/cli.mdx
+    "Qoder": { run: "qoder -i" },                                // docs.qoder.com/cli/cli-reference
+    "Qwen": { run: "qwen -i", k: "code alibaba" },               // qwen-code, docs/users/configuration/settings.md
+    "Kilo": { run: "kilo --prompt", k: "code" },                 // kilo.ai/docs, CLI reference
+    "Cursor": { link: "cursor://anysphere.cursor-deeplink/prompt?text=" }, // cursor.com/docs/reference/deeplinks
+    "Antigravity": { run: "agy -i", k: "google agy" },           // antigravity.google/docs, common CLI commands
+    "Grok": { run: "grok", k: "xai" }                            // grok-build, xai-grok-pager/src/app/cli.rs
+  };
+  var agm = $(".agm");
+  if (agm) {
+    var agIn = $("input", agm), agList = $(".ag-l", agm), agNone = $(".ag-0", agm), agLine = $(".ag-d", agm), agRows = [], agOn = null;
+    all("#ag li").forEach(function (li, i) {
+      var name = li.textContent.trim(), t = TAKES[name] || {}, own = !i && $("a", agList), a = own || tag(t.link ? "a" : "button");
+      var id = name.toLowerCase().replace(/\W+/g, "-"), word = tag("small");
+      if (t.link) { a.href = t.link + encodeURIComponent(prompt()); }
+      if (a.localName === "button") { a.type = "button"; }
+      a.id = "ag-" + id;
+      a.tabIndex = -1;
+      a.setAttribute("role", "option");
+      a.innerHTML = '<svg aria-hidden="true"><use href="' + BASE + "agents.svg#" + (/^(droid|omp)$/.test(id) || !TAKES[name] ? "other" : id) + '"/></svg>';
+      a.append(tag("span", "", name), word);
+      agList.append(a);
+      var r = { a: a, word: word, says: a.href ? "Opens" : t.run ? "Copies command" : "Copies prompt", run: t.run, name: name.toLowerCase().split(" "), more: (t.k || "").split(" ") };
+      r.line = a.href ? "Needs " + name + ". You press Enter there." : t.run ? "PowerShell: " : "Start " + name + ", then paste the prompt.";
+      agRows.push(r);
+    });
+
+    var agShown = function () { return agRows.filter(function (r) { return !r.a.hidden; }); };
+    // The row that Enter presses. The focus stays in the field.
+    var agGo = function (r, still) {
+      agOn = r || null;
+      agRows.forEach(function (x) { x.a.setAttribute("aria-selected", String(x === r)); });
+      agLine.hidden = !r;
+      if (!r) { agIn.removeAttribute("aria-activedescendant"); return; }
+      agIn.setAttribute("aria-activedescendant", r.a.id);
+      r.a.setAttribute("aria-describedby", agLine.id);
+      agLine.textContent = r.line;
+      if (r.run) { agLine.append(tag("code", "", r.run + " …")); }
+      if (!still) { r.a.scrollIntoView({ block: "nearest", behavior: "instant" }); }
+    };
+    // Names with a word that starts with what is typed, or else ones that have
+    // it inside, or else the other words.
+    var agFind = function () {
+      var asked = agIn.value.toLowerCase().trim().split(/\s+/), any = false;
+      [0, 1, 2].forEach(function (pass) {
+        if (any) { return; }
+        agRows.forEach(function (r) {
+          r.a.hidden = !asked.every(function (q) { return (pass === 2 ? r.name.concat(r.more) : r.name).some(function (w) { var at = w.indexOf(q); return pass === 1 ? at >= 0 : at === 0; }); });
+          any = any || !r.a.hidden;
+        });
+      });
+      agList.hidden = !any;
+      agNone.hidden = any;
+      if (!any) { said.textContent = $("p", agNone).textContent; } else { said.textContent = ""; }
+      // "cod" is for Codex before Claude Code, though that one is first.
+      var l = agShown(), typed = asked.join(" ");
+      agGo(typed && l.filter(function (r) { return r.name.join(" ").indexOf(typed) === 0; })[0] || l[0]);
+    };
+    var agSay = function (x, says, ok) { x.textContent = says; x.classList.toggle("ok", ok === true); x.classList.toggle("bad", ok === false); };
+    var agPlain = function () {
+      agRows.forEach(function (r) { agSay(r.word, r.says); });
+      agSay($("button", agNone), "Copy prompt");
+    };
+    // The command for PowerShell. In its single quotes only the quote itself
+    // means something, and two of them are one; lines stay lines.
+    var agPress = function (r) {
+      var x = r ? r.word : $("button", agNone), by = document.activeElement;
+      agPlain();
+      copy(r && r.run ? r.run + " '" + prompt().replace(/'/g, "''") + "'" : prompt(), agm, agm.contains(by) ? by : agIn, function (ok) { agSay(x, ok ? "Copied" : "Not copied", ok); });
+    };
+    agIn.addEventListener("input", function () { agPlain(); agFind(); });
+    agIn.addEventListener("keydown", function (e) {
+      var l = agShown(), i = l.indexOf(agOn);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (l.length) { agGo(l[(i + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length]); } }
+      else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); (agOn ? agOn.a : $("button", agNone)).click(); }
+    });
+    // A press leaves the focus where it is.
+    agList.addEventListener("mousedown", function (e) { if (up(e, "[role=option]")) { e.preventDefault(); } });
+    agList.addEventListener("pointermove", function (e) { var a = up(e, "[role=option]"), r = agRows.filter(function (x) { return x.a === a; })[0]; if (r && r !== agOn) { agGo(r, true); } });
+    agm.addEventListener("click", function (e) {
+      var a = up(e, "[role=option], .ag-0 button"), r = agRows.filter(function (x) { return x.a === a; })[0];
+      if (!a) { return; }
+      if (a.href) { shut(true); return; }
+      if (r) { agGo(r, true); }
+      agPress(r);
+    });
+    // A tap on the arrow leaves the keyboard of a phone away: the whole list is
+    // there to scroll, and a tap on the field brings it.
+    var agOpen = function (tapped) {
+      agIn.value = "";
+      agPlain();
+      agFind();
+      agList.scrollTop = 0;
+      if (!tapped) { agIn.focus({ preventScroll: true }); }
+    };
+  }
+
   document.addEventListener("click", function (e) {
     var b;
-    if (up(e, "[data-open-in]")) { shut(true); return; }
     if (up(e, ".pop [data-close]")) { shut(true); return; }
     if ((b = up(e, "[data-theme-set]"))) { shut(true); Mullion.hideTip(); Mullion.setTheme(b.getAttribute("data-theme-set")); return; }
     if (!(b = up(e, "[data-pop]"))) { return; }
@@ -190,11 +314,13 @@
     }
     if (was) { shut(true); return; }
     show(pop, b);
+    if (pop === agm) { agOpen(touch && e.detail > 0); fit(pop, b); return; }
     var first = how === "menu" ? $("[aria-checked=true]", pop) || $("[role=menuitem]", pop) : $("button", pop);
     if (first) { first.focus({ preventScroll: true }); }
   });
 
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && openNow && openNow.pop === agm && agIn.value) { e.stopPropagation(); e.preventDefault(); agIn.value = ""; agIn.focus({ preventScroll: true }); agIn.dispatchEvent(new Event("input")); return; }
     if (e.key === "Escape" && openNow) { e.stopPropagation(); e.preventDefault(); shut(openNow.pop.contains(document.activeElement)); return; }
     var it = up(e, ".menu [role^=menuitem]");
     if (it) {
@@ -205,7 +331,7 @@
       else if (e.key === " " && it.href) { e.preventDefault(); e.stopPropagation(); it.click(); }
       return;
     }
-    if (e.key === "ArrowDown" && up(e, "[data-when=menu]")) { e.preventDefault(); up(e, "[data-when=menu]").click(); }
+    if (e.key === "ArrowDown" && up(e, "[data-when=menu]")) { e.preventDefault(); if (openNow && openNow.pop === agm) { agIn.focus(); } else { up(e, "[data-when=menu]").click(); } }
   }, true);
 
   // ---------------------------------------------------------------- the seven tabs

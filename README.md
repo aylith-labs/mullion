@@ -2,10 +2,10 @@
 
 <a href="https://mullion.aylith.com"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme-hero-dark.png">
-  <img alt="Mullion: Windows Terminal, with more in it. Hover previews for links, issues and files; tabs on any edge; a control pipe; sessions that come back." src="docs/media/readme-hero-light.png">
+  <img alt="Mullion: A Windows terminal built for working with agents. Conversations that come back after a restart; pictures drawn right in the pane; cards for links, issues and files; a control pipe other programs can drive." src="docs/media/readme-hero-light.png">
 </picture></a>
 
-**Windows Terminal, with more in it.** A personal fork of
+**A Windows terminal built for working with agents.** A personal fork of
 [microsoft/terminal](https://github.com/microsoft/terminal) that evolves on its own terms:
 features land here because they belong in *this* terminal, whether or not upstream would
 ever take them. Named for the upright bar between window panes.
@@ -15,11 +15,11 @@ ever take them. Named for the upright bar between window panes.
 
 ## Try it
 
-Download `mullion-windows-x64-portable.zip` from the
+Download `mullion-windows-x64-portable.zip` (or `mullion-windows-arm64-portable.zip`) from the
 [latest release](https://github.com/aylith-labs/mullion/releases/latest), extract the whole
 archive into a writable folder, and run `mullion.exe`. Settings stay beside the application,
 and nothing is installed or registered: no MSIX, no Developer Mode. Windows 10 version 2004
-or newer, x64.
+or newer. The ARM64 ZIP is new: tested on an ARM64 machine, but not yet used day to day.
 
 ## What it adds
 
@@ -137,6 +137,14 @@ resolve in favour of this fork's behaviour, and divergence is the point.
 
 For the Terminal itself, its documentation and its history, see
 [microsoft/terminal](https://github.com/microsoft/terminal).
+
+## Privacy and code signing policy
+
+Mullion sends no usage reports and does not check for updates. What it does send, such as the
+request behind a link card, is listed on the [privacy page](https://mullion.aylith.com/privacy.html).
+
+Downloads are not signed yet. The [code signing policy](https://mullion.aylith.com/code-signing.html)
+says how they will be, who approves a release, and how to check a download today.
 
 ## License
 
