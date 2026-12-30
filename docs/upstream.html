@@ -114,7 +114,7 @@
 </footer>
 
 <script src="table.js?v=2026-10-25c"></script>
-<script src="features.js?v=2026-12-30a"></script>
+<script src="features.js?v=2026-12-30b"></script>
 <script>
 (function () {
   var GH = "https://github.com/microsoft/terminal/";
@@ -236,7 +236,7 @@
     { n: 961, rel: [1924, 3092, 5242, 6032, 6270, 6872, 7029, 7574, 8161, 8329, 9565, 10331, 10598, 10739, 11476, 16527, 16569], k: "feature", d: "2019-05-23", c: "2024-03-29", t: "Restore previously closed session's state", f: "session-resume", full: true,
       note: "Upstream restores the text and stopped there. Mullion also brings back what was running: coding agents resume and multiplexers reattach." },
     { n: 9368, rel: [10416, 12487, 12925], k: "task", d: "2021-03-03", c: "2026-04-13", t: "Add support for a send-input subcommand", f: "control-pipe",
-      note: "Declined upstream, as was <a href='https://github.com/microsoft/terminal/pull/20106'>PR #20106</a>. A per-process control pipe sends input to a chosen pane; it is not a <code>wt</code> subcommand." },
+      note: "Declined upstream, as was <a href='https://github.com/microsoft/terminal/pull/20106'>PR #20106</a>. A per-process control pipe sends input to a chosen pane; it is not a <code>wt</code> subcommand. The worry was that any program could type into a terminal unasked, so Mullion <a href='feature.html?id=outside-control'>asks you first</a>." },
     { n: 9863, k: "question", d: "2021-04-16", c: "2021-04-20", t: "Terminal settings UI should open in a new window", f: "settings-window", full: true,
       note: "Upstream pointed to tab tear-off. <code>settingsUIHost</code> also opens Settings as a dialog or in a window of its own." },
     { n: 15489, k: "bug", d: "2023-05-31", c: "2023-07-12", t: "Black powerline / nerd font glyphs", f: "scheme-contrast", full: true,

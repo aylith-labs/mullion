@@ -17,6 +17,15 @@
 window.RELEASE = "78ba52f";
 window.FEATURES = [
   {
+    id: "outside-control", title: "Other programs ask before they act",
+    cat: "automation", catLabel: "Automation", kind: "feature",
+    standout: true,
+    after: "78ba52f",
+    dateAdded: "2026-12-29",
+    commits: ["4c0f1346d","f06a3fff7","c6431b8b7","9a8b1bf71","ba1bf6b06","c93869ebd","b2963be09","54c9de9b4","276d50d32","728e27ca3","5244515e7","6149d16ec","82a7ae4c2","d03f4449b","0b968dc15","9a1e7f4ae","aaf3faf94","180378591","ee948e2af","7405e71e3","8153af641","a9455b89c","4c41d99c6","906c89c23","feb0953cb","7517c52a8","01b1d113f","79c754d77","4ece6ee48","f5f5ce928","f7fd6b107","f68a7ca78","5e0561dd5","de47d7097","042738327"], files: 100, ins: 23599, del: 1112,
+    desc: "A program that wants to type into a tab, run an action, close a tab or bring one to the front asks you first. The question shows the program, the tab, the whole text and the reason the program gives. Allow it once, always or for an hour, or block it. Reading a tab doesn't ask and is only listed. No answer within a minute is a no. This answers the worry upstream closed issue #9368 over.",
+  },
+  {
     id: "glyphs", title: "Programs can draw their own icons",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     after: "b86e596",
@@ -381,7 +390,7 @@ window.FEATURES = [
     standout: true,
     dateAdded: "2026-08-16",
     commits: ["7ef36403f","1c4da28dd","2d34e2e63","d915f8d41","9fe6492e2","19d3a32ea","788507e8d"], files: 26, ins: 3272, del: 164,
-    desc: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
+    desc: "Another program can use a local pipe that covers every window: list which tabs and panes exist, read back exactly what a specific pane printed, type into it directly, or run any action a key could trigger — no simulated keystrokes, no guessing which window has focus. With Outside control, Mullion asks you before a program types, runs an action or closes a tab. Scoped to your own user account, with a settings switch to turn it off entirely. Microsoft considered this exact capability twice (issue #9368, PR #20106) and passed; their own automation surface can't reach a pane running inside WSL.",
   },
   {
     id: "agent-skill", title: "An agent skill for driving it, shipped with it",
@@ -692,7 +701,7 @@ window.FEATURES = [
     cat: "automation", catLabel: "Automation", kind: "feature",
     dateAdded: "2026-09-26",
     commits: ["21d831ca3","0f822a3a7","0a6b14ce4","0db54fdb2","8dc852677","6e1ac6c73"], files: 32, ins: 2079, del: 146,
-    desc: "Every request on the control pipe — failures and unparseable lines included — is recorded with the client process, its parent chain, what it asked for (typed text in full) and how it was answered. A badge appears on the tab row the first time the pipe is used, counting requests since you last looked, with the latest ten a click away. Every request must also say why it was sent and who sent it, or nothing is done.",
+    desc: "Every request on the control pipe — failures and unparseable lines included — is recorded with the client process, its parent chain, what it asked for (typed text in full) and how it was answered. A badge appears on the tab row the first time the pipe is used, counting requests since you last looked, with the latest ones a click away. Every request must also say why it was sent and who sent it, or nothing is done.",
   },
   {
     id: "no-windowless", title: "A failed window quits instead of blocking every launch",

@@ -16,6 +16,13 @@
   // Beside a feature that the download does not have yet (features.js, after).
   var NEXT = Mullion.NEXT;
 
+  // A sentence about something the download does not have yet carries the mark
+  // for as long as features.js says so.
+  all("[data-next]").forEach(function (at) {
+    var f = (window.FEATURES || []).find(function (x) { return x.id === at.getAttribute("data-next"); });
+    if (f && f.after && f.after === window.RELEASE) { at.append(tag("small", "nx", NEXT)); }
+  });
+
   // A capture in both themes, or a part of one. p: { b, w, h, x, o } as in
   // find.js; the image is moved inside a box of the part's own shape.
   function picture(p, alt) {

@@ -1008,21 +1008,65 @@ window.FEATURE_DETAILS = {
       "Restoring buffer <em>contents</em> is upstream's (microsoft/terminal#961, implemented in #16598). Restoring the running process is not: they closed that thread with \"restoring the actual state of the running executable might be impossible\" and deliberately stopped at the text. Saving contents periodically rather than only on a clean exit is an open upstream PR (#19805) that has sat since January.",
   },
 
+  "outside-control": {
+    problem:
+      "A program outside the terminal can read a tab, type into it and run actions in it. That is what lets a script start your tests, or one coding agent hand work to another. It also means any program that runs as you could type a command into your shell, and you would find out afterwards at best.",
+    how:
+      "Mullion asks before a program types into a tab, runs an action or brings a tab to the front. The question hangs from a badge in the tab row, and the tab it is about gets a line under its name. It shows the program, the tab, the whole text or action, and the reason the program gives, in a frame of its own that says whose words they are.</p><p>You answer for that program: <em>Allow once</em>, <em>Always allow</em>, always but only in this tab, for 1 hour, or <em>Block</em>. Another choice allows everything from every program for 1 hour. The × refuses this one request. An action that closes or restarts a tab can only be allowed once at a time, because nobody has seen yet what it would end the next time.</p><p>Reading doesn't ask: a program that lists your tabs or reads one is allowed and shows up in the list. If you don't answer within 60 seconds, the answer is no. If you haven't touched the keyboard or mouse for 5 minutes, or the PC is locked, it is no at once.</p><p>The question never takes the keyboard, and a button that allows something works only after the question has been on screen for 0.7 seconds, so a click meant for something else doesn't say yes.",
+    steps: [
+      "Open Settings → Outside control and press <em>Show me a test question</em>. It asks to type one harmless line.",
+      "Read who asks, where and what. Open <em>Details</em> to see what Windows confirms about the program and what it could have made up.",
+      "Answer. The arrow beside <em>Always allow</em> has the other ways: only in this tab, for 1 hour, or everything for 1 hour.",
+      "Press the badge in the tab row for the latest requests and what became of each. <em>Show all in Activity</em> has the full record.",
+      "Change your mind in Settings → Outside control: every program you answered for is there, with what it may do. Take back a yes or a key, or unblock it.",
+      "To go to a waiting question from the keyboard, press <kbd>Ctrl+Shift+Y</kbd>. Tab moves between the answers, Esc goes back to the shell.",
+    ],
+    settings: [
+      { key: "controlPipe", def: "true", note: "Let other programs reach Mullion at all. Set false and none can, and nothing asks." },
+      { key: "experimental.controlPipeAsks", def: "true", note: "Ask before a program types, runs an action or brings a tab to the front. Set false and every program that runs as you may do all of it without a question." },
+    ],
+    media: [
+      { kind: "compare", aligned: true, before: "outside-control-upstream", after: "outside-control", caption: "The same script wants to type a command into another tab. Windows Terminal (1.25.3551) has no way for it to ask, so nothing happens. Mullion shows you the command and the reason, and waits." },
+      { base: "outside-control-tab", caption: "The tab the question is about has a line under its name, and the badge counts what waits." },
+      { base: "outside-control-reason", caption: "The reason can have lists, code and bold words. A link shows its real address and can't be pressed. Pictures are left out and nothing is loaded." },
+      { base: "outside-control-details", caption: "Details keeps apart what Windows confirms and what the program could have made up. A script's name is in quotes, because it is only what the script says." },
+      { base: "outside-control-several", caption: "Two programs at once: the second waits below. It wants to close a tab, so it can only be allowed once." },
+      { base: "outside-control-list", caption: "The list under the badge. The tab switcher was always allowed, so its second request didn't ask, and reading never did." },
+      { base: "outside-control-settings", caption: "Settings → Outside control: the programs you answered for, and what each may do." },
+    ],
+    notes: [
+      "<b>What this does not protect against.</b> It stops a program from using Mullion's pipe without you knowing. It is no wall between programs that run as you, because Windows doesn't separate those. Such a program can still press keys and click like you, change Mullion's settings file or its saved answers and so allow itself anything, or read and use a key that another program keeps.",
+      "An allowed program acts for whoever controls it. Another program can load itself into it, or tell it what to do if it is one that follows orders, such as an editor.",
+      "A name in quotes is a claim. A script you blocked by name can come back under another one. It is then asked about again, not refused.",
+      "A program that runs as administrator or as another user is outside of this altogether.",
+      "A yes is a yes to what was shown. Mullion doesn't look into what the shell does with the text.",
+      "Starting Mullion with a command line, such as <code>mullion -w 0 new-tab</code>, isn't asked about. It opens a tab in the window that is there, as Windows Terminal does.",
+      "Windows can tell one program from another, but not one PowerShell, Python or Node script from the next. So <em>always</em> for a script comes as a key: Mullion gives it one, and whoever shows that key may do what you allowed. A script that can't keep a key is offered an hour instead, and that hour covers every script of its kind in that tab.",
+      "<em>Always</em> for an action means that action with exactly those arguments. A program's own file is remembered with its publisher, or with its content if it isn't signed, so a changed file asks again.",
+      "When Mullion isn't in front, its taskbar button flashes. In Settings that can be a notification or nothing, and the wait can be 30 seconds to 5 minutes.",
+      "The first time, Mullion offers the programs that used the pipe in the last 30 days, so the ones you rely on can stay allowed in one go. Your answers are kept in <code>outside-control.json</code> beside <code>settings.json</code>.",
+      "Everything a client has to know, and the full list of what this can't stop, is in <a href='https://github.com/aylith-labs/mullion/blob/main/doc/control-pipe.md#asking-first'><code>doc/control-pipe.md</code></a>.",
+    ],
+    upstream:
+      "Windows Terminal has nothing to ask about, because no program can type into its tabs from outside. The request for it (#9368) and a finished implementation (PR #20106) were both declined in April 2026: any application on the PC could have put input into a running terminal, with nothing to check who it was. PR #20461 (<code>wtcli</code>) leaves input out on purpose. Mullion has the feature and puts a question in front of it.",
+  },
+
   "control-pipe": {
     problem:
       "Automating a terminal from outside usually means faking keystrokes at the window that happens to have focus. That breaks the moment focus moves, races anything else typing, and cannot read back what a pane actually printed. Upstream's own automation surface additionally cannot see into a pane running inside WSL.",
     how:
-      "Each Mullion process serves one named pipe for all its windows, <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code>, speaking newline-delimited JSON. The core operations are <code>ping</code>, <code>list-panes</code>, <code>capture-pane</code> and <code>send-input</code>; <code>focus-pane</code> and <code>run-action</code> came later. <code>run-action</code> takes an action exactly as <code>settings.json</code> spells it, read by the settings model's own parser, and runs it in the named pane as if its key had been pressed, without raising the window. It must name text the pane is showing, so a stale address does nothing, and it refuses the few actions that would open a window, run a modal loop, elevate or write the settings file. The pipe is created with a DACL granting the current user's SID and nothing else, and rejects remote clients. It cannot change settings, and every request is recorded.",
+      "Each Mullion process serves one named pipe for all its windows, <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code>, speaking newline-delimited JSON. The core operations are <code>ping</code>, <code>list-panes</code>, <code>capture-pane</code> and <code>send-input</code>; <code>focus-pane</code> and <code>run-action</code> came later. <code>run-action</code> takes an action exactly as <code>settings.json</code> spells it, read by the settings model's own parser, and runs it in the named pane as if its key had been pressed, without raising the window. It must name text the pane is showing, so a stale address does nothing, and it refuses the few actions that would open a window, run a modal loop, elevate or write the settings file. The pipe is created with a DACL granting the current user's SID and nothing else, and rejects remote clients. It cannot change settings, and every request is recorded. With <a href='feature.html?id=outside-control'>Outside control</a>, on by default, Mullion asks you before a program types, runs an action or brings a tab to the front; listing and reading don't ask.",
     steps: [
       "Leave <code>controlPipe</code> on (it is by default), or set it to false to close the pipe entirely.",
       "Find the pipe: it is named after the Terminal process id, so a client can enumerate <code>\\\\.\\pipe\\wt-control-*</code> and talk to every Terminal running.",
       "Send <code>{\"op\":\"list-panes\"}</code> to see every window, tab and pane, with the process each is running.",
       "Send <code>{\"op\":\"capture-pane\",\"pane\":\"1.0.0\",\"lines\":20}</code> to read back what that pane printed.",
-      "Send <code>{\"op\":\"send-input\",\"pane\":\"1.0.0\",\"text\":\"...\"}</code>, then <code>\"\\r\"</code> as a second call, to type into it.",
+      "Send <code>{\"op\":\"send-input\",\"pane\":\"1.0.0\",\"text\":\"...\"}</code>, then <code>\"\\r\"</code> as a second call, to type into it. With Outside control the answer comes once you have said yes or no, so wait at least 60 seconds for it. A yes covers the Enter that follows.",
       "Send <code>{\"op\":\"run-action\",\"pane\":\"1.0.0\",\"requireContains\":\"...\",\"action\":\"clearBuffer\"}</code> to run an action in that pane, as long as it still shows that text; nearly any action <code>settings.json</code> can bind works, with its arguments as an object.",
     ],
     settings: [
       { key: "controlPipe", def: "true", note: "Serve the pipe. Set false to turn it off completely." },
+      { key: "experimental.controlPipeAsks", def: "true", note: "Ask you before a program types, runs an action or brings a tab to the front." },
     ],
     media: [
       { kind: "compare", before: "control-pipe-list-upstream", after: "control-pipe-list", caption: "list-panes: every window, tab and pane, and what each one is running." },
@@ -1047,7 +1091,7 @@ window.FEATURE_DETAILS = {
       "After updating Mullion, run <code>install-skill</code> again to bring the installed copies up to date.",
     ],
     settings: [
-      { key: "controlPipe", def: "true", note: "Both requests go through the control pipe, so it has to be on." },
+      { key: "controlPipe", def: "true", note: "Both requests go through the control pipe, so it has to be on. With <a href='feature.html?id=outside-control'>Outside control</a>, <code>install-skill</code> asks you first." },
     ],
     media: [
       {
@@ -1655,12 +1699,12 @@ window.FEATURE_DETAILS = {
       "Print the path of a Markdown file and hover it. Switch between <code>Formatted</code> and <code>Raw text</code>.",
       "Hover the path of a PDF or an image and press <code>Show in pane</code>. Use <code>Fit</code> and the zoom buttons, and the page picker for a PDF.",
       "In a WSL pane, run <code>realpath ~/.bashrc</code> and hover the result. The file inside the distro previews the same way.",
-      "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card lists what is in it, folders first.",
+      "Hover a folder's path, such as <code>C:\\Windows\\Web</code>. The card counts the folders and files in it and lists them, folders first.",
       "In an Ubuntu pane, run <code>echo /etc/os-release</code> and hover it. It is a symlink to <code>/usr/lib/os-release</code>: the card previews that file, and its arrow line names it.",
     ],
     media: [
       { kind: "compare", aligned: true, before: "file-previews-markdown-upstream", after: "file-previews-card", caption: "A Markdown file's path under the pointer: upstream does not detect the path, so nothing appears; Mullion renders the file, with its frontmatter as metadata and tabs for the formatted and the raw text." },
-      { base: "file-previews-folder", caption: "A folder's path: the card lists what is in it, folders first." },
+      { base: "file-previews-folder", caption: "A folder's path: the card has a folder icon, says how many folders and files are in it, and lists them, folders first." },
       { base: "file-previews-pane", caption: "A PDF in the pane, with its pages in a list, Fit and three sizes." },
     ],
     notes: [
@@ -2219,12 +2263,12 @@ window.FEATURE_DETAILS = {
     problem:
       "The control pipe lets any program running as you type into a pane. Without a record, the only evidence that one did is text appearing in a shell, with nothing saying which program sent it or why. The pipe can't work it out on its own either: it only sees the process on its end, and for every client inside WSL that is a throwaway <code>powershell.exe</code> under <code>wslhost.exe</code>, which names nothing useful.",
     how:
-      "Each request becomes a <code>controlPipe</code> event in the activity log: the client's image and pid, its parent, and its whole ancestry as Windows sees it (<code>wslhost.exe 20440 &lt; wsl.exe 1234</code>), stopping at a pid younger than its child rather than naming a stranger who reused it; the request on one line with control characters spelled out, so whether the Enter was sent is visible; and the outcome (<code>ok, 3 panes</code>, or the error it was answered). send-input text is kept in full up to 4096 characters. Since protocol version 2 every request, <code>ping</code> included, must carry non-empty <code>reason</code> and <code>caller</code> strings; one without is refused with <code>missing-reason</code> before anything is done, and the refusal is recorded too. The pipe thread only records and posts a message, so the client has its answer before any UI work happens. On the tab row, a badge appears in every window the first time any request arrives and stays for that window's life; its number counts requests since the list was last opened. The list shows the latest ten rows, newest first — op, pane, result, reason and caller, with the process chain as the row's tooltip — and folds identical requests (same op, pane and text, from the same program, caller and reason, answered the same way) into one row with a count and when the first came, so a client polling every few seconds is one line. It is as wide as its rows, up to the width of the monitor under the cursor. Its last row, <em>Show all in Activity</em>, opens Settings → Activity filtered to control pipe requests. The same work added <code>focus-pane</code>, the one op that does move focus: it selects the pane's tab, unzooms the tab if another pane is zoomed, focuses the pane and brings its window up.",
+      "Each request becomes a <code>controlPipe</code> event in the activity log: the client's image and pid, its parent, and its whole ancestry as Windows sees it (<code>wslhost.exe 20440 &lt; wsl.exe 1234</code>), stopping at a pid younger than its child rather than naming a stranger who reused it; the request on one line with control characters spelled out, so whether the Enter was sent is visible; and the outcome (<code>ok, 3 panes</code>, or the error it was answered). send-input text is kept in full up to 4096 characters. Since protocol version 2 every request, <code>ping</code> included, must carry non-empty <code>reason</code> and <code>caller</code> strings; one without is refused with <code>missing-reason</code> before anything is done, and the refusal is recorded too. The pipe thread only records and posts a message, so the client has its answer before any UI work happens. On the tab row, a badge appears in every window the first time any request arrives and stays for that window's life; its number counts requests since the list was last opened. The list shows the latest requests, newest first — op, pane, result, reason and caller, with the process chain as the row's tooltip — and folds identical requests (same op, pane and text, from the same program, caller and reason, answered the same way) into one row with a count and when the first came, so a client polling every few seconds is one line. It is as wide as its rows, up to the width of the monitor under the cursor. Its last row, <em>Show all in Activity</em>, opens Settings → Activity filtered to control pipe requests. With <a href='feature.html?id=outside-control'>Outside control</a>, on by default, Mullion also asks you before a program types, runs an action or closes a tab, and the list says what became of each request. The same work added <code>focus-pane</code>, the one op that does move focus: it selects the pane's tab, unzooms the tab if another pane is zoomed, focuses the pane and brings its window up.",
     steps: [
       "Leave <code>controlPipe</code> and <code>activityLog</code> on (both are by default).",
       "From PowerShell, connect to <code>\\\\.\\pipe\\wt-control-&lt;pid&gt;</code> and send <code>{\"op\":\"list-panes\",\"reason\":\"trying the pipe\",\"caller\":\"interactive PowerShell\"}</code> — the snippet under <em>Trying it</em> in <code>doc/control-pipe.md</code> does this.",
       "A badge with a count appears on the tab row. Click it: the request is listed with its reason, caller and client process. Hover the row for the process chain.",
-      "Send the same request a few more times. They fold into one row with a count. <em>Group identical</em> at the bottom of the list turns that off; the button beside it switches between time ago and date and time.",
+      "Send the same request a few more times. They fold into one row with a count. The list's options turn that off, and switch between time ago and date and time.",
       "Send <code>{\"op\":\"ping\"}</code> with no reason or caller. It is answered <code>missing-reason</code> and listed as refused.",
       "Click <em>Show all in Activity</em> for the full record, already filtered to control pipe requests.",
     ],
