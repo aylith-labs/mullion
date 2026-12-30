@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "CodeBlock.h"
+#include "DocumentLinks.h"
 #include "DocumentPictures.h"
 #include "MarkdownToXaml.h"
 #include "MarkdownBlocks.h"
@@ -331,7 +332,7 @@ static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, winrt:
 
 void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
 {
-    const auto uri = _baseUri.empty() ? winrt::Windows::Foundation::Uri{ url } : winrt::Windows::Foundation::Uri{ _baseUri, url };
+    const auto uri = DocumentLinks::Address(_baseUri, url);
     const auto address = uri.AbsoluteUri();
     const auto file = DocumentPictures::LocalFile(address);
     if (file.empty() && !DocumentPictures::KeptByService(_service, address))
@@ -778,7 +779,7 @@ void MarkdownToXaml::_RenderNode(cmark_node* node, cmark_event_type ev_type)
                 // tooltips for URLs. That has a much more comprehensive
                 // comment.
 
-                const winrt::Windows::Foundation::Uri uri{ _baseUri, urlHstring };
+                const auto uri = DocumentLinks::Address(_baseUri, urlHstring);
 
                 a.NavigateUri(uri);
 

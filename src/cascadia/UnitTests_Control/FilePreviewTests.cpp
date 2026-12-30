@@ -28,6 +28,7 @@
 #ifndef FILE_PREVIEW_STANDALONE
 #include "../UIMarkdown/Frontmatter.h"
 #include "../UIMarkdown/DocumentPictures.h"
+#include "../UIMarkdown/DocumentLinks.h"
 #endif
 
 #ifndef FILE_PREVIEW_STANDALONE
@@ -102,6 +103,7 @@ namespace ControlUnitTests
         TEST_METHOD(YamlFrontmatter);
         TEST_METHOD(OnlyLocalPictures);
         TEST_METHOD(PicturesAServiceKeeps);
+        TEST_METHOD(LinksWithoutABase);
 #endif
     };
 
@@ -283,6 +285,18 @@ namespace ControlUnitTests
         {
             VERIFY_IS_FALSE(DocumentPictures::KeptByService(L"github", uri), uri);
         }
+    }
+
+    void FilePreviewTests::LinksWithoutABase()
+    {
+        const winrt::hstring full{ L"https://github.com/example/repo/pull/7" };
+        const winrt::hstring page{ L"https://github.com/example/repo/pull/1" };
+        // A full address leads where it says, whether the text around it has an address or not.
+        VERIFY_ARE_EQUAL(full, DocumentLinks::Address({}, full).AbsoluteUri());
+        VERIFY_ARE_EQUAL(full, DocumentLinks::Address(page, full).AbsoluteUri());
+        VERIFY_ARE_EQUAL(full, DocumentLinks::Address(page, L"7").AbsoluteUri());
+        VERIFY_ARE_EQUAL(winrt::hstring{ page + L"#notes" }, DocumentLinks::Address(page, L"#notes").AbsoluteUri());
+        VERIFY_THROWS(DocumentLinks::Address({}, L"7"), winrt::hresult_error);
     }
 
     void FilePreviewTests::YamlFrontmatter()

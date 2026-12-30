@@ -33,6 +33,7 @@
     </ClInclude>
     <ClInclude Include="MarkdownToXaml.h" />
     <ClInclude Include="MarkdownPresentation.h" />
+    <ClInclude Include="DocumentLinks.h" />
     <ClInclude Include="DocumentPictures.h" />
     <ClInclude Include="Frontmatter.h" />
     <ClInclude Include="SyntaxHighlight.h" />

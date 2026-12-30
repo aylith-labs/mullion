@@ -876,7 +876,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             try
             {
-                const auto base = _inPane && _link.preview ? _link.preview.ResolvedUri() : winrt::hstring{};
+                const auto base = _link.preview ? _link.preview.ResolvedUri() : winrt::hstring{};
                 const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(text, base, _link.preview ? _link.preview.IntegrationId() : winrt::hstring{});
                 Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, settings, !_inPane, 0);
                 view.IsTextSelectionEnabled(!_sample);
