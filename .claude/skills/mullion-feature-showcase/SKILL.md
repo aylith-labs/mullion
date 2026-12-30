@@ -11,6 +11,22 @@ Every user-visible change goes through the steps below, in the same push as the
 feature or the one right after its verification. Backfilling past features
 follows the same steps.
 
+## 0. Before the build: look at it with this PC's own data
+
+A view that shows what the user already has (programs, sessions, files, history) is designed and
+checked with that data, read-only, and not only with made-up examples. First-start cards, offers and
+empty states come first, because they are the first thing the user sees and the easiest to skip.
+
+- Count what the real data gives **before the mockup**: how many rows, which kinds, the longest name,
+  duplicates under old names, and whether each button still has something to do.
+- A test that switches such a view off (`firstStartDone: true` in every test setup) needs one run
+  with it on, and somebody reads that picture.
+- Pictures for the website still use stand-in names.
+
+On 2026-12-30 the first Outside control card reached Steven with five scripts and nothing to choose.
+The mockup had shown signed programs, every UI test had skipped the card, and the activity log that
+said otherwise was on the same PC.
+
 ## 1. Catalogue entry — `docs/features.js`
 
 One object per feature: `id` (kebab-case, permanent: it is the page URL),
