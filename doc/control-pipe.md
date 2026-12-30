@@ -555,7 +555,8 @@ with an Enter itself.
 `focus-pane` for the pane somebody works in, the active one of the selected tab of the window in the
 foreground, would change nothing. So nobody is asked: it is `ok` at once, recorded as allowed by
 `inFront`, and nothing is done for it. It counts for no saved answer and gives no key. If somebody goes to
-the tab while its question is open, that ends the same way, and the card closes.
+the tab while its question is open, that ends the same way, whichever pane is active there, and the card
+closes. For another pane of the tab they are in already, the question stays until they go to that pane.
 
 A block comes first. And a program that would be asked, or refused, if it wanted to read tabs is asked here
 too, since the answer would tell it what is in front.

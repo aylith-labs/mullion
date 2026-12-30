@@ -646,7 +646,8 @@ void WindowEmperor::_followOutsideControl()
     // is asked, sees all of them. The first look is before any card is drawn.
     if (control.WaitsForFront())
     {
-        control.NowInFront(_paneInFront());
+        const auto front = _whatIsInFront();
+        control.NowInFront(front.pane, front.tab);
         if (!_outsideFrontTimer)
         {
             _outsideFrontTimer.Interval(std::chrono::milliseconds{ 250 });
@@ -657,7 +658,8 @@ void WindowEmperor::_followOutsideControl()
                     _outsideFrontTimer.Stop();
                     return;
                 }
-                asked.NowInFront(_paneInFront());
+                const auto now = _whatIsInFront();
+                asked.NowInFront(now.pane, now.tab);
             });
         }
         _outsideFrontTimer.Start();
@@ -736,12 +738,14 @@ void WindowEmperor::_followOutsideControl()
     }
 }
 
-// The ContentId of the terminal pane somebody works in: the active one of the
-// selected tab of the window in the foreground. 0 if that is none of ours.
-uint64_t WindowEmperor::_paneInFront() const
+// The selected tab of the window in the foreground and the terminal pane that is
+// active in it, by the numbers no others get. It stays active while the keyboard
+// is in a card. 0 for what isn't there or isn't ours.
+WindowEmperor::InFront WindowEmperor::_whatIsInFront() const
 {
     _assertIsMainThread();
 
+    InFront out;
     const auto foreground = GetForegroundWindow();
     for (const auto& host : _windows)
     {
@@ -750,16 +754,21 @@ uint64_t WindowEmperor::_paneInFront() const
         {
             continue;
         }
-        for (const auto& pane : host->Logic().ControlPipeListPanes({}))
+        const auto logic = host->Logic();
+        for (const auto& pane : logic.ControlPipeListPanes({}))
         {
+            if (pane.TabSelected && out.tab == 0)
+            {
+                out.tab = logic.ControlPipeInspect(pane.TabIndex, pane.PaneId, {}, {}, false).Tab;
+            }
             if (pane.Focused)
             {
-                return pane.ContentId;
+                out.pane = pane.ContentId;
             }
         }
         break;
     }
-    return 0;
+    return out;
 }
 
 // Hand one recorded request to every window's tab row. The badge counts it and
@@ -847,7 +856,12 @@ void WindowEmperor::_inspectControlPipeRequest(ControlPipeExchange& exchange, Ap
     if (found.Pane != 0)
     {
         facts.pane = found.Pane;
-        facts.inFront = request.op == ControlPipe::Op::FocusPane && found.Pane == _paneInFront();
+        if (request.op == ControlPipe::Op::FocusPane)
+        {
+            const auto front = _whatIsInFront();
+            facts.inFront = found.Pane == front.pane;
+            facts.tabInFront = found.Tab == front.tab;
+        }
     }
     // A program chooses its tab's title too.
     facts.tabTitle = OutsideGate::CleanLine(found.TabTitle, OutsideGate::MaxTitleChars);

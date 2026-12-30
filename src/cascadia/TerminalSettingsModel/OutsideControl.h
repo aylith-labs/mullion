@@ -112,6 +112,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Pane(uint64_t value) noexcept { Data.pane = value; }
         bool InFront() const noexcept { return Data.inFront; }
         void InFront(bool value) noexcept { Data.inFront = value; }
+        bool TabInFront() const noexcept { return Data.tabInFront; }
+        void TabInFront(bool value) noexcept { Data.tabInFront = value; }
         bool TooLong() const noexcept { return Data.tooLong; }
         void TooLong(bool value) noexcept { Data.tooLong = value; }
         int32_t Lines() const noexcept { return Data.lines; }
@@ -336,7 +338,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         uint64_t BlockLike(uint64_t entry);
         void ExpectFocus();
         bool WaitsForFront();
-        void NowInFront(uint64_t pane);
+        void NowInFront(uint64_t pane, uint64_t tab);
 
         bool WantsFirstStart();
         void OfferFirstStart(const Windows::Foundation::Collections::IVectorView<Model::OutsideUsedBefore>& before);

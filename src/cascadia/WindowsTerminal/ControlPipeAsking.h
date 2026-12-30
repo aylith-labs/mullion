@@ -179,6 +179,7 @@ private:
         out.Session(request.session);
         out.Tab(request.tab);
         out.InFront(request.inFront);
+        out.TabInFront(request.tabInFront);
         out.TabTitle(request.tabTitle);
         out.ReasonText(request.reason);
         out.ReasonCut(request.reasonCut);

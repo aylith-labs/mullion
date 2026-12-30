@@ -428,7 +428,7 @@ namespace ControlUnitTests
                 world.gate.SetKind(Kind::See, rule);
                 VERIFY_IS_TRUE(world.gate.Submit(_script(), _there(), now, false).verdict == Verdict::Waiting);
                 // Nor by its question closing when it gets there.
-                world.gate.NowInFront(7, now + 1);
+                world.gate.NowInFront(7, 1, now + 1);
                 VERIFY_ARE_EQUAL(size_t{ 1 }, world.gate.Questions().size());
                 VERIFY_IS_TRUE(world.told.empty());
             }
@@ -487,11 +487,11 @@ namespace ControlUnitTests
             const auto asked = world.gate.Submit(_script(), request, now, false);
             VERIFY_IS_TRUE(world.gate.WaitsForFront());
             // Another pane, or a window of another program.
-            world.gate.NowInFront(8, now + 1);
-            world.gate.NowInFront(0, now + 1);
+            world.gate.NowInFront(8, 2, now + 1);
+            world.gate.NowInFront(0, 0, now + 1);
             VERIFY_IS_TRUE(world.told.empty());
 
-            world.gate.NowInFront(7, now + 2);
+            world.gate.NowInFront(7, 1, now + 2);
             VERIFY_ARE_EQUAL(size_t{ 1 }, world.told.size());
             VERIFY_ARE_EQUAL(asked.ask, world.told[0].ask);
             VERIFY_IS_TRUE(world.told[0].verdict == Verdict::Allowed && world.told[0].outcome == Outcome::AlreadyInFront);
@@ -508,11 +508,41 @@ namespace ControlUnitTests
             typing.op = L"send-input";
             typing.text = L"dir";
             const auto text = both.gate.Submit(_script(), typing, now, false);
-            both.gate.NowInFront(7, now + 1);
+            both.gate.NowInFront(7, 1, now + 1);
             VERIFY_ARE_EQUAL(size_t{ 1 }, both.told.size());
             VERIFY_ARE_EQUAL(size_t{ 1 }, both.gate.Questions().at(0).asks.size());
             VERIFY_ARE_EQUAL(text.ask, both.gate.Questions().at(0).asks.at(0).id);
             VERIFY_IS_FALSE(both.gate.WaitsForFront());
+
+            // Whoever comes to the tab has come, whichever pane is active there,
+            // and also if that is no terminal.
+            for (const auto pane : { uint64_t{ 8 }, uint64_t{ 0 } })
+            {
+                World came;
+                came.gate.Submit(_script(), request, now, false);
+                came.gate.NowInFront(pane, 1, now + 1);
+                VERIFY_ARE_EQUAL(size_t{ 1 }, came.told.size());
+                VERIFY_IS_TRUE(came.told[0].outcome == Outcome::AlreadyInFront);
+            }
+
+            // Somebody at another pane of that tab would lose the keyboard to it, so
+            // it is asked, and stays so until they go there or leave and come back.
+            auto beside = request;
+            beside.tabInFront = true;
+            World stayed;
+            VERIFY_IS_TRUE(stayed.gate.Submit(_script(), beside, now, false).verdict == Verdict::Waiting);
+            stayed.gate.NowInFront(8, 1, now + 1);
+            stayed.gate.NowInFront(8, 1, now + 2);
+            VERIFY_IS_TRUE(stayed.told.empty());
+            stayed.gate.NowInFront(7, 1, now + 3);
+            VERIFY_ARE_EQUAL(size_t{ 1 }, stayed.told.size());
+
+            World back;
+            back.gate.Submit(_script(), beside, now, false);
+            back.gate.NowInFront(0, 0, now + 1);
+            VERIFY_IS_TRUE(back.told.empty());
+            back.gate.NowInFront(8, 1, now + 2);
+            VERIFY_ARE_EQUAL(size_t{ 1 }, back.told.size());
         }
 
         TEST_METHOD(WhatNobodyAnsweredIsKeptForAMoment)

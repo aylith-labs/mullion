@@ -190,6 +190,8 @@ namespace OutsideGate
         bool test{ false };
         // focus-pane: that pane was the one in front when it was looked up.
         bool inFront{ false };
+        // And its tab: that one may have been, with another pane active in it.
+        bool tabInFront{ false };
         // Who started it, as the program tells it. For show, and for nothing
         // that is decided in here (OutsideControlOrigin.h).
         Origin origin;
@@ -385,6 +387,8 @@ namespace OutsideGate
         Time at{ 0 };
         // Since when a card has shown it in that place. 0: none has.
         Time shownAt{ 0 };
+        // Whether its tab has been in front all the time since it was asked.
+        bool tabStayed{ false };
         Client client;
         Request request;
 
@@ -912,21 +916,23 @@ namespace OutsideGate
             });
         }
 
-        // This pane is the one in front now. Whoever waits to bring it there has
-        // nothing to wait for any more. 0: none of ours is.
-        void NowInFront(uint64_t pane, Time now)
+        // This pane and this tab are in front now. Whoever waits to bring one there
+        // has nothing to wait for any more. 0: none of ours is, or for the pane,
+        // it is no terminal.
+        // For somebody who has come to the tab, that is enough. If they were there
+        // before with another pane active, that other pane is what it is about.
+        void NowInFront(uint64_t pane, uint64_t tab, Time now)
         {
             Tick(now);
-            if (pane == 0)
-            {
-                return;
-            }
             std::vector<uint64_t> there;
-            for (const auto& question : _questions)
+            for (auto& question : _questions)
             {
-                for (const auto& ask : question.asks)
+                for (auto& ask : question.asks)
                 {
-                    if (ask.request.pane == pane && _changesNothing(ask.client, ask.request, _matching(ask.client, ShownName(ask.client, ask.request.caller), _keyOf(ask.request))))
+                    const auto isTab = tab != 0 && ask.request.tab == tab;
+                    ask.tabStayed = ask.tabStayed && isTab;
+                    const auto isPane = pane != 0 && ask.request.pane == pane;
+                    if ((isPane || (isTab && !ask.tabStayed)) && _changesNothing(ask.client, ask.request, _matching(ask.client, ShownName(ask.client, ask.request.caller), _keyOf(ask.request))))
                     {
                         there.push_back(ask.id);
                     }
@@ -2222,6 +2228,7 @@ namespace OutsideGate
             ask.revision = question->revision;
             ask.placed = question->revision;
             ask.at = now;
+            ask.tabStayed = request.tabInFront;
             ask.client = client;
             ask.request = std::move(request);
             decision.verdict = Verdict::Waiting;

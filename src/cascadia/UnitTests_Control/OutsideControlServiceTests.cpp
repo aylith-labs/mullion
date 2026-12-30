@@ -161,7 +161,7 @@ namespace ControlUnitTests
         front.pane = 7;
         const auto there = service->Submit(_deck(), front);
         VERIFY_IS_TRUE(!there->IsDecided() && service->WaitsForFront());
-        service->NowInFront(7);
+        service->NowInFront(7, 1);
         VERIFY_ARE_EQUAL(static_cast<DWORD>(WAIT_OBJECT_0), WaitForSingleObject(there->Event(), 0));
         VERIFY_IS_TRUE(there->Result().verdict == Verdict::Allowed && there->Result().outcome == Outcome::AlreadyInFront);
         VERIFY_IS_FALSE(service->WaitsForFront());

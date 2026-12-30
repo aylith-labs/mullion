@@ -121,7 +121,12 @@ private:
     bool _focusWaitingProgram() const;
     void _setupAumid(const std::wstring& aumid);
     void _followOutsideControl();
-    uint64_t _paneInFront() const;
+    struct InFront
+    {
+        uint64_t pane{ 0 };
+        uint64_t tab{ 0 };
+    };
+    InFront _whatIsInFront() const;
     void _setupControlPipe(const winrt::Microsoft::Terminal::Settings::Model::GlobalAppSettings& settings);
     void _handleControlPipeRequest(ControlPipeExchange& exchange) const;
     void _inspectControlPipeRequest(ControlPipeExchange& exchange, AppHost* target, const ControlPipe::PaneAddress& address) const;

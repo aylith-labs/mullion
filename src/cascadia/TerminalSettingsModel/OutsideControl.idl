@@ -297,6 +297,7 @@ namespace Microsoft.Terminal.Settings.Model
         UInt64 Tab;
         // focus-pane: Pane was in front when it was looked up.
         Boolean InFront;
+        Boolean TabInFront;
         // Whole, up to 200 characters.
         String TabTitle;
         OutsideTitle Title { get; };
@@ -534,9 +535,9 @@ namespace Microsoft.Terminal.Settings.Model
         // tab. One focus-pane within 10 seconds needs no question.
         void ExpectFocus();
         // Whether a question is open that ends, allowed, as soon as its tab is in
-        // front. Then somebody has to say which pane is (0: none of ours).
+        // front. Then somebody has to say which pane and tab are (0: none of ours).
         Boolean WaitsForFront { get; };
-        void NowInFront(UInt64 pane);
+        void NowInFront(UInt64 pane, UInt64 tab);
 
         // The question at the first start. Nothing is allowed until it is
         // answered, and nobody has to. FirstStart has one row for two names of

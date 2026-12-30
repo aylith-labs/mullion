@@ -552,9 +552,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return _service->WaitsForFront();
     }
 
-    void OutsideControl::NowInFront(uint64_t pane)
+    void OutsideControl::NowInFront(uint64_t pane, uint64_t tab)
     {
-        _service->NowInFront(pane);
+        _service->NowInFront(pane, tab);
     }
 
     bool OutsideControl::WantsFirstStart()

@@ -398,6 +398,7 @@ namespace winrt::TerminalApp::implementation
                 info.PaneId = id.value();
                 info.ContentId = control.ContentId();
                 info.Focused = tabIsActive && activePane && activePane == pane;
+                info.TabSelected = tabIsActive;
 
                 if (const auto content = pane->GetContent())
                 {

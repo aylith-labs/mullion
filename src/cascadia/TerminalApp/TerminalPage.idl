@@ -143,6 +143,8 @@ namespace TerminalApp
         String Title;
         // Focused within its tab, and its tab is the active one.
         Boolean Focused;
+        // Its tab is the active one, whichever of its panes is.
+        Boolean TabSelected;
         UInt32 ProcessId;
         // The connection's session id, the same one WT_SESSION carries. Whoever
         // starts a pane can choose it, so two can have the same.
