@@ -211,7 +211,9 @@
             "method": "POST",
             "url": "{{settings.baseUrl}}/api/agents/{{id}}/focus",
             "headers": {
-                "Accept": "application/json"
+                "Accept": "application/json",
+                "User-Agent": "Mullion",
+                "X-Stith-Via": "link-card"
             },
             "allowUntrustedCertificate": true,
             "timeoutMs": 5000
