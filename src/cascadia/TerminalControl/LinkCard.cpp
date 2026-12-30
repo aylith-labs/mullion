@@ -1113,7 +1113,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 // Nothing measured the new one yet, and it takes no keyboard before that.
                 UpdateLayout();
             }
-            if (!control || !control.Focus(state))
+            // Until the first key after a start, XAML counts any focus as brought by the mouse if
+            // that was used last, and it refuses to give that kind to a button that a click
+            // leaves alone. Programmatic is not refused.
+            const auto back = control && (control.Focus(state) || (state == FocusState::Pointer && control.Focus(FocusState::Programmatic)));
+            if (!back)
             {
                 _focusLine(state);
             }
