@@ -23,6 +23,7 @@
 #pragma once
 
 #include "OutsideControlKeys.h"
+#include "OutsideControlOrigin.h"
 #include "OutsideControlText.h"
 
 #include <deque>
@@ -47,6 +48,8 @@ namespace OutsideGate
     // Until when something rests that no card has shown yet.
     inline constexpr Time NotShown = std::numeric_limits<Time>::max();
     inline constexpr Time EnterTime = 10 * Second;
+    // How long after somebody followed a link a program may come to answer it.
+    inline constexpr Time LinkTime = 10 * Second;
     inline constexpr Time FirstStartTicked = 7 * Day;
     inline constexpr Time FirstStartShown = 30 * Day;
     // A question shows the text to type whole. More than this nobody reads, and
@@ -185,6 +188,9 @@ namespace OutsideGate
         std::string failsWith;
         // The test question from Settings: always asked.
         bool test{ false };
+        // Who started it, as the program tells it. For show, and for nothing
+        // that is decided in here (OutsideControlOrigin.h).
+        Origin origin;
     };
 
     // Something a program may do beyond its four rules: one action, or
@@ -270,10 +276,12 @@ namespace OutsideGate
         AllowedBySetting,
         // Every program, until `at`.
         AllAllowed,
-        // "Allow next time" on a request that was refused while away.
+        // "Allow next time" on a request that nobody answered.
         AllowedNextTime,
         // The Enter after a text that was allowed.
         EnterFollowed,
+        // The way back from a link that somebody had just followed.
+        LinkFollowed,
         Blocked,
         RefusedBySetting,
         RefusedByYou,
@@ -286,6 +294,12 @@ namespace OutsideGate
         // Never got as far as a rule: see `result`.
         NotAsked,
     };
+
+    // Refused, and nobody said no to it.
+    inline bool IsUnanswered(Outcome outcome) noexcept
+    {
+        return outcome == Outcome::NoAnswer || outcome == Outcome::Away || outcome == Outcome::HungUp;
+    }
 
     // For the activity log, which is read by scripts and outlives the names
     // in this file.
@@ -312,6 +326,8 @@ namespace OutsideGate
             return { L"allowed", L"nextTime" };
         case Outcome::EnterFollowed:
             return { L"allowed", L"textBefore" };
+        case Outcome::LinkFollowed:
+            return { L"allowed", L"link" };
         case Outcome::Blocked:
             return { L"blocked", asked ? L"person" : L"saved" };
         case Outcome::RefusedBySetting:
@@ -325,8 +341,9 @@ namespace OutsideGate
         case Outcome::HungUp:
             return { L"noAnswer", L"hungUp" };
         case Outcome::Busy:
-        case Outcome::TooLong:
             return { L"refused", L"limit" };
+        case Outcome::TooLong:
+            return { L"refused", L"tooLong" };
         case Outcome::NoReason:
             return { L"refused", L"noReason" };
         case Outcome::NotAsked:
@@ -386,10 +403,14 @@ namespace OutsideGate
         uint32_t revision{ 0 };
         Time deadline{ 0 };
         std::wstring who;
+        // What it is known by. `shown` is what a card calls it.
         std::wstring name;
+        std::wstring shown;
         // The program whose key came with it. 0: none.
         uint64_t keyed{ 0 };
         std::vector<Ask> asks;
+        // Only for the last one that ended without an answer: how.
+        Outcome ended{ Outcome::NotAsked };
 
         const Client& Asker() const noexcept { return asks.front().client; }
 
@@ -487,7 +508,10 @@ namespace OutsideGate
         Time when{ 0 };
         Request request;
         Client client;
+        // As a question would have shown it, and what it is known by if that is
+        // something else.
         std::wstring name;
+        std::wstring sentWith;
         Decision decision;
         // How long it waited for an answer.
         Time waited{ 0 };
@@ -512,19 +536,31 @@ namespace OutsideGate
         std::wstring actionName;
     };
 
+    // Whether a program could be given a key, as far as it has said so.
+    enum class Keeps : uint8_t
+    {
+        NotKnown,
+        Can,
+        Cannot,
+    };
+
     struct Candidate
     {
         uint64_t id{ 0 };
         std::wstring name;
+        // Every name this row stands for. One row, and still that many programs.
+        std::vector<std::wstring> names;
         Client client;
         std::array<bool, KindCount> kinds{};
         // Each with its name in words.
         std::vector<std::pair<std::wstring, std::wstring>> actions;
         Time last{ 0 };
         uint32_t requests{ 0 };
-        // Its own program, so it can be kept. Hosts ask once and get a key.
+        // Its own program, so it can be kept. Hosts can only be allowed when
+        // they ask, and for longer than once only if they can keep a key.
         bool canKeep{ false };
         bool ticked{ false };
+        Keeps key{ Keeps::NotKnown };
     };
 
     enum Changed : uint32_t
@@ -587,8 +623,8 @@ namespace OutsideGate
         }
     }
 
-    // The name to show. For its own program, what Windows confirms; otherwise
-    // what it calls itself, which goes in quotes.
+    // The name a program is known by. For its own program, what Windows confirms;
+    // otherwise what it calls itself, which goes in quotes.
     inline std::wstring ShownName(const Client& client, std::wstring_view caller)
     {
         if (client.IsOwnProgram())
@@ -597,6 +633,23 @@ namespace OutsideGate
             return name.empty() ? CleanLine(details::Leaf(client.path), MaxNameChars) : name;
         }
         return NameFromCaller(caller);
+    }
+
+    // What a card, the list and the log call it: an agent rather than the script
+    // it sends with. `proven`: its file or its key says who it is, and what it
+    // says of itself changes nothing about that.
+    inline std::wstring NameToShow(std::wstring_view name, const Origin& origin, bool proven)
+    {
+        return std::wstring{ !proven && origin.by == OriginBy::Agent && !origin.app.empty() ? std::wstring_view{ origin.app } : name };
+    }
+
+    // Whether two names may well be two of one program: one is the start of the
+    // other and a new word begins there, as with "deck" and "deck-server main.js".
+    inline bool IsSameFamily(std::wstring_view a, std::wstring_view b) noexcept
+    {
+        const auto& start = a.size() < b.size() ? a : b;
+        const auto& whole = a.size() < b.size() ? b : a;
+        return start.size() >= 3 && details::StartsWithNoCase(whole, start) && (whole.size() == start.size() || !details::IsWord(whole[start.size()]));
     }
 
     class Gate
@@ -752,9 +805,10 @@ namespace OutsideGate
             const auto name = ShownName(client, request.caller);
             if (request.test)
             {
-                return _ask(client, std::move(request), L"Mullion", 0, now);
+                return _ask(client, std::move(request), L"Mullion", nullptr, now);
             }
 
+            _learnKey(client, name, request);
             const auto keyHash = _keyOf(request);
             const auto matches = _matching(client, name, keyHash);
             _count(matches, now);
@@ -762,8 +816,14 @@ namespace OutsideGate
             {
                 return Decision{ .outcome = Outcome::TooLong };
             }
+            const auto isWayBack = request.op == L"focus-pane" && request.failsWith.empty() && client.host != Host::Unknown;
             if (auto decision = _rule(client, request, matches, now, false))
             {
+                // It has come, so nobody else is waited for.
+                if (isWayBack && decision->verdict == Verdict::Allowed)
+                {
+                    _linkUntil = 0;
+                }
                 return *decision;
             }
 
@@ -787,6 +847,10 @@ namespace OutsideGate
                 if (_takeEnter(client, who, request, now))
                 {
                     return say(Verdict::Allowed, Outcome::EnterFollowed);
+                }
+                if (isWayBack && std::exchange(_linkUntil, 0) > now)
+                {
+                    return say(Verdict::Allowed, Outcome::LinkFollowed);
                 }
             }
 
@@ -813,7 +877,16 @@ namespace OutsideGate
                 return say(Verdict::Refused, Outcome::Away);
             }
             const auto keyed = client.host == Host::Unknown ? nullptr : _programWithKey(keyHash);
-            return _ask(client, std::move(request), name, keyed ? keyed->id : 0, now, who);
+            return _ask(client, std::move(request), name, keyed, now, who);
+        }
+
+        // Somebody followed a link out of Mullion that leads back into it: the
+        // program behind it will ask for a tab. That one request needs no
+        // question, because this was the answer.
+        void ExpectFocus(Time now)
+        {
+            Tick(now);
+            _linkUntil = now + LinkTime;
         }
 
         // The program let go of the pipe while it waited.
@@ -834,13 +907,14 @@ namespace OutsideGate
                     i++;
                     continue;
                 }
-                const auto question = std::move(_questions[i]);
+                auto question = std::move(_questions[i]);
                 _questions.erase(_questions.begin() + i);
                 _changes |= ChangedQuestions;
                 for (const auto& ask : question.asks)
                 {
                     _tell(ask.id, Outcome::NoAnswer);
                 }
+                _keepOver(std::move(question), Outcome::NoAnswer);
             }
             if (std::erase_if(_programs, [&](const Program& program) { return program.temporary && program.until != 0 && program.until <= now; }))
             {
@@ -869,6 +943,20 @@ namespace OutsideGate
         }
 
         const std::vector<Question>& Questions() const noexcept { return _questions; }
+
+        // The last question that ended without an answer, so that a card can say
+        // so. Nothing about it can be answered any more, and the next question
+        // takes its place.
+        const std::optional<Question>& Over() const noexcept { return _over; }
+
+        void CloseOver(uint64_t id) noexcept
+        {
+            if (_over && _over->id == id)
+            {
+                _over.reset();
+                _changes |= ChangedQuestions;
+            }
+        }
 
         // ---- an answer -------------------------------------------------------
 
@@ -1399,15 +1487,13 @@ namespace OutsideGate
                 {
                     continue;
                 }
-                auto found = std::find_if(_candidates.begin(), _candidates.end(), [&](const Candidate& candidate) {
-                    return one.client.IsOwnProgram() ? candidate.canKeep && details::SameNoCase(candidate.client.path, one.client.path) :
-                                                       !candidate.canKeep && candidate.client.host == one.client.host && details::SameNoCase(candidate.name, one.name);
-                });
+                auto found = std::find_if(_candidates.begin(), _candidates.end(), [&](const Candidate& candidate) { return _isIn(candidate, one.client, one.name); });
                 if (found == _candidates.end())
                 {
                     Candidate candidate;
                     candidate.id = _candidates.size() + 1;
                     candidate.name = one.name;
+                    candidate.names.push_back(one.name);
                     candidate.client = one.client;
                     candidate.canKeep = one.client.IsOwnProgram();
                     _candidates.push_back(std::move(candidate));
@@ -1425,7 +1511,21 @@ namespace OutsideGate
                 }
                 found->ticked = found->canKeep && !found->client.publisher.empty() && now - found->last <= FirstStartTicked;
             }
-            std::sort(_candidates.begin(), _candidates.end(), [](const Candidate& a, const Candidate& b) { return a.last > b.last; });
+            _joinCandidates();
+            // What a script did once is no habit. It asks if it comes back.
+            std::erase_if(_candidates, [](const Candidate& candidate) { return !candidate.canKeep && candidate.requests < 2; });
+            for (auto& candidate : _candidates)
+            {
+                for (const auto& known : _keeps)
+                {
+                    if (_isIn(candidate, known.client, known.name))
+                    {
+                        candidate.key = known.keeps;
+                    }
+                }
+            }
+            // Those with something to decide first.
+            std::stable_sort(_candidates.begin(), _candidates.end(), [](const Candidate& a, const Candidate& b) { return a.canKeep != b.canKeep ? a.canKeep : a.last > b.last; });
             if (_candidates.empty())
             {
                 _settings.firstStartDone = true;
@@ -1471,6 +1571,7 @@ namespace OutsideGate
                 }
             }
             _candidates.clear();
+            _keeps.clear();
             _settings.firstStartDone = true;
             _changes |= ChangedFirstStart | ChangedSettings;
         }
@@ -1489,19 +1590,27 @@ namespace OutsideGate
         void Finished(const Client& client, const Request& request, const Decision& decision, bool ok, std::wstring result, Time started, Time now)
         {
             const auto name = ShownName(client, request.caller);
+            const auto keyHash = _keyOf(request);
             if (ok && CoversEnter(request) &&
                 (decision.outcome == Outcome::AllowedByYou || decision.outcome == Outcome::AllowedNextTime))
             {
-                const auto keyHash = _keyOf(request);
                 _enters.push_back({ client, _who(client, name, _matching(client, name, keyHash), keyHash), request.pane, request.session, now + EnterTime });
+            }
+
+            if (ok && request.kind != Kind::See)
+            {
+                _used(client, name, now);
             }
 
             Entry entry;
             entry.id = ++_nextEntry;
             entry.when = now;
             entry.request = request;
+            entry.request.origin = CleanOrigin(request.origin);
             entry.client = client;
-            entry.name = name;
+            const auto keyed = client.host == Host::Unknown ? nullptr : _programWithKey(keyHash);
+            entry.name = keyed && !keyed->name.empty() ? keyed->name : NameToShow(name, entry.request.origin, client.IsOwnProgram() || keyed);
+            entry.sentWith = entry.name == name ? std::wstring{} : name;
             entry.decision = decision;
             entry.waited = decision.ask != 0 ? now - started : 0;
             entry.ok = ok;
@@ -1519,15 +1628,21 @@ namespace OutsideGate
                 entry.cut |= clean != *field;
                 *field = std::move(clean);
             }
-            for (auto* field : { &entry.request.ends, &entry.request.reason, &entry.request.caller, &entry.request.tabTitle, &entry.client.looksLike, &entry.name })
+            for (auto* field : { &entry.request.ends, &entry.request.reason, &entry.request.caller, &entry.request.tabTitle, &entry.client.looksLike, &entry.name, &entry.sentWith })
             {
                 *field = RedactKeys(*field);
             }
             entry.cut |= request.tooLong;
             // "Allow next time" is a yes to what the list shows, so not to
-            // something it doesn't show whole.
-            entry.same = decision.outcome == Outcome::Away && !entry.cut ? _sameAs(client, name, request) : std::wstring{};
+            // something it doesn't show whole. Nobody has said no to what nobody
+            // answered.
+            entry.same = IsUnanswered(decision.outcome) && !entry.cut ? _sameAs(client, name, request) : std::wstring{};
             _activity.push_front(std::move(entry));
+            if (IsUnanswered(decision.outcome))
+            {
+                // The card of it may still be there and wants this entry.
+                _changes |= ChangedQuestions;
+            }
             if (_activity.size() > MaxActivity)
             {
                 _activity.pop_back();
@@ -1541,11 +1656,20 @@ namespace OutsideGate
         size_t Unseen() const noexcept { return _unseen; }
         void MarkSeen() noexcept
         {
-            if (_unseen != 0)
+            if (_unseen != 0 || Missed() != 0)
             {
                 _unseen = 0;
+                _missedSeen = _nextEntry;
                 _changes |= ChangedActivity;
             }
+        }
+
+        // Refused without anybody having said no, since somebody last looked.
+        size_t Missed() const noexcept
+        {
+            return static_cast<size_t>(std::count_if(_activity.begin(), _activity.end(), [&](const Entry& entry) {
+                return entry.id > _missedSeen && IsUnanswered(entry.decision.outcome);
+            }));
         }
 
         // Refused because nobody was there, since this was last closed.
@@ -1565,6 +1689,7 @@ namespace OutsideGate
         void ForgetRefusedWhileAway() noexcept
         {
             _awaySeen = _nextEntry;
+            _missedSeen = _nextEntry;
             _changes |= ChangedActivity;
         }
 
@@ -1613,6 +1738,126 @@ namespace OutsideGate
             std::wstring same;
             Time until;
         };
+
+        // What a program said about keys, for the row of its name.
+        struct Known
+        {
+            Client client;
+            std::wstring name;
+            Keeps keeps;
+        };
+
+        // Whether this row is about that program. Only rows are told apart by
+        // this: it allows nobody anything.
+        static bool _isIn(const Candidate& candidate, const Client& client, const std::wstring& name)
+        {
+            return client.IsOwnProgram() ? candidate.canKeep && details::SameNoCase(candidate.client.path, client.path) :
+                                           !candidate.canKeep && candidate.client.host == client.host &&
+                                               std::any_of(candidate.names.begin(), candidate.names.end(), [&](const std::wstring& one) { return details::SameNoCase(one, name); });
+        }
+
+        // One row for what looks like two names of one script in one place. The
+        // shorter name is the one people know.
+        void _joinCandidates()
+        {
+            for (size_t i = 0; i < _candidates.size(); i++)
+            {
+                for (auto j = i + 1; j < _candidates.size();)
+                {
+                    auto& one = _candidates[i];
+                    auto& other = _candidates[j];
+                    if (one.canKeep || other.canKeep || one.client.host != other.client.host || one.client.host == Host::Unknown || !IsSameFamily(one.name, other.name))
+                    {
+                        j++;
+                        continue;
+                    }
+                    if (other.name.size() < one.name.size())
+                    {
+                        one.name = other.name;
+                    }
+                    one.names.insert(one.names.end(), other.names.begin(), other.names.end());
+                    for (size_t kind = 0; kind < KindCount; kind++)
+                    {
+                        one.kinds[kind] = one.kinds[kind] || other.kinds[kind];
+                    }
+                    for (const auto& action : other.actions)
+                    {
+                        if (std::find(one.actions.begin(), one.actions.end(), action) == one.actions.end())
+                        {
+                            one.actions.push_back(action);
+                        }
+                    }
+                    one.last = std::max(one.last, other.last);
+                    one.requests += other.requests;
+                    _candidates.erase(_candidates.begin() + j);
+                    // The name may be shorter now, and be the start of more.
+                    j = i + 1;
+                }
+            }
+        }
+
+        // Whether a script can keep a key is only known once it asks.
+        void _learnKey(const Client& client, const std::wstring& name, const Request& request)
+        {
+            static constexpr size_t MaxKnown = 64;
+
+            if (_settings.firstStartDone || client.IsOwnProgram() || client.host == Host::Unknown || name.empty())
+            {
+                return;
+            }
+            const auto keeps = request.canKeepKey || LooksLikeKey(BareKey(request.key)) ? Keeps::Can : Keeps::Cannot;
+            std::erase_if(_keeps, [&](const Known& known) { return known.client.host == client.host && details::SameNoCase(known.name, name); });
+            if (_keeps.size() >= MaxKnown)
+            {
+                _keeps.erase(_keeps.begin());
+            }
+            _keeps.push_back({ client, name, keeps });
+            for (auto& candidate : _candidates)
+            {
+                if (_isIn(candidate, client, name) && candidate.key != keeps)
+                {
+                    candidate.key = keeps;
+                    _changes |= ChangedFirstStart;
+                }
+            }
+        }
+
+        // The row says when it was last there. Those with a box stay where they
+        // are: somebody may be about to press one.
+        void _used(const Client& client, const std::wstring& name, Time now)
+        {
+            const auto found = std::find_if(_candidates.begin(), _candidates.end(), [&](const Candidate& candidate) { return _isIn(candidate, client, name); });
+            if (found == _candidates.end())
+            {
+                return;
+            }
+            found->last = std::max(found->last, now);
+            const auto rest = std::find_if(_candidates.begin(), _candidates.end(), [](const Candidate& candidate) { return !candidate.canKeep; });
+            std::stable_sort(rest, _candidates.end(), [](const Candidate& a, const Candidate& b) { return a.last > b.last; });
+            _changes |= ChangedFirstStart;
+        }
+
+        // Keeps what ran out for as long as nothing else is asked.
+        void _keepOver(Question question, Outcome outcome)
+        {
+            if (_questions.empty())
+            {
+                question.ended = outcome;
+                _over = std::move(question);
+            }
+        }
+
+        // A key keeps its name. An agent is only named if everything in the
+        // question comes from it.
+        void _callIt(Question& question)
+        {
+            const auto keyed = _byId(question.keyed);
+            const auto& first = question.asks.front().request.origin;
+            const auto isOne = std::all_of(question.asks.begin(), question.asks.end(), [&](const Ask& ask) {
+                return ask.request.origin.by == first.by && ask.request.origin.app == first.app;
+            });
+            question.shown = keyed && !keyed->name.empty() ? keyed->name : NameToShow(question.name, isOne ? first : Origin{}, question.IsProven());
+        }
 
         // For a program Windows can't name, a key only tells whether it is
         // blocked: see _rule and Offers.
@@ -1875,7 +2120,7 @@ namespace OutsideGate
             return true;
         }
 
-        Decision _ask(const Client& client, Request request, const std::wstring& name, uint64_t keyed, Time now, std::wstring who = L"test")
+        Decision _ask(const Client& client, Request request, const std::wstring& name, const Program* keyed, Time now, std::wstring who = L"test")
         {
             Decision decision;
             size_t waiting = 0;
@@ -1895,10 +2140,11 @@ namespace OutsideGate
                 fresh.id = ++_nextQuestion;
                 fresh.who = std::move(who);
                 fresh.name = name;
-                fresh.keyed = keyed;
+                fresh.keyed = keyed ? keyed->id : 0;
                 fresh.deadline = now + static_cast<Time>(_settings.noAnswerSeconds) * Second;
                 _questions.push_back(std::move(fresh));
                 question = std::prev(_questions.end());
+                _over.reset();
             }
             question->revision++;
 
@@ -1912,6 +2158,7 @@ namespace OutsideGate
             decision.verdict = Verdict::Waiting;
             decision.ask = ask.id;
             question->asks.push_back(std::move(ask));
+            _callIt(*question);
             _changes |= ChangedQuestions;
             return decision;
         }
@@ -1938,10 +2185,19 @@ namespace OutsideGate
                 {
                     continue;
                 }
+                std::optional<Question> over;
+                if (outcome == Outcome::HungUp && question->asks.size() == 1)
+                {
+                    over = *question;
+                }
                 const auto after = question->asks.erase(found);
                 if (question->asks.empty())
                 {
                     _questions.erase(question);
+                    if (over)
+                    {
+                        _keepOver(std::move(*over), outcome);
+                    }
                 }
                 else
                 {
@@ -1958,6 +2214,7 @@ namespace OutsideGate
                         left->shownAt = 0;
                     }
                     question->deadline = std::max(question->deadline, question->asks.front().at + static_cast<Time>(_settings.noAnswerSeconds) * Second);
+                    _callIt(*question);
                 }
                 _changes |= ChangedQuestions;
                 _tell(ask, outcome, program, std::move(key), std::move(error));
@@ -2064,14 +2321,19 @@ namespace OutsideGate
         Settings _settings;
         std::vector<Program> _programs;
         std::vector<Question> _questions;
+        std::optional<Question> _over;
+        // Until when one focus-pane is the answer to a link. Never saved.
+        Time _linkUntil{ 0 };
         std::vector<Enter> _enters;
         std::vector<NextTime> _nextTime;
         std::vector<Candidate> _candidates;
+        std::vector<Known> _keeps;
         std::deque<Entry> _activity;
         Undo _undo;
         Time _allowAllUntil{ 0 };
         size_t _unseen{ 0 };
         uint64_t _awaySeen{ 0 };
+        uint64_t _missedSeen{ 0 };
         uint32_t _changes{ 0 };
         uint64_t _nextProgram{ 1 };
         uint64_t _nextTemporary{ 0 };

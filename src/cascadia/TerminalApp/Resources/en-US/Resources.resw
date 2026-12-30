@@ -2436,6 +2436,368 @@ For all available options, run 'wt new-tab --help'.</value>
     <value>Not done: what it would have stopped had changed</value>
     <comment>What came of a request that was allowed.</comment>
   </data>
+  <data name="OutsideParts_Allowed" xml:space="preserve">
+    <value>Allowed</value>
+    <comment>In bold. Followed by one of the OutsideParts_Why… texts.</comment>
+  </data>
+  <data name="OutsideParts_WhyNoAnswer" xml:space="preserve">
+    <value>, no answer</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyByYou" xml:space="preserve">
+    <value> by you</value>
+    <comment>Follows “Allowed” or “Refused”. Starts with a space.</comment>
+  </data>
+  <data name="OutsideParts_WhyAlways" xml:space="preserve">
+    <value>, always</value>
+    <comment>Follows “Allowed”.</comment>
+  </data>
+  <data name="OutsideParts_WhyUntil" xml:space="preserve">
+    <value> until {0}</value>
+    <comment>Follows “Allowed”. {0} is a time. Starts with a space.</comment>
+  </data>
+  <data name="OutsideParts_WhyInTab" xml:space="preserve">
+    <value> in this tab</value>
+    <comment>Follows “Allowed”. Starts with a space.</comment>
+  </data>
+  <data name="OutsideParts_WhySettings" xml:space="preserve">
+    <value> in Settings</value>
+    <comment>Follows “Allowed” or “Refused”. Starts with a space.</comment>
+  </data>
+  <data name="OutsideParts_WhyAllUntil" xml:space="preserve">
+    <value>, all until {0}</value>
+    <comment>Follows “Allowed”: every program was, until then. {0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_WhyAll" xml:space="preserve">
+    <value>, like all programs</value>
+    <comment>Follows “Allowed”.</comment>
+  </data>
+  <data name="OutsideParts_WhyNotDone" xml:space="preserve">
+    <value>, but not done</value>
+    <comment>Follows “Allowed”.</comment>
+  </data>
+  <data name="OutsideParts_WhyBlocked" xml:space="preserve">
+    <value>, blocked</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyNoReason" xml:space="preserve">
+    <value>, gave no reason</value>
+    <comment>Follows “Refused”. The program gave none.</comment>
+  </data>
+  <data name="OutsideParts_WhyBusy" xml:space="preserve">
+    <value>, too many at once</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyTooLong" xml:space="preserve">
+    <value>, too long</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyAway" xml:space="preserve">
+    <value>, you were away</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyHungUp" xml:space="preserve">
+    <value>, it stopped waiting</value>
+    <comment>Follows “Refused”. It is the program.</comment>
+  </data>
+  <data name="OutsideParts_WhyNoTab" xml:space="preserve">
+    <value>, tab not found</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyNoText" xml:space="preserve">
+    <value>, text not found</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyNever" xml:space="preserve">
+    <value>, never allowed</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyUnclear" xml:space="preserve">
+    <value>, not understood</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyImpossible" xml:space="preserve">
+    <value>, not possible</value>
+    <comment>Follows “Refused”.</comment>
+  </data>
+  <data name="OutsideParts_WhyNotAsked" xml:space="preserve">
+    <value> without asking</value>
+    <comment>Follows “Allowed”. Starts with a space.</comment>
+  </data>
+  <data name="OutsideParts_EndNoAnswer" xml:space="preserve">
+    <value>Nobody answered within {0}</value>
+    <comment>{0} is like “1 minute”.</comment>
+  </data>
+  <data name="OutsideParts_EndNoAnswerInTime" xml:space="preserve">
+    <value>Nobody answered in time</value>
+  </data>
+  <data name="OutsideParts_EndYou" xml:space="preserve">
+    <value>You allowed it after {0}</value>
+    <comment>{0} is like “12 seconds”.</comment>
+  </data>
+  <data name="OutsideParts_EndYouAtOnce" xml:space="preserve">
+    <value>You allowed it</value>
+  </data>
+  <data name="OutsideParts_EndEnter" xml:space="preserve">
+    <value>Your answer to the text covered the Enter after it</value>
+  </data>
+  <data name="OutsideParts_EndNextTime" xml:space="preserve">
+    <value>You had pressed “Allow next time”</value>
+  </data>
+  <data name="OutsideParts_EndLink" xml:space="preserve">
+    <value>You had just opened the link to it</value>
+  </data>
+  <data name="OutsideParts_EndAlways" xml:space="preserve">
+    <value>You chose “Always” {0}</value>
+    <comment>{0} is “today”, “yesterday” or like “on 28 December”.</comment>
+  </data>
+  <data name="OutsideParts_EndAlwaysOnce" xml:space="preserve">
+    <value>You chose “Always”</value>
+  </data>
+  <data name="OutsideParts_EndUntil" xml:space="preserve">
+    <value>You allowed it for one hour, until {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_EndInTab" xml:space="preserve">
+    <value>You allowed it until this tab closes</value>
+  </data>
+  <data name="OutsideParts_EndReading" xml:space="preserve">
+    <value>Reading is allowed for every program</value>
+  </data>
+  <data name="OutsideParts_EndSettingFront" xml:space="preserve">
+    <value>Bringing tabs to the front was allowed for every program</value>
+  </data>
+  <data name="OutsideParts_EndSettingType" xml:space="preserve">
+    <value>Typing was allowed for every program</value>
+  </data>
+  <data name="OutsideParts_EndSettingAct" xml:space="preserve">
+    <value>Actions were allowed for every program</value>
+  </data>
+  <data name="OutsideParts_EndAllUntil" xml:space="preserve">
+    <value>You had allowed every program until {0}</value>
+    <comment>{0} is a time.</comment>
+  </data>
+  <data name="OutsideParts_EndAll" xml:space="preserve">
+    <value>You had allowed every program</value>
+  </data>
+  <data name="OutsideParts_EndChanged" xml:space="preserve">
+    <value>What it would have stopped had changed</value>
+  </data>
+  <data name="OutsideParts_EndBlocked" xml:space="preserve">
+    <value>You blocked this program {0}</value>
+    <comment>{0} is “today”, “yesterday” or like “on 28 December”.</comment>
+  </data>
+  <data name="OutsideParts_EndBlockedOnce" xml:space="preserve">
+    <value>You blocked this program</value>
+  </data>
+  <data name="OutsideParts_EndBlockedRead" xml:space="preserve">
+    <value>Reading was blocked for every program</value>
+  </data>
+  <data name="OutsideParts_EndBlockedFront" xml:space="preserve">
+    <value>Bringing tabs to the front was blocked for every program</value>
+  </data>
+  <data name="OutsideParts_EndBlockedType" xml:space="preserve">
+    <value>Typing was blocked for every program</value>
+  </data>
+  <data name="OutsideParts_EndBlockedAct" xml:space="preserve">
+    <value>Actions were blocked for every program</value>
+  </data>
+  <data name="OutsideParts_EndRefused" xml:space="preserve">
+    <value>You refused it after {0}</value>
+    <comment>{0} is like “4 seconds”.</comment>
+  </data>
+  <data name="OutsideParts_EndRefusedAtOnce" xml:space="preserve">
+    <value>You refused it</value>
+  </data>
+  <data name="OutsideParts_EndNoReason" xml:space="preserve">
+    <value>The program didn’t say why it wanted this</value>
+  </data>
+  <data name="OutsideParts_EndBusy" xml:space="preserve">
+    <value>Too many of its requests were waiting already</value>
+  </data>
+  <data name="OutsideParts_EndTooLong" xml:space="preserve">
+    <value>The text is longer than a question can show</value>
+  </data>
+  <data name="OutsideParts_EndAway" xml:space="preserve">
+    <value>You were away from the PC, so Mullion didn’t ask</value>
+  </data>
+  <data name="OutsideParts_EndHungUp" xml:space="preserve">
+    <value>The program stopped waiting after {0}</value>
+    <comment>{0} is like “20 seconds”.</comment>
+  </data>
+  <data name="OutsideParts_EndHungUpAtOnce" xml:space="preserve">
+    <value>The program stopped waiting</value>
+  </data>
+  <data name="OutsideParts_EndNoTab" xml:space="preserve">
+    <value>There was no such tab</value>
+  </data>
+  <data name="OutsideParts_EndNoText" xml:space="preserve">
+    <value>The text it looked for wasn’t there</value>
+  </data>
+  <data name="OutsideParts_EndTabEnded" xml:space="preserve">
+    <value>Nothing was running in the tab any more</value>
+  </data>
+  <data name="OutsideParts_EndNever" xml:space="preserve">
+    <value>Mullion doesn’t run this for another program</value>
+  </data>
+  <data name="OutsideParts_EndUnclear" xml:space="preserve">
+    <value>Mullion couldn’t make sense of the request</value>
+  </data>
+  <data name="OutsideParts_EndNotOnScreen" xml:space="preserve">
+    <value>That place in the tab wasn’t on screen</value>
+  </data>
+  <data name="OutsideParts_EndFailed" xml:space="preserve">
+    <value>It was tried, but it didn’t work</value>
+  </data>
+  <data name="OutsideParts_EndFree" xml:space="preserve">
+    <value>It changes nothing, so Mullion doesn’t ask</value>
+  </data>
+  <data name="OutsideParts_EndNotAsking" xml:space="preserve">
+    <value>Mullion was set not to ask at that time</value>
+  </data>
+  <data name="OutsideParts_EndBefore" xml:space="preserve">
+    <value>Mullion didn’t ask yet at that time</value>
+  </data>
+  <data name="OutsideParts_OverNoAnswer" xml:space="preserve">
+    <value>, nobody answered in time. Nothing was done</value>
+    <comment>Follows “Refused” in bold.</comment>
+  </data>
+  <data name="OutsideParts_OverHungUp" xml:space="preserve">
+    <value>, the program stopped waiting. Nothing was done</value>
+    <comment>Follows “Refused” in bold.</comment>
+  </data>
+  <data name="OutsideParts_OneSecond" xml:space="preserve">
+    <value>1 second</value>
+  </data>
+  <data name="OutsideParts_Seconds" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="OutsideParts_OneMinute" xml:space="preserve">
+    <value>1 minute</value>
+  </data>
+  <data name="OutsideParts_Minutes" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="OutsideParts_TodayWord" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="OutsideParts_OnDate" xml:space="preserve">
+    <value>on {0}</value>
+    <comment>{0} is a date like “28 December”.</comment>
+  </data>
+  <data name="OutsideParts_StartedBy" xml:space="preserve">
+    <value>Started by</value>
+    <comment>Label of who or what started a request.</comment>
+  </data>
+  <data name="OutsideParts_StartedByWhom" xml:space="preserve">
+    <value>Started by {0}</value>
+    <comment>{0} is a name, “a Claude Code session”, “the schedule …”.</comment>
+  </data>
+  <data name="OutsideParts_NotSaidWho" xml:space="preserve">
+    <value>Doesn’t say who started it</value>
+    <comment>It is the program that asks.</comment>
+  </data>
+  <data name="OutsideParts_You" xml:space="preserve">
+    <value>You</value>
+    <comment>The person at the PC, as in “You pressed …”.</comment>
+  </data>
+  <data name="OutsideParts_YouPressed" xml:space="preserve">
+    <value>{0} pressed {1}</value>
+    <comment>{0} is “You” in bold, {1} a button and where it is, in the program’s own words.</comment>
+  </data>
+  <data name="OutsideParts_YouStarted" xml:space="preserve">
+    <value>{0} started it</value>
+    <comment>{0} is “You” in bold.</comment>
+  </data>
+  <data name="OutsideParts_NameInFolder" xml:space="preserve">
+    <value>{0} in {1}</value>
+    <comment>{0} is a name, {1} a folder.</comment>
+  </data>
+  <data name="OutsideParts_AgentSession" xml:space="preserve">
+    <value>a {0} session</value>
+    <comment>{0} is the name of a program that starts with a consonant.</comment>
+  </data>
+  <data name="OutsideParts_AgentSessionVowel" xml:space="preserve">
+    <value>an {0} session</value>
+    <comment>{0} is the name of a program that starts with a vowel.</comment>
+  </data>
+  <data name="OutsideParts_SomeAgent" xml:space="preserve">
+    <value>an agent session</value>
+  </data>
+  <data name="OutsideParts_TheSchedule" xml:space="preserve">
+    <value>the schedule {0}</value>
+    <comment>{0} is a name a program gives; it isn’t checked.</comment>
+  </data>
+  <data name="OutsideParts_SomeSchedule" xml:space="preserve">
+    <value>a schedule</value>
+  </data>
+  <data name="OutsideParts_OnItsOwn" xml:space="preserve">
+    <value>{0}, on its own</value>
+    <comment>{0} is the name of a program. It wasn’t started by anybody.</comment>
+  </data>
+  <data name="OutsideParts_ProgramItself" xml:space="preserve">
+    <value>The program itself</value>
+  </data>
+  <data name="OutsideParts_GoThere" xml:space="preserve">
+    <value>Go there</value>
+  </data>
+  <data name="OutsideParts_GoThereTo" xml:space="preserve">
+    <value>Go there: {0}</value>
+    <comment>{0} is an address.</comment>
+  </data>
+  <data name="OutsideParts_DoesFront" xml:space="preserve">
+    <value>Brings tabs to the front</value>
+    <comment>What a program does. Starts a sentence.</comment>
+  </data>
+  <data name="OutsideParts_DoesType" xml:space="preserve">
+    <value>Types text</value>
+    <comment>What a program does. Starts a sentence.</comment>
+  </data>
+  <data name="OutsideParts_DoesAct" xml:space="preserve">
+    <value>Runs actions</value>
+    <comment>What a program does. Starts a sentence.</comment>
+  </data>
+  <data name="OutsideParts_DoesActions" xml:space="preserve">
+    <value>Runs {0}</value>
+    <comment>What a program does. Starts a sentence. {0} is like “Split pane” and “Move pane”, in quotes.</comment>
+  </data>
+  <data name="OutsideParts_DoesSee" xml:space="preserve">
+    <value>Reads tabs</value>
+    <comment>What a program does. Starts a sentence.</comment>
+  </data>
+  <data name="OutsideParts_AlsoType" xml:space="preserve">
+    <value>types text</value>
+    <comment>What a program does, after something else it does.</comment>
+  </data>
+  <data name="OutsideParts_AlsoAct" xml:space="preserve">
+    <value>runs actions</value>
+    <comment>What a program does, after something else it does.</comment>
+  </data>
+  <data name="OutsideParts_AlsoActions" xml:space="preserve">
+    <value>runs {0}</value>
+    <comment>What a program does, after something else it does. {0} is like “Split pane” and “Move pane”, in quotes.</comment>
+  </data>
+  <data name="OutsideParts_ActionQuoted" xml:space="preserve">
+    <value>“{0}”</value>
+    <comment>{0} is the name of an action.</comment>
+  </data>
+  <data name="OutsideParts_List" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>Two things of a list that goes on.</comment>
+  </data>
+  <data name="OutsideParts_LastUsed" xml:space="preserve">
+    <value>{0}, last used {1}</value>
+    <comment>{0} is what a program does, {1} is “today”, “yesterday” or like “28 December”.</comment>
+  </data>
+  <data name="OutsideParts_AsksNextTime" xml:space="preserve">
+    <value>Asks next time</value>
+  </data>
+  <data name="OutsideParts_AsksUntilAlways" xml:space="preserve">
+    <value>Asks until you choose “Always”</value>
+  </data>
+  <data name="OutsideParts_AsksEachTime" xml:space="preserve">
+    <value>Asks each time, unless you allow 1 hour</value>
+  </data>
   <data name="OutsideControl_SecretsFirst" xml:space="preserve">
     <value>To allow this, first show what streamer mode hides</value>
     <comment>Followed by a button that shows it.</comment>

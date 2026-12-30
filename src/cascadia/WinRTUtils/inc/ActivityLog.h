@@ -96,6 +96,19 @@ namespace Microsoft::Terminal::ActivityLog
     // One record. Every field is optional: fill in what the call site actually
     // knows rather than inventing a value, because a wrong cwd is worse than an
     // absent one when you are trying to identify a process.
+    // Who started a request, as its sender tells it: the `origin` member in
+    // doc/control-pipe.md. Without `by` there is none.
+    struct Origin
+    {
+        std::wstring by;
+        std::wstring app;
+        std::wstring name;
+        std::wstring where;
+        std::wstring folder;
+        std::wstring session;
+        std::wstring url;
+    };
+
     struct Entry
     {
         std::wstring_view kind;
@@ -170,7 +183,8 @@ namespace Microsoft::Terminal::ActivityLog
         // controlPipe, when Mullion asks before a program may act: how it was
         // decided ("allowed", "refused", "blocked", "noAnswer"), by whom or
         // what ("person", "saved", "setting", "allowAll", "nextTime",
-        // "textBefore", "timeout", "away", "hungUp", "limit", "noReason"),
+        // "textBefore", "link", "timeout", "away", "hungUp", "limit",
+        // "tooLong", "noReason"),
         // after how long, and since when or until when that answer holds, in
         // milliseconds since 1970.
         std::wstring answer;
@@ -181,6 +195,8 @@ namespace Microsoft::Terminal::ActivityLog
         // script it ran. `title` is then its tab, `detail` what the action is
         // called.
         std::wstring looksLike;
+        // controlPipe, and whatever a request over it caused.
+        Origin origin;
     };
 
     // FormatLine, the JSON line Record() writes for an entry, is in

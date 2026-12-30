@@ -54,6 +54,7 @@ namespace OutsideGate
                    by == L"allowAll"   ? Outcome::AllAllowed :
                    by == L"nextTime"   ? Outcome::AllowedNextTime :
                    by == L"textBefore" ? Outcome::EnterFollowed :
+                   by == L"link"       ? Outcome::LinkFollowed :
                                          Outcome::AllowedByYou;
         }
         if (answer == L"blocked")
@@ -63,6 +64,7 @@ namespace OutsideGate
         if (answer == L"refused")
         {
             return by == L"limit"    ? Outcome::Busy :
+                   by == L"tooLong"  ? Outcome::TooLong :
                    by == L"noReason" ? Outcome::NoReason :
                                        Outcome::RefusedByYou;
         }
@@ -73,6 +75,142 @@ namespace OutsideGate
                                      Outcome::NoAnswer;
         }
         return Outcome::NotAsked;
+    }
+
+    // ---- how it ended -------------------------------------------------------
+
+    // One for each sentence there is about it. The list and the activity log both
+    // say it with these, so that they can't say it differently.
+    enum class Ending : uint8_t
+    {
+        // Allowed, by one of the outcomes.
+        ByYou,
+        EnterAfterText,
+        NextTime,
+        AfterLink,
+        Always,
+        Until,
+        InTab,
+        Reading,
+        BySetting,
+        AllUntil,
+        // Allowed, and then it couldn't be done: see Obstacle.
+        NotDone,
+        // Refused.
+        NoAnswer,
+        Away,
+        HungUp,
+        Blocked,
+        SettingBlocks,
+        YouRefused,
+        NoReason,
+        Busy,
+        TooLong,
+        // Nobody had to refuse it, it was never possible: see Obstacle.
+        Impossible,
+        // Done without a question: it changes nothing, Mullion was set not to
+        // ask, or it is from before Mullion asked.
+        Free,
+        NotAsking,
+        Before,
+    };
+
+    // What stood in the way of a request that wasn't refused by anybody.
+    enum class Obstacle : uint8_t
+    {
+        None,
+        Changed,
+        NoTab,
+        NoText,
+        TabEnded,
+        NeverAllowed,
+        Unclear,
+        NotOnScreen,
+        Other,
+    };
+
+    struct End
+    {
+        Ending ending{ Ending::ByYou };
+        Obstacle obstacle{ Obstacle::None };
+
+        bool operator==(const End&) const = default;
+    };
+
+    inline bool IsRefused(Ending ending) noexcept
+    {
+        return ending >= Ending::NoAnswer && ending <= Ending::Impossible;
+    }
+
+    // Nothing somebody would have to look at.
+    inline bool IsQuiet(Ending ending) noexcept
+    {
+        return ending == Ending::Reading || ending == Ending::BySetting || ending >= Ending::Free;
+    }
+
+    // From "ok", "ok, 2 panes" or the code of an error.
+    inline Obstacle ObstacleOf(std::wstring_view result) noexcept
+    {
+        return result.empty() || result == L"ok" || result.starts_with(L"ok,") ? Obstacle::None :
+               result == L"changed"                                            ? Obstacle::Changed :
+               result == L"no-such-pane"                                       ? Obstacle::NoTab :
+               result == L"needle-gone"                                        ? Obstacle::NoText :
+               result == L"disconnected"                                       ? Obstacle::TabEnded :
+               result == L"action-not-allowed"                                 ? Obstacle::NeverAllowed :
+               result == L"bad-request" || result == L"bad-action"             ? Obstacle::Unclear :
+               result == L"no-such-cell" || result == L"not-visible"           ? Obstacle::NotOnScreen :
+                                                                                 Obstacle::Other;
+    }
+
+    // `at` as in OutcomeOf. `before`: from before Mullion could ask.
+    inline End EndOf(Outcome outcome, Kind kind, Time at, std::wstring_view op, std::wstring_view result, bool before) noexcept
+    {
+        const auto obstacle = ObstacleOf(result);
+        const auto allowed = [&](Ending ending) { return obstacle == Obstacle::None ? End{ ending } : End{ Ending::NotDone, obstacle }; };
+        switch (outcome)
+        {
+        case Outcome::AllowedByYou:
+            return allowed(Ending::ByYou);
+        case Outcome::EnterFollowed:
+            return allowed(Ending::EnterAfterText);
+        case Outcome::AllowedNextTime:
+            return allowed(Ending::NextTime);
+        case Outcome::LinkFollowed:
+            return allowed(Ending::AfterLink);
+        case Outcome::AlwaysAllowed:
+            return allowed(Ending::Always);
+        case Outcome::AllowedForNow:
+            return allowed(at > 0 ? Ending::Until : Ending::InTab);
+        case Outcome::AllowedBySetting:
+            return allowed(kind == Kind::See ? Ending::Reading : Ending::BySetting);
+        case Outcome::AllAllowed:
+            return allowed(Ending::AllUntil);
+        case Outcome::Blocked:
+            return { Ending::Blocked };
+        case Outcome::RefusedBySetting:
+            return { Ending::SettingBlocks };
+        case Outcome::RefusedByYou:
+            return { Ending::YouRefused };
+        case Outcome::NoAnswer:
+            return { Ending::NoAnswer };
+        case Outcome::Away:
+            return { Ending::Away };
+        case Outcome::HungUp:
+            return { Ending::HungUp };
+        case Outcome::Busy:
+            return { Ending::Busy };
+        case Outcome::TooLong:
+            return { Ending::TooLong };
+        case Outcome::NoReason:
+            return { Ending::NoReason };
+        case Outcome::NotAsked:
+        default:
+            return result == L"missing-reason"     ? End{ Ending::NoReason } :
+                   obstacle != Obstacle::None      ? End{ Ending::Impossible, obstacle } :
+                   before                          ? End{ Ending::Before } :
+                   op == L"ping" || op == L"skill" ? End{ Ending::Free } :
+                                                     End{ Ending::NotAsking };
+        }
     }
 
     // The text of `send-input 1.0.3 "git status\r" requireContains "$"`, with

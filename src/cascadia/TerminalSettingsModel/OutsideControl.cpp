@@ -31,6 +31,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     static_assert(static_cast<int>(OutsideBehind::Nothing) == static_cast<int>(Gate::Behind::Nothing));
     static_assert(static_cast<int>(OutsideAnswer::Block) == static_cast<int>(Gate::Answer::Block));
     static_assert(static_cast<int>(OutsideOutcome::EnterFollowed) == static_cast<int>(Gate::Outcome::EnterFollowed));
+    static_assert(static_cast<int>(OutsideOutcome::LinkFollowed) == static_cast<int>(Gate::Outcome::LinkFollowed));
+    static_assert(static_cast<int>(OutsideOriginBy::Program) == static_cast<int>(Gate::OriginBy::Program));
+    static_assert(static_cast<int>(OutsideKeeps::Cannot) == static_cast<int>(Gate::Keeps::Cannot));
     static_assert(static_cast<int>(OutsideOutcome::NotAsked) == static_cast<int>(Gate::Outcome::NotAsked));
     static_assert(static_cast<int>(OutsideBlockKind::Code) == static_cast<int>(Gate::BlockKind::Code));
     static_assert(static_cast<int>(OutsideSpanRole::AddressHost) == static_cast<int>(Gate::SpanRole::AddressHost));
@@ -91,6 +94,31 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     Model::OutsideReason OutsideRequest::Reason() const
     {
         return winrt::make<OutsideReason>(Gate::ReadReason(Data.reason, Data.reasonCut));
+    }
+
+    Model::OutsideTitle OutsideRequest::Title() const
+    {
+        const auto parts = Gate::SplitTitle(Data.tabTitle);
+        return { hstring{ parts.path }, hstring{ parts.separator }, hstring{ parts.name }, hstring{ parts.mark } };
+    }
+
+    Model::OutsideOrigin OutsideRequest::Origin() const
+    {
+        const auto& origin = Data.origin;
+        return { static_cast<Model::OutsideOriginBy>(origin.by), hstring{ origin.app }, hstring{ origin.name }, hstring{ origin.where }, hstring{ origin.folder }, hstring{ origin.session }, hstring{ origin.url } };
+    }
+
+    void OutsideRequest::Origin(const Model::OutsideOrigin& value)
+    {
+        Gate::Origin raw;
+        raw.by = value.By >= Model::OutsideOriginBy::None && value.By <= Model::OutsideOriginBy::Program ? static_cast<Gate::OriginBy>(value.By) : Gate::OriginBy::None;
+        raw.app = value.App;
+        raw.name = value.Name;
+        raw.where = value.Where;
+        raw.folder = value.Folder;
+        raw.session = value.Session;
+        raw.url = value.Url;
+        Data.origin = Gate::CleanOrigin(raw);
     }
 
     OutsideTicket::OutsideTicket(std::shared_ptr<Gate::Service> service, std::shared_ptr<Gate::Ticket> ticket) :
@@ -295,6 +323,17 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return _views<OutsideQuestion, Model::OutsideQuestion>(questions);
     }
 
+    Model::OutsideQuestion OutsideControl::Over()
+    {
+        auto over = _service->Look([](const Gate::Gate& gate) { return gate.Over(); });
+        return over ? winrt::make<OutsideQuestion>(std::move(*over)) : nullptr;
+    }
+
+    void OutsideControl::CloseOver(uint64_t question)
+    {
+        _service->CloseOver(question);
+    }
+
     bool OutsideControl::Shown(uint64_t question, uint32_t revision)
     {
         return _service->Shown(question, revision);
@@ -336,6 +375,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         request.tabTitle = Gate::CleanLine(tabTitle, Gate::MaxTitleChars);
         request.reason = reason;
         request.caller = L"Mullion";
+        request.origin.by = Gate::OriginBy::Person;
         request.test = true;
         return winrt::make<OutsideTicket>(_service, _service->Submit(_service->IdentifyThis(), std::move(request)));
     }
@@ -446,6 +486,21 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return static_cast<uint32_t>(_service->Look([](const Gate::Gate& gate) { return gate.Unseen(); }));
     }
 
+    uint32_t OutsideControl::Missed()
+    {
+        return static_cast<uint32_t>(_service->Look([](const Gate::Gate& gate) { return gate.Missed(); }));
+    }
+
+    Model::OutsideEntry OutsideControl::EntryOf(uint64_t ask)
+    {
+        const auto entry = _service->Look([&](const Gate::Gate& gate) -> std::optional<Gate::Entry> {
+            const auto& entries = gate.Activity();
+            const auto found = std::find_if(entries.begin(), entries.end(), [&](const Gate::Entry& one) { return ask != 0 && one.decision.ask == ask; });
+            return found == entries.end() ? std::nullopt : std::optional{ *found };
+        });
+        return entry ? winrt::make<OutsideEntry>(*entry) : nullptr;
+    }
+
     void OutsideControl::MarkSeen()
     {
         _service->MarkSeen();
@@ -482,6 +537,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     uint64_t OutsideControl::BlockLike(uint64_t entry)
     {
         return _service->BlockLike(entry);
+    }
+
+    void OutsideControl::ExpectFocus()
+    {
+        _service->ExpectFocus();
     }
 
     bool OutsideControl::WantsFirstStart()

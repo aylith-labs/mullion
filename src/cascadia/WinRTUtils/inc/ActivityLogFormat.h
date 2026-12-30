@@ -97,6 +97,26 @@ namespace Microsoft::Terminal::ActivityLog
             }
             out += fmt::format(",\"{}\":{}", name, *value);
         }
+
+        // An object of its own, so that a reader of one of the fields above never
+        // takes a claim for what was seen.
+        inline void AppendOrigin(std::string& out, const Origin& origin)
+        {
+            if (origin.by.empty())
+            {
+                return;
+            }
+            out += ",\"origin\":{\"by\":\"";
+            AppendEscaped(out, til::u16u8(origin.by));
+            out += '"';
+            AppendField(out, "app", origin.app);
+            AppendField(out, "name", origin.name);
+            AppendField(out, "where", origin.where);
+            AppendField(out, "folder", origin.folder);
+            AppendField(out, "session", origin.session);
+            AppendField(out, "url", origin.url);
+            out += '}';
+        }
     }
 
     inline std::string FormatLine(const Entry& entry, std::string_view timestamp, uint32_t loggerPid)
@@ -150,6 +170,7 @@ namespace Microsoft::Terminal::ActivityLog
         AppendField(line, "answerSince", entry.answerSince > 0 ? std::optional{ entry.answerSince } : std::nullopt);
 
         AppendField(line, "looksLike", entry.looksLike);
+        format::AppendOrigin(line, entry.origin);
 
         // Which Terminal wrote this. With two slots registered and several
         // windows open, "which process was this" is half the question.

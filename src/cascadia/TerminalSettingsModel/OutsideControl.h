@@ -118,6 +118,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Tab(uint64_t value) noexcept { Data.tab = value; }
         hstring TabTitle() const { return hstring{ Data.tabTitle }; }
         // A program chooses its tab's title too.
+        Model::OutsideTitle Title() const;
         void TabTitle(const hstring& value) { Data.tabTitle = ::OutsideGate::CleanLine(value, ::OutsideGate::MaxTitleChars); }
         bool ReasonCut() const noexcept { return Data.reasonCut; }
         void ReasonCut(bool value) noexcept { Data.reasonCut = value; }
@@ -125,6 +126,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Caller(const hstring& value) { Data.caller = value; }
         bool CanKeepKey() const noexcept { return Data.canKeepKey; }
         void CanKeepKey(bool value) noexcept { Data.canKeepKey = value; }
+        Model::OutsideOrigin Origin() const;
+        void Origin(const Model::OutsideOrigin& value);
         hstring FailsWith() const { return winrt::to_hstring(Data.failsWith); }
         void FailsWith(const hstring& value) { Data.failsWith = winrt::to_string(value); }
         void SetKey(const hstring& value) { Data.key = winrt::to_string(value); }
@@ -185,7 +188,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         uint32_t Revision() const noexcept { return _question.revision; }
         int64_t RestsUntil() const noexcept { return _question.RestsUntil(); }
         int64_t Deadline() const noexcept { return _question.deadline; }
-        hstring Name() const { return hstring{ _question.name }; }
+        hstring Name() const { return hstring{ _question.shown }; }
+        hstring SentWith() const { return _question.shown == _question.name ? hstring{} : hstring{ _question.name }; }
+        Model::OutsideOutcome EndedBy() const noexcept { return static_cast<Model::OutsideOutcome>(_question.ended); }
         Model::OutsideClient Client() const { return _asks.GetAt(0).Client(); }
         bool HasKey() const noexcept { return _question.keyed != 0; }
         bool CanKeepKey() const noexcept { return _question.CanKeepKey(); }
@@ -231,6 +236,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         uint64_t Id() const noexcept { return _entry.id; }
         int64_t When() const noexcept { return _entry.when; }
         hstring Name() const { return hstring{ _entry.name }; }
+        hstring SentWith() const { return hstring{ _entry.sentWith }; }
+        uint64_t Ask() const noexcept { return _entry.decision.ask; }
         Model::OutsideClient Client() const { return _client; }
         Model::OutsideRequest Request() const { return _request; }
         Model::OutsideOutcome Outcome() const noexcept { return static_cast<Model::OutsideOutcome>(_entry.decision.outcome); }
@@ -259,6 +266,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         uint32_t Requests() const noexcept { return _candidate.requests; }
         bool CanKeep() const noexcept { return _candidate.canKeep; }
         bool Ticked() const noexcept { return _candidate.ticked; }
+        Model::OutsideKeeps Key() const noexcept { return static_cast<Model::OutsideKeeps>(_candidate.key); }
         bool Did(Model::OutsideKind kind) const;
         Windows::Foundation::Collections::IVectorView<hstring> Actions() const;
 
@@ -286,6 +294,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Flush();
 
         Windows::Foundation::Collections::IVectorView<Model::OutsideQuestion> Questions();
+        Model::OutsideQuestion Over();
+        void CloseOver(uint64_t question);
         bool Shown(uint64_t question, uint32_t revision);
         Model::OutsideAnswered GiveAnswer(uint64_t question, uint32_t revision, Model::OutsideAnswer answer);
         bool LeaveOut(uint64_t question, uint64_t ask);
@@ -313,13 +323,16 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         hstring AddKey(const hstring& name);
 
         Windows::Foundation::Collections::IVectorView<Model::OutsideEntry> Activity();
+        Model::OutsideEntry EntryOf(uint64_t ask);
         uint32_t Unseen();
+        uint32_t Missed();
         void MarkSeen();
         Windows::Foundation::Collections::IVectorView<Model::OutsideEntry> RefusedWhileAway();
         void ForgetRefusedWhileAway();
         bool AllowNextTime(uint64_t entry, bool allow);
         uint64_t AllowLike(uint64_t entry);
         uint64_t BlockLike(uint64_t entry);
+        void ExpectFocus();
 
         bool WantsFirstStart();
         void OfferFirstStart(const Windows::Foundation::Collections::IVectorView<Model::OutsideUsedBefore>& before);

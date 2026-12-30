@@ -61,6 +61,9 @@ namespace Microsoft::Terminal::ActivityLog
         // controlPipe only: the program and the script it ran, as the question
         // showed them. `title` is the tab and `detail` what the action is called.
         std::wstring looksLike;
+        // controlPipe, and what a request over it caused: who started it, as its
+        // sender said. Nobody has checked it.
+        Origin origin;
 
         // The pane, tab and window lifecycle (paneOpen ... appExit): which
         // session, what caused it, which action, and how a process ended.
@@ -132,6 +135,18 @@ namespace Microsoft::Terminal::ActivityLog
         out.answerAfterMs = details::StringField(obj, L"answerAfterMs");
         out.answerSince = details::StringField(obj, L"answerSince");
         out.looksLike = details::StringField(obj, L"looksLike");
+        out.origin = {};
+        if (obj.HasKey(L"origin") && obj.GetNamedValue(L"origin").ValueType() == winrt::Windows::Data::Json::JsonValueType::Object)
+        {
+            const auto origin = obj.GetNamedObject(L"origin");
+            out.origin.by = details::StringField(origin, L"by");
+            out.origin.app = details::StringField(origin, L"app");
+            out.origin.name = details::StringField(origin, L"name");
+            out.origin.where = details::StringField(origin, L"where");
+            out.origin.folder = details::StringField(origin, L"folder");
+            out.origin.session = details::StringField(origin, L"session");
+            out.origin.url = details::StringField(origin, L"url");
+        }
         out.sessionId = details::StringField(obj, L"sessionId");
         out.cause = details::StringField(obj, L"cause");
         out.action = details::StringField(obj, L"action");
@@ -155,7 +170,7 @@ namespace Microsoft::Terminal::ActivityLog
         out.exeName = slash == std::wstring::npos ? out.exe : out.exe.substr(slash + 1);
 
         out.searchText.clear();
-        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.answer, &out.answeredBy, &out.looksLike, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
+        for (const auto* part : { &out.timestamp, &out.kind, &out.exe, &out.commandLine, &out.cwd, &out.parentExe, &out.reason, &out.pid, &out.parentPid, &out.op, &out.target, &out.result, &out.outcome, &out.caller, &out.ancestry, &out.answer, &out.answeredBy, &out.looksLike, &out.origin.app, &out.origin.name, &out.origin.where, &out.origin.folder, &out.origin.url, &out.sessionId, &out.cause, &out.action, &out.detail, &out.exitCode, &out.title, &out.sessions })
         {
             out.searchText.append(*part);
             out.searchText.push_back(L' ');

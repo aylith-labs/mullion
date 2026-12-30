@@ -10,7 +10,9 @@
 // Colours and icons are those of the link card.
 //
 // Everything a program sent is only ever the Text of a TextBlock or a Run. None
-// of it goes near XamlReader, a link or anything else that can be pressed.
+// of it goes near XamlReader, a link or anything else that can be pressed, with
+// one exception: the name of who started a request can lead there. Its address
+// comes from OutsideOrigin, which lets only https and stith through.
 
 #pragma once
 
@@ -32,11 +34,14 @@
 #include <array>
 #include <functional>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "ActivityLogReader.h"
 #include "FileIcons.h"
+#include "OutsideControlRecord.h"
 #include "../TerminalControl/LinkCardIcons.h"
 
 namespace OutsideParts
@@ -97,6 +102,8 @@ namespace OutsideParts
         Settings,
         More,
         Terminal,
+        Person,
+        Agent,
     };
 
     namespace details
@@ -151,6 +158,10 @@ namespace OutsideParts
                 return card(Glyph::Settings);
             case Mark::More:
                 return card(Glyph::More);
+            case Mark::Person:
+                return { L"M 6.8 6.5 a 3.2 3.2 0 1 0 6.4 0 a 3.2 3.2 0 1 0 -6.4 0 z M 3.8 17 c 0.5 -3.4 3 -5 6.2 -5 s 5.7 1.6 6.2 5", L"" };
+            case Mark::Agent:
+                return { L"M 5.5 7 h 9 a 2 2 0 0 1 2 2 v 5.5 a 2 2 0 0 1 -2 2 h -9 a 2 2 0 0 1 -2 -2 V 9 a 2 2 0 0 1 2 -2 z M 10 7 V 3.5 M 7.5 11 v 1.5 M 12.5 11 v 1.5", L"" };
             case Mark::Terminal:
             default:
                 return card(Glyph::Terminal);
@@ -819,6 +830,360 @@ namespace OutsideParts
         return !allowed || entry.Ok() || result.empty() ? winrt::hstring{} : result == L"changed" ? RS_(L"OutsideParts_ChangedMeanwhile") : result;
     }
 
+    // How a request ended: "**Refused**, no answer", and when its row is open
+    // "**Refused**. Nobody answered within 1 minute".
+    struct Verdict
+    {
+        Mark mark;
+        Tone tone;
+        // To be drawn in bold.
+        winrt::hstring word;
+        winrt::hstring why;
+        // Without the word.
+        winrt::hstring sentence;
+        bool refused;
+
+        winrt::hstring Text() const { return word + why; }
+    };
+
+    namespace details
+    {
+        // "1 minute", "12 seconds": how long somebody took.
+        inline winrt::hstring DurationOf(int64_t milliseconds)
+        {
+            const auto seconds = std::max<int64_t>((milliseconds + 500) / Second, 1);
+            if (seconds < 60)
+            {
+                return seconds == 1 ? RS_(L"OutsideParts_OneSecond") : winrt::hstring{ RS_fmt(L"OutsideParts_Seconds", seconds) };
+            }
+            const auto minutes = (seconds + 30) / 60;
+            return minutes == 1 ? RS_(L"OutsideParts_OneMinute") : winrt::hstring{ RS_fmt(L"OutsideParts_Minutes", minutes) };
+        }
+
+        // "today", "yesterday", "28 December". `on`: "on 28 December".
+        inline winrt::hstring DateOf(int64_t when, int64_t now, bool on)
+        {
+            const auto time = LocalTimeOf(when);
+            const auto today = LocalTimeOf(now);
+            const auto days = DayOf(today) - DayOf(time);
+            if (days == 0 || days == 1)
+            {
+                return days == 0 ? RS_(L"OutsideParts_TodayWord") : RS_(L"OutsideParts_Yesterday");
+            }
+            // The month in the language of the texts.
+            std::array<wchar_t, LOCALE_NAME_MAX_LENGTH> language{};
+            std::array<wchar_t, 80> date{};
+            LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), language.data(), static_cast<int>(language.size()), 0);
+            GetDateFormatEx(language.data(), 0, &time, time.wYear == today.wYear ? L"d MMMM" : L"d MMMM yyyy", date.data(), static_cast<int>(date.size()), nullptr);
+            const winrt::hstring text{ date.data() };
+            return on ? Plain(RS_(L"OutsideParts_OnDate"), { text }) : text;
+        }
+
+        struct Said
+        {
+            winrt::hstring why;
+            winrt::hstring sentence;
+        };
+
+        inline Said SaidOf(OutsideGate::Obstacle obstacle)
+        {
+            using O = OutsideGate::Obstacle;
+            switch (obstacle)
+            {
+            case O::Changed:
+                return { RS_(L"OutsideParts_WhyImpossible"), RS_(L"OutsideParts_EndChanged") };
+            case O::NoTab:
+                return { RS_(L"OutsideParts_WhyNoTab"), RS_(L"OutsideParts_EndNoTab") };
+            case O::NoText:
+                return { RS_(L"OutsideParts_WhyNoText"), RS_(L"OutsideParts_EndNoText") };
+            case O::TabEnded:
+                return { RS_(L"OutsideParts_WhyImpossible"), RS_(L"OutsideParts_EndTabEnded") };
+            case O::NeverAllowed:
+                return { RS_(L"OutsideParts_WhyNever"), RS_(L"OutsideParts_EndNever") };
+            case O::Unclear:
+                return { RS_(L"OutsideParts_WhyUnclear"), RS_(L"OutsideParts_EndUnclear") };
+            case O::NotOnScreen:
+                return { RS_(L"OutsideParts_WhyImpossible"), RS_(L"OutsideParts_EndNotOnScreen") };
+            default:
+                return { RS_(L"OutsideParts_WhyImpossible"), RS_(L"OutsideParts_EndFailed") };
+            }
+        }
+
+        // `at`: since or until when the answer holds. `waited`: for an answer.
+        inline Said SaidOf(const OutsideGate::End& end, MTSM::OutsideKind kind, int64_t at, int64_t waited, int64_t now)
+        {
+            using E = OutsideGate::Ending;
+            const auto byKind = [&](const winrt::hstring& see, const winrt::hstring& front, const winrt::hstring& type, const winrt::hstring& act) {
+                return kind == MTSM::OutsideKind::See   ? see :
+                       kind == MTSM::OutsideKind::Front ? front :
+                       kind == MTSM::OutsideKind::Type  ? type :
+                                                          act;
+            };
+            switch (end.ending)
+            {
+            case E::ByYou:
+                return { RS_(L"OutsideParts_WhyByYou"), waited > 0 ? Plain(RS_(L"OutsideParts_EndYou"), { DurationOf(waited) }) : RS_(L"OutsideParts_EndYouAtOnce") };
+            case E::EnterAfterText:
+                return { RS_(L"OutsideParts_WhyByYou"), RS_(L"OutsideParts_EndEnter") };
+            case E::NextTime:
+                return { RS_(L"OutsideParts_WhyByYou"), RS_(L"OutsideParts_EndNextTime") };
+            case E::AfterLink:
+                return { RS_(L"OutsideParts_WhyByYou"), RS_(L"OutsideParts_EndLink") };
+            case E::Always:
+                return { RS_(L"OutsideParts_WhyAlways"), at > 0 ? Plain(RS_(L"OutsideParts_EndAlways"), { DateOf(at, now, true) }) : RS_(L"OutsideParts_EndAlwaysOnce") };
+            case E::Until:
+                return { Plain(RS_(L"OutsideParts_WhyUntil"), { ClockOf(at) }), Plain(RS_(L"OutsideParts_EndUntil"), { ClockOf(at) }) };
+            case E::InTab:
+                return { RS_(L"OutsideParts_WhyInTab"), RS_(L"OutsideParts_EndInTab") };
+            case E::Reading:
+                return { RS_(L"OutsideParts_WhySettings"), RS_(L"OutsideParts_EndReading") };
+            case E::BySetting:
+                return { RS_(L"OutsideParts_WhySettings"), byKind(RS_(L"OutsideParts_EndReading"), RS_(L"OutsideParts_EndSettingFront"), RS_(L"OutsideParts_EndSettingType"), RS_(L"OutsideParts_EndSettingAct")) };
+            case E::AllUntil:
+                return at > 0 ? Said{ Plain(RS_(L"OutsideParts_WhyAllUntil"), { ClockOf(at) }), Plain(RS_(L"OutsideParts_EndAllUntil"), { ClockOf(at) }) } :
+                                Said{ RS_(L"OutsideParts_WhyAll"), RS_(L"OutsideParts_EndAll") };
+            case E::NotDone:
+                return { RS_(L"OutsideParts_WhyNotDone"), SaidOf(end.obstacle).sentence };
+            case E::NoAnswer:
+                return { RS_(L"OutsideParts_WhyNoAnswer"), waited > 0 ? Plain(RS_(L"OutsideParts_EndNoAnswer"), { DurationOf(waited) }) : RS_(L"OutsideParts_EndNoAnswerInTime") };
+            case E::Away:
+                return { RS_(L"OutsideParts_WhyAway"), RS_(L"OutsideParts_EndAway") };
+            case E::HungUp:
+                return { RS_(L"OutsideParts_WhyHungUp"), waited > 0 ? Plain(RS_(L"OutsideParts_EndHungUp"), { DurationOf(waited) }) : RS_(L"OutsideParts_EndHungUpAtOnce") };
+            case E::Blocked:
+                return { RS_(L"OutsideParts_WhyBlocked"), at > 0 ? Plain(RS_(L"OutsideParts_EndBlocked"), { DateOf(at, now, true) }) : RS_(L"OutsideParts_EndBlockedOnce") };
+            case E::SettingBlocks:
+                return { RS_(L"OutsideParts_WhySettings"), byKind(RS_(L"OutsideParts_EndBlockedRead"), RS_(L"OutsideParts_EndBlockedFront"), RS_(L"OutsideParts_EndBlockedType"), RS_(L"OutsideParts_EndBlockedAct")) };
+            case E::YouRefused:
+                return { RS_(L"OutsideParts_WhyByYou"), waited > 0 ? Plain(RS_(L"OutsideParts_EndRefused"), { DurationOf(waited) }) : RS_(L"OutsideParts_EndRefusedAtOnce") };
+            case E::NoReason:
+                return { RS_(L"OutsideParts_WhyNoReason"), RS_(L"OutsideParts_EndNoReason") };
+            case E::Busy:
+                return { RS_(L"OutsideParts_WhyBusy"), RS_(L"OutsideParts_EndBusy") };
+            case E::TooLong:
+                return { RS_(L"OutsideParts_WhyTooLong"), RS_(L"OutsideParts_EndTooLong") };
+            case E::Free:
+                return { RS_(L"OutsideParts_WhyNotAsked"), RS_(L"OutsideParts_EndFree") };
+            case E::NotAsking:
+                return { RS_(L"OutsideParts_WhyNotAsked"), RS_(L"OutsideParts_EndNotAsking") };
+            case E::Before:
+                return { RS_(L"OutsideParts_WhyNotAsked"), RS_(L"OutsideParts_EndBefore") };
+            case E::Impossible:
+            default:
+                return SaidOf(end.obstacle);
+            }
+        }
+
+        inline Verdict VerdictOf(const OutsideGate::End& end, MTSM::OutsideKind kind, int64_t at, int64_t waited, int64_t now)
+        {
+            const auto refused = OutsideGate::IsRefused(end.ending);
+            auto said = SaidOf(end, kind, at, waited, now);
+            const auto notDone = end.ending == OutsideGate::Ending::NotDone;
+            return {
+                refused ? Mark::No :
+                notDone ? Mark::Warn :
+                          Mark::Check,
+                refused                          ? Tone::Bad :
+                notDone                          ? Tone::Need :
+                OutsideGate::IsQuiet(end.ending) ? Tone::Quiet :
+                                                   Tone::Good,
+                refused ? RS_(L"OutsideParts_Refused") : RS_(L"OutsideParts_Allowed"),
+                std::move(said.why),
+                std::move(said.sentence),
+                refused,
+            };
+        }
+
+        inline int64_t NumberOf(const std::wstring& text) noexcept
+        {
+            return text.empty() ? 0 : _wcstoi64(text.c_str(), nullptr, 10);
+        }
+    }
+
+    // For the list.
+    inline Verdict VerdictOf(const MTSM::OutsideEntry& entry, int64_t now)
+    {
+        const auto request = entry.Request();
+        const auto result = entry.Result();
+        // Whatever it says, what was done was done.
+        const auto end = OutsideGate::EndOf(static_cast<OutsideGate::Outcome>(entry.Outcome()), static_cast<OutsideGate::Kind>(request.Kind()), entry.At(), request.Op(), entry.Ok() ? std::wstring_view{} : std::wstring_view{ result }, false);
+        return details::VerdictOf(end, request.Kind(), entry.At(), entry.WaitedMilliseconds(), now);
+    }
+
+    // For the activity log. `before`: the row is from before Mullion could ask.
+    inline Verdict VerdictOfRow(const ::Microsoft::Terminal::ActivityLog::ReadEntry& row, bool before, int64_t now)
+    {
+        const auto at = details::NumberOf(row.answerSince);
+        const auto kind = OutsideGate::KindOfOp(row.op);
+        const auto outcome = OutsideGate::OutcomeOf(row.answer, row.answeredBy, at, OutsideGate::MomentOf(row.timestamp));
+        return details::VerdictOf(OutsideGate::EndOf(outcome, kind, at, row.op, row.result, before), static_cast<MTSM::OutsideKind>(kind), at, details::NumberOf(row.answerAfterMs), now);
+    }
+
+    // The last words on a card that nobody answered, after "Refused" in bold.
+    inline winrt::hstring EndOf(const MTSM::OutsideQuestion& question)
+    {
+        return question.EndedBy() == MTSM::OutsideOutcome::HungUp ? RS_(L"OutsideParts_OverHungUp") : RS_(L"OutsideParts_OverNoAnswer");
+    }
+
+    // What a row of the first card says a program does. One without a box can't be
+    // allowed there, so its actions aren't named.
+    inline winrt::hstring DoesOf(const MTSM::OutsideCandidate& candidate, int64_t now)
+    {
+        const auto actions = candidate.CanKeep() ? candidate.Actions() : nullptr;
+        winrt::hstring named;
+        if (actions)
+        {
+            const auto count = actions.Size();
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                const auto one = Plain(RS_(L"OutsideParts_ActionQuoted"), { actions.GetAt(i) });
+                named = i == 0 ? one : Plain(i + 1 == count ? RS_(L"OutsideParts_And") : RS_(L"OutsideParts_List"), { named, one });
+            }
+        }
+
+        std::vector<winrt::hstring> does;
+        const auto add = [&](MTSM::OutsideKind kind, const winrt::hstring& first, const winrt::hstring& later) {
+            if (candidate.Did(kind))
+            {
+                does.push_back(does.empty() ? first : later);
+            }
+        };
+        add(MTSM::OutsideKind::Front, RS_(L"OutsideParts_DoesFront"), RS_(L"OutsideParts_DoesFront"));
+        add(MTSM::OutsideKind::Type, RS_(L"OutsideParts_DoesType"), RS_(L"OutsideParts_AlsoType"));
+        add(MTSM::OutsideKind::Act,
+            named.empty() ? RS_(L"OutsideParts_DoesAct") : Plain(RS_(L"OutsideParts_DoesActions"), { named }),
+            named.empty() ? RS_(L"OutsideParts_AlsoAct") : Plain(RS_(L"OutsideParts_AlsoActions"), { named }));
+        if (does.empty())
+        {
+            does.push_back(RS_(L"OutsideParts_DoesSee"));
+        }
+
+        auto all = does.front();
+        for (size_t i = 1; i < does.size(); ++i)
+        {
+            all = Plain(i + 1 == does.size() ? RS_(L"OutsideParts_And") : RS_(L"OutsideParts_List"), { all, does[i] });
+        }
+        return Plain(RS_(L"OutsideParts_LastUsed"), { all, details::DateOf(candidate.LastRequest(), now, false) });
+    }
+
+    // When a program without a box is asked about.
+    inline winrt::hstring AsksOf(const MTSM::OutsideCandidate& candidate)
+    {
+        return candidate.Key() == MTSM::OutsideKeeps::Can    ? RS_(L"OutsideParts_AsksUntilAlways") :
+               candidate.Key() == MTSM::OutsideKeeps::Cannot ? RS_(L"OutsideParts_AsksEachTime") :
+                                                               RS_(L"OutsideParts_AsksNextTime");
+    }
+
+    namespace details
+    {
+        struct OriginPiece
+        {
+            winrt::hstring text;
+            // The name, and with it what can be a link.
+            bool strong{ false };
+        };
+
+        // Who started it, without "Started by" in front. Empty if it wasn't said.
+        inline std::vector<OriginPiece> OriginPieces(const MTSM::OutsideOrigin& origin)
+        {
+            std::vector<OriginPiece> out;
+            const auto say = [&](const winrt::hstring& format, const std::vector<winrt::hstring>& pieces) {
+                Sentence(
+                    format,
+                    [&](const winrt::hstring& text) { out.push_back({ text }); },
+                    [&](size_t index) { out.push_back({ pieces.at(index), index == 0 }); });
+            };
+            switch (origin.By)
+            {
+            case MTSM::OutsideOriginBy::Person:
+                if (origin.Where.empty())
+                {
+                    say(RS_(L"OutsideParts_YouStarted"), { RS_(L"OutsideParts_You") });
+                }
+                else
+                {
+                    say(RS_(L"OutsideParts_YouPressed"), { RS_(L"OutsideParts_You"), origin.Where });
+                }
+                break;
+            case MTSM::OutsideOriginBy::Agent:
+            {
+                const auto isVowel = !origin.App.empty() && std::wstring_view{ L"AEIOUaeiou" }.find(origin.App[0]) != std::wstring_view::npos;
+                const auto name = !origin.Name.empty() ? origin.Name :
+                                  origin.App.empty()   ? RS_(L"OutsideParts_SomeAgent") :
+                                                         Plain(isVowel ? RS_(L"OutsideParts_AgentSessionVowel") : RS_(L"OutsideParts_AgentSession"), { origin.App });
+                if (origin.Folder.empty())
+                {
+                    out.push_back({ name, true });
+                }
+                else
+                {
+                    say(RS_(L"OutsideParts_NameInFolder"), { name, origin.Folder });
+                }
+                break;
+            }
+            case MTSM::OutsideOriginBy::Schedule:
+                if (origin.Name.empty())
+                {
+                    out.push_back({ RS_(L"OutsideParts_SomeSchedule"), true });
+                }
+                else
+                {
+                    say(RS_(L"OutsideParts_TheSchedule"), { origin.Name });
+                }
+                break;
+            case MTSM::OutsideOriginBy::Program:
+                if (origin.Name.empty())
+                {
+                    out.push_back({ RS_(L"OutsideParts_ProgramItself"), true });
+                }
+                else
+                {
+                    say(RS_(L"OutsideParts_OnItsOwn"), { origin.Name });
+                }
+                break;
+            default:
+                break;
+            }
+            return out;
+        }
+
+        // "You pressed ..." and "The program itself" are whole without it.
+        inline bool HasStartedBy(const MTSM::OutsideOrigin& origin) noexcept
+        {
+            return origin.By != MTSM::OutsideOriginBy::Person && !(origin.By == MTSM::OutsideOriginBy::Program && origin.Name.empty());
+        }
+    }
+
+    // Beside the label "Started by" (OutsideParts_StartedBy). Empty if it wasn't said.
+    inline winrt::hstring StartedBy(const MTSM::OutsideOrigin& origin)
+    {
+        std::wstring out;
+        for (const auto& piece : details::OriginPieces(origin))
+        {
+            out.append(piece.text);
+        }
+        return winrt::hstring{ out };
+    }
+
+    // For OutsideRequest.Origin, which cleans it once more: anybody can write into
+    // the file.
+    inline MTSM::OutsideOrigin OriginOf(const ::Microsoft::Terminal::ActivityLog::ReadEntry& row)
+    {
+        const auto& from = row.origin;
+        return { static_cast<MTSM::OutsideOriginBy>(OutsideGate::OriginByFrom(from.by)), winrt::hstring{ from.app }, winrt::hstring{ from.name }, winrt::hstring{ from.where }, winrt::hstring{ from.folder }, winrt::hstring{ from.session }, winrt::hstring{ from.url } };
+    }
+
+    // What a program that Windows can't confirm is called in the activity log,
+    // without quotes. A saved answer was found by the name in `caller`, so that one
+    // stands there.
+    inline winrt::hstring NameInLog(const ::Microsoft::Terminal::ActivityLog::ReadEntry& row)
+    {
+        OutsideGate::Origin origin;
+        origin.by = OutsideGate::OriginByFrom(row.origin.by);
+        origin.app = row.origin.app;
+        return winrt::hstring{ OutsideGate::NameToShow(OutsideGate::NameFromCaller(row.caller), OutsideGate::CleanOrigin(origin), row.answeredBy == L"saved") };
+    }
+
 #pragma endregion
 
     // The program as Windows confirms it, never one it claims to be.
@@ -981,6 +1346,11 @@ namespace OutsideParts
         std::function<void(const WUXC::Button&, bool open)> wire;
         // Given what it scrolls in, for whoever draws it anew at the same place.
         std::function<void(const WUXC::ScrollViewer&)> scrolls;
+        // Who started it is the last line, or that nobody says. Without this
+        // there is no such line.
+        std::optional<MTSM::OutsideOrigin> origin;
+        // Only if the name leads somewhere: called when somebody presses it.
+        std::function<void()> go;
     };
 
     namespace details
@@ -1095,6 +1465,78 @@ namespace OutsideParts
                 last = kind;
             }
             return body;
+        }
+    }
+
+    namespace details
+    {
+        // Who started it, below the reason. A name that leads somewhere is a link,
+        // and only a person ever follows it.
+        inline WUXC::StackPanel OriginLine(const Kit& kit, const MTSM::OutsideOrigin& origin, const std::function<void()>& go, Tone edge)
+        {
+            using By = MTSM::OutsideOriginBy;
+            const auto pieces = OriginPieces(origin);
+            const auto text = kit.Wrapped(kit.Text({}, Tone::Quiet, 13));
+            const auto inlines = text.Inlines();
+            const auto addPieces = [&]() {
+                for (const auto& piece : pieces)
+                {
+                    if (piece.strong && go && origin.By != By::Person)
+                    {
+                        WUX::Documents::Hyperlink link;
+                        link.Inlines().Append(RunOf(piece.text, true));
+                        link.Foreground(kit.Brush(Tone::Accent));
+                        link.UnderlineStyle(WUX::Documents::UnderlineStyle::Single);
+                        Tip(link, origin.Url.empty() ? RS_(L"OutsideParts_GoThere") : Plain(RS_(L"OutsideParts_GoThereTo"), { origin.Url }));
+                        link.Click(Guarded([go](auto&&, auto&&) { go(); }));
+                        inlines.Append(link);
+                        continue;
+                    }
+                    const auto run = RunOf(piece.text, piece.strong);
+                    if (piece.strong)
+                    {
+                        run.Foreground(kit.Brush(Tone::Text));
+                    }
+                    inlines.Append(run);
+                }
+            };
+            if (pieces.empty())
+            {
+                inlines.Append(RunOf(RS_(L"OutsideParts_NotSaidWho")));
+            }
+            else if (HasStartedBy(origin))
+            {
+                Sentence(
+                    RS_(L"OutsideParts_StartedByWhom"),
+                    [&](const winrt::hstring& plain) { inlines.Append(RunOf(plain)); },
+                    [&](size_t) { addPieces(); });
+            }
+            else
+            {
+                addPieces();
+            }
+
+            const auto line = Columns({ 16, -1 }, 6);
+            const auto mark = pieces.empty()            ? Mark::Warn :
+                              origin.By == By::Person   ? Mark::Person :
+                              origin.By == By::Agent    ? Mark::Agent :
+                              origin.By == By::Schedule ? Mark::Clock :
+                                                          Mark::Terminal;
+            const auto icon = At(line, 0, kit.Icon(mark, pieces.empty() ? Tone::Need : Tone::Quiet, 16));
+            icon.VerticalAlignment(WUX::VerticalAlignment::Top);
+            icon.Margin(Sides(0, 1, 0, 0));
+            At(line, 1, text);
+            IgnoreHeldKeys(line);
+
+            WUXC::Border rule;
+            rule.Height(1);
+            rule.Background(kit.Brush(edge));
+            rule.Opacity(0.26);
+            const auto out = Column(7);
+            out.Margin(Sides(0, 7, 0, 0));
+            out.Children().Append(rule);
+            out.Children().Append(line);
+            return out;
         }
     }
 
@@ -1243,6 +1685,10 @@ namespace OutsideParts
                     }));
                 }
             }
+        }
+        if (look.origin)
+        {
+            inside.Children().Append(details::OriginLine(kit, *look.origin, look.go, tone));
         }
         callout.Child(inside);
         outer.Children().Append(callout);

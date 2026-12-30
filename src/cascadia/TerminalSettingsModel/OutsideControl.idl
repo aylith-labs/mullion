@@ -81,6 +81,7 @@ namespace Microsoft.Terminal.Settings.Model
         AllAllowed,
         AllowedNextTime,
         EnterFollowed,
+        LinkFollowed,
         Blocked,
         RefusedBySetting,
         RefusedByYou,
@@ -91,6 +92,24 @@ namespace Microsoft.Terminal.Settings.Model
         TooLong,
         NoReason,
         NotAsked
+    };
+
+    // Who started a request. None: the program didn't say.
+    enum OutsideOriginBy
+    {
+        None,
+        Person,
+        Agent,
+        Schedule,
+        Program
+    };
+
+    // Whether a script can keep a key, as far as it has said so.
+    enum OutsideKeeps
+    {
+        NotKnown,
+        Can,
+        Cannot
     };
 
     enum OutsideBlockKind
@@ -138,6 +157,34 @@ namespace Microsoft.Terminal.Settings.Model
     {
         String Text;
         Boolean Named;
+    };
+
+    // A claim of the program, like its reason: only to be shown. Cleaned, and
+    // with no key in it.
+    struct OutsideOrigin
+    {
+        OutsideOriginBy By;
+        // The agent program: "Claude Code".
+        String App;
+        String Name;
+        // For a person: what was pressed, and on which page.
+        String Where;
+        String Folder;
+        // WT_SESSION of the tab it came from, "{guid}" in lower case, or empty.
+        String Session;
+        // https or stith, or empty. Only ever opened by a click on it.
+        String Url;
+    };
+
+    // A tab's title in its parts. Without a path the separator is empty, and
+    // what is left is the name.
+    struct OutsideTitle
+    {
+        String Path;
+        String Separator;
+        String Name;
+        // Behind the name: how it is going there.
+        String Mark;
     };
 
     struct OutsideGrant
@@ -247,12 +294,15 @@ namespace Microsoft.Terminal.Settings.Model
         UInt64 Pane;
         String Session;
         UInt64 Tab;
+        // Whole, up to 200 characters.
         String TabTitle;
+        OutsideTitle Title { get; };
         String ReasonText;
         Boolean ReasonCut;
         // Cleaned and on one line when read back.
         String Caller;
         Boolean CanKeepKey;
+        OutsideOrigin Origin;
         String FailsWith;
         // There is no way to read it back.
         void SetKey(String key);
@@ -309,8 +359,13 @@ namespace Microsoft.Terminal.Settings.Model
         // was the first, all of them.
         Int64 RestsUntil { get; };
         Int64 Deadline { get; };
-        // In quotes unless Client.IsOwnProgram: then Windows confirms it.
+        // In quotes unless Client.IsOwnProgram: then Windows confirms it. For
+        // an agent that Windows can't confirm, the agent and not its script.
         String Name { get; };
+        // The name it is known by, if Name is another one. Blocking goes by it.
+        String SentWith { get; };
+        // NotAsked as long as it can be answered. See OutsideControl.Over.
+        OutsideOutcome EndedBy { get; };
         OutsideClient Client { get; };
         Boolean HasKey { get; };
         Boolean CanKeepKey { get; };
@@ -348,7 +403,11 @@ namespace Microsoft.Terminal.Settings.Model
     {
         UInt64 Id { get; };
         Int64 When { get; };
+        // As in OutsideQuestion.
         String Name { get; };
+        String SentWith { get; };
+        // The OutsideAsk it was, or 0 if nobody was asked.
+        UInt64 Ask { get; };
         OutsideClient Client { get; };
         OutsideRequest Request { get; };
         OutsideOutcome Outcome { get; };
@@ -370,8 +429,10 @@ namespace Microsoft.Terminal.Settings.Model
         OutsideClient Client { get; };
         Int64 LastRequest { get; };
         UInt32 Requests { get; };
-        // It gets a box. The others ask once and get a key.
+        // It gets a box. The others can only be allowed when they ask.
         Boolean CanKeep { get; };
+        // Not for one that gets a box.
+        OutsideKeeps Key { get; };
         Boolean Ticked { get; };
         Boolean Did(OutsideKind kind);
         // Did(Act): what it would go on being allowed to do, each in words. To
@@ -400,6 +461,10 @@ namespace Microsoft.Terminal.Settings.Model
 
         // Questions, the oldest first.
         Windows.Foundation.Collections.IVectorView<OutsideQuestion> Questions();
+        // The last question that ended without an answer, or null: another one
+        // came, or CloseOver was called. Nothing about it can be answered.
+        OutsideQuestion Over { get; };
+        void CloseOver(UInt64 question);
         // To be called when a card has drawn this revision and a person can see
         // it, every time it is drawn anew. The time to read starts here, and
         // GiveAnswer does nothing for a yes to what was never shown. True if
@@ -448,7 +513,12 @@ namespace Microsoft.Terminal.Settings.Model
 
         // What was asked, newest first, of the last 500.
         Windows.Foundation.Collections.IVectorView<OutsideEntry> Activity();
+        // What became of one OutsideAsk, or null if it isn't there yet.
+        OutsideEntry EntryOf(UInt64 ask);
         UInt32 Unseen { get; };
+        // Refused without anybody having said no, since MarkSeen or
+        // ForgetRefusedWhileAway.
+        UInt32 Missed { get; };
         void MarkSeen();
         Windows.Foundation.Collections.IVectorView<OutsideEntry> RefusedWhileAway();
         void ForgetRefusedWhileAway();
@@ -456,9 +526,13 @@ namespace Microsoft.Terminal.Settings.Model
         // The program saved, or 0.
         UInt64 AllowLike(UInt64 entry);
         UInt64 BlockLike(UInt64 entry);
+        // Right before a stith: link is opened: whoever answers it asks for a
+        // tab. One focus-pane within 10 seconds needs no question.
+        void ExpectFocus();
 
         // The question at the first start. Nothing is allowed until it is
-        // answered, and nobody has to.
+        // answered, and nobody has to. FirstStart has one row for two names of
+        // one script, and none for a script that did something only once.
         Boolean WantsFirstStart { get; };
         void OfferFirstStart(Windows.Foundation.Collections.IVectorView<OutsideUsedBefore> before);
         Windows.Foundation.Collections.IVectorView<OutsideCandidate> FirstStart();

@@ -458,6 +458,16 @@ namespace OutsideGate
             _do([&]() { _gate.MarkSeen(); });
         }
 
+        void CloseOver(uint64_t question)
+        {
+            _do([&]() { _gate.CloseOver(question); });
+        }
+
+        void ExpectFocus()
+        {
+            _do([&]() { _gate.ExpectFocus(_world.now()); });
+        }
+
         // Who used the pipe before, from the log. `path` instead of a client:
         // the file is looked at as it is today.
         struct UsedBefore

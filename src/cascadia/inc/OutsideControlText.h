@@ -41,7 +41,8 @@ namespace OutsideGate
     inline constexpr size_t MaxReasonChars = 2000;
     inline constexpr size_t MaxCallerChars = 300;
     inline constexpr size_t MaxNameChars = 40;
-    inline constexpr size_t MaxTitleChars = 80;
+    // Room for the path in front of a name. Whoever draws it cuts it to size.
+    inline constexpr size_t MaxTitleChars = 200;
 
     // Cut to a length, never between the halves of a surrogate pair.
     inline bool CutTo(std::wstring& text, size_t length)
@@ -284,24 +285,29 @@ namespace OutsideGate
         return out;
     }
 
-    // The name a program gives itself: the start of `caller`, up to the first
-    // comma or " (". It is always shown in quotes, so it may hold none itself:
-    // `Claude Code” from Microsoft “x` would read as Mullion's own words.
-    inline std::wstring NameFromCaller(std::wstring_view caller)
+    // What is shown in quotes may hold none itself: `Claude Code” from
+    // Microsoft “x` would read as Mullion's own words.
+    inline std::wstring WithoutQuotes(std::wstring_view text)
     {
-        const auto end = std::min(caller.find(L','), caller.find(L" ("));
-        std::wstring name;
-        for (const auto ch : caller.substr(0, end))
+        std::wstring out;
+        for (const auto ch : text)
         {
             const auto quote = ch == L'"' || ch == L'\'' || ch == L'`' || ch == 0x00B4 || ch == 0x00AB || ch == 0x00BB ||
                                (ch >= 0x2018 && ch <= 0x201F) || ch == 0x2039 || ch == 0x203A || ch == 0x2032 || ch == 0x2033 ||
                                (ch >= 0x300C && ch <= 0x300F) || (ch >= 0x301D && ch <= 0x301F) || ch == 0xFF02 || ch == 0xFF07;
             if (!quote)
             {
-                name.push_back(ch);
+                out.push_back(ch);
             }
         }
-        return CleanLine(name, MaxNameChars);
+        return out;
+    }
+
+    // The name a program gives itself: the start of `caller`, up to the first
+    // comma or " (". It is always shown in quotes.
+    inline std::wstring NameFromCaller(std::wstring_view caller)
+    {
+        return CleanLine(WithoutQuotes(caller.substr(0, std::min(caller.find(L','), caller.find(L" (")))), MaxNameChars);
     }
 
     // ---- keys ----------------------------------------------------------------
