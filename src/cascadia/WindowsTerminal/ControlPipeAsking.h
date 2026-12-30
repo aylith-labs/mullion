@@ -21,6 +21,21 @@ Abstract:
 
 #include <atomic>
 
+// Who started a request, for a call into another DLL.
+inline winrt::Microsoft::Terminal::Settings::Model::OutsideOrigin ProjectedOrigin(const OutsideGate::Origin& origin)
+{
+    using winrt::Microsoft::Terminal::Settings::Model::OutsideOriginBy;
+    return {
+        static_cast<OutsideOriginBy>(origin.by),
+        winrt::hstring{ origin.app },
+        winrt::hstring{ origin.name },
+        winrt::hstring{ origin.where },
+        winrt::hstring{ origin.folder },
+        winrt::hstring{ origin.session },
+        winrt::hstring{ origin.url },
+    };
+}
+
 class ControlPipeAsking final : public ControlPipeGate
 {
     using OutsideControl = winrt::Microsoft::Terminal::Settings::Model::OutsideControl;
@@ -167,6 +182,7 @@ private:
         out.ReasonText(request.reason);
         out.ReasonCut(request.reasonCut);
         out.Caller(request.caller);
+        out.Origin(ProjectedOrigin(request.origin));
         out.CanKeepKey(request.canKeepKey);
         out.FailsWith(winrt::to_hstring(request.failsWith));
         out.SetKey(winrt::to_hstring(request.key));

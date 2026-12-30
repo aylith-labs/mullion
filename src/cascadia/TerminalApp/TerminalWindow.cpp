@@ -1537,22 +1537,22 @@ namespace winrt::TerminalApp::implementation
         return _root->ControlPipeFocusPane(tabIndex, paneId);
     }
 
-    winrt::TerminalApp::ControlPipeActionResult TerminalWindow::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason)
+    winrt::TerminalApp::ControlPipeActionResult TerminalWindow::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, winrt::hstring action, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason, winrt::Microsoft::Terminal::Settings::Model::OutsideOrigin origin)
     {
         if (!_root)
         {
             return { winrt::TerminalApp::ControlPipeStatus::NoSuchPane, false };
         }
-        return _root->ControlPipeRunAction(tabIndex, paneId, std::move(action), std::move(requireContains), std::move(caller), std::move(reason));
+        return _root->ControlPipeRunAction(tabIndex, paneId, std::move(action), std::move(requireContains), std::move(caller), std::move(reason), std::move(origin));
     }
 
-    winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason)
+    winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, winrt::hstring requireContains, winrt::hstring caller, winrt::hstring reason, winrt::Microsoft::Terminal::Settings::Model::OutsideOrigin origin)
     {
         if (!_root)
         {
             return winrt::TerminalApp::ControlPipeStatus::NoSuchPane;
         }
-        return _root->ControlPipeHoverCell(tabIndex, paneId, row, column, std::move(requireContains), std::move(caller), std::move(reason));
+        return _root->ControlPipeHoverCell(tabIndex, paneId, row, column, std::move(requireContains), std::move(caller), std::move(reason), std::move(origin));
     }
 
     winrt::TerminalApp::ControlPipeStatus TerminalWindow::ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, winrt::hstring requireContains)

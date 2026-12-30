@@ -28,6 +28,7 @@ $TaefSources = @(
     "$Tests\OutsideControlTextTests.cpp"
     "$Tests\OutsideControlActionsTests.cpp"
     "$Tests\OutsideControlGateTests.cpp"
+    "$Tests\OutsideControlOriginTests.cpp"
     "$Tests\OutsideControlStoreTests.cpp"
     "$Tests\OutsideControlIdentityTests.cpp"
     "$Tests\OutsideControlServiceTests.cpp"

@@ -26,13 +26,15 @@
 // first co_await, and re-establishes it with a fresh Scope around the final
 // synchronous call. TabManagement.cpp's close paths are the pattern.
 //
-// Pure std, header-only: Control.Unit.Tests includes it directly.
+// Header-only and without WinRT: Control.Unit.Tests includes it directly.
 
 #pragma once
 
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <ActivityLog.h>
 
 namespace TerminalApp::ActivityCause
 {
@@ -52,6 +54,8 @@ namespace TerminalApp::ActivityCause
         // A control-pipe request's own caller and reason.
         std::wstring caller;
         std::wstring reason;
+        // And who started it, if the request said so.
+        ::Microsoft::Terminal::ActivityLog::Origin origin;
         // Content is leaving for another window rather than closing. The
         // panes are not closed, their controls carry on elsewhere, so the
         // recorder writes a move instead of a close.
@@ -98,6 +102,10 @@ namespace TerminalApp::ActivityCause
             take(out.detail, it->detail);
             take(out.caller, it->caller);
             take(out.reason, it->reason);
+            if (out.origin.by.empty())
+            {
+                out.origin = it->origin;
+            }
             out.moving = out.moving || it->moving;
         }
         if (out.cause.empty())

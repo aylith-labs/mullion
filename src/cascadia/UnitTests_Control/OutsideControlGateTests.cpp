@@ -1065,6 +1065,8 @@ namespace ControlUnitTests
             { now - 2 * Day, L"Stream Deck", _deck(), Kind::Act, L"\"newTab\"" },
             { now - Day, L"tab-switcher.exe", _unsigned(), Kind::Front, {} },
             { now - Day, L"Claude Code", _shell(), Kind::Type, {} },
+            { now - 2 * Day, L"Claude Code", _shell(), Kind::Type, {} },
+            { now - Day, L"only once", _shell(), Kind::Type, {} },
             { now - 40 * Day, L"old", _shell(), Kind::Type, {} },
             { now - Day, L"reader", _shell(), Kind::See, {} },
         };

@@ -236,8 +236,8 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::ControlPipeCaptureResult ControlPipeCapturePane(uint32_t tabIndex, uint32_t paneId, int32_t lines);
         TerminalApp::ControlPipeStatus ControlPipeSendInput(uint32_t tabIndex, uint32_t paneId, hstring text, hstring requireContains);
         TerminalApp::ControlPipeStatus ControlPipeFocusPane(uint32_t tabIndex, uint32_t paneId);
-        TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason);
-        TerminalApp::ControlPipeStatus ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, hstring requireContains, hstring caller, hstring reason);
+        TerminalApp::ControlPipeActionResult ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason, Microsoft::Terminal::Settings::Model::OutsideOrigin origin);
+        TerminalApp::ControlPipeStatus ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, hstring requireContains, hstring caller, hstring reason, Microsoft::Terminal::Settings::Model::OutsideOrigin origin);
         TerminalApp::ControlPipeStatus ControlPipeEndHover(uint32_t tabIndex, uint32_t paneId, hstring requireContains);
         TerminalApp::ControlPipeHoverResult ControlPipeReadHover(uint32_t tabIndex, uint32_t paneId);
         void ControlPipeCallRecorded(const TerminalApp::ControlPipeCall& call);

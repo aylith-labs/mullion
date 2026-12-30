@@ -546,6 +546,10 @@ void WindowEmperor::_setupControlPipe(const winrt::Microsoft::Terminal::Settings
         entry.commandLine = ControlPipe::SummarizeCall(record.description);
         entry.reason = record.description.reason;
         entry.caller = record.description.caller;
+        {
+            const auto& origin = record.description.origin;
+            entry.origin = { std::wstring{ OutsideGate::WordOf(origin.by) }, origin.app, origin.name, origin.where, origin.folder, origin.session, origin.url };
+        }
         entry.ancestry = record.clientAncestry;
         entry.op = record.description.op;
         entry.target = record.description.target;
@@ -1069,7 +1073,8 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
                                                                  winrt::hstring{ request.action },
                                                                  winrt::hstring{ request.requireContains },
                                                                  winrt::hstring{ request.caller },
-                                                                 winrt::hstring{ request.reason });
+                                                                 winrt::hstring{ request.reason },
+                                                                 ProjectedOrigin(request.origin));
         switch (result.Status)
         {
         case winrt::TerminalApp::ControlPipeStatus::Ok:
@@ -1156,7 +1161,8 @@ void WindowEmperor::_handleControlPipeRequest(ControlPipeExchange& exchange) con
                                                             request.column,
                                                             winrt::hstring{ request.requireContains },
                                                             winrt::hstring{ request.caller },
-                                                            winrt::hstring{ request.reason }));
+                                                            winrt::hstring{ request.reason },
+                                                            ProjectedOrigin(request.origin)));
             return;
         }
 

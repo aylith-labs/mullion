@@ -44,6 +44,7 @@
     <ClCompile Include="ControlInteractivityTests.cpp" />
     <ClCompile Include="ControlPipeProtocolTests.cpp" />
     <ClCompile Include="OutsideControlRecordTests.cpp" />
+    <ClCompile Include="OutsideControlOriginTests.cpp" />
     <ClCompile Include="OutsideControlTextTests.cpp" />
     <ClCompile Include="OutsideControlActionsTests.cpp" />
     <ClCompile Include="OutsideControlGateTests.cpp" />

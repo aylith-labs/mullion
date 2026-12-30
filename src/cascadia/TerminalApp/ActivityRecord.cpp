@@ -115,6 +115,10 @@ namespace TerminalApp::ActivityRecord
         {
             entry.reason = cause.reason;
         }
+        if (!cause.origin.by.empty())
+        {
+            entry.origin = cause.origin;
+        }
     }
 
     void DescribeContent(AL::Entry& entry, const winrt::TerminalApp::IPaneContent& content)

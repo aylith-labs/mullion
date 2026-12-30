@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "../inc/OutsideControlOrigin.h"
 #include "../inc/OutsideControlText.h"
 
 #include <json/json.h>
@@ -30,8 +31,10 @@ namespace ControlPipe
     // could not have coped with. Reported by `ping`. 2: every request must say
     // why it was sent and who sent it (`reason`, `caller`). 3: Mullion may ask
     // the person first, so an answer can take minutes and can be `denied`,
-    // `blocked`, `no-answer` or `busy`, and a request may carry a `key`.
-    inline constexpr uint32_t ProtocolVersion = 3;
+    // `blocked`, `no-answer` or `busy`, and a request may carry a `key`. 4: a
+    // request may say who started it (`origin`). Nothing has to, and an older
+    // Mullion ignores it.
+    inline constexpr uint32_t ProtocolVersion = 4;
 
     // A client that sends us more than this on one line is not speaking the
     // protocol; there is nothing legitimate in it that comes close.
@@ -366,6 +369,8 @@ namespace ControlPipe
         std::wstring caller;
         // Whether the reason was longer than MaxReasonChars.
         bool reasonCut{};
+        // Who started it, if the client says so. Only ever shown and logged.
+        OutsideGate::Origin origin;
 
         // What Mullion handed this program when it was allowed for longer than
         // once, and whether it could keep such a thing. Never recorded.
@@ -404,6 +409,32 @@ namespace ControlPipe
     //
     // Unknown members are ignored on purpose, so that adding a field later
     // doesn't break a client that is already sending one we don't know yet.
+    // The `origin` of a request. It is never a reason to refuse one: what isn't as
+    // it should be is left out.
+    inline OutsideGate::Origin ParseOrigin(const Json::Value& value)
+    {
+        if (!value.isObject())
+        {
+            return {};
+        }
+        const auto read = [&](const char* key) -> std::wstring {
+            if (!value.isMember(key) || !value[key].isString())
+            {
+                return {};
+            }
+            return details::Widen(value[key].asString()).value_or(std::wstring{});
+        };
+        OutsideGate::Origin origin;
+        origin.by = OutsideGate::OriginByFrom(read("by"));
+        origin.app = read("app");
+        origin.name = read("name");
+        origin.where = read("where");
+        origin.folder = read("folder");
+        origin.session = read("session");
+        origin.url = read("url");
+        return OutsideGate::CleanOrigin(origin);
+    }
+
     inline std::optional<Request> ParseRequest(std::string_view line)
     {
         if (line.size() > MaxRequestBytes)
@@ -525,6 +556,10 @@ namespace ControlPipe
         request.caller = OutsideGate::RedactKeys(request.caller);
         request.reasonCut = OutsideGate::CutTo(request.reason, MaxReasonChars);
         OutsideGate::CutTo(request.caller, MaxCallerChars);
+        if (root.isMember("origin"))
+        {
+            request.origin = ParseOrigin(root["origin"]);
+        }
 
         if (root.isMember("key"))
         {
@@ -1058,7 +1093,8 @@ namespace ControlPipe
     // never became a request; `target` is the pane address or the braced
     // session id it named; `detail` is what it asked for; `reason` and `caller`
     // are what the client said about itself, verbatim (empty when it said
-    // nothing, which is then the thing worth seeing).
+    // nothing, which is then the thing worth seeing). `origin` is what it said
+    // about who started it, cleaned.
     struct CallDescription
     {
         std::wstring op;
@@ -1066,6 +1102,7 @@ namespace ControlPipe
         std::wstring detail;
         std::wstring reason;
         std::wstring caller;
+        OutsideGate::Origin origin;
     };
 
     namespace details
@@ -1165,6 +1202,7 @@ namespace ControlPipe
         description.op = OpName(request.op);
         description.reason = request.reason;
         description.caller = request.caller;
+        description.origin = request.origin;
 
         if (request.pane)
         {

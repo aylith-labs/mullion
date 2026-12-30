@@ -34,6 +34,7 @@ namespace ControlUnitTests
         TEST_METHOD(ReaderReadsTheNewFieldsBack);
         TEST_METHOD(ReaderStillReadsAnOldLine);
         TEST_METHOD(HowARequestWasDecidedComesLast);
+        TEST_METHOD(WhoStartedItIsAnObjectOfItsOwn);
         TEST_METHOD(CauseIsUnknownWithNothingInScope);
         TEST_METHOD(InnermostScopeWinsPerField);
         TEST_METHOD(AnActionAloneReadsAsAction);
@@ -189,6 +190,47 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(std::wstring{ L"pwsh.exe running deploy.ps1, started by Code.exe" }, read.looksLike);
         // Half of what is searched for is the name of the script.
         VERIFY_IS_TRUE(read.searchText.find(L"deploy.ps1") != std::wstring::npos);
+    }
+
+    void ActivityLogTests::WhoStartedItIsAnObjectOfItsOwn()
+    {
+        AL::Entry entry;
+        entry.kind = AL::Kind::ControlPipe;
+        entry.op = L"focus-pane";
+        entry.caller = L"deck-server main.ts (pid 4)";
+        entry.looksLike = L"powershell.exe";
+        entry.origin.name = L"nobody says by whom";
+        VERIFY_IS_TRUE(AL::FormatLine(entry, "T", 5).find("origin") == std::string::npos);
+
+        entry.origin = { L"agent", L"Claude Code", L"Check \"it\"", L"", L"~/projects/shop", L"{6f1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8}", L"stith://focus/6f1a2b3c" };
+        auto line = AL::FormatLine(entry, "T", 5);
+        VERIFY_ARE_EQUAL(std::string{ R"x({"ts":"T","kind":"controlPipe","op":"focus-pane","caller":"deck-server main.ts (pid 4)","looksLike":"powershell.exe",)x"
+                                      R"x("origin":{"by":"agent","app":"Claude Code","name":"Check \"it\"","folder":"~/projects/shop","session":"{6f1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8}","url":"stith://focus/6f1a2b3c"},"loggerPid":5})x"
+                                      "\n" },
+                         line);
+        line.pop_back();
+        AL::ReadEntry read;
+        VERIFY_IS_TRUE(AL::ParseLine(line, read));
+        VERIFY_ARE_EQUAL(std::wstring{ L"agent" }, read.origin.by);
+        VERIFY_ARE_EQUAL(std::wstring{ L"Claude Code" }, read.origin.app);
+        VERIFY_ARE_EQUAL(std::wstring{ L"Check \"it\"" }, read.origin.name);
+        VERIFY_IS_TRUE(read.origin.where.empty());
+        VERIFY_ARE_EQUAL(std::wstring{ L"~/projects/shop" }, read.origin.folder);
+        VERIFY_ARE_EQUAL(std::wstring{ L"{6f1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8}" }, read.origin.session);
+        VERIFY_ARE_EQUAL(std::wstring{ L"stith://focus/6f1a2b3c" }, read.origin.url);
+        VERIFY_IS_TRUE(read.searchText.find(L"claude code") != std::wstring::npos);
+
+        // A row without one, read into the same entry, and one that isn't an object.
+        VERIFY_IS_TRUE(AL::ParseLine(R"({"ts":"T","kind":"controlPipe"})", read));
+        VERIFY_IS_TRUE(read.origin.by.empty() && read.origin.name.empty());
+        VERIFY_IS_TRUE(AL::ParseLine(R"({"ts":"T","kind":"controlPipe","origin":"agent"})", read));
+        VERIFY_IS_TRUE(read.origin.by.empty());
+
+        // What a request caused says it too.
+        AC::Scope pipe{ { .cause = L"controlPipe", .caller = L"client", .reason = L"tidy up", .origin = entry.origin } };
+        AC::Scope dispatch{ { .actionId = 42 } };
+        VERIFY_ARE_EQUAL(std::wstring{ L"agent" }, AC::Current().origin.by);
+        VERIFY_ARE_EQUAL(std::wstring{ L"~/projects/shop" }, AC::Current().origin.folder);
     }
 
     void ActivityLogTests::CauseIsUnknownWithNothingInScope()

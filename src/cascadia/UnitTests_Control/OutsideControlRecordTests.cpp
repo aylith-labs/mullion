@@ -27,9 +27,7 @@ namespace ControlUnitTests
                 const auto outcome = static_cast<Outcome>(i);
                 const auto words = WordsOf(outcome, true);
                 const auto at = outcome == Outcome::AlwaysAllowed ? 500 : outcome == Outcome::AllowedForNow ? 2000 : 0;
-                // The log doesn't tell these two apart, and neither does the page.
-                const auto wanted = outcome == Outcome::TooLong ? Outcome::Busy : outcome;
-                VERIFY_ARE_EQUAL(static_cast<int>(wanted), static_cast<int>(OutcomeOf(words.answer, words.by, at, 1000)));
+                VERIFY_ARE_EQUAL(i, static_cast<int>(OutcomeOf(words.answer, words.by, at, 1000)));
             }
             VERIFY_ARE_EQUAL(static_cast<int>(Outcome::AllowedForNow), static_cast<int>(OutcomeOf(L"allowed", L"saved", 0, 1000)));
         }

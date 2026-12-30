@@ -535,6 +535,7 @@ static OutsideGate::Request _factsOf(const ControlPipe::Request& request, const 
     facts.reason = request.reason;
     facts.reasonCut = request.reasonCut;
     facts.caller = request.caller;
+    facts.origin = request.origin;
     facts.key = request.key;
     facts.canKeepKey = request.canKeepKey;
     switch (request.op)

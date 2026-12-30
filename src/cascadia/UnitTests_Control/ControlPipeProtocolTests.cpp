@@ -311,7 +311,7 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(singleLine(ping));
         VERIFY_IS_TRUE(ping.find(R"("pid":24680)") != std::string::npos, NoThrowString().Format(L"%hs", ping.c_str()));
         VERIFY_IS_TRUE(ping.find(R"("windows":[1,2])") != std::string::npos);
-        VERIFY_IS_TRUE(ping.find(R"("version":3)") != std::string::npos);
+        VERIFY_IS_TRUE(ping.find(R"("version":4)") != std::string::npos);
         VERIFY_IS_TRUE(ping.find(R"("asks":false)") != std::string::npos);
         VERIFY_IS_TRUE(ControlPipe::PingResponse(1, {}, true).find(R"("asks":true)") != std::string::npos);
 

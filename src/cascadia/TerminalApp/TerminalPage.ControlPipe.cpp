@@ -27,6 +27,7 @@
 #include "PaneSessionCapture.h"
 #include "ControlPipeRunning.g.h"
 #include "../inc/OutsideControlActionTable.h"
+#include "../inc/OutsideControlOrigin.h"
 #include "../inc/OutsideControlText.h"
 #include "../TerminalSettingsModel/AllShortcutActions.h"
 
@@ -69,6 +70,20 @@ namespace
     {
         const auto terminalArgs{ content ? content.try_as<MTSM::NewTerminalArgs>() : nullptr };
         return terminalArgs && (!terminalArgs.ResumeCommand().empty() || terminalArgs.SessionId() != winrt::guid{} || terminalArgs.ContentId() != 0);
+    }
+
+    // Who started a request, for what the activity log says it caused.
+    ::Microsoft::Terminal::ActivityLog::Origin LoggedOrigin(const MTSM::OutsideOrigin& origin)
+    {
+        return {
+            .by = std::wstring{ OutsideGate::WordOf(static_cast<OutsideGate::OriginBy>(origin.By)) },
+            .app = std::wstring{ origin.App },
+            .name = std::wstring{ origin.Name },
+            .where = std::wstring{ origin.Where },
+            .folder = std::wstring{ origin.Folder },
+            .session = std::wstring{ origin.Session },
+            .url = std::wstring{ origin.Url },
+        };
     }
 
     // As OutsideControlActionTable.h knows it: refused there, or not there at all.
@@ -822,7 +837,7 @@ namespace winrt::TerminalApp::implementation
     // move, and closePane or sendInput aimed at the wrong pane is somebody
     // else's shell gone or typed into. Then the action has to parse, and must
     // not be one the pipe refuses (IsRefusedOverPipe, above).
-    TerminalApp::ControlPipeActionResult TerminalPage::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason)
+    TerminalApp::ControlPipeActionResult TerminalPage::ControlPipeRunAction(uint32_t tabIndex, uint32_t paneId, hstring action, hstring requireContains, hstring caller, hstring reason, Microsoft::Terminal::Settings::Model::OutsideOrigin origin)
     {
         TerminalApp::ControlPipeActionResult result{};
         result.Status = TerminalApp::ControlPipeStatus::NoSuchPane;
@@ -897,7 +912,8 @@ namespace winrt::TerminalApp::implementation
             ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"controlPipe",
                                                                  .detail = fmt::format(FMT_COMPILE(L"run-action on pane {}.{}"), tabIndex, paneId),
                                                                  .caller = std::wstring{ caller },
-                                                                 .reason = std::wstring{ reason } } };
+                                                                 .reason = std::wstring{ reason },
+                                                                 .origin = LoggedOrigin(origin) } };
             _isRunningForPipe = true;
             const auto over = wil::scope_exit([&]() { _isRunningForPipe = false; });
             result.Handled = _actionDispatch->DoAction(parsed);
@@ -931,7 +947,7 @@ namespace winrt::TerminalApp::implementation
     // at TermControl::HoverCell, where a position has just become a cell, so which
     // link is there, what it shows and after how long are decided by the same code.
     // Showing is all it does: the pane is not focused and no link is followed.
-    TerminalApp::ControlPipeStatus TerminalPage::ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, hstring requireContains, hstring caller, hstring reason)
+    TerminalApp::ControlPipeStatus TerminalPage::ControlPipeHoverCell(uint32_t tabIndex, uint32_t paneId, int32_t row, int32_t column, hstring requireContains, hstring caller, hstring reason, Microsoft::Terminal::Settings::Model::OutsideOrigin origin)
     {
         const auto pane = _controlPipeFindPane(tabIndex, paneId);
         const auto control = pane ? pane->GetTerminalControl() : nullptr;
@@ -957,7 +973,8 @@ namespace winrt::TerminalApp::implementation
         ::TerminalApp::ActivityCause::Scope activityScope{ { .cause = L"controlPipe",
                                                              .detail = fmt::format(FMT_COMPILE(L"hover-cell on pane {}.{}"), tabIndex, paneId),
                                                              .caller = std::wstring{ caller },
-                                                             .reason = std::wstring{ reason } } };
+                                                             .reason = std::wstring{ reason },
+                                                             .origin = LoggedOrigin(origin) } };
         control.HoverCell({ column, row });
         return TerminalApp::ControlPipeStatus::Ok;
     }

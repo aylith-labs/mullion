@@ -87,7 +87,9 @@ namespace OutsideGate
         // A key can't hide behind characters that are left out: those go first.
         inline std::wstring CleanMember(std::wstring_view text, size_t maxChars)
         {
-            return CleanLine(RedactKeys(CleanLine(text, std::wstring_view::npos)), maxChars);
+            // Nobody has to clean a megabyte for one line.
+            static constexpr size_t MaxRaw = 8 * 1024;
+            return CleanLine(RedactKeys(CleanLine(text.substr(0, MaxRaw), std::wstring_view::npos)), maxChars);
         }
 
         // "{guid}" in lower case, from that or from the bare form a shell has.
@@ -229,9 +231,14 @@ namespace OutsideGate
         }
         if (at != std::wstring_view::npos)
         {
-            out.path = details::Trim(title.substr(0, at));
-            out.separator = title[at];
-            title = details::Trim(title.substr(at + 1));
+            const auto path = details::Trim(title.substr(0, at));
+            const auto name = details::Trim(title.substr(at + 1));
+            if (!path.empty() && !name.empty())
+            {
+                out.path = path;
+                out.separator = title[at];
+                title = name;
+            }
         }
         out.name = title;
         return out;

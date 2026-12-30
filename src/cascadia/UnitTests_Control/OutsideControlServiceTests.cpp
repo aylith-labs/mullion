@@ -396,7 +396,7 @@ namespace ControlUnitTests
         GetSystemDirectoryW(system, ARRAYSIZE(system));
         const auto here = std::wstring{ system } + L"\\where.exe";
         const auto share = L"\\\\localhost\\" + here.substr(0, 1) + L"$" + here.substr(2);
-        service->OfferFirstStart({ { fixture.time, here, L"a", {}, Kind::Type, {}, {} }, { fixture.time, share, L"b", {}, Kind::Type, {}, {} } });
+        service->OfferFirstStart({ { fixture.time, here, L"a", {}, Kind::Type, {}, {} }, { fixture.time, share, L"b", {}, Kind::Type, {}, {} }, { fixture.time, share, L"b", {}, Kind::Type, {}, {} } });
         const auto candidates = service->Look([](const Gate& gate) { return gate.FirstStart(); });
         VERIFY_ARE_EQUAL(size_t{ 2 }, candidates.size());
         for (const auto& candidate : candidates)
