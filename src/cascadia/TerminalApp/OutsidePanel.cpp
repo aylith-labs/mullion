@@ -249,7 +249,7 @@ namespace OutsidePanel
             row.Children().Append(kit.Text(badge.number, quiet ? Tone::Accent : text, 12, true));
         }
         button.Content(row);
-        Name(button, badge.text.empty() ? badge.tip : hstring{ std::wstring{ badge.text } + L" " + badge.number + L". " + badge.tip });
+        Name(button, badge.text.empty() ? badge.tip : hstring{ std::wstring{ badge.text } + (badge.number.empty() ? L"" : L" ") + badge.number + L". " + badge.tip });
         Tip(button, badge.tip);
     }
 
