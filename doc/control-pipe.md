@@ -96,7 +96,7 @@ Every response carries `"ok"`. On failure:
 | `busy` | Too many requests are waiting for an answer already. **Nothing was done.** |
 | `changed` | `run-action` only: each of the 3 times it was allowed, it would by then have closed other panes or ended other programs than the question said. **Nothing was done.** Look again before you send it again. |
 
-The last four are new in protocol version 3 and only come when Mullion [asks first](#asking-first).
+The last five are new in protocol version 3 and only come when Mullion [asks first](#asking-first).
 They carry a `message` in plain words, to show rather than to compare.
 
 Unknown members in a request are ignored, so adding a field later doesn't break an existing client.
@@ -122,11 +122,57 @@ The examples below leave them out for brevity; a real request has them:
 {"op":"list-panes","reason":"find the pane showing session 6f1a... to rename it","caller":"stith-server live-rename.ts (pid 4242)"}
 ```
 
+### Who started it
+
+`caller` is the program that sends a request. Who made it do so is often somebody else: you pressed a
+button, or one of several agent sessions wants something. A request can say that in `origin` (protocol
+version 4). No request needs one; without it the question says "Doesn’t say who started it".
+
+```json
+{"op":"focus-pane","session":"{6f1a2b3c-....}","reason":"...","caller":"deck-server focus.ts (pid 4242)",
+ "origin":{"by":"person","where":"Focus on the Sessions page"}}
+{"op":"send-input","pane":"1.0.3","text":"npm test","reason":"...","caller":"mullion-pipe (pid 4242)",
+ "origin":{"by":"agent","app":"Claude Code","name":"Check the staging login","folder":"~/projects/shop",
+           "session":"0b7d2c14-....","url":"stith://focus/6f1a2b3c-...."}}
+```
+
+| Member | What it is | At most |
+|---|---|---|
+| `by` | `person`, `agent`, `schedule` or `program` (by itself). Without one of these the whole `origin` is ignored. | |
+| `app` | The agent program: "Claude Code". | 40 |
+| `name` | The session, the job or the thing, by the name its user knows. | 120 |
+| `where` | For a person: what was pressed, and where. | 80 |
+| `folder` | The folder it works in, with `~` for the home folder. | 260 |
+| `session` | `WT_SESSION` of the Mullion tab it came from. | |
+| `url` | A link to it, `https://` or `stith://`. | 300 |
+
+All of them are strings and none has to be there but `by`. A member that is unknown or of another type is
+ignored, and `origin` never makes a request fail. The texts are cleaned like `caller`, keys in them are taken out, and
+what is too long is cut. A link is never cut or mended: one that is too long, has another scheme, a name
+before the host (`user@`) or a character that doesn't belong into an address is left out. In a `stith` link that is everything but letters,
+digits and `-._~:/?#=+%`.
+
+**It is a claim, like the reason, and nothing is decided by it**: not who a program is, not which answer or
+key is for it, not whether two requests are the same one, and not whether anybody is asked. It is shown
+and recorded.
+
+- The last line of the reason says it: "**You** pressed Focus on the Sessions page", "Started by **Check the
+  staging login** in ~/projects/shop".
+- An agent that Windows can't confirm is called by its `app` in the question, in quotes. The name from `caller` is then
+  under Details, as "Sent with", and blocking still goes by that one. A program that Windows confirms, or
+  one with a key, keeps its name.
+- The name is a link if it leads somewhere: to the tab with `session`, if this Mullion has it, or else to
+  `url`, if Windows knows a program for it. Nothing is opened before somebody presses it. Whoever answers a `stith` link comes back
+  and asks for a tab, so for 10 seconds after such a press one `focus-pane` needs no question. It is recorded as allowed by `link`. A
+  block still counts, and a program that Windows can't say enough about is asked about all the same.
+
+`mullion-pipe` fills it in by itself when Claude Code or Codex runs it.
+
 ### ping
 
 ```json
 {"op":"ping"}
-{"ok":true,"version":3,"asks":false,"pid":24680,"windows":[1,2],"skill":"send {\"op\":\"skill\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill"}
+{"ok":true,"version":4,"asks":false,"pid":24680,"windows":[1,2],"skill":"send {\"op\":\"skill\"} for the agent skill that drives this pipe; skip it if you already have the mullion skill"}
 ```
 
 `asks` says whether a request may have to wait for a person. `skill` is how an agent that has never seen this pipe finds out how to drive it; see
@@ -454,6 +500,7 @@ applies decides:
 5. Everything is allowed for an hour: it is done.
 6. There is a saved answer for this program and this kind of request: that one.
 7. The setting for the kind says allow or block: that.
+   Next come "Allow next time" and a [link](#who-started-it) somebody has just followed.
 8. It would fail anyway (the pane is gone): that error, and nobody is asked.
 9. Nobody is at the PC (no input for 5 minutes, or it is locked): `no-answer` at once.
 10. A person is asked. No answer within 60 seconds (30 to 300) is `no-answer`.
@@ -508,6 +555,11 @@ At most 8 requests of one program wait, and 20 in all; one more is `busy`. A tex
 answered early only to a program that may read that tab; others are asked first, or the error would
 tell them what is on the screen.
 
+A question that nobody answers in time says "Refused" for a moment before it closes, and a number on the
+badge counts these. From there and from the list the same request can be allowed the next time it comes,
+once and until midnight. That is offered for everything nobody said no to: no answer in time, nobody at the PC, or a
+program that stopped waiting.
+
 **For a client:** wait for the answer as long as it takes, at least 60 seconds. Hanging up closes the
 question. Don't repeat a request that was `denied`.
 
@@ -548,7 +600,9 @@ does one that is asked about a second time because what it would end has changed
 
 The badge appears with the first request and opens a list of the latest ones. The first time
 Mullion asks, it offers the programs the activity log knows, so that the ones in daily use can be
-allowed together, and lists the actions each of them would go on being allowed.
+allowed together, and lists the actions each of them would go on being allowed. Two names of scripts from
+the same place, of which one is the start of the other, are one row there, and a script that did something
+only once has none. Only the rows are joined: each name is still asked about by itself.
 
 If an answer can't be saved, Settings says so and why. It holds until Mullion closes, and Mullion
 keeps trying to save it.
@@ -656,6 +710,8 @@ run as you: Windows doesn't separate those, and one of them can
 - answer on a pipe with Mullion's name. `mullion-pipe` talks to Mullion only. A client of your own has to
   look for itself who made the pipe before it believes what is said there;
 - turn streamer mode off once it may run any action, so that secrets show on a screen you share;
+- say that you or somebody else started it, or use the 10 seconds after you followed a `stith` link to bring
+  a tab to the front, before the program you meant does;
 - give any name. A name in quotes is a claim. A script that is blocked by name and comes back under
   another one is asked about again, not refused;
 - ask again right after a no, or fill the 20 places, so that others get `busy`.
@@ -713,9 +769,10 @@ writing garbage into the pipe is exactly the one worth knowing about. Two places
 | `reason`, `caller` | What the client said: why it asked, and who it is. Empty on a request refused for lacking them. |
 | `outcome` | How it ended: `ok`, or the error code it was answered, plus what came back (`3 panes`, `812 chars`, the pane focus-pane landed on, and for run-action the pane it ran in and `handled` or `not handled`: `ok, 1.0.3 handled`; for hover-cell the kind: `ok, line`). Records written before version 2 kept this in `reason`; the Activity page reads them that way. |
 | `op`, `target`, `result` | The same, unpacked, for a script that would rather not parse `commandLine`. |
-| `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `timeout`, `away`, `hungUp`, `limit` or `noReason`. |
+| `answer`, `answeredBy` | Only when Mullion asks. `allowed`, `refused`, `blocked` or `noAnswer`; and by `person`, `saved`, `setting`, `allowAll`, `nextTime`, `textBefore` (the Enter after an allowed text), `link`, `timeout`, `away`, `hungUp`, `limit` (too many waiting), `tooLong` or `noReason`. The Activity page counts `noAnswer` as refused, since nothing was done. |
 | `title`, `detail` | Only when Mullion asks. The tab's title then, and the action's name in words. |
 | `looksLike` | Only when Mullion asks. What the program looks like: `pwsh.exe running deploy.ps1, started by Code.exe`. Can be made up. |
+| `origin` | An object with what the request said about [who started it](#who-started-it), cleaned. Left out if it said nothing. |
 | `answerAfterMs`, `answerSince` | How long the program waited, and since when or until when a saved answer holds, in milliseconds since 1970. Left out where there is none. |
 
 send-input text and a run-action's JSON are kept in full up to 4096 characters, then cut with a count of what was dropped;
@@ -725,8 +782,8 @@ log off stops recording pipe requests too.
 
 What a `run-action` does to tabs and panes is recorded as well: a pane, tab or window it closes, and
 a pane it opens, gets its own `paneClose`/`tabClose`/`windowClose`/`paneOpen` row with
-`cause: "controlPipe"`, the action's settings name in `action`, and this request's `caller` and
-`reason` copied onto it, so "who closed my tab" is answered on the close row itself.
+`cause: "controlPipe"`, the action's settings name in `action`, and this request's `caller`,
+`reason` and `origin` copied onto it, so "who closed my tab" is answered on the close row itself.
 
 **The tab row**, while Mullion asks, has the badge under [What the person sees](#what-the-person-sees):
 one row a program and kind of request, with the answer it got.
@@ -761,6 +818,8 @@ so the client already has its answer before any of this happens.
 | Which actions and arguments a program may ask for | `src/cascadia/inc/OutsideControlActionTable.h` |
 | An action the way a question shows it | `OutsideControlActions.h` beside it |
 | Asking first: the rules | `src/cascadia/inc/OutsideControlGate.h`, without WinRT or Windows calls |
+| Who started it, tab titles | `OutsideControlOrigin.h` beside it |
+| Allowed or refused, and why, from the log or the list | `OutsideControlRecord.h` beside it, with the words in `OutsideControlParts.h` |
 | Who is asking, keys, the file, the reason | `OutsideControlIdentity.h`, `OutsideControlKeys.h`, `OutsideControlStore.h`, `OutsideControlText.h` beside it |
 | All of them together, safe from any thread | `OutsideControlService.h` beside it |
 | The same for the windows and the settings pages | `OutsideControl` in `TerminalSettingsModel/OutsideControl.idl` |

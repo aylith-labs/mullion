@@ -52,6 +52,15 @@ and its tab-row badge.
   links in Markdown are shown as such, pictures and HTML are not.
 - `MULLION_CALLER`: who is asking. What stands before the first comma or bracket is the name in
   the question, so begin with your own: `MULLION_CALLER="Claude Code, session 6f1a (pid 4242)"`.
+- `MULLION_ORIGIN_NAME`: the title of your session, as the person knows it: `"Check the staging
+  login"`. Set it on every call. The question then says "Started by Check the staging login in
+  ~/projects/shop", so they know which of their sessions is asking.
+- `MULLION_ORIGIN_URL`: only if you have a link to your session (`https` or `stith`). The name in
+  the question then leads there.
+
+In Claude Code and Codex the scripts add the agent, the folder and the Mullion tab to that by
+themselves. All of it only tells the person who started the request; it gets nothing allowed.
+Don't make anything up in it.
 
 ## When Mullion asks first
 

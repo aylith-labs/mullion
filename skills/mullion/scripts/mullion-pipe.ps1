@@ -14,6 +14,10 @@
 # ($env:MULLION_CALLER, or this script and its pid). `send` and `focus` need a reason of yours:
 # a person may read it to decide.
 #
+# Called by an agent, a request also says which session started it (`origin`): the agent, the
+# folder and the Mullion tab are found here, $env:MULLION_ORIGIN_NAME is the session's title and
+# $env:MULLION_ORIGIN_URL a link to it (https or stith). An older Mullion ignores all of it.
+#
 # $env:MULLION_KEY is your key, if Mullion gave you one. Without one, set $env:MULLION_KEEP_KEY=1
 # if you can keep a key for later: the answer to a request can then come with one, printed on
 # stderr as "key: mk_...@...". Keep all of it: behind the @ is the Mullion it is for. It is yours
@@ -23,8 +27,9 @@
 # but a Mullion, or repeats what something else says.
 #
 # The WSL front end (mullion-pipe) passes its arguments as `--args-file <path>`: one base64 line
-# each for reason, caller and every argument, so no quoting survives a trip through wsl.exe. The
-# key is not in that file; it comes through the environment.
+# each for reason, caller, who started it (its lines as in Get-Origin) and every argument, so no
+# quoting has to survive a trip through wsl.exe. The key is not in that file; it comes through the
+# environment.
 
 $ErrorActionPreference = 'Stop'
 # Pane text is UTF-8 on the wire and stays UTF-8 on the way out; the console default is a code page.
@@ -32,11 +37,42 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 $argv = @($args)
 $reason = $env:MULLION_REASON
 $caller = $env:MULLION_CALLER
+
+# The agent session behind this call: app, name, folder, Mullion tab, link. Nothing if no agent is
+# known. An agent started by the other kind has both ids, so then it isn't named.
+function Get-Origin {
+    $claude = if ($env:CLAUDE_CODE_SESSION_ID) { $env:CLAUDE_CODE_SESSION_ID } else { $env:CLAUDE_SESSION_ID }
+    $app = ''
+    $url = "$env:MULLION_ORIGIN_URL"
+    if ($claude -and -not $env:CODEX_THREAD_ID) {
+        $app = 'Claude Code'
+        if (-not $url -and $claude -match '^[A-Za-z0-9_-]+$' -and (Get-Command stith -CommandType Application -ErrorAction SilentlyContinue)) { $url = "stith://focus/$claude" }
+    } elseif (-not $claude -and $env:CODEX_THREAD_ID) {
+        $app = 'Codex'
+    } elseif (-not $claude -and -not $env:MULLION_ORIGIN_NAME) {
+        return @()
+    }
+    $folder = (Get-Location).ProviderPath
+    $at = "$env:USERPROFILE".TrimEnd('\')
+    if ($at -and "$folder\".StartsWith("$at\", [StringComparison]::OrdinalIgnoreCase)) { $folder = '~' + $folder.Substring($at.Length).Replace('\', '/') }
+    return @($app, "$env:MULLION_ORIGIN_NAME", $folder, "$env:WT_SESSION", $url)
+}
+
+$from = $null
 if ($argv.Count -ge 2 -and $argv[0] -eq '--args-file') {
     $lines = @(Get-Content -LiteralPath $argv[1] -Encoding Ascii | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
     $reason = $lines[0]
     $caller = $lines[1]
-    $argv = @($lines | Select-Object -Skip 2)
+    $from = @($lines[2].Split("`n"))
+    $argv = @($lines | Select-Object -Skip 3)
+} else {
+    $from = @(Get-Origin)
+}
+$origin = $null
+if ($from.Count -ge 5) {
+    $origin = [ordered]@{ by = 'agent' }
+    $names = 'app', 'name', 'folder', 'session', 'url'
+    for ($i = 0; $i -lt $names.Count; $i++) { if ($from[$i]) { $origin[$names[$i]] = $from[$i] } }
 }
 if (-not $caller) { $caller = "mullion-pipe.ps1 (pid $PID, Windows)" }
 $ownKey = $env:MULLION_KEY
@@ -62,6 +98,7 @@ function New-Request([string]$op, [hashtable]$fields, [string]$why) {
     foreach ($field in $fields.Keys) { $request[$field] = $fields[$field] }
     $request['reason'] = if ($reason) { $reason } else { $why }
     $request['caller'] = $caller
+    if ($origin) { $request['origin'] = $origin }
     return $request
 }
 
