@@ -710,6 +710,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto mode{ static_cast<GroupMode>(_groupModeIndex) };
         std::vector<ActivityGroup> groups;
         std::unordered_map<std::wstring, size_t> byKey;
+        std::unordered_map<std::wstring, std::wstring> results;
         size_t matched{ 0 };
         const auto requests{ ShowsRequests() };
         _requests.counts = {};
@@ -737,7 +738,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 continue;
             }
-            if (!needle.empty() && record.searchText.find(needle) == std::wstring::npos)
+            if (!needle.empty() && record.searchText.find(needle) == std::wstring::npos && !(requests && OutsideSettings::SaysResult(record, needle, results)))
             {
                 continue;
             }
@@ -746,10 +747,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 const auto answers{ OutsideSettings::AnswersOf(record) };
                 ++_requests.counts[static_cast<size_t>(OutsideSettings::Answers::All)];
-                if (answers != OutsideSettings::Answers::All)
-                {
-                    ++_requests.counts[static_cast<size_t>(answers)];
-                }
+                ++_requests.counts[static_cast<size_t>(answers)];
                 if (_requests.answers != OutsideSettings::Answers::All && _requests.answers != answers)
                 {
                     continue;

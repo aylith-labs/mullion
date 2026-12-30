@@ -31,24 +31,35 @@ namespace OutsideSettings
         return line.newest.timestamp + L" " + line.newest.pid + L" " + line.newest.commandLine;
     }
 
-    // "4 seconds", "2 minutes": how long somebody took.
-    static hstring _after(int64_t milliseconds)
+    // `before`: from before Mullion asked. That changes what is said, not whether it
+    // was refused.
+    static Gate::End _endOf(const ReadEntry& entry, bool before) noexcept
     {
-        const auto seconds = std::max<int64_t>((milliseconds + 500) / 1000, 1);
-        if (seconds < 60)
-        {
-            return seconds == 1 ? RS_(L"OutsideActivity_AfterSecond") : hstring{ RS_fmt(L"OutsideActivity_AfterSeconds", seconds) };
-        }
-        const auto minutes = (seconds + 30) / 60;
-        return minutes == 1 ? RS_(L"OutsideActivity_AfterMinute") : hstring{ RS_fmt(L"OutsideActivity_AfterMinutes", minutes) };
+        const auto at = _numberOf(entry.answerSince);
+        const auto outcome = Gate::OutcomeOf(entry.answer, entry.answeredBy, at, Gate::MomentOf(entry.timestamp));
+        return Gate::EndOf(outcome, Gate::KindOfOp(entry.op), at, entry.op, entry.result, before);
     }
 
     Answers AnswersOf(const ReadEntry& entry) noexcept
     {
-        return entry.answer == L"allowed"                               ? Answers::Allowed :
-               entry.answer == L"refused" || entry.answer == L"blocked" ? Answers::Refused :
-               entry.answer == L"noAnswer"                              ? Answers::None :
-                                                                          Answers::All;
+        return Gate::IsRefused(_endOf(entry, false).ending) ? Answers::Refused : Answers::Allowed;
+    }
+
+    bool SaysResult(const ReadEntry& entry, const std::wstring& needle, std::unordered_map<std::wstring, std::wstring>& known)
+    {
+        std::wstring key;
+        for (const auto* part : { &entry.answer, &entry.answeredBy, &entry.answerSince, &entry.op, &entry.result })
+        {
+            key.append(*part).push_back(L'\n');
+        }
+        const auto [found, isNew] = known.try_emplace(std::move(key));
+        if (isNew)
+        {
+            std::wstring words{ VerdictOfRow(entry, false, Gate::MomentOf(entry.timestamp)).Text() };
+            std::transform(words.begin(), words.end(), words.begin(), [](wchar_t c) { return til::tolower_ascii(c); });
+            found->second = std::move(words);
+        }
+        return found->second.find(needle) != std::wstring::npos;
     }
 
     std::shared_ptr<Requests> Requests::Make(const MTSM::OutsideControl& control, RequestsHost host)
@@ -148,12 +159,13 @@ namespace OutsideSettings
         _box.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
         _box.BorderThickness(ThicknessHelper::FromUniformLength(1));
         const auto rows = WUXC::Grid{};
-        for (const auto height : { GridLengthHelper::FromPixels(32), GridLengthHelper::Auto() })
+        for (auto i = 0; i < 2; ++i)
         {
             WUXC::RowDefinition row;
-            row.Height(height);
+            row.Height(GridLengthHelper::Auto());
             rows.RowDefinitions().Append(row);
         }
+        _columns.Height(32);
         rows.Children().Append(_columns);
         WUXC::Grid::SetRow(_scroll, 1);
         rows.Children().Append(_scroll);
@@ -218,10 +230,17 @@ namespace OutsideSettings
         }
     }
 
+    double Requests::_timeWidth() const
+    {
+        return _shown.absoluteTime ? 128 :
+               _narrow             ? 68 :
+                                     78;
+    }
+
     WUXC::Grid Requests::_columnsOf() const
     {
-        const auto time = _shown.absoluteTime ? 128.0 : 78.0;
-        const auto columns = _narrow ? Columns({ time, -1, -1.3, 118 }, 12) : Columns({ time, 168, -1, 150 }, 12);
+        // Where there is no room beside each other, the rest stands below the program.
+        const auto columns = _narrow ? Columns({ _timeWidth(), -1 }, 12) : Columns({ _timeWidth(), 176, -1, 188 }, 12);
         columns.Margin(Sides(14, 0, 14, 0));
         return columns;
     }
@@ -277,13 +296,17 @@ namespace OutsideSettings
 
         _drawHead();
 
-        const auto columns = _columnsOf();
-        auto at = 0;
-        for (const auto& text : { RS_(L"OutsideActivity_ColumnTime"), RS_(L"OutsideActivity_ColumnProgram"), RS_(L"OutsideActivity_ColumnRequest"), RS_(L"OutsideActivity_ColumnAnswer") })
+        _columns.Visibility(_narrow ? Visibility::Collapsed : Visibility::Visible);
+        if (!_narrow)
         {
-            At(columns, at++, _kit->Text(text, Tone::Quiet, 12));
+            const auto columns = _columnsOf();
+            auto at = 0;
+            for (const auto& text : { RS_(L"OutsideActivity_ColumnTime"), RS_(L"OutsideActivity_ColumnProgram"), RS_(L"OutsideActivity_ColumnRequest"), RS_(L"OutsideActivity_Result") })
+            {
+                At(columns, at++, _kit->Text(text, Tone::Quiet, 12));
+            }
+            _columns.Child(columns);
         }
-        _columns.Child(columns);
 
         _list.Children().Clear();
         _drawn = 0;
@@ -329,7 +352,7 @@ namespace OutsideSettings
         _kinds.SelectedIndex(_shown.kind);
 
         const auto& counts = _shown.counts;
-        auto now = fmt::format(FMT_COMPILE(L"{} {} {} {} {}"), counts[0], counts[1], counts[2], counts[3], static_cast<int>(_shown.answers));
+        auto now = fmt::format(FMT_COMPILE(L"{} {} {} {}"), counts[0], counts[1], counts[2], static_cast<int>(_shown.answers));
         if (_headDrawn == now)
         {
             return;
@@ -347,7 +370,6 @@ namespace OutsideSettings
             hstring{ RS_fmt(L"OutsideActivity_All", counts[0]) },
             hstring{ RS_fmt(L"OutsideActivity_Allowed", counts[1]) },
             hstring{ RS_fmt(L"OutsideActivity_Refused", counts[2]) },
-            hstring{ RS_fmt(L"OutsideActivity_NoAnswer", counts[3]) },
         };
         // One of its own: these resources can belong to one element only.
         const Kit kit{ _head.ActualTheme() };
@@ -387,12 +409,12 @@ namespace OutsideSettings
         }
         if (host != MTSM::OutsideHost::None)
         {
-            return NameOf(hstring{ Gate::NameFromCaller(line.newest.caller) }, host);
+            return NameOf(NameInLog(line.newest), host);
         }
         const auto known = _products.find(line.newest.exe);
         return known != _products.end()     ? known->second :
                !line.newest.exeName.empty() ? hstring{ line.newest.exeName } :
-                                              NameOf(hstring{ Gate::NameFromCaller(line.newest.caller) }, host);
+                                              NameOf(NameInLog(line.newest), host);
     }
 
     MTSM::OutsideRequest Requests::_requestOf(const Line& line) const
@@ -407,6 +429,7 @@ namespace OutsideSettings
         request.TabTitle(entry.title);
         request.ReasonText(entry.reason);
         request.Caller(entry.caller);
+        request.Origin(OriginOf(entry));
         return request;
     }
 
@@ -416,19 +439,9 @@ namespace OutsideSettings
         return line.newest.answer.empty() && (_shown.firstAnswered.empty() || line.newest.timestamp < _shown.firstAnswered);
     }
 
-    Answer Requests::_answerOf(const Line& line, const MTSM::OutsideRequest& request) const
+    Verdict Requests::_verdictOf(const Line& line) const
     {
-        const auto& entry = line.newest;
-        if (_isBefore(line))
-        {
-            return { Mark::Clock, Tone::Quiet, RS_(L"OutsideActivity_Before") };
-        }
-        if (entry.answer.empty() && entry.result == L"ok")
-        {
-            return { Mark::Check, Tone::Quiet, RS_(L"OutsideActivity_NotAsked") };
-        }
-        const auto at = _numberOf(entry.answerSince);
-        return AnswerOf(static_cast<MTSM::OutsideOutcome>(Gate::OutcomeOf(entry.answer, entry.answeredBy, at, Gate::MomentOf(entry.timestamp))), request.Kind(), at);
+        return VerdictOfRow(line.newest, _isBefore(line), _control.Now());
     }
 
     hstring Requests::_when(const std::wstring& timestamp) const
@@ -465,7 +478,27 @@ namespace OutsideSettings
             Tip(when, DateTimeOf(moment));
         }
 
-        const auto who = At(columns, 1, Columns({ 20, -1 }, 8));
+        WUXC::StackPanel below{ nullptr };
+        if (_narrow)
+        {
+            below = At(columns, 1, Column(2));
+            below.Margin(Sides(0, 8, 0, 8));
+            when.VerticalAlignment(VerticalAlignment::Top);
+            when.Margin(Sides(0, 10, 0, 0));
+        }
+        const auto put = [&](int32_t column, const WUXC::Grid& part) {
+            if (below)
+            {
+                below.Children().Append(part);
+            }
+            else
+            {
+                At(columns, column, part);
+            }
+        };
+
+        const auto who = Columns({ 20, -1 }, 8);
+        put(1, who);
         if (line.sameProgram)
         {
             At(who, 0, ProgramIcon(*_kit, _hostOf(line), hstring{ line.newest.exe }, 20));
@@ -479,7 +512,8 @@ namespace OutsideSettings
             what.Inlines().Append(RunOf(isFree ? hstring{ line.newest.op.empty() ? line.newest.commandLine : line.newest.op } : Did(request)));
             // "Type in mullion", but "Close tab, logs".
             const auto isIn = request.Kind() == MTSM::OutsideKind::Type || request.Kind() == MTSM::OutsideKind::See;
-            if (const auto where = isIn ? Where(request) : request.TabTitle(); !where.empty())
+            const auto title = request.Title().Name;
+            if (const auto where = isIn ? Where(request) : title.empty() ? request.TabTitle() : title; !where.empty())
             {
                 what.Inlines().Append(RunOf(hstring{ (isIn ? L" " : L", ") + std::wstring{ where } }));
             }
@@ -498,7 +532,10 @@ namespace OutsideSettings
             what.Text(RS_(L"OutsideActivity_SeveralRequests"));
             what.Foreground(_kit->Brush(Tone::Quiet));
         }
-        const auto middle = At(columns, 2, Columns({ -1, 0 }, 8));
+        const auto middle = Columns({ -1, 0 }, 8);
+        // Only as wide as the text, so that the number stands right behind it.
+        middle.HorizontalAlignment(HorizontalAlignment::Left);
+        put(2, middle);
         At(middle, 0, what);
         auto spoken = std::wstring{ when.Text() } + L", " + std::wstring{ name } + L", " + std::wstring{ what.Text() };
         if (line.count > 1)
@@ -510,16 +547,22 @@ namespace OutsideSettings
 
         if (line.sameAnswer)
         {
-            const auto answer = _answerOf(line, request);
-            const auto how = At(columns, 3, Columns({ 14, -1 }, 6));
-            At(how, 0, _kit->Icon(answer.mark, answer.tone, 14));
-            TipWhenCut(At(how, 1, _kit->Text(answer.text, answer.tone, 13)), answer.text);
-            spoken += L", " + std::wstring{ answer.text };
+            const auto verdict = _verdictOf(line);
+            const auto how = Columns({ 14, -1 }, 6);
+            put(3, how);
+            At(how, 0, _kit->Icon(verdict.mark, verdict.tone, 14));
+            const auto text = At(how, 1, _kit->Text({}, Tone::Quiet, 13));
+            const auto word = RunOf(verdict.word, true);
+            word.Foreground(_kit->Brush(verdict.tone == Tone::Quiet ? Tone::Text : verdict.tone));
+            text.Inlines().Append(word);
+            text.Inlines().Append(RunOf(verdict.why));
+            TipWhenCut(text, verdict.Text());
+            spoken += L", " + std::wstring{ verdict.Text() };
         }
 
         const auto holder = Column();
         const auto button = Pressable(*_kit, L"OutsideRow", columns, hstring{ spoken }, {}, {});
-        button.Height(RowHeight);
+        button.Height(_narrow ? std::numeric_limits<double>::quiet_NaN() : RowHeight);
         button.Padding(ThicknessHelper::FromUniformLength(0));
         button.Click(Guarded(_with([at](Requests& self, const auto& sender, auto&&) {
             // A weak reference to a panel that nobody else holds can be empty.
@@ -531,7 +574,7 @@ namespace OutsideSettings
         holder.Children().Append(button);
         holder.BorderBrush(_kit->Brush(Tone::Divider));
         holder.BorderThickness(Sides(0, at == 0 ? 0 : 1, 0, 0));
-        if (_open == _keyOf(line))
+        if (_open.contains(_keyOf(line)))
         {
             holder.Children().Append(_opened(at));
             holder.Background(_kit->Brush(Tone::Hover));
@@ -539,25 +582,22 @@ namespace OutsideSettings
         return holder;
     }
 
-    // Under its line, which stays where it is and keeps the keyboard.
+    // Under its line, which stays where it is and keeps the keyboard. The others
+    // stay as they are: what is open above would take this one along.
     void Requests::_toggle(const size_t at, const WUXC::StackPanel& holder)
     {
-        const auto isOpen = holder.Children().Size() > 1;
-        for (const auto& other : _list.Children())
+        const auto key = _keyOf(_shown.lines[at]);
+        _reasonsOpen.erase(key);
+        if (holder.Children().Size() > 1)
         {
-            if (const auto one = other.try_as<WUXC::StackPanel>(); one && one.Children().Size() > 1)
-            {
-                one.Children().RemoveAt(1);
-                one.Background(nullptr);
-            }
+            _open.erase(key);
+            holder.Children().RemoveAt(1);
+            holder.Background(nullptr);
+            return;
         }
-        _reasonOpen = false;
-        _open = isOpen ? std::wstring{} : _keyOf(_shown.lines[at]);
-        if (!isOpen)
-        {
-            holder.Children().Append(_opened(at));
-            holder.Background(_kit->Brush(Tone::Hover));
-        }
+        _open.insert(key);
+        holder.Children().Append(_opened(at));
+        holder.Background(_kit->Brush(Tone::Hover));
     }
 
     FrameworkElement Requests::_opened(const size_t at)
@@ -566,18 +606,18 @@ namespace OutsideSettings
         const auto& entry = line.newest;
         const auto request = _requestOf(line);
         const auto host = _hostOf(line);
-        const auto when = Gate::MomentOf(entry.timestamp);
+        const auto key = _keyOf(line);
 
         const auto column = Column(12);
-        column.Padding(Sides(14 + (_shown.absoluteTime ? 128 : 78) + 12, 2, 16, 14));
+        column.Padding(Sides(_narrow ? 14 : 14 + _timeWidth() + 12, 2, 16, 14));
 
         // Nobody had to give one before Mullion asked.
         if (!entry.reason.empty() || !_isBefore(line))
         {
             ReasonLook look;
-            look.open = _reasonOpen;
-            look.wire = [this, at](const WUXC::Button& button, bool open) {
-                button.Click(Guarded(_with([at, open](Requests& self, const auto& sender, auto&&) {
+            look.open = _reasonsOpen.contains(key);
+            look.wire = [this, at, key](const WUXC::Button& button, bool open) {
+                button.Click(Guarded(_with([at, key, open](Requests& self, const auto& sender, auto&&) {
                     // The line this is under.
                     auto up = sender.template as<DependencyObject>();
                     while (up && up.template as<FrameworkElement>().Parent() != self._list)
@@ -589,7 +629,14 @@ namespace OutsideSettings
                     {
                         return;
                     }
-                    self._reasonOpen = !open;
+                    if (open)
+                    {
+                        self._reasonsOpen.erase(key);
+                    }
+                    else
+                    {
+                        self._reasonsOpen.insert(key);
+                    }
                     holder.Children().GetAt(0).as<WUXC::Control>().Focus(FocusState::Programmatic);
                     holder.Children().SetAt(1, self._opened(at));
                 })));
@@ -603,47 +650,57 @@ namespace OutsideSettings
             facts.push_back({ RS_(L"OutsideActivity_Text"), typed, true });
         }
 
-        const auto answer = _answerOf(line, request);
-        auto how = _isBefore(line) ? RS_(L"OutsideActivity_BeforeMore") : answer.text;
-        if (const auto since = _numberOf(entry.answerSince); since != 0 && since <= when)
+        const auto verdict = _verdictOf(line);
+        auto sentence = L". " + std::wstring{ verdict.sentence };
+        if (_endOf(entry, false).obstacle == Gate::Obstacle::Other)
         {
-            how = Plain(RS_(L"OutsideActivity_Since"), { how, DayOf(since, _control.Now()) });
+            // Mullion has no words of its own for it.
+            sentence.append(L" (").append(entry.outcome.empty() ? entry.result : entry.outcome).append(L")");
         }
-        else if (const auto after = _numberOf(entry.answerAfterMs); after != 0)
+        facts.push_back({ RS_(L"OutsideActivity_Result"), hstring{ sentence }, false, nullptr, verdict.word, verdict.tone == Tone::Quiet ? Tone::Text : verdict.tone });
+        if (const auto by = StartedBy(request.Origin()); !by.empty())
         {
-            how = Plain(RS_(L"OutsideActivity_AnswerAfter"), { how, _after(after) });
+            facts.push_back({ RS_(L"OutsideParts_StartedBy"), by });
         }
-        facts.push_back({ RS_(L"OutsideActivity_ColumnAnswer"), how });
-        if (entry.result != L"ok" && !entry.result.empty() && (entry.answer.empty() || entry.answer == L"allowed"))
+        if (const auto title = request.Title(); !title.Path.empty() || !title.Mark.empty())
         {
-            facts.push_back({ RS_(L"OutsideActivity_Result"), entry.result == L"changed" ? RS_(L"OutsideParts_ChangedMeanwhile") : hstring{ entry.outcome.empty() ? entry.result : entry.outcome }, entry.result != L"changed" });
+            // The line has only the name.
+            facts.push_back({ RS_(L"OutsideActivity_Tab"), request.TabTitle() });
         }
 
         const auto startedBy = [](const std::wstring& what, const std::wstring& parent) {
             return parent.empty() ? hstring{ what } : Plain(RS_(L"OutsideActivity_StartedBy"), { hstring{ what }, hstring{ parent } });
         };
         const auto leaf = [](const std::wstring& path) { return path.substr(path.find_last_of(L"\\/") + 1); };
+        auto parent = leaf(entry.parentExe);
+        if (!parent.empty() && !entry.parentPid.empty())
+        {
+            parent.append(L" ").append(entry.parentPid);
+        }
         if (host == MTSM::OutsideHost::None)
         {
-            facts.push_back({ RS_(L"OutsideActivity_ColumnProgram"), hstring{ entry.exe.empty() ? std::wstring{ L"?" } : entry.exe } });
+            const auto file = entry.exe.empty() ? std::wstring{ L"?" } : entry.exe;
+            facts.push_back({ RS_(L"OutsideActivity_ColumnProgram"), startedBy(entry.pid.empty() ? file : std::wstring{ Plain(RS_(L"OutsideActivity_ProcessOf"), { hstring{ file }, hstring{ entry.pid } }) }, parent) });
         }
-        else
+        else if (!entry.exeName.empty())
         {
-            facts.push_back({ RS_(L"OutsideActivity_LooksLike"), !entry.looksLike.empty() ? hstring{ entry.looksLike } : startedBy(entry.exeName, leaf(entry.parentExe)) });
+            // Not its own program, so where it runs is nothing to know it by.
+            facts.push_back({ RS_(L"OutsideActivity_Processes"), startedBy(entry.pid.empty() ? entry.exeName : entry.exeName + L" " + entry.pid, parent) });
         }
-        if (!entry.pid.empty())
-        {
-            const auto parent = leaf(entry.parentExe);
-            facts.push_back({ RS_(L"OutsideActivity_Processes"), startedBy(entry.exeName + L" " + entry.pid, parent.empty() ? parent : parent + L" " + entry.parentPid) });
-        }
-        // An action comes with more than its name.
-        facts.push_back({ RS_(L"OutsideActivity_ColumnRequest"), hstring{ request.Kind() == MTSM::OutsideKind::Act || entry.op.empty() ? entry.commandLine : entry.target.empty() ? entry.op : entry.op + L" " + entry.target }, true });
         if (line.count > 1)
         {
             const auto oldest = Gate::MomentOf(line.oldest);
             facts.push_back({ RS_(L"OutsideActivity_First"), oldest == 0 ? hstring{ line.oldest } : DateTimeOf(oldest) });
         }
-        column.Children().Append(Facts(*_kit, facts, 84, 4, true));
+        // Last, and quiet: only who writes such a program reads it. An action comes
+        // with more than its name.
+        facts.push_back({ RS_(L"OutsideActivity_ColumnRequest"), hstring{ request.Kind() == MTSM::OutsideKind::Act || entry.op.empty() ? entry.commandLine : entry.target.empty() ? entry.op : entry.op + L" " + entry.target }, true });
+        const auto grid = Facts(*_kit, facts, _narrow ? 76 : 84, 4, true);
+        if (const auto last = grid.Children().GetAt(grid.Children().Size() - 1).try_as<WUXC::TextBlock>())
+        {
+            last.Foreground(_kit->Brush(Tone::Quiet));
+        }
+        column.Children().Append(grid);
         return column;
     }
 }

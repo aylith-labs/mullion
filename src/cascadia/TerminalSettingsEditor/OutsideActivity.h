@@ -12,22 +12,29 @@
 #include "../inc/ActivityLogReader.h"
 #include "../inc/OutsideControlParts.h"
 
+#include <set>
+#include <unordered_map>
+
 namespace OutsideSettings
 {
     namespace WUX = winrt::Windows::UI::Xaml;
     namespace WUXC = winrt::Windows::UI::Xaml::Controls;
     namespace MTSM = winrt::Microsoft::Terminal::Settings::Model;
 
+    // What nobody answered was refused, so there is nothing else.
     enum class Answers : int32_t
     {
         All,
         Allowed,
         Refused,
-        None,
     };
 
-    // Which of them a request belongs to. All: nobody was asked.
+    // Allowed or Refused.
     Answers AnswersOf(const ::Microsoft::Terminal::ActivityLog::ReadEntry& entry) noexcept;
+
+    // Whether what stands under "Result" has this in it, all in lower case: the log
+    // itself only says "noAnswer". `known` keeps the words between two calls.
+    bool SaysResult(const ::Microsoft::Terminal::ActivityLog::ReadEntry& entry, const std::wstring& needle, std::unordered_map<std::wstring, std::wstring>& known);
 
     // One line: a request, or several that are the same in what is named here.
     struct Line
@@ -48,7 +55,7 @@ namespace OutsideSettings
         winrt::hstring find;
         Answers answers{ Answers::All };
         // Of what the other filters leave, in the order of Answers.
-        std::array<size_t, 4> counts{};
+        std::array<size_t, 3> counts{};
         bool filters{ false };
         bool absoluteTime{ false };
         // When the oldest request was that has an answer. 0: none has.
@@ -79,6 +86,7 @@ namespace OutsideSettings
         auto _with(F&& action);
 
         void _arrange(double width);
+        double _timeWidth() const;
         WUXC::Grid _columnsOf() const;
         void _fit();
         void _draw();
@@ -90,7 +98,7 @@ namespace OutsideSettings
         MTSM::OutsideRequest _requestOf(const Line& line) const;
         MTSM::OutsideHost _hostOf(const Line& line) const;
         winrt::hstring _nameOf(const Line& line) const;
-        OutsideParts::Answer _answerOf(const Line& line, const MTSM::OutsideRequest& request) const;
+        OutsideParts::Verdict _verdictOf(const Line& line) const;
         winrt::hstring _when(const std::wstring& timestamp) const;
         bool _isBefore(const Line& line) const;
 
@@ -117,9 +125,10 @@ namespace OutsideSettings
         std::map<std::wstring, winrt::hstring> _products;
         size_t _drawn{ 0 };
         std::wstring _headDrawn;
-        // The line that is open, to open it again when the list is drawn anew.
-        std::wstring _open;
-        bool _reasonOpen{ false };
+        // The lines that are open, to open them again when the list is drawn anew,
+        // and those of them whose reason is.
+        std::set<std::wstring> _open;
+        std::set<std::wstring> _reasonsOpen;
         bool _wrapped{ false };
         bool _narrow{ false };
         bool _setting{ false };
