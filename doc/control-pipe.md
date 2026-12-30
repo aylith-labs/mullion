@@ -639,6 +639,9 @@ run as you: Windows doesn't separate those, and one of them can
 - load itself into an allowed program, change a library that lies beside it, or start one that does what
   it is told: an allowed editor or launcher acts for whoever controls it. Mullion knows the common ones
   that run scripts. One it doesn't know, or one that hides what it is, counts as a program of its own;
+- start Mullion with a command line, such as `mullion -w 0 new-tab`. That opens a tab or a pane, or brings
+  one to the front, in the window that is there, as Windows Terminal does. It can't type into a shell that
+  is already running;
 - start from a file and change what is in the file afterwards, which takes calls that no ordinary
   program makes. Windows still says it runs that file. For a program in a folder that only an
   administrator can write to, nobody can do that;
