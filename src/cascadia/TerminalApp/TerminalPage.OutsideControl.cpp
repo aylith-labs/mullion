@@ -82,6 +82,8 @@ namespace winrt::TerminalApp::implementation
                 }
             }
         };
+        host.leads = [](const OutsideOrigin& origin) { return _outsideWayTo(origin).has_value(); };
+        host.follow = [](const OutsideOrigin& origin) { _outsideFollow(origin); };
         host.openSettings = onPage([](TerminalPage& page) {
             page.OpenSettingsUI();
             if (const auto sui = page._settingsUI.get())
@@ -151,10 +153,11 @@ namespace winrt::TerminalApp::implementation
                 page._drawOutsideBadge();
             }));
 
-            // The list closes like a flyout would. A question stays.
+            // The list closes like a flyout would. A question stays, unless its time
+            // is over. The click itself goes where it was going.
             const auto elsewhere = [onPage](bool inTabRow) {
                 return winrt::box_value(Input::PointerEventHandler{ onPage([inTabRow](TerminalPage& page, auto&&, const Input::PointerRoutedEventArgs& e) {
-                    if (!page._outside || !page._outside->IsListOpen())
+                    if (!page._outside)
                     {
                         return;
                     }
@@ -167,12 +170,46 @@ namespace winrt::TerminalApp::implementation
                             return;
                         }
                     }
-                    page._outside->CloseList();
+                    if (page._outside->IsListOpen())
+                    {
+                        page._outside->CloseList();
+                    }
+                    else
+                    {
+                        page._outside->PressedElsewhere();
+                    }
                 }) });
             };
             Root().AddHandler(UIElement::PointerPressedEvent(), elsewhere(false), true);
             // In the title bar it is no child of the page.
             _tabRow.AddHandler(UIElement::PointerPressedEvent(), elsewhere(true), true);
+            // On its way to the terminal, which gets it all the same.
+            Root().AddHandler(UIElement::PreviewKeyDownEvent(), winrt::box_value(Input::KeyEventHandler{ onPage([](TerminalPage& page, auto&&, const Input::KeyRoutedEventArgs& e) {
+                                  using winrt::Windows::System::VirtualKey;
+                                  switch (e.OriginalKey())
+                                  {
+                                  case VirtualKey::Shift:
+                                  case VirtualKey::LeftShift:
+                                  case VirtualKey::RightShift:
+                                  case VirtualKey::Control:
+                                  case VirtualKey::LeftControl:
+                                  case VirtualKey::RightControl:
+                                  case VirtualKey::Menu:
+                                  case VirtualKey::LeftMenu:
+                                  case VirtualKey::RightMenu:
+                                  case VirtualKey::LeftWindows:
+                                  case VirtualKey::RightWindows:
+                                      // The start of a shortcut, maybe the one that leads into the card.
+                                      return;
+                                  default:
+                                      break;
+                                  }
+                                  if (page._outside)
+                                  {
+                                      page._outside->PressedElsewhere();
+                                  }
+                              }) }),
+                              true);
         }
     }
 
@@ -341,6 +378,68 @@ namespace winrt::TerminalApp::implementation
         return false;
     }
 
+    // Where who started a request can be found: a pane of this Mullion, else a page.
+    // Nothing: nowhere, so its name is no link.
+    std::optional<TerminalPage::OutsideWay> TerminalPage::_outsideWayTo(const OutsideOrigin& origin)
+    {
+        if (!origin.Session.empty())
+        {
+            for (const auto& weak : _outsidePages)
+            {
+                const auto page = weak.get();
+                if (!page)
+                {
+                    continue;
+                }
+                std::optional<OutsideWay> way;
+                page->_controlPipeForEachTerminalPane([&](uint32_t tab, uint32_t pane, const winrt::guid& session) {
+                    if (!way && session != winrt::guid{} && winrt::to_hstring(session) == origin.Session)
+                    {
+                        way = OutsideWay{ weak, tab, pane };
+                    }
+                });
+                if (way)
+                {
+                    return way;
+                }
+            }
+        }
+        // Only what the model lets through, and only if something would open it.
+        const std::wstring_view url{ origin.Url };
+        if (url.starts_with(L"https://") ||
+            (url.starts_with(L"stith:") && RegGetValueW(HKEY_CLASSES_ROOT, L"stith", L"URL Protocol", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS))
+        {
+            return OutsideWay{};
+        }
+        return std::nullopt;
+    }
+
+    // Only ever by a click. It says nothing about the question, which stays.
+    void TerminalPage::_outsideFollow(const OutsideOrigin& origin)
+    {
+        const auto way = _outsideWayTo(origin);
+        if (!way)
+        {
+            return;
+        }
+        if (const auto page = way->page.get())
+        {
+            if (!page->_activated)
+            {
+                page->SummonWindowRequested.raise(nullptr, nullptr);
+            }
+            page->ControlPipeFocusPane(way->tab, way->pane);
+            return;
+        }
+        const std::wstring_view url{ origin.Url };
+        if (url.starts_with(L"stith:"))
+        {
+            // It may ask to bring the tab with that session to the front. That is this click.
+            OutsideControl::SharedInstance().ExpectFocus();
+        }
+        ShellExecuteW(nullptr, nullptr, origin.Url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+
     // No buttons: whatever a notification is pressed for by accident, it never
     // answers. Pressing it brings this window forward, and there the question is.
     void TerminalPage::OutsideControlNotify()
@@ -408,7 +507,7 @@ namespace winrt::TerminalApp::implementation
             const auto connection = control ? control.Connection() : nullptr;
             if (connection)
             {
-                ticket = OutsideControl::SharedInstance().AskTest(tabImpl->OutsideId(), winrt::to_hstring(connection.SessionId()), tabImpl->Title(), text, RS_(L"OutsideControl_TestReason"));
+                ticket = OutsideControl::SharedInstance().AskTest(tabImpl->OutsideId(), winrt::to_hstring(connection.SessionId()), tabImpl->Title(), text, RS_(L"OutsideControl_TestReason"), RS_(L"OutsideControl_TestWhere"));
             }
             break;
         }

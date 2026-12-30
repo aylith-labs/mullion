@@ -10,7 +10,11 @@
 // take the keyboard. Only two things ever move the focus into it: the shortcut
 // and a key pressed inside of it. Every answer goes through _guard: it does
 // nothing for 0.7 s after anything under the pointer changed, nothing for a key
-// that is held down, and names the question that was on screen.
+// that is held down, and names the question that was on screen. The buttons look
+// the same all that time. A press that didn't count is told on the line below them.
+//
+// A question that nobody answered stands there for a moment longer and says that
+// it was refused, with everything in its place.
 
 #pragma once
 
@@ -19,6 +23,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -43,6 +48,9 @@ namespace OutsidePanel
         // Whether this window is the one in front. Nothing: Windows says of no
         // window that it is.
         std::function<std::optional<bool>()> inFront;
+        // Whether there is a way to who started a request, and to go there.
+        std::function<bool(const MTSM::OutsideOrigin& origin)> leads;
+        std::function<void(const MTSM::OutsideOrigin& origin)> follow;
     };
 
     enum class BadgeKind
@@ -113,6 +121,9 @@ namespace OutsidePanel
         void Close();
         // Whether this is the window somebody works in.
         void Active(bool active);
+        // Somebody pressed a key or clicked beside the panel. A question that is
+        // over goes then. The press itself is none of its business.
+        void PressedElsewhere();
 
     private:
         struct Result
@@ -126,6 +137,28 @@ namespace OutsidePanel
         {
             WUXC::TextBlock text{ nullptr };
             int64_t deadline{ 0 };
+        };
+        // The line below the buttons of a question.
+        struct Line
+        {
+            WUXC::TextBlock text{ nullptr };
+            int64_t deadline{ 0 };
+        };
+        // A button that allows something, and what its tooltip says.
+        struct Resting
+        {
+            WUXC::Control button{ nullptr };
+            winrt::hstring tip;
+            // That it only brings the window to the front stands there instead.
+            bool behind{ false };
+        };
+        enum class Early
+        {
+            No,
+            // Before the time to read was over.
+            TooSoon,
+            // The press that brought the window to the front, or one right after it.
+            Behind,
         };
         struct Listed
         {
@@ -159,6 +192,11 @@ namespace OutsidePanel
         void _lookInFront();
         void _onceSeen();
         void _showRest();
+        void _sayBehind(const Resting& one);
+        void _tooEarly();
+        winrt::hstring _again() const;
+        void _tell(const winrt::hstring& text, const winrt::hstring& about);
+        winrt::hstring _refusedIn(int64_t deadline) const;
         void _lookWhere();
         bool _isUnhidden(const MTSM::OutsideQuestion& question) const;
         void _notAllowing();
@@ -174,6 +212,16 @@ namespace OutsidePanel
         std::wstring _shape() const;
         std::wstring _parts() const;
         const MTSM::OutsideQuestion* _current() const;
+        // The one on screen, whether it can still be answered or not.
+        const MTSM::OutsideQuestion* _onScreen() const;
+        void _dropOver();
+        void _closeOver();
+        std::vector<MTSM::OutsideEntry> _endedOf(const MTSM::OutsideQuestion& question) const;
+        // 0: there is room for everything. 1: a row of the list needs a second
+        // line. 2: the first card too. 3: every row needs a third.
+        int _narrow() const;
+        // What there is for the text of a question, in a line of its own.
+        double _textWidth() const;
         void _guard(const WUXC::Primitives::ButtonBase& button, std::wstring key, bool rests, std::function<void(Panel&)> action);
         WUXC::Button _button(std::wstring_view style, const winrt::hstring& text, const winrt::hstring& tip, std::wstring key, bool rests, std::function<void(Panel&)> action);
         WUXC::Button _icon(OutsideParts::Mark mark, const winrt::hstring& name, std::wstring key, bool rests, std::function<void(Panel&)> action);
@@ -185,9 +233,12 @@ namespace OutsidePanel
         void _announce();
 
         WUX::FrameworkElement _question(const MTSM::OutsideQuestion& question);
-        WUXC::TextBlock _title(const MTSM::OutsideQuestion& question);
+        WUX::FrameworkElement _title(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _what(const MTSM::OutsideQuestion& question);
         WUX::FrameworkElement _asks(const MTSM::OutsideQuestion& question);
+        WUXC::Button _tabLine(const MTSM::OutsideRequest& request, std::wstring key, double less);
+        WUX::FrameworkElement _lineOf(const MTSM::OutsideQuestion& question);
+        WUXC::Button _nextTime(const std::vector<MTSM::OutsideEntry>& entries, std::wstring key);
         WUX::FrameworkElement _whole(const WUX::FrameworkElement& content, std::wstring key);
         void _addNotes(const WUXC::StackPanel& to, const MTSM::OutsideRequest& request);
         WUXC::TextBlock _stops(const MTSM::OutsideRequest& request);
@@ -201,8 +252,14 @@ namespace OutsidePanel
         WUX::FrameworkElement _allAllowed();
         void _drawRows();
         void _addRows();
-        WUX::FrameworkElement _row(const Listed& row);
+        const Listed* _listed(const std::wstring& key) const;
+        void _fillRow(const Listed& row, const WUXC::Border& box);
+        void _toggleRow(const std::wstring& key);
+        void _drawRow(const std::wstring& key);
+        void _forgetInside(const std::wstring& key);
+        WUXC::Button _row(const Listed& row);
         WUX::FrameworkElement _opened(const Listed& row);
+        WUX::FrameworkElement _outcome(const OutsideParts::Verdict& verdict) const;
         WUXC::TextBlock _typed(const MTSM::OutsideRequest& request, double size);
         WUXC::TextBlock _timeLeft(int64_t deadline);
         winrt::hstring _when(int64_t when) const;
@@ -228,6 +285,11 @@ namespace OutsidePanel
         WUXC::MenuFlyout _menu{ nullptr };
 
         std::vector<MTSM::OutsideQuestion> _questions;
+        // The one that stood here when its time was over.
+        std::optional<MTSM::OutsideQuestion> _over;
+        // Until when it stays. 0: nobody has been here since.
+        int64_t _overUntil{ 0 };
+        int64_t _overSince{ 0 };
         std::vector<MTSM::OutsideEntry> _refused;
         std::vector<Listed> _entries;
         size_t _drawn{ 0 };
@@ -237,14 +299,21 @@ namespace OutsidePanel
         bool _closed{ false };
         bool _details{ false };
         bool _reasonOpen{ false };
-        bool _rowReasonOpen{ false };
         bool _group{ true };
         bool _absolute{ false };
         bool _firstLater{ false };
+        // The programs on the first card that have nothing to choose.
+        bool _firstOpen{ false };
         uint64_t _shown{ 0 };
         uint64_t _tabAsked{ 0 };
         uint64_t _announced{ 0 };
-        std::wstring _openRow;
+        // Rows that are open, those of them whose reason is, and those in which
+        // somebody asked to see what streamer mode hides.
+        std::set<std::wstring> _openRows;
+        std::set<std::wstring> _openReasons;
+        std::set<std::wstring> _unhiddenRows;
+        // What each row stands in: the button, and below it what a press opens.
+        std::unordered_map<std::wstring, WUXC::Border> _rowBoxes;
         std::optional<Result> _result;
         // What was ticked or unticked by hand at the first start.
         std::map<uint64_t, bool> _picks;
@@ -252,14 +321,18 @@ namespace OutsidePanel
         int64_t _restsUntil{ 0 };
         uint32_t _restTurn{ 0 };
         bool _active{ true };
+        // Since when this window is in front, if it came there while this was open.
+        int64_t _frontSince{ 0 };
+        // A press that didn't count, and until when the line says so.
+        Early _early{ Early::No };
+        int64_t _earlyUntil{ 0 };
         // The question that stands there, in the version that was drawn.
         uint64_t _drawnQuestion{ 0 };
         uint32_t _drawnRevision{ 0 };
         // What streamer mode hides and somebody asked to see: which requests of a
-        // question, which other card, and whether it is that of the open row.
+        // question, and which other card.
         std::unordered_set<uint64_t> _unhiddenAsks;
         std::wstring _unhidden;
-        bool _rowUnhidden{ false };
         // Something that would be allowed is hidden now. Nobody can say yes to that.
         bool _hidden{ false };
         bool _hiding{ false };
@@ -279,12 +352,19 @@ namespace OutsidePanel
         std::wstring _lastTop;
         double _lastLeft{ -1 };
         double _lastWidth{ 0 };
+        // How tall the list is above a tab row at the bottom: it would grow under
+        // the pointer.
+        double _listTall{ 0 };
+        int _drawnNarrow{ 0 };
         Place _place;
         double _wanted{ 496 };
 
         // What of the drawing changes by itself.
         std::vector<Clock> _clocks;
-        std::unordered_map<std::wstring, WUXC::Control> _resting;
+        std::optional<Line> _line;
+        std::unordered_map<std::wstring, Resting> _resting;
+        // The names of tabs, and how much of the line isn't theirs.
+        std::vector<std::pair<WUXC::TextBlock, double>> _tabNames;
         std::vector<WUXC::Button> _answers;
         std::unordered_map<std::wstring, winrt::weak_ref<WUXC::Control>> _keys;
     };

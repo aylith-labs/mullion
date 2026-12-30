@@ -27,10 +27,27 @@ namespace OutsidePanel
     static constexpr size_t RowsAtOnce = 40;
     static constexpr size_t MaxRefusedRows = 20;
     static constexpr int64_t SecondsShown = 120;
+    // A question that is over stays this long.
+    static constexpr int64_t OverTime = 8000;
+    // How long the line goes on telling that a press didn't count.
+    static constexpr int64_t EarlyShown = 6000;
+    static constexpr int64_t JustCame = 3000;
+    // The lowest a list above a tab row at the bottom is.
+    static constexpr double ListTall = 420;
 
+    // Without the path to it. That stands on the card, and under Details.
     static hstring _tabName(const MTSM::OutsideRequest& request)
     {
-        return request.TabTitle().empty() ? RS_(L"OutsideControl_ATab") : request.TabTitle();
+        const auto name = request.Title().Name;
+        return !name.empty()                ? name :
+               request.TabTitle().empty()   ? RS_(L"OutsideControl_ATab") :
+                                              request.TabTitle();
+    }
+
+    // Nothing about it can be answered any more.
+    static bool _isOver(const MTSM::OutsideQuestion& question)
+    {
+        return question.EndedBy() != MTSM::OutsideOutcome::NotAsked;
     }
 
     // What a yes for good would cover: "type in any tab".
@@ -78,6 +95,19 @@ namespace OutsidePanel
         return std::all_of(begin(asks), end(asks), [&](const MTSM::OutsideAsk& ask) { return ask.Request().Tab() == tab; });
     }
 
+    static bool _isSameOrigin(const MTSM::OutsideQuestion& question)
+    {
+        const auto asks = question.Asks();
+        const auto origin = asks.GetAt(0).Request().Origin();
+        return std::all_of(begin(asks), end(asks), [&](const MTSM::OutsideAsk& ask) { return ask.Request().Origin() == origin; });
+    }
+
+    // What blocking goes by: not the agent, if its script is what is known.
+    static hstring _blockedName(const MTSM::OutsideQuestion& question)
+    {
+        return question.SentWith().empty() ? NameOf(question) : NameOf(question.SentWith(), question.Client().Host());
+    }
+
     static hstring _seconds(int64_t left)
     {
         const auto seconds = std::max<int64_t>((left + 999) / 1000, 0);
@@ -85,31 +115,39 @@ namespace OutsidePanel
                                         hstring{ RS_fmt(L"OutsideControl_SecondsLeft", seconds) };
     }
 
-    static hstring _titleFormat(const MTSM::OutsideQuestion& question)
+    // Who, and what they want. Where stands on a line of its own.
+    static hstring _titleFormat(const MTSM::OutsideQuestion& question, bool over)
     {
         const auto request = question.Asks().GetAt(0).Request();
         if (question.Asks().Size() > 1)
         {
-            return RS_(L"OutsideControl_WantsThings");
+            return over ? RS_(L"OutsideControl_OverThings") : RS_(L"OutsideControl_WantsThings");
         }
         switch (request.Kind())
         {
         case Kind::Type:
-            return RS_(L"OutsideControl_WantsType");
+            return over ? RS_(L"OutsideControl_OverType") : RS_(L"OutsideControl_WantsType");
         case Kind::Front:
-            return RS_(L"OutsideControl_WantsFront");
+            return over ? RS_(L"OutsideControl_OverFront") : RS_(L"OutsideControl_WantsFront");
         case Kind::Act:
-            return request.Tab() == 0 ? RS_(L"OutsideControl_WantsActAnywhere") : RS_(L"OutsideControl_WantsAct");
+            if (request.Tab() == 0)
+            {
+                return over ? RS_(L"OutsideControl_OverActAnywhere") : RS_(L"OutsideControl_WantsActAnywhere");
+            }
+            return over ? RS_(L"OutsideControl_OverAct") : RS_(L"OutsideControl_WantsAct");
         case Kind::See:
         default:
-            return request.Op() == L"list-panes" ? RS_(L"OutsideControl_WantsList") : RS_(L"OutsideControl_WantsRead");
+            if (request.Op() == L"list-panes")
+            {
+                return over ? RS_(L"OutsideControl_WantedList") : RS_(L"OutsideControl_WantsList");
+            }
+            return over ? RS_(L"OutsideControl_OverRead") : RS_(L"OutsideControl_WantsRead");
         }
     }
 
     static hstring _titleText(const MTSM::OutsideQuestion& question)
     {
-        const auto asks = question.Asks();
-        return Plain(_titleFormat(question), { NameOf(question), asks.Size() > 1 ? winrt::to_hstring(asks.Size()) : _tabName(asks.GetAt(0).Request()) });
+        return Plain(_titleFormat(question, _isOver(question)), { NameOf(question), winrt::to_hstring(question.Asks().Size()) });
     }
 
     // The text to type on one line. What has no picture is in there by its name.
@@ -164,7 +202,8 @@ namespace OutsidePanel
             badge.number = hstring{ RS_fmt(L"OutsideControl_Until", std::wstring_view{ ClockOf(until) }) };
             return badge;
         }
-        if (const auto count = control.RefusedWhileAway().Size())
+        // Until somebody opens the list.
+        if (const auto count = std::max(control.RefusedWhileAway().Size(), control.Missed()))
         {
             badge.kind = BadgeKind::Refused;
             badge.text = hstring{ RS_fmt(L"OutsideControl_BadgeRefused", count) };
@@ -229,8 +268,10 @@ namespace OutsidePanel
             return hstring{ text };
         };
 
+        // The title doesn't say which tab.
         std::wstring what;
         std::wstring why;
+        const auto where = _isSameTab(question) && !question.Asks().GetAt(0).Request().TabTitle().empty() ? _tabName(question.Asks().GetAt(0).Request()) : hstring{};
         for (const auto& ask : question.Asks())
         {
             const auto request = ask.Request();
@@ -250,6 +291,10 @@ namespace OutsidePanel
                     }
                 }
             }
+        }
+        if (!where.empty())
+        {
+            what = what.empty() ? std::wstring{ where } : std::wstring{ where } + L": " + what;
         }
         const auto name = NameOf(question);
         return {
@@ -369,6 +414,23 @@ namespace OutsidePanel
         {
             _questions.push_back(question);
         }
+        const auto over = _control.Over();
+        if (over && !_questions.empty())
+        {
+            // The next one takes its place at once, for good.
+            _control.CloseOver(over.Id());
+        }
+        if (!over || !_questions.empty() || over.Id() != _shown)
+        {
+            _over.reset();
+        }
+        else if (!_over)
+        {
+            // Only what stood here. The badge and the list tell of the others.
+            _over = over;
+            _overUntil = 0;
+            _overSince = _now();
+        }
         if (_result && _result->undo != 0 && !_control.CanTakeBack(_result->undo))
         {
             // Something else was decided since then.
@@ -403,8 +465,13 @@ namespace OutsidePanel
             return;
         }
         _list = true;
+        _listTall = 0;
         _result.reset();
-        _openRow.clear();
+        _openRows.clear();
+        _openReasons.clear();
+        _unhiddenRows.clear();
+        // It is the first row of the list.
+        _dropOver();
         _control.MarkSeen();
         _draw(true);
     }
@@ -414,9 +481,51 @@ namespace OutsidePanel
         if (_list)
         {
             _list = false;
+            _listTall = 0;
             _result.reset();
+            _dropOver();
             _draw(false);
         }
+    }
+
+    void Panel::_dropOver()
+    {
+        if (const auto over = std::exchange(_over, std::nullopt))
+        {
+            _control.CloseOver(over->Id());
+        }
+    }
+
+    void Panel::_closeOver()
+    {
+        if (_over)
+        {
+            _dropOver();
+            _draw(false);
+        }
+    }
+
+    void Panel::PressedElsewhere()
+    {
+        const auto now = _now();
+        // Not the click that brings the window to the front, and not the key that was
+        // on its way when the time ran out: nobody has read it then.
+        if (_closed || !_over || _list || now - _overSince < RestTime || now - _frontSince < RestTime)
+        {
+            return;
+        }
+        const auto dispatcher = _root.Dispatcher();
+        if (!dispatcher)
+        {
+            return;
+        }
+        // Afterwards: the key may be the shortcut that leads into the card.
+        dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, Guarded([weak = weak_from_this(), id = _over->Id()]() {
+                                if (const auto self = weak.lock(); self && !self->_closed && self->_over && self->_over->Id() == id && !self->_focusedKey())
+                                {
+                                    self->_closeOver();
+                                }
+                            }));
     }
 
     bool Panel::TakeFocus()
@@ -439,7 +548,32 @@ namespace OutsidePanel
         {
             _place = place;
             _layOut();
+            if (_root.Visibility() == Visibility::Visible && _narrow() != _drawnNarrow)
+            {
+                // This comes from a layout, which is no time to draw.
+                _later([weak = weak_from_this()]() {
+                    if (const auto self = weak.lock(); self && self->_narrow() != self->_drawnNarrow)
+                    {
+                        self->_draw(true);
+                    }
+                });
+            }
         }
+    }
+
+    int Panel::_narrow() const
+    {
+        return _place.width <= 0  ? 0 :
+               _place.width > 760 ? 0 :
+               _place.width > 520 ? 1 :
+               _place.width > 470 ? 2 :
+                                    3;
+    }
+
+    double Panel::_textWidth() const
+    {
+        const auto width = _place.width <= 0 ? _wanted : std::min(_wanted, std::max(_place.width - 2 * Gap, 200.0));
+        return width - 44 - 14;
     }
 
     // Not from inside of an event of a button that this takes away.
@@ -458,7 +592,21 @@ namespace OutsidePanel
 
     void Panel::Active(bool active)
     {
-        if (std::exchange(_active, active) != active && _root.Visibility() == Visibility::Visible)
+        if (std::exchange(_active, active) == active)
+        {
+            return;
+        }
+        if (active)
+        {
+            // What a press that came first said about itself is now worth reading.
+            _frontSince = _now();
+            _earlyUntil = _early == Early::No ? 0 : _frontSince + EarlyShown;
+        }
+        else
+        {
+            _early = Early::No;
+        }
+        if (_root.Visibility() == Visibility::Visible)
         {
             // Whoever comes to the window presses where it was a moment ago.
             _rest();
@@ -482,16 +630,95 @@ namespace OutsidePanel
         return question ? question->RestsUntil() : 0;
     }
 
-    // What counts for nothing yet looks like it.
+    // What is pointed at gets its colour from the button's own style. As long as a
+    // press counts for nothing it goes without.
+    static void _showHover(const WUXC::Control& control, bool without)
+    {
+        const auto button = control.try_as<WUXC::Primitives::ButtonBase>();
+        if (button && button.IsEnabled() && button.IsPointerOver() && !button.IsPressed())
+        {
+            VisualStateManager::GoToState(button, without ? L"Normal" : L"PointerOver", false);
+        }
+    }
+
+    // A button that allows something looks as usual while it doesn't yet, or it would
+    // seem switched off beside one that refuses. Behind another window its tooltip
+    // tells what a press does.
     void Panel::_showRest()
     {
         const auto resting = _isResting();
         const auto now = _now();
-        for (const auto& [key, button] : _resting)
+        for (auto& [key, one] : _resting)
         {
             const auto spot = _spots.find(key);
-            button.Opacity(resting || (spot != _spots.end() && now < spot->second.until) ? 0.5 : 1.0);
+            _showHover(one.button, _active && (resting || (spot != _spots.end() && now < spot->second.until)));
+            if (std::exchange(one.behind, !_active) != one.behind)
+            {
+                _sayBehind(one);
+            }
         }
+    }
+
+    void Panel::_sayBehind(const Resting& one)
+    {
+        if (one.behind)
+        {
+            Tip(one.button, RS_(L"OutsideControl_BehindTip"));
+            Automation::AutomationProperties::SetHelpText(one.button, RS_(L"OutsideControl_BehindTip"));
+            return;
+        }
+        Tip(one.button, one.tip);
+        one.button.ClearValue(Automation::AutomationProperties::HelpTextProperty());
+        if (const auto question = _onScreen(); _hiding && !(question && _isUnhidden(*question)))
+        {
+            HiddenText::ApplyToNames(one.button);
+        }
+    }
+
+    // A press that allowed nothing. The line that is there already says so.
+    void Panel::_tooEarly()
+    {
+        const auto now = _now();
+        _early = !_active || now - _frontSince < JustCame ? Early::Behind : Early::TooSoon;
+        _earlyUntil = now + EarlyShown;
+        if (_line)
+        {
+            _line->text.Text(_refusedIn(_line->deadline));
+        }
+        _tell(_again(), L"OutsideControlPress");
+        _timer.Start();
+    }
+
+    // For a screen reader. The focus stays where it is.
+    void Panel::_tell(const hstring& text, const hstring& about)
+    {
+        if (const auto peer = Peers::FrameworkElementAutomationPeer::CreatePeerForElement(_frame); peer && !text.empty())
+        {
+            peer.RaiseNotificationEvent(Peers::AutomationNotificationKind::Other, Peers::AutomationNotificationProcessing::All, text, about);
+        }
+    }
+
+    // What to do about a press that didn't count.
+    hstring Panel::_again() const
+    {
+        return _early == Early::No      ? hstring{} :
+               _early == Early::TooSoon ? RS_(L"OutsideControl_AgainSoon") :
+               _active                  ? RS_(L"OutsideControl_AgainInFront") :
+                                          RS_(L"OutsideControl_AgainBehind");
+    }
+
+    // The line below the buttons. Without a deadline there is only something to say
+    // after a press that didn't count.
+    hstring Panel::_refusedIn(int64_t deadline) const
+    {
+        if (deadline == 0)
+        {
+            return _again();
+        }
+        const auto left = deadline - _now();
+        // As wide with one digit as with two.
+        const auto time = hstring{ (left <= 9000 ? L"\x2007" : L"") + std::wstring{ _seconds(left) } };
+        return _early == Early::No ? Plain(RS_(L"OutsideControl_RefusedIn"), { time }) : Plain(RS_(L"OutsideControl_RefusedInAgain"), { time, _again() });
     }
 
     void Panel::_rest()
@@ -512,8 +739,9 @@ namespace OutsidePanel
         }
         std::unordered_map<std::wstring, Spot> spots;
         auto moved = false;
-        for (const auto& [key, button] : _resting)
+        for (const auto& [key, resting] : _resting)
         {
+            const auto& button = resting.button;
             if (button.ActualWidth() <= 0 || !Media::VisualTreeHelper::GetParent(button))
             {
                 continue;
@@ -637,6 +865,34 @@ namespace OutsidePanel
                 clock.text.Text(text);
             }
         }
+        if (_early != Early::No && now >= _earlyUntil)
+        {
+            _early = Early::No;
+        }
+        if (_line)
+        {
+            if (const auto text = _refusedIn(_line->deadline); _line->text.Text() != text)
+            {
+                _line->text.Text(text);
+            }
+        }
+        if (_over && !_list)
+        {
+            // It waits for whoever is elsewhere, and for whoever is in it.
+            if (!_active || _focusedKey())
+            {
+                _overUntil = 0;
+            }
+            else if (_overUntil == 0)
+            {
+                _overUntil = now + OverTime;
+            }
+            else if (now >= _overUntil)
+            {
+                _closeOver();
+                return;
+            }
+        }
         if (const auto question = _current(); question && _readyOf(*question) != _ready)
         {
             // One more has been there long enough to be allowed with the others.
@@ -644,7 +900,8 @@ namespace OutsidePanel
             return;
         }
         _showRest();
-        if (!_isResting() && _clocks.empty() && std::none_of(_spots.begin(), _spots.end(), [&](const auto& one) { return now < one.second.until; }))
+        const auto isTelling = _over || (_line && (_line->deadline != 0 || _early != Early::No));
+        if (!_isResting() && _clocks.empty() && !isTelling && std::none_of(_spots.begin(), _spots.end(), [&](const auto& one) { return now < one.second.until; }))
         {
             _timer.Stop();
         }
@@ -660,6 +917,26 @@ namespace OutsidePanel
             }
         }
         return _questions.empty() ? nullptr : &_questions.front();
+    }
+
+    const MTSM::OutsideQuestion* Panel::_onScreen() const
+    {
+        const auto question = _current();
+        return question ? question : _over ? &*_over : nullptr;
+    }
+
+    // What became of its requests, in the list.
+    std::vector<MTSM::OutsideEntry> Panel::_endedOf(const MTSM::OutsideQuestion& question) const
+    {
+        std::vector<MTSM::OutsideEntry> out;
+        for (const auto& ask : question.Asks())
+        {
+            if (const auto entry = _control.EntryOf(ask.Id()))
+            {
+                out.push_back(entry);
+            }
+        }
+        return out;
     }
 
 #pragma endregion
@@ -708,8 +985,19 @@ namespace OutsidePanel
         _keys.insert_or_assign(key, winrt::make_weak(button.as<WUXC::Control>()));
         if (rests)
         {
-            button.Opacity(_isResting() ? 0.5 : 1.0);
-            _resting.insert_or_assign(key, button);
+            Resting one{ button.as<WUXC::Control>(), winrt::unbox_value_or<hstring>(WUXC::ToolTipService::GetToolTip(button), L""), !_active };
+            if (one.behind)
+            {
+                _sayBehind(one);
+            }
+            _resting.insert_or_assign(key, std::move(one));
+            button.AddHandler(UIElement::PointerEnteredEvent(), winrt::box_value(WUXI::PointerEventHandler{ Guarded([weak = weak_from_this()](auto&&, auto&&) {
+                                  if (const auto self = weak.lock(); self && !self->_closed)
+                                  {
+                                      self->_showRest();
+                                  }
+                              }) }),
+                              true);
         }
 
         struct Pressed
@@ -743,10 +1031,14 @@ namespace OutsidePanel
                 return;
             }
             const auto from = std::exchange(*began, std::nullopt).value_or(Pressed{ self->_now() });
+            // Somebody is here.
+            self->_overUntil = 0;
             if (rests && !self->_mayAllow(from.at, from.byPointer, key))
             {
+                self->_tooEarly();
                 return;
             }
+            self->_early = Early::No;
             if (from.at - self->_answeredAt < static_cast<int64_t>(GetDoubleClickTime()) && from.byPointer)
             {
                 // The second half of a double click, on what came after the answer.
@@ -822,7 +1114,9 @@ namespace OutsidePanel
             return std::nullopt;
         }
         const auto focused = WUXI::FocusManager::GetFocusedElement(root).try_as<DependencyObject>();
-        for (auto element = focused; element; element = Media::VisualTreeHelper::GetParent(element))
+        // A link in a text is none of the elements that stand in one another.
+        const auto link = focused.try_as<Documents::TextElement>();
+        for (auto element = link ? link.ElementStart().VisualParent().as<DependencyObject>() : focused; element; element = Media::VisualTreeHelper::GetParent(element))
         {
             if (element == _frame)
             {
@@ -886,14 +1180,30 @@ namespace OutsidePanel
     // Said once for each question. The focus stays where it is.
     void Panel::_announce()
     {
-        const auto question = _current();
-        if (!question || question->Id() == _announced)
+        const auto question = _onScreen();
+        if (!question)
         {
             return;
         }
-        _announced = question->Id();
+        // Once when it comes, and once when its time is over.
+        const auto over = _isOver(*question);
+        const auto which = question->Id() * 2 + (over ? 1 : 0);
+        if (which == _announced)
+        {
+            return;
+        }
+        _announced = which;
+        if (over)
+        {
+            _tell(RS_(L"OutsideParts_Refused") + EndOf(*question), L"OutsideControlQuestion");
+            return;
+        }
         std::wstring text{ _titleText(*question) };
         const auto request = question->Asks().GetAt(0).Request();
+        if (_isSameTab(*question) && !request.TabTitle().empty())
+        {
+            text.append(L": ").append(_tabName(request));
+        }
         if (question->Asks().Size() == 1 && request.Kind() == Kind::Type)
         {
             text.append(L": ").append(_typedText(request));
@@ -907,10 +1217,7 @@ namespace OutsidePanel
         {
             text.append(L". ").append(RS_(L"OutsideControl_SecretsFirst"));
         }
-        if (const auto peer = Peers::FrameworkElementAutomationPeer::CreatePeerForElement(_frame))
-        {
-            peer.RaiseNotificationEvent(Peers::AutomationNotificationKind::Other, Peers::AutomationNotificationProcessing::All, hstring{ text }, L"OutsideControlQuestion");
-        }
+        _tell(hstring{ text }, L"OutsideControlQuestion");
     }
 
     void Panel::_answer(uint64_t question, uint32_t revision, OutsideAnswer answer)
@@ -924,6 +1231,10 @@ namespace OutsidePanel
         const auto answered = _control.GiveAnswer(question, revision, answer);
         if (!answered.Done)
         {
+            if (answer != OutsideAnswer::RefuseOnce && answer != OutsideAnswer::Block)
+            {
+                _tooEarly();
+            }
             return;
         }
         _answeredAt = _now();
@@ -977,7 +1288,7 @@ namespace OutsidePanel
         case OutsideAnswer::Block:
             result.mark = Mark::No;
             result.format = RS_(L"OutsideControl_DoneBlock");
-            result.pieces = { name };
+            result.pieces = { _blockedName(asked) };
             break;
         default:
             break;
@@ -1004,9 +1315,10 @@ namespace OutsidePanel
         add(_reasonOpen);
         add(_place.up && _details);
         add(_control.AllowAllUntil() != 0);
-        if (const auto question = _current())
+        if (const auto question = _onScreen())
         {
             add(question->Id());
+            add(_isOver(*question));
         }
         out.push_back(L'|');
         add(_refused.size());
@@ -1047,9 +1359,12 @@ namespace OutsidePanel
             _lastTop.clear();
         }
 
-        const auto question = _current();
+        const auto question = _onScreen();
+        const auto over = question && _isOver(*question);
         const auto shown = question ? question->Id() : 0;
         const auto isNew = shown != _shown;
+        const auto narrow = _narrow();
+        _drawnNarrow = narrow;
         if (isNew)
         {
             _letGo();
@@ -1057,6 +1372,7 @@ namespace OutsidePanel
             _shown = shown;
             _details = false;
             _reasonOpen = false;
+            _early = Early::No;
         }
         if (question)
         {
@@ -1081,8 +1397,7 @@ namespace OutsidePanel
                           !_refused.empty()    ? What::Away :
                                                  What::Nothing;
 
-        const auto tab = question && question->Asks().GetAt(0).Request().Tab() != 0 ? question->Asks().GetAt(0).Request().Tab() : 0;
-        _tabAsked = tab;
+        _tabAsked = question && !over ? question->Asks().GetAt(0).Request().Tab() : 0;
 
         // Everything above the rows, to leave it alone when nothing of it changed: the
         // list goes on for as long as programs ask.
@@ -1092,11 +1407,18 @@ namespace OutsidePanel
         {
             _unhidden.clear();
             _unhiddenAsks.clear();
-            _rowUnhidden = false;
+            _unhiddenRows.clear();
         }
         const auto parts = _parts() + (isHiding ? L"*" : L"") + _unhidden + (question && _isUnhidden(*question) ? L"+" : L"");
-        _ready = question ? _readyOf(*question) : 0;
-        auto top = shape + parts + std::to_wstring(_ready) + L" " + std::to_wstring(static_cast<int>(what)) + L" " + std::to_wstring(_details);
+        _ready = !question ? 0 : over ? question->Asks().Size() : _readyOf(*question);
+        auto top = shape + parts + std::to_wstring(_ready) + L" " + std::to_wstring(static_cast<int>(what)) + L" " + std::to_wstring(_details) + L" " + std::to_wstring(narrow) + L" " + std::to_wstring(_firstOpen);
+        if (over)
+        {
+            for (const auto& entry : _endedOf(*question))
+            {
+                top.append(L" ").append(std::to_wstring(entry.Id())).append(entry.AllowedNextTime() ? L"+" : L"");
+            }
+        }
         for (const auto& entry : _refused)
         {
             top.append(L" ").append(std::to_wstring(entry.Id())).append(entry.AllowedNextTime() ? L"+" : L"");
@@ -1135,6 +1457,9 @@ namespace OutsidePanel
             _hidden = false;
             _hiding = isHiding;
             _clocks.clear();
+            _line.reset();
+            _tabNames.clear();
+            _rowBoxes.clear();
             _resting.clear();
             _answers.clear();
             _keys.clear();
@@ -1207,7 +1532,10 @@ namespace OutsidePanel
                 _rowsPanel.Padding(Sides(6, 4, 6, 4));
                 _rows = WUXC::ScrollViewer{};
                 _rows.Content(_rowsPanel);
-                _rows.MinHeight(120);
+                if (_place.up)
+                {
+                    _rows.MinHeight(120);
+                }
                 _rows.IsTabStop(false);
                 Name(_rows, RS_(L"OutsideControl_LatestRequests"));
                 _rows.ViewChanged(Guarded([weak = weak_from_this()](auto&&, auto&&) {
@@ -1278,6 +1606,14 @@ namespace OutsidePanel
             if (rows && what == What::List)
             {
                 _drawRows();
+                if (_place.up && _listTall == 0)
+                {
+                    // Standing on its lower edge it would grow under the pointer
+                    // with every row that opens.
+                    _root.UpdateLayout();
+                    _listTall = std::max(_root.ActualHeight(), ListTall);
+                    _layOut();
+                }
                 if (scrolled > 0)
                 {
                     _rows.UpdateLayout();
@@ -1324,11 +1660,18 @@ namespace OutsidePanel
         const auto width = std::min(_wanted, std::max(_place.width - 2 * Gap, 200.0));
         // The badge moves whenever a tab gets another title, and programs do that all
         // the time. A question stays where it is as long as it hangs under the badge.
-        const auto stays = _current() && _lastLeft >= 0 && _lastWidth == width && _place.badge >= _lastLeft && _place.badge <= _lastLeft + width;
+        const auto stays = _onScreen() && _lastLeft >= 0 && _lastWidth == width && _place.badge >= _lastLeft && _place.badge <= _lastLeft + width;
         const auto left = std::clamp(stays ? _lastLeft : _place.badge - 24, Gap, std::max(Gap, _place.width - width - Gap));
         const auto tall = std::max(_place.height - _place.edge - 2 * Gap, 160.0);
         _root.Width(width);
-        _root.MaxHeight(tall);
+        const auto isFixed = _list && _place.up && _listTall > 0;
+        _root.MinHeight(isFixed ? std::min(_listTall, tall) : 0);
+        _root.MaxHeight(isFixed ? std::min(_listTall, tall) : tall);
+        for (const auto& [name, around] : _tabNames)
+        {
+            // The path before it is cut first, and the name only if it alone is too long.
+            name.MaxWidth(std::max(_textWidth() - around, 40.0));
+        }
         _root.VerticalAlignment(_place.up ? VerticalAlignment::Bottom : VerticalAlignment::Top);
         _root.Margin(_place.up ? Sides(left, 0, 0, _place.edge + 4) : Sides(left, _place.edge + 4, 0, 0));
         if (_top && _list)
@@ -1353,43 +1696,92 @@ namespace OutsidePanel
         return text;
     }
 
-    WUXC::TextBlock Panel::_title(const MTSM::OutsideQuestion& question)
+    WUX::FrameworkElement Panel::_title(const MTSM::OutsideQuestion& question)
     {
-        const auto asks = question.Asks();
-        const auto request = asks.GetAt(0).Request();
-        const auto block = _kit->Wrapped(_kit->Text({}, Tone::Text));
+        const auto over = _isOver(question);
         const auto name = NameOf(question);
-        const auto inlines = block.Inlines();
-        Sentence(
-            _titleFormat(question),
-            [&](const hstring& text) { inlines.Append(RunOf(text)); },
-            [&](size_t index) {
-                if (index == 0)
+        const auto say = [&](bool past) {
+            const auto block = _kit->Wrapped(_kit->Text({}, Tone::Text));
+            block.VerticalAlignment(VerticalAlignment::Top);
+            Sentence(
+                _titleFormat(question, past),
+                [&](const hstring& text) { block.Inlines().Append(RunOf(text)); },
+                [&](size_t index) { block.Inlines().Append(index == 0 ? RunOf(name, true) : RunOf(winrt::to_hstring(question.Asks().Size()))); });
+            return block;
+        };
+        // "wanted" is wider than "wants". Room for both, or a long name would take
+        // one more line when the time is over, and move all that is below.
+        const auto other = say(!over);
+        other.Opacity(0);
+        other.IsHitTestVisible(false);
+        Automation::AutomationProperties::SetAccessibilityView(other, Peers::AccessibilityView::Raw);
+        WUXC::Grid both;
+        both.Children().Append(other);
+        both.Children().Append(say(over));
+        return both;
+    }
+
+    // "work › errand · Check the login": the path is quiet and is cut first. Leads to
+    // the tab and says nothing about the question. `less`: what stands beside it.
+    WUXC::Button Panel::_tabLine(const MTSM::OutsideRequest& request, std::wstring key, double less)
+    {
+        const auto title = request.Title();
+        const auto hasPath = !title.Path.empty();
+        const auto texts = Columns({ -1, 0, 0 });
+        const auto name = At(texts, 2, _kit->Text(_tabName(request), Tone::Text, 14, true));
+        WUXC::TextBlock path{ nullptr };
+        std::wstring full{ name.Text() };
+        if (hasPath)
+        {
+            path = At(texts, 0, _kit->Text(title.Path, Tone::Quiet));
+            At(texts, 1, _kit->Text(title.Separator, Tone::Quiet)).Margin(Sides(5, 0, 5, 0));
+            full = std::wstring{ title.Path } + L" " + std::wstring{ title.Separator } + L" " + full;
+        }
+        const auto line = Columns({ 16, -1 }, 7);
+        At(line, 0, _kit->Icon(Mark::Tab, Tone::Quiet, 16));
+        At(line, 1, texts);
+        // Its own padding and icon, and a little of the path.
+        _tabNames.emplace_back(name, less - 6 + 12 + 23 + (hasPath ? 26 : 0));
+
+        const auto button = Pressable(*_kit, L"OutsideSubtle", line, Plain(RS_(L"OutsideControl_GoToTheTab"), { request.TabTitle().empty() ? name.Text() : request.TabTitle() }), {}, {});
+        button.Height(26);
+        button.MinWidth(0);
+        button.Padding(Sides(5, 0, 5, 0));
+        button.Margin(Sides(-6, 0, 0, 0));
+
+        // Only while some of it is cut, and above it: below is what would be typed.
+        WUXC::ToolTipService::SetPlacement(button, WUXC::Primitives::PlacementMode::Top);
+        const auto cut = std::make_shared<std::array<bool, 2>>();
+        const auto watch = [&](const WUXC::TextBlock& block, size_t which) {
+            block.IsTextTrimmedChanged(Guarded([cut, which, full = hstring{ full }, weak = winrt::make_weak(button)](const WUXC::TextBlock& sender, auto&&) {
+                cut->at(which) = sender.IsTextTrimmed();
+                if (const auto whole = weak.get())
                 {
-                    inlines.Append(RunOf(name, true));
+                    Tip(whole, !cut->at(0) && !cut->at(1) ? hstring{} : HasHidden(whole) ? HiddenText::Of(full) : full);
                 }
-                else if (asks.Size() > 1)
-                {
-                    inlines.Append(RunOf(winrt::to_hstring(asks.Size())));
-                }
-                else
-                {
-                    // Leads to the tab and says nothing about the question.
-                    Documents::Hyperlink link;
-                    link.Inlines().Append(RunOf(_tabName(request), true));
-                    link.Foreground(_kit->Brush(Tone::Text));
-                    link.UnderlineStyle(Documents::UnderlineStyle::Single);
-                    Tip(link, RS_(L"OutsideControl_GoToTab"));
-                    link.Click(Guarded([weak = weak_from_this(), tab = request.Tab()](auto&&, auto&&) {
-                        if (const auto self = weak.lock(); self && !self->_closed && self->_host.goToTab)
-                        {
-                            self->_host.goToTab(tab);
-                        }
-                    }));
-                    inlines.Append(link);
-                }
-            });
-        return block;
+            }));
+        };
+        watch(name, 0);
+        if (path)
+        {
+            watch(path, 1);
+        }
+
+        const auto underline = [name](bool on) {
+            return Guarded([name, on](auto&&, auto&&) { name.TextDecorations(on ? winrt::Windows::UI::Text::TextDecorations::Underline : winrt::Windows::UI::Text::TextDecorations::None); });
+        };
+        button.PointerEntered(underline(true));
+        button.PointerExited(underline(false));
+        button.PointerCanceled(underline(false));
+        button.GotFocus(underline(true));
+        button.LostFocus(underline(false));
+        _guard(button, std::move(key), false, [tab = request.Tab()](Panel& self) {
+            if (self._host.goToTab)
+            {
+                self._host.goToTab(tab);
+            }
+        });
+        return button;
     }
 
     // The text itself, all of it. What has no picture stands there by its name.
@@ -1511,6 +1903,16 @@ namespace OutsidePanel
     {
         const auto ask = std::to_wstring(question.Asks().GetAt(0).Id());
         const auto request = question.Asks().GetAt(0).Request();
+        const auto parts = Column(4);
+        if (request.Tab() != 0)
+        {
+            parts.Children().Append(_tabLine(request, L"tab", 0));
+        }
+        if (request.Kind() == Kind::Front)
+        {
+            // The heading says all of it. What it doesn't do stands under Details.
+            return parts;
+        }
         WUXC::Border box;
         box.MinHeight(42);
         box.Padding(Sides(11, 7, 11, 7));
@@ -1581,9 +1983,6 @@ namespace OutsidePanel
             box.Child(lines);
             break;
         }
-        case Kind::Front:
-            box.Child(_kit->Text(RS_(L"OutsideControl_NothingChanges")));
-            break;
         case Kind::See:
         default:
             box.Child(_kit->Wrapped(_kit->Text(request.Op() == L"list-panes" ? RS_(L"OutsideControl_SeesList") :
@@ -1593,13 +1992,21 @@ namespace OutsidePanel
             break;
         }
         ClipToSize(box);
-        return box;
+        parts.Children().Append(box);
+        return parts;
     }
 
     WUX::FrameworkElement Panel::_asks(const MTSM::OutsideQuestion& question)
     {
         const auto list = Column(4);
         const auto id = question.Id();
+        const auto over = _isOver(question);
+        const auto isOneTab = _isSameTab(question);
+        const auto isOneOrigin = _isSameOrigin(question);
+        if (const auto first = question.Asks().GetAt(0).Request(); isOneTab && first.Tab() != 0)
+        {
+            list.Children().Append(_tabLine(first, L"tab", 0));
+        }
         for (const auto& ask : question.Asks())
         {
             const auto request = ask.Request();
@@ -1619,10 +2026,7 @@ namespace OutsidePanel
                 what.MaxWidth(200);
                 At(line, 1, what).VerticalAlignment(VerticalAlignment::Top);
             }
-            what.Inlines().Append(RunOf(Did(request) + L" "));
-            const auto where = RunOf(Where(request));
-            where.Foreground(_kit->Brush(Tone::Quiet));
-            what.Inlines().Append(where);
+            what.Inlines().Append(RunOf(Did(request)));
             if (types)
             {
                 const auto text = _typed(request, 13);
@@ -1650,19 +2054,38 @@ namespace OutsidePanel
                 }
                 _addNotes(parts, request);
             }
-            const auto out = _icon(Mark::Close, RS_(L"OutsideControl_LeaveOut"), L"out" + std::to_wstring(ask.Id()), false, [id, one = ask.Id()](Panel& self) {
-                self._answeredAt = self._now();
-                self._control.LeaveOut(id, one);
-            });
-            out.Width(28);
-            out.MinWidth(28);
-            out.Height(28);
-            Name(out, Plain(RS_(L"OutsideControl_LeaveOutName"), { what.Text() }));
-            out.VerticalAlignment(VerticalAlignment::Top);
-            At(line, 3, out);
+            if (!over)
+            {
+                const auto out = _icon(Mark::Close, RS_(L"OutsideControl_LeaveOut"), L"out" + std::to_wstring(ask.Id()), false, [id, one = ask.Id()](Panel& self) {
+                    self._answeredAt = self._now();
+                    self._control.LeaveOut(id, one);
+                });
+                out.Width(28);
+                out.MinWidth(28);
+                out.Height(28);
+                Name(out, Plain(RS_(L"OutsideControl_LeaveOutName"), { hstring{ std::wstring{ Did(request) } + L" " + Where(request) } }));
+                out.VerticalAlignment(VerticalAlignment::Top);
+                At(line, 3, out);
+            }
 
             const auto row = Column();
             row.Children().Append(line);
+            if (!isOneTab && request.Tab() != 0)
+            {
+                // Each with its own. Beside it: the box, its icon and the gap.
+                const auto tab = _tabLine(request, L"tab" + which, 36);
+                tab.Margin(Sides(18, 0, 0, 4));
+                row.Children().Append(tab);
+            }
+            if (!isOneOrigin)
+            {
+                // The one line under the reason can't tell of several.
+                const auto origin = request.Origin();
+                const auto by = StartedBy(origin);
+                const auto who = _kit->Wrapped(_kit->Text(by.empty() ? RS_(L"OutsideParts_NotSaidWho") : OutsideParts::details::HasStartedBy(origin) ? Plain(RS_(L"OutsideParts_StartedByWhom"), { by }) : by, Tone::Quiet, 12));
+                who.Margin(Sides(24, 0, 8, 6));
+                row.Children().Append(who);
+            }
             if (ask.OtherProcess())
             {
                 // The name is all that says these belong together.
@@ -1704,6 +2127,41 @@ namespace OutsidePanel
         };
 
         const auto line = Columns({ 0, 0, 0, -1, 0 }, 8);
+        // Too narrow for one row, Block and Details stand in a second one.
+        const auto second = _narrow() >= 2 ? 1 : 0;
+        if (second != 0)
+        {
+            line.RowSpacing(8);
+            for (auto i = 0; i < 2; ++i)
+            {
+                WUXC::RowDefinition row;
+                row.Height(GridLengthHelper::FromPixels(32));
+                line.RowDefinitions().Append(row);
+            }
+        }
+        // The same button in the same place, whether the time is over or not.
+        const auto addDetails = [&]() {
+            const auto label = Row(4);
+            label.Children().Append(_kit->Text(RS_(L"OutsideControl_Details"), Tone::Text, 13));
+            label.Children().Append(_kit->Icon(_details ? Mark::Up : Mark::Down, Tone::Text, 14));
+            const auto details = Pressable(*_kit, L"OutsideSubtle", label, _details ? RS_(L"OutsideControl_HideDetails") : RS_(L"OutsideControl_ShowDetails"), {}, {});
+            _guard(details, L"details", false, [](Panel& self) {
+                self._details = !self._details;
+                self._draw(false);
+            });
+            WUXC::Grid::SetRow(details, second);
+            _answers.push_back(At(line, 4, details));
+        };
+        if (_isOver(question))
+        {
+            if (const auto next = _nextTime(_endedOf(question), L"next"))
+            {
+                _answers.push_back(At(line, 0, next));
+            }
+            addDetails();
+            return line;
+        }
+
         const auto once = _button(L"OutsideButton", all > 1 ? hstring{ RS_fmt(L"OutsideControl_AllowSome", count) } : RS_(L"OutsideControl_AllowOnce"), {}, L"once", true, say(OutsideAnswer::AllowOnce));
         // "Allow once" and "Allow 2 once" are the same size, or the others would move.
         once.MinWidth(std::max(once.MinWidth(), _onceWidth));
@@ -1764,20 +2222,82 @@ namespace OutsidePanel
         }
         if (question.Offers(OutsideAnswer::Block))
         {
-            const auto block = _button(L"OutsideButton", RS_(L"OutsideControl_Block"), Plain(client.IsOwnProgram() ? RS_(L"OutsideControl_BlockTip") : RS_(L"OutsideControl_BlockNameTip"), { name }), L"block", false, say(OutsideAnswer::Block));
+            const auto block = _button(L"OutsideButton", RS_(L"OutsideControl_Block"), Plain(client.IsOwnProgram() ? RS_(L"OutsideControl_BlockTip") : RS_(L"OutsideControl_BlockNameTip"), { _blockedName(question) }), L"block", false, say(OutsideAnswer::Block));
             const auto isAlone = !question.Offers(OutsideAnswer::Always) && !question.Offers(OutsideAnswer::OneHour);
-            _answers.push_back(At(line, isAlone ? 1 : 2, block));
+            if (second != 0)
+            {
+                WUXC::Grid::SetRow(block, second);
+                WUXC::Grid::SetColumnSpan(block, 3);
+            }
+            _answers.push_back(At(line, second != 0 ? 0 : isAlone ? 1 : 2, block));
         }
+        addDetails();
+        return line;
+    }
 
-        const auto label = Row(4);
-        label.Children().Append(_kit->Text(RS_(L"OutsideControl_Details"), Tone::Text, 13));
-        label.Children().Append(_kit->Icon(_details ? Mark::Up : Mark::Down, Tone::Text, 14));
-        const auto details = Pressable(*_kit, L"OutsideSubtle", label, _details ? RS_(L"OutsideControl_HideDetails") : RS_(L"OutsideControl_ShowDetails"), {}, {});
-        _guard(details, L"details", false, [](Panel& self) {
-            self._details = !self._details;
-            self._draw(false);
+    // Lets the same request through once. Both of its labels lie on top of each
+    // other, so it is as wide before the press as after it. Nothing: none of them can.
+    WUXC::Button Panel::_nextTime(const std::vector<MTSM::OutsideEntry>& entries, std::wstring key)
+    {
+        std::vector<uint64_t> ids;
+        auto on = true;
+        for (const auto& entry : entries)
+        {
+            if (entry.CanAllowNextTime())
+            {
+                ids.push_back(entry.Id());
+                on = on && entry.AllowedNextTime();
+            }
+        }
+        if (ids.empty())
+        {
+            return nullptr;
+        }
+        const auto before = _kit->Text(RS_(L"OutsideControl_AllowNextTime"));
+        const auto after = Row(6);
+        after.Children().Append(_kit->Icon(Mark::Check, Tone::Good, 16));
+        after.Children().Append(_kit->Text(RS_(L"OutsideControl_AllowedNextTime"), Tone::Good));
+        WUXC::Grid both;
+        for (const auto& [label, isShown] : std::array<std::pair<FrameworkElement, bool>, 2>{ { { before, !on }, { after, on } } })
+        {
+            label.HorizontalAlignment(HorizontalAlignment::Center);
+            label.Opacity(isShown ? 1 : 0);
+            both.Children().Append(label);
+        }
+        const auto button = Pressable(*_kit, L"OutsideButton", both, on ? RS_(L"OutsideControl_AllowedNextTime") : RS_(L"OutsideControl_AllowNextTime"), on ? RS_(L"OutsideControl_AllowedNextTimeTip") : RS_(L"OutsideControl_AllowNextTimeTip"), {});
+        _guard(button, std::move(key), !on, [ids, on](Panel& self) {
+            for (const auto id : ids)
+            {
+                self._control.AllowNextTime(id, !on);
+            }
         });
-        _answers.push_back(At(line, 4, details));
+        return button;
+    }
+
+    // What happens at the end of the time, or what happened. It is there from the
+    // start and as tall as it gets, so nothing moves when it says something else.
+    WUX::FrameworkElement Panel::_lineOf(const MTSM::OutsideQuestion& question)
+    {
+        const auto line = Columns({ 28, -1 });
+        line.Padding(Sides(16, 0, 14, 11));
+        line.MinHeight(_narrow() >= 2 ? 47 : 29);
+        const auto text = At(line, 1, _kit->Wrapped(_kit->Text({}, Tone::Quiet, 13)));
+        text.VerticalAlignment(VerticalAlignment::Top);
+        Documents::Typography::SetNumeralAlignment(text, FontNumeralAlignment::Tabular);
+        if (!_isOver(question))
+        {
+            text.Text(_refusedIn(question.Deadline()));
+            _line = Line{ text, question.Deadline() };
+            return line;
+        }
+        const auto sign = At(line, 0, _kit->Icon(Mark::No, Tone::Bad, 16));
+        sign.HorizontalAlignment(HorizontalAlignment::Left);
+        sign.VerticalAlignment(VerticalAlignment::Top);
+        sign.Margin(Sides(0, 1, 0, 0));
+        const auto word = RunOf(RS_(L"OutsideParts_Refused"), true);
+        word.Foreground(_kit->Brush(Tone::Bad));
+        text.Inlines().Append(word);
+        text.Inlines().Append(RunOf(EndOf(question)));
         return line;
     }
 
@@ -1797,12 +2317,41 @@ namespace OutsidePanel
         };
 
         const auto parts = Column(12);
+        std::vector<Fact> where;
+        std::vector<hstring> titles;
+        for (const auto& ask : question.Asks())
+        {
+            // All of it, with what stands behind the name.
+            const auto title = ask.Request().TabTitle();
+            if (!title.empty() && std::find(titles.begin(), titles.end(), title) == titles.end())
+            {
+                titles.push_back(title);
+                where.push_back({ RS_(L"OutsideControl_Tab"), title });
+            }
+        }
+        if (question.Asks().Size() == 1 && question.Asks().GetAt(0).Request().Kind() == Kind::Front)
+        {
+            where.push_back({ RS_(L"OutsideControl_Allows"), RS_(L"OutsideControl_AllowsFront") });
+        }
+        if (!where.empty())
+        {
+            parts.Children().Append(Facts(*_kit, where, 84, 4, false));
+        }
         parts.Children().Append(section(Mark::Check, RS_(L"OutsideControl_Confirms"), Facts(*_kit, { { RS_(L"OutsideControl_Program"), client.Path().empty() ? RS_(L"OutsideControl_NotKnown") : client.Path() }, { RS_(L"OutsideControl_Publisher"), client.Path().empty() ? RS_(L"OutsideControl_NotKnown") : client.Publisher().empty() ? none : client.Publisher() } }, 84, 4, false)));
 
         std::vector<Fact> loose;
         loose.push_back({ RS_(L"OutsideControl_LooksLike"), client.LooksLike().empty() ? client.Ancestry() : client.LooksLike() });
         const auto caller = question.Asks().GetAt(0).Request().Caller();
-        loose.push_back({ RS_(L"OutsideControl_Name"), caller.empty() ? question.Name() : caller });
+        if (question.SentWith().empty())
+        {
+            loose.push_back({ RS_(L"OutsideControl_Name"), caller.empty() ? question.Name() : caller });
+        }
+        else
+        {
+            // The agent, and the script it sends with.
+            loose.push_back({ RS_(L"OutsideControl_Name"), question.Name() });
+            loose.push_back({ RS_(L"OutsideControl_SentWith"), caller.empty() ? question.SentWith() : caller });
+        }
         if (question.SeveralProcesses())
         {
             loose.push_back({ RS_(L"OutsideControl_Processes"), RS_(L"OutsideControl_SeveralProcesses") });
@@ -1865,11 +2414,11 @@ namespace OutsidePanel
         return box;
     }
 
-    // The first line of everything that hangs here: icon, text, time, close.
-    static WUXC::Grid _headingOf(const FrameworkElement& icon, const FrameworkElement& text, const FrameworkElement& time, const FrameworkElement& close)
+    // The first line of everything that hangs here: icon, text, close.
+    static WUXC::Grid _headingOf(const FrameworkElement& icon, const FrameworkElement& text, const FrameworkElement& close)
     {
-        const auto line = Columns({ 20, -1, 0, 0 }, 10);
-        line.Padding(Sides(14, 10, 8, 0));
+        const auto line = close ? Columns({ 20, -1, 0 }, 10) : Columns({ 20, -1 }, 10);
+        line.Padding(Sides(14, 10, close ? 8 : 14, 0));
         At(line, 0, icon);
         icon.VerticalAlignment(VerticalAlignment::Top);
         icon.HorizontalAlignment(HorizontalAlignment::Center);
@@ -1877,14 +2426,11 @@ namespace OutsidePanel
         text.Margin(Sides(0, 6, 0, 6));
         ClipToSize(text);
         At(line, 1, text);
-        if (time)
+        if (close)
         {
-            time.VerticalAlignment(VerticalAlignment::Top);
-            time.Margin(Sides(0, 8, 0, 0));
-            At(line, 2, time);
+            close.VerticalAlignment(VerticalAlignment::Top);
+            At(line, 2, close);
         }
-        close.VerticalAlignment(VerticalAlignment::Top);
-        At(line, 3, close);
         return line;
     }
 
@@ -1901,7 +2447,8 @@ namespace OutsidePanel
             }
             const auto request = ask.Request();
             const auto reason = request.Reason();
-            for (const auto& text : { request.Text(), request.ActionName(), request.Ends(), request.TabTitle(), request.Caller(), reason ? reason.Plain() : hstring{} })
+            const auto origin = request.Origin();
+            for (const auto& text : { request.Text(), request.ActionName(), request.Ends(), request.TabTitle(), request.Caller(), origin.Name, origin.Where, origin.Folder, reason ? reason.Plain() : hstring{} })
             {
                 if (HiddenText::Of(text) != text)
                 {
@@ -1915,12 +2462,11 @@ namespace OutsidePanel
     // The buttons that allow something, while nobody can see what.
     void Panel::_notAllowing()
     {
-        for (const auto& [key, button] : _resting)
+        for (const auto& [key, resting] : _resting)
         {
-            if (!key.starts_with(L"row:"))
+            if (const auto& button = resting.button; !key.starts_with(L"row:"))
             {
                 button.IsEnabled(false);
-                button.Opacity(1);
                 std::erase_if(_answers, [&](const auto& one) { return one == button; });
             }
         }
@@ -1964,8 +2510,9 @@ namespace OutsidePanel
         const auto client = question.Client();
         const auto asks = question.Asks();
         const auto name = NameOf(question);
+        const auto over = _isOver(question);
         const auto card = Column();
-        _drawnQuestion = question.Id();
+        _drawnQuestion = over ? 0 : question.Id();
         _drawnRevision = question.Revision();
         // Never less tall than it was for this question, so that the buttons below it
         // stay where they are when a request goes again.
@@ -1983,21 +2530,28 @@ namespace OutsidePanel
         card.Children().Append(upper);
 
         const auto icon = question.IsTest() ? FrameworkElement{ _kit->Icon(Mark::Terminal, Tone::Text, 18) } : ProgramIcon(*_kit, client.Host(), client.Path(), 20);
-        const auto refuse = _icon(Mark::Close, RS_(L"OutsideControl_RefuseOnce"), L"refuse", false, [id = question.Id(), revision = question.Revision()](Panel& self) {
-            self._answer(id, revision, OutsideAnswer::RefuseOnce);
+        const auto refuse = _icon(Mark::Close, over ? RS_(L"OutsideControl_Close") : RS_(L"OutsideControl_RefuseOnce"), L"refuse", false, [over, id = question.Id(), revision = question.Revision()](Panel& self) {
+            if (over)
+            {
+                self._closeOver();
+            }
+            else
+            {
+                self._answer(id, revision, OutsideAnswer::RefuseOnce);
+            }
         });
-        upper.Children().Append(_headingOf(icon, _title(question), _timeLeft(question.Deadline()), refuse));
+        upper.Children().Append(_headingOf(icon, _title(question), refuse));
 
+        // Who, why, where, what: what a yes allows stands right above the buttons.
         const auto body = Column(10);
         body.Padding(Sides(44, 4, 14, 0));
-        body.Children().Append(asks.Size() > 1 ? _asks(question) : _what(question));
 
         std::vector<Reason> reasons;
         for (const auto& ask : asks)
         {
             const auto request = ask.Request();
             const auto text = !request.Text().empty() && request.Kind() == Kind::Type;
-            reasons.push_back({ text ? _typedText(request) : hstring{ std::wstring{ Did(request) } + L" " + request.TabTitle() }, text, request.Reason() });
+            reasons.push_back({ text ? _typedText(request) : hstring{ std::wstring{ Did(request) } + L" " + Where(request) }, text, request.Reason() });
         }
         ReasonLook look;
         look.open = _reasonOpen;
@@ -2008,6 +2562,21 @@ namespace OutsidePanel
             });
         };
         look.scrolls = [this](const WUXC::ScrollViewer& scroll) { _holdScroll(L"reason", scroll); };
+        if (_isSameOrigin(question))
+        {
+            const auto origin = asks.GetAt(0).Request().Origin();
+            look.origin = origin;
+            if (_host.leads && _host.follow && _host.leads(origin))
+            {
+                look.go = [weak = weak_from_this(), origin]() {
+                    if (const auto self = weak.lock(); self && !self->_closed)
+                    {
+                        self->_overUntil = 0;
+                        self->_host.follow(origin);
+                    }
+                };
+            }
+        }
         body.Children().Append(ReasonCallout(*_kit, name, reasons, look));
 
         // An action that closes something is only allowed once at a time, whoever asks.
@@ -2022,11 +2591,15 @@ namespace OutsidePanel
             At(line, 1, _kit->Wrapped(_kit->Text(isUnknown ? RS_(L"OutsideControl_UnknownNote") : Plain(RS_(L"OutsideControl_NoKeyNote"), { AllOf(client.Host()) }), Tone::Need, 13)));
             body.Children().Append(line);
         }
+        body.Children().Append(asks.Size() > 1 ? _asks(question) : _what(question));
         upper.Children().Append(body);
 
         const auto answers = _answersOf(question);
-        answers.Margin(Sides(44, 12, 8, 12));
+        answers.Margin(Sides(44, 12, 8, 6));
+        // Also when there is nothing in it but a button that comes later.
+        answers.MinHeight(32);
         card.Children().Append(answers);
+        card.Children().Append(_lineOf(question));
         const auto lower = Column();
         if (_place.up)
         {
@@ -2040,7 +2613,7 @@ namespace OutsidePanel
             lower.Children().Append(_detailsOf(question));
         }
         _hideSecrets(card, body, _isUnhidden(question), true, L"unhide", [id = question.Id()](Panel& self) {
-            const auto shown = self._current();
+            const auto shown = self._onScreen();
             if (!shown || shown->Id() != id)
             {
                 return;
@@ -2110,7 +2683,7 @@ namespace OutsidePanel
         const auto count = _refused.size();
         const auto title = _kit->Wrapped(_kit->Text(count == 1 ? RS_(L"OutsideControl_AwayOne") : hstring{ RS_fmt(L"OutsideControl_AwayMany", count) }, Tone::Text, 14, true));
         const auto close = _icon(Mark::Close, RS_(L"OutsideControl_Close"), L"closeaway", false, [](Panel& self) { self._control.ForgetRefusedWhileAway(); });
-        card.Children().Append(_headingOf(_kit->Icon(Mark::Clock, Tone::Accent, 18), title, nullptr, close));
+        card.Children().Append(_headingOf(_kit->Icon(Mark::Clock, Tone::Accent, 18), title, close));
 
         const auto rows = Column(2);
         rows.Padding(Sides(14, 4, 14, 12));
@@ -2169,25 +2742,8 @@ namespace OutsidePanel
                 At(line, 2, _count(repeats));
             }
             At(line, 3, _kit->Text(ClockOf(entry.When()), Tone::Quiet, 12));
-            if (entry.CanAllowNextTime())
+            if (const auto next = _nextTime({ entry }, L"next" + std::to_wstring(entry.Id())))
             {
-                const auto on = entry.AllowedNextTime();
-                WUXC::Button next{ nullptr };
-                const auto act = [id = entry.Id(), on](Panel& self) { self._control.AllowNextTime(id, !on); };
-                const auto keyOf = L"next" + std::to_wstring(entry.Id());
-                if (on)
-                {
-                    const auto label = Row(6);
-                    label.Children().Append(_kit->Icon(Mark::Check, Tone::Good, 16));
-                    label.Children().Append(_kit->Text(RS_(L"OutsideControl_AllowedNextTime"), Tone::Good));
-                    next = Pressable(*_kit, L"OutsideButton", label, RS_(L"OutsideControl_AllowedNextTime"), RS_(L"OutsideControl_AllowedNextTimeTip"), {});
-                    next.BorderBrush(_kit->Brush(Tone::Good));
-                    _guard(next, keyOf, false, act);
-                }
-                else
-                {
-                    next = _button(L"OutsideButton", RS_(L"OutsideControl_AllowNextTime"), RS_(L"OutsideControl_AllowNextTimeTip"), keyOf, true, act);
-                }
                 At(line, 4, next);
             }
             WUXC::Border box;
@@ -2212,97 +2768,140 @@ namespace OutsidePanel
 
     WUX::FrameworkElement Panel::_firstStart()
     {
+        std::vector<MTSM::OutsideCandidate> choices;
+        std::vector<MTSM::OutsideCandidate> others;
+        for (const auto& one : _control.FirstStart())
+        {
+            (one.CanKeep() ? choices : others).push_back(one);
+        }
+        const auto choose = !choices.empty();
+        const auto narrow = _narrow() >= 2;
+
         const auto card = Column();
         const auto title = Column();
         title.Children().Append(_kit->Wrapped(_kit->Text(RS_(L"OutsideControl_FirstTitle"), Tone::Text, 14, true)));
-        title.Children().Append(_kit->Wrapped(_kit->Text(RS_(L"OutsideControl_FirstText"), Tone::Quiet, 13)));
-        const auto later = _icon(Mark::Close, RS_(L"OutsideControl_FirstLater"), L"later", false, [](Panel& self) {
-            self._firstLater = true;
-            self._draw(false);
-        });
-        card.Children().Append(_headingOf(_kit->Icon(Mark::Shield, Tone::Accent, 18), title, nullptr, later));
+        title.Children().Append(_kit->Wrapped(_kit->Text(choose ? RS_(L"OutsideControl_FirstChoose") : RS_(L"OutsideControl_FirstNothing"), Tone::Quiet, 13)));
+        WUXC::Button later{ nullptr };
+        if (choose)
+        {
+            later = _icon(Mark::Close, RS_(L"OutsideControl_FirstLater"), L"later", false, [](Panel& self) {
+                self._firstLater = true;
+                self._draw(false);
+            });
+        }
+        card.Children().Append(_headingOf(_kit->Icon(Mark::Shield, Tone::Accent, 18), title, later));
 
         const auto rows = Column();
-        rows.Padding(Sides(6, 6, 6, 0));
+        rows.Padding(Sides(6, 2, 6, 0));
         std::vector<uint64_t> keep;
-        std::vector<MTSM::OutsideCandidate> candidates;
-        for (const auto& one : _control.FirstStart())
-        {
-            candidates.push_back(one);
-        }
-        // Those with something to decide first.
-        std::stable_partition(candidates.begin(), candidates.end(), [](const auto& one) { return one.CanKeep(); });
-        for (const auto& one : candidates)
-        {
+        std::vector<hstring> kept;
+        // Icon, name over what it did, and what is said about it at the right.
+        const auto lineOf = [&](const MTSM::OutsideCandidate& one, const hstring& name, const hstring& does, const hstring& asks) {
             const auto client = one.Client();
-            const auto id = one.Id();
-            const auto kinds = static_cast<int>(one.Did(Kind::Type)) + one.Did(Kind::Act) + one.Did(Kind::Front);
-            const auto once = one.Requests() == 1;
-            const auto many = winrt::to_hstring(one.Requests());
-            auto did = kinds != 1          ? once ? RS_(L"OutsideControl_AskedOnce") : Plain(RS_(L"OutsideControl_AskedTimes"), { many }) :
-                       one.Did(Kind::Type) ? once ? RS_(L"OutsideControl_TypedOnce") : Plain(RS_(L"OutsideControl_TypedTimes"), { many }) :
-                       one.Did(Kind::Act)  ? once ? RS_(L"OutsideControl_RanOnce") : Plain(RS_(L"OutsideControl_RanTimes"), { many }) :
-                                             once ? RS_(L"OutsideControl_FrontOnce") : Plain(RS_(L"OutsideControl_FrontTimes"), { many });
-            if (one.CanKeep() && client.Publisher().empty())
-            {
-                did = Plain(RS_(L"OutsideControl_NoPublisher"), { did });
-            }
-
-            const auto line = Columns({ 20, 0, -1, 0 }, 10);
+            const auto line = Columns({ 20, -1, 0 }, 10);
             At(line, 0, ProgramIcon(*_kit, client.Host(), client.Path(), 20));
-            const auto name = At(line, 1, _kit->Text(NameOf(one.Name(), client.Host()), Tone::Text, 14, true));
-            name.MaxWidth(220);
-            TipWhenCut(name, name.Text());
-            At(line, 2, _kit->Text(did, Tone::Quiet));
-            if (one.CanKeep())
+            const auto texts = At(line, 1, Column());
+            texts.VerticalAlignment(VerticalAlignment::Center);
+            const auto who = _kit->Text(name, Tone::Text, 14, true);
+            TipWhenCut(who, name);
+            texts.Children().Append(who);
+            const auto what = _kit->Text(does, Tone::Quiet, 13);
+            if (narrow || one.CanKeep())
             {
-                const auto pick = _picks.find(id);
-                const auto ticked = pick == _picks.end() ? one.Ticked() : pick->second;
-                if (ticked)
-                {
-                    keep.push_back(id);
-                }
-                At(line, 3, _kit->Text(AgoOf(one.LastRequest(), _now()), Tone::Quiet, 12));
-                WUXC::CheckBox box;
-                box.MinWidth(0);
-                // Its box is drawn for 32, so the rest of the row is margin.
-                box.Height(32);
-                box.Padding(Sides(10, 0, 0, 0));
-                box.Margin(Sides(10, 4, 10, 4));
-                box.HorizontalAlignment(HorizontalAlignment::Stretch);
-                box.HorizontalContentAlignment(HorizontalAlignment::Stretch);
-                box.VerticalContentAlignment(VerticalAlignment::Center);
-                box.Content(line);
-                box.IsChecked(ticked);
-                Name(box, hstring{ std::wstring{ name.Text() } + L", " + did });
-                _guard(box, L"pick" + std::to_wstring(id), false, [id, ticked](Panel& self) {
-                    self._picks.insert_or_assign(id, !ticked);
-                    self._draw(false);
-                });
-                rows.Children().Append(box);
-                if (const auto actions = one.Actions(); actions.Size() != 0)
-                {
-                    // What it would go on being allowed to do, before anybody keeps it.
-                    std::wstring all;
-                    for (const auto& action : actions)
-                    {
-                        all.append(all.empty() ? L"" : L"\n").append(action);
-                    }
-                    const auto list = _kit->Wrapped(_kit->Text(hstring{ all }, Tone::Quiet, 13));
-                    list.Margin(Sides(70, 0, 10, 6));
-                    rows.Children().Append(list);
-                }
+                // Whoever keeps it reads all of what it may go on doing.
+                _kit->Wrapped(what);
             }
             else
             {
-                const auto asks = At(line, 3, _kit->Text(RS_(L"OutsideControl_AsksOnce"), Tone::Quiet, 12));
-                Tip(asks, Plain(RS_(L"OutsideControl_AsksOnceTip"), { AllOf(client.Host()) }));
-                line.Height(40);
-                line.Padding(Sides(40, 0, 10, 0));
+                TipWhenCut(what, does);
+            }
+            texts.Children().Append(what);
+            if (!asks.empty())
+            {
+                const auto when = _kit->Text(asks, Tone::Quiet, 12);
+                if (narrow)
+                {
+                    texts.Children().Append(_kit->Wrapped(when));
+                }
+                else
+                {
+                    At(line, 2, when);
+                }
+            }
+            return line;
+        };
+        for (const auto& one : choices)
+        {
+            const auto id = one.Id();
+            const auto name = NameOf(one.Name(), one.Client().Host());
+            const auto does = DoesOf(one, _now());
+            const auto pick = _picks.find(id);
+            const auto ticked = pick == _picks.end() ? one.Ticked() : pick->second;
+            if (ticked)
+            {
+                keep.push_back(id);
+                kept.push_back(name);
+            }
+            WUXC::CheckBox box;
+            box.MinWidth(0);
+            // Its square stands in the middle of the first 32 of its height. Two lines
+            // are 38, so they reach out by 3 above and below.
+            box.MinHeight(32);
+            box.Padding(Sides(10, 0, 0, 0));
+            box.Margin(Sides(10, 8, 10, 8));
+            box.HorizontalAlignment(HorizontalAlignment::Stretch);
+            box.HorizontalContentAlignment(HorizontalAlignment::Stretch);
+            box.VerticalContentAlignment(VerticalAlignment::Center);
+            const auto line = lineOf(one, name, does, {});
+            line.Margin(Sides(0, -3, 0, -3));
+            box.Content(line);
+            box.IsChecked(ticked);
+            // Then it is this very file that is kept, and no other version of it.
+            const auto more = one.Client().Publisher().empty() ? Plain(RS_(L"OutsideControl_NoPublisher"), { does }) : does;
+            Name(box, hstring{ std::wstring{ name } + L", " + more });
+            Tip(box, one.Client().Publisher().empty() ? RS_(L"OutsideControl_NoPublisherTip") : hstring{});
+            _guard(box, L"pick" + std::to_wstring(id), false, [id, ticked](Panel& self) {
+                self._picks.insert_or_assign(id, !ticked);
+                self._draw(false);
+            });
+            rows.Children().Append(box);
+        }
+        if (!others.empty())
+        {
+            // Nothing to decide about these now, so they stay folded.
+            const auto count = others.size();
+            const auto text = choose ? (count == 1 ? RS_(L"OutsideControl_FirstMoreOne") : hstring{ RS_fmt(L"OutsideControl_FirstMore", count) }) :
+                                       (count == 1 ? RS_(L"OutsideControl_FirstDidOne") : hstring{ RS_fmt(L"OutsideControl_FirstDid", count) });
+            const auto label = Columns({ 0, 14 }, 6);
+            label.HorizontalAlignment(HorizontalAlignment::Left);
+            At(label, 0, _kit->Text(text, Tone::Text, 13));
+            At(label, 1, _kit->Icon(_firstOpen ? Mark::Up : Mark::Down, Tone::Quiet, 14));
+            const auto fold = Pressable(*_kit, L"OutsideRow", label, text, {}, {});
+            fold.Height(32);
+            fold.Padding(Sides(37, 0, 9, 0));
+            fold.Margin(Sides(0, 2, 0, 0));
+            Automation::AutomationProperties::SetItemStatus(fold, _firstOpen ? RS_(L"OutsideControl_RowOpen") : RS_(L"OutsideControl_RowClosed"));
+            _guard(fold, L"fold", false, [](Panel& self) {
+                self._firstOpen = !self._firstOpen;
+                self._draw(false);
+            });
+            rows.Children().Append(fold);
+        }
+        if (_firstOpen)
+        {
+            for (const auto& one : others)
+            {
+                const auto name = NameOf(one.Name(), one.Client().Host());
+                const auto line = lineOf(one, name, DoesOf(one, _now()), AsksOf(one));
+                line.MinHeight(48);
+                // In line with those that have a box.
+                line.Padding(Sides(40, 4, 10, 4));
                 rows.Children().Append(line);
             }
         }
-        card.Children().Append(_scrolled(rows, 400));
+        const auto scroll = _scrolled(rows, 400);
+        _holdScroll(L"first", scroll);
+        card.Children().Append(scroll);
         {
             const auto notes = Column();
             notes.Padding(Sides(46, 6, 14, 0));
@@ -2313,32 +2912,49 @@ namespace OutsidePanel
             });
         }
 
-        const auto answers = Row(8);
+        const auto answers = Columns({ 0, 0, -1 }, 8);
         answers.Padding(Sides(44, 12, 14, 14));
+        const auto add = [&](int32_t column, const WUXC::Button& button) {
+            At(answers, column, button);
+            _answers.push_back(button);
+        };
+        if (!choose)
+        {
+            // Nothing was decided, so there is nothing to tell afterwards.
+            add(0, _button(L"OutsideButton", RS_(L"OutsideControl_GotIt"), {}, L"askall", false, [](Panel& self) {
+                    self._control.AnswerFirstStart(winrt::single_threaded_vector<uint64_t>().GetView());
+                }));
+            return card;
+        }
         if (!keep.empty())
         {
-            const auto count = keep.size();
-            const auto some = _button(L"OutsideAccentButton", hstring{ RS_fmt(L"OutsideControl_Keep", count) }, {}, L"keep", true, [keep](Panel& self) {
-                self._control.AnswerFirstStart(winrt::single_threaded_vector(std::vector<uint64_t>{ keep }).GetView());
+            add(0, _button(L"OutsideAccentButton", hstring{ RS_fmt(L"OutsideControl_Keep", keep.size()) }, {}, L"keep", true, [keep, kept](Panel& self) {
+                    self._control.AnswerFirstStart(winrt::single_threaded_vector(std::vector<uint64_t>{ keep }).GetView());
+                    Result result;
+                    result.mark = Mark::Shield;
+                    result.format = kept.size() == 1 ? RS_(L"OutsideControl_KeptName") :
+                                    kept.size() == 2 ? RS_(L"OutsideControl_KeptNames") :
+                                                       hstring{ RS_fmt(L"OutsideControl_KeptSome", kept.size()) };
+                    if (kept.size() <= 2)
+                    {
+                        result.pieces = kept;
+                    }
+                    self._result = std::move(result);
+                    self._draw(false);
+                }));
+        }
+        add(keep.empty() ? 0 : 1, _button(L"OutsideButton", RS_(L"OutsideControl_AskForAll"), {}, L"askall", false, [](Panel& self) {
+                self._control.AnswerFirstStart(winrt::single_threaded_vector<uint64_t>().GetView());
                 Result result;
-                result.format = keep.size() == 1 ? RS_(L"OutsideControl_KeptOne") : hstring{ RS_fmt(L"OutsideControl_KeptSome", keep.size()) };
+                result.mark = Mark::Shield;
+                result.format = RS_(L"OutsideControl_AllAsk");
                 self._result = std::move(result);
                 self._draw(false);
-            });
-            answers.Children().Append(some);
-            _answers.push_back(some);
-        }
-        const auto none = _button(L"OutsideButton", RS_(L"OutsideControl_AskForAll"), {}, L"askall", false, [](Panel& self) {
-            self._control.AnswerFirstStart(winrt::single_threaded_vector<uint64_t>().GetView());
-            Result result;
-            result.mark = Mark::Shield;
-            result.format = RS_(L"OutsideControl_AllAsk");
-            self._result = std::move(result);
-            self._draw(false);
-        });
-        answers.Children().Append(none);
-        _answers.push_back(none);
-        card.Children().Append(answers);
+            }));
+        // Says so if a press didn't count, beside the buttons.
+        const auto again = At(answers, 2, _kit->Wrapped(_kit->Text({}, Tone::Quiet, 12)));
+        again.MaxLines(2);
+        _line = Line{ again, 0 };
         return card;
     }
 
@@ -2354,7 +2970,7 @@ namespace OutsidePanel
         if (_control.AllowAllUntil() == 0)
         {
             const auto label = Row(6);
-            label.Children().Append(_kit->Text(RS_(L"OutsideControl_AllowAll")));
+            label.Children().Append(_kit->Text(RS_(L"OutsideControl_AllowAll"), Tone::Text, _narrow() == 3 ? 12 : 14));
             label.Children().Append(_kit->Icon(Mark::Down, Tone::Text, 12));
             const auto all = Pressable(*_kit, L"OutsideButton", label, RS_(L"OutsideControl_AllowAll"), {}, {});
             all.Margin(Sides(0, 0, 4, 0));
@@ -2397,7 +3013,10 @@ namespace OutsidePanel
                     if (const auto strong = weak.lock(); strong && !strong->_closed)
                     {
                         (*strong).*option = !((*strong).*option);
-                        strong->_openRow.clear();
+                        // Other rows, so other keys.
+                        strong->_openRows.clear();
+                        strong->_openReasons.clear();
+                        strong->_unhiddenRows.clear();
                         strong->_drawRows();
                     }
                 }));
@@ -2490,6 +3109,7 @@ namespace OutsidePanel
         std::erase_if(_keys, [](const auto& one) { return one.first.starts_with(L"row:"); });
         std::erase_if(_resting, [](const auto& one) { return one.first.starts_with(L"row:"); });
         std::erase_if(_scrolls, [](const auto& one) { return one.first.starts_with(L"row:"); });
+        _rowBoxes.clear();
         const auto before = std::max(_drawn, RowsAtOnce);
         _drawn = 0;
         _rowsPanel.Children().Clear();
@@ -2517,28 +3137,177 @@ namespace OutsidePanel
         const auto to = std::min(_drawn + RowsAtOnce, _entries.size());
         for (; _drawn < to; ++_drawn)
         {
-            _rowsPanel.Children().Append(_row(_entries[_drawn]));
+            const auto& row = _entries[_drawn];
+            WUXC::Border box;
+            box.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
+            box.Child(Column());
+            _rowBoxes.insert_or_assign(row.key, box);
+            _fillRow(row, box);
+            _rowsPanel.Children().Append(box);
         }
     }
 
-    WUX::FrameworkElement Panel::_row(const Listed& row)
+    const Panel::Listed* Panel::_listed(const std::wstring& key) const
+    {
+        const auto found = std::find_if(_entries.begin(), _entries.end(), [&](const Listed& row) { return row.key == key; });
+        return found == _entries.end() ? nullptr : &*found;
+    }
+
+    // Everything in the opened part of a row has a key that starts like this.
+    static std::wstring _insideOf(const std::wstring& row)
+    {
+        return L"row:" + row + L"|";
+    }
+
+    void Panel::_forgetInside(const std::wstring& key)
+    {
+        const auto isInside = [inside = _insideOf(key)](const auto& one) { return one.first.starts_with(inside); };
+        std::erase_if(_keys, isInside);
+        std::erase_if(_resting, isInside);
+        std::erase_if(_scrolls, isInside);
+    }
+
+    void Panel::_fillRow(const Listed& row, const WUXC::Border& box)
+    {
+        const auto isOpen = _openRows.contains(row.key);
+        const auto children = box.Child().as<WUXC::StackPanel>().Children();
+        children.Clear();
+        children.Append(_row(row));
+        if (isOpen)
+        {
+            children.Append(_opened(row));
+        }
+        // No margin: the row that was pressed would move by it.
+        box.Background(isOpen ? _kit->Brush(Tone::Hover) : nullptr);
+    }
+
+    // Only this row. The one that was pressed stays where it is, and so does all
+    // that is above it.
+    void Panel::_toggleRow(const std::wstring& key)
+    {
+        const auto row = _listed(key);
+        const auto found = _rowBoxes.find(key);
+        if (!row || found == _rowBoxes.end())
+        {
+            return;
+        }
+        const auto wasShown = _unhiddenRows.erase(key) != 0;
+        const auto box = found->second;
+        const auto children = box.Child().as<WUXC::StackPanel>().Children();
+        if (_openRows.erase(key) == 0)
+        {
+            _openRows.insert(key);
+            children.Append(_opened(*row));
+            box.Background(_kit->Brush(Tone::Hover));
+        }
+        else
+        {
+            _openReasons.erase(key);
+            _offsets.erase(_insideOf(key) + L"reason");
+            if (const auto focused = _focusedKey(); focused && focused->starts_with(_insideOf(key)))
+            {
+                // It would go anywhere with what is taken away.
+                children.GetAt(0).as<WUXC::Control>().Focus(FocusState::Programmatic);
+            }
+            _forgetInside(key);
+            while (children.Size() > 1)
+            {
+                children.RemoveAtEnd();
+            }
+            box.Background(nullptr);
+        }
+        if (const auto button = children.GetAt(0).as<WUXC::Button>())
+        {
+            Automation::AutomationProperties::SetItemStatus(button, _openRows.contains(key) ? RS_(L"OutsideControl_RowOpen") : RS_(L"OutsideControl_RowClosed"));
+            if (wasShown)
+            {
+                HiddenText::Apply(button);
+            }
+        }
+    }
+
+    // One row anew, with the keyboard where it was.
+    void Panel::_drawRow(const std::wstring& key)
+    {
+        const auto row = _listed(key);
+        const auto found = _rowBoxes.find(key);
+        if (!row || found == _rowBoxes.end())
+        {
+            return;
+        }
+        const auto focused = _focusedKey();
+        const auto inRow = focused && (*focused == L"row:" + key || focused->starts_with(_insideOf(key)));
+        if (inRow)
+        {
+            _frame.Focus(FocusState::Programmatic);
+        }
+        _forgetInside(key);
+        _fillRow(*row, found->second);
+        _scrollBack(_insideOf(key));
+        if (inRow)
+        {
+            _root.UpdateLayout();
+            const auto at = _keys.find(*focused);
+            const auto control = at == _keys.end() ? WUXC::Control{ nullptr } : at->second.get();
+            (control ? control : _frame.as<WUXC::Control>()).Focus(FocusState::Keyboard);
+        }
+    }
+
+    // "**Refused**, no answer". What needs no attention is quiet, but for the word.
+    WUX::FrameworkElement Panel::_outcome(const Verdict& verdict) const
+    {
+        const auto line = Columns({ 14, -1 }, 6);
+        At(line, 0, _kit->Icon(verdict.mark, verdict.tone, 14));
+        const auto text = At(line, 1, _kit->Text({}, Tone::Quiet, 13));
+        const auto word = RunOf(verdict.word, true);
+        word.Foreground(_kit->Brush(verdict.tone == Tone::Quiet ? Tone::Text : verdict.tone));
+        text.Inlines().Append(word);
+        text.Inlines().Append(RunOf(verdict.why));
+        TipWhenCut(text, verdict.Text());
+        return line;
+    }
+
+    WUXC::Button Panel::_row(const Listed& row)
     {
         const auto entry = row.entry;
         const auto request = entry.Request();
         const auto client = entry.Client();
-        const auto isOpen = row.key == _openRow;
+        const auto isOpen = _openRows.contains(row.key);
         const auto name = NameOf(entry.Name(), client.Host());
-        const auto failed = !ResultOf(entry).empty();
-        const auto answer = failed ? OutsideParts::Answer{ Mark::Warn, Tone::Need, RS_(L"OutsideParts_NotDone") } : AnswerOf(entry.Outcome(), request.Kind(), entry.At());
+        const auto verdict = VerdictOf(entry, _now());
 
-        const auto line = Columns({ 20, 144, -1, 40, 134, _absolute ? 116.0 : 66.0 }, 10);
-        At(line, 0, ProgramIcon(*_kit, client.Host(), client.Path(), 20));
-        TipWhenCut(At(line, 1, _kit->Text(name, Tone::Text, 14, true)), name);
-        const auto what = At(line, 2, _kit->Text({}, Tone::Text));
+        // One line, or two, or three where that is too narrow.
+        const auto narrow = _narrow();
+        const auto isWide = narrow == 0;
+        const auto isLast = narrow == 3;
+        const auto line = isWide ? Columns({ 20, 144, -1, 188, _absolute ? 116.0 : 66.0 }, 10) : Columns({ 20, -1, 0 }, 10);
+        const auto put = [&](int32_t column, int32_t at, int32_t across, const FrameworkElement& element) {
+            WUXC::Grid::SetRow(element, at);
+            WUXC::Grid::SetColumnSpan(element, across);
+            At(line, column, element);
+        };
+        if (!isWide)
+        {
+            for (auto i = 0; i < (isLast ? 3 : 2); ++i)
+            {
+                WUXC::RowDefinition definition;
+                definition.Height(GridLengthHelper::Auto());
+                line.RowDefinitions().Append(definition);
+            }
+            line.Padding(Sides(0, 7, 0, 7));
+            line.RowSpacing(2);
+        }
+
+        put(0, 0, 1, ProgramIcon(*_kit, client.Host(), client.Path(), 20));
+        const auto who = _kit->Text(name, Tone::Text, 14, true);
+        TipWhenCut(who, name);
+        put(1, 0, 1, who);
+
+        const auto what = _kit->Text({}, Tone::Text);
         const auto add = [&](const hstring& text, bool mono) {
             if (!text.empty())
             {
-                const auto run = RunOf(hstring{ L" " + std::wstring{ text } });
+                const auto run = RunOf(hstring{ (mono ? L"  " : L" ") + std::wstring{ text } });
                 run.Foreground(_kit->Brush(Tone::Quiet));
                 if (mono)
                 {
@@ -2555,43 +3324,37 @@ namespace OutsidePanel
             add(_typedText(request), true);
         }
         TipWhenCut(what, what.Text());
+        // Only as wide as the text, so that the number stands right behind it.
+        const auto whole = Columns({ -1, 0 }, 8);
+        whole.HorizontalAlignment(HorizontalAlignment::Left);
+        At(whole, 0, what);
+        std::wstring times;
         if (row.count > 1)
         {
-            At(line, 3, _count(row.count));
+            At(whole, 1, _count(row.count));
+            times = L", \x00D7" + std::to_wstring(row.count);
         }
-        const auto how = Columns({ 14, -1 }, 6);
-        At(how, 0, _kit->Icon(answer.mark, answer.tone, 14));
-        TipWhenCut(At(how, 1, _kit->Text(answer.text, answer.tone, 13)), answer.text);
-        At(line, 4, how);
-        const auto when = At(line, 5, _kit->Text(_when(entry.When()), Tone::Quiet, 12));
-        when.HorizontalAlignment(HorizontalAlignment::Right);
-        Tip(when, DateTimeOf(entry.When()));
+        put(isWide ? 2 : 1, isWide ? 0 : 1, isLast ? 2 : 1, whole);
 
-        const auto button = Pressable(*_kit, L"OutsideRow", line, hstring{ std::wstring{ name } + L", " + what.Text() + L", " + answer.text + L", " + when.Text() }, {}, {});
-        _guard(button, L"row:" + row.key, false, [key = row.key](Panel& self) {
-            self._openRow = self._openRow == key ? std::wstring{} : key;
-            self._rowReasonOpen = false;
-            self._rowUnhidden = false;
-            self._offsets.erase(L"row:reason");
-            self._drawRows();
-        });
-        if (!isOpen || !_rowUnhidden)
+        put(isWide ? 3 : isLast ? 1 : 2, isLast ? 2 : 0, isLast ? 2 : 1, _outcome(verdict));
+
+        const auto when = _kit->Text(_when(entry.When()), Tone::Quiet, 12);
+        when.HorizontalAlignment(isWide || isLast ? HorizontalAlignment::Right : HorizontalAlignment::Left);
+        Tip(when, DateTimeOf(entry.When()));
+        put(isWide ? 4 : 2, isWide || isLast ? 0 : 1, 1, when);
+
+        const auto button = Pressable(*_kit, L"OutsideRow", line, hstring{ std::wstring{ name } + L", " + what.Text() + times + L", " + verdict.Text() + L", " + when.Text() }, {}, {});
+        if (!isWide)
+        {
+            button.Height(std::numeric_limits<double>::quiet_NaN());
+        }
+        Automation::AutomationProperties::SetItemStatus(button, isOpen ? RS_(L"OutsideControl_RowOpen") : RS_(L"OutsideControl_RowClosed"));
+        _guard(button, L"row:" + row.key, false, [key = row.key](Panel& self) { self._toggleRow(key); });
+        if (!isOpen || !_unhiddenRows.contains(row.key))
         {
             HiddenText::Apply(button);
         }
-        if (!isOpen)
-        {
-            return button;
-        }
-        const auto column = Column();
-        column.Children().Append(button);
-        column.Children().Append(_opened(row));
-        WUXC::Border box;
-        box.Background(_kit->Brush(Tone::Hover));
-        box.CornerRadius(CornerRadiusHelper::FromUniformRadius(4));
-        // No margin: the row that was pressed would move by it.
-        box.Child(column);
-        return box;
+        return button;
     }
 
     WUX::FrameworkElement Panel::_opened(const Listed& row)
@@ -2600,18 +3363,26 @@ namespace OutsidePanel
         const auto request = entry.Request();
         const auto client = entry.Client();
         const auto id = entry.Id();
+        const auto inside = _insideOf(row.key);
         const auto column = Column(10);
-        column.Padding(Sides(38, 4, 12, 12));
+        column.Padding(Sides(_narrow() == 3 ? 12 : 38, 4, 12, 12));
 
         ReasonLook look;
-        look.open = _rowReasonOpen;
-        look.wire = [this](const WUXC::Button& button, bool open) {
-            _guard(button, L"row:fold", false, [open](Panel& self) {
-                self._rowReasonOpen = !open;
-                self._drawRows();
+        look.open = _openReasons.contains(row.key);
+        look.wire = [this, inside, key = row.key](const WUXC::Button& button, bool open) {
+            _guard(button, inside + L"fold", false, [open, key](Panel& self) {
+                if (open)
+                {
+                    self._openReasons.erase(key);
+                }
+                else
+                {
+                    self._openReasons.insert(key);
+                }
+                self._drawRow(key);
             });
         };
-        look.scrolls = [this](const WUXC::ScrollViewer& scroll) { _holdScroll(L"row:reason", scroll); };
+        look.scrolls = [this, inside](const WUXC::ScrollViewer& scroll) { _holdScroll(inside + L"reason", scroll); };
         column.Children().Append(ReasonCallout(*_kit, NameOf(entry.Name(), client.Host()), { Reason{ {}, false, request.Reason() } }, look));
 
         std::vector<Fact> facts;
@@ -2619,32 +3390,40 @@ namespace OutsidePanel
         {
             facts.push_back({ RS_(L"OutsideControl_Text"), _typedText(request), true });
         }
-        if (request.Kind() == Kind::Act)
+        if (request.Kind() == Kind::Act && Did(request).size() > 24)
         {
+            // With all it was given. The row cuts it off.
             facts.push_back({ RS_(L"OutsideControl_Action"), Did(request) });
         }
-        if (const auto result = ResultOf(entry); !result.empty())
+        const auto verdict = VerdictOf(entry, _now());
+        facts.push_back({ RS_(L"OutsideControl_Result"), hstring{ L". " + std::wstring{ verdict.sentence } }, false, nullptr, verdict.word, verdict.tone == Tone::Quiet ? Tone::Text : verdict.tone });
+        if (const auto by = StartedBy(request.Origin()); !by.empty())
         {
-            facts.push_back({ RS_(L"OutsideControl_Result"), result });
+            facts.push_back({ RS_(L"OutsideParts_StartedBy"), by });
+        }
+        if (const auto title = request.Title(); !title.Path.empty() || !title.Mark.empty())
+        {
+            // The row has only the name.
+            facts.push_back({ RS_(L"OutsideControl_Tab"), request.TabTitle() });
         }
         if (client.IsOwnProgram())
         {
             facts.push_back({ RS_(L"OutsideControl_Program"), client.Path() });
         }
-        else
-        {
-            facts.push_back({ RS_(L"OutsideControl_LooksLike"), client.LooksLike().empty() ? client.Ancestry() : client.LooksLike() });
-        }
         if (row.count > 1)
         {
             facts.push_back({ RS_(L"OutsideControl_First"), DayOf(row.first, _now()) });
         }
-        column.Children().Append(Facts(*_kit, facts, 104, 4, false));
+        column.Children().Append(Facts(*_kit, facts, _narrow() == 0 ? 104 : 76, 4, false));
 
         const auto buttons = Row(8);
         const auto add = [&](const hstring& text, std::wstring_view key, std::function<void(Panel&)> action, bool allows = false) {
-            buttons.Children().Append(_button(L"OutsideButton", text, {}, std::wstring{ L"row:" }.append(key), allows, std::move(action)));
+            buttons.Children().Append(_button(L"OutsideButton", text, {}, std::wstring{ inside }.append(key), allows, std::move(action)));
         };
+        if (const auto next = _nextTime({ entry }, inside + L"next"))
+        {
+            buttons.Children().Append(next);
+        }
         if (const auto rule = _ruleOf(entry))
         {
             add(rule.IsBlocked()                          ? RS_(L"OutsideControl_Unblock") :
@@ -2669,9 +3448,12 @@ namespace OutsidePanel
             self.CloseList();
             self._host.openActivity(name);
         });
-        _hideSecrets(column, column, _rowUnhidden, false, L"row:unhide", [](Panel& self) {
-            self._rowUnhidden = !self._rowUnhidden;
-            self._drawRows();
+        _hideSecrets(column, column, _unhiddenRows.contains(row.key), false, inside + L"unhide", [key = row.key](Panel& self) {
+            if (self._unhiddenRows.erase(key) == 0)
+            {
+                self._unhiddenRows.insert(key);
+            }
+            self._drawRow(key);
         });
         column.Children().Append(buttons);
         return column;

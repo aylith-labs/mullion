@@ -645,6 +645,15 @@ namespace winrt::TerminalApp::implementation
         static inline std::vector<winrt::weak_ref<TerminalPage>> _outsidePages;
         void _makeOutside(const Microsoft::Terminal::Settings::Model::OutsideControl& control);
         void _outsideDrawn();
+        // The way to who started a request. Without a page: its address.
+        struct OutsideWay
+        {
+            winrt::weak_ref<TerminalPage> page;
+            uint32_t tab;
+            uint32_t pane;
+        };
+        static std::optional<OutsideWay> _outsideWayTo(const Microsoft::Terminal::Settings::Model::OutsideOrigin& origin);
+        static void _outsideFollow(const Microsoft::Terminal::Settings::Model::OutsideOrigin& origin);
         safe_void_coroutine _outsideTest();
         void _placeOutside();
         void _drawOutsideBadge();
