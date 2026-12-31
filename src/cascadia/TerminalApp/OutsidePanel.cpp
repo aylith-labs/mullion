@@ -1865,6 +1865,12 @@ namespace OutsidePanel
                 at += static_cast<int32_t>(one.Text.size());
                 continue;
             }
+            if (i != 0 && !runs.GetAt(i - 1).Named)
+            {
+                // It does not touch the text before it.
+                block.Inlines().Append(RunOf(L"\x2009", true));
+                ++at;
+            }
             const auto text = hstring{ L"\x2009" + std::wstring{ one.Text } + L"\x2009" };
             const auto run = RunOf(text);
             run.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
@@ -1982,14 +1988,19 @@ namespace OutsidePanel
         box.BorderThickness(ThicknessHelper::FromUniformLength(1));
 
         const auto types = [&]() {
-            const auto line = Columns({ -1, 0 }, 8);
+            // It looks the same whether it is part of the text, all of it, or comes on its own.
+            const auto runs = request.Typed();
+            const auto last = runs.Size() != 0 ? runs.GetAt(runs.Size() - 1) : MTSM::OutsideTypedRun{};
+            const auto endsWithEnter = !question.CoversEnter() && last.Named && last.Text == L"Enter";
+            const auto alone = endsWithEnter && runs.Size() == 1;
+            const auto line = Columns({ -1, 0 }, alone ? 0 : 8);
             // Only as wide as the text, so that the Enter stands right behind it.
             line.HorizontalAlignment(HorizontalAlignment::Left);
-            // It looks the same whether it is part of the text or comes on its own.
-            const auto runs = request.Typed();
-            const auto last = runs.Size() > 1 ? runs.GetAt(runs.Size() - 1) : MTSM::OutsideTypedRun{};
-            const auto endsWithEnter = !question.CoversEnter() && last.Named && last.Text == L"Enter";
-            At(line, 0, _whole(_typed(request, 15, endsWithEnter), L"text" + ask)).VerticalAlignment(VerticalAlignment::Center);
+            line.VerticalAlignment(VerticalAlignment::Center);
+            if (!alone)
+            {
+                At(line, 0, _whole(_typed(request, 15, endsWithEnter), L"text" + ask)).VerticalAlignment(VerticalAlignment::Center);
+            }
             if (question.CoversEnter() || endsWithEnter)
             {
                 WUXC::Border chip;
@@ -1997,7 +2008,9 @@ namespace OutsidePanel
                 chip.BorderThickness(ThicknessHelper::FromUniformLength(1));
                 chip.CornerRadius(CornerRadiusHelper::FromUniformRadius(3));
                 chip.Padding(Sides(5, 0, 5, 1));
-                chip.VerticalAlignment(VerticalAlignment::Center);
+                // Level with the last line of the text, which is the one that it ends.
+                chip.Margin(Sides(0, 0, 0, alone ? 0 : 2));
+                chip.VerticalAlignment(VerticalAlignment::Bottom);
                 chip.Background(_kit->Brush(Tone::Clear));
                 chip.Child(_kit->Text(RS_(L"OutsideControl_Enter"), Tone::Quiet, 12));
                 if (!endsWithEnter)
