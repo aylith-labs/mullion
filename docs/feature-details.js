@@ -61,17 +61,18 @@ window.FEATURE_DETAILS = {
     problem:
       "Most of the time you point at a link to learn one thing: has this pull request merged, is this ticket mine. The card answered with a large box over the text you were reading, a row of buttons and a list of fields, and the state was somewhere in the middle of it. And whatever you wanted to do about it, such as moving a ticket on, still took a form or the browser.",
     how:
-      "Pointing at a link now opens a card that is one line high: the service, the state, the title, the number, how long ago it changed, and <strong>For you</strong> when it waits for you. The arrow at its start opens the full card in the same place, with the description, the comments and all details in tabs, and folds it again. Files and pictures always open as the full card, and <code>Open links as</code> makes every link do that. A Jira ticket's status is a menu on the card: choose the new one and the badge changes. What it was stands beside it with <strong>Undo</strong>, as long as the workflow has a way back. Each kind of link can show rows of fields you choose, such as priority and type, under its line. <strong>Edit fields</strong> in the ⋯ menu sets them on the card itself, and the integration's page in Settings has the same editor. Drag the corner to resize a card: the size is kept for each kind, so tickets, chat messages, files and pictures each have their own, and a double-click goes back to the default. The pin keeps a card open. Drag it anywhere in the pane, and the next link opens a card of its own beside it. A plain web link shows the page's title, description and picture, read without cookies or sign-in.",
+      "Pointing at a link now opens a card that is one line high: the service, the state, the title, the number, how long ago it changed, and <strong>For you</strong> when it waits for you. The arrow at its start opens the full card in the same place, with the description, the comments and all details in tabs, and folds it again. The next link of that kind opens the way you left the last one, also after a restart. Files and pictures start as the full card, and <code>Open links as</code> makes every link do that. A Jira ticket's status is a menu on the card: choose the new one and the badge changes. What it was stands beside it with <strong>Undo</strong>, as long as the workflow has a way back. Each kind of link can show rows of fields you choose, such as priority and type, under its line. <strong>Edit fields</strong> in the ⋯ menu sets them on the card itself, and the integration's page in Settings has the same editor. Drag the corner to resize a card: the size is kept for each kind, so tickets, chat messages, files and pictures each have their own, and a double-click goes back to the default. The pin keeps a card open. Drag it anywhere in the pane, and the next link opens a card of its own beside it. A plain web link shows the page's title, description and picture, read without cookies or sign-in.",
     steps: [
       "Set up GitHub or Jira under Settings → Integrations, print a link to a pull request or a ticket, and point at it. One line opens under the link.",
       "Press the arrow at its start. The line opens into the full card, and the arrow is still under the pointer to fold it again.",
       "On a Jira ticket, press the status and choose another one. <strong>Undo</strong> puts it back.",
       "Open the ⋯ menu and choose <code>Edit fields</code>. Add a row, press <code>Add a field</code>, type a few letters and pick one. After <code>Save</code> every ticket has that row.",
       "Press the pin, then point at another link. Both cards stay open; press the pin again to close the first.",
+      "Point at the link of a pinned card. That card comes to the front with an edge in the accent color and moves a little, so you see which one it is.",
       "Without a mouse: <kbd>Ctrl+Shift+L</kbd> puts the keyboard on the card that is open. There <kbd>Space</kbd> opens and folds it, <kbd>Tab</kbd> goes from part to part and <kbd>Esc</kbd> leaves.",
     ],
     settings: [
-      { key: "hyperlink.openAs", def: "\"oneLine\"", note: "oneLine or fullCard: what you see first when you point at a link. Files and pictures open as the full card either way." },
+      { key: "hyperlink.openAs", def: "\"oneLine\"", note: "oneLine or fullCard: what you see first when you point at a link, until you fold or unfold a card. Then each kind of link opens the way you left it. Changing this setting starts over. Files and pictures start as the full card either way." },
       { key: "hyperlink.webDetails", def: "\"always\"", note: "always, ask or never: whether a plain web page is asked for its title, description and picture. An address on your own network asks first, and one that looks like it holds a key is never read." },
       { key: "hyperlink.webDetailsSites", def: "[]", note: "Sites that load without asking while hyperlink.webDetails is ask, and hosts on your own network, as <code>network:nas.lan</code>. You add one from its card." },
       { key: "hyperlink.fieldRows", def: "{}", note: "The rows of fields on file cards. Those of a service are in <code>integrations.&lt;id&gt;.rows</code>." },
@@ -83,12 +84,14 @@ window.FEATURE_DETAILS = {
       { base: "one-line-card-fields", caption: "Choosing the fields for all Jira tickets, on the card itself." },
       { base: "one-line-card-rows", caption: "The line with the row that was just saved." },
       { base: "one-line-card-pinned", caption: "A pinned ticket stays while the next link opens its own card." },
+      { base: "one-line-card-linked", caption: "In the next release: the pointer is on the link of the pinned card, and the card shows it." },
+      { base: "one-line-card-nested", caption: "In the next release: a link in a card opens a card of its own, once <em>Cards for links inside a card</em> is on in Settings." },
       { base: "one-line-card-picture", caption: "The path of a picture: the picture itself, its size in pixels, and how large and how old the file is." },
     ],
     notes: [
       "When a service gives no answer, the card says why in words, for example that it needs a new token or that the ticket was not found, and the link still opens.",
       "A file on another computer is never opened, previewed or asked for because its path was printed. Its card says so and only copies the path. A file that Windows would run is shown in Explorer, never started.",
-      "Sizes of cards are kept in <code>state.json</code>, not in your settings.",
+      "Sizes of cards, and whether you left them as one line, are kept in <code>state.json</code>, not in your settings.",
       "Two old settings no longer do anything, because the new card has one place for each: <code>hyperlink.tooltipHint</code> and <code>hyperlink.integrationDisplayMode</code>. They are still read, so an old settings file loads as before.",
       "Details of web pages need Windows 10 21H1 or newer.",
     ],
@@ -1765,12 +1768,12 @@ window.FEATURE_DETAILS = {
       "Point at a link that has a preview, such as <code>echo https://github.com/microsoft/terminal/issues/8849</code>, and press <code>Show in pane</code>.",
       "Press the arrow at the end of the title, <code>Follow the links you point at</code>. Move the pointer over other links: the pane shows each one, and no cards open.",
       "Press the pin, <code>Keep this link</code>, point at another link, then move away. The kept one comes back.",
-      "Point at a link inside the text in the pane: it gets a card of its own. To get the same inside the cards over the terminal, turn on <code>Link tooltips inside popovers</code> on the Link Tooltip page.",
+      "Point at a link inside the text in the pane: it gets a card of its own. To get the same inside the cards over the terminal, turn on <code>Cards for links inside a card</code> on the Link Tooltip page.",
       "Press <code>F5</code> in the pane to ask again, or to read a file again. <code>Refresh</code> is also under <code>…</code>.",
     ],
     settings: [
       { key: "hyperlink.previewInPane", def: "false", note: "Send a hovered link's details to a pane instead of a card. A rule can override it with <code>showInPane</code>." },
-      { key: "hyperlink.tooltipNested", def: "false", note: "Preview links found inside a hover card's own content. In the pane they always are." },
+      { key: "hyperlink.tooltipNested", def: "false", note: "Preview links found inside a card's own content, each in a card of its own. In the pane they always are. With the keyboard, Space on such a link opens its card and Esc goes back." },
     ],
     media: [
       { kind: "compare", before: "one-line-card-issue-upstream", after: "preview-pane-issue", caption: "The same link. Upstream has a tooltip with the address; Mullion opens the issue in a pane beside the output, with room to read it." },
