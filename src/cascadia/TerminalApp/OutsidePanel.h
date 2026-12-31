@@ -264,7 +264,7 @@ namespace OutsidePanel
         WUXC::Button _row(const Listed& row);
         WUX::FrameworkElement _opened(const Listed& row);
         WUX::FrameworkElement _outcome(const OutsideParts::Verdict& verdict) const;
-        WUXC::TextBlock _typed(const MTSM::OutsideRequest& request, double size);
+        WUXC::TextBlock _typed(const MTSM::OutsideRequest& request, double size, bool withoutLast = false);
         WUXC::TextBlock _timeLeft(int64_t deadline);
         winrt::hstring _when(int64_t when) const;
         winrt::hstring _resultText() const;

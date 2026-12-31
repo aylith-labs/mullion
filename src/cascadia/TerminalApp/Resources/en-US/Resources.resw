@@ -2862,7 +2862,7 @@ For all available options, run 'wt new-tab --help'.</value>
     <comment>Tooltip of a program that can be kept allowed.</comment>
   </data>
   <data name="OutsideControl_TestWhere" xml:space="preserve">
-    <value>“Show me a test question” on the Outside control page</value>
-    <comment>Follows "You pressed". The button and the page are in Settings.</comment>
+    <value>“Show me a test question” in Settings</value>
+    <comment>Follows "You pressed". The button is in Settings.</comment>
   </data>
 </root>
