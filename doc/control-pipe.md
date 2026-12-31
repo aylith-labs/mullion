@@ -578,8 +578,9 @@ question. Don't repeat a request that was `denied`.
 ### What the person sees
 
 The question hangs under a badge in the tab row of one window: the one in front, or else the one
-with the tab it is about. It names the program and the tab, shows the whole text or action, and the reason
-in a frame of its own that says whose words they are. Other programs that wait are listed below it.
+with the tab it is about. From the top: the program and what it wants, the reason in a frame of its own that says
+whose words they are, with [who started it](#who-started-it) as its last line, the tab, the whole text or action,
+the answers, and how long is left. Other programs that wait are listed below it.
 
 Nothing in it is cut off. A text or an action that needs more room scrolls, and a line under it says
 that there is more. A program Windows can't confirm says so and can only be allowed once, and a
@@ -590,7 +591,9 @@ A button that allows something works only after what it stands for has been on s
 seconds in the window somebody works in, counted from when it was drawn: coming back to Mullion starts
 that time again. A click also counts for nothing until the button has stood in its place that long. A
 request that comes and goes doesn't move the buttons, so it can't keep a yes from working. Refusing
-and blocking work at once. A request that joins a question rests alone: it is
+and blocking work at once. The buttons look as usual all the time. A press that didn't count changes the line
+under them: "That was too quick, press again to allow", or, behind another window, "Bring Mullion to the front,
+then press again to allow". A request that joins a question rests alone: it is
 drawn faint, and until then a yes covers only the others, with the number on the button. `Ctrl+Shift+Y`
 (`openOutsideControl`) puts the keyboard on the question, not on a button; Tab and the arrows go on
 from there, Esc goes back. A screen reader hears a question arrive.
@@ -599,6 +602,11 @@ With Mullion behind another window its taskbar button flashes until it comes for
 can be a notification instead that says who asks and why, or nothing. The notification has no buttons:
 pressing it brings Mullion forward and answers nothing, unless that alone brings the tab to the front that was asked for. A window without a taskbar button always
 sends one, unless it is to do nothing.
+
+When the time is over, or the program stops waiting, and no other question is open, the card stays where it is and
+says "Refused", why, and that nothing was done. In the place of the answers it has "Allow next time". It closes
+after 8 seconds with Mullion in front, or once a key is pressed or something else is clicked; the key goes to the
+shell as usual. A new question takes its place at once.
 
 Streamer mode puts dots over what looks like a secret here too, in the text, the reason and the list.
 A line says so, and shows it with a press. Until then nothing can be allowed, since the dots may cover
@@ -610,9 +618,16 @@ hour", "Allow everything for a while" and "Allow" for running actions cover thos
 they are chosen. An action that can also put the window in front of others says that as well, and so
 does one that is asked about a second time because what it would end has changed.
 
-The badge appears with the first request and opens a list of the latest ones. The first time
-Mullion asks, it offers the programs the activity log knows, so that the ones in daily use can be
-allowed together, and lists the actions each of them would go on being allowed. Two names of scripts from
+The badge appears with the first request and opens a list of the latest ones. Requests of one
+program that want the same of the same tab and ended the same way are one row with a count, unless that is turned
+off in the list. A row opens when it is pressed and shows the reason, how it ended and who started it.
+
+With asking on for the first time, a card says which programs did more than read over the pipe in the last 30 days,
+going by the activity log. Programs Windows can tell apart have a tick box, so that the ones in daily use can be
+allowed together: "Keep 2 allowed" allows each what it did before, with the actions it lists, and nothing else. One
+with a publisher that was there in the last 7 days is ticked already. "Ask for all" allows none, and × puts the choice
+off. Scripts have no tick box, because "always" takes a [key](#keys); if there are only scripts,
+the card has nothing to choose and closes with "Got it". Two names of scripts from
 the same place, of which one is the start of the other, are one row there, and a script that did something
 only once has none. Only the rows are joined: each name is still asked about by itself.
 
@@ -798,7 +813,8 @@ a pane it opens, gets its own `paneClose`/`tabClose`/`windowClose`/`paneOpen` ro
 `reason` and `origin` copied onto it, so "who closed my tab" is answered on the close row itself.
 
 **The tab row**, while Mullion asks, has the badge under [What the person sees](#what-the-person-sees):
-one row a program and kind of request, with the answer it got.
+with the latest requests and whether each was allowed or refused, and why. Settings → Activity says the same in
+the same words, with *Allowed* and *Refused* to choose from.
 
 With asking off it grows a small badge the first time a window sees a pipe request, and keeps it for
 the rest of that window's life. The number beside it counts requests since its list was last

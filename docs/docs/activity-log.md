@@ -50,6 +50,10 @@ Each of these carries a `cause`, one word saying which path started it:
 `sessionId` on a `paneOpen`, `paneClose` or `processExit` row is the same `WT_SESSION` its
 shell saw and the same id on its `profileLaunch` row, so one search finds a pane's whole life.
 
+What other programs ask Mullion for is recorded too, as `controlPipe`: to read a tab, type in one,
+run an action or bring one to the front. The row has the program, its reason, who started it if the
+program says so, and whether it was allowed or refused.
+
 > [!WARNING]
 > Command lines are recorded in full. An argument containing a password, a token or an API
 > key is written to that file in plain text. The log lives beside your settings, readable by
@@ -60,6 +64,10 @@ shell saw and the same id on its `profileLaunch` row, so one search finds a pane
 The filter box narrows the list by any of the recorded text — a program name, a folder, a
 fragment of a command line. The refresh button re-reads the file, because the page takes a
 snapshot when you open it rather than following the log live.
+
+Choose **Outside control** as the event type for the requests of other programs. Each one says
+whether it was **Allowed** or **Refused**, and why: by you, because nobody answered, or because
+of a setting. Press a row for the program's reason, the whole text and who started it.
 
 The page shows the most recent couple of hundred entries, which is more than fits on a
 screen and enough for "what just happened". For a full trawl through a large log, open the

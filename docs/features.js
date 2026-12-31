@@ -22,8 +22,8 @@ window.FEATURES = [
     standout: true,
     after: "78ba52f",
     dateAdded: "2026-12-29",
-    commits: ["4c0f1346d","f06a3fff7","c6431b8b7","9a8b1bf71","ba1bf6b06","c93869ebd","b2963be09","54c9de9b4","276d50d32","728e27ca3","5244515e7","6149d16ec","82a7ae4c2","d03f4449b","0b968dc15","9a1e7f4ae","aaf3faf94","180378591","ee948e2af","7405e71e3","8153af641","a9455b89c","4c41d99c6","906c89c23","feb0953cb","7517c52a8","01b1d113f","79c754d77","4ece6ee48","f5f5ce928","f7fd6b107","f68a7ca78","5e0561dd5","de47d7097","042738327"], files: 100, ins: 23599, del: 1112,
-    desc: "A program that wants to type into a tab, run an action, close a tab or bring one to the front asks you first. The question shows the program, the tab, the whole text and the reason the program gives. Allow it once, always or for an hour, or block it. Reading a tab doesn't ask and is only listed. No answer within a minute is a no. This answers the worry upstream closed issue #9368 over.",
+    commits: ["4c0f1346d","f06a3fff7","c6431b8b7","9a8b1bf71","ba1bf6b06","c93869ebd","b2963be09","54c9de9b4","276d50d32","728e27ca3","5244515e7","6149d16ec","82a7ae4c2","d03f4449b","0b968dc15","9a1e7f4ae","aaf3faf94","180378591","ee948e2af","7405e71e3","8153af641","a9455b89c","4c41d99c6","906c89c23","feb0953cb","7517c52a8","01b1d113f","79c754d77","4ece6ee48","f5f5ce928","f7fd6b107","f68a7ca78","5e0561dd5","de47d7097","042738327","091d1cf20","ae8a382a0","ea5ffe9fa","ba04c404d","67e70619c","a5e938e39","adc1b56b2","5e772c056","d370ca7fb","5a36f5ff2","d375cf302","9e636c7b0","9711fb251","884cf3d01","3c382d57a","b21efad72"], files: 107, ins: 28742, del: 1938,
+    desc: "A program that wants to type into a tab, run an action, close a tab or bring one to the front asks you first. The question shows the program, why it asks, who started it, the tab and the whole text. Allow it once, always or for an hour, or block it. Reading a tab doesn't ask and is only listed. No answer within a minute means refused, and you can let the same request through the next time. This answers the worry upstream closed issue #9368 over.",
   },
   {
     id: "glyphs", title: "Programs can draw their own icons",
@@ -46,7 +46,7 @@ window.FEATURES = [
     cat: "links", catLabel: "Links", kind: "feature",
     after: "b86e596",
     dateAdded: "2026-12-28",
-    commits: ["75d2577ea","740e915dd","8af75507b","f4146411e","59fb55ef8","e353e1c13","b906ebb08","68d5e9bf8","b7d88b914","1d6651761","bbcd5488b","293801222","04a5782e7","761cfe8ae","48071e861","79c701188","dce1ebf94","a45472cab","68a789a6f","9d3f50261","bed21db62","0a2010ce0","97d5c063d","e538f7c1e","6e4923481","bddff0862","3c564a618","021d3f1c7","07131461e","ed9564f9c","51c0ef55c","195762c2d","f0f5cb9e1","0f1a5d1b9","fb6496a89","17111c143"], files: 194, ins: 22335, del: 5506,
+    commits: ["75d2577ea","740e915dd","8af75507b","f4146411e","59fb55ef8","e353e1c13","b906ebb08","68d5e9bf8","b7d88b914","1d6651761","bbcd5488b","293801222","04a5782e7","761cfe8ae","48071e861","79c701188","dce1ebf94","a45472cab","68a789a6f","9d3f50261","bed21db62","0a2010ce0","97d5c063d","e538f7c1e","6e4923481","bddff0862","3c564a618","021d3f1c7","07131461e","ed9564f9c","51c0ef55c","195762c2d","f0f5cb9e1","0f1a5d1b9","fb6496a89","17111c143","215125257"], files: 196, ins: 22373, del: 5509,
     desc: "Point at a link and one line says what it is: the state of a pull request or ticket, its title, its number and whether it is waiting for you. An arrow opens the same card in place, with the description, the comments and the details in tabs. Change a Jira status there and take it back with Undo, choose which fields the line shows, drag the card to a size that stays, or pin it and point at the next link.",
   },
   {
