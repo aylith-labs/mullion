@@ -1256,7 +1256,7 @@ namespace OutsideParts
             return both;
         }
 
-        const auto small = size * 0.55;
+        const auto cornerSize = size * 0.55;
         WUXC::Border corner;
         corner.Background(kit.Brush(Tone::Card));
         corner.CornerRadius(WUX::CornerRadiusHelper::FromUniformRadius(3));
@@ -1264,7 +1264,7 @@ namespace OutsideParts
         corner.HorizontalAlignment(WUX::HorizontalAlignment::Right);
         corner.VerticalAlignment(WUX::VerticalAlignment::Bottom);
         corner.Margin(WUX::ThicknessHelper::FromLengths(0, 0, -4, -3));
-        corner.Child(HostIcon(kit, host, path, small));
+        corner.Child(HostIcon(kit, host, path, cornerSize));
         both.Children().Append(corner);
         return both;
     }
