@@ -768,6 +768,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // What somebody said yes to is what they were looking at.
         const auto shown{ allow == Previews::HyperlinkWebAllow::BySetting ? nullptr : _link.preview.WebPage() };
 
+        // Yes was said in a menu, which can be beside the card. The answer is worth waiting for
+        // with the pointer still there.
+        if (allow != Previews::HyperlinkWebAllow::BySetting && !_pinned && !_inPane && !_pointerOver)
+        {
+            _stay = Stay::UntilBack;
+        }
+
         _cancel();
         const auto generation = ++_generation;
         if (const auto page = _link.preview.WebPage(); page && page.State() != Previews::HyperlinkWebState::Loading)
