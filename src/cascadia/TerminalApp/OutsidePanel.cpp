@@ -409,7 +409,8 @@ namespace OutsidePanel
         // Nothing done here is a click, a selection or a scroll in the terminal behind it.
         const auto keep = on([](Panel&, auto&&, const WUXI::PointerRoutedEventArgs& e) { e.Handled(true); });
         _root.PointerPressed(keep);
-        // A press on a button gives it the keyboard, which is not why somebody clicks it.
+        // Somebody with the mouse on the card is not in it with the keyboard, even if
+        // the keyboard was led there before. The buttons themselves never take it.
         _root.AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(WUXI::PointerEventHandler{ on([](Panel& self, auto&&, auto&&) { self._byKeys = false; }) }), true);
         _root.PointerReleased(keep);
         _root.PointerMoved(keep);
@@ -2915,19 +2916,15 @@ namespace OutsidePanel
             }
             WUXC::CheckBox box;
             box.MinWidth(0);
-            // Its square stands in the middle of the first 32 of its height. Two lines
-            // are 38, so they are drawn 3 higher. A margin would cut them off.
+            // Its square stands in the middle of its height, whatever that is, and so do
+            // the two lines. A margin of less than nothing around them would cut them off.
             box.MinHeight(32);
             box.Padding(Sides(10, 0, 0, 0));
-            box.Margin(Sides(10, 8, 10, 2));
+            box.Margin(Sides(10, 5, 10, 5));
             box.HorizontalAlignment(HorizontalAlignment::Stretch);
             box.HorizontalContentAlignment(HorizontalAlignment::Stretch);
             box.VerticalContentAlignment(VerticalAlignment::Center);
-            const auto line = lineOf(one, name, does, {});
-            Media::TranslateTransform higher;
-            higher.Y(-3);
-            line.RenderTransform(higher);
-            box.Content(line);
+            box.Content(lineOf(one, name, does, {}));
             box.IsChecked(ticked);
             // Then it is this very file that is kept, and no other version of it.
             const auto more = one.Client().Publisher().empty() ? Plain(RS_(L"OutsideControl_NoPublisher"), { does }) : does;
