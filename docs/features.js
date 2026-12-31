@@ -17,12 +17,20 @@
 window.RELEASE = "78ba52f";
 window.FEATURES = [
   {
+    id: "web-content", title: "See the file or page behind a link",
+    cat: "links", catLabel: "Links", kind: "feature",
+    after: "78ba52f",
+    dateAdded: "2026-12-31",
+    commits: ["db002891a","9a6f1d00c","156e8239a"], files: 23, ins: 756, del: 95,
+    desc: "Point at the address of a Markdown file, a text, a picture or a web page and the card shows it: the Markdown formatted, the code in colors, the page itself in a tab. A page on your own network asks once, and can be allowed for good.",
+  },
+  {
     id: "outside-control", title: "Other programs ask before they act",
     cat: "automation", catLabel: "Automation", kind: "feature",
     standout: true,
     after: "78ba52f",
     dateAdded: "2026-12-29",
-    commits: ["4c0f1346d","f06a3fff7","c6431b8b7","9a8b1bf71","ba1bf6b06","c93869ebd","b2963be09","54c9de9b4","276d50d32","728e27ca3","5244515e7","6149d16ec","82a7ae4c2","d03f4449b","0b968dc15","9a1e7f4ae","aaf3faf94","180378591","ee948e2af","7405e71e3","8153af641","a9455b89c","4c41d99c6","906c89c23","feb0953cb","7517c52a8","01b1d113f","79c754d77","4ece6ee48","f5f5ce928","f7fd6b107","f68a7ca78","5e0561dd5","de47d7097","042738327","091d1cf20","ae8a382a0","ea5ffe9fa","ba04c404d","67e70619c","a5e938e39","adc1b56b2","5e772c056","d370ca7fb","5a36f5ff2","d375cf302","9e636c7b0","9711fb251","884cf3d01","3c382d57a","b21efad72"], files: 107, ins: 28742, del: 1938,
+    commits: ["4c0f1346d","f06a3fff7","c6431b8b7","9a8b1bf71","ba1bf6b06","c93869ebd","b2963be09","54c9de9b4","276d50d32","728e27ca3","5244515e7","6149d16ec","82a7ae4c2","d03f4449b","0b968dc15","9a1e7f4ae","aaf3faf94","180378591","ee948e2af","7405e71e3","8153af641","a9455b89c","4c41d99c6","906c89c23","feb0953cb","7517c52a8","01b1d113f","79c754d77","4ece6ee48","f5f5ce928","f7fd6b107","f68a7ca78","5e0561dd5","de47d7097","042738327","091d1cf20","ae8a382a0","ea5ffe9fa","ba04c404d","67e70619c","a5e938e39","adc1b56b2","5e772c056","d370ca7fb","5a36f5ff2","d375cf302","9e636c7b0","9711fb251","884cf3d01","3c382d57a","b21efad72","ab577cf67","21dfb5910"], files: 111, ins: 28868, del: 1953,
     desc: "A program that wants to type into a tab, run an action, close a tab or bring one to the front asks you first. The question shows the program, why it asks, who started it, the tab and the whole text. Allow it once, always or for an hour, or block it. Reading a tab doesn't ask and is only listed. No answer within a minute means refused, and you can let the same request through the next time. This answers the worry upstream closed issue #9368 over.",
   },
   {

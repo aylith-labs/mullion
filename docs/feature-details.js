@@ -22,6 +22,41 @@
 //   upstream  what Microsoft did about it, where that is known
 window.FEATURE_DETAILS = {
 
+  "web-content": {
+    problem:
+      "Tools and agents print links to what they made: a report in Markdown, a chart, a page with the results, often on a small server on your own PC. The card showed a name and a size for the file, and a title for the page. To see what was in it you had to leave the terminal.",
+    how:
+      "The card now shows what is behind the address. Markdown is formatted and has its raw text beside it. Text, code and JSON are shown as they are, with colours, and a picture is the picture. A page has a tab <strong>Page</strong> with the page itself, which you can scroll and use. A page on the internet loads when you press that tab. One on your own network asks once, then opens as the page, and <strong>Always for</strong> its host stops the question. The page runs in a browser of its own: it starts without cookies, keeps nothing, and can't download, sign in, ask for permissions or make a sound.",
+    steps: [
+      "Print the address of a Markdown file or a picture on the web and point at it. The card opens with its content.",
+      "Point at the address of a page on your own PC or network. The line says <strong>On your network</strong>. Press <strong>Show page details</strong>, or the arrow beside it and <strong>Always for</strong> the host.",
+      "Press <strong>Details</strong> for its title and description, and <strong>Page</strong> to go back.",
+      "Press <strong>Show in pane</strong> to keep it beside the terminal.",
+    ],
+    settings: [
+      { key: "hyperlink.webDetails", def: "\"always\"", note: "always, ask or never: whether an address is read when you point at it. One on your own network asks first either way." },
+      { key: "hyperlink.webDetailsSites", def: "[]", note: "Hosts that never ask. One on your own network is <code>network:nas.lan</code>." },
+    ],
+    media: [
+      { base: "web-content-page", caption: "The report of a test run on a server on this PC. Page shows the page itself, in the theme of Mullion, and Details its title and address." },
+      { base: "web-content-markdown", caption: "A Markdown file behind an address, formatted. Raw text shows it as it was written." },
+      {
+        kind: "evidence",
+        caption: "What pointing at each address shows. Upstream shows the address for all of them.",
+        columns: ["Address of", "Shown"],
+        before: { label: "Windows Terminal (upstream)", rows: [["A Markdown file", "The address"], ["A picture", "The address"], ["A web page", "The address"]] },
+        after: { label: "Mullion", rows: [["A Markdown file", "The text, formatted, and as it was written"], ["A picture", "The picture and its size"], ["A web page", "Its title and description, and the page itself"]] },
+      },
+    ],
+    notes: [
+      "The first 384 KB of a text are read, and pictures up to 8 MB and 16 megapixels. A zip or a PDF has its name, type and size.",
+      "Pictures inside a Markdown file from the web are not fetched.",
+      "In the card, only a click on a link leaves the page, and it goes to your browser.",
+      "An address that looks like it holds a key is not read, whatever the setting.",
+      "The Page tab needs WebView2, which is part of Windows 11.",
+    ],
+  },
+
   "one-line-card": {
     problem:
       "Most of the time you point at a link to learn one thing: has this pull request merged, is this ticket mine. The card answered with a large box over the text you were reading, a row of buttons and a list of fields, and the state was somewhere in the middle of it. And whatever you wanted to do about it, such as moving a ticket on, still took a form or the browser.",
@@ -37,8 +72,8 @@ window.FEATURE_DETAILS = {
     ],
     settings: [
       { key: "hyperlink.openAs", def: "\"oneLine\"", note: "oneLine or fullCard: what you see first when you point at a link. Files and pictures open as the full card either way." },
-      { key: "hyperlink.webDetails", def: "\"always\"", note: "always, ask or never: whether a plain web page is asked for its title, description and picture. An address on your own network always asks first, and one that looks like it holds a key is never read." },
-      { key: "hyperlink.webDetailsSites", def: "[]", note: "Sites that load without asking while hyperlink.webDetails is ask. You add one from its card." },
+      { key: "hyperlink.webDetails", def: "\"always\"", note: "always, ask or never: whether a plain web page is asked for its title, description and picture. An address on your own network asks first, and one that looks like it holds a key is never read." },
+      { key: "hyperlink.webDetailsSites", def: "[]", note: "Sites that load without asking while hyperlink.webDetails is ask, and hosts on your own network, as <code>network:nas.lan</code>. You add one from its card." },
       { key: "hyperlink.fieldRows", def: "{}", note: "The rows of fields on file cards. Those of a service are in <code>integrations.&lt;id&gt;.rows</code>." },
     ],
     media: [
@@ -1041,6 +1076,7 @@ window.FEATURE_DETAILS = {
       "<b>What this does not protect against.</b> It stops a program from using Mullion's pipe without you knowing. It is no wall between programs that run as you, because Windows doesn't separate those. Such a program can still press keys and click like you, change Mullion's settings file or its saved answers and so allow itself anything, or read and use a key that another program keeps.",
       "An allowed program acts for whoever controls it. Another program can load itself into it, or tell it what to do if it is one that follows orders, such as an editor.",
       "Who started a request is a claim too. A program can say it was you, so read what it wants to do before you allow it.",
+      "An agent Mullion knows, such as Claude Code or Codex, has its own mark. The program Windows confirms is the small icon in the corner.",
       "A name in quotes is a claim. A script you blocked by name can come back under another one. It is then asked about again, not refused.",
       "A program that runs as administrator or as another user is outside of this altogether.",
       "A yes is a yes to what was shown. Mullion doesn't look into what the shell does with the text.",
