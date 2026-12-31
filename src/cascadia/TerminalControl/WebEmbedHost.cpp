@@ -533,7 +533,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                    &token));
         if (_IsWebPage)
         {
-            _restrict();
+            _confine();
             if (!_webView)
             {
                 return;
@@ -606,7 +606,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     // Everything a page of somebody else has no use for in a card. What cannot be taken
     // away is a reason not to show it.
-    void WebEmbedHost::_restrict()
+    void WebEmbedHost::_confine()
     {
         const auto allowed = [&]() -> HRESULT {
             winrt::com_ptr<ICoreWebView2Settings> settings;

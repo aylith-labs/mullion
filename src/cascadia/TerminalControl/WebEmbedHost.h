@@ -85,7 +85,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _create();
         void _configure();
-        void _restrict();
+        void _confine();
         void _failed();
         void _navigate();
         void _applyBounds();
