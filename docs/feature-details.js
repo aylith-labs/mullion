@@ -1209,7 +1209,7 @@ window.FEATURE_DETAILS = {
       { key: "hyperlink.tooltipMaxWidth", def: "640", note: "Cap on the card's width, further limited by the pane." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "link-card-hover-upstream", after: "link-card-hover", caption: "Hovering an OSC 8 link to a file in WSL: upstream's tooltip shows the raw file:/// URI and asks for Ctrl+Click; Mullion's card shows the path it will really open, previews the file, and carries the actions that were previously buried in a right-click menu." },
+      { kind: "compare", aligned: true, before: "link-card-hover-upstream", after: "link-card-hover", caption: "Hovering an OSC 8 link to a file in WSL: upstream's tooltip shows the raw file:/// URI and asks for Ctrl+Click; Mullion's card shows the file itself, with the actions that were previously buried in a right-click menu." },
     ],
     notes: [
       "The next card is a page of its own: <a href=\"feature.html?id=one-line-card\">Links answer in one line, and open into a full card</a>.",
@@ -1231,7 +1231,7 @@ window.FEATURE_DETAILS = {
       { key: "hyperlink.remoteFilePreviews", def: "false", note: "In a pane whose OSC 7 says it is on another machine (a shefrd pane showing a saved machine), read its paths from that machine through <code>shefrd machine read</code> instead of looking them up in WSL. The card says <em>on &lt;machine&gt;</em>; text files only, and a quiet <em>Preview unavailable</em> when the machine is not connected." },
     ],
     media: [
-      { kind: "compare", aligned: true, before: "link-card-hover-upstream", after: "link-card-hover", caption: "Hovering a file inside WSL: upstream shows only the file:/// URI as written; in Mullion the arrow shows what will actually open, the \\\\wsl.localhost path for this pane's distro." },
+      { kind: "compare", aligned: true, before: "link-card-hover-upstream", after: "link-card-hover", caption: "Hovering a file inside WSL: upstream shows only the file:/// URI as written; Mullion finds the file through this pane's distribution and shows what is in it." },
     ],
     notes: [
       "Resolution is deliberately gated on the pane really being WSL. Without that, a Windows program printing <code>file:///etc/hosts</code> into a PowerShell tab would silently resolve against whichever distro is default.",
@@ -1240,7 +1240,7 @@ window.FEATURE_DETAILS = {
 
   "plain-click": {
     media: [
-      { kind: "compare", aligned: true, before: "plain-click-hover-upstream", after: "plain-click-hover", caption: "Hovering a URL: upstream's tooltip says Ctrl+Click to follow link; Mullion's card asks for no modifier, because a plain click follows it, and offers Open, Copy link and Show in pane." },
+      { kind: "compare", aligned: true, before: "plain-click-hover-upstream", after: "plain-click-hover", caption: "Hovering a URL: upstream's tooltip says Ctrl+Click to follow link; Mullion's card asks for no modifier, because a plain click follows it, and has buttons to copy the link and to open it." },
     ],
     problem:
       "Opening a link meant Ctrl+clicking it, and inside anything using the mouse — tmux, an editor, a TUI — links stopped being clickable at all, because the application had taken the mouse.",
