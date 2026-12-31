@@ -132,7 +132,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         _full.area = Controls::Border{};
         _put(root, _full.area, below ? 4 : 1, 0);
-        _put(root, _buildFoot(), below ? 5 : 2, 0);
+        // A pane without a link has nothing to do with it: its own buttons are in the first line.
+        if (!_inPane || !_link.uri.empty())
+        {
+            _put(root, _buildFoot(), below ? 5 : 2, 0);
+        }
         _fillArea();
         return root;
     }
@@ -1591,12 +1595,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         const auto left = _across();
         _full.foot = left;
-        const auto empty = _inPane && _link.uri.empty();
         const auto add = [&](const Controls::Button& button) {
             button.Margin(ThicknessHelper::FromLengths(left.Children().Size() ? 2 : 0, 0, 0, 0));
             left.Children().Append(button);
         };
-        if (settings.actionsEnabled && !empty)
+        if (settings.actionsEnabled)
         {
             if (_canOpen())
             {
