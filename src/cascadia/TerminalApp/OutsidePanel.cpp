@@ -211,10 +211,11 @@ namespace OutsidePanel
 
 #pragma region The badge
 
-    Badge BadgeOf(const MTSM::OutsideControl& control)
+    Badge BadgeOf(const MTSM::OutsideControl& control, bool open)
     {
         Badge badge;
-        badge.tip = RS_(L"OutsideControl_BadgeTip");
+        badge.open = open;
+        badge.tip = open ? RS_(L"OutsideControl_BadgeClose") : RS_(L"OutsideControl_BadgeTip");
         if (const auto count = control.Questions().Size())
         {
             badge.kind = BadgeKind::Asking;
@@ -235,7 +236,7 @@ namespace OutsidePanel
             badge.text = hstring{ RS_fmt(L"OutsideControl_BadgeRefused", count) };
             return badge;
         }
-        if (const auto count = control.Unseen())
+        if (const auto count = open ? 0 : control.Unseen())
         {
             badge.number = count > 99 ? hstring{ L"99+" } : winrt::to_hstring(count);
             badge.tip = count == 1 ? RS_(L"OutsideControl_BadgeOneNew") : hstring{ RS_fmt(L"OutsideControl_BadgeNew", count) };
@@ -276,7 +277,8 @@ namespace OutsidePanel
         }
         button.Content(row);
         Name(button, badge.text.empty() ? badge.tip : hstring{ std::wstring{ badge.text } + (badge.number.empty() ? L"" : L" ") + badge.number + L". " + badge.tip });
-        Tip(button, badge.tip);
+        // It would lie on the heading of the open list, and say what everybody sees.
+        Tip(button, badge.open ? hstring{} : badge.tip);
     }
 
     Notice NoticeOf(const MTSM::OutsideQuestion& question)

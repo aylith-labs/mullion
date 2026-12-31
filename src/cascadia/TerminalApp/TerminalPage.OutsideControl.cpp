@@ -237,6 +237,7 @@ namespace winrt::TerminalApp::implementation
             _placeOutside();
         }
         _outsideTabAsked(shown ? _outside->TabAsked() : 0);
+        _drawOutsideBadge();
     }
 
     void TerminalPage::_placeOutside()
@@ -279,7 +280,7 @@ namespace winrt::TerminalApp::implementation
         }
         const auto control = OutsideControl::SharedInstance();
         const auto button = winrt::get_self<TabRowControl>(_tabRow)->OutsideButton();
-        const auto badge = OutsidePanel::BadgeOf(control);
+        const auto badge = OutsidePanel::BadgeOf(control, _outside->IsListOpen());
         if (button.Visibility() != Visibility::Visible)
         {
             // A Mullion that nothing outside drives looks like it always did.

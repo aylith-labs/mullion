@@ -67,11 +67,13 @@ namespace OutsidePanel
         winrt::hstring text;
         winrt::hstring number;
         winrt::hstring tip;
+        // The list hangs right below it.
+        bool open{ false };
 
         bool operator==(const Badge&) const = default;
     };
 
-    Badge BadgeOf(const MTSM::OutsideControl& control);
+    Badge BadgeOf(const MTSM::OutsideControl& control, bool open);
     void PaintBadge(const WUXC::Button& button, const Kit& kit, const Badge& badge);
 
     // A question in three lines of plain text, for a notification.
