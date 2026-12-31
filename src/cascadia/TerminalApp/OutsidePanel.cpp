@@ -95,6 +95,32 @@ namespace OutsidePanel
         return std::all_of(begin(asks), end(asks), [&](const MTSM::OutsideAsk& ask) { return ask.Request().Tab() == tab; });
     }
 
+    // Down to where its links lead.
+    static bool IsSameReason(const MTSM::OutsideReason& a, const MTSM::OutsideReason& b)
+    {
+        if (!a || !b)
+        {
+            return !a && !b;
+        }
+        const auto same = [](const MTSM::OutsideReasonBlock& one, const MTSM::OutsideReasonBlock& other) {
+            const auto spans = one.Spans();
+            const auto others = other.Spans();
+            return one.Kind() == other.Kind() && one.Number() == other.Number() && std::equal(begin(spans), end(spans), begin(others), end(others));
+        };
+        const auto blocks = a.Blocks();
+        const auto others = b.Blocks();
+        return a.Pictures() == b.Pictures() && a.Hidden() == b.Hidden() && a.Misnamed() == b.Misnamed() && a.Cut() == b.Cut() &&
+               std::equal(begin(blocks), end(blocks), begin(others), end(others), same);
+    }
+
+    // A key that types something, and no shortcut.
+    static bool IsTyping(VirtualKey key) noexcept
+    {
+        const auto code = static_cast<int>(key);
+        const auto types = (code >= '0' && code <= '9') || (code >= 'A' && code <= 'Z') || (code >= VK_NUMPAD0 && code <= VK_DIVIDE) || (code >= VK_OEM_1 && code <= VK_OEM_102);
+        return types && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0;
+    }
+
     static bool _isSameOrigin(const MTSM::OutsideQuestion& question)
     {
         const auto asks = question.Asks();
@@ -381,6 +407,8 @@ namespace OutsidePanel
         // Nothing done here is a click, a selection or a scroll in the terminal behind it.
         const auto keep = on([](Panel&, auto&&, const WUXI::PointerRoutedEventArgs& e) { e.Handled(true); });
         _root.PointerPressed(keep);
+        // A press on a button gives it the keyboard, which is not why somebody clicks it.
+        _root.AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(WUXI::PointerEventHandler{ on([](Panel& self, auto&&, auto&&) { self._byKeys = false; }) }), true);
         _root.PointerReleased(keep);
         _root.PointerMoved(keep);
         _root.PointerWheelChanged(keep);
@@ -539,7 +567,23 @@ namespace OutsidePanel
             // The question stands in another window. Here it is on top of the list.
             ToggleList();
         }
-        return _root.Visibility() == Visibility::Visible && _frame.Focus(FocusState::Keyboard);
+        _byKeys = _root.Visibility() == Visibility::Visible && _frame.Focus(FocusState::Keyboard);
+        return _byKeys;
+    }
+
+    void Panel::_toTerminal()
+    {
+        _byKeys = false;
+        if (_host.focusTerminal)
+        {
+            _host.focusTerminal();
+        }
+    }
+
+    // The frame around what has the keyboard is for those who use it.
+    FocusState Panel::_focusLook() const noexcept
+    {
+        return _byKeys ? FocusState::Keyboard : FocusState::Programmatic;
     }
 
     void Panel::MoveTo(const Place& place)
@@ -1137,6 +1181,13 @@ namespace OutsidePanel
     {
         const auto key = e.OriginalKey();
         const auto isPress = key == VirtualKey::Enter || key == VirtualKey::Space;
+        _byKeys = _byKeys || isPress || key == VirtualKey::Tab || (key >= VirtualKey::Left && key <= VirtualKey::Down);
+        if (_over && !_list && IsTyping(key) && _now() - _overSince >= RestTime)
+        {
+            // There is nothing to answer any more, so this is meant for the terminal.
+            _toTerminal();
+            return;
+        }
         if (IsHeldPress(e) || (isPress && e.OriginalSource() == _frame))
         {
             // The question itself has nothing to press.
@@ -1148,10 +1199,7 @@ namespace OutsidePanel
             // The question stays, and goes on waiting.
             e.Handled(true);
             const auto list = _list;
-            if (_host.focusTerminal)
-            {
-                _host.focusTerminal();
-            }
+            _toTerminal();
             if (list)
             {
                 CloseList();
@@ -1363,6 +1411,8 @@ namespace OutsidePanel
         const auto over = question && _isOver(*question);
         const auto shown = question ? question->Id() : 0;
         const auto isNew = shown != _shown;
+        const auto hasEnded = over && _ended != shown;
+        _ended = over ? shown : 0;
         const auto narrow = _narrow();
         _drawnNarrow = narrow;
         if (isNew)
@@ -1473,9 +1523,9 @@ namespace OutsidePanel
                 _root.Visibility(Visibility::Collapsed);
                 _lastLeft = -1;
                 _spots.clear();
-                if (focused && _host.focusTerminal)
+                if (focused)
                 {
-                    _host.focusTerminal();
+                    _toTerminal();
                 }
                 if (_host.changed)
                 {
@@ -1625,7 +1675,13 @@ namespace OutsidePanel
             _lookWhere();
             _onceSeen();
 
-            if (focused)
+            if (focused && !_byKeys && !_list && (isNew || hasEnded))
+            {
+                // Somebody clicked in what stood here before. What they type now is not
+                // for a question that came meanwhile, or for one that is over.
+                _toTerminal();
+            }
+            else if (focused)
             {
                 const auto found = _keys.find(*focused);
                 const auto control = !isNew && !focused->empty() && found != _keys.end() ? found->second.get() : WUXC::Control{ nullptr };
@@ -1634,9 +1690,9 @@ namespace OutsidePanel
                     // A button that has not been laid out yet doesn't keep the focus.
                     _root.UpdateLayout();
                 }
-                if (!control || !control.Focus(FocusState::Keyboard))
+                if (!control || !control.Focus(_focusLook()))
                 {
-                    _frame.Focus(FocusState::Keyboard);
+                    _frame.Focus(_focusLook());
                 }
             }
             _announce();
@@ -2553,6 +2609,11 @@ namespace OutsidePanel
             const auto text = !request.Text().empty() && request.Kind() == Kind::Type;
             reasons.push_back({ text ? _typedText(request) : hstring{ std::wstring{ Did(request) } + L" " + Where(request) }, text, request.Reason() });
         }
+        // The same words for all of them are said once.
+        if (reasons.size() > 1 && std::all_of(reasons.begin(), reasons.end(), [&](const Reason& one) { return IsSameReason(one.reason, reasons.front().reason); }))
+        {
+            reasons.resize(1);
+        }
         ReasonLook look;
         look.open = _reasonOpen;
         look.wire = [this](const WUXC::Button& button, bool open) {
@@ -2845,15 +2906,17 @@ namespace OutsidePanel
             WUXC::CheckBox box;
             box.MinWidth(0);
             // Its square stands in the middle of the first 32 of its height. Two lines
-            // are 38, so they reach out by 3 above and below.
+            // are 38, so they are drawn 3 higher. A margin would cut them off.
             box.MinHeight(32);
             box.Padding(Sides(10, 0, 0, 0));
-            box.Margin(Sides(10, 8, 10, 8));
+            box.Margin(Sides(10, 8, 10, 2));
             box.HorizontalAlignment(HorizontalAlignment::Stretch);
             box.HorizontalContentAlignment(HorizontalAlignment::Stretch);
             box.VerticalContentAlignment(VerticalAlignment::Center);
             const auto line = lineOf(one, name, does, {});
-            line.Margin(Sides(0, -3, 0, -3));
+            Media::TranslateTransform higher;
+            higher.Y(-3);
+            line.RenderTransform(higher);
             box.Content(line);
             box.IsChecked(ticked);
             // Then it is this very file that is kept, and no other version of it.
@@ -2914,6 +2977,7 @@ namespace OutsidePanel
 
         const auto answers = Columns({ 0, 0, -1 }, 8);
         answers.Padding(Sides(44, 12, 14, 14));
+        card.Children().Append(answers);
         const auto add = [&](int32_t column, const WUXC::Button& button) {
             At(answers, column, button);
             _answers.push_back(button);
@@ -3128,7 +3192,7 @@ namespace OutsidePanel
         {
             const auto at = _keys.find(*focused);
             const auto control = at == _keys.end() ? WUXC::Control{ nullptr } : at->second.get();
-            (control ? control : _frame.as<WUXC::Control>()).Focus(FocusState::Keyboard);
+            (control ? control : _frame.as<WUXC::Control>()).Focus(_focusLook());
         }
     }
 
@@ -3249,7 +3313,7 @@ namespace OutsidePanel
             _root.UpdateLayout();
             const auto at = _keys.find(*focused);
             const auto control = at == _keys.end() ? WUXC::Control{ nullptr } : at->second.get();
-            (control ? control : _frame.as<WUXC::Control>()).Focus(FocusState::Keyboard);
+            (control ? control : _frame.as<WUXC::Control>()).Focus(_focusLook());
         }
     }
 
@@ -3339,7 +3403,7 @@ namespace OutsidePanel
         put(isWide ? 3 : isLast ? 1 : 2, isLast ? 2 : 0, isLast ? 2 : 1, _outcome(verdict));
 
         const auto when = _kit->Text(_when(entry.When()), Tone::Quiet, 12);
-        when.HorizontalAlignment(isWide || isLast ? HorizontalAlignment::Right : HorizontalAlignment::Left);
+        when.HorizontalAlignment(HorizontalAlignment::Right);
         Tip(when, DateTimeOf(entry.When()));
         put(isWide ? 4 : 2, isWide || isLast ? 0 : 1, 1, when);
 

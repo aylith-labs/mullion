@@ -229,6 +229,8 @@ namespace OutsidePanel
         void _openMenu(const WUX::FrameworkElement& at, const WUXC::MenuFlyout& menu);
 
         std::optional<std::wstring> _focusedKey() const;
+        void _toTerminal();
+        WUX::FocusState _focusLook() const noexcept;
         void _onKey(const WUX::Input::KeyRoutedEventArgs& e);
         void _announce();
 
@@ -304,7 +306,11 @@ namespace OutsidePanel
         bool _firstLater{ false };
         // The programs on the first card that have nothing to choose.
         bool _firstOpen{ false };
+        // The keyboard is in here because somebody uses it here, not because of a click.
+        bool _byKeys{ false };
         uint64_t _shown{ 0 };
+        // The question that was drawn as over.
+        uint64_t _ended{ 0 };
         uint64_t _tabAsked{ 0 };
         uint64_t _announced{ 0 };
         // Rows that are open, those of them whose reason is, and those in which
