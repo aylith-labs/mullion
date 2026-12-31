@@ -2469,7 +2469,7 @@ namespace OutsidePanel
             }
             const auto request = other.Asks().GetAt(0).Request();
             const auto line = Columns({ 20, 0, -1, 0, 16 }, 10);
-            At(line, 0, ProgramIcon(*_kit, other.Client().Host(), other.Client().Path(), 20));
+            At(line, 0, ProgramIcon(*_kit, other.Name(), other.Client().Host(), other.Client().Path(), 20));
             At(line, 1, _kit->Text(NameOf(other), Tone::Text, 14, true)).MaxWidth(220);
             const auto what = other.Asks().Size() > 1 ? hstring{ RS_fmt(L"OutsideControl_Things", other.Asks().Size()) } : hstring{ std::wstring{ Did(request) } + L" " + Where(request) };
             At(line, 2, _kit->Text(what, Tone::Quiet));
@@ -2609,7 +2609,7 @@ namespace OutsidePanel
         keep(upper, &Panel::_upper);
         card.Children().Append(upper);
 
-        const auto icon = question.IsTest() ? FrameworkElement{ _kit->Icon(Mark::Terminal, Tone::Text, 18) } : ProgramIcon(*_kit, client.Host(), client.Path(), 20);
+        const auto icon = question.IsTest() ? FrameworkElement{ _kit->Icon(Mark::Terminal, Tone::Text, 18) } : ProgramIcon(*_kit, question.Name(), client.Host(), client.Path(), 20);
         const auto refuse = _icon(Mark::Close, over ? RS_(L"OutsideControl_Close") : RS_(L"OutsideControl_RefuseOnce"), L"refuse", false, [over, id = question.Id(), revision = question.Revision()](Panel& self) {
             if (over)
             {
@@ -2789,7 +2789,7 @@ namespace OutsidePanel
             const auto line = Columns({ 20, -1, 0, 0, 0 }, 10);
             line.MinHeight(48);
             line.Padding(Sides(0, 4, 0, 4));
-            At(line, 0, ProgramIcon(*_kit, entry.Client().Host(), entry.Client().Path(), 20));
+            At(line, 0, ProgramIcon(*_kit, entry.Name(), entry.Client().Host(), entry.Client().Path(), 20));
 
             const auto texts = At(line, 1, Column());
             texts.VerticalAlignment(VerticalAlignment::Center);
@@ -2884,7 +2884,7 @@ namespace OutsidePanel
         const auto lineOf = [&](const MTSM::OutsideCandidate& one, const hstring& name, const hstring& does, const hstring& asks) {
             const auto client = one.Client();
             const auto line = Columns({ 20, -1, 0 }, 10);
-            At(line, 0, ProgramIcon(*_kit, client.Host(), client.Path(), 20));
+            At(line, 0, ProgramIcon(*_kit, one.Name(), client.Host(), client.Path(), 20));
             const auto texts = At(line, 1, Column());
             texts.VerticalAlignment(VerticalAlignment::Center);
             const auto who = _kit->Text(name, Tone::Text, 14, true);
@@ -3382,7 +3382,7 @@ namespace OutsidePanel
             line.RowSpacing(2);
         }
 
-        put(0, 0, 1, ProgramIcon(*_kit, client.Host(), client.Path(), 20));
+        put(0, 0, 1, ProgramIcon(*_kit, entry.Name(), client.Host(), client.Path(), 20));
         const auto who = _kit->Text(name, Tone::Text, 14, true);
         TipWhenCut(who, name);
         put(1, 0, 1, who);

@@ -530,7 +530,7 @@ namespace OutsideSettings
             const auto name = _nameOf(program);
 
             const auto line = columns();
-            At(line, 0, ProgramIcon(*_kit, program.Host(), program.Path(), 20));
+            At(line, 0, ProgramIcon(*_kit, program.Name(), program.Host(), program.Path(), 20));
             const auto title = At(line, 1, _kit->Text(name, Tone::Text, 14, true));
             TipWhenCut(title, name);
             const auto what = _kit->Text(may, blocked ? Tone::Bad : Tone::Text, 13);
@@ -668,7 +668,7 @@ namespace OutsideSettings
         const auto blocked = program.IsBlocked();
 
         const auto head = Columns({ 20, -1, 0 }, 8);
-        At(head, 0, ProgramIcon(*_kit, program.Host(), program.Path(), 20));
+        At(head, 0, ProgramIcon(*_kit, program.Name(), program.Host(), program.Path(), 20));
         const auto title = At(head, 1, _kit->Text(name, Tone::Text, 14, true));
         TipWhenCut(title, name);
         const auto forget = blocked                                  ? RS_(L"OutsideControlPage_Unblock") :

@@ -29,6 +29,7 @@ namespace ControlUnitTests
         const auto claude = Agents::Find(L"claude");
         VERIFY_IS_TRUE(claude && claude->Name == L"Claude Code");
         VERIFY_IS_TRUE(Agents::Find(L"Claude-Code") == claude);
+        VERIFY_IS_TRUE(Agents::Find(L"Claude Code") == claude);
         const auto cursor = Agents::Find(L"cursor-agent");
         VERIFY_IS_TRUE(cursor && cursor->Id == L"cursor");
         VERIFY_IS_NULL(Agents::Find(L""));
@@ -43,7 +44,7 @@ namespace ControlUnitTests
         {
             VERIFY_IS_FALSE(agent.Id.empty() || agent.Name.empty());
             std::set<std::wstring_view> own{ agent.Id };
-            for (const auto name : { agent.Program, agent.App })
+            for (const auto name : { agent.Name, agent.Program, agent.App })
             {
                 if (!name.empty())
                 {

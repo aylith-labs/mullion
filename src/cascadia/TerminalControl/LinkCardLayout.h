@@ -210,7 +210,7 @@ namespace Microsoft::Terminal::LinkCard
     }
 
     // `widest` is the width of the card in whichever form is wider, so that unfolding it
-    // never has to move its left edge.
+    // rarely has to move its left edge. See LineLeft for a line that is narrower.
     inline Anchor Place(const Box& link, const std::optional<double> pointer, const Extent& pane, const double widest, const double fullHeight)
     {
         const auto start = StartOf(link, pointer);
@@ -220,6 +220,14 @@ namespace Microsoft::Terminal::LinkCard
         const auto left = anchor.growsLeft ? std::min(pane.width - PanePadding, start + 24) - widest : start;
         anchor.left = Limit(left, PanePadding, pane.width - PanePadding - widest);
         return anchor;
+    }
+
+    // Where one line goes when the full card, which may be much wider, would start at `left`.
+    // As near to that as it can be without ending before its link or starting after it.
+    inline double LineLeft(const Box& link, const std::optional<double> pointer, const double left, const double width)
+    {
+        const auto start = StartOf(link, pointer);
+        return Limit(left, start + 24 - width, start);
     }
 
     inline double WidthFor(const double wanted, const bool line, const double paneWidth)

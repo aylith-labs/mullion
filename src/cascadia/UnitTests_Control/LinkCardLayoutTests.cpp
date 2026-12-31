@@ -27,6 +27,7 @@ namespace ControlUnitTests
         TEST_METHOD(OnlyAChosenLimitShrinksIt);
         TEST_METHOD(OpensOnTheSideWithRoom);
         TEST_METHOD(StaysInsideThePane);
+        TEST_METHOD(ALineStaysAtItsLink);
         TEST_METHOD(NoTallerThanItsText);
         TEST_METHOD(GripsKeepTheLinkSideStill);
         TEST_METHOD(ResizingHoldsTheOtherEdge);
@@ -115,6 +116,39 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(188.0, Place({ 100, 100, 400, 120 }, 200, Pane, 480, 360).left);
         VERIFY_ARE_EQUAL(124.0, Place({ 100, 100, 400, 120 }, std::nullopt, Pane, 480, 360).left);
         VERIFY_IS_TRUE(Place({ 900, 100, 1100, 120 }, 1000, Pane, 480, 360).growsLeft);
+    }
+
+    void LinkCardLayoutTests::ALineStaysAtItsLink()
+    {
+        // A full card somebody made 1253 wide, and a line of 836 at a link on the right.
+        const Box link{ 1355, 164, 1459, 180 };
+        const auto wide = Place(link, 1395, { 2200, 1300 }, 1253, 679);
+        VERIFY_IS_TRUE(wide.growsLeft);
+        VERIFY_IS_TRUE(wide.left + 836 < link.left);
+        VERIFY_ARE_EQUAL(1407.0, LineLeft(link, 1395, wide.left, 836) + 836);
+        // With room for both forms nothing changes.
+        VERIFY_ARE_EQUAL(188.0, LineLeft({ 100, 100, 400, 120 }, 200, 188, 700));
+
+        for (const auto paneWidth : { 700.0, 1200.0, 2560.0 })
+        {
+            for (const auto full : { 480.0, 1253.0, 3000.0 })
+            {
+                for (const auto wanted : { 240.0, 500.0, 836.0 })
+                {
+                    const auto width = std::min(wanted, paneWidth - 2 * PanePadding);
+                    const auto widest = std::max(width, std::min(full, paneWidth - 2 * PanePadding));
+                    for (auto x = 20.0; x <= paneWidth - 20; x += 20)
+                    {
+                        const Box at{ x - 10, 100, x + 10, 120 };
+                        const auto start = Place(at, x, { paneWidth, 800 }, widest, 360).left;
+                        // The card is kept in the pane after that.
+                        const auto left = Limit(LineLeft(at, x, start, width), PanePadding, paneWidth - PanePadding - width);
+                        VERIFY_IS_TRUE(left <= x);
+                        VERIFY_IS_TRUE(left + width >= x);
+                    }
+                }
+            }
+        }
     }
 
     void LinkCardLayoutTests::NoTallerThanItsText()

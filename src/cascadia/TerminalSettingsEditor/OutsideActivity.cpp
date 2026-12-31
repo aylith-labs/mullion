@@ -501,7 +501,7 @@ namespace OutsideSettings
         put(1, who);
         if (line.sameProgram)
         {
-            At(who, 0, ProgramIcon(*_kit, _hostOf(line), hstring{ line.newest.exe }, 20));
+            At(who, 0, ProgramIcon(*_kit, NameInLog(line.newest), _hostOf(line), hstring{ line.newest.exe }, 20));
         }
         TipWhenCut(At(who, 1, _kit->Text(name, line.sameProgram ? Tone::Text : Tone::Quiet, 14)), name);
 

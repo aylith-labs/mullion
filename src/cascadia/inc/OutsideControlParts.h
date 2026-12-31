@@ -26,6 +26,7 @@
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Documents.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
@@ -41,6 +42,7 @@
 
 #include "ActivityLogReader.h"
 #include "FileIcons.h"
+#include "KnownAgents.h"
 #include "OutsideControlRecord.h"
 #include "../TerminalControl/LinkCardIcons.h"
 
@@ -1135,7 +1137,7 @@ namespace OutsideParts
 #pragma endregion
 
     // The program as Windows confirms it, never one it claims to be.
-    inline WUX::FrameworkElement ProgramIcon(const Kit& kit, MTSM::OutsideHost host, const winrt::hstring& path, double size)
+    inline WUX::FrameworkElement HostIcon(const Kit& kit, MTSM::OutsideHost host, const winrt::hstring& path, double size)
     {
         WUXC::Border frame;
         frame.Width(size);
@@ -1199,6 +1201,72 @@ namespace OutsideParts
             break;
         }
         return frame;
+    }
+
+    // The mark of a coding agent, if it is one Mullion knows. For a script that is a claim, like
+    // the name in quotes beside it, so what Windows confirms stays in its corner.
+    inline WUX::FrameworkElement ProgramIcon(const Kit& kit, const winrt::hstring& name, MTSM::OutsideHost host, const winrt::hstring& path, double size)
+    {
+        const auto isConfirmed = host == MTSM::OutsideHost::None;
+        std::wstring_view called{ name };
+        if (isConfirmed)
+        {
+            called = path;
+            called.remove_prefix(called.find_last_of(L"\\/") + 1);
+            called = called.substr(0, called.find_last_of(L'.'));
+        }
+        const auto agent = ::Mullion::Agents::Find(called);
+        if (!agent || agent->Icon.empty())
+        {
+            return HostIcon(kit, host, path, size);
+        }
+
+        WUXC::Grid both;
+        both.Width(size);
+        both.Height(size);
+        WUX::Automation::AutomationProperties::SetAccessibilityView(both, WUX::Automation::Peers::AccessibilityView::Raw);
+        try
+        {
+            WUX::Shapes::Path mark;
+            // A geometry belongs to one parent only, so every icon gets its own.
+            mark.Data(WUX::Markup::XamlBindingHelper::ConvertValue(winrt::xaml_typename<WUX::Media::Geometry>(), winrt::box_value(winrt::hstring{ agent->Icon })).as<WUX::Media::Geometry>());
+            if (agent->Color == ::Mullion::Agents::NoColor)
+            {
+                mark.Fill(kit.Brush(Tone::Text));
+            }
+            else
+            {
+                mark.Fill(WUX::Media::SolidColorBrush{ winrt::Windows::UI::Color{ 0xFF, static_cast<uint8_t>(agent->Color >> 16), static_cast<uint8_t>(agent->Color >> 8), static_cast<uint8_t>(agent->Color) } });
+            }
+            WUXC::Canvas box;
+            box.Width(16);
+            box.Height(16);
+            box.Children().Append(mark);
+            WUXC::Viewbox scaled;
+            scaled.Child(box);
+            both.Children().Append(scaled);
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+            return HostIcon(kit, host, path, size);
+        }
+        if (isConfirmed)
+        {
+            return both;
+        }
+
+        const auto small = size * 0.55;
+        WUXC::Border corner;
+        corner.Background(kit.Brush(Tone::Card));
+        corner.CornerRadius(WUX::CornerRadiusHelper::FromUniformRadius(3));
+        corner.Padding(WUX::ThicknessHelper::FromUniformLength(1));
+        corner.HorizontalAlignment(WUX::HorizontalAlignment::Right);
+        corner.VerticalAlignment(WUX::VerticalAlignment::Bottom);
+        corner.Margin(WUX::ThicknessHelper::FromLengths(0, 0, -4, -3));
+        corner.Child(HostIcon(kit, host, path, small));
+        both.Children().Append(corner);
+        return both;
     }
 
     inline WUXC::Button Pressable(const Kit& kit, std::wstring_view style, const WUX::UIElement& content, const winrt::hstring& name, const winrt::hstring& tip, std::function<void()> click)

@@ -68,14 +68,14 @@ namespace Mullion::Agents
         }
     }
 
-    // By the name of its program, or by what it calls itself. Null when it is not one we know.
+    // By its name, that of its program, or what it calls itself. Null when it is not one we know.
     constexpr const Agent* Find(const std::wstring_view name) noexcept
     {
         if (!name.empty())
         {
             for (const auto& agent : Known)
             {
-                if (details::Same(name, agent.Id) || details::Same(name, agent.Program) || details::Same(name, agent.App))
+                if (details::Same(name, agent.Id) || details::Same(name, agent.Name) || details::Same(name, agent.Program) || details::Same(name, agent.App))
                 {
                     return &agent;
                 }
