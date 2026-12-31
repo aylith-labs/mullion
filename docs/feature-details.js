@@ -1028,7 +1028,7 @@ window.FEATURE_DETAILS = {
     media: [
       { kind: "compare", aligned: true, before: "outside-control-upstream", after: "outside-control", caption: "The same script wants to type a command into another tab. Windows Terminal (1.25.3551) has no way for it to ask, so nothing happens. Mullion shows you the reason and the command, and waits." },
       { base: "outside-control-tab", caption: "The tab the question is about has a line under its name, and the badge counts what waits." },
-      { base: "outside-control-first", caption: "The first time, a card says which programs did something from outside in the last 30 days. These are scripts, which Mullion can't tell apart by itself, so there is nothing to choose: each asks when it comes again." },
+      { base: "outside-control-first", caption: "The first time, a card shows which programs did something from outside in the last 30 days, so you can keep the ones you trust. Scripts are folded below, because they can only be allowed when they ask." },
       { base: "outside-control-refused", caption: "Nobody answered in time. The card says that the request was refused and nothing was done, and can let the same request through the next time." },
       { base: "outside-control-reason", caption: "An agent session asks, and the last line of the reason names it. The reason can have lists, code and bold words. A link shows its real address and can't be pressed. Pictures are left out and nothing is loaded." },
       { base: "outside-control-details", caption: "Details keeps apart what Windows confirms and what the program could have made up. A script's name is in quotes, because it is only what the script says." },
