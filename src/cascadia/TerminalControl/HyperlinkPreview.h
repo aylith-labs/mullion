@@ -257,9 +257,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         HyperlinkPreviewHelpers() = default;
 
         static bool HasNestedPreview();
-        static Windows::UI::Xaml::Controls::RichTextBlock CreateTextView(const hstring& text, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth);
-        static Windows::UI::Xaml::Controls::RichTextBlock CreateSlackView(const hstring& text, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth);
-        static void AttachLinkTooltips(const Windows::UI::Xaml::FrameworkElement& root, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth);
+        // The cards of links that are in this element.
+        static bool HasPreviewFrom(const Windows::UI::Xaml::DependencyObject& root);
+        static void ClosePreviewsFrom(const Windows::UI::Xaml::DependencyObject& root, bool alsoInUse);
+        static Windows::UI::Xaml::Controls::RichTextBlock CreateTextView(const hstring& text, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth, uint64_t window = 0);
+        static Windows::UI::Xaml::Controls::RichTextBlock CreateSlackView(const hstring& text, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth, uint64_t window = 0);
+        static void AttachLinkTooltips(const Windows::UI::Xaml::FrameworkElement& root, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool compact, int32_t depth, uint64_t window = 0);
 
         static Windows::UI::Xaml::FrameworkElement CreateFileView(const Control::HyperlinkPreview& preview, bool compact);
         static Windows::UI::Xaml::Media::Brush BadgeBrush(const hstring& color);

@@ -69,8 +69,9 @@ namespace Microsoft.Terminal.Settings.Model
         NearLink
     };
 
-    // What pointing at a link shows first. The card switches between the two.
-    // Files and pictures always open as the full card.
+    // What pointing at a link shows first. The card switches between the two, and
+    // the next one of its kind opens the way it was left. Files and pictures start
+    // as the full card.
     enum HyperlinkOpenAs
     {
         OneLine = 0,

@@ -1175,7 +1175,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     self._requestClose(false);
                 }));
             }
-            _line.acts.Children().Append(_pinButton());
+            if (!_host.nested)
+            {
+                _line.acts.Children().Append(_pinButton());
+            }
             _addTail(_line.acts, 0);
             LineHost().Content(_line.root);
             return;

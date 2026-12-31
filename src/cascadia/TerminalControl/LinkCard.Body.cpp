@@ -6,6 +6,7 @@
 
 #include "pch.h"
 #include "LinkCard.h"
+#include "HyperlinkPreview.h"
 #include "../../types/inc/utils.hpp"
 #include "../inc/WebAddress.h"
 #include <LibraryResources.h>
@@ -905,14 +906,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 const auto base = _link.preview ? _link.preview.ResolvedUri() : winrt::hstring{};
                 const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::ConvertFromService(text, base, _link.preview ? _link.preview.IntegrationId() : winrt::hstring{});
-                Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, settings, !_inPane, 0);
+                HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, settings, !_inPane, _host.depth, _host.window);
                 view.IsTextSelectionEnabled(!_sample);
                 return view;
             }
             CATCH_LOG();
         }
-        const auto view = _isSlack() ? Previews::HyperlinkPreviewHelpers::CreateSlackView(text, _host.provider, settings, !_inPane, 0) :
-                                       Previews::HyperlinkPreviewHelpers::CreateTextView(text, _host.provider, settings, !_inPane, 0);
+        const auto view = _isSlack() ? HyperlinkPreviewHelpers::CreateSlackView(text, _host.provider, settings, !_inPane, _host.depth, _host.window) :
+                                       HyperlinkPreviewHelpers::CreateTextView(text, _host.provider, settings, !_inPane, _host.depth, _host.window);
         view.IsTextSelectionEnabled(true);
         return view;
     }
@@ -958,7 +959,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     // Written by whoever has the address: its pictures are not fetched, and
                     // its links lead from there.
                     const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::Preview(winrt::hstring{ source }, preview.ResolvedUri(), false);
-                    Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, _host.settings(), !_inPane, 0);
+                    HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, _host.settings(), !_inPane, _host.depth, _host.window);
                     panel.Children().Append(view);
                     return panel;
                 }
@@ -1255,7 +1256,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _name(link, name);
             link.NavigateUri(WF::Uri{ field.LinkUri() });
             // This also opens it when it is clicked.
-            Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(link, _host.provider, _host.settings(), false, 0);
+            HyperlinkPreviewHelpers::AttachLinkTooltips(link, _host.provider, _host.settings(), false, _host.depth, _host.window);
             element = link;
         }
         else if (_isWeb(field.LinkUri()))
@@ -1962,6 +1963,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _addItem(menu, L'\uE8FD', RS_(L"LinkCard_EditFields"), [](LinkCard& self) { self._startEditing(); });
         }
 
+        if (!_host.editRule)
+        {
+            _openMenu(at, menu, point);
+            return;
+        }
         menu.Items().Append(Controls::MenuFlyoutSeparator{});
         winrt::hstring rule;
         if (settings.showRule)

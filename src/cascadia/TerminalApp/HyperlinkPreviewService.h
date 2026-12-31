@@ -67,7 +67,6 @@ namespace winrt::TerminalApp::implementation
         static void RevealPath(std::wstring_view path);
 
         safe_void_coroutine InvokeLinkAction(winrt::hstring text, winrt::Microsoft::Terminal::Control::IControlSettings settings, winrt::hstring actionId);
-        winrt::Windows::UI::Xaml::FrameworkElement CreatePreviewView(const winrt::hstring& text, const winrt::Microsoft::Terminal::Control::IControlSettings& settings, int32_t depth);
         // IHyperlinkPreviewProvider
         winrt::hstring ResolveLink(const winrt::hstring& text, const winrt::hstring& integrationHint);
         winrt::hstring ResolveOpenAction(const winrt::hstring& text, const winrt::hstring& integrationHint);
@@ -94,6 +93,8 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>> GetFieldRows(const winrt::hstring& service, const winrt::hstring& kind);
         bool SaveFieldRows(const winrt::hstring& service, const winrt::hstring& kind, const winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::Collections::IVector<winrt::hstring>>& rows);
         winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::Size> GetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);
+        winrt::Windows::Foundation::IReference<bool> GetCardOpen(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool fullCard);
+        void SaveCardOpen(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool open, bool fullCard);
         void SaveCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line, const winrt::Windows::Foundation::Size& size);
         void ResetCardSize(winrt::Microsoft::Terminal::Control::HyperlinkCardKind kind, bool line);
         void OpenFile(const winrt::hstring& path);

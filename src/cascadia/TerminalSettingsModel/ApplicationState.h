@@ -49,6 +49,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     X(FileSource::Local, Windows::Foundation::Collections::IMap<hstring COMMA Model::WindowGeometry>, PersistedWindowGeometries, "persistedWindowGeometries")             \
     X(FileSource::Local, Windows::Foundation::Collections::IMap<hstring COMMA bool>, ExpandedSettingsGroups, "expandedSettingsGroups")                                    \
     X(FileSource::Local, Windows::Foundation::Collections::IMap<hstring COMMA Windows::Foundation::Size>, LinkCardSizes, "linkCardSizes")                                 \
+    X(FileSource::Local, Windows::Foundation::Collections::IMap<hstring COMMA bool>, LinkCardOpenKinds, "linkCardOpen")                                                   \
     X(FileSource::Local, bool, SettingsShowDescriptions, "settingsShowDescriptions", false)                                                                               \
     X(FileSource::Local, bool, SettingsAutoSave, "settingsAutoSave", false)                                                                                               \
     X(FileSource::Local, bool, StreamerMode, "streamerMode", false)                                                                                                       \
@@ -129,6 +130,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void SaveLinkCardSize(const hstring& kind, const Windows::Foundation::Size& size);
         Windows::Foundation::IReference<Windows::Foundation::Size> LinkCardSize(const hstring& kind) const;
         void ResetLinkCardSize(const hstring& kind);
+
+        void SaveLinkCardOpen(const hstring& kind, bool open, bool fullCard);
+        Windows::Foundation::IReference<bool> LinkCardOpen(const hstring& kind, bool fullCard);
 
         // State getters/setters
 #define MTSM_APPLICATION_STATE_GEN(source, type, name, key, ...) \

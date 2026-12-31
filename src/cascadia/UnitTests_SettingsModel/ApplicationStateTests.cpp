@@ -43,6 +43,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(WindowGeometryPersistsAcrossInstances);
 
         TEST_METHOD(LinkCardSizesAreKeptPerKind);
+        TEST_METHOD(LinkCardsOpenTheWayTheyWereLeft);
 
     private:
         static std::filesystem::path _tempRoot()
@@ -104,6 +105,28 @@ namespace SettingsModelUnitTests
         VERIFY_IS_NOT_NULL(state->LinkCardSize(L"line"));
         state->ResetLinkCardSize(L"");
         VERIFY_IS_NULL(state->LinkCardSize(L"line"));
+    }
+
+    void ApplicationStateTests::LinkCardsOpenTheWayTheyWereLeft()
+    {
+        const auto state = _make();
+        VERIFY_IS_NULL(state->LinkCardOpen(L"item", false));
+
+        state->SaveLinkCardOpen(L"item", true, false);
+        state->SaveLinkCardOpen(L"file", false, false);
+        VERIFY_IS_TRUE(state->LinkCardOpen(L"item", false).Value());
+        VERIFY_IS_FALSE(state->LinkCardOpen(L"file", false).Value());
+        VERIFY_IS_NULL(state->LinkCardOpen(L"message", false));
+
+        // The setting was changed, and changed back: what it says counts again.
+        VERIFY_IS_NULL(state->LinkCardOpen(L"item", true));
+        VERIFY_IS_NULL(state->LinkCardOpen(L"item", false));
+
+        state->SaveLinkCardOpen(L"item", false, true);
+        VERIFY_IS_FALSE(state->LinkCardOpen(L"item", true).Value());
+        state->SaveLinkCardOpen(L"page", true, false);
+        VERIFY_IS_NULL(state->LinkCardOpen(L"item", false));
+        VERIFY_IS_TRUE(state->LinkCardOpen(L"page", false).Value());
     }
 
     void ApplicationStateTests::IgnoreUnknownDismissedMessages()

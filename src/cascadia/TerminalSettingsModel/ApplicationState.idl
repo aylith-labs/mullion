@@ -81,6 +81,12 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.IReference<Windows.Foundation.Size> LinkCardSize(String kind);
         void ResetLinkCardSize(String kind);
 
+        // Whether the last card of a kind was left as the full card. "fullCard" is what
+        // hyperlink.openAs says: somebody who changes that wants the next card to be so, and
+        // everything kept under the other value is forgotten.
+        void SaveLinkCardOpen(String kind, Boolean open, Boolean fullCard);
+        Windows.Foundation.IReference<Boolean> LinkCardOpen(String kind, Boolean fullCard);
+
         // Two pieces of Settings UI chrome, kept here rather than in settings.json
         // alongside ExpandedSettingsGroups: they describe how the editor presents
         // itself, not how the Terminal behaves, and they have to persist the moment

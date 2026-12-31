@@ -93,55 +93,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                           std::wstring{};
     }
 
-    // Resolves a file:// link -- or a bare absolute POSIX path with no scheme at
-    // all, which a tool running inside WSL prints far more often than an actual
-    // file:// URI -- to the path it will actually open. Empty string for
-    // anything else. The distro lookup is shared with TerminalPage rather than
-    // repeated, so what the card promises and what a click delivers cannot
-    // drift apart.
+    // What this link names, when that is a file: a remote file:// address for one on the
+    // machine this pane is on, and a path otherwise. See LinkFile.
     std::wstring TermControl::_linkFile(const LinkContext& link) const
     {
-        if (link.uri.empty())
-        {
-            return {};
-        }
         if (auto remote = _remoteFileTargetFor(link.uri); !remote.empty())
         {
             return remote;
         }
-
-        if (link.preview && link.preview.SourceText() == link.uri && !link.preview.FilePath().empty())
-        {
-            return std::wstring{ link.preview.FilePath() };
-        }
-        const std::wstring_view text{ link.uri };
-        if (text.starts_with(L"\\\\") || (text.size() > 2 && text[1] == L':' && (text[2] == L'\\' || text[2] == L'/')))
-        {
-            return std::wstring{ text };
-        }
-        const auto isFileUri = til::starts_with_insensitive_ascii(text, L"file:");
-        const auto isBarePosixPath = text[0] == L'/' || text.starts_with(L"~/");
-        if ((!isFileUri && !isBarePosixPath) || !_core->Settings())
-        {
-            return {};
-        }
-
-        const auto distro = _wslDistribution();
-        if (!isFileUri)
-        {
-            // UI thread, so a WSL home is only what is cached; _ApplyUISettings warms it.
-            const auto candidates = Lintel::PathCandidates(text, true, distro, {}, Mullion::PathHomesFor(distro, false));
-            if (candidates.empty() && Lintel::ClassifyPath(text) == Lintel::PathKind::Home)
-            {
-                // Home not known yet. Better no target than "/.claude/..." resolved
-                // against the distribution's root, which is what this used to show.
-                return {};
-            }
-            // An unknown distribution is resolved asynchronously by the file provider.
-            return candidates.empty() ? std::wstring{ text } : candidates.front().path;
-        }
-        return ::Microsoft::Console::Utils::ResolveFileUriTarget(
-            ::Microsoft::Console::Utils::StripUriFragment(link.uri), distro);
+        return std::wstring{ LinkFile(link, _wslDistribution()) };
     }
 
     // What Open, Copy link and a click should actually act on.
@@ -448,6 +408,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _linkCardRefused = false;
         const auto cell = _core->HoveredCell();
         const auto uri = cell ? _core->HoveredUriText() : winrt::hstring{};
+        _markPinnedLinkCards(_linkCardUnderPointer ? winrt::hstring{} : uri);
         if (uri.empty())
         {
             // Off the link. Don't hide at once -- the pointer may be on its way to the card.
@@ -536,6 +497,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _linkCardShowTimer.Stop();
         _linkCardShowTimer.Interval(std::chrono::milliseconds{ delay });
         _linkCardShowTimer.Start();
+    }
+
+    // The pinned card of the link that is being pointed at says that it is the one.
+    void TermControl::_markPinnedLinkCards(const winrt::hstring& uri)
+    {
+        for (const auto& card : _linkCards)
+        {
+            card->PointedAt(!uri.empty() && card->IsPinned() && card->Link().uri == uri);
+        }
     }
 
     // Where the link at this cell is, in the coordinates of the canvas the cards are in.
@@ -822,6 +792,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _linkCardUnderPointer = card;
         _linkCardShowTimer.Stop();
+        _markPinnedLinkCards({});
         if (card->IsPinned())
         {
             // To the link, going to a card that is not its own is the same as leaving.

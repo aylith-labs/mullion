@@ -414,7 +414,6 @@ namespace Microsoft.Terminal.Control
         // integrationHint: "" = automatic, "none" = never, else an integration id.
         Boolean CanPreview(String text, String integrationHint);
         void InvokeLinkAction(String text, IControlSettings settings, String actionId);
-        Windows.UI.Xaml.FrameworkElement CreatePreviewView(String text, IControlSettings settings, Int32 depth);
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetFilePreviewAsync(String resolvedFilePath);
         // A file on another machine (file://<host>/<path>), read through shefrd in this WSL distribution.
         Windows.Foundation.IAsyncOperation<HyperlinkPreview> GetRemoteFilePreviewAsync(String remoteFileUri, String distro);
@@ -480,6 +479,10 @@ namespace Microsoft.Terminal.Control
         Windows.Foundation.IReference<Windows.Foundation.Size> GetCardSize(HyperlinkCardKind kind, Boolean line);
         void SaveCardSize(HyperlinkCardKind kind, Boolean line, Windows.Foundation.Size size);
         void ResetCardSize(HyperlinkCardKind kind, Boolean line);
+        // Whether the last card of this kind was left unfolded. Null when nobody folded or
+        // unfolded one since "fullCard", what the setting says, was last something else.
+        Windows.Foundation.IReference<Boolean> GetCardOpen(HyperlinkCardKind kind, Boolean fullCard);
+        void SaveCardOpen(HyperlinkCardKind kind, Boolean open, Boolean fullCard);
 
         // --- Files. ---
 

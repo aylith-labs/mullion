@@ -3,7 +3,6 @@
 #include "pch.h"
 #include "HyperlinkPreviewService.h"
 #include "LinkCardData.h"
-#include "LinkPreviewView.h"
 #include "../TerminalControl/HyperlinkRules.h"
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include "FilePreviewReader.h"
@@ -101,102 +100,6 @@ namespace winrt::TerminalApp::implementation
             }
             else if (LinkAction) LinkAction(actionId == L"showInPane" ? text : target, actionId, effective.integration, path);
         } CATCH_LOG();
-    }
-
-    Windows::UI::Xaml::FrameworkElement HyperlinkPreviewService::CreatePreviewView(const hstring& text, const Control::IControlSettings& settings, int32_t depth)
-    {
-        namespace C = Windows::UI::Xaml::Controls;
-        const auto isFile = Lintel::ClassifyPath(std::wstring_view{ text }) != Lintel::PathKind::None || std::wstring_view{ text }.starts_with(L"file://");
-        const auto effective = Control::implementation::ResolveHyperlinkRules(settings, std::wstring_view{ text }, isFile);
-        C::StackPanel host;
-        host.Spacing(6);
-        host.Padding(Windows::UI::Xaml::Thickness{ 10 });
-        C::HyperlinkButton source;
-        source.Content(box_value(text));
-        const Control::IHyperlinkPreviewProvider provider = *this;
-        source.Click([provider, text, settings](auto&&, auto&&) { provider.InvokeLinkAction(text, settings, L"open"); });
-        host.Children().Append(source);
-        C::StackPanel buttons;
-        buttons.Orientation(C::Orientation::Horizontal); buttons.Spacing(6);
-        const auto addButton = [&](std::wstring_view label, const hstring& id) {
-            C::Button button; button.Content(box_value(hstring{ label }));
-            button.Click([provider, text, settings, id](auto&&, auto&&) { provider.InvokeLinkAction(text, settings, id); });
-            buttons.Children().Append(button);
-        };
-        // The same split the link tooltip makes (TermControl::_applyHyperlinkBuiltInButtons):
-        // a button the rule switched off still works, so it goes in a menu at the end of
-        // the row, and Copy link and Copy path are one action when they would copy the
-        // same text -- a path written the Windows way, or a file:// link.
-        C::MenuFlyout more;
-        const auto offer = [&](bool available, bool shown, std::wstring_view label, const hstring& id) {
-            if (!available) return;
-            if (shown)
-            {
-                addButton(label, id);
-                return;
-            }
-            if (!effective.actionsEnabled) return;
-            C::MenuFlyoutItem item;
-            item.Text(hstring{ label });
-            item.Click([provider, text, settings, id](auto&&, auto&&) { provider.InvokeLinkAction(text, settings, id); });
-            more.Items().Append(item);
-        };
-        const auto kind = Lintel::ClassifyPath(std::wstring_view{ text });
-        const auto copiesAgree = isFile && (kind == Lintel::PathKind::Windows || kind == Lintel::PathKind::Unc || std::wstring_view{ text }.starts_with(L"file://"));
-        const auto keepCopyLink = !copiesAgree || (effective.showCopyLink && !effective.showCopyPath);
-        offer(true, effective.showOpen, L"Open", L"open");
-        offer(keepCopyLink, effective.showCopyLink, L"Copy link", L"copyLink");
-        offer(isFile && !(copiesAgree && keepCopyLink), effective.showCopyPath, L"Copy path", L"copyPath");
-        offer(isFile, effective.showReveal, L"Show in Explorer", L"reveal");
-        offer(true, effective.showInPane, L"Show in pane", L"showInPane");
-        for (const auto& action : effective.customActions) addButton(std::wstring_view{ action.Name() }, action.ActionId());
-        if (more.Items().Size() > 0)
-        {
-            C::FontIcon glyph;
-            glyph.Glyph(L"\uE712");
-            glyph.FontSize(14);
-            C::Button button;
-            button.Content(glyph);
-            button.VerticalAlignment(Windows::UI::Xaml::VerticalAlignment::Stretch);
-            button.Flyout(more);
-            C::ToolTipService::SetToolTip(button, box_value(L"More actions"));
-            Windows::UI::Xaml::Automation::AutomationProperties::SetName(button, L"More actions");
-            buttons.Children().Append(button);
-        }
-        if (effective.showPreview && effective.integration != L"none")
-        {
-            const auto view = winrt::make_self<LinkPreviewView>();
-            view->SetPreviewProvider(*this);
-            view->SetLinkSettings(settings, depth);
-            std::wstring path;
-            if (isFile)
-            {
-                const auto distro = ::Microsoft::Console::Utils::WslDistroForCommandline(settings.Commandline(), settings.PathTranslationStyle() == Control::PathTranslationStyle::WSL);
-                if (std::wstring_view{ text }.starts_with(L"file://")) path = ::Microsoft::Console::Utils::ResolveFileUriTarget(std::wstring_view{ text }, distro);
-                else
-                {
-                    const auto candidates = Lintel::PathCandidates(std::wstring_view{ text }, true, distro, {}, Mullion::PathHomesFor(distro, false));
-                    path = candidates.empty() ? std::wstring{ text } : candidates.front().path;
-                }
-            }
-            view->ShowLink(text, effective.integration, winrt::hstring{ path });
-            view->MaxHeight(settings.HyperlinkTooltipMaxHeight() > 0 ? std::max(100.0, static_cast<double>(settings.HyperlinkTooltipMaxHeight()) - 100) : std::numeric_limits<double>::infinity());
-            host.Children().Append(*view);
-        }
-        host.Children().Append(buttons);
-        if (effective.showRule)
-        {
-            C::TextBlock label;
-            label.Text(effective.ruleIndex >= 0 ? hstring{ L"Matched by " + std::wstring{ effective.ruleName } } : hstring{ L"No rule matched" });
-            label.Opacity(0.7);
-            host.Children().Append(label);
-        }
-        C::ScrollViewer viewport;
-        viewport.VerticalScrollBarVisibility(C::ScrollBarVisibility::Auto);
-        viewport.HorizontalScrollBarVisibility(C::ScrollBarVisibility::Disabled);
-        viewport.HorizontalScrollMode(C::ScrollMode::Disabled);
-        viewport.Content(host);
-        return viewport;
     }
 
     // A folder is as reachable as a file, and what someone hovering one wants to know is

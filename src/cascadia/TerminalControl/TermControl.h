@@ -417,6 +417,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _showLinkCard();
         void _hideLinkCard();
         void _hideUnusedLinkCard();
+        void _markPinnedLinkCards(const winrt::hstring& uri);
         void _forgetLinkCardKey();
         bool _typingPastLinkCard(wchar_t character);
         void _linkCardsLeft();

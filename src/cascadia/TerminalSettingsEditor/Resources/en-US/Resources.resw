@@ -5307,7 +5307,7 @@ This action is applied immediately and cannot be undone.</value>
     <comment>Header for a control to choose whether a link opens as one line or as the full card. The choices are "One line" and "Full card".</comment>
   </data>
   <data name="Globals_HyperlinkOpenAs.Description" xml:space="preserve">
-    <value>What you see first when you point at a link. The arrow on it switches between the two. Files and pictures always open as the full card.</value>
+    <value>What you see the first time you point at a link. The arrow switches between the two, and the next link of that kind opens the way you left the last one. Files and pictures start as the full card.</value>
     <comment>Additional text presented near "Globals_HyperlinkOpenAs.Header".</comment>
   </data>
   <data name="LinkTooltip_OpenAsOneLine.Content" xml:space="preserve">

@@ -8,6 +8,7 @@
 #include "pch.h"
 #include "LinkCard.h"
 #include "EventArgs.h"
+#include "../../inc/LintelHomes.h"
 #include "../../inc/LintelPaths.h"
 #include "../../types/inc/utils.hpp"
 #include "../inc/WebAddress.h"
@@ -118,6 +119,65 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return remote ? winrt::hstring{ remote->second } : file;
     }
 
+    // Resolves a file:// link -- or a bare absolute POSIX path with no scheme at
+    // all, which a tool running inside WSL prints far more often than an actual
+    // file:// URI -- to the path it will actually open. Empty string for
+    // anything else. The distro lookup is shared with TerminalPage rather than
+    // repeated, so what the card promises and what a click delivers cannot
+    // drift apart.
+    winrt::hstring LinkFile(const LinkContext& link, const std::wstring_view distribution)
+    {
+        if (link.uri.empty())
+        {
+            return {};
+        }
+        if (link.preview && link.preview.SourceText() == link.uri && !link.preview.FilePath().empty())
+        {
+            return link.preview.FilePath();
+        }
+        const std::wstring_view text{ link.uri };
+        if (text.starts_with(L"\\\\") || (text.size() > 2 && text[1] == L':' && (text[2] == L'\\' || text[2] == L'/')))
+        {
+            return link.uri;
+        }
+        const auto isFileUri = til::starts_with_insensitive_ascii(text, L"file:");
+        const auto isBarePosixPath = text[0] == L'/' || text.starts_with(L"~/");
+        if (!isFileUri && !isBarePosixPath)
+        {
+            return {};
+        }
+        const std::wstring distro{ distribution };
+        if (!isFileUri)
+        {
+            // UI thread, so a WSL home is only what is cached; TermControl::_ApplyUISettings
+            // warms it.
+            const auto candidates = Lintel::PathCandidates(text, true, distro, {}, Mullion::PathHomesFor(distro, false));
+            if (candidates.empty() && Lintel::ClassifyPath(text) == Lintel::PathKind::Home)
+            {
+                // Home not known yet. Better no target than "/.claude/..." resolved
+                // against the distribution's root, which is what this used to show.
+                return {};
+            }
+            // An unknown distribution is resolved asynchronously by the file provider.
+            return candidates.empty() ? link.uri : winrt::hstring{ candidates.front().path };
+        }
+        return winrt::hstring{ ::Microsoft::Console::Utils::ResolveFileUriTarget(::Microsoft::Console::Utils::StripUriFragment(link.uri), distro) };
+    }
+
+    bool CopyToClipboard(const winrt::hstring& text)
+    {
+        try
+        {
+            namespace Transfer = Windows::ApplicationModel::DataTransfer;
+            Transfer::DataPackage data;
+            data.SetText(text);
+            Transfer::Clipboard::SetContent(data);
+            return true;
+        }
+        CATCH_LOG();
+        return false;
+    }
+
     // Whether something other than this card opens it.
     bool LinkCard::_canOpen() const
     {
@@ -199,18 +259,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 self->_host.provider.InvokeLinkAction(link.uri, self->_inPane->settings, action);
             }
         };
-        _host.copy = [](const winrt::hstring& text) {
-            try
-            {
-                namespace Transfer = Windows::ApplicationModel::DataTransfer;
-                Transfer::DataPackage data;
-                data.SetText(text);
-                Transfer::Clipboard::SetContent(data);
-                return true;
-            }
-            CATCH_LOG();
-            return false;
-        };
+        _host.copy = CopyToClipboard;
         _host.editRule = [alive](const LinkContext& link) {
             if (const auto self = alive())
             {

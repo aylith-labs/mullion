@@ -83,11 +83,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _hookEvents();
         _request();
 
-        // Files and pictures are looked at, so they open as the full card. The rest says
-        // what it is in one line, unless the setting asks for more.
-        const auto settings = _host.settings();
-        const auto full = settings && settings.HyperlinkOpenAs() == Previews::HyperlinkOpenAs::FullCard;
-        _open = !_isLink() && (_isFile() || full);
+        _open = _startsOpen();
         _opened = true;
         _draw();
     }
@@ -227,6 +223,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return;
         }
+        // They give the keyboard back to this card, which knows where it goes from here.
+        HyperlinkPreviewHelpers::ClosePreviewsFrom(*this, true);
         const auto focus = ContainsFocus();
         if (_pointerOver || _drag)
         {
@@ -236,6 +234,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _closed = true;
         ++_generation;
         _cancel();
+        if (_nudge)
+        {
+            _nudge.Stop();
+            _nudge = nullptr;
+        }
         const auto following = _inPane && std::exchange(_inPane->following, false);
         _badgeTimer.Stop();
         _copiedTimer.Stop();
@@ -306,6 +309,47 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
 #pragma region What it shows
+
+    static bool _fullBySetting(const Previews::IControlSettings& settings)
+    {
+        return settings && settings.HyperlinkOpenAs() == Previews::HyperlinkOpenAs::FullCard;
+    }
+
+    // The way the last card of this kind was left. Before anybody folded or unfolded one,
+    // files and pictures are the full card, since those are looked at, and the rest says what
+    // it is in one line, unless the setting asks for more.
+    bool LinkCard::_startsOpen() const
+    {
+        if (_isLink())
+        {
+            return false;
+        }
+        const auto full = _fullBySetting(_host.settings());
+        if (_host.provider)
+        {
+            try
+            {
+                if (const auto left = _host.provider.GetCardOpen(static_cast<Previews::HyperlinkCardKind>(_shape()), full))
+                {
+                    return left.Value();
+                }
+            }
+            CATCH_LOG();
+        }
+        return _isFile() || full;
+    }
+
+    void LinkCard::_rememberOpen()
+    {
+        if (_host.provider && !_isLink())
+        {
+            try
+            {
+                _host.provider.SaveCardOpen(static_cast<Previews::HyperlinkCardKind>(_shape()), _open, _fullBySetting(_host.settings()));
+            }
+            CATCH_LOG();
+        }
+    }
 
     Shape LinkCard::_shape() const
     {
@@ -764,11 +808,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         self->_tabViews.clear();
         self->_pageFailed = false;
         self->_wantPicture();
-        const auto settings = self->_host.settings();
-        const auto full = settings && settings.HyperlinkOpenAs() == Previews::HyperlinkOpenAs::FullCard;
         // A page that says no more than its title has little to unfold for by itself.
         const auto bare = page && page.State() == Previews::HyperlinkWebState::TitleOnly && !self->_startsWithPage();
-        if (self->_isFile() || (!self->_isLink() && ((full && !bare) || (allow != Previews::HyperlinkWebAllow::BySetting && self->_startsWithPage()))))
+        // Somebody who just said yes to it wants to see it, however the last one was left.
+        const auto asked = allow != Previews::HyperlinkWebAllow::BySetting && (self->_isFile() || self->_startsWithPage());
+        if (!self->_isLink() && (asked || (!bare && self->_startsOpen())))
         {
             self->_open = true;
         }
@@ -1409,6 +1453,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto leaving = _open ? RestHost().Child() : nullptr;
 
         _open = !_open;
+        _rememberOpen();
         _turned = true;
         _live.reset();
         if (_moved)
@@ -2218,6 +2263,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         };
         PointerPressed(Guarded(keep));
+        // A click in this card is a click outside those that were opened from it.
+        AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(WUXI::PointerEventHandler{ Guarded([weakThis](auto&&, auto&&) {
+                       if (const auto self = weakThis.get(); self && !self->_closed)
+                       {
+                           HyperlinkPreviewHelpers::ClosePreviewsFrom(*self, false);
+                       }
+                   }) }),
+                   true);
         PointerReleased(Guarded(keep));
         PointerWheelChanged(Guarded(keep));
 
@@ -2481,7 +2534,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         const auto root = XamlRoot();
         const auto focused = root ? WUXI::FocusManager::GetFocusedElement(root).try_as<DependencyObject>() : nullptr;
-        return focused && _isWithin(focused, *this) ? focused : nullptr;
+        // A link in a text is no element of its own. The text it is in is one.
+        const auto link = focused.try_as<Documents::TextElement>();
+        const DependencyObject element = link ? link.ElementStart().VisualParent() : focused;
+        return element && _isWithin(element, *this) ? focused : nullptr;
     }
 
     bool LinkCard::ContainsFocus() const
@@ -2598,11 +2654,59 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return !_pinned && !_editor && !_drag;
     }
 
-    // Not one that is being used: what was typed in it, or the answer it waits for, would go.
+    // What was typed in it, or the answer it waits for, would go.
+    bool LinkCard::IsInUse() const
+    {
+        return !CanDismiss() || _menus > 0 || _acting || _form || _moving || ShowsPage();
+    }
+
     bool LinkCard::CanReplace() const
     {
-        return CanDismiss() && _menus == 0 && !_acting && !_form && !_moving &&
-               !ShowsPage() && !Previews::HyperlinkPreviewHelpers::HasNestedPreview();
+        return !IsInUse() && !HyperlinkPreviewHelpers::HasPreviewFrom(*this);
+    }
+
+    // The pointer is on the link, and its card is already there, somewhere in the pane and
+    // maybe under others. It comes to the front, gets an edge in the accent colour for as long
+    // as the pointer is there, and moves a little so that the eye finds it.
+    void LinkCard::PointedAt(const bool on)
+    {
+        if (_closed || _pointedAt == on)
+        {
+            return;
+        }
+        _pointedAt = on;
+        Highlight().Visibility(on ? Visibility::Visible : Visibility::Collapsed);
+        Controls::Canvas::SetZIndex(*this, on ? 1 : 0);
+        if (_nudge)
+        {
+            _nudge.Stop();
+            _nudge = nullptr;
+        }
+        if (!on || !_motion())
+        {
+            return;
+        }
+
+        using namespace Media::Animation;
+        Media::TranslateTransform shift;
+        Root().RenderTransform(shift);
+        DoubleAnimationUsingKeyFrames animation;
+        animation.FillBehavior(FillBehavior::Stop);
+        auto at = 0;
+        for (const auto x : { 0.0, -6.0, 5.0, -3.0, 0.0 })
+        {
+            EasingDoubleKeyFrame frame;
+            frame.KeyTime(KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds{ at }));
+            frame.Value(x);
+            animation.KeyFrames().Append(frame);
+            at += 80;
+        }
+        Storyboard::SetTarget(animation, shift);
+        Storyboard::SetTargetProperty(animation, L"X");
+        Storyboard board;
+        board.Children().Append(animation);
+        _nudge = board;
+        board.Begin();
     }
 
     // These are only about the pointer leaving. Pointing at another link is another matter.

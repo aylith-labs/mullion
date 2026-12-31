@@ -49,12 +49,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     winrt::hstring LinkTarget(const LinkContext& link, const winrt::hstring& file, const Control::IHyperlinkPreviewProvider& provider);
     winrt::hstring LinkCopyText(const LinkContext& link, const winrt::hstring& file, const Control::IHyperlinkPreviewProvider& provider);
     winrt::hstring LinkCopyPath(const winrt::hstring& file);
+    // The path a link names on this machine or in this WSL distribution, or empty.
+    winrt::hstring LinkFile(const LinkContext& link, std::wstring_view distribution);
+    bool CopyToClipboard(const winrt::hstring& text);
 
     // What a card needs from the pane it is in.
     struct LinkCardHost
     {
         Control::IHyperlinkPreviewProvider provider{ nullptr };
         uint64_t window{ 0 };
+        // Opened from a link in another card. It goes when that one goes, so it has no pin.
+        bool nested{ false };
+        // How many cards it was opened from.
+        int32_t depth{ 0 };
 
         std::function<Control::IControlSettings()> settings;
         // The WSL distribution of the pane, for a file on another machine.
@@ -71,6 +78,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A built-in action id ("open", "copyLink", "showInPane", ...) or one of "actions".
         std::function<void(const LinkContext&, const winrt::hstring&)> act;
         std::function<bool(const winrt::hstring&)> copy;
+        // Empty where the settings cannot be opened at a rule.
         std::function<void(const LinkContext&)> editRule;
 
         // The card wants to be gone: take it out of the pane.
@@ -167,6 +175,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Whether the card of another link may take its place.
         bool CanReplace() const;
         bool CanDismiss() const;
+        // A menu is open, something is typed or on its way, or a page is being read.
+        bool IsInUse() const;
+        // The link of this card, which is pinned, is being pointed at: show which card it is.
+        void PointedAt(bool on);
         bool ContainsFocus() const;
         // The same, but not when it only has it because something in it was clicked.
         bool HasKeyboard() const;
@@ -261,6 +273,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A pane has room for what is one line in a card.
         bool _unfolds() const { return _inPane || !_isLink(); }
         bool _canOpen() const;
+        bool _startsOpen() const;
+        void _rememberOpen();
         bool _keepsHeight() const;
         Extent _savedSize(Shape shape, bool line) const;
 
@@ -581,6 +595,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         double _room{ 0 };
         Extent _least;
         Windows::UI::Xaml::Media::Animation::Storyboard _storyboard{ nullptr };
+        Windows::UI::Xaml::Media::Animation::Storyboard _nudge{ nullptr };
+        bool _pointedAt{ false };
 
         // Staying open.
         Stay _stay{ Stay::No };

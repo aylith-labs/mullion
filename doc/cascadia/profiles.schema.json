@@ -2988,7 +2988,7 @@
         },
         "hyperlink.openAs": {
           "default": "oneLine",
-          "description": "What pointing at a link shows first. \"oneLine\" is one row with the state, the title, the number and the age of the thing behind the link; \"fullCard\" adds its description, comments and details. The arrow on the card switches between the two. Files and pictures always open as the full card.",
+          "description": "What pointing at a link shows first. \"oneLine\" is one row with the state, the title, the number and the age of the thing behind the link; \"fullCard\" adds its description, comments and details. The arrow on the card switches between the two, and the next link of that kind opens the way the last one was left, until this setting is changed. Files and pictures start as the full card.",
           "enum": [ "oneLine", "fullCard" ],
           "type": "string"
         },

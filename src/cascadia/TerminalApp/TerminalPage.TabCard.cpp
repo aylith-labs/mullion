@@ -12,8 +12,8 @@
 // A tab with neither keeps its plain tooltip.
 //
 // The card is a stack of parts in one frame, built by TabCard::BuildFrame. The
-// session is drawn by LinkPreviewView, which also shows a link inside a preview, so a
-// field or a tab added to the integration shows up here by itself.
+// session is drawn by LinkPreviewView, so a field or a tab added to the integration
+// shows up here by itself.
 
 #include "pch.h"
 #include "TerminalPage.h"

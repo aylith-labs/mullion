@@ -498,6 +498,54 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         _throttler();
     }
 
+    // Kept beside the kinds: what the setting was when they were saved.
+    static constexpr std::wstring_view LinkCardOpenSetting{ L"setting" };
+
+    void ApplicationState::SaveLinkCardOpen(const hstring& kind, const bool open, const bool fullCard)
+    {
+        if (kind.empty() || kind == LinkCardOpenSetting)
+        {
+            return;
+        }
+        {
+            const auto state = _state.lock();
+            if (!state->LinkCardOpenKinds || !*state->LinkCardOpenKinds)
+            {
+                state->LinkCardOpenKinds = winrt::single_threaded_map<hstring, bool>();
+            }
+            const auto map = *state->LinkCardOpenKinds;
+            const hstring setting{ LinkCardOpenSetting };
+            if (map.HasKey(setting) && map.Lookup(setting) != fullCard)
+            {
+                map.Clear();
+            }
+            map.Insert(setting, fullCard);
+            map.Insert(kind, open);
+        }
+        _throttler();
+    }
+
+    Windows::Foundation::IReference<bool> ApplicationState::LinkCardOpen(const hstring& kind, const bool fullCard)
+    {
+        {
+            const auto state = _state.lock();
+            if (!state->LinkCardOpenKinds || !*state->LinkCardOpenKinds)
+            {
+                return nullptr;
+            }
+            const auto map = *state->LinkCardOpenKinds;
+            const hstring setting{ LinkCardOpenSetting };
+            if (map.HasKey(setting) && map.Lookup(setting) == fullCard)
+            {
+                return map.HasKey(kind) ? Windows::Foundation::IReference<bool>{ map.Lookup(kind) } : nullptr;
+            }
+            // Or it would all be back once the setting is.
+            map.Clear();
+        }
+        _throttler();
+        return nullptr;
+    }
+
     void ApplicationState::SaveWorkspace(const hstring& name, const Model::WindowLayout& layout)
     {
         {

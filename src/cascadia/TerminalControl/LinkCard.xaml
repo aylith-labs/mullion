@@ -762,6 +762,15 @@
             </Grid>
         </Border>
 
+        <!--  Around the frame while the link of a pinned card is being pointed at.  -->
+        <Border x:Name="Highlight"
+                Margin="-3"
+                BorderBrush="{ThemeResource LinkCardAccent}"
+                BorderThickness="2"
+                CornerRadius="10"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
+
         <Canvas x:Name="Grips" />
         <!--  Changes a screen reader should hear: copied, saved, moved.  -->
         <TextBlock x:Name="Announcer"

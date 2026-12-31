@@ -107,6 +107,16 @@ namespace winrt::TerminalApp::implementation
         Model::ApplicationState::SharedInstance().ResetLinkCardSize(CardSizeKey(kind, line));
     }
 
+    IReference<bool> HyperlinkPreviewService::GetCardOpen(const Control::HyperlinkCardKind kind, const bool fullCard)
+    {
+        return Model::ApplicationState::SharedInstance().LinkCardOpen(CardSizeKey(kind, false), fullCard);
+    }
+
+    void HyperlinkPreviewService::SaveCardOpen(const Control::HyperlinkCardKind kind, const bool open, const bool fullCard)
+    {
+        Model::ApplicationState::SharedInstance().SaveLinkCardOpen(CardSizeKey(kind, false), open, fullCard);
+    }
+
 #pragma endregion
 
 #pragma region Files
