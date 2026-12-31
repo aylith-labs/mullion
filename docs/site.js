@@ -174,6 +174,81 @@
     }
   }
 
+  // ---------------------------------------------------------------- references
+  // "#9368", "PR #20106", "microsoft-ui-xaml#4930", a commit, "doc/panes.md" or
+  // an address in the text of any page becomes a link by itself, so nobody has
+  // to remember to write one. A number alone is an upstream issue; GitHub sends
+  // the number of a pull request on to it.
+  //
+  // tools/check-site.mjs runs what is between these two marks, and fails on a
+  // reference in the site's text that this doesn't find.
+  // refs:start
+  var REPOS = {
+    "": "microsoft/terminal",
+    "microsoft/terminal": "microsoft/terminal",
+    "microsoft-ui-xaml": "microsoft/microsoft-ui-xaml",
+    "microsoft/microsoft-ui-xaml": "microsoft/microsoft-ui-xaml",
+    "aylith-labs/mullion": "aylith-labs/mullion"
+  };
+  var REF = new RegExp([
+    "(https?:\\/\\/[^\\s<>\"']*[^\\s<>\"'.,;:!?)\\]])",
+    "(?:PR )?((?:[\\w.-]+\\/)?[\\w.-]*)#(\\d{3,5})(?!\\w)",
+    "\\b((?:docs\\/)?docs?\\/[\\w-]+\\.md)\\b",
+    "\\b((?=\\d*[a-f])(?=[a-f]*\\d)[0-9a-f]{9})\\b"
+  ].join("|"), "g");
+  function findRefs(text) {
+    var found = [], m;
+    REF.lastIndex = 0;
+    while ((m = REF.exec(text))) {
+      var repo = m[3] ? REPOS[m[2]] : "";
+      var href = m[1] ? m[1]
+        : m[3] ? repo && "https://github.com/" + repo + "/issues/" + m[3]
+        : m[4] ? "https://github.com/aylith-labs/mullion/blob/main/" + m[4]
+        : "https://github.com/aylith-labs/mullion/commit/" + m[5];
+      if (href) { found.push({ at: m.index, end: m.index + m[0].length, href: href }); }
+    }
+    return found;
+  }
+  // refs:end
+
+  // Inside code only what is all of it: a path or a commit, not part of a command.
+  var NO_REFS = "a, button, pre, kbd, script, style, textarea, select, svg, title, [data-no-refs]";
+  function linkRefs(scope) {
+    var root = scope && scope.nodeType === 3 ? scope.parentNode : scope;
+    if (!root || root.nodeType !== 1 || root.closest(NO_REFS)) { return; }
+    var walk = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT), texts = [], n;
+    if (scope.nodeType === 3) { texts.push(scope); }
+    while ((n = walk.nextNode())) { texts.push(n); }
+    texts.forEach(function (node) {
+      var text = node.nodeValue, at = 0, parent = node.parentNode;
+      if (!/[#/]|[0-9a-f]{9}/.test(text) || parent.closest(NO_REFS)) { return; }
+      var refs = findRefs(text), code = parent.closest("code");
+      if (code) { refs = refs.filter(function (r) { return text === code.textContent && r.at === 0 && r.end === text.length; }); }
+      if (!refs.length) { return; }
+      var out = document.createDocumentFragment();
+      refs.forEach(function (r) {
+        out.appendChild(document.createTextNode(text.slice(at, r.at)));
+        var a = out.appendChild(document.createElement("a"));
+        a.href = r.href;
+        a.textContent = text.slice(r.at, r.end);
+        at = r.end;
+      });
+      out.appendChild(document.createTextNode(text.slice(at)));
+      parent.replaceChild(out, node);
+    });
+  }
+  // What the pages draw later, too. This runs before the browser paints it.
+  function watchRefs() {
+    linkRefs(document.body);
+    new MutationObserver(function (changes) {
+      changes.forEach(function (c) {
+        Array.prototype.forEach.call(c.addedNodes, function (node) {
+          if (node.isConnected && (node.nodeType === 1 || node.nodeType === 3)) { linkRefs(node); }
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
   function timeTag(iso) {
     return '<time datetime="' + iso + '" data-date>' + iso + "</time>";
   }
@@ -708,6 +783,7 @@
     wireDescPopover();
     syncPictures();
     formatDates();
+    watchRefs();
   }
 
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", onReady); }

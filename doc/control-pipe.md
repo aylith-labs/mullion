@@ -12,9 +12,9 @@ allows, and that Windows Terminal had no way to do at all:
   pressing that key,
 - **hover a cell** of a specific pane, to see what a link there shows, without moving the mouse.
 
-This is a fork-only feature. Upstream has refused `wt send-input` twice (microsoft/terminal#9368,
-PR #20106) over the injection risk, and the automation surface they *are* building
-(PR #20461, `wtcli` over COM) deliberately leaves input out. See [Relationship to
+This is a fork-only feature. Upstream has refused `wt send-input` twice ([microsoft/terminal#9368](https://github.com/microsoft/terminal/issues/9368),
+[PR #20106](https://github.com/microsoft/terminal/issues/20106)) over the injection risk, and the automation surface they *are* building
+([PR #20461](https://github.com/microsoft/terminal/issues/20461), `wtcli` over COM) deliberately leaves input out. See [Relationship to
 upstream](#relationship-to-upstream).
 
 ## Why not the alternatives
@@ -379,8 +379,8 @@ two.
 | `openOutsideControl` | Puts the keyboard on the question. Only the person may do that, or a program could aim the next key press at it. |
 | `breakIntoDebugger` | `DebugBreak` with no debugger attached takes the whole process down. |
 
-`run-action` is the in-window counterpart of upstream's microsoft/terminal#9994 ("Allow for
-ExecuteCommandline actions to be called straight from the commandline", tracked in #4632), which
+`run-action` is the in-window counterpart of upstream's [microsoft/terminal#9994](https://github.com/microsoft/terminal/issues/9994) ("Allow for
+ExecuteCommandline actions to be called straight from the commandline", tracked in [#4632](https://github.com/microsoft/terminal/issues/4632)), which
 asks for the same reach from `wt.exe`. Nothing upstream runs an arbitrary action against a running
 window.
 
@@ -897,7 +897,7 @@ unfocused throughout.
 
 ## Relationship to upstream
 
-| | This pipe | upstream PR #20461 (`wtcli`) |
+| | This pipe | upstream [PR #20461](https://github.com/microsoft/terminal/issues/20461) (`wtcli`) |
 |---|---|---|
 | Transport | named pipe, DACL'd to the user | classic COM, per-brand CLSID, `OpenConsoleProxy.dll` |
 | Reachable from WSL / any language | yes, it's a pipe | needs a COM client |

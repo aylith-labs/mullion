@@ -47,7 +47,7 @@ No `.xaml` file under `TerminalSettingsEditor` so much as mentions `Themes`. The
 
 `theme.tab.iconStyle` and `theme.tab.showCloseButton` are the two Tabby calls for "show
 profile icon on tab" and "hide tab close button". Upstream implemented both
-(microsoft/terminal#8157, #3335) and then exposed neither.
+([microsoft/terminal#8157](https://github.com/microsoft/terminal/issues/8157), [#3335](https://github.com/microsoft/terminal/issues/3335)) and then exposed neither.
 
 **Both are now exposed**, by option 1 below: the window settings `tabIconStyle` and
 `tabCloseButton` override the theme when set, and defer to it when not. They are deliberately
@@ -71,7 +71,7 @@ stored on `dark`, `light` or `system` — which is to say, on the default that n
 user is on — applies for the session and is silently gone on the next reload.
 
 This is why `tabPosition` became a window setting rather than the `theme.window.tabPosition`
-the upstream spec for #835 proposes. Any UI for the rows above has to reckon with the same
+the upstream spec for [#835](https://github.com/microsoft/terminal/issues/835) proposes. Any UI for the rows above has to reckon with the same
 thing. Three options, in preference order:
 
 1. **Window-setting override.** Add a window setting that wins when set and falls through to
@@ -98,7 +98,7 @@ thing. Three options, in preference order:
 | Setting | Notes |
 |---|---|
 | `compatibility.allowDECNKM` | bool |
-| `experimental.pixelShaderPath` | Path. The Rendering section of `Compatibility.xaml` is the natural home (upstream #20200 folded the Rendering page into it). |
+| `experimental.pixelShaderPath` | Path. The Rendering section of `Compatibility.xaml` is the natural home (upstream [#20200](https://github.com/microsoft/terminal/issues/20200) folded the Rendering page into it). |
 | `experimental.pixelShaderImagePath` | Path. |
 
 ## Confirmed false positives — do not re-report these
