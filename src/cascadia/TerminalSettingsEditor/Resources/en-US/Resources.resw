@@ -5529,8 +5529,8 @@ This action is applied immediately and cannot be undone.</value>
   <data name="Globals_HyperlinkTooltipMaxHeight.Header" xml:space="preserve"><value>Maximum popover height</value></data>
   <data name="Globals_HyperlinkTooltipMaxHeight.Description" xml:space="preserve"><value>Maximum total height in pixels. Longer content scrolls. Set to 0 to fit the current pane.</value></data>
   <data name="Globals_HyperlinkTooltipMaxHeightBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Maximum popover height</value></data>
-  <data name="Globals_HyperlinkTooltipNested.Header" xml:space="preserve"><value>Link tooltips inside popovers</value></data>
-  <data name="Globals_HyperlinkTooltipNested.Description" xml:space="preserve"><value>Preview links and recognized IDs inside a link popover using the same Link Tooltip rules. Off by default.</value></data>
+  <data name="Globals_HyperlinkTooltipNested.Header" xml:space="preserve"><value>Cards for links inside a card</value></data>
+  <data name="Globals_HyperlinkTooltipNested.Description" xml:space="preserve"><value>Point at a link in a card to open a card for that link too. With the keyboard, press Space on the link.</value></data>
   <data name="Nav_MoreButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>More options</value>
     <comment>Accessible name for the button with three dots beside the settings filter button. It opens a menu.</comment>
