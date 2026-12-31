@@ -445,7 +445,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _pinLink();
         void _follow();
         void _leavePage();
-        void _addClosePane(const Windows::UI::Xaml::Controls::MenuFlyout& menu);
         FrameworkElement _paneToggle(std::wstring_view key, Glyph glyph, bool on, const winrt::hstring& name, const winrt::hstring& tip, ClickHandler click);
         void _addPaneButtons();
         void _buildEmptyLine();

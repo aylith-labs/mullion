@@ -536,11 +536,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FollowingChanged.raise(*this, nullptr);
     }
 
-    void LinkCard::_addClosePane(const Controls::MenuFlyout& menu)
-    {
-        _addItem(menu, L'\uE8BB', RS_(L"LinkCard_ClosePane"), [](LinkCard& self) { self.CloseRequested.raise(self, nullptr); });
-    }
-
     // From the page of the service to what the card itself knows.
     void LinkCard::_leavePage()
     {
@@ -580,6 +575,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         pin.as<Controls::Control>().IsEnabled(!_link.uri.empty());
         pin.Margin(ThicknessHelper::FromLengths(2, 0, 0, 0));
         _line.acts.Children().Append(pin);
+        const auto closePane = _iconButton(L"close", Glyph::Close, RS_(L"LinkCard_ClosePane"), RS_(L"LinkCard_ClosePane"), [](LinkCard& self) {
+            // The pane takes this button with it, so not while the button is still being clicked.
+            self._later([](LinkCard& card) { card.CloseRequested.raise(card, nullptr); });
+        });
+        closePane.Margin(ThicknessHelper::FromLengths(2, 0, 0, 0));
+        _line.acts.Children().Append(closePane);
         _addTail(_line.acts, 0);
     }
 

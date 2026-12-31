@@ -1701,9 +1701,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_link.uri.empty() && _inPane)
         {
-            Controls::MenuFlyout menu;
-            _addClosePane(menu);
-            _openMenu(at, menu, point);
+            // Nothing to do with a link that is not there yet.
             return;
         }
         const auto& preview = _link.preview;
@@ -1858,10 +1856,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 self._requestClose(false);
             } }, rule);
-        if (_inPane)
-        {
-            _addClosePane(menu);
-        }
         _openMenu(at, menu, point);
     }
 

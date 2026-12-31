@@ -255,13 +255,13 @@ start block and extended selections — on a link the chord wins, and selection 
 everywhere else.
 
 **Show in pane** gives the card a pane of its own: the same card, always unfolded, as large as the
-pane, with only its text scrolling. Two icon buttons at the end of its first line belong to the
+pane, with only its text scrolling. Three icon buttons at the end of its first line belong to the
 pane. **Follow the links you point at** updates the pane as the pointer crosses links and
 suppresses hover cards in that tab; the pane says so in one line while it is on. **Keep this
 link** is separate: other hovered links temporarily replace the kept one, and leaving restores it
 with the tab it was on. Without it, the last hovered link stays visible. Explicitly choosing
-**Show in pane** lets go of the kept link. **Refresh** (F5) and **Close pane** are under **…**.
-Closing the pane restores hover cards. See [`panes.md`](panes.md).
+**Show in pane** lets go of the kept link. **Close pane**, the X in the corner, restores hover
+cards. **Refresh** (F5) is under **…**. See [`panes.md`](panes.md).
 
 The pane hosts a `Microsoft.Terminal.Control.LinkCard` (`FillPane`, in `LinkCard.Pane.cpp`), so what
 is added to the card is in the pane as well. A link inside a preview and the agent session on the
