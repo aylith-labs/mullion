@@ -514,6 +514,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             CATCH_LOG();
         }
+        _wantPicture();
         if (const auto page = _link.preview ? _link.preview.WebPage() : nullptr)
         {
             if (page.State() == Previews::HyperlinkWebState::Loading)
@@ -566,10 +567,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _tabViews.clear();
         _tabsAsked.clear();
         _tabsFailed.clear();
-        if (_mode == Mode::Ready && _link.preview.FileKind() == L"image" && !_picture && !_inPane)
-        {
-            _fetchPicture(_link.preview.FilePath());
-        }
+        _wantPicture();
         if (_opened)
         {
             _open = _open && _unfolds();
@@ -764,8 +762,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             old.Failure(Previews::HyperlinkWebFailure::Other);
         }
         self->_tabViews.clear();
+        self->_pageFailed = false;
+        self->_wantPicture();
         const auto settings = self->_host.settings();
-        if (!self->_isLink() && settings && settings.HyperlinkOpenAs() == Previews::HyperlinkOpenAs::FullCard)
+        const auto full = settings && settings.HyperlinkOpenAs() == Previews::HyperlinkOpenAs::FullCard;
+        // A page that says no more than its title has little to unfold for by itself.
+        const auto bare = page && page.State() == Previews::HyperlinkWebState::TitleOnly && !self->_startsWithPage();
+        if (self->_isFile() || (!self->_isLink() && ((full && !bare) || (allow != Previews::HyperlinkWebAllow::BySetting && self->_startsWithPage()))))
         {
             self->_open = true;
         }
@@ -811,7 +814,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // One picture for the first line and for the body.
-    safe_void_coroutine LinkCard::_fetchPicture(winrt::hstring path)
+    void LinkCard::_wantPicture()
+    {
+        const auto& preview = _link.preview;
+        if (_mode == Mode::Ready && preview && preview.FileKind() == L"image" && !_picture && !_inPane)
+        {
+            _fetchPicture(preview.FilePath(), preview.WebPage() ? preview.WebPage().Picture() : nullptr);
+        }
+    }
+
+    // From disk, or what a web address answered with.
+    safe_void_coroutine LinkCard::_fetchPicture(winrt::hstring path, Windows::Storage::Streams::IBuffer bytes)
     {
         const auto weakThis{ get_weak() };
         const auto dispatcher{ Dispatcher() };
@@ -821,8 +834,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         try
         {
             co_await winrt::resume_background();
-            const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
-            const auto stream = co_await file.OpenReadAsync();
+            Windows::Storage::Streams::IRandomAccessStream stream{ nullptr };
+            if (bytes)
+            {
+                stream = Windows::Storage::Streams::InMemoryRandomAccessStream{};
+                co_await stream.WriteAsync(bytes);
+                stream.Seek(0);
+            }
+            else
+            {
+                const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
+                stream = co_await file.OpenReadAsync();
+            }
             // The limits of the preview pane.
             if (stream.Size() <= 50 * 1024 * 1024)
             {
@@ -1302,7 +1325,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             if (!_live)
             {
-                _left = _anchored->anchor.left;
+                auto& start = _anchored->anchor.left;
+                if (line && (anew || !_turned))
+                {
+                    // Once it was unfolded, its left edge is where the pointer is.
+                    start = LineLeft(_at.link, _at.pointer, start, width);
+                }
+                _left = start;
             }
         }
         _left = Limit(_left, PanePadding, pane.width - PanePadding - width);
@@ -1333,7 +1362,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_open)
         {
             _arrangeWebPage();
-            if (_tabKey == L"page" && !_pageShown && _mode == Mode::Ready)
+            if (_tabKey == L"page" && !_pageShown && !_pageFailed && _mode == Mode::Ready)
             {
                 _showPage();
             }
@@ -1374,6 +1403,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _endAnimation();
         const auto motion = _motion();
         const Extent from{ _width, _height };
+        const auto fromLeft = _left;
         const auto fromTop = _top;
         const auto spots = motion ? _spots() : std::array<std::optional<double>, 4>{};
         const auto leaving = _open ? RestHost().Child() : nullptr;
@@ -1397,11 +1427,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (motion)
         {
-            _animateFrom(from, fromTop, spots, leaving);
+            _animateFrom(from, fromLeft, fromTop, spots, leaving);
         }
     }
 
-    void LinkCard::_animateFrom(const Extent& from, const double fromTop, const std::array<std::optional<double>, 4>& spots, const UIElement& leaving)
+    void LinkCard::_animateFrom(const Extent& from, const double fromLeft, const double fromTop, const std::array<std::optional<double>, 4>& spots, const UIElement& leaving)
     {
         using namespace Media::Animation;
         UpdateLayout();
@@ -1430,6 +1460,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         add(*this, L"Width", from.width, _width, TurnTime);
         add(*this, L"Height", from.height, _height, TurnTime);
+        if (std::abs(fromLeft - _left) > 1)
+        {
+            add(*this, L"(Canvas.Left)", fromLeft, _left, TurnTime);
+        }
         if (_side == Side::Above)
         {
             add(*this, L"(Canvas.Top)", fromTop, _top, TurnTime);

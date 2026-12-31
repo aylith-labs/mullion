@@ -231,7 +231,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         safe_void_coroutine _fetchPreview(bool refresh);
         safe_void_coroutine _fetchWebPage(Control::HyperlinkWebAllow allow);
         safe_void_coroutine _fetchWebImages();
-        safe_void_coroutine _fetchPicture(winrt::hstring path);
+        safe_void_coroutine _fetchPicture(winrt::hstring path, Windows::Storage::Streams::IBuffer bytes);
+        void _wantPicture();
         safe_void_coroutine _readIcon(Windows::Storage::Streams::IBuffer bytes);
         safe_void_coroutine _fetchTab(winrt::hstring key);
         void _arrived(const Control::HyperlinkPreview& preview);
@@ -249,6 +250,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Shape _shape() const;
         bool _isLink() const { return _shape() == Shape::Link; }
         bool _isFile() const;
+        // A file by its path. One that a web address leads to is opened, copied and named by
+        // that address, and is never looked for on this machine.
+        bool _isPath() const { return _isFile() && !_link.preview.WebPage(); }
+        // The page itself is what somebody wants to see, not what it says about itself.
+        bool _startsWithPage() const;
         bool _isSlack() const;
         bool _refused() const;
         bool _isLine() const { return !_open; }
@@ -265,7 +271,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         double _layoutLine(double width);
         void _afterLayout();
         void _toggle(bool byPointer);
-        void _animateFrom(const Extent& from, double fromTop, const std::array<std::optional<double>, 4>& spots, const UIElement& leaving);
+        void _animateFrom(const Extent& from, double fromLeft, double fromTop, const std::array<std::optional<double>, 4>& spots, const UIElement& leaving);
         void _endAnimation();
         std::array<std::optional<double>, 4> _spots();
         void _place(double left, double top, double width, double height);
@@ -703,6 +709,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Border _webPicture{ nullptr };
         Grid _pageElement{ nullptr };
         bool _pageShown{ false };
+        bool _pageFailed{ false };
+        // Somebody chose the tab of the page for this link. The page of a site on the internet
+        // is not loaded for less.
+        bool _pageAsked{ false };
+        // Which address the host was last told to show, and whether as a web page.
+        winrt::hstring _pageAddress;
+        bool _pageIsWeb{ false };
         struct GripView
         {
             Grip grip;

@@ -38,6 +38,8 @@ namespace ControlUnitTests
         TEST_METHOD(StopsAtTheDeadline);
         TEST_METHOD(SaysWhyThereIsNoAnswer);
         TEST_METHOD(OnlyReadsWhatWasAskedFor);
+        TEST_METHOD(ReadsAFileThatCanBeShown);
+        TEST_METHOD(KnowsWhatAnAnswerIs);
         TEST_METHOD(PicturesMayHoldAKey);
         TEST_METHOD(PicturesStayOffTheNetwork);
     };
@@ -442,5 +444,60 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(size_t{ 0 }, big.body.size());
         // A picture that says nothing about its size stops at the limit.
         VERIFY_IS_TRUE(Fetch(server.At(L"/png"), true, 5000ms, 5, Want::Picture).cut);
+    }
+
+    void WebPageFetcherTests::ReadsAFileThatCanBeShown()
+    {
+        // The head of a page ends the reading. In a text the same words are only words.
+        const std::string text = "# Links\n\n`</head>` and `<body>` are tags.\n" + std::string(40'000, 'x');
+        Server server{ [&](const SOCKET client, const std::string& request) {
+            const std::string type = request.starts_with("GET /links.md") ? "text/markdown; charset=utf-8" :
+                                     request.starts_with("GET /raw.md")   ? "application/octet-stream" :
+                                     request.starts_with("GET /raw.bin")  ? "application/octet-stream" :
+                                     request.starts_with("GET /big.png")  ? "image/png\r\nContent-Length: 90000000" :
+                                                                            "image/png";
+            Say(client, "HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\n\r\n" + text);
+        } };
+        const auto whole = Fetch(server.At(L"/links.md"));
+        VerifyOutcome(Outcome::Answered, whole);
+        VERIFY_ARE_EQUAL(text.size(), whole.body.size());
+        VERIFY_IS_FALSE(whole.cut);
+        VERIFY_ARE_EQUAL(text.size(), Fetch(server.At(L"/raw.md")).body.size());
+        VERIFY_ARE_EQUAL(size_t{ 0 }, Fetch(server.At(L"/raw.bin")).body.size());
+
+        const auto part = Fetch(server.At(L"/links.md"), true, 5000ms, 1000);
+        VERIFY_ARE_EQUAL(size_t{ 1000 }, part.body.size());
+        VERIFY_IS_TRUE(part.cut);
+
+        // A picture has a limit of its own, and one that is over it is not begun.
+        VERIFY_ARE_EQUAL(text.size(), Fetch(server.At(L"/small.png"), true, 5000ms, 1000).body.size());
+        const auto big = Fetch(server.At(L"/big.png"));
+        VERIFY_IS_TRUE(big.cut);
+        VERIFY_ARE_EQUAL(size_t{ 0 }, big.body.size());
+
+        // The same rules as for a page: nothing is sent into the network without a yes.
+        VerifyOutcome(Outcome::OnNetwork, Fetch(server.At(L"/links.md"), false));
+    }
+
+    void WebPageFetcherTests::KnowsWhatAnAnswerIs()
+    {
+        const auto is = [](const Content expected, const std::string_view type, const std::wstring_view path) {
+            VERIFY_ARE_EQUAL(static_cast<int>(expected), static_cast<int>(ContentOf(type, path)), WEX::Common::String().Format(L"%hs %s", std::string{ type }.c_str(), std::wstring{ path }.c_str()));
+        };
+        is(Content::Html, "text/html", L"/notes.md");
+        is(Content::Html, "application/xhtml+xml", L"/");
+        is(Content::Text, "text/markdown", L"/links.md");
+        is(Content::Text, "text/plain", L"/");
+        is(Content::Text, "application/json", L"/api/items");
+        is(Content::Text, "application/problem+json", L"/api/items");
+        is(Content::Text, "image/svg+xml", L"/logo.svg");
+        is(Content::Picture, "image/png", L"/a.png");
+        is(Content::Text, "application/octet-stream", L"/raw/README.MD");
+        is(Content::Text, "", L"/build.log");
+        is(Content::Other, "", L"/build");
+        is(Content::Other, "application/octet-stream", L"/setup.exe");
+        is(Content::Other, "application/zip", L"/notes.md");
+        is(Content::Other, "application/pdf", L"/a.pdf");
+        is(Content::Other, "video/mp4", L"/a.mp4");
     }
 }

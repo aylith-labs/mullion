@@ -107,7 +107,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 if (const auto& status = state->status) SetStatus(status, failure);
         }
 
-        fire_and_forget LoadImage(std::shared_ptr<FileImageState> state, hstring path, bool pdf)
+        // The language to colour a text in. A text that came from another machine has no path
+        // here, and its type was worked out when it arrived.
+        std::wstring LanguageOf(const Control::HyperlinkPreview& preview)
+        {
+            if (!preview.FilePath().empty() || !preview.File()) return std::wstring{ Lintel::FindFileType(preview.FilePath()).language };
+            for (const auto& type : Lintel::FileTypes)
+            {
+                if (type.id == std::wstring_view{ preview.File().TypeId() }) return std::wstring{ type.language };
+            }
+            return {};
+        }
+
+        fire_and_forget LoadImage(std::shared_ptr<FileImageState> state, hstring path, bool pdf, Windows::Storage::Streams::IBuffer bytes)
         {
             const auto generation = ++state->generation;
             const apartment_context ui;
@@ -115,8 +127,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             try
             {
                 co_await resume_background();
-                const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
-                const auto stream = co_await file.OpenReadAsync();
+                Windows::Storage::Streams::IRandomAccessStream stream{ nullptr };
+                if (bytes)
+                {
+                    stream = Windows::Storage::Streams::InMemoryRandomAccessStream{};
+                    co_await stream.WriteAsync(bytes);
+                    stream.Seek(0);
+                }
+                else
+                {
+                    const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
+                    stream = co_await file.OpenReadAsync();
+                }
                 if (stream.Size() > 50 * 1024 * 1024) throw hresult_error(E_FAIL, L"File exceeds the 50 MiB preview limit.");
                 if (pdf)
                 {
@@ -268,9 +290,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             root.Unloaded([state](auto&&, auto&&) {
                 state->closed = true; ++state->generation; state->document = nullptr;
             });
-            root.Loaded([state, path = preview.FilePath(), pdf = preview.FileKind() == L"pdf"](auto&&, auto&&) {
+            root.Loaded([state, path = preview.FilePath(), pdf = preview.FileKind() == L"pdf", bytes = preview.WebPage() ? preview.WebPage().Picture() : nullptr](auto&&, auto&&) {
                 state->closed = false;
-                LoadImage(state, path, pdf);
+                LoadImage(state, path, pdf, bytes);
             });
         }
         else if (preview.FileKind() == L"markdown")
@@ -322,7 +344,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             Controls::TextBlock text;
             text.FontFamily(Media::FontFamily{ L"Consolas" });
             text.IsTextSelectionEnabled(true);
-            auto show = [weak = make_weak(text), view = make_weak(scroll), sections, compact, sheet = preview.FileKind() == L"sheet", numbered = preview.FileKind() == L"text", language = preview.FileKind() == L"folder" ? std::wstring{} : std::wstring{ Lintel::FindFileType(preview.FilePath()).language }](uint32_t index) {
+            auto show = [weak = make_weak(text), view = make_weak(scroll), sections, compact, sheet = preview.FileKind() == L"sheet", numbered = preview.FileKind() == L"text", language = preview.FileKind() == L"folder" ? std::wstring{} : LanguageOf(preview)](uint32_t index) {
                 std::wstring body{ sections.GetAt(index).Body() };
                 // The rows of a sheet are cut by cell, below.
                 auto more = !sheet && MarkdownPreview::CutLongLines(body, compact ? size_t{ 1000 } : MarkdownPreview::LongestLine);

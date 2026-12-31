@@ -295,7 +295,8 @@ namespace Microsoft.Terminal.Control
         // "Always for <host>" can be offered. False for an address that always asks.
         Boolean CanAllowSite;
         // Encoded pictures, already fetched under the same rules as the page. Null
-        // until GetWebImagesAsync, and afterwards when there is none. Show them with
+        // until GetWebImagesAsync, and afterwards when there is none. For an address that
+        // is a picture, State is File and Picture is that one. Show them with
         // HyperlinkPreviewHelpers.ImageFromBytes; never hand a page's address to XAML.
         Windows.Storage.Streams.IBuffer Icon;
         Windows.Storage.Streams.IBuffer Picture;
@@ -320,7 +321,8 @@ namespace Microsoft.Terminal.Control
         // as window.__data so a plugin can render from the data instead of from Fields.
         String DataJson;
         // The integration's full, embeddable view of the linked thing, already expanded.
-        // Non-empty puts a "Details" button on the card that shows it in a WebView2.
+        // For a web page it is the address of that page, which comes with none of the trust an
+        // integration has: see WebEmbedHost.IsWebPage. Non-empty puts a "Page" tab on the card.
         String EmbedUrl;
         // Non-empty when the fetch failed; shown in place of the fields.
         String Error;

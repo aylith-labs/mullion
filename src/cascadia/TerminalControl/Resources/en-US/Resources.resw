@@ -667,6 +667,9 @@
     <value>links like this one</value>
     <comment>Used in "Under the title of {}" and "Saved for all {}".</comment>
   </data>
+  <data name="LinkCard_LoadingPage" xml:space="preserve">
+    <value>Loading the page</value>
+  </data>
   <data name="LinkCard_LoadingPicture" xml:space="preserve">
     <value>Loading the picture</value>
   </data>
@@ -836,7 +839,7 @@
     <value>On your network</value>
   </data>
   <data name="LinkCard_OnYourNetworkTip" xml:space="preserve">
-    <value>This address is on your network, so Mullion always asks first</value>
+    <value>This address is on your network, so Mullion asks first</value>
   </data>
   <data name="LinkCard_OneReply" xml:space="preserve">
     <value>1 reply</value>
@@ -869,6 +872,9 @@
   </data>
   <data name="LinkCard_Path" xml:space="preserve">
     <value>Path</value>
+  </data>
+  <data name="LinkCard_PageFailed" xml:space="preserve">
+    <value>This page can't be shown in the card. Open it in the browser.</value>
   </data>
   <data name="LinkCard_PictureDamaged" xml:space="preserve">
     <value>The file is damaged or not complete.</value>

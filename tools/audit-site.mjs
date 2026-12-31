@@ -3,6 +3,7 @@
 // desktop and phone, and fails on what a reader would see as broken:
 //   - an image that failed to load and is still on screen (a broken-image icon)
 //   - two themes of the same shot visible at once (a light and a dark copy)
+//   - an issue number or address in plain text that should be a link
 //   - a script error, or a page wider than the screen on a phone
 //
 //   node tools/audit-site.mjs                      the live site
@@ -65,7 +66,13 @@ const PROBE = `(async () => {
   const overflow = document.documentElement.scrollWidth - innerWidth;
   // A documentation topic that never rendered (its markdown failed to load).
   const failedDoc = !!document.querySelector('.mdoc .mdoc-loading');
-  return { broken, doubled, overflow, failedDoc };
+  // site.js makes a link of each of these. Code is left alone: it is for copying.
+  const plain = [];
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = texts.nextNode());)
+    if (!n.parentElement.closest('a, button, pre, code, kbd, script, style, textarea, select, svg'))
+      plain.push(...(n.nodeValue.match(/[\\w./-]*#\\d{3,5}(?!\\w)|https?:\\/\\/\\S+/g) ?? []));
+  return { broken, doubled, overflow, failedDoc, plain };
 })()`;
 
 async function audit(path, setup) {
@@ -83,6 +90,7 @@ async function audit(path, setup) {
     for (const src of r?.doubled ?? []) problems.push(`${where}: both themes visible ${src}`);
     if (width < 600 && r?.overflow > 0) problems.push(`${where}: ${r.overflow}px wider than the screen`);
     if (r?.failedDoc && !BASE.startsWith("file:")) problems.push(`${where}: documentation topic did not load`);
+    for (const ref of r?.plain ?? []) problems.push(`${where}: ${ref} is not a link`);
     for (const e of errors) problems.push(`${where}: ${e}`);
   }
   return problems;

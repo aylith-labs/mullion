@@ -57,6 +57,8 @@ namespace Microsoft::Terminal::WebLinks
         size_t page{ 384 * 1024 };
         size_t picture{ 3 * 1024 * 1024 };
         size_t icon{ 128 * 1024 };
+        // An address that is a picture itself, and not one a page has next to its title.
+        size_t file{ 8 * 1024 * 1024 };
     };
 
     enum class Outcome
@@ -83,6 +85,52 @@ namespace Microsoft::Terminal::WebLinks
         Page,
         Picture
     };
+
+    // What an answer is read as. Anything else is left unread, so nothing is downloaded that
+    // cannot be shown.
+    enum class Content
+    {
+        Html,
+        Text,
+        Picture,
+        Other
+    };
+
+    // Goes by what the server calls it. A server that does not know a type sends it as
+    // "application/octet-stream", or says nothing, and then the end of the name decides.
+    inline Content ContentOf(const std::string_view type, const std::wstring_view path)
+    {
+        if (type == "text/html" || type == "application/xhtml+xml")
+        {
+            return Content::Html;
+        }
+        if (type == "image/svg+xml")
+        {
+            return Content::Text;
+        }
+        if (type.starts_with("image/"))
+        {
+            return Content::Picture;
+        }
+        static constexpr std::array<std::string_view, 15> texts{
+            "application/json", "application/ld+json", "application/x-ndjson", "application/xml", "application/javascript", "application/x-javascript", "application/typescript", "application/yaml", "application/x-yaml", "application/toml", "application/sql", "application/x-sh", "application/x-httpd-php", "application/markdown", "application/x-powershell"
+        };
+        if (type.starts_with("text/") || type.ends_with("+json") || type.ends_with("+xml") || type.ends_with("+yaml") || std::find(texts.begin(), texts.end(), type) != texts.end())
+        {
+            return Content::Text;
+        }
+        if (!type.empty() && type != "application/octet-stream" && type != "binary/octet-stream")
+        {
+            return Content::Other;
+        }
+        const auto name = path.substr(path.find_last_of(L'/') + 1);
+        const auto dot = name.find_last_of(L'.');
+        const auto end = dot == name.npos ? std::wstring{} : details::LowerText(name.substr(dot + 1));
+        static constexpr std::array<std::wstring_view, 27> ends{
+            L"md", L"markdown", L"txt", L"log", L"json", L"jsonl", L"yaml", L"yml", L"toml", L"ini", L"csv", L"tsv", L"xml", L"diff", L"patch", L"ps1", L"sh", L"py", L"js", L"mjs", L"ts", L"tsx", L"css", L"rs", L"go", L"sql", L"cs"
+        };
+        return std::find(ends.begin(), ends.end(), end) != ends.end() ? Content::Text : Content::Other;
+    }
 
     struct Reply
     {
@@ -362,7 +410,7 @@ namespace Microsoft::Terminal::WebLinks
         }
 
         // Sends one request for `address` to `endpoint`, and to nothing else.
-        inline Hop Ask(const Address& address, const std::wstring& endpoint, const Want want, const size_t limit, const Limits& limits, const Clock::time_point deadline)
+        inline Hop Ask(const Address& address, const std::wstring& endpoint, const Want want, size_t limit, const Limits& limits, const Clock::time_point deadline)
         {
             Hop hop;
             hop.reply.address = address;
@@ -456,12 +504,18 @@ namespace Microsoft::Terminal::WebLinks
             }
 
             // Only what will be read is taken in.
-            const auto html = hop.reply.contentType == "text/html" || hop.reply.contentType == "application/xhtml+xml";
-            if (hop.reply.status != 200 || (want == Want::Page ? !html : !hop.reply.contentType.starts_with("image/")))
+            const auto content = ContentOf(hop.reply.contentType, address.path);
+            const auto picture = hop.reply.contentType.starts_with("image/") && (want == Want::Picture || content == Content::Picture);
+            if (hop.reply.status != 200 || (want == Want::Page ? content == Content::Other : !picture))
             {
                 return hop;
             }
-            if (want == Want::Picture && hop.reply.length > limit)
+            if (want == Want::Page && picture)
+            {
+                limit = limits.file;
+            }
+            // Half a picture is none.
+            if (picture && hop.reply.length > limit)
             {
                 hop.reply.cut = true;
                 return hop;
@@ -473,6 +527,7 @@ namespace Microsoft::Terminal::WebLinks
                 {
                     // A page that stalls after its head is still a page.
                     hop.answered = want == Want::Page && !body.empty();
+                    hop.reply.cut = true;
                     return hop;
                 }
                 const auto count = std::min<size_t>(exchange->read, sizeof(exchange->buffer));
@@ -482,7 +537,7 @@ namespace Microsoft::Terminal::WebLinks
                 }
                 const auto before = body.size();
                 body.append(exchange->buffer, std::min(count, limit - before));
-                if (want == Want::Page && HeadComplete(body, before))
+                if (want == Want::Page && content == Content::Html && HeadComplete(body, before))
                 {
                     return hop;
                 }

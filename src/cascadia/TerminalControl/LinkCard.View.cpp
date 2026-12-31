@@ -413,7 +413,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _name(result.button, label);
         _tip(result.button, label);
         _onClick(result.button, key, [key = winrt::hstring{ key }](LinkCard& self) {
-            const auto path = self._isFile();
+            const auto path = self._isPath();
             auto text = path ? self._host.copyPath(self._link) : self._host.copyLink(self._link);
             self._copyText(text.empty() ? self._address() : text, key);
         });
@@ -527,15 +527,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     winrt::hstring LinkCard::_openName() const
     {
-        const auto file = _isFile() ? _link.preview.File() : nullptr;
+        const auto file = _isPath() ? _link.preview.File() : nullptr;
         return file && file.Runs() ? RS_(L"LinkCard_ShowInExplorer") :
-               _isFile()           ? RS_(L"LinkCard_Open") :
+               _isPath()           ? RS_(L"LinkCard_Open") :
                                      RS_(L"LinkCard_OpenInBrowser");
     }
 
     winrt::hstring LinkCard::_openTip() const
     {
-        if (_isFile())
+        if (_isPath())
         {
             const auto file = _link.preview.File();
             return file && file.Runs() ? RS_(L"LinkCard_NeverRuns") : RS_(L"LinkCard_OpenInDefaultApp");
@@ -992,7 +992,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             else
             {
-                titleElement = _linkButton(L"title", title, name, (path.empty() ? name : path) + L"\n" + tip, [](LinkCard& self) { self._openLink(); });
+                titleElement = _linkButton(L"title", title, name, (!path.empty() ? path : _isPath() ? name : _address()) + L"\n" + tip, [](LinkCard& self) { self._openLink(); });
             }
         }
         else if (nameless)
@@ -1082,7 +1082,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 if (!file.Folder().empty() && !shown)
                 {
                     const auto folder = _text(file.Folder(), Tone::Quiet, 13);
-                    _tipWhenCut(folder, file.Path().empty() ? file.Folder() : file.Path());
+                    _tipWhenCut(folder, !file.Path().empty() ? file.Path() : _isPath() ? file.Folder() : _address());
                     _line.folder = folder;
                     _addText(folder, 2);
                 }
@@ -1217,7 +1217,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             if (_link.settings.showCopyLink || _link.settings.showCopyPath)
             {
-                _line.acts.Children().Append(_copyButton(L"copy", isFile ? RS_(L"LinkCard_CopyPath") : RS_(L"LinkCard_CopyLink"), true).button);
+                _line.acts.Children().Append(_copyButton(L"copy", _isPath() ? RS_(L"LinkCard_CopyPath") : RS_(L"LinkCard_CopyLink"), true).button);
             }
             if (!refused)
             {

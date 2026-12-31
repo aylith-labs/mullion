@@ -56,6 +56,16 @@ namespace Microsoft::Terminal::WebLinks
         }
     };
 
+    // How a machine on the user's own network is written in the list of allowed sites. The
+    // plain name stands for a site on the internet, and is no yes to the network when that
+    // name leads there one day.
+    inline constexpr std::wstring_view NetworkPrefix{ L"network:" };
+
+    inline std::wstring NetworkSite(const std::wstring_view host)
+    {
+        return std::wstring{ NetworkPrefix }.append(host);
+    }
+
     namespace details
     {
         constexpr wchar_t Lower(const wchar_t c) noexcept

@@ -103,6 +103,18 @@ namespace
     using AcceleratorKey = Event<ICoreWebView2AcceleratorKeyPressedEventHandler, ICoreWebView2Controller, ICoreWebView2AcceleratorKeyPressedEventArgs>;
     using CursorChanged = Event<ICoreWebView2CursorChangedEventHandler, ICoreWebView2CompositionController, IUnknown>;
 
+    using ContentLoading = Event<ICoreWebView2ContentLoadingEventHandler, ICoreWebView2, ICoreWebView2ContentLoadingEventArgs>;
+    using NavigationCompleted = Event<ICoreWebView2NavigationCompletedEventHandler, ICoreWebView2, ICoreWebView2NavigationCompletedEventArgs>;
+    using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
+    using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
+    using SignInRequested = Event<ICoreWebView2BasicAuthenticationRequestedEventHandler, ICoreWebView2, ICoreWebView2BasicAuthenticationRequestedEventArgs>;
+    using ClientCertificateRequested = Event<ICoreWebView2ClientCertificateRequestedEventHandler, ICoreWebView2, ICoreWebView2ClientCertificateRequestedEventArgs>;
+
+    bool isWeb(const std::wstring_view uri)
+    {
+        return til::starts_with_insensitive_ascii(uri, L"https://") || til::starts_with_insensitive_ascii(uri, L"http://");
+    }
+
     // scheme://host:port, lower-cased, or empty for anything Uri will not parse.
     std::wstring originOf(std::wstring_view uri)
     {
@@ -351,6 +363,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto failed = [this](HRESULT hr) {
             LOG_HR(hr);
             _creating = false;
+            _failed();
         };
 
         auto onComposition = make_callback<CompositionCompleted>([alive = _alive, this, failed](HRESULT hr, ICoreWebView2CompositionController* composition) {
@@ -386,7 +399,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 failed(E_NOINTERFACE);
                 return;
             }
-            const auto created = environment3->CreateCoreWebView2CompositionController(_parent, onComposition.get());
+            HRESULT created = S_OK;
+            if (_IsWebPage)
+            {
+                // Without a profile that forgets there is no page, rather than one that
+                // finds the cookies of another.
+                const auto environment10 = _environment.try_as<ICoreWebView2Environment10>();
+                winrt::com_ptr<ICoreWebView2ControllerOptions> options;
+                created = environment10 ? environment10->CreateCoreWebView2ControllerOptions(options.put()) : E_NOINTERFACE;
+                created = FAILED(created) ? created : options->put_ProfileName(L"WebPages");
+                created = FAILED(created) ? created : options->put_IsInPrivateModeEnabled(TRUE);
+                created = FAILED(created) ? created : environment10->CreateCoreWebView2CompositionControllerWithOptions(_parent, options.get(), onComposition.get());
+            }
+            else
+            {
+                created = environment3->CreateCoreWebView2CompositionController(_parent, onComposition.get());
+            }
             if (FAILED(created))
             {
                 failed(created);
@@ -424,6 +452,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LOG_IF_FAILED(_controller->get_CoreWebView2(_webView.put()));
         if (!_webView)
         {
+            _failed();
             return;
         }
 
@@ -451,7 +480,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                                return;
                                                            }
                                                            LOG_IF_FAILED(args->put_Cancel(TRUE));
-                                                           _openElsewhere(target.get());
+                                                           // A web page must not open the browser by itself.
+                                                           BOOL clicked = FALSE;
+                                                           LOG_IF_FAILED(args->get_IsUserInitiated(&clicked));
+                                                           if (!_IsWebPage || clicked)
+                                                           {
+                                                               _openElsewhere(target.get());
+                                                           }
                                                        }).get(),
                                                        &token));
 
@@ -464,9 +499,46 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                            LOG_IF_FAILED(args->put_Handled(TRUE));
                                                            wil::unique_cotaskmem_string target;
                                                            LOG_IF_FAILED(args->get_Uri(&target));
-                                                           _openElsewhere(target.get());
+                                                           BOOL clicked = FALSE;
+                                                           LOG_IF_FAILED(args->get_IsUserInitiated(&clicked));
+                                                           if (!_IsWebPage || clicked)
+                                                           {
+                                                               _openElsewhere(target.get());
+                                                           }
                                                        }).get(),
                                                        &token));
+
+        LOG_IF_FAILED(_webView->add_ContentLoading(make_callback<ContentLoading>([alive = _alive, this](ICoreWebView2ContentLoadingEventArgs* args) {
+                                                       if (!*alive || !args)
+                                                       {
+                                                           return;
+                                                       }
+                                                       BOOL isErrorPage = FALSE;
+                                                       LOG_IF_FAILED(args->get_IsErrorPage(&isErrorPage));
+                                                       if (isErrorPage && _IsWebPage)
+                                                       {
+                                                           return;
+                                                       }
+                                                       _began = true;
+                                                       if (_IsWebPage)
+                                                       {
+                                                           // What a browser has behind a page that brings no colour.
+                                                           if (const auto controller2 = _controller.try_as<ICoreWebView2Controller2>())
+                                                           {
+                                                               LOG_IF_FAILED(controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{ 255, 255, 255, 255 }));
+                                                           }
+                                                       }
+                                                       PageShown.raise(*this, nullptr);
+                                                   }).get(),
+                                                   &token));
+        if (_IsWebPage)
+        {
+            _restrict();
+            if (!_webView)
+            {
+                return;
+            }
+        }
 
         // A development certificate on the integration's own server -- what its fetch
         // steps opt into with allowUntrustedCertificate. That origin only.
@@ -479,7 +551,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                                             }
                                                                             wil::unique_cotaskmem_string requestUri;
                                                                             LOG_IF_FAILED(args->get_RequestUri(&requestUri));
-                                                                            LOG_IF_FAILED(args->put_Action(_sameOrigin(requestUri.get()) ? COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW :
+                                                                            LOG_IF_FAILED(args->put_Action(!_IsWebPage && _sameOrigin(requestUri.get()) ? COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW :
                                                                                                                                            COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL));
                                                                         }).get(),
                                                                         &token));
@@ -522,6 +594,89 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _navigate();
     }
 
+    void WebEmbedHost::_failed()
+    {
+        if (*_alive)
+        {
+            // Asking for it again is trying again.
+            _loadedUrl = {};
+            PageFailed.raise(*this, nullptr);
+        }
+    }
+
+    // Everything a page of somebody else has no use for in a card. What cannot be taken
+    // away is a reason not to show it.
+    void WebEmbedHost::_restrict()
+    {
+        const auto allowed = [&]() -> HRESULT {
+            winrt::com_ptr<ICoreWebView2Settings> settings;
+            RETURN_IF_FAILED(_webView->get_Settings(settings.put()));
+            RETURN_IF_FAILED(settings->put_AreDefaultScriptDialogsEnabled(FALSE));
+            RETURN_IF_FAILED(settings->put_AreDefaultContextMenusEnabled(FALSE));
+            RETURN_IF_FAILED(settings->put_AreHostObjectsAllowed(FALSE));
+            RETURN_IF_FAILED(settings->put_IsWebMessageEnabled(FALSE));
+            RETURN_IF_FAILED(settings->put_IsBuiltInErrorPageEnabled(FALSE));
+            const auto settings4 = settings.try_as<ICoreWebView2Settings4>();
+            RETURN_HR_IF_NULL(E_NOINTERFACE, settings4);
+            // Printing, finding and saving belong to a browser window.
+            RETURN_IF_FAILED(settings4->put_AreBrowserAcceleratorKeysEnabled(FALSE));
+            RETURN_IF_FAILED(settings4->put_IsPasswordAutosaveEnabled(FALSE));
+            RETURN_IF_FAILED(settings4->put_IsGeneralAutofillEnabled(FALSE));
+
+            const auto webView10 = _webView.try_as<ICoreWebView2_10>();
+            RETURN_HR_IF_NULL(E_NOINTERFACE, webView10);
+            RETURN_IF_FAILED(webView10->put_IsMuted(TRUE));
+
+            EventRegistrationToken token{};
+            RETURN_IF_FAILED(webView10->add_PermissionRequested(make_callback<PermissionRequested>([](ICoreWebView2PermissionRequestedEventArgs* args) {
+                                                                    THROW_IF_FAILED(args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY));
+                                                                }).get(),
+                                                                &token));
+            RETURN_IF_FAILED(webView10->add_DownloadStarting(make_callback<DownloadStarting>([](ICoreWebView2DownloadStartingEventArgs* args) {
+                                                                 THROW_IF_FAILED(args->put_Cancel(TRUE));
+                                                                 THROW_IF_FAILED(args->put_Handled(TRUE));
+                                                             }).get(),
+                                                             &token));
+            RETURN_IF_FAILED(webView10->add_BasicAuthenticationRequested(make_callback<SignInRequested>([](ICoreWebView2BasicAuthenticationRequestedEventArgs* args) {
+                                                                             THROW_IF_FAILED(args->put_Cancel(TRUE));
+                                                                         }).get(),
+                                                                         &token));
+            RETURN_IF_FAILED(webView10->add_ClientCertificateRequested(make_callback<ClientCertificateRequested>([](ICoreWebView2ClientCertificateRequestedEventArgs* args) {
+                                                                           THROW_IF_FAILED(args->put_Cancel(TRUE));
+                                                                           THROW_IF_FAILED(args->put_Handled(TRUE));
+                                                                       }).get(),
+                                                                       &token));
+            // A frame can lead to "ms-settings:" and the like as well.
+            RETURN_IF_FAILED(webView10->add_FrameNavigationStarting(make_callback<NavigationStarting>([](ICoreWebView2NavigationStartingEventArgs* args) {
+                                                                        wil::unique_cotaskmem_string target;
+                                                                        THROW_IF_FAILED(args->get_Uri(&target));
+                                                                        const std::wstring_view uri{ target.get() };
+                                                                        if (!isWeb(uri) && !til::starts_with_insensitive_ascii(uri, L"about:") && !til::starts_with_insensitive_ascii(uri, L"data:") && !til::starts_with_insensitive_ascii(uri, L"blob:"))
+                                                                        {
+                                                                            THROW_IF_FAILED(args->put_Cancel(TRUE));
+                                                                        }
+                                                                    }).get(),
+                                                                    &token));
+            return webView10->add_NavigationCompleted(make_callback<NavigationCompleted>([alive = _alive, this](ICoreWebView2NavigationCompletedEventArgs* args) {
+                                                          BOOL isSuccess = FALSE;
+                                                          if (*alive && SUCCEEDED(args->get_IsSuccess(&isSuccess)) && !isSuccess && !_began)
+                                                          {
+                                                              _failed();
+                                                          }
+                                                      }).get(),
+                                                      &token);
+        }();
+        if (FAILED(allowed))
+        {
+            LOG_HR(allowed);
+            LOG_IF_FAILED(_controller->Close());
+            _webView = nullptr;
+            _controller = nullptr;
+            _composition = nullptr;
+            _failed();
+        }
+    }
+
     void WebEmbedHost::_navigate()
     {
         if (!_webView || _url.empty())
@@ -546,7 +701,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
         _loadedUrl = _url;
-        LOG_IF_FAILED(_webView->Navigate(_url.c_str()));
+        _began = false;
+        if (FAILED_LOG(_webView->Navigate(_url.c_str())))
+        {
+            _failed();
+        }
     }
 
     double WebEmbedHost::_scale() const
@@ -588,7 +747,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void WebEmbedHost::_openElsewhere(LPCWSTR uri)
     {
-        if (uri && uri[0] != L'\0')
+        if (uri && uri[0] != L'\0' && (!_IsWebPage || isWeb(uri)))
         {
             OpenLinkRequested.raise(*this, winrt::hstring{ uri });
         }

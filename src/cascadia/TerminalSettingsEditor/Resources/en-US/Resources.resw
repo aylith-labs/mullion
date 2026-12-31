@@ -5323,7 +5323,7 @@ This action is applied immediately and cannot be undone.</value>
     <comment>Header for a control to choose whether the title, description and picture of a web page are read from it when the user points at a link to it.</comment>
   </data>
   <data name="Globals_HyperlinkWebDetails.Description" xml:space="preserve">
-    <value>Title, description and picture of a plain web link. Ask: the card has a button for them. Always: they load when you point at the link. No cookies are sent. Addresses on your network always ask, and addresses that look like they hold a key are not asked.</value>
+    <value>Title, description and picture of a plain web link. Ask: the card has a button for them. Always: they load when you point at the link. No cookies are sent. An address on your network asks first, unless you allow its host for good, and addresses that look like they hold a key are not asked.</value>
     <comment>Additional text presented near "Globals_HyperlinkWebDetails.Header". "Ask" and "Always" are the choices LinkTooltip_WebDetailsAsk and LinkTooltip_WebDetailsAlways.</comment>
   </data>
   <data name="LinkTooltip_WebDetailsAlways.Content" xml:space="preserve">
@@ -5343,8 +5343,12 @@ This action is applied immediately and cannot be undone.</value>
     <comment>Header for the list of web sites whose details are loaded without asking.</comment>
   </data>
   <data name="Globals_HyperlinkWebDetailsSites.Description" xml:space="preserve">
-    <value>Used when the setting above is Ask. You add a site on its card, with "Always for" and its name.</value>
+    <value>Sites on the internet are used when the setting above is Ask, hosts on your network always. You add one on its card, with "Always for" and its name.</value>
     <comment>Additional text presented near "Globals_HyperlinkWebDetailsSites.Header". "Ask" is LinkTooltip_WebDetailsAsk.</comment>
+  </data>
+  <data name="LinkTooltip_WebDetailsOnNetwork" xml:space="preserve">
+    <value>{}, on your network</value>
+    <comment>{Locked="{}"} One entry in the list of web sites that are always allowed. {} is a host name.</comment>
   </data>
   <data name="LinkTooltip_NoWebDetailsSites.Text" xml:space="preserve">
     <value>No sites yet</value>

@@ -245,6 +245,44 @@ for (const name of ["OPEN", "PRS", "CLOSED"]) {
   }
 }
 
+// Every issue number in the site's text is a link. site.js makes them in the
+// browser, so what is left to check is that each page loads it and that it knows
+// every repository that is named. Markdown is read in other places too (GitHub,
+// Mullion's Documentation page), so there each one is written as a link.
+{
+  const siteJs = readFileSync(join(DOCS, "site.js"), "utf8");
+  const code = /\/\/ refs:start([\s\S]*?)\/\/ refs:end/.exec(siteJs)?.[1];
+  const findRefs = code ? new Function(`${code}; return findRefs;`)() : null;
+  if (!findRefs) err("site.js", "the code between refs:start and refs:end is gone");
+  const REF = /[\w./-]*#\d{3,5}(?!\w)/g;
+  const text = (html) => html.replace(/<(a|pre|code|kbd|script|style|svg)\b[\s\S]*?<\/\1>/g, " ").replace(/<[^>]*>/g, "\0");
+  const check = (where, html) => {
+    const t = text(html);
+    const found = findRefs?.(t) ?? [];
+    for (const m of t.matchAll(REF))
+      if (!found.some((r) => r.at <= m.index && r.end >= m.index + m[0].length)) err(where, `${m[0]} would not be a link: add its repository to REPOS in docs/site.js, or write the link`);
+  };
+  const walk = (id, value) => {
+    if (typeof value === "string") check(id, value);
+    else if (value && typeof value === "object") for (const v of Object.values(value)) walk(id, v);
+  };
+  for (const f of FEATURES) { walk(f.id, f.desc); walk(f.id, DETAILS[f.id]); }
+  for (const file of readdirSync(DOCS, { recursive: true }).map(String).filter((f) => f.endsWith(".html"))) {
+    const html = readFileSync(join(DOCS, file), "utf8");
+    if (!/<script src="[^"]*site\.js/.test(html)) err(file, "doesn't load site.js, so its issue numbers are plain text");
+    check(file, html);
+  }
+
+  const blank = (m) => m.replace(/[^\n]/g, " ");
+  const own = ["control-pipe.md", "json-only-settings.md", "link-previews-and-integrations.md", "panes.md", "troubleshooting.md"].map((f) => `doc/${f}`);
+  const topics = readdirSync(join(DOCS, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/docs/${f}`);
+  for (const file of ["README.md", ...own, ...topics]) {
+    if (!existsSync(join(ROOT, file))) continue;
+    const md = readFileSync(join(ROOT, file), "utf8").replace(/```[\s\S]*?```/g, blank).replace(/`[^`\n]*`/g, blank).replace(/\[[^\]]*\]\([^)]*\)/g, blank).replace(/<[^>]*>/g, blank);
+    for (const m of md.matchAll(REF)) err(`${file}:${md.slice(0, m.index).split("\n").length}`, `${m[0]} is plain text; write it as a link`);
+  }
+}
+
 for (const e of errors) console.log(`ERROR  ${e}`);
 for (const w of warnings) console.log(`WARN   ${w}`);
 for (const b of backfill) console.log(`TODO   ${b}`);

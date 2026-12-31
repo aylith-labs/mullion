@@ -1060,13 +1060,33 @@ come from the page itself: the tags it has for link previews, then its title and
 card has a button, and a site that was allowed for good is in `hyperlink.webDetailsSites`. Link
 Tooltip settings lists those sites under **Details of web pages**, where each can be removed.
 
+The full card has two tabs. **Details** is what the page says about itself. **Page** is the page, in a
+browser of its own that starts without cookies and keeps nothing. A page on the internet is loaded
+when you click that tab. A page on your own network, which you said yes to, opens with it. In the
+card a page can't ask for permissions, download, make a sound, sign in or open a program, and only a
+click on a link leaves it, for your browser. It needs WebView2, which Windows 11 has.
+
+An address that is a file is shown as one, the same way as a file on disk:
+
+| What it is | What the card shows | Read up to |
+|---|---|---|
+| Markdown | Formatted, and the raw text. Its pictures are not fetched. | 384 KB |
+| Text, code, JSON, XML, YAML, SVG | The text, with colours for its language | 384 KB |
+| PNG, JPEG, GIF, BMP, WebP | The picture | 8 MB and 16 megapixels |
+| Anything else, such as a zip or a PDF | Its name, type and size | Not read |
+
+What the server calls the file decides. When it says nothing or `application/octet-stream`, the end of
+the name does.
+
 A program can print any address, and pointing at it is enough to fetch it, so:
 
 - An address that looks like it holds a key is not fetched, whatever the setting: a name and password,
   a token, a code, a signature, an invitation, a link to sign in, confirm or unsubscribe, or a long
   random part. A short code in an unusual place looks like any other address, and is fetched.
-- An address on your own network always asks. That is checked again after the name is looked up
-  and after every redirect, and the request goes to the address that was checked.
+- An address on your own network asks first. That is checked again after the name is looked up
+  and after every redirect, and the request goes to the address that was checked. **Always for** its
+  host, in the menu next to the button, stops the question for that one host. It is kept as
+  `network:` and the host, so a site on the internet you allowed is never a yes to your network.
 - With `ask`, a yes is for one site. When that leads to another one, the card asks about the
   other. The page's picture and icon come from wherever the page says.
 - With `always`, a site learns that somebody pointed at a link to it: when, from which internet

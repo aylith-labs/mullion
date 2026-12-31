@@ -2994,13 +2994,13 @@
         },
         "hyperlink.webDetails": {
           "default": "always",
-          "description": "Whether the title, description and picture of a plain web link are read from the page. \"always\": when you point at the link. \"ask\": when you press the button on the card. \"never\": not at all. No cookies are sent. An address on your own network always asks, and an address that looks like it holds a key is not read.",
+          "description": "Whether the title, description and picture of a plain web link are read from the page. \"always\": when you point at the link. \"ask\": when you press the button on the card. \"never\": not at all. No cookies are sent. An address on your own network asks first unless hyperlink.webDetailsSites has its host, and an address that looks like it holds a key is not read.",
           "enum": [ "always", "ask", "never" ],
           "type": "string"
         },
         "hyperlink.webDetailsSites": {
           "default": [],
-          "description": "Host names, such as \"example.com\", whose page details are read without asking while hyperlink.webDetails is \"ask\". A name does not cover its subdomains, and it does not cover an address on your own network.",
+          "description": "Host names, such as \"example.com\", whose page details are read without asking while hyperlink.webDetails is \"ask\". A name does not cover its subdomains, and it does not cover an address on your own network: \"network:nas.lan\" allows one of those, whatever hyperlink.webDetails is.",
           "items": { "type": "string" },
           "type": "array"
         },

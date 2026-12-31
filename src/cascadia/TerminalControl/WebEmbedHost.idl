@@ -22,6 +22,13 @@ namespace Microsoft.Terminal.Control
         // WebView2 can be used at all: the feature, the loader and a runtime.
         static Boolean IsAvailable { get; };
 
+        // Set before the first Show for a page that is not an integration's own, but
+        // whatever a link leads to. It gets a browser of its own that starts without
+        // cookies and keeps nothing. It cannot ask for anything, download anything, make a
+        // sound, sign in or open a program, a certificate has to be good, and only a click
+        // leaves the page.
+        Boolean IsWebPage;
+
         // Loads the page, or shows it again as it was left when it is the same URL.
         void Show(String url, Boolean dark);
         // Hides the page and gives keyboard focus back if the page had it.
@@ -32,5 +39,9 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<WebEmbedHost, String> OpenLinkRequested;
         // Esc pressed while the page had keyboard focus, which XAML never sees.
         event Windows.Foundation.TypedEventHandler<WebEmbedHost, Object> EscapePressed;
+        // Something of the page is there to be drawn.
+        event Windows.Foundation.TypedEventHandler<WebEmbedHost, Object> PageShown;
+        // There is nothing to show and there will not be.
+        event Windows.Foundation.TypedEventHandler<WebEmbedHost, Object> PageFailed;
     }
 }

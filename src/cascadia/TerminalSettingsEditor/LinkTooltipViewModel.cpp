@@ -11,6 +11,7 @@
 #include "ButtonChoiceViewModel.g.cpp"
 #include "EnumEntry.h"
 #include "LinkTooltipPresets.h"
+#include "../inc/WebAddress.h"
 
 // Last, and deliberately: <icu.h> is a large C header full of macros, and the
 // rule preview has to compile patterns the way the control does at runtime --
@@ -1557,7 +1558,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             for (const auto& site : sites)
             {
-                siteVMs.push_back(make<IntegrationChoiceViewModel>(site, site));
+                const std::wstring_view text{ site };
+                static constexpr auto network = ::Microsoft::Terminal::WebLinks::NetworkPrefix;
+                siteVMs.push_back(make<IntegrationChoiceViewModel>(site, text.starts_with(network) ? winrt::hstring{ RS_fmt(L"LinkTooltip_WebDetailsOnNetwork", text.substr(network.size())) } : site));
             }
         }
         _WebDetailsSites = single_threaded_observable_vector<Editor::IntegrationChoiceViewModel>(std::move(siteVMs));

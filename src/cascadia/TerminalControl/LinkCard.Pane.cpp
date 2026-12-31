@@ -358,6 +358,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
         }
         _tabKey = held.tabKey;
+        // It was open when the other link came.
+        _pageAsked = _tabKey == L"page";
         _draw();
     }
 
@@ -414,6 +416,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _tabsAsked.clear();
         _tabsFailed.clear();
         _tabKey = _inPane->page ? L"page" : winrt::hstring{};
+        _pageAsked = false;
+        _pageFailed = false;
     }
 
     // What the pane is called: the thing itself, or which link it is while nothing is known.

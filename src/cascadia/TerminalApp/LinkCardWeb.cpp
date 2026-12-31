@@ -33,11 +33,16 @@ namespace winrt::TerminalApp::implementation
         constexpr auto HoverDelay = 300ms;
         constexpr auto KeepFor = std::chrono::hours{ 24 };
         constexpr auto KeepFailureFor = 1min;
+        // A file is shown as it is, and somebody may be writing it.
+        constexpr auto KeepFileFor = 10min;
+        constexpr auto FileIsNewFor = 20s;
         constexpr size_t MaxPages = 300;
         constexpr size_t MaxImageBytes = 32 * 1024 * 1024;
         // A small file can hold a picture that takes gigabytes to show.
         constexpr uint64_t MaxPixels = 40'000'000;
         constexpr uint64_t MaxIconPixels = 2048 * 2048;
+        // What the card itself decodes, see LinkCard::_fetchPicture.
+        constexpr uint64_t MaxFilePixels = 16'000'000;
 
         struct WebPage
         {
@@ -48,6 +53,9 @@ namespace winrt::TerminalApp::implementation
             Web::PageHead Head;
             std::string ContentType;
             uint64_t Length{ 0 };
+            // What the address is, when that is a text or a picture and not a page.
+            std::wstring Text;
+            bool IsText{ false };
             bool Local{ false };
             // For NotAsked, when the address led to Final and nobody said yes to that:
             // the hosts somebody did say yes to on the way, and whether the first was on
@@ -64,7 +72,13 @@ namespace winrt::TerminalApp::implementation
 
             bool Fresh() const
             {
-                return std::chrono::steady_clock::now() - At < (State == HyperlinkWebState::NoAnswer ? std::chrono::steady_clock::duration{ KeepFailureFor } : std::chrono::steady_clock::duration{ KeepFor });
+                using Duration = std::chrono::steady_clock::duration;
+                return Age() < (State == HyperlinkWebState::NoAnswer ? Duration{ KeepFailureFor } : State == HyperlinkWebState::File ? Duration{ KeepFileFor } : Duration{ KeepFor });
+            }
+
+            std::chrono::steady_clock::duration Age() const
+            {
+                return std::chrono::steady_clock::now() - At;
             }
         };
         using WebPagePtr = std::shared_ptr<const WebPage>;
@@ -164,11 +178,17 @@ namespace winrt::TerminalApp::implementation
             return name.empty() ? address.host : name;
         }
 
+        // Whether a page itself can be shown, in the card.
+        bool CanShowPages()
+        {
+            return Control::WebEmbedHost::IsAvailable();
+        }
+
         // The name decides, and what the server says only when the name says nothing.
         std::wstring TypedName(const std::wstring& name, const std::string& contentType)
         {
-            static constexpr std::array<std::pair<std::string_view, std::wstring_view>, 14> known{ {
-                { "application/pdf", L"a.pdf" }, { "application/zip", L"a.zip" }, { "application/x-zip-compressed", L"a.zip" }, { "application/gzip", L"a.gz" }, { "application/json", L"a.json" }, { "text/plain", L"a.txt" }, { "text/csv", L"a.csv" }, { "text/css", L"a.css" }, { "text/xml", L"a.xml" }, { "application/xml", L"a.xml" }, { "image/png", L"a.png" }, { "image/jpeg", L"a.jpg" }, { "image/svg+xml", L"a.svg" }, { "video/mp4", L"a.mp4" },
+            static constexpr std::array<std::pair<std::string_view, std::wstring_view>, 19> known{ {
+                { "application/pdf", L"a.pdf" }, { "application/zip", L"a.zip" }, { "application/x-zip-compressed", L"a.zip" }, { "application/gzip", L"a.gz" }, { "application/json", L"a.json" }, { "text/plain", L"a.txt" }, { "text/csv", L"a.csv" }, { "text/css", L"a.css" }, { "text/xml", L"a.xml" }, { "application/xml", L"a.xml" }, { "image/png", L"a.png" }, { "image/jpeg", L"a.jpg" }, { "image/svg+xml", L"a.svg" }, { "video/mp4", L"a.mp4" }, { "text/markdown", L"a.md" }, { "application/yaml", L"a.yaml" }, { "text/yaml", L"a.yaml" }, { "text/javascript", L"a.js" }, { "application/javascript", L"a.js" },
             } };
             if (Lintel::FindFileType(name).id != L"file" || name.find(L'.') != name.npos)
             {
@@ -182,6 +202,14 @@ namespace winrt::TerminalApp::implementation
                 }
             }
             return name;
+        }
+
+        IBuffer ToBuffer(const std::string& bytes)
+        {
+            const winrt::Windows::Storage::Streams::Buffer buffer{ static_cast<uint32_t>(bytes.size()) };
+            buffer.Length(static_cast<uint32_t>(bytes.size()));
+            std::memcpy(buffer.data(), bytes.data(), bytes.size());
+            return buffer;
         }
 
         Control::HyperlinkPreview Show(const hstring& uri, const std::optional<Web::Address>& address, const HyperlinkWebState state, const WebPagePtr& page)
@@ -202,7 +230,7 @@ namespace winrt::TerminalApp::implementation
             const auto& at = page && state == HyperlinkWebState::NotAsked ? std::optional{ page->Final } : address;
             web.Host(at ? hstring{ at->host } : hstring{});
             web.IsLocal(state == HyperlinkWebState::OnYourNetwork || (page && page->Local));
-            web.CanAllowSite(!web.IsLocal() && (state == HyperlinkWebState::NotAsked || state == HyperlinkWebState::NoAnswer));
+            web.CanAllowSite(web.IsLocal() ? at.has_value() : state == HyperlinkWebState::NotAsked || state == HyperlinkWebState::NoAnswer);
             preview.WebPage(web);
 
             LinkCard::Values values{ { L"address", std::wstring{ uri } } };
@@ -217,7 +245,12 @@ namespace winrt::TerminalApp::implementation
                 web.PictureHeight(page->PictureHeight);
                 web.ImagesPending(page->ImagesPending);
                 preview.Title(web.Title());
-                preview.CardKind(state == HyperlinkWebState::Details ? Control::HyperlinkCardKind::Page : Control::HyperlinkCardKind::Link);
+                if (CanShowPages())
+                {
+                    // As it was typed when that is where it is: with the part after "#".
+                    preview.EmbedUrl(page->Final.Text() == page->Asked.Text() ? uri : hstring{ page->Final.Text() });
+                }
+                preview.CardKind(state == HyperlinkWebState::Details || !preview.EmbedUrl().empty() ? Control::HyperlinkCardKind::Page : Control::HyperlinkCardKind::Link);
                 values[L"title"] = page->Head.title;
                 values[L"site"] = std::wstring{ web.SiteName() };
                 values[L"description"] = page->Head.description;
@@ -236,6 +269,25 @@ namespace winrt::TerminalApp::implementation
                 {
                     file.Size(page->Length);
                 }
+                if (page->IsText)
+                {
+                    Control::HyperlinkPreviewTab section;
+                    section.Label(L"Text");
+                    section.Body(hstring{ page->Text });
+                    preview.FileSections(winrt::single_threaded_vector<Control::HyperlinkPreviewTab>({ section }));
+                    preview.FileKind(Lintel::FindFileType(typed).language == L"markdown" ? L"markdown" : L"text");
+                    preview.CardKind(Control::HyperlinkCardKind::File);
+                }
+                else if (page->Picture)
+                {
+                    web.Picture(page->Picture);
+                    web.PictureWidth(page->PictureWidth);
+                    web.PictureHeight(page->PictureHeight);
+                    file.PixelWidth(page->PictureWidth);
+                    file.PixelHeight(page->PictureHeight);
+                    preview.FileKind(L"image");
+                    preview.CardKind(Control::HyperlinkCardKind::Image);
+                }
                 preview.File(file);
                 preview.Title(file.Name());
                 values[L"title"] = name;
@@ -244,6 +296,48 @@ namespace winrt::TerminalApp::implementation
             }
             LinkCard::FillFields(preview, L"webPage", values);
             return preview;
+        }
+
+        // Reads the answer as what it is. What turns out to be something else is a file of
+        // which only the name and the size are said.
+        void ReadFile(WebPage& page, Web::Reply& reply)
+        {
+            const auto content = Web::ContentOf(reply.contentType, page.Final.path);
+            if (content == Web::Content::Text)
+            {
+                auto text = Web::DecodePage(reply.body, reply.contentTypeFull);
+                if (reply.cut)
+                {
+                    // The last character may have come in half.
+                    while (!text.empty() && (text.back() == L'\xfffd' || (text.back() >= 0xd800 && text.back() < 0xdc00)))
+                    {
+                        text.pop_back();
+                    }
+                    text += L"\n\n[This is the first part. Open it in the browser to read the rest.]";
+                }
+                if (text.find(L'\0') == text.npos)
+                {
+                    page.IsText = true;
+                    page.ImageBytes = text.size() * sizeof(wchar_t);
+                    page.Text = std::move(text);
+                }
+            }
+            else if (content == Web::Content::Picture && !reply.cut && !reply.body.empty())
+            {
+                const auto size = ::Microsoft::Terminal::PictureSize::Read(std::span{ reinterpret_cast<const uint8_t*>(reply.body.data()), reply.body.size() });
+                if (size.width && size.height && size.format != ::Microsoft::Terminal::PictureSize::Format::Mp4 && static_cast<uint64_t>(size.width) * size.height <= MaxFilePixels)
+                {
+                    page.Picture = ToBuffer(reply.body);
+                    page.PictureWidth = static_cast<int32_t>(size.width);
+                    page.PictureHeight = static_cast<int32_t>(size.height);
+                    page.ImageBytes = reply.body.size();
+                }
+            }
+            // A server that packs what it sends does not say how long it is.
+            if (!page.Length && !reply.cut)
+            {
+                page.Length = reply.body.size();
+            }
         }
 
         // Blocks for up to five seconds. Without `agreed` it goes wherever the address leads.
@@ -291,16 +385,22 @@ namespace winrt::TerminalApp::implementation
                 return page;
             }
             page->ContentType = reply.contentType;
-            if (reply.contentType != "text/html" && reply.contentType != "application/xhtml+xml")
+            if (const auto content = Web::ContentOf(reply.contentType, page->Final.path); content != Web::Content::Html)
             {
-                if (!reply.contentType.empty())
+                if (!reply.contentType.empty() || content != Web::Content::Other)
                 {
                     page->State = HyperlinkWebState::File;
                     page->Length = reply.length;
+                    ReadFile(*page, reply);
                 }
                 return page;
             }
             page->Head = Web::ParseHead(Web::DecodePage(reply.body, reply.contentTypeFull));
+            if (page->Head.title.empty() && CanShowPages())
+            {
+                // It can still be looked at.
+                page->Head.title = FileNameOf(page->Final);
+            }
             if (!page->Head.title.empty())
             {
                 page->State = page->Head.description.empty() && page->Head.picture.empty() ? HyperlinkWebState::TitleOnly : HyperlinkWebState::Details;
@@ -339,14 +439,6 @@ namespace winrt::TerminalApp::implementation
                 return std::nullopt;
             }
             return Image{ std::move(reply.body), static_cast<int32_t>(size.width), static_cast<int32_t>(size.height) };
-        }
-
-        IBuffer ToBuffer(const std::string& bytes)
-        {
-            const winrt::Windows::Storage::Streams::Buffer buffer{ static_cast<uint32_t>(bytes.size()) };
-            buffer.Length(static_cast<uint32_t>(bytes.size()));
-            std::memcpy(buffer.data(), bytes.data(), bytes.size());
-            return buffer;
         }
 
         WebPagePtr WithImages(const WebPagePtr& page)
@@ -407,16 +499,26 @@ namespace winrt::TerminalApp::implementation
             return Show(uri, address, HyperlinkWebState::NoDetails, nullptr);
         }
         const auto always = _webDetails == Model::HyperlinkWebDetails::Always;
-        // Where it led may have been allowed since.
-        if (const auto page = Pages().Find(address->Text()); page && (page->State != HyperlinkWebState::NotAsked || !(always || IsWebSiteAllowed(hstring{ page->Final.host }))))
+        const auto network = IsWebSiteAllowed(hstring{ Web::NetworkSite(address->host) });
+        const auto local = PlainlyLocal(*address);
+        const auto may = network || (!local && (always || IsWebSiteAllowed(hstring{ address->host })));
+        if (const auto page = Pages().Find(address->Text()))
         {
-            return Show(uri, address, page->State, page);
+            // Where it led may have been allowed since. A file nobody has to be asked about
+            // is read again, or it would be the one of ten minutes ago.
+            const auto again = page->State == HyperlinkWebState::NotAsked      ? always || IsWebSiteAllowed(hstring{ page->Final.host }) :
+                               page->State == HyperlinkWebState::OnYourNetwork ? network :
+                               page->State == HyperlinkWebState::File          ? page->Age() > FileIsNewFor && (page->Local ? network : may) :
+                                                                                 false;
+            if (!again)
+            {
+                return Show(uri, address, page->State, page);
+            }
         }
-        if (PlainlyLocal(*address))
+        if (local && !network)
         {
             return Show(uri, address, HyperlinkWebState::OnYourNetwork, nullptr);
         }
-        const auto may = always || IsWebSiteAllowed(hstring{ address->host });
         return Show(uri, address, may ? HyperlinkWebState::Loading : HyperlinkWebState::NotAsked, nullptr);
     }
 
@@ -450,13 +552,24 @@ namespace winrt::TerminalApp::implementation
             ledAway = nullptr;
         }
         // Saying yes to the user's own network takes a card that said it is that.
-        const auto allowNetwork = clicked && ((state == HyperlinkWebState::OnYourNetwork && shown && shown.IsLocal()) || (ledAway && ledAway->AgreedNetwork));
-        if (allow == Control::HyperlinkWebAllow::Site && state != HyperlinkWebState::OnYourNetwork && shown && !shown.IsLocal())
+        const auto yesToNetwork = clicked && state == HyperlinkWebState::OnYourNetwork && shown && shown.IsLocal();
+        const auto alwaysNetwork = IsWebSiteAllowed(hstring{ Web::NetworkSite(address->host) });
+        const auto allowNetwork = yesToNetwork || alwaysNetwork || (clicked && ledAway && ledAway->AgreedNetwork);
+        if (allow == Control::HyperlinkWebAllow::Site && shown)
         {
-            SetWebSiteAllowed(hstring{ named }, true);
+            if (yesToNetwork)
+            {
+                SetWebSiteAllowed(hstring{ Web::NetworkSite(named) }, true);
+            }
+            else if (state != HyperlinkWebState::OnYourNetwork && !shown.IsLocal())
+            {
+                SetWebSiteAllowed(hstring{ named }, true);
+            }
         }
         std::optional<std::vector<std::wstring>> agreed;
-        if (_webDetails != Model::HyperlinkWebDetails::Always)
+        // A machine on the network that is always allowed is that machine, and not wherever
+        // it sends its visitors.
+        if (_webDetails != Model::HyperlinkWebDetails::Always || alwaysNetwork)
         {
             agreed.emplace(ledAway ? ledAway->Agreed : std::vector<std::wstring>{});
             agreed->push_back(address->host);

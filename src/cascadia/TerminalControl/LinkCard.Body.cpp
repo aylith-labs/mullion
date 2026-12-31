@@ -7,6 +7,7 @@
 #include "pch.h"
 #include "LinkCard.h"
 #include "../../types/inc/utils.hpp"
+#include "../inc/WebAddress.h"
 #include <LibraryResources.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Documents.h>
@@ -102,7 +103,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto tabs = _tabs();
         // In a pane the page stays for the next link, which has to arrive first.
         const auto waits = _inPane && _mode == Mode::Loading;
-        if (!waits && std::none_of(tabs.begin(), tabs.end(), [&](const auto& tab) { return tab.key == _tabKey; }))
+        // The pane remembers that a page was wanted. That was the page of something else.
+        const auto notYet = _tabKey == L"page" && !_pageAsked && _shape() == Shape::Page && !_startsWithPage();
+        if (!waits && (notYet || std::none_of(tabs.begin(), tabs.end(), [&](const auto& tab) { return tab.key == _tabKey; })))
         {
             if (_tabKey == L"page")
             {
@@ -446,6 +449,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             result.push_back({ L"raw", RS_(L"LinkCard_RawText") });
             return result;
         }
+        if (_shape() == Shape::Page && !preview.EmbedUrl().empty() && Previews::WebEmbedHost::IsAvailable())
+        {
+            result.push_back({ L"details", RS_(L"LinkCard_Details") });
+            result.insert(_startsWithPage() ? result.begin() : result.end(), TabInfo{ L"page", RS_(L"LinkCard_Page") });
+            return result;
+        }
         if (_shape() != Shape::Item)
         {
             return result;
@@ -473,6 +482,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         add(Previews::HyperlinkPreviewTabKind::Comments);
         result.push_back({ L"details", RS_(L"LinkCard_Details") });
         return result;
+    }
+
+    // On the user's own network, where they said yes to this very address. A page on the
+    // internet comes with everything it brings along, so that takes a click on its tab.
+    bool LinkCard::_startsWithPage() const
+    {
+        const auto page = _link.preview ? _link.preview.WebPage() : nullptr;
+        return page && page.IsLocal() && _shape() == Shape::Page && !_link.preview.EmbedUrl().empty();
     }
 
     Previews::HyperlinkPreviewTab LinkCard::_tab(const winrt::hstring& key) const
@@ -549,9 +566,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             const auto text = _holdText();
             _tabKey = key;
+            _pageAsked = key == L"page";
             if (_inPane)
             {
-                _inPane->page = key == L"page";
+                _inPane->page = _pageAsked;
+            }
+            if (_pageAsked && std::exchange(_pageFailed, false))
+            {
+                _pageAddress = {};
+                _tabViews.erase(L"page");
             }
             if (key != L"page")
             {
@@ -621,7 +644,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _full.area.Child(_full.picture);
             return;
         }
-        if (_mode == Mode::Ready && _tabKey == L"page")
+        if (_mode == Mode::Ready && _tabKey == L"page" && !_pageFailed)
         {
             if (!_pageElement)
             {
@@ -902,6 +925,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return _message();
         }
+        if (key == L"page")
+        {
+            return _sayText(RS_(L"LinkCard_PageFailed"));
+        }
         if (shape == Shape::Page)
         {
             return _webPage();
@@ -921,6 +948,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 if (cut)
                 {
                     panel.Children().Append(_sayText(_inPane ? RS_(L"LinkCard_ShortenedInPane") : RS_(L"LinkCard_Shortened")));
+                }
+                if (preview.WebPage() && key == L"formatted")
+                {
+                    // Written by whoever has the address: its pictures are not fetched, and
+                    // its links lead from there.
+                    const auto view = winrt::Microsoft::Terminal::UI::Markdown::Builder::Preview(winrt::hstring{ source }, preview.ResolvedUri(), false);
+                    Previews::HyperlinkPreviewHelpers::AttachLinkTooltips(view, _host.provider, _host.settings(), !_inPane, 0);
+                    panel.Children().Append(view);
+                    return panel;
                 }
                 try
                 {
@@ -1284,12 +1320,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (address)
         {
-            const auto text = _addressText(_isFile() && _link.preview.File() ? _link.preview.File().Path() : _address());
+            const auto text = _addressText(_isPath() && _link.preview.File() ? _link.preview.File().Path() : _address());
             text.FontSize(13);
             text.LineHeight(18);
             text.MaxLines(0);
             text.IsTextSelectionEnabled(true);
-            add(_isFile() ? RS_(L"LinkCard_Path") : RS_(L"LinkCard_Address"), text);
+            add(_isPath() ? RS_(L"LinkCard_Path") : RS_(L"LinkCard_Address"), text);
         }
         return grid;
     }
@@ -1499,12 +1535,52 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         UpdateLayout();
         // The page takes its theme from its address as well as from the colour scheme
         // the host reports. Both say the same.
+        const auto isWeb = static_cast<bool>(_link.preview.WebPage());
         std::wstring address{ url };
-        address += address.find(L'?') == std::wstring::npos ? L'?' : L'&';
-        address += _isDark() ? L"theme=dark" : L"theme=light";
+        if (!isWeb)
+        {
+            address += address.find(L'?') == std::wstring::npos ? L'?' : L'&';
+            address += _isDark() ? L"theme=dark" : L"theme=light";
+        }
+        if (_pageHost && _pageIsWeb != isWeb)
+        {
+            // What an integration may do, a web page may not.
+            _pageHost.Close();
+            _pageHost = nullptr;
+        }
+        if (!_pageHost || _pageAddress != address)
+        {
+            // Until there is something to be seen: the browser takes a moment to start.
+            const auto wait = _wait(RS_(L"LinkCard_LoadingPage"), false);
+            wait.HorizontalAlignment(HorizontalAlignment::Center);
+            wait.VerticalAlignment(VerticalAlignment::Center);
+            _pageElement.Children().Clear();
+            _pageElement.Children().Append(wait);
+            _pageAddress = address;
+        }
         if (!_pageHost)
         {
+            _pageIsWeb = isWeb;
             _pageHost = Previews::WebEmbedHost{ _pageElement, _host.window };
+            _pageHost.IsWebPage(isWeb);
+            _pageHost.PageShown(Guarded([weakThis = get_weak()](auto&&, auto&&) {
+                if (const auto self = weakThis.get(); self && self->_pageElement)
+                {
+                    self->_pageElement.Children().Clear();
+                }
+            }));
+            _pageHost.PageFailed(Guarded([weakThis = get_weak()](auto&&, auto&&) {
+                if (const auto self = weakThis.get(); self && !self->_closed)
+                {
+                    self->_hidePage();
+                    self->_pageFailed = true;
+                    self->_pageAddress = {};
+                    if (self->_open && self->_tabKey == L"page")
+                    {
+                        self->_drawArrived();
+                    }
+                }
+            }));
             _pageHost.OpenLinkRequested(Guarded([weakThis = get_weak()](auto&&, const winrt::hstring& target) {
                 if (const auto self = weakThis.get(); self && !self->_closed)
                 {
@@ -1537,7 +1613,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     FrameworkElement LinkCard::_buildFoot()
     {
         const auto below = _side == Side::Below;
-        const auto isFile = _isFile();
+        const auto isFile = _isPath();
         const auto& settings = _link.settings;
 
         Controls::Grid foot;
@@ -1708,7 +1784,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         const auto& preview = _link.preview;
         const auto& settings = _link.settings;
-        const auto isFile = _isFile();
+        const auto isFile = _isPath();
         const auto ready = _mode == Mode::Ready;
         const auto path = _host.file(_link);
         const auto remote = ::Microsoft::Console::Utils::SplitRemoteFileUri(path).has_value();
@@ -1759,16 +1835,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (const auto page = preview ? preview.WebPage() : nullptr; page && page.CanAllowSite() && page.State() != Previews::HyperlinkWebState::HoldsKey && page.State() != Previews::HyperlinkWebState::TurnedOff)
         {
-            const auto allowed = _host.provider.IsWebSiteAllowed(page.Host());
-            _addItem(menu, allowed ? L'\uE73E' : L'\uE774', winrt::hstring{ RS_fmt(L"LinkCard_AlwaysShowFor", std::wstring_view{ page.Host() }) }, [allowed, host = page.Host()](LinkCard& self) {
+            const auto site = page.IsLocal() ? winrt::hstring{ ::Microsoft::Terminal::WebLinks::NetworkSite(page.Host()) } : page.Host();
+            const auto allowed = _host.provider.IsWebSiteAllowed(site);
+            _addItem(menu, allowed ? L'\uE73E' : L'\uE774', winrt::hstring{ RS_fmt(L"LinkCard_AlwaysShowFor", std::wstring_view{ page.Host() }) }, [allowed, site](LinkCard& self) {
                 const auto now = self._link.preview.WebPage();
-                if (!allowed && now && now.State() == Previews::HyperlinkWebState::NotAsked)
+                if (!allowed && now && (now.State() == Previews::HyperlinkWebState::NotAsked || now.State() == Previews::HyperlinkWebState::OnYourNetwork))
                 {
                     self._fetchWebPage(Previews::HyperlinkWebAllow::Site);
                 }
                 else
                 {
-                    self._host.provider.SetWebSiteAllowed(host, !allowed);
+                    self._host.provider.SetWebSiteAllowed(site, !allowed);
                 }
             });
         }

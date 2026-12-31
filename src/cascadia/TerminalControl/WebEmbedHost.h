@@ -46,6 +46,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         til::typed_event<Control::WebEmbedHost, winrt::hstring> OpenLinkRequested;
         til::typed_event<Control::WebEmbedHost, winrt::Windows::Foundation::IInspectable> EscapePressed;
+        til::typed_event<Control::WebEmbedHost, winrt::Windows::Foundation::IInspectable> PageShown;
+        til::typed_event<Control::WebEmbedHost, winrt::Windows::Foundation::IInspectable> PageFailed;
+        WINRT_PROPERTY(bool, IsWebPage, false);
 
     private:
         winrt::weak_ref<Windows::UI::Xaml::FrameworkElement> _host;
@@ -62,6 +65,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Close() or destruction does nothing. Everything runs on the UI thread.
         std::shared_ptr<bool> _alive{ std::make_shared<bool>(true) };
         bool _creating{ false };
+        // The page at _loadedUrl got as far as having something to draw.
+        bool _began{ false };
         bool _visible{ false };
         bool _dark{ false };
         winrt::hstring _url;
@@ -80,6 +85,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _create();
         void _configure();
+        void _restrict();
+        void _failed();
         void _navigate();
         void _applyBounds();
         double _scale() const;
