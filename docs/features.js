@@ -544,7 +544,7 @@ window.FEATURES = [
     id: "preview-pane", title: "A preview pane that follows the pointer",
     cat: "links", catLabel: "Links", kind: "feature",
     dateAdded: "2026-09-11",
-    commits: ["da7452dd4","416b19d56","9db608aee","1fc43fed4","395a8c621","3da831e67","3124d9170","e60cfbee2","abef658d6"], files: 34, ins: 3222, del: 2005,
+    commits: ["da7452dd4","416b19d56","9db608aee","1fc43fed4","395a8c621","3da831e67","3124d9170","e60cfbee2","abef658d6","681257165","c14ad0019","152635cae","b39883147"], files: 42, ins: 3444, del: 2046,
     desc: "Show in pane puts a link's card into a pane beside your output, with room to read a long description, the comments or a file. Let it follow the pointer and it shows each link you point at, with no cards over the terminal; keep a link and others only show while you point at them. Links inside a preview get previews of their own.",
   },
   {

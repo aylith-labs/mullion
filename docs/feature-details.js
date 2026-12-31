@@ -1741,6 +1741,7 @@ window.FEATURE_DETAILS = {
       { base: "preview-pane-follow", caption: "Following: the pane shows the pull request under the pointer, and says that no cards open meanwhile." },
       { base: "preview-pane-comments", caption: "A ticket in the pane, with its comments." },
       { base: "preview-pane-narrow", caption: "The same ticket in a narrow pane. Its number stays, and the buttons still fit." },
+      { base: "preview-pane-details", caption: "A pull request’s Details. The two groups go one under the other before a branch name has to wrap." },
     ],
     notes: [
       "A pane that comes back with its window starts empty, and says how to fill it.",
