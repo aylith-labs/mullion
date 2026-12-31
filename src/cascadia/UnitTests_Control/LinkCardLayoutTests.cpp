@@ -34,6 +34,7 @@ namespace ControlUnitTests
         TEST_METHOD(TheLineDropsPartsInOrder);
         TEST_METHOD(TheProjectShortensFirst);
         TEST_METHOD(FieldsLeaveWhole);
+        TEST_METHOD(GroupsStandSideBySideWhenNothingWraps);
         TEST_METHOD(MovingWithinARow);
         TEST_METHOD(MovingBetweenRows);
         TEST_METHOD(OneFieldMakesNoSecondRow);
@@ -214,6 +215,20 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(size_t{ 2 }, FitFields({ 100, 100, 100 }, 16, 20, 252));
         VERIFY_ARE_EQUAL(size_t{ 1 }, FitFields({ 400, 100 }, 16, 20, 200));
         VERIFY_ARE_EQUAL(size_t{ 0 }, FitFields({}, 16, 20, 200));
+    }
+
+    void LinkCardLayoutTests::GroupsStandSideBySideWhenNothingWraps()
+    {
+        VERIFY_ARE_EQUAL(2, GroupColumns({ 300, 200 }, 626, 24));
+        // The widest one decides, wherever it is.
+        VERIFY_ARE_EQUAL(1, GroupColumns({ 301, 200 }, 626, 24));
+        VERIFY_ARE_EQUAL(1, GroupColumns({ 200, 301 }, 626, 24));
+        VERIFY_ARE_EQUAL(2, GroupColumns({ 200, 200, 200 }, 626, 24));
+        VERIFY_ARE_EQUAL(3, GroupColumns({ 180, 180, 180 }, 626, 24));
+        // Short values still get room to breathe.
+        VERIFY_ARE_EQUAL(1, GroupColumns({ 90, 90 }, 403, 24));
+        VERIFY_ARE_EQUAL(1, GroupColumns({ 900 }, 200, 24));
+        VERIFY_ARE_EQUAL(1, GroupColumns({}, 626, 24));
     }
 
     void LinkCardLayoutTests::MovingWithinARow()

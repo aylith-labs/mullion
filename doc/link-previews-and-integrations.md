@@ -267,6 +267,11 @@ The pane hosts a `Microsoft.Terminal.Control.LinkCard` (`FillPane`, in `LinkCard
 is added to the card is in the pane as well. A link inside a preview and the agent session on the
 card of a tab are drawn by `TerminalApp.LinkPreviewView` instead.
 
+Details says a thing once: the state is above the tabs, and `Facts::details` in `LinkCardFacts.h` puts
+the lines and files a pull request changes in one row, and the number of checks in the row that says
+how they went. A row the user puts on the card still has each field by itself. Groups are side by side
+only while every value fits on one line (`GroupColumns`), and their values start at the same place.
+
 Zero-count detail rows are omitted from popovers and remain muted in the full pane. Jira avatars
 use the largest standard avatar URL (48×48); a field named Parent never selects GitHub's commit UI.
 

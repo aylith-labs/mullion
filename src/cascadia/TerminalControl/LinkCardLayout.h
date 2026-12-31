@@ -345,6 +345,23 @@ namespace Microsoft::Terminal::LinkCard
         return { width >= 560, width >= 400 };
     }
 
+    // How many of the groups under Details go side by side in `room`: as many as leave
+    // every value on one line. `widths` is what each group takes when nothing wraps.
+    inline int32_t GroupColumns(const std::vector<double>& widths, const double room, const double gap)
+    {
+        constexpr auto Least = 190.0;
+        const auto widest = widths.empty() ? 0.0 : *std::max_element(widths.begin(), widths.end());
+        for (auto columns = static_cast<int32_t>(widths.size()); columns > 1; --columns)
+        {
+            // At 150% XAML rounds widths to thirds of a unit.
+            if ((room - gap * (columns - 1)) / columns >= std::max(Least, widest + 1))
+            {
+                return columns;
+            }
+        }
+        return 1;
+    }
+
     // A part of the line. `yields` 0 keeps its width, 1 shortens when it has to, 2 gives
     // way before any of those.
     struct Part

@@ -22,6 +22,7 @@ namespace ControlUnitTests
         TEST_METHOD(PullRequests);
         TEST_METHOD(PullRequestReviews);
         TEST_METHOD(CountsChecks);
+        TEST_METHOD(DetailsSayAThingOnce);
         TEST_METHOD(IssuesAndCommits);
         TEST_METHOD(JiraTickets);
         TEST_METHOD(SlackMessages);
@@ -134,6 +135,32 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(facts.checks.state == LinkCards::ChecksState::Failed);
         VERIFY_ARE_EQUAL(std::wstring{ L"1 check failed" }, facts.checks.label);
         VERIFY_ARE_EQUAL(std::wstring{ L"1 failed, 1 running, 2 passed" }, facts.values.at(L"checks"));
+    }
+
+    void LinkCardFactsTests::DetailsSayAThingOnce()
+    {
+        const Values changes{ { L"item:/additions", L"18" }, { L"item:/deletions", L"5" }, { L"item:/changed_files", L"2" } };
+        auto pull = Facts(L"github", L"pullRequest", Pull(changes), Repository);
+        VERIFY_ARE_EQUAL(std::wstring{ L"Changes" }, pull.details.at(L"additions").label);
+        VERIFY_ARE_EQUAL(std::wstring{ L"+18 \u22125 in 2 files" }, pull.details.at(L"additions").value);
+        VERIFY_ARE_EQUAL(std::wstring{ L"additions" }, pull.details.at(L"deletions").with);
+        VERIFY_ARE_EQUAL(std::wstring{ L"additions" }, pull.details.at(L"changedFiles").with);
+        // A row of the card still has each number by itself.
+        VERIFY_IS_FALSE(pull.values.contains(L"additions"));
+        // Without checks that ran, their number is all there is.
+        VERIFY_IS_FALSE(pull.details.contains(L"checksCount"));
+        VERIFY_IS_TRUE(Facts(L"github", L"pullRequest", Pull({}), Repository).details.empty());
+
+        pull = Facts(L"github", L"pullRequest", Pull({ { L"checks:/check_runs/0/status", L"completed" }, { L"checks:/check_runs/0/conclusion", L"success" }, { L"checks:/total_count", L"1" } }), Repository);
+        VERIFY_ARE_EQUAL(std::wstring{ L"checks" }, pull.details.at(L"checksCount").with);
+
+        const auto commit = Facts(L"github", L"commit", { { L"commit:/sha", L"9f2c41ab71d0ee3c" }, { L"commit:/stats/additions", L"1" }, { L"commit:/stats/deletions", L"0" }, { L"commit:/files/length", L"1" } }, Repository);
+        VERIFY_ARE_EQUAL(std::wstring{ L"+1 \u22120 in 1 file" }, commit.details.at(L"commitAdditions").value);
+
+        // The owner of a branch is said when it is not the owner of the repository.
+        const auto values = [](const std::wstring& label) { return Facts(L"github", L"pullRequest", Pull({ { L"item:/head/label", label }, { L"item:/head/ref", L"tab-width" } }), Repository).values; };
+        VERIFY_ARE_EQUAL(std::wstring{ L"tab-width" }, values(L"Example:tab-width").at(L"head"));
+        VERIFY_IS_FALSE(values(L"rowan-example:tab-width").contains(L"head"));
     }
 
     void LinkCardFactsTests::IssuesAndCommits()

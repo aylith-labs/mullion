@@ -344,6 +344,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         winrt::hstring _service() const;
         winrt::hstring _openName() const;
         winrt::hstring _openTip() const;
+        winrt::hstring _numberTip() const;
         winrt::hstring _crumb() const;
         winrt::hstring _address() const;
 
@@ -697,6 +698,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // These belong to views that are kept while the rest is drawn anew.
         Grid _groups{ nullptr };
         std::vector<FrameworkElement> _sections;
+        std::vector<Grid> _lists; // the labels and values in the sections and in `_loose`
         FrameworkElement _loose{ nullptr };
         StackPanel _webBody{ nullptr };
         Border _webPicture{ nullptr };
