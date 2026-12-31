@@ -200,7 +200,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         using Links = std::vector<std::pair<winrt::weak_ref<D::Hyperlink>, winrt::hstring>>;
-        inline void Linkify(const D::InlineCollection& inlines, Links& links, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings)
+        // ownPreviews: the links get previews of their own, so the tooltip with the address goes.
+        inline void Linkify(const D::InlineCollection& inlines, Links& links, const Control::IHyperlinkPreviewProvider& provider, const Control::IControlSettings& settings, bool ownPreviews)
         {
             std::vector<D::Inline> output;
             for (const auto& item : inlines)
@@ -216,7 +217,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     }
                     output.push_back(item);
                 }
-                else if (const auto span = item.try_as<D::Span>()) { Linkify(span.Inlines(), links, provider, settings); output.push_back(item); }
+                else if (const auto span = item.try_as<D::Span>()) { Linkify(span.Inlines(), links, provider, settings, ownPreviews); output.push_back(item); }
                 else if (const auto run = item.try_as<D::Run>())
                 {
                     // A link leads to what is there, not to the dots of streamer mode.
@@ -245,7 +246,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 else output.push_back(item);
             }
             inlines.Clear();
-            for (const auto& item : output) inlines.Append(item);
+            for (const auto& item : output)
+            {
+                // Only here, while the link belongs to no text. Windows registers a link's
+                // tooltip when its text comes on screen, and reads a null pointer when one is
+                // taken from a link that is in a text but was never on screen.
+                if (ownPreviews)
+                {
+                    if (const auto link = item.try_as<D::Hyperlink>())
+                    {
+                        C::ToolTipService::SetToolTip(link, nullptr);
+                    }
+                }
+                inlines.Append(item);
+            }
         }
     }
 
@@ -306,11 +320,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (const auto rich = root.try_as<C::RichTextBlock>())
         {
             Links links;
-            for (const auto& block : rich.Blocks()) if (const auto paragraph = block.try_as<D::Paragraph>()) Linkify(paragraph.Inlines(), links, provider, settings);
+            for (const auto& block : rich.Blocks()) if (const auto paragraph = block.try_as<D::Paragraph>()) Linkify(paragraph.Inlines(), links, provider, settings, hoverEnabled);
             winrt::Microsoft::Terminal::UI::HiddenText::Apply(rich);
             if (hoverEnabled)
             {
-            for (const auto& [ref, target] : links) if (const auto link = ref.get()) C::ToolTipService::SetToolTip(link, nullptr);
             const auto state = MakeHover(root, provider, settings, depth);
             const auto weak = winrt::make_weak(rich);
             rich.PointerMoved([state, weak, links](auto&&, const X::Input::PointerRoutedEventArgs& args) {
