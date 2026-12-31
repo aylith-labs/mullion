@@ -544,6 +544,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return service.empty() ? RS_(L"LinkCard_OpenInBrowser") : winrt::hstring{ RS_fmt(L"LinkCard_OpenIn", std::wstring_view{ service }) };
     }
 
+    // Where it is, the branches of a pull request, and what a click does.
+    winrt::hstring LinkCard::_numberTip() const
+    {
+        std::wstring text{ _crumb() };
+        if (const auto branch = _fieldValue(L"head"); !branch.empty())
+        {
+            const auto base = _fieldValue(L"base");
+            text += L"\n" + std::wstring{ branch } + (base.empty() ? L"" : L" \u2192 " + std::wstring{ base });
+        }
+        return winrt::hstring{ text + L"\n" + std::wstring{ _openTip() } };
+    }
+
     winrt::hstring LinkCard::_address() const
     {
         const auto target = _host.target(_link);
@@ -1104,7 +1116,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             else
             {
                 const auto address = preview.NumberUri().empty() ? _address() : preview.NumberUri();
-                const auto number = _addressLink(L"number", _text(preview.Number(), Tone::Quiet, 13), address, _crumb() + L"\n" + tip);
+                const auto number = _addressLink(L"number", _text(preview.Number(), Tone::Quiet, 13), address, _numberTip());
                 if (const auto link = number.try_as<Controls::Control>())
                 {
                     // The title leads to the same place and is already a stop.

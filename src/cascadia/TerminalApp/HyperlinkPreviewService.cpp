@@ -2541,6 +2541,20 @@ namespace
             {
                 value = LocalDate(value);
             }
+            auto label = field.Label;
+            if (const auto detail = facts.details.find(field.Key); !entry && detail != facts.details.end())
+            {
+                const auto& better = detail->second;
+                if (!better.with.empty() && std::any_of(plugin.Fields.begin(), plugin.Fields.end(), [&](const auto& f) { return f.Visible && f.Key == better.with; }))
+                {
+                    return;
+                }
+                if (!better.value.empty())
+                {
+                    label = better.label;
+                    value = better.value;
+                }
+            }
             if (value.empty())
             {
                 return;
@@ -2549,7 +2563,7 @@ namespace
             Control::HyperlinkPreviewField row{};
             row.Key(winrt::hstring{ field.Key });
             row.When(when);
-            row.Label(winrt::hstring{ field.Label });
+            row.Label(winrt::hstring{ label });
             row.Value(winrt::hstring{ value });
             row.Placement(winrt::hstring{ field.Placement });
             row.LinkUri(winrt::hstring{ field.LinkPath.empty() ? Expand(field.LinkTemplate, context, Escape::Url) :

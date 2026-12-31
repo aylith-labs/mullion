@@ -40,15 +40,15 @@ full card.
 ## The preview pane
 
 **Show in pane** puts the full card into a pane beside your output. It has the same tabs, fields
-and buttons, and only its text scrolls. The next link you send there takes its place. Two buttons
+and buttons, and only its text scrolls. The next link you send there takes its place. Three buttons
 at the end of its title belong to the pane:
 
 - **Follow the links you point at** shows each link the pointer rests on. No cards open in that
   tab until you turn it off or close the pane.
 - **Keep this link** lets other links show only while you point at them.
+- **Close pane**, in the corner, closes it.
 
-`F5` in the pane asks again, or reads the file again. **Refresh** and **Close pane** are also
-under **⋯**.
+`F5` in the pane asks again, or reads the file again. **Refresh** is also under **⋯**.
 
 ## Opening a link from the keyboard
 

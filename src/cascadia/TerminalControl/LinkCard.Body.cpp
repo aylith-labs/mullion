@@ -260,7 +260,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _tip(text, _address());
                 }
                 const auto element = page ? FrameworkElement{ text } :
-                                            _addressLink(L"number", text, preview.NumberUri().empty() ? _address() : preview.NumberUri(), _crumb() + L"\n" + _openTip());
+                                            _addressLink(L"number", text, preview.NumberUri().empty() ? _address() : preview.NumberUri(), _numberTip());
                 element.Margin(ThicknessHelper::FromLengths(place.empty() ? 0 : 5, 0, 0, 0));
                 _put(crumb, element, 0, 2);
             }
@@ -1292,7 +1292,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         both.ColumnSpacing(6);
         _addColumn(both, 0, GridUnitType::Auto);
         _addColumn(both, 1, GridUnitType::Star);
-        mark.VerticalAlignment(VerticalAlignment::Center);
+        // Beside the first line, also when there are more.
+        mark.VerticalAlignment(VerticalAlignment::Top);
+        mark.Margin(ThicknessHelper::FromLengths(0, (18 - mark.Height()) / 2, 0, 0));
         _put(both, mark, 0, 0);
         _put(both, element, 0, 1);
         return both;
@@ -1351,6 +1353,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     continue;
                 }
+                if (const auto known = _field(field.Key()); known && known.OnFirstLine() && field.Value() == preview.State())
+                {
+                    // It is above the tabs already, in its colour.
+                    continue;
+                }
                 auto group = std::find_if(groups.begin(), groups.end(), [&](const auto& g) { return g.key == field.Group(); });
                 if (group == groups.end())
                 {
@@ -1365,6 +1372,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         grid.RowSpacing(14);
         _groups = grid;
         _sections.clear();
+        _lists.clear();
+        const auto list = [&](const std::vector<Previews::HyperlinkPreviewField>& fields, const bool address) {
+            const auto made = _fields(fields, address);
+            _lists.push_back(made.as<Controls::Grid>());
+            return made;
+        };
         std::vector<Previews::HyperlinkPreviewField> loose;
         for (const auto& group : groups)
         {
@@ -1378,7 +1391,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto heading = _text(group.label, Tone::Text, 13, true);
             Automation::AutomationProperties::SetHeadingLevel(heading, Automation::Peers::AutomationHeadingLevel::Level3);
             section.Children().Append(heading);
-            section.Children().Append(_fields(group.fields, false));
+            section.Children().Append(list(group.fields, false));
             _sections.push_back(section);
             grid.Children().Append(section);
         }
@@ -1390,7 +1403,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             rest.BorderThickness(ThicknessHelper::FromLengths(0, 1, 0, 0));
             rest.Padding(ThicknessHelper::FromLengths(0, 12, 0, 0));
         }
-        rest.Child(_fields(loose, true));
+        rest.Child(list(loose, true));
         _loose = rest;
         grid.Children().Append(rest);
         return grid;
@@ -1477,8 +1490,33 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto text = _textWidth(width);
         if (_groups && _tabViews.contains(std::wstring{ _tabKey }) && _loose)
         {
-            const auto fits = static_cast<int32_t>((text - 28 + 24) / (190 + 24));
-            const auto columns = std::clamp(fits, 1, std::max(1, gsl::narrow_cast<int32_t>(_sections.size())));
+            // The values of one group start where those of the next do.
+            auto labels = 76.0;
+            for (const auto& list : _lists)
+            {
+                for (const auto& child : list.Children())
+                {
+                    if (Controls::Grid::GetColumn(child.as<FrameworkElement>()) == 0)
+                    {
+                        child.Measure(NoLimit);
+                        labels = std::max(labels, std::ceil(static_cast<double>(child.DesiredSize().Width)));
+                        child.InvalidateMeasure();
+                    }
+                }
+            }
+            for (const auto& list : _lists)
+            {
+                list.ColumnDefinitions().GetAt(0).MinWidth(labels);
+            }
+            std::vector<double> widths;
+            for (const auto& section : _sections)
+            {
+                section.InvalidateMeasure();
+                section.Measure(NoLimit);
+                widths.push_back(section.DesiredSize().Width);
+                section.InvalidateMeasure();
+            }
+            const auto columns = GroupColumns(widths, text - 28, _groups.ColumnSpacing());
             _groups.ColumnDefinitions().Clear();
             _groups.RowDefinitions().Clear();
             for (auto i = 0; i < columns; ++i)
@@ -1777,9 +1815,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_link.uri.empty() && _inPane)
         {
-            Controls::MenuFlyout menu;
-            _addClosePane(menu);
-            _openMenu(at, menu, point);
+            // Nothing to do with a link that is not there yet.
             return;
         }
         const auto& preview = _link.preview;
@@ -1935,10 +1971,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 self._requestClose(false);
             } }, rule);
-        if (_inPane)
-        {
-            _addClosePane(menu);
-        }
         _openMenu(at, menu, point);
     }
 

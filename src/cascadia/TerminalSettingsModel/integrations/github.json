@@ -229,7 +229,7 @@
         {
             "key": "activity",
             "label": "Activity",
-            "fields": [ "commentCount", "review", "checks", "checksCount", "additions", "deletions", "changedFiles", "commits", "mergeable" ]
+            "fields": [ "review", "checks", "checksCount", "mergeable", "additions", "deletions", "changedFiles", "commits", "commentCount" ]
         },
         {
             "key": "commit",
@@ -283,15 +283,15 @@
         { "key": "updated", "label": "Updated", "path": "item:/updated_at", "kind": "text", "format": "relativeTime", "default": true, "sample": "2 h ago" },
         { "key": "error", "label": "GitHub", "path": "item:/message", "kind": "badge", "color": "#c0392b", "default": true },
 
-        { "key": "commentCount", "label": "Comments", "path": "item:/comments", "kind": "text", "default": true, "sample": "3" },
         { "key": "review", "label": "Review", "path": "reviews:/-1/state", "kind": "badge", "default": true, "sample": "Approved" },
         { "key": "checks", "label": "Checks", "path": "checks:/check_runs/-1/conclusion", "kind": "badge", "default": true, "sample": "12 passed" },
         { "key": "checksCount", "label": "Checks run", "path": "checks:/total_count", "kind": "text", "default": false, "sample": "12" },
+        { "key": "mergeable", "label": "Mergeable", "path": "item:/mergeable_state", "kind": "badge", "default": false, "sample": "clean" },
         { "key": "additions", "label": "Added", "path": "item:/additions", "kind": "text", "default": true, "sample": "214" },
         { "key": "deletions", "label": "Removed", "path": "item:/deletions", "kind": "text", "default": true, "sample": "38" },
         { "key": "changedFiles", "label": "Files changed", "path": "item:/changed_files", "kind": "text", "default": false, "sample": "9" },
         { "key": "commits", "label": "Commits", "path": "item:/commits", "kind": "text", "default": false, "sample": "4" },
-        { "key": "mergeable", "label": "Mergeable", "path": "item:/mergeable_state", "kind": "badge", "default": false, "sample": "clean" },
+        { "key": "commentCount", "label": "Comments", "path": "item:/comments", "kind": "text", "default": true, "sample": "3" },
 
         { "key": "message", "label": "Message", "path": "commit:/commit/message", "kind": "title", "default": true, "sample": "Read the size of a file without opening it" },
         { "key": "commitAuthor", "label": "Author", "path": "commit:/author/login", "kind": "text", "iconPath": "commit:/author/avatar_url", "default": true, "sample": "theo-example" },

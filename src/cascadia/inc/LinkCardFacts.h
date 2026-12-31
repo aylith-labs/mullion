@@ -69,6 +69,14 @@ namespace Microsoft::Terminal::LinkCards
         std::wstring uri;
     };
 
+    // How Details says a field, where that is not how a row of the card does.
+    struct Detail
+    {
+        std::wstring label;
+        std::wstring value;
+        std::wstring with; // the field that says it as well, so it takes no line while that one is shown
+    };
+
     struct Facts
     {
         std::wstring title;
@@ -96,6 +104,7 @@ namespace Microsoft::Terminal::LinkCards
         Checks checks;
         // Better words for some of the manifest's fields, by key.
         std::map<std::wstring, std::wstring> values;
+        std::map<std::wstring, Detail> details;
     };
 
     struct Source
@@ -223,6 +232,25 @@ namespace Microsoft::Terminal::LinkCards
                                                                                                                     L"";
         }
 
+        // "+18 −5 in 2 files": three numbers that only say something together.
+        inline void GitHubChanges(Facts& facts, const Source& from, const std::wstring& added, const std::wstring_view addedPath, const std::wstring& removed, const std::wstring_view removedPath, const std::wstring& files, const std::wstring_view filesPath)
+        {
+            const auto plus = from.text(addedPath);
+            const auto minus = from.text(removedPath);
+            if (plus.empty() || minus.empty())
+            {
+                return;
+            }
+            auto text = L"+" + plus + L" \u2212" + minus;
+            if (const auto count = from.text(filesPath); !count.empty())
+            {
+                text += L" in " + count + (count == L"1" ? L" file" : L" files");
+                facts.details[files] = { {}, {}, added };
+            }
+            facts.details[added] = { L"Changes", text, {} };
+            facts.details[removed] = { {}, {}, added };
+        }
+
         inline Facts GitHub(const std::wstring_view kind, const Source& from)
         {
             Facts facts;
@@ -260,6 +288,7 @@ namespace Microsoft::Terminal::LinkCards
                     facts.values[L"commitParent"] = parent.substr(0, 8);
                 }
                 facts.checks = GitHubChecks(from, facts.titleUri);
+                GitHubChanges(facts, from, L"commitAdditions", L"commit:/stats/additions", L"commitDeletions", L"commit:/stats/deletions", L"commitFiles", L"commit:/files/length");
                 return facts;
             }
 
@@ -340,12 +369,24 @@ namespace Microsoft::Terminal::LinkCards
             {
                 facts.checks = GitHubChecks(from, facts.titleUri);
                 facts.values[L"checks"] = ChecksInFull(facts.checks);
+                if (!facts.values[L"checks"].empty())
+                {
+                    facts.details[L"checksCount"] = { {}, {}, L"checks" };
+                }
+                GitHubChanges(facts, from, L"additions", L"item:/additions", L"deletions", L"item:/deletions", L"changedFiles", L"item:/changed_files");
+                // Whose branch it is only matters when it is somebody else's.
+                const auto branch = from.text(L"item:/head/ref");
+                if (!branch.empty() && Lower(from.text(L"item:/head/label")) == Lower(from.group(L"owner") + L":" + branch))
+                {
+                    facts.values[L"head"] = branch;
+                }
                 facts.values[L"review"] = GitHubReview(from);
                 const auto mergeable = from.text(L"item:/mergeable_state");
                 facts.values[L"mergeable"] = mergeable == L"clean"    ? L"Ready" :
                                              mergeable == L"dirty"    ? L"Has conflicts" :
                                              mergeable == L"behind"   ? L"Behind the base branch" :
                                              mergeable == L"unstable" ? L"Checks are not passing" :
+                                             mergeable == L"blocked"  ? L"Blocked by branch rules" :
                                              mergeable == L"unknown"  ? L"" :
                                                                         Sentence(mergeable);
             }
