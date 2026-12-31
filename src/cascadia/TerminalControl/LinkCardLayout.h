@@ -70,15 +70,16 @@ namespace Microsoft::Terminal::LinkCard
     inline constexpr double ShippedMaxHeight = 720;
 
     // The size of a card nobody has resized. The two limits come from the settings;
-    // zero or less is "no limit".
-    inline Extent DefaultSize(const Shape shape, const bool line, const double maxWidth = 0, const double maxHeight = 0)
+    // zero or less is "no limit". `live` is for the web page itself, which is made for a
+    // window and not for a card.
+    inline Extent DefaultSize(const Shape shape, const bool line, const double maxWidth = 0, const double maxHeight = 0, const bool live = false)
     {
         auto size = shape == Shape::Link    ? Extent{ 640, 0 } :
                     line                    ? Extent{ 760, 0 } :
                     shape == Shape::Message ? Extent{ 440, 320 } :
                     shape == Shape::File    ? Extent{ 480, 380 } :
                     shape == Shape::Image   ? Extent{ 440, 420 } :
-                    shape == Shape::Page    ? Extent{ 480, 420 } :
+                    shape == Shape::Page    ? (live ? Extent{ 800, 560 } : Extent{ 480, 420 }) :
                                               Extent{ 480, 360 };
         if (maxWidth > 0 && maxWidth != ShippedMaxWidth)
         {

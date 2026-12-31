@@ -77,6 +77,10 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(640.0, DefaultSize(Shape::Link, true).width);
         VERIFY_ARE_EQUAL(440.0, DefaultSize(Shape::Message, false).width);
         VERIFY_ARE_EQUAL(320.0, DefaultSize(Shape::Message, false).height);
+        // A web page itself needs more room than what it says about itself.
+        VERIFY_IS_TRUE(DefaultSize(Shape::Page, false, 0, 0, true).width > DefaultSize(Shape::Page, false).width);
+        VERIFY_ARE_EQUAL(500.0, DefaultSize(Shape::Page, false, 500, 720, true).width);
+        VERIFY_ARE_EQUAL(480.0, DefaultSize(Shape::Item, false, 0, 0, true).width);
     }
 
     void LinkCardLayoutTests::OnlyAChosenLimitShrinksIt()

@@ -929,7 +929,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     LinkCard::Extent LinkCard::_savedSize(const Shape shape, const bool line) const
     {
         const auto settings = _host.settings();
-        const auto size = DefaultSize(shape, line, _link.settings.maxWidth, settings ? settings.HyperlinkTooltipMaxHeight() : 0);
+        const auto size = DefaultSize(shape, line, _link.settings.maxWidth, settings ? settings.HyperlinkTooltipMaxHeight() : 0, _startsWithPage() || _tabKey == L"page");
         if (_host.provider)
         {
             try

@@ -694,6 +694,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 LOG_IF_FAILED(profile->put_PreferredColorScheme(_dark ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT));
             }
         }
+        if (_IsWebPage)
+        {
+            // An InPrivate profile takes that, gives it back and goes by Windows anyway.
+            const auto scheme = _dark ? LR"({"features":[{"name":"prefers-color-scheme","value":"dark"}]})" : LR"({"features":[{"name":"prefers-color-scheme","value":"light"}]})";
+            LOG_IF_FAILED(_webView->CallDevToolsProtocolMethod(L"Emulation.setEmulatedMedia", scheme, nullptr));
+        }
 
         // Showing the page that is already there keeps it as the user left it.
         if (_url == _loadedUrl)
@@ -732,9 +738,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        const auto scale = _scale();
         if (const auto controller3 = _controller.try_as<ICoreWebView2Controller3>())
         {
-            LOG_IF_FAILED(controller3->put_RasterizationScale(_scale()));
+            LOG_IF_FAILED(controller3->put_RasterizationScale(scale));
+        }
+        if (_visual && scale > 0)
+        {
+            // WebView2 draws in pixels of the screen, and XAML scales everything under it.
+            const auto back = static_cast<float>(1.0 / scale);
+            _visual.Scale({ back, back, 1.0f });
         }
         const RECT bounds{ 0, 0, std::lround(host.ActualWidth()), std::lround(host.ActualHeight()) };
         LOG_IF_FAILED(_controller->put_Bounds(bounds));
