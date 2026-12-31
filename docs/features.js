@@ -14,7 +14,7 @@
 // RELEASE, the home page and Compare say "In the next release" beside it, so a
 // new release is one edit here, and node tools/Build-DocsHome.mjs for Compare.
 // The marks may stay; node tools/check-site.mjs says when one is missing.
-window.RELEASE = "78ba52f";
+window.RELEASE = "813679f";
 window.FEATURES = [
   {
     id: "web-content", title: "See the file or page behind a link",
