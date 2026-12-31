@@ -161,6 +161,8 @@ and recorded.
 - An agent that Windows can't confirm is called by its `app` in the question, in quotes. The name from `caller` is then
   under Details, as "Sent with", and blocking still goes by that one. A program that Windows confirms, or
   one with a key, keeps its name.
+- Its mark is the one of the agent when `app` or the `caller` names one Mullion knows, such as Claude Code or Codex.
+  The program that Windows confirms, such as PowerShell, is then the small icon in its corner.
 - The name is a link if it leads somewhere: to the tab with `session`, if this Mullion has it, or else to
   `url`, if Windows knows a program for it. Nothing is opened before somebody presses it. Whoever answers a `stith` link comes back
   and asks for a tab, so for 10 seconds after such a press one `focus-pane` needs no question. It is recorded as allowed by `link`. A

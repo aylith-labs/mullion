@@ -59,6 +59,10 @@ Keyed by the same id: `problem`, `how`, `steps`, `settings`, `media`, `notes`,
 - a settings key and its default are read from
   `src/cascadia/TerminalSettingsModel/MTSMSettings.h` / `defaults.json`, never from
   memory (the checker rejects a key the model does not declare);
+- an issue, pull request, commit or address in the text is a link for the reader. In these
+  files `#9368`, `microsoft/terminal#9368` and a bare address become links by themselves
+  (`findRefs`); in Markdown under `doc/` write the link. The checker rejects one that stays
+  plain text, and `audit-site.mjs` looks for them on the rendered pages;
 - `upstream` says what Microsoft did, with issue and PR numbers.
 
 ## 3. Before/after, light and dark — `media`
