@@ -74,7 +74,7 @@ through **Lintel**, so both terminals resolve the same text the same way.
   [`doc/control-pipe.md`](doc/control-pipe.md).
 - **Outside control.** Before a program types into a tab, runs an action or closes one,
   Mullion asks you. It shows who asks, what and why. Allow it once, always or for an hour,
-  or block it. Reading doesn't ask. On by default from the next release.
+  or block it. Reading doesn't ask. On by default.
 - **Activity log.** A record of what the Terminal started and what was handed to it,
   readable in a pane and on its own Settings page.
 

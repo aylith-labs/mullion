@@ -1494,6 +1494,7 @@ namespace winrt::TerminalApp::implementation
 
             // Raise an event that our title changed
             TitleChanged.raise(*this, nullptr);
+            _UpdateTitlebarStripTitle();
 
             _updateThemeColors();
 

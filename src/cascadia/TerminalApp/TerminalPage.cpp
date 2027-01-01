@@ -931,6 +931,16 @@ namespace winrt::TerminalApp::implementation
                 panel.RowDefinitions().Append(row);
             }
 
+            // The room for the tabs follows the sidebar. The TabView doesn't say
+            // so itself when the button is under the last tab: it is then as
+            // tall as its tabs, whatever the window does.
+            panel.SizeChanged([weakThis = get_weak()](auto&&, auto&&) {
+                if (const auto page{ weakThis.get() })
+                {
+                    page->_ClampVerticalTabList();
+                }
+            });
+
             _tabStripPanel = panel;
         }
 
@@ -1114,10 +1124,16 @@ namespace winrt::TerminalApp::implementation
         // tab list grows past the bottom of the window and takes the new tab
         // button with it. Capping the list makes it scroll instead.
         //
+        // The cap is what the sidebar has left beside the new tab button, and
+        // never the TabView's own height: in an Auto row that height comes from
+        // this list. The first layout has no tabs yet, so the list was capped at
+        // next to nothing, could not grow any more, and no tab was ever seen.
+        //
         // Nothing is reserved for the TabView's own header and footer presenters
         // any more - both are empty, their content having been borrowed into the
         // titlebar and the sidebar respectively.
-        const auto available{ _tabView.ActualHeight() };
+        const auto footer{ _borrowedTabStripFooter.try_as<FrameworkElement>() };
+        const auto available{ (_tabStripPanel ? _tabStripPanel.ActualHeight() : 0.0) - (footer ? footer.ActualHeight() : 0.0) };
         if (available > 0)
         {
             _tabStripList.MaxHeight(available);
@@ -1285,6 +1301,16 @@ namespace winrt::TerminalApp::implementation
             if (!_tabStripList)
             {
                 return;
+            }
+
+            // MUX keeps a place for a tab's content under its strip, in the color
+            // of the selected tab. Our content is elsewhere and a strip at the top
+            // leaves no room for it, but in a column it is all the space under the
+            // tabs. Without a color of its own it shows the tab row's.
+            if (const auto& content{ templatedTabView.GetTemplateChild(L"TabContentPresenter").try_as<Windows::UI::Xaml::Controls::ContentPresenter>() })
+            {
+                // Transparent, not none: a click there still has to land on the strip.
+                content.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
             }
 
             // Once, not per orientation change: the part outlives every layout
