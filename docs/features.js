@@ -567,7 +567,7 @@ window.FEATURES = [
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     standout: true,
     dateAdded: "2026-09-06",
-    commits: ["846555d1a","419378f9e","3d8e09962","5c5c73f9a","f1e9417d1","b2fb62368","90372db01","e9b604904","d4ba5553d","78517a7ed","3e5242459","a96c58827","dbd4d4f15","a6f4c9593","c408f0611","5fed97557","fb072334c","08ceff81b","d5baa0a87","3d90164da","6c331b60b"], files: 32, ins: 2324, del: 905,
+    commits: ["846555d1a","419378f9e","3d8e09962","5c5c73f9a","f1e9417d1","b2fb62368","90372db01","e9b604904","d4ba5553d","78517a7ed","3e5242459","a96c58827","dbd4d4f15","a6f4c9593","c408f0611","5fed97557","fb072334c","08ceff81b","d5baa0a87","3d90164da","6c331b60b","8f15b6ba7","a67fe31e2"], files: 33, ins: 2366, del: 916,
     desc: "The tab strip can sit at the top, bottom, left or right of the window. Left and right make it a vertical sidebar you widen by dragging its inner edge, so tabs named after what runs in them stay readable past the first handful. Changing it reflows a running window — every tab stays where it was, no restart.",
   },
   {
