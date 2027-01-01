@@ -73,6 +73,8 @@ for (const f of FEATURES) {
   const id = f.id;
   if (ids.has(id)) err(id, "duplicate id");
   ids.add(id);
+  // The page writes one list item per entry, so a plain string becomes one letter per line.
+  for (const key of ["notes", "steps", "settings", "media"]) if (DETAILS[id]?.[key] !== undefined && !Array.isArray(DETAILS[id][key])) err(id, `feature-details.js: ${key} has to be a list, [ ... ]`);
   for (const key of ["title", "cat", "catLabel", "dateAdded", "desc"]) if (!f[key]) err(id, `features.js is missing ${key}`);
   if (!["feature", "improvement", "fix"].includes(f.kind)) err(id, `kind "${f.kind}" is not feature, improvement or fix`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dateAdded ?? "")) err(id, `dateAdded "${f.dateAdded}" is not YYYY-MM-DD`);
