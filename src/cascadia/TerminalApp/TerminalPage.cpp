@@ -931,10 +931,10 @@ namespace winrt::TerminalApp::implementation
                 panel.RowDefinitions().Append(row);
             }
 
-            // The room for the tabs follows the sidebar. The TabView doesn't say
-            // so itself when the button is under the last tab: it is then as
-            // tall as its tabs, whatever the window does.
-            panel.SizeChanged([weakThis = get_weak()](auto&&, auto&&) {
+            // The room for the tabs follows the window. Neither the TabView nor
+            // the sidebar says so when the button is under the last tab: they are
+            // then as tall as the tabs, whatever the window does.
+            _tabStripRoomRevoker = Root().SizeChanged(winrt::auto_revoke, [weakThis = get_weak()](auto&&, auto&&) {
                 if (const auto page{ weakThis.get() })
                 {
                     page->_ClampVerticalTabList();
@@ -1057,6 +1057,7 @@ namespace winrt::TerminalApp::implementation
         Grid::SetColumn(_tabRow, 0);
         Grid::SetColumnSpan(_tabRow, 1);
 
+        _tabStripRoomRevoker.revoke();
         _tabStripPanel = nullptr;
     }
 
@@ -1124,16 +1125,17 @@ namespace winrt::TerminalApp::implementation
         // tab list grows past the bottom of the window and takes the new tab
         // button with it. Capping the list makes it scroll instead.
         //
-        // The cap is what the sidebar has left beside the new tab button, and
-        // never the TabView's own height: in an Auto row that height comes from
-        // this list. The first layout has no tabs yet, so the list was capped at
-        // next to nothing, could not grow any more, and no tab was ever seen.
+        // The cap is what the page, which the sidebar spans, has left beside the
+        // new tab button. Never the height of the TabView or the sidebar: with an
+        // Auto row both come from this list. The first layout has no tabs yet, so
+        // the list was capped at next to nothing and no tab was ever seen, and a
+        // window made lower left the button below its edge.
         //
         // Nothing is reserved for the TabView's own header and footer presenters
         // any more - both are empty, their content having been borrowed into the
         // titlebar and the sidebar respectively.
         const auto footer{ _borrowedTabStripFooter.try_as<FrameworkElement>() };
-        const auto available{ (_tabStripPanel ? _tabStripPanel.ActualHeight() : 0.0) - (footer ? footer.ActualHeight() : 0.0) };
+        const auto available{ Root().ActualHeight() - (footer ? footer.ActualHeight() : 0.0) };
         if (available > 0)
         {
             _tabStripList.MaxHeight(available);

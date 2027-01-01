@@ -401,6 +401,8 @@ namespace winrt::TerminalApp::implementation
         // looked up exactly once.
         Windows::UI::Xaml::Controls::ListView _tabStripList{ nullptr };
         Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker _tabStripSizeChangedRevoker;
+        // While there is a sidebar: the page's size, which is the room its tabs have.
+        Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker _tabStripRoomRevoker;
 
         // The sidebar that holds the tab row and, beneath it, the footer taken
         // out of the TabView (the new tab button and the slot badge).
