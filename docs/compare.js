@@ -9,6 +9,7 @@
 //                   split   a divider dragged across the two, also movable with the arrow keys
 //                   side    the two next to each other, stacked on a narrow screen
 //                   stack   before above after, each the full width of the column
+//   small pairs     side by side and nothing to choose: both fit at full size
 //   any other pair  side or stack, stack by default: two different layouts
 //                   side by side are each too small to read
 //
@@ -33,6 +34,7 @@
   };
   var ALIGNED = ["hover", "split", "side", "stack"];
   var LOOSE = ["side", "stack"];
+  var SMALL = ["side"];
 
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -49,18 +51,19 @@
       "</div>";
   }
 
-  // item: { kind: "compare", before, after, caption, aligned?, frame? }
+  // item: { kind: "compare", before, after, caption, small?, aligned?, frame? }
+  //   small: true     both shots fit next to each other at full size, so there is no choice of views
   //   aligned: true   the shots line up pixel for pixel, so Hover and Split mean something
   //   frame: "square" no rounded frame, for a shot whose own corners are the point
   function html(item) {
     var caption = text(item.caption || "");
-    var modes = item.aligned ? ALIGNED : LOOSE;
+    var modes = item.small ? SMALL : item.aligned ? ALIGNED : LOOSE;
     var buttons = "";
     for (var i = 0; i < modes.length; i++) {
       buttons += '<button type="button" role="radio" aria-checked="false" data-compare-mode="' + modes[i] +
         '" data-tip="' + esc(MODES[modes[i]].hint) + '">' + MODES[modes[i]].label + "</button>";
     }
-    return '<figure class="compare' + (item.frame === "square" ? " frame-square" : "") + '" data-compare data-modes="' + modes.join(" ") + '">' +
+    return '<figure class="compare' + (item.small ? " small" : "") + (item.frame === "square" ? " frame-square" : "") + '" data-compare data-modes="' + modes.join(" ") + '">' +
       '<div class="compare-bar">' +
         '<span class="compare-chip" aria-live="polite"></span>' +
         '<div class="compare-modes" role="radiogroup" aria-label="Compare view">' + buttons + "</div>" +
@@ -170,6 +173,13 @@
     var w = el.tagName === "VIDEO" ? el.videoWidth : el.naturalWidth;
     if (w) { (box || el).style.maxWidth = Math.round(w / CAPTURE_SCALE) + "px"; }
   }
+  // Small pairs: each shot keeps its own size (and its 1px frame), wherever the two sit.
+  function fitSmall(el, stage) {
+    var w = Math.round(el.naturalWidth / CAPTURE_SCALE) + 2;
+    stage.style.maxWidth = 2 * w + 8 + "px";
+    var layers = stage.querySelectorAll(".compare-layer");
+    for (var i = 0; i < layers.length; i++) { layers[i].style.maxWidth = w + "px"; }
+  }
 
   function wireOne(fig) {
     var stage = fig.querySelector(".compare-stage");
@@ -184,6 +194,7 @@
 
     function mode() {
       if (!hasBefore) { return "after-only"; }
+      if (offered.length === 1) { return offered[0]; }
       if (override) { return override; }
       var s = window.Mullion && Mullion.settings ? Mullion.settings().compareMode : "";
       return offered.indexOf(s) >= 0 ? s : offered[0] === "hover" ? "hover" : "stack";
@@ -277,9 +288,10 @@
     watchShots(fig.querySelectorAll(".compare-before img"), function (s) { beforeState = s; settle(); });
     watchShots(fig.querySelectorAll(".compare-after img"), function (s) { afterState = s; settle(); });
     var afters = fig.querySelectorAll(".compare-after img");
+    var fit = fig.classList.contains("small") ? fitSmall : fitToCapture;
     for (var a = 0; a < afters.length; a++) {
-      afters[a].addEventListener("load", function () { fitToCapture(this, stage); });
-      if (afters[a].complete && afters[a].naturalWidth) { fitToCapture(afters[a], stage); }
+      afters[a].addEventListener("load", function () { fit(this, stage); });
+      if (afters[a].complete && afters[a].naturalWidth) { fit(afters[a], stage); }
     }
 
     fig._compareReset = function () { override = null; peeking = false; render(); };

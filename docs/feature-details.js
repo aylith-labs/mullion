@@ -840,7 +840,7 @@ window.FEATURE_DETAILS = {
       "Hover Maximize: the Snap Layouts flyout still opens.",
     ],
     media: [
-      { kind: "compare", before: "caption-close-tooltip-upstream", after: "caption-close-tooltip", caption: "Hovering the Close button: upstream shows its own tooltip and a second one from Windows; Mullion shows one." },
+      { kind: "compare", before: "caption-close-tooltip-upstream", after: "caption-close-tooltip", small: true, caption: "Hovering the Close button: upstream shows its own tooltip and a second one from Windows; Mullion shows one." },
     ],
     upstream:
       "Open since 2022 as #12882, with #13359 and #16700 closed as its duplicates, and no pull request. A maintainer traced the regression to the Snap Layouts work in #11680, which is what put the hit-testing window over the buttons.",
@@ -1927,7 +1927,7 @@ window.FEATURE_DETAILS = {
       { key: "showTabIconOnTaskbar", def: "false", note: "Badge the window's taskbar button with the focused tab's icon." },
     ],
     media: [
-      { kind: "compare", before: "taskbar-tab-badge-off", after: "taskbar-tab-badge", aligned: true, caption: "The same window's taskbar button with the setting off, as upstream draws it, and on, badged with the focused tab's Ubuntu icon. The taskbar follows the Windows theme, not the Terminal's, so both themes show the same capture." },
+      { kind: "compare", before: "taskbar-tab-badge-off", after: "taskbar-tab-badge", small: true, caption: "The same window's taskbar button with the setting off, as upstream draws it, and on, with the icon of the focused WSL tab. Drawn larger than on a real taskbar, from the same icons." },
     ],
     notes: [
       "Windows hides overlay badges when <em>Show badges on taskbar apps</em> is off in its taskbar settings.",
@@ -2127,7 +2127,7 @@ window.FEATURE_DETAILS = {
       "Turn on <code>Auto-save</code> beside Save. Both buttons go grey, and every change from now on is written to settings.json straight away.",
     ],
     media: [
-      { kind: "compare", before: "settings-save-tooltip-upstream", after: "settings-save-tooltip", caption: "Hovering Save with a change pending: upstream's tooltip only says Save all unsaved settings; Mullion's lists exactly what a save would change, old value to new." },
+      { kind: "compare", before: "settings-save-tooltip-upstream", after: "settings-save-tooltip", small: true, caption: "Hovering Save with a change pending: upstream's tooltip only says Save all unsaved settings; Mullion's lists exactly what a save would change, old value to new." },
       { base: "settings-save-close", caption: "Closing with unsaved changes is refused once, and the footer says why." },
     ],
     notes: [

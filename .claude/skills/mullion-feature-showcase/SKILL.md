@@ -90,6 +90,8 @@ width of the column: two different layouts side by side are too small to read.
 - captures not taken yet: `pending: true`, or `pending: "before"` when only that
   side is missing, so the page does not ask for files that are not there (a single
   picture takes `pending: true` too);
+- `small: true` for a pair at most 582 pixels wide: both fit next to each other at full size,
+  so the page shows them that way and offers no choice of views (the checker asks for it);
 - `frame: "square"` drops the figure's rounded frame, for a shot whose own corners
   are the point (dock-fit's quake corners);
 - no upstream counterpart at all: a single `{ base, caption }` image, not a compare.
@@ -165,6 +167,12 @@ sentence.
   age shown comes from the marker's `timestamp`, so refresh it in a copy for a
   recent-looking shot.
 - Captures are taken at 150% display scaling (the page shows them at size ÷ 1.5).
+- **Never enlarge a capture or a piece of one.** Something Windows draws small (a taskbar
+  button, a tray icon, a badge) is either shown at its own size, or drawn at full resolution from
+  the original icons, with a caption that says it is drawn. On 2027-01-01 a 70-pixel piece of a
+  taskbar went live at five times its size and Steven found it. The checker now refuses a
+  picture enlarged to twice its size or more; a weaker one it can't tell, so look at the page
+  itself before pushing, at the size a reader sees it.
 - **Virtual desktop 2 keeps no-input shots off the user's screen.** A `mult` window moved
   there still captures correctly with PrintWindow, and UI Automation reads it. But
   **anything that activates the window switches the user's visible desktop to it**: a

@@ -963,6 +963,10 @@ figure.no-media, .section-empty { display: none !important; }
   .compare[data-mode="side"] .compare-after { grid-area: 2 / 1; }
 }
 
+/* small pairs: both at their own size, next to each other, nothing to choose */
+.compare.small .compare-bar { display: none; }
+.compare.small .compare-layer { width: 100%; justify-self: center; }
+
 /* only the after shot exists: a single image, no buttons */
 .compare[data-mode="after-only"] .compare-bar { display: none; }
 .compare[data-mode="after-only"] .compare-before { display: none; }
