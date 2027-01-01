@@ -18,12 +18,21 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { meanLuma } from "./png-luma.mjs";
+import { measure } from "./png-luma.mjs";
 
 // Theme check thresholds, from the site's own captures: every real dark shot
 // measures under 0.40 and every light one at least 0.15 above its dark twin.
 const DARK_MAX = 0.5;
 const LIGHT_OVER_DARK = 0.15;
+
+// Blur, from the same captures: a real one keeps 0.29 or more of its contrast in
+// fine detail, one saved at twice its size or more keeps less than 0.25. A weaker
+// enlargement is not noticed here, so look at the picture too.
+const DETAIL_MIN = 0.25;
+// Sharp, but nothing in it has an edge: a glow on an empty pane.
+const NO_EDGES = new Set(["pane-starting-dark.png"]);
+// A pair this narrow fits side by side at full size in the page's column.
+const SMALL_MAX = 582;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = join(ROOT, "docs");
@@ -67,6 +76,11 @@ const settingsSource = ["src/cascadia/TerminalSettingsModel"]
   .map((f) => readFileSync(f, "utf8"))
   .join("\n");
 
+const sizes = new Map();
+function measured(file) {
+  if (!sizes.has(file)) sizes.set(file, measure(join(DOCS, "media", file)));
+  return sizes.get(file);
+}
 const media = (base) => existsSync(join(DOCS, "media", `${base}`));
 const ids = new Set();
 for (const f of FEATURES) {
@@ -121,6 +135,9 @@ for (const f of FEATURES) {
           }
       // Without the mark the page asks for files that are not there; with a mark
       // that is out of date it leaves out a capture that is.
+      const width = missing.has("after") ? null : measured(`${m.after}-light.png`)?.width;
+      if (width && !missing.has("before") && (width <= SMALL_MAX) !== (m.small === true))
+        err(id, `compare ${m.after} is ${width} pixels wide: ${width <= SMALL_MAX ? "mark it small: true, it needs no choice of views" : "it does not fit as small: true"}`);
       const pending = missing.has("after") ? true : missing.has("before") ? "before" : undefined;
       if (m.pending !== pending) warnings.push(`${id}: compare ${m.after} should ${pending ? `have pending: ${JSON.stringify(pending)}` : "no longer have pending"}`);
     } else if (m.kind === "evidence") {
@@ -207,18 +224,23 @@ for (const name of ["OPEN", "PRS", "CLOSED"]) {
 // pair whose two files are byte-identical is theme-neutral and passes.
 {
   const dir = join(DOCS, "media");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".png") && !NO_EDGES.has(f))) {
+    const detail = measured(file)?.detail;
+    if (detail != null && detail < DETAIL_MIN)
+      err(`media/${file}`, `is blurred (detail ${detail.toFixed(2)}, captures have ${DETAIL_MIN} or more): it was enlarged before it was saved. Take it again at full size, or draw it from the original icons`);
+  }
   for (const file of readdirSync(dir).filter((f) => f.endsWith("-dark.png"))) {
     const base = file.slice(0, -"-dark.png".length);
     const lightFile = `${base}-light.png`;
     const dark = readFileSync(join(dir, file));
     if (existsSync(join(dir, lightFile)) && dark.equals(readFileSync(join(dir, lightFile)))) continue;
-    const d = meanLuma(join(dir, file));
+    const d = measured(file)?.luma;
     if (d != null && d > DARK_MAX) {
       err(`media/${file}`, `mean luminance ${d.toFixed(2)} is a light image named dark (dark captures are below ${DARK_MAX}); retake it with the Terminal's theme set to dark`);
       continue;
     }
     if (!existsSync(join(dir, lightFile))) continue;
-    const l = meanLuma(join(dir, lightFile));
+    const l = measured(lightFile)?.luma;
     if (d != null && l != null && l - d < LIGHT_OVER_DARK)
       err(`media/${lightFile}`, `mean luminance ${l.toFixed(2)} is not clearly lighter than its dark twin's ${d.toFixed(2)}; retake it with the Terminal's theme set to light`);
   }
