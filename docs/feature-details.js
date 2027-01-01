@@ -984,7 +984,7 @@ window.FEATURE_DETAILS = {
       { key: "showRestoredLine", def: "true", note: "Print the line after a restored pane's old text. Applies the next time a pane is restored." },
     ],
     media: [
-      { kind: "compare", pending: true, before: "restored-line-before", after: "restored-line-after", caption: "A pane after a restart: upstream prints a date; Mullion says when the text was saved, and pointing at the line shows how long ago that was." },
+      { kind: "compare", before: "restored-line-before", after: "restored-line-after", caption: "A pane after a restart: upstream prints a date; Mullion says when the text was saved, and pointing at the line shows how long ago that was." },
     ],
     upstream: "Upstream prints the line since buffer restore arrived (#17113), as plain text with the save time and no setting. No issue asks for more.",
   },
@@ -1891,8 +1891,9 @@ window.FEATURE_DETAILS = {
     media: [
       { kind: "compare", before: "focus-bell-tab-upstream", after: "focus-bell-tab", caption: "Two background tabs have rung their bell. Searching the command palette for <em>bell</em>: upstream has no such command; Mullion offers <em>Focus next tab with a bell</em>." },
     ],
-    notes:
+    notes: [
       "The profile's <code>bellStyle</code> must not be <code>none</code>, or the bell never reaches the tab and there is nothing to jump to.",
+    ],
     upstream:
       "Asked in #19788. The one pull request, #19789, added the same action under the same name and was closed so the design could be settled in the issue first. The maintainers' sketch there is a <code>filter</code> argument on <code>nextTab</code> (bell, activity, progress states); this keeps to the issue's own proposal, a separate action, so whatever upstream lands can sit beside it. Selecting the most recently ringing tab when a hidden window is summoned (#20531, closed as a duplicate) is not covered.",
   },
@@ -1928,8 +1929,9 @@ window.FEATURE_DETAILS = {
     media: [
       { kind: "compare", before: "taskbar-tab-badge-off", after: "taskbar-tab-badge", aligned: true, caption: "The same window's taskbar button with the setting off, as upstream draws it, and on, badged with the focused tab's Ubuntu icon. The taskbar follows the Windows theme, not the Terminal's, so both themes show the same capture." },
     ],
-    notes:
+    notes: [
       "Windows hides overlay badges when <em>Show badges on taskbar apps</em> is off in its taskbar settings.",
+    ],
     upstream:
       "Asked in #1871 in 2019 and kept on the backlog, with #2299 and #10792 closed as its duplicates, and no pull request. Replacing the whole taskbar icon (#6556) was closed as not planned; the #1871 thread notes a pinned app takes its icon from its shortcut, and turned to the overlay badge instead.",
   },
