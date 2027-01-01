@@ -1096,7 +1096,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 const auto lock = _terminal->LockForWriting();
 
                 _renderer->UpdateHyperlinkHoveredId(newLink.id);
-                _renderer->UpdateLastHoveredInterval(newLink.interval);
+                _renderer->UpdateLastHoveredInterval(newLink.interval, newLink.otherParts);
                 _renderer->TriggerRedrawAll();
             }
         }
@@ -1134,6 +1134,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     bool ControlCore::IsSameHyperlink(const Core::Point from, const Core::Point to, const winrt::hstring& uri) const
     {
         const auto lock = _terminal->LockForReading();
+        if (_terminal->IsSameJoinedLink(til::point{ from }, til::point{ to }))
+        {
+            return _terminal->GetHyperlinkAtViewportPosition(til::point{ to }) == uri;
+        }
         return ::Microsoft::Terminal::LinkCard::IsSameLink({ from.X, from.Y }, { to.X, to.Y }, _terminal->GetViewport().Width(), [&](const auto& cell) {
             return _terminal->GetHyperlinkAtViewportPosition({ cell.column, cell.row }) == uri;
         });

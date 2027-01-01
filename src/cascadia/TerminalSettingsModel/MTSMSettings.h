@@ -164,6 +164,7 @@ Author(s):
     X(bool, ShowAdminShield, "showAdminShield", true)                                                                                                                                                 \
     X(bool, ShowTabIconOnTaskbar, "showTabIconOnTaskbar", false)                                                                                                                                      \
     X(bool, TrimPaste, "trimPaste", true)                                                                                                                                                             \
+    X(bool, PasteImagesAsFiles, "pasteImagesAsFiles", true)                                                                                                                                           \
     X(bool, EnableShellCompletionMenu, "experimental.enableShellCompletionMenu", false)                                                                                                               \
     X(bool, EnableUnfocusedAcrylic, "compatibility.enableUnfocusedAcrylic", true)                                                                                                                     \
     X(winrt::Windows::Foundation::Collections::IVector<Model::NewTabMenuEntry>, NewTabMenu, "newTabMenu", winrt::single_threaded_vector<Model::NewTabMenuEntry>({ Model::RemainingProfilesEntry{} })) \

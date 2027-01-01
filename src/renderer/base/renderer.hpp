@@ -82,7 +82,7 @@ namespace Microsoft::Console::Render
         void SetRendererEnteredErrorStateCallback(std::function<void()> pfn);
 
         void UpdateHyperlinkHoveredId(uint16_t id) noexcept;
-        void UpdateLastHoveredInterval(const std::optional<interval_tree::IntervalTree<til::point, size_t>::interval>& newInterval);
+        void UpdateLastHoveredInterval(const std::optional<interval_tree::IntervalTree<til::point, size_t>::interval>& newInterval, std::vector<interval_tree::IntervalTree<til::point, size_t>::interval> otherParts = {});
 
     private:
         struct TimerRoutine
@@ -171,6 +171,7 @@ namespace Microsoft::Console::Render
 
         uint16_t _hyperlinkHoveredId = 0;
         std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> _hoveredInterval;
+        std::vector<interval_tree::IntervalTree<til::point, size_t>::interval> _hoveredOtherParts;
 
         CursorOptions _currentCursorOptions{};
         TimerHandle _cursorBlinker;

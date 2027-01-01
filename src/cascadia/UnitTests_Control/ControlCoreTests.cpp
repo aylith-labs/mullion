@@ -75,6 +75,7 @@ namespace ControlUnitTests
         TEST_METHOD(TestProgramGoesOnInNewTerminal);
 
         TEST_METHOD(TestVisibleLinks);
+        TEST_METHOD(TestLinkOverSeveralRows);
         TEST_METHOD(TestLinkLabels);
 
         TEST_METHOD(TestScrollPositionChangedIsThrottled);
@@ -1367,6 +1368,43 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(2u, scrolled.size());
         VERIFY_ARE_EQUAL((til::point{ 0, 0 }), scrolled[0].start);
         VERIFY_ARE_EQUAL(std::wstring{ L"https://c.test" }, scrolled[0].uri);
+    }
+
+    void ControlCoreTests::TestLinkOverSeveralRows()
+    {
+        auto [settings, conn] = _createSettingsAndConnection();
+        settings->DetectURLs(true);
+        auto core = createCore(*settings, *conn);
+        VERIFY_IS_NOT_NULL(core);
+        _standardInit(core);
+
+        Log::Comment(L"A program wrapped a path and an address in a box of its own");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 i need you to do   \x2502\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 C:\\Temp\\pad\\she-li \x2502\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 ntel-prompt.md as  \x2502\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 https://a.test/abc \x2502\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 d?e=f              \x2502\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 https://b.test/abc \x2502\r\n"));
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x2502 and then go home   \x2502\r\n"));
+
+        const auto links = core->GetVisibleLinks();
+        VERIFY_ARE_EQUAL(3u, links.size());
+        const std::wstring path{ L"C:\\Temp\\pad\\she-lintel-prompt.md" };
+        VERIFY_ARE_EQUAL(path, links[0].uri);
+        VERIFY_ARE_EQUAL((til::point{ 2, 1 }), links[0].start);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://a.test/abcd?e=f" }, links[1].uri);
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://b.test/abc" }, links[2].uri);
+
+        Log::Comment(L"Both rows are the link. The sides of the box, the blank before them and the next word are not");
+        VERIFY_ARE_EQUAL(winrt::hstring{ path }, core->GetHyperlink({ 2, 1 }));
+        VERIFY_ARE_EQUAL(winrt::hstring{ path }, core->GetHyperlink({ 19, 1 }));
+        VERIFY_ARE_EQUAL(winrt::hstring{ path }, core->GetHyperlink({ 2, 2 }));
+        VERIFY_ARE_EQUAL(winrt::hstring{ path }, core->GetHyperlink({ 15, 2 }));
+        VERIFY_ARE_EQUAL(L"", core->GetHyperlink({ 0, 2 }));
+        VERIFY_ARE_EQUAL(L"", core->GetHyperlink({ 1, 2 }));
+        VERIFY_ARE_EQUAL(L"", core->GetHyperlink({ 17, 2 }));
+        VERIFY_IS_TRUE(core->IsSameHyperlink({ 10, 1 }, { 5, 2 }, winrt::hstring{ path }));
+        VERIFY_IS_FALSE(core->IsSameHyperlink({ 10, 1 }, { 5, 3 }, winrt::hstring{ path }));
     }
 
     void ControlCoreTests::TestLinkLabels()

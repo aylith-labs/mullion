@@ -3223,6 +3223,11 @@
           "description": "When enabled, the Terminal will automatically trim trailing whitespace characters when pasting text",
           "type": "boolean"
         },
+        "pasteImagesAsFiles": {
+          "default": true,
+          "description": "When the clipboard holds a picture and no text, pasting saves it as a temporary PNG file and types the path of that file. Coding agents turn the path into the picture. When set to false, nothing is typed.",
+          "type": "boolean"
+        },
         "experimental.detectURLs": {
           "default": true,
           "description": "When set to true, URLs will be detected by the Terminal. This will cause URLs to underline on hover and be clickable by pressing Ctrl.",

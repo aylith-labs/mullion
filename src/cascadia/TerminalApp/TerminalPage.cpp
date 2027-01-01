@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "../../inc/LintelPaths.h"
+#include "ClipboardImage.h"
 #include "../../inc/LintelHomes.h"
 #include "TerminalPage.h"
 
@@ -4693,14 +4694,38 @@ namespace winrt::TerminalApp::implementation
         // Used to determine whether to warn on multi-line paste
         // If none lack bracketed paste, we can skip the warning.
         const auto anyHasUnbracketedPaste = !anyHasBracketedPaste;
+        const auto pasteImages = windowSettings.PasteImagesAsFiles();
+        const auto controlSettings = control ? control.Settings() : nullptr;
+        const auto pathStyle = controlSettings ? controlSettings.PathTranslationStyle() : PathTranslationStyle::None;
 
         // GetClipboardData might block for up to 30s for delay-rendered contents.
         co_await winrt::resume_background();
 
         winrt::hstring text;
+        clipboard::Image image;
         if (const auto clipboard = clipboard::open(nullptr))
         {
             text = clipboard::read();
+            if (text.empty() && pasteImages)
+            {
+                try
+                {
+                    image = clipboard::readImage();
+                }
+                CATCH_LOG();
+            }
+        }
+
+        // GH#19517: A terminal can only send text. Programs that take pictures, coding agents
+        // above all, take the path of one, and not all of them look at the clipboard themselves
+        // when they get the empty paste below.
+        if (image)
+        {
+            try
+            {
+                text = winrt::hstring{ clipboard::pathForPane(clipboard::saveImage(image), pathStyle) };
+            }
+            CATCH_LOG();
         }
 
         if (!anyHasBracketedPaste && windowSettings.TrimPaste())

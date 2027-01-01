@@ -1709,8 +1709,11 @@ bool Renderer::_isHoveredHyperlink(const TextAttribute& textAttribute) const noe
 
 bool Renderer::_isInHoveredInterval(const til::point coordTarget) const noexcept
 {
+    const auto contains = [&](const PointTree::interval& interval) {
+        return interval.start <= coordTarget && coordTarget <= interval.stop;
+    };
     return _hoveredInterval &&
-           _hoveredInterval->start <= coordTarget && coordTarget <= _hoveredInterval->stop &&
+           (contains(*_hoveredInterval) || std::ranges::any_of(_hoveredOtherParts, contains)) &&
            _pData->GetPatternId(coordTarget).size() > 0;
 }
 
@@ -2213,7 +2216,8 @@ void Renderer::UpdateHyperlinkHoveredId(uint16_t id) noexcept
     }
 }
 
-void Renderer::UpdateLastHoveredInterval(const std::optional<PointTree::interval>& newInterval)
+void Renderer::UpdateLastHoveredInterval(const std::optional<PointTree::interval>& newInterval, std::vector<PointTree::interval> otherParts)
 {
     _hoveredInterval = newInterval;
+    _hoveredOtherParts = std::move(otherParts);
 }

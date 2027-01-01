@@ -94,6 +94,7 @@
     <ClInclude Include="Commandline.h" />
     <ClInclude Include="CommandPaletteItems.h" />
     <ClInclude Include="Jumplist.h" />
+    <ClInclude Include="ClipboardImage.h" />
     <ClInclude Include="JumplistIconCache.h" />
     <ClInclude Include="LanguageProfileNotifier.h" />
     <ClInclude Include="PaneSessionCapture.h" />
@@ -224,6 +225,7 @@
     <ClCompile Include="Commandline.cpp" />
     <ClCompile Include="CommandPaletteItems.cpp" />
     <ClCompile Include="Jumplist.cpp" />
+    <ClCompile Include="ClipboardImage.cpp" />
     <ClCompile Include="JumplistIconCache.cpp" />
     <ClCompile Include="LanguageProfileNotifier.cpp" />
     <ClCompile Include="MinMaxCloseControl.cpp">

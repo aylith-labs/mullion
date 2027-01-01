@@ -95,6 +95,8 @@ public:
         // The cells covered by the hyperlink on the requested row (.height == 1).
         // Viewport-relative. Empty if there's no hyperlink.
         til::rect rect;
+        // The other rows of a link that a program broke over several, like `interval`.
+        std::vector<interval_tree::IntervalTree<til::point, size_t>::interval> otherParts;
     };
 
     static constexpr bool IsInputKey(WORD vkey)
@@ -253,6 +255,7 @@ public:
     std::vector<VisibleLink> GetVisibleLinksUnderLock();
     std::shared_ptr<const GraphicsImage> GetImageAtViewportPosition(const til::point viewportPos) const;
     HyperlinkInfo GetHyperlinkInfoAtViewportPosition(const til::point viewportPos);
+    bool IsSameJoinedLink(const til::point viewportFrom, const til::point viewportTo) const;
 #pragma endregion
 
 #pragma region IRenderData
@@ -584,6 +587,16 @@ private:
     //      Either way, we should make this behavior controlled by a setting.
 
     interval_tree::IntervalTree<til::point, size_t> _patternIntervalTree;
+    // A link that a program broke over several rows. Each part is in the tree as well.
+    struct JoinedLink
+    {
+        std::wstring uri;
+        std::vector<interval_tree::IntervalTree<til::point, size_t>::interval> parts;
+    };
+    std::vector<JoinedLink> _joinedLinks;
+    const JoinedLink* _joinedLinkOf(const interval_tree::IntervalTree<til::point, size_t>::interval& part) const noexcept;
+    const JoinedLink* _joinedLinkAt(const til::point bufferPos) const;
+    std::vector<JoinedLink> _joinLinks(std::vector<interval_tree::IntervalTree<til::point, size_t>::interval>& links, std::span<const std::wstring_view> patterns, til::CoordType beg, til::CoordType end) const;
     void _clearPatternTree();
     void _InvalidatePatternTree();
     void _InvalidateFromCoords(const til::point start, const til::point end);
@@ -621,7 +634,7 @@ private:
     bool _inAltBuffer() const noexcept;
     TextBuffer& _activeBuffer() const noexcept;
     void _updateUrlDetection();
-    interval_tree::IntervalTree<til::point, size_t> _getPatterns(til::CoordType beg, til::CoordType end) const;
+    interval_tree::IntervalTree<til::point, size_t> _getPatterns(til::CoordType beg, til::CoordType end, std::vector<JoinedLink>* joinedLinks = nullptr) const;
 
 #pragma region TextSelection
     // These methods are defined in TerminalSelection.cpp

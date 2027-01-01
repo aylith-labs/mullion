@@ -536,6 +536,14 @@
     <value>Remove trailing white-space when pasting</value>
     <comment>Header for a control to toggle whether pasted text should be trimmed of white spaces, or not.</comment>
   </data>
+  <data name="Globals_PasteImagesAsFiles.Header" xml:space="preserve">
+    <value>Paste a picture as a file</value>
+    <comment>Header for a control to toggle what pasting does when there is a picture on the clipboard and no text.</comment>
+  </data>
+  <data name="Globals_PasteImagesAsFiles.Description" xml:space="preserve">
+    <value>Saves a copied picture and pastes the path of the file. Coding agents show it as the picture.</value>
+    <comment>A description for what the "Paste a picture as a file" setting does.</comment>
+  </data>
   <data name="Globals_DefaultProfile.Header" xml:space="preserve">
     <value>Default profile</value>
     <comment>Header for a control to select your default profile from the list of profiles you've created.</comment>

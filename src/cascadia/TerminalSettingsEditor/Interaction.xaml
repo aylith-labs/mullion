@@ -80,6 +80,14 @@
                               IsChecked="{x:Bind ViewModel.TrimPaste, Mode=TwoWay}" />
                 </local:SettingsCard>
 
+                <!--  Paste images as files  -->
+                <local:SettingsCard x:Name="PasteImagesAsFiles"
+                                    x:Uid="Globals_PasteImagesAsFiles"
+                                    IsForkFeature="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.PasteImagesAsFiles, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                </local:SettingsCard>
+
                 <!--  Large Paste Warning  -->
                 <local:SettingsCard x:Name="WarnAboutLargePaste"
                                     ContentAlignment="Left">

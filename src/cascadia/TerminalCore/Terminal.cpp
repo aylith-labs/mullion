@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "../../inc/LintelPathPatterns.h"
+#include "../../inc/LintelLinkRows.h"
 #include "Terminal.hpp"
 #include "../../terminal/adapter/adaptDispatch.hpp"
 #include "../../terminal/parser/OutputStateMachineEngine.hpp"
@@ -654,14 +655,16 @@ std::wstring Terminal::GetHyperlinkAtBufferPosition(const til::point bufferPos, 
         {
             if (result.value == _hyperlinkPatternId)
             {
-                return found(HyperlinkSource::Detected, buffer.GetPlainText(result.start, result.stop));
+                const auto joined = _joinedLinkOf(result);
+                return found(HyperlinkSource::Detected, joined ? joined->uri : buffer.GetPlainText(result.start, result.stop));
             }
         }
         for (const auto& result : results)
         {
             if (result.value == _windowsPathPatternId || result.value == _posixPathPatternId)
             {
-                return found(HyperlinkSource::Detected, buffer.GetPlainText(result.start, result.stop));
+                const auto joined = _joinedLinkOf(result);
+                return found(HyperlinkSource::Detected, joined ? joined->uri : buffer.GetPlainText(result.start, result.stop));
             }
         }
         // A user text pattern: the match itself is the "link" text. Whoever
@@ -726,7 +729,9 @@ std::vector<VisibleLink> Terminal::GetVisibleLinksUnderLock()
     }
 
     _patternIntervalTree.visit_all([&](const PointTree::interval& interval) {
-        if (interval.stop > visibleStart && interval.start < visibleEnd)
+        // The first row of a link stands for all of it.
+        const auto joined = _joinedLinkOf(interval);
+        if (interval.stop > visibleStart && interval.start < visibleEnd && (!joined || joined->parts.front() == interval))
         {
             spans.push_back({ std::max(interval.start, visibleStart), interval.stop });
         }
@@ -786,6 +791,18 @@ Terminal::HyperlinkInfo Terminal::GetHyperlinkInfoAtViewportPosition(const til::
     if (info.interval)
     {
         const auto visStart = _VisibleStartIndex();
+        if (const auto joined = _joinedLinkOf(*info.interval))
+        {
+            for (auto part : joined->parts)
+            {
+                if (part != *info.interval)
+                {
+                    part.start.y -= visStart;
+                    part.stop.y -= visStart;
+                    info.otherParts.push_back(part);
+                }
+            }
+        }
         info.interval->start.y -= visStart;
         info.interval->stop.y -= visStart;
     }
@@ -1477,7 +1494,9 @@ void Terminal::UpdatePatternsUnderLock()
     const auto bufferSize = _activeBuffer().GetSize();
     const auto beg = std::max<til::CoordType>(0, visStart - viewportHeight);
     const auto end = std::min(bufferSize.BottomInclusive(), visEnd + viewportHeight);
-    _patternIntervalTree = _getPatterns(beg, end);
+    std::vector<JoinedLink> joinedLinks;
+    _patternIntervalTree = _getPatterns(beg, end, &joinedLinks);
+    _joinedLinks = std::move(joinedLinks);
     _InvalidatePatternTree();
 }
 
@@ -1685,7 +1704,180 @@ private:
 
 static URegularExpressionInterner uregexInterner;
 
-PointTree Terminal::_getPatterns(til::CoordType beg, til::CoordType end) const
+// Method Description:
+// - Finds the link that a part belongs to, if a program broke that link over several rows.
+// Arguments:
+// - part: what the pattern tree has for one row
+// Return Value:
+// - the whole link, or null if this is all of it.
+const Terminal::JoinedLink* Terminal::_joinedLinkOf(const PointTree::interval& part) const noexcept
+{
+    for (const auto& link : _joinedLinks)
+    {
+        if (std::ranges::find(link.parts, part) != link.parts.end())
+        {
+            return &link;
+        }
+    }
+    return nullptr;
+}
+
+const Terminal::JoinedLink* Terminal::_joinedLinkAt(const til::point bufferPos) const
+{
+    for (const auto& result : _patternIntervalTree.findOverlapping({ bufferPos.x + 1, bufferPos.y }, bufferPos))
+    {
+        if (const auto joined = _joinedLinkOf(result))
+        {
+            return joined;
+        }
+    }
+    return nullptr;
+}
+
+// Method Description:
+// - Whether two positions are on the same link, although it is broken over several rows
+//   and there may be the sides of a box between them.
+bool Terminal::IsSameJoinedLink(const til::point viewportFrom, const til::point viewportTo) const
+{
+    const auto link = _joinedLinkAt(_ConvertToBufferCell(viewportFrom, false));
+    return link && link == _joinedLinkAt(_ConvertToBufferCell(viewportTo, false));
+}
+
+// Method Description:
+// - A program that wraps its own text, in a box or with an indent, breaks a long link into rows
+//   that have nothing to do with each other here: none of them was wrapped by the terminal.
+//   This finds the rest of such links. See Lintel::JoinLinkRows for when rows belong together.
+// Arguments:
+// - links: the links found so far. The ones that go on are replaced with a part for each row.
+// - patterns: what found them, by their id
+// - beg, end: the rows that were searched, inclusive
+// Return Value:
+// - the links that go on in another row
+std::vector<Terminal::JoinedLink> Terminal::_joinLinks(PointTree::interval_vector& links, const std::span<const std::wstring_view> patterns, const til::CoordType beg, const til::CoordType end) const
+{
+    const auto& buffer = _activeBuffer();
+    const auto width = buffer.GetSize().Width();
+    // One character for each column. Only the rows that are needed are filled in.
+    std::vector<std::wstring> rows(gsl::narrow_cast<size_t>(std::max(0, end - beg + 1)));
+    const auto cellsOf = [&](const til::CoordType y) -> const std::wstring& {
+        auto& cells = til::at(rows, y - beg);
+        if (cells.empty())
+        {
+            const auto& row = buffer.GetRowByOffset(y);
+            cells.resize(width, L' ');
+            til::CoordType x = 0;
+            std::optional<TextColor> background;
+            for (const auto& [attr, length] : row.Attributes().runs())
+            {
+                const auto runEnd = std::min<til::CoordType>(width, x + length);
+                const auto color = attr.GetBackground();
+                // Where the background changes is the side of a box too, if nothing is printed there.
+                const auto side = background && *background != color ? x : -1;
+                background = color;
+                for (; x < runEnd; ++x)
+                {
+                    const auto glyph = row.GlyphAt(x);
+                    auto& cell = til::at(cells, x);
+                    if (row.DbcsAttrAt(x) == DbcsAttribute::Trailing)
+                    {
+                        cell = Lintel::WideFiller;
+                    }
+                    else if (glyph.size() != 1)
+                    {
+                        // No link has this, so none goes on across something that needs more than a character.
+                        cell = L'<';
+                    }
+                    else
+                    {
+                        cell = glyph.front() == L' ' && x == side ? L'\x2502' : glyph.front();
+                    }
+                }
+            }
+        }
+        return cells;
+    };
+
+    std::ranges::sort(links, [](const auto& a, const auto& b) { return a.start < b.start; });
+
+    std::vector<JoinedLink> joinedLinks;
+    PointTree::interval_vector result;
+    result.reserve(links.size());
+    for (const auto& link : links)
+    {
+        // The second row of a link can look like a link of its own.
+        const auto covered = std::ranges::any_of(joinedLinks, [&](const auto& joined) {
+            return std::any_of(joined.parts.begin() + 1, joined.parts.end(), [&](const auto& part) {
+                return part.start <= link.start && link.start < part.stop;
+            });
+        });
+        if (covered)
+        {
+            continue;
+        }
+        result.push_back(link);
+
+        // A link that reaches the last column stops at the start of the next row.
+        const auto y = link.start.y;
+        const auto stop = link.stop.y == y ? link.stop.x : width;
+        const auto oneRow = link.stop.y == y || (link.stop.y == y + 1 && link.stop.x == 0);
+        if (link.value == _delimitedLinkPatternId || !oneRow || y < beg || y >= end || buffer.GetRowByOffset(y).WasWrapForced())
+        {
+            continue;
+        }
+
+        // Most links are nowhere near an edge, and need no other row.
+        const auto& cells = cellsOf(y);
+        auto edge = stop;
+        while (edge < width && Lintel::LinkRowsDetail::IsText(til::at(cells, edge)))
+        {
+            ++edge;
+        }
+        const auto textEnd = edge;
+        while (edge < width && Lintel::LinkRowsDetail::IsBlank(til::at(cells, edge)))
+        {
+            ++edge;
+        }
+        if (edge - textEnd > Lintel::LinkRowsDetail::MaxGap || (edge < width && !Lintel::LinkRowsDetail::IsEdge(til::at(cells, edge))))
+        {
+            continue;
+        }
+        const auto lastRow = std::min(end, y + gsl::narrow_cast<til::CoordType>(Lintel::LinkRowsDetail::MaxRows));
+        for (auto other = std::max(beg, y - 1); other <= lastRow; ++other)
+        {
+            cellsOf(other);
+        }
+
+        const auto re = uregexInterner.Intern(til::at(patterns, link.value));
+        if (!re)
+        {
+            continue;
+        }
+        const auto match = [&](const std::wstring_view text) -> size_t {
+            UErrorCode status = U_ZERO_ERROR;
+            uregex_setText(re.get(), reinterpret_cast<const char16_t*>(text.data()), gsl::narrow_cast<int32_t>(text.size()), &status);
+            const auto found = uregex_find(re.get(), 0, &status) && uregex_start(re.get(), 0, &status) == 0;
+            const auto length = found ? uregex_end(re.get(), 0, &status) : 0;
+            return U_SUCCESS(status) ? gsl::narrow_cast<size_t>(length) : 0;
+        };
+        if (auto joined = Lintel::JoinLinkRows(rows, y - beg, link.start.x, stop, match))
+        {
+            result.pop_back();
+            JoinedLink whole{ .uri = std::move(joined->text) };
+            for (const auto& part : joined->parts)
+            {
+                const auto row = beg + part.row;
+                whole.parts.emplace_back(til::point{ part.start, row }, til::point{ part.end, row }, link.value);
+                result.push_back(whole.parts.back());
+            }
+            joinedLinks.push_back(std::move(whole));
+        }
+    }
+
+    links = std::move(result);
+    return joinedLinks;
+}
+
+PointTree Terminal::_getPatterns(til::CoordType beg, til::CoordType end, std::vector<JoinedLink>* joinedLinks) const
 {
     // The index of each pattern here is the value stored in the interval tree, so it
     // has to stay in sync with _hyperlinkPatternId / _delimitedLinkPatternId.
@@ -1739,6 +1931,10 @@ PointTree Terminal::_getPatterns(til::CoordType beg, til::CoordType end) const
         for (size_t i = 0; i < patterns.size(); ++i)
         {
             scan(patterns.at(i), i);
+        }
+        if (joinedLinks)
+        {
+            *joinedLinks = _joinLinks(intervals, patterns, std::max(0, beg), std::min(end, _activeBuffer().GetSize().BottomInclusive()));
         }
     }
     // User text patterns (see ICoreSettings::TextPatterns) come after the

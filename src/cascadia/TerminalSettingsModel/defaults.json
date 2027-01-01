@@ -13,6 +13,7 @@
     "copyFormatting": true,
     "trimBlockSelection": true,
     "trimPaste": true,
+    "pasteImagesAsFiles": true,
     "wordDelimiters": " /\\()\"'-.,:;<>~!@#$%^&*|+=[]{}~?\u2502",
 
     // Tab UI
