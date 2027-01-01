@@ -67,7 +67,7 @@ concentrated day with the maintainer in the thread, not a drip.
 | [thechampagne/awesome-windows](https://github.com/thechampagne/awesome-windows) | yes | Terminal section, no star minimum, OSS icon, description ends with a full stop. |
 | 0PandaDEV/awesome-windows | risky | Bans AI-made PRs. Only if the maintainer writes and submits it directly. |
 | AlternativeTo | yes, maintainer submits | "Suggest new application" as an alternative to Windows Terminal. Clones are declined, so lead with what differs. |
-| Show HN | yes, maintainer writes | Must be runnable and non-trivial; the maintainer stays to answer comments; never ask for votes. |
+| Show HN | yes, maintainer writes | Restricted since March 2026 for accounts with little history (news.ycombinator.com/showlim, no number given). Must be runnable and non-trivial; the maintainer stays to answer comments; never ask for votes. |
 | Lobsters | not yet | Invite-only; new users (70 days) can't self-promote or use `show`. |
 | Reddit | check first | r/commandline first, one subreddit at a time, a week apart; rules read logged in. |
 | Stack Exchange | maintainer writes | Only 4 questions genuinely fit (2026-10-20): superuser 1815003, 1777569, 1892849; stackoverflow 78253082. Each answer must stand alone, name Mullion as one option, disclose authorship. |

@@ -24,11 +24,12 @@ Newest last. One line per step taken, plus the lesson when there is one.
 | 2026-12-27 | Descriptions of the three awesome-list PRs rewritten: kitty graphics bullet and picture, plainer text. No comments posted | PRs 139, 124 and 115 above | Open, no comments or reviews on any | `gh pr edit` fails on the retired Projects (classic) field and changes nothing; use `gh api -X PATCH repos/<repo>/pulls/<n> -F body=@file`. Pictures load from this site, so retaking one under the same name updates every PR. |
 | 2026-12-30 | AlternativeTo listing: five new screenshots (kitty-graphics, one-line-card-pinned, preview-pane-follow, file-previews-card, tab-edges-left, all dark), three old ones removed, new short and full description | https://alternativeto.net/software/mullion/about/ | Submitted, awaiting approval by an admin | Edit through "manage-item". Removing a picture only marks it; it goes when the form is submitted. The description takes plain "- " lists. The listing owner is signed in in only one of the two Chrome profiles, so a new tab can open signed out. |
 | 2026-12-31 | Portable release with Outside control and previews of web files and pages, for x64 and ARM64 | https://github.com/aylith-labs/mullion/releases/tag/portable-813679f | Done; checksums matched and both ZIPs started in CI | SHA256SUMS comes out of the workflow with CRLF, which `sha256sum -c` can't read: turn it into LF before publishing. |
+| 2027-01-01 | Show HN preparation: the public ZIP tried as a new user beside Windows Terminal, facts rewritten, the Windows warning explained on the homepage and in the README | https://mullion.aylith.com | Found that `afterTabs` showed no tabs at all; fixed in 8f15b6ba7. Nothing posted | Try every value of a setting the site advertises, in the public ZIP, before a launch. Hacker News limits Show HN for accounts without history (/showlim): check the account first. |
 
 ## Next
 
 | Order | Step | Who | Gate |
 |---|---|---|---|
-| 1 | Show HN, maintainer's own words | Maintainer | close-pane crash fix verified and promoted (now in the 2026-10-23 portable ZIP); afterTabs vertical-strip bug fixed; maintainer free to stay in the thread |
+| 1 | Show HN, maintainer's own words | Maintainer | an account that may post one, a release with 8f15b6ba7, a few free hours |
 | 2 | One subreddit (r/commandline) | Maintainer | a week after HN; rules read logged in |
 | 3 | The four Stack Exchange answers | Maintainer | each capability re-checked first |
