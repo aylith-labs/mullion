@@ -1927,7 +1927,7 @@ window.FEATURE_DETAILS = {
       { key: "showTabIconOnTaskbar", def: "false", note: "Badge the window's taskbar button with the focused tab's icon." },
     ],
     media: [
-      { kind: "compare", before: "taskbar-tab-badge-off", after: "taskbar-tab-badge", small: true, caption: "The same window's taskbar button with the setting off, as upstream draws it, and on, with the icon of the focused WSL tab. Drawn larger than on a real taskbar, from the same icons." },
+      { kind: "compare", before: "taskbar-tab-badge-off", after: "taskbar-tab-badge", small: true, caption: "The same window's taskbar button with the setting off, as upstream draws it, and on, with the icon of the focused tab, which runs Claude Code. Drawn larger than on a real taskbar." },
     ],
     notes: [
       "Windows hides overlay badges when <em>Show badges on taskbar apps</em> is off in its taskbar settings.",

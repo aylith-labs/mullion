@@ -173,6 +173,9 @@ sentence.
   taskbar went live at five times its size and Steven found it. The checker now refuses a
   picture enlarged to twice its size or more; a weaker one it can't tell, so look at the page
   itself before pushing, at the size a reader sees it.
+- **A drawn picture uses the file the app itself uses**, found in the code (`ProfileIcons`,
+  `AgentIcons.g.h`), and is put next to a real capture before it goes live. The first redraw of
+  that badge took the penguin from `wsl.exe`; a WSL tab shows the other one.
 - **Virtual desktop 2 keeps no-input shots off the user's screen.** A `mult` window moved
   there still captures correctly with PrintWindow, and UI Automation reads it. But
   **anything that activates the window switches the user's visible desktop to it**: a
