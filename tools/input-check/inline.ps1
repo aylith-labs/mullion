@@ -205,4 +205,36 @@ if ($close)
     Test-That 'And it closes the page' (-not (Get-PageEvent $from 'mouse'))
     Test-Receiver 'The keyboard is still with the terminal' 'terminal' 'n'
 }
+
+# Once more, and into a window of its own. The only tab of a window doesn't move, so there is another.
+Set-Content "$Results\next" "$("`r`n" * 12)$e[12A$e]6473;0;p;i=$(Get-Content "$Results\id");r=10;c=80$e\$e[12B`r" -NoNewline
+Move-Item "$Results\next" "$Results\do"
+Start-Sleep 3
+[TestInput]::Press(0x11, 0x10, 0x54)
+Start-Sleep 3
+[TestInput]::Press(0x11, 0x10, 0x09)
+Start-Sleep 1
+$first = $app.MainWindowHandle
+$from = Get-PageEventCount
+[TestInput]::Press(0x11, 0x10, 0x78)
+Start-Sleep 6
+Save-Screen '9-moved'
+$second = [TestInput]::GetForegroundWindow()
+Test-That 'The tab moves to a window of its own' ($second -ne $first)
+if ($second -ne $first)
+{
+    Test-That 'Its page comes along' ([bool](Get-PageEvent $from 'rects'))
+    $moved = [Windows.Automation.AutomationElement]::FromHandle($second)
+    $question = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Show')
+    Test-That 'And is not asked about again' (-not $moved.FindFirst([Windows.Automation.TreeScope]::Descendants, $question))
+    Test-Receiver 'The terminal has the keyboard there' 'terminal' 'q'
+    $there = [TestInput]::Client($second)
+    $from = Get-PageEventCount
+    [TestInput]::Click($there.Left + 400, $there.Bottom - 150)
+    Start-Sleep 1
+    Test-That 'And the page gets a click' ([bool](Get-PageEvent $from 'mouse'))
+    Test-Receiver 'And then the keyboard' 'page' 'r'
+    [TestInput]::Press(0x12, 0x73)
+    Start-Sleep 3
+}
 Stop-Page

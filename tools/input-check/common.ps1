@@ -60,6 +60,7 @@ function Start-Mullion([hashtable]$Tab)
         initialPosition = '10,10'
         initialCols = 102
         initialRows = 30
+        keybindings = @(@{ keys = 'ctrl+shift+f9'; command = @{ action = 'moveTab'; window = 'new' } })
         profiles = @{ list = @(@{ guid = '{11111111-1111-4111-8111-111111111111}'; name = 'Command Prompt'; commandline = 'cmd.exe' }) }
     } | ConvertTo-Json -Depth 9 | Set-Content "$Copy\settings\settings.json" -Encoding utf8
     @{ persistedWindowLayouts = @(@{ tabLayout = @($Tab) }) } |
