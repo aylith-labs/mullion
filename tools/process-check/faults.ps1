@@ -6,6 +6,9 @@ $began = Get-Date
 $port = 47321
 $server = Start-Process node "`"$PSScriptRoot\server.mjs`" $port `"$files`"" -PassThru -WindowStyle Hidden
 
+# Whether the server was asked for this.
+function Test-Asked([string]$For) { [bool](Wait-For 15 { (Get-Content "$files\requests.txt") -contains $For }) }
+
 # The longest time that the window took to answer while this was going on.
 function Measure-Wait([double]$Seconds, [scriptblock]$Until)
 {
@@ -28,21 +31,12 @@ $profiles = @(
     @{ guid = '{11111111-1111-4111-8111-000000000001}'; name = 'Background that crashes'; commandline = $shell; backgroundImage = "$files\crash.png"; backgroundImageOpacity = 1.0 }
     @{ guid = '{11111111-1111-4111-8111-000000000002}'; name = 'Background that hangs'; commandline = $shell; backgroundImage = "$files\hang.png"; backgroundImageOpacity = 1.0 }
     @{ guid = '{11111111-1111-4111-8111-000000000003}'; name = 'Background'; commandline = $shell; backgroundImage = "$files\good.png"; backgroundImageOpacity = 1.0 }
-    @{ guid = '{11111111-1111-4111-8111-000000000004}'; name = 'Icon that crashes'; commandline = $shell; icon = "http://127.0.0.1:$port/crash.png?icon" }
-    @{ guid = '{11111111-1111-4111-8111-000000000005}'; name = 'Icon'; commandline = $shell; icon = "http://127.0.0.1:$port/good.png?icon" }
 )
 Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
 $first = Start-Mullion
+Test-That 'there is no reader before there is something to read' ((Get-Reader).Count -eq 0)
 # A card that the mouse is on stays, whatever is hovered next.
 [TestInput]::Move(1000, 700)
-
-'--- Icons from the web'
-function Test-Asked([string]$For) { [bool](Wait-For 15 { (Get-Content "$files\requests.txt") -contains $For }) }
-Test-That 'both were asked for' ((Test-Asked '/crash.png?icon') -and (Test-Asked '/good.png?icon'))
-Start-Sleep 3
-$kept = @(Get-ChildItem "$copy\settings\RemoteIcons" -ErrorAction SilentlyContinue)
-Test-That "only the good one is kept ($($kept.Count))" ($kept.Count -eq 1 -and $kept[0].Length -eq (Get-Item "$files\good.png").Length)
-Test-That 'without anything to read there is no reader' ([bool](Wait-For 45 { (Get-Reader).Count -eq 0 }))
 
 '--- Pictures in the terminal'
 Send-Line $first "& '$PSScriptRoot\show.ps1' $files crash.png,failfast.png,good.png -Say one"
@@ -182,6 +176,21 @@ Test-That 'a good background picture is there' ([bool](Wait-For 10 { (Measure-Co
 Save-Screen 'background'
 Test-That 'and its tab works' (Test-Works $tab)
 
+Stop-Mullion
+
+'--- Icons from the web'
+Write-Settings @{} @(
+    @{ guid = '{11111111-1111-4111-8111-000000000004}'; name = 'Icon that crashes'; commandline = $shell; icon = "http://127.0.0.1:$port/crash.png?icon" }
+    @{ guid = '{11111111-1111-4111-8111-000000000005}'; name = 'Icon'; commandline = $shell; icon = "http://127.0.0.1:$port/good.png?icon" }
+)
+[void](Start-Mullion)
+Test-That 'both were asked for' ((Test-Asked '/crash.png?icon') -and (Test-Asked '/good.png?icon'))
+Start-Sleep 3
+$kept = @(Get-ChildItem "$copy\settings\RemoteIcons" -ErrorAction SilentlyContinue)
+Test-That "only the good one is kept ($($kept.Count))" ($kept.Count -eq 1 -and $kept[0].Length -eq (Get-Item "$files\good.png").Length)
+Say "asked for: $((Get-Content "$files\requests.txt" | Select-Object -Unique) -join ' ')"
+# It says that it has no such icon yet.
+Close-Card
 Stop-Mullion
 Test-NoCrashOf 'mullion.exe' $began
 $server.Kill()
