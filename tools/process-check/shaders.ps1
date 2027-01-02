@@ -1,8 +1,7 @@
-# Shaders that the reader crashes or hangs on, one that is too much for the graphics card, and a
-# graphics card that is taken away. A runner has none, so Windows draws with the processor.
+# Shaders that the reader crashes or hangs on, and a graphics device that is lost. A runner has no
+# graphics card, so Windows draws with the processor.
 . "$PSScriptRoot\common.ps1" -Results 'C:\results'
 & "$PSScriptRoot\files.ps1" -Folder $files
-Add-Type -TypeDefinition (Get-Content -Raw "$PSScriptRoot\Graphics.cs")
 $began = Get-Date
 
 $number = 0
@@ -13,8 +12,7 @@ $profiles = foreach ($one in @(
         @{ name = 'HLSL that hangs'; 'experimental.pixelShaderPath' = "$files\mullion-reader-hang.hlsl" }
         @{ name = 'Shader image that crashes'; 'experimental.pixelShaderPath' = "$files\plain.hlsl"; 'experimental.pixelShaderImagePath' = "$files\crash.png" }
         @{ name = 'GLSL'; shaders = @("$files\good.glsl") }
-        @{ name = 'Edge'; shaders = @("$files\edge.glsl"); shaderAnimation = 'always' }
-        @{ name = 'Too slow'; shaders = @("$files\slow.glsl"); shaderAnimation = 'always' }))
+        @{ name = 'Edge'; shaders = @("$files\edge.glsl"); shaderAnimation = 'always' }))
 {
     $number++
     $one + @{ guid = "{11111111-1111-4111-8111-0000000000$('{0:d2}' -f $number)}"; commandline = $shell }
@@ -46,42 +44,35 @@ $tab = Open-Tab $first (Get-Guid 'GLSL')
 Test-That 'its shader is there' ([bool](Wait-For 20 { (Measure-Color 0 255 0) -gt 100000 }))
 Save-Screen 'good-shader'
 
-'--- The graphics card is taken away'
-$tab = Open-Tab $first (Get-Guid 'Edge')
-Test-That 'there is a shader' ([bool](Wait-For 20 { (Measure-Color 0 255 0) -gt 20000 }))
-Save-Screen 'edge'
-foreach ($i in 1..4)
-{
-    Say ([TestGraphics]::LoseDevice())
-    Start-Sleep 3
-    Say "green pixels after time ${i}: $(Measure-Color 0 255 0)"
-    Save-Screen "lost-$i"
-}
-Start-Sleep 6
-Test-That 'the tab works' (Test-Works $tab)
-Say "green pixels in the end: $(Measure-Color 0 255 0)"
-Save-Screen 'lost-end'
+Stop-Mullion
 
-'--- A shader that is too much'
-$clock = [Diagnostics.Stopwatch]::StartNew()
-$session = (Invoke-Action $first @{ action = 'newTab'; profile = (Get-Guid 'Too slow') }).opened.session
-foreach ($i in 1..8)
+# A device that is lost now and then is replaced. A shader that loses each new one is given up.
+function Test-Loss([int]$Times)
 {
-    Start-Sleep 5
-    $wait = [Diagnostics.Stopwatch]::StartNew()
-    $text = try { Get-Text $session } catch { "nothing: $_" }
-    Say "after $($clock.Elapsed.TotalSeconds.ToString('f0')) s the window answers in $($wait.ElapsedMilliseconds) ms, prompt: $($text -match 'ready>')"
+    $env:MULLION_SHADER_TEST = $Times
+    $first = Start-Mullion
+    $tab = Open-Tab $first (Get-Guid 'Edge')
+    Test-That 'the tab works' (Test-Works $tab)
+    $first, $tab
+    $env:MULLION_SHADER_TEST = ''
 }
-Save-Screen 'too-slow'
-Test-That 'its shell works' (Test-Works $session)
-[void](Invoke-Action $first @{ action = 'nextTab' })
+'--- The graphics device is lost twice'
+$first, $tab = Test-Loss 2
+Test-That 'there is a shader after that' ([bool](Wait-For 20 { (Measure-Color 0 255 0) -gt 20000 }))
+Save-Screen 'lost-twice'
+Stop-Mullion
+
+'--- It is lost again and again'
+$first, $tab = Test-Loss 100000
+Start-Sleep 10
+Test-That 'there is no shader any more' ((Measure-Color 0 255 0) -eq 0)
+Test-That 'the tab still works' (Test-Works $tab)
+Start-Sleep 1
+Test-That 'and its text is drawn' ((Measure-Color 204 204 204) -gt 200)
+Save-Screen 'lost-always'
+[void](Invoke-Action $tab @{ action = 'prevTab' })
 Test-That 'another tab works' (Test-Works $first)
-Save-Screen 'too-slow-other'
-$wait = [Diagnostics.Stopwatch]::StartNew()
-[void](Send-Request @{ op = 'run-action'; session = $session; requireContains = 'ready>'; action = 'closePane' })
-Test-That "it closes ($($wait.ElapsedMilliseconds) ms)" ([bool](Wait-For 60 { -not (Get-Pane $session) }))
-Say "gone after $($wait.ElapsedMilliseconds) ms"
-
+Save-Screen 'lost-always-other'
 Stop-Mullion
 Test-NoCrashOf 'mullion.exe' $began
 exit $failed

@@ -5,6 +5,7 @@
 #include "BackendD3D.h"
 
 #include <array>
+#include <atomic>
 #include <mutex>
 #include <unordered_map>
 
@@ -2960,6 +2961,17 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
     UNREFERENCED_PARAMETER(p);
 
 #if TIL_FEATURE_CONHOSTATLASENGINECUSTOMSHADERS_ENABLED
+    {
+        // Windows can't be told to take the graphics device away on a PC without a graphics card.
+        // So tools/process-check says how often a shader has lost it.
+        static std::atomic<int> losses = []() {
+            wchar_t count[8]{};
+            GetEnvironmentVariableW(L"MULLION_SHADER_TEST", &count[0], ARRAYSIZE(count));
+            return _wtoi(&count[0]);
+        }();
+        THROW_HR_IF(DXGI_ERROR_DEVICE_REMOVED, losses > 0 && losses-- > 0);
+    }
+
     {
         // See the comment in _recreateCustomShader() which initializes the two members below and explains what they do.
         const auto now = queryPerfCount();

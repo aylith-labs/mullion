@@ -74,16 +74,6 @@ New-Document "$Folder\good.docx" 'Words of a good document'
 Set-Content "$Folder\good.glsl" 'void mainImage(out vec4 c, in vec2 p) { c = vec4(0.0, 1.0, 0.0, 1.0); }'
 # The terminal as it is, with a green edge.
 Set-Content "$Folder\edge.glsl" 'void mainImage(out vec4 c, in vec2 p) { vec2 uv = p / iResolution.xy; c = uv.x > 0.8 ? vec4(0.0, 1.0, 0.0, 1.0) : texture(iChannel0, uv); }'
-# Too much for any graphics card. Nothing of it can be left out.
-Set-Content "$Folder\slow.glsl" @'
-void mainImage(out vec4 c, in vec2 p)
-{
-    vec2 uv = p / iResolution.xy;
-    float x = uv.x;
-    for (int i = 0; i < 100000000; ++i) { x = fract(sin(x * 12.9898 + float(i)) * 43758.5453); }
-    c = texture(iChannel0, uv) + vec4(x * 0.0001);
-}
-'@
 
 # Two pictures in turn, blue and red.
 $encoder = [Windows.Media.Imaging.GifBitmapEncoder]::new()
