@@ -1,0 +1,147 @@
+# mullion-reader.exe is made to crash and to hang on each kind of thing it reads, in the real app:
+# Mullion goes on, says that it can't show this one, and shows the next one.
+. "$PSScriptRoot\common.ps1" -Results 'C:\results'
+& "$PSScriptRoot\files.ps1" -Folder $files
+$began = Get-Date
+$port = 47321
+$server = Start-Process node "`"$PSScriptRoot\server.mjs`" $port `"$files`"" -PassThru -WindowStyle Hidden
+
+# The longest time that the window took to answer while this was going on.
+function Measure-Wait([double]$Seconds, [scriptblock]$Until)
+{
+    $longest = 0
+    $end = (Get-Date).AddSeconds($Seconds)
+    $clock = [Diagnostics.Stopwatch]::new()
+    while ((Get-Date) -lt $end)
+    {
+        $clock.Restart()
+        [void](Get-Pane)
+        $longest = [Math]::Max($longest, $clock.ElapsedMilliseconds)
+        if (& $Until) { return $longest }
+        Start-Sleep -Milliseconds 100
+    }
+    $longest
+}
+
+$web = @{ 'hyperlink.webDetailsSites' = @('network:127.0.0.1'); 'hyperlink.tooltipShowDelay' = 100 }
+$profiles = @(
+    @{ guid = '{11111111-1111-4111-8111-000000000001}'; name = 'Background that crashes'; commandline = $shell; backgroundImage = "$files\crash.png"; backgroundImageOpacity = 1.0 }
+    @{ guid = '{11111111-1111-4111-8111-000000000002}'; name = 'Background that hangs'; commandline = $shell; backgroundImage = "$files\hang.png"; backgroundImageOpacity = 1.0 }
+    @{ guid = '{11111111-1111-4111-8111-000000000003}'; name = 'Background'; commandline = $shell; backgroundImage = "$files\good.png"; backgroundImageOpacity = 1.0 }
+)
+Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
+$first = Start-Mullion
+Test-That 'there is no reader before there is something to read' ((Get-Reader).Count -eq 0)
+
+'--- Pictures in the terminal'
+Send-Line $first "& '$PSScriptRoot\show.ps1' $files crash.png,failfast.png,good.png -Say one"
+Test-That 'a picture that crashes the reader is left out, and the text after it comes' ([bool](Wait-For 20 { (Get-Text $first) -match 'one ends' }))
+Test-That 'the next picture is there' ([bool](Wait-For 5 { (Measure-Color 255 0 0) -gt 2000 }))
+Save-Screen 'terminal-crash'
+Send-Line $first "cls; & '$PSScriptRoot\show.ps1' $files crash.png,good.png -Say two -Kitty"
+Test-That 'the same for the kitty protocol' ([bool](Wait-For 20 { (Get-Text $first) -match 'two ends' }) -and [bool](Wait-For 5 { (Measure-Color 255 0 0) -gt 2000 }))
+
+Send-Line $first "cls; & '$PSScriptRoot\show.ps1' $files hang.png,good.png -Say three"
+[void](Wait-For 5 { (Get-Text $first) -match 'three starts' })
+Start-Sleep 1
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$second = Open-Tab $first '{11111111-1111-4111-8111-111111111111}'
+Test-That "another tab opens and works while the reader hangs ($($clock.ElapsedMilliseconds) ms)" ((Test-Works $second) -and (Get-Text $first) -notmatch 'three ends')
+$longest = Measure-Wait 20 { (Get-Text $first) -match 'three ends' }
+Test-That "the one that hangs is left out in the end, and the window answered within $longest ms all the time" ((Get-Text $first) -match 'three ends' -and $longest -lt 1000)
+
+Send-Line $second "cls; & '$PSScriptRoot\show.ps1' $files hang.png -Say four; 'ready> '"
+[void](Wait-For 5 { (Get-Text $second) -match 'four starts' })
+Start-Sleep 1
+$clock = [Diagnostics.Stopwatch]::StartNew()
+[void](Send-Request @{ op = 'run-action'; session = $second; requireContains = 'four starts'; action = 'closePane' })
+$gone = Wait-For 15 { (Get-Pane).Count -eq 1 } 50
+Test-That "a tab closes while the reader hangs in it ($($clock.ElapsedMilliseconds) ms)" ($gone -and $clock.ElapsedMilliseconds -lt 5000)
+Test-That 'and the first one works' (Test-Works $first)
+
+'--- Cards of files'
+$script:links = @()
+function Write-Links([string]$Base, [string[]]$Names)
+{
+    $script:links = $Names
+    Send-Line $first "& '$PSScriptRoot\links.ps1' '$Base' $($Names -join ',')"
+    [void](Wait-For 10 { (Get-Text $first).Split("`n")[0] -eq $Names[0] })
+}
+# Rests the pointer on a link until its card has words like these, or a color.
+function Test-Card([string]$Name, [string]$Words, [int[]]$Color, [string]$Not, [double]$Seconds = 15)
+{
+    $pane = (Get-Pane $first)[0].id
+    [void](Send-Request @{ op = 'hover-cell'; pane = $pane; leave = $true })
+    Start-Sleep -Milliseconds 700
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $shown = Send-Request @{ op = 'hover-cell'; pane = $pane; row = $links.IndexOf($Name); column = 1; dwellMs = 1000 }
+    $names = @()
+    $right = Wait-For $Seconds {
+        $script:names = Get-Names
+        ((-not $Words) -or ($script:names -match $Words)) -and ((-not $Color) -or ((Measure-Color @Color) -gt 2000))
+    }
+    $time = $clock.ElapsedMilliseconds
+    Save-Screen "card-$($Name -replace '\W', '-')"
+    $what = $Words ? "says '$Words'" : 'shows it'
+    Test-That "the card of $Name ($($shown.kind)) $what after $time ms" ([bool]$right)
+    if ($Not) { Test-That "and not '$Not'" (-not ($script:names -match $Not)) }
+    if (-not $right) { Say "names: $(($script:names | Select-Object -Unique) -join ' | ')" }
+}
+$links = 'good.png', 'crash.png', 'hang.png', 'moving.gif', 'good.pdf', 'crash.pdf', 'hang.pdf', 'good.docx', 'crash.docx', 'hang.docx'
+Write-Links "file:///$($files -replace '\\', '/')" $links
+Test-Card 'crash.png' -Words "This picture can.t be read"
+Test-Card 'good.png' -Color 255, 0, 0 -Not 'can.t be read'
+Test-Card 'hang.png' -Words "This picture can.t be read" -Seconds 20
+Test-Card 'moving.gif' -Color 0, 0, 255 -Not 'can.t be read'
+Test-Card 'crash.pdf' -Words 'File could not be rendered'
+Test-Card 'good.pdf' -Words 'Page 1 of 1' -Color 0, 0, 255
+Test-Card 'hang.pdf' -Words 'File could not be rendered' -Seconds 25
+Test-Card 'crash.docx' -Words 'Try again' -Not 'Words of'
+Test-Card 'good.docx' -Words 'Words of a good document'
+Test-Card 'hang.docx' -Words 'Try again' -Not 'Words of' -Seconds 30
+Test-Card 'good.png' -Color 255, 0, 0
+
+'--- Cards of web pages'
+Write-Settings ($web + @{ 'hyperlink.openAs' = 'oneLine' }) $profiles
+Start-Sleep 3
+Write-Links "http://127.0.0.1:$port" 'good', 'crash', 'hang', 'again'
+Test-Card 'crash' -Words '127.0.0.1' -Not 'A page that crashes'
+Test-Card 'good' -Words 'A page like any other'
+Test-Card 'hang' -Words '127.0.0.1' -Not 'A page that hangs'
+Test-Card 'again' -Words 'The page after that'
+
+'--- The browser behind a page'
+Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
+Start-Sleep 3
+function Get-Browser { @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' -and $_.CommandLine -like "*$copy*" }) }
+Test-Card 'good' -Words 'A page like any other'
+$browser = Wait-For 20 { Get-Browser }
+Test-That 'the page is in a browser of its own' ([bool]$browser)
+Start-Sleep 3
+Save-Screen 'page-before'
+foreach ($one in $browser) { Stop-Process -Id $one.ProcessId -Force }
+Test-That 'the card says so when the browser ends' ([bool](Wait-For 15 { (Get-Names) -match "This page can.t be shown in the card" }))
+Save-Screen 'page-after'
+Test-Card 'again' -Words 'The page after that'
+Test-That 'and the next page has a browser again' ([bool](Wait-For 20 { Get-Browser }))
+[void](Send-Request @{ op = 'hover-cell'; pane = (Get-Pane $first)[0].id; leave = $true })
+
+'--- Background pictures'
+Send-Line $first "cls"
+$before = Measure-Color 255 0 0
+foreach ($which in 1, 2)
+{
+    $tab = Open-Tab $first "{11111111-1111-4111-8111-00000000000$which}"
+    Test-That "a tab whose background picture $($which -eq 1 ? 'crashes' : 'hangs') the reader works" (Test-Works $tab)
+    Start-Sleep 2
+    Test-That 'and has no picture' ((Measure-Color 255 0 0) -lt 20000)
+}
+$tab = Open-Tab $first '{11111111-1111-4111-8111-000000000003}'
+Test-That 'a good background picture is there' ([bool](Wait-For 10 { (Measure-Color 255 0 0) -gt 100000 }))
+Save-Screen 'background'
+Test-That 'and its tab works' (Test-Works $tab)
+
+Stop-Mullion
+Test-NoCrashOf 'mullion.exe' $began
+$server.Kill()
+exit $failed
