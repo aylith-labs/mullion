@@ -629,10 +629,13 @@ void InlinePage::_tellTheme()
 void InlinePage::Dark(const bool dark)
 {
     _dark = dark;
-    winrt::com_ptr<ICoreWebView2Profile> profile;
-    if (const auto webView13 = _webView.try_as<ICoreWebView2_13>(); webView13 && SUCCEEDED_LOG(webView13->get_Profile(profile.put())))
+    if (_webView)
     {
-        LOG_IF_FAILED(profile->put_PreferredColorScheme(dark ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT));
+        // Its profile has a setting for this, and a private profile takes it and does nothing.
+        LOG_IF_FAILED(_webView->CallDevToolsProtocolMethod(L"Emulation.setEmulatedMedia",
+                                                           dark ? LR"({"features":[{"name":"prefers-color-scheme","value":"dark"}]})" :
+                                                                  LR"({"features":[{"name":"prefers-color-scheme","value":"light"}]})",
+                                                           nullptr));
     }
     _tellTheme();
 }

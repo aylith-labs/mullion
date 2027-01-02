@@ -129,6 +129,13 @@ Start-Sleep 1
 Show-Mullion
 Test-Receiver 'And it stays there after a look at the desktop' 'terminal' 'j'
 
+[TestInput]::Press(0x11, 0x10, 0x4C)
+Start-Sleep 1
+Test-Receiver 'Ctrl+Shift+L goes into the page' 'page' 'o'
+[TestInput]::Press(0x75)
+Start-Sleep 1
+Test-Receiver 'And F6 back again' 'terminal' 'p'
+
 $from = Get-PageEventCount
 [TestInput]::Move($x, $y)
 [TestInput]::Wheel(-3)
