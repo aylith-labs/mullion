@@ -71,6 +71,12 @@ try {
     }
     git('reset', '-q', '--hard', 'start');
 
+    // Committed by path, as AGENTS.md asks for: the check is staged, and stays behind.
+    change([code, 'tools/Check-CrashShapes.mjs']);
+    looked += expect('a fix committed by path without its check', commit('Panes: no crash on closing', '--', code), false);
+    looked += expect('a fix committed by path with its check', commit('Panes: no crash on closing', '--', code, 'tools/Check-CrashShapes.mjs'), true);
+    git('reset', '-q', '--hard', 'start');
+
     // Its check is in the commit already, so an amend that adds only code is fine.
     const fix = 'Panes: closing one no longer crashes the window';
     change([code, 'tools/Check-CrashShapes.mjs']);
