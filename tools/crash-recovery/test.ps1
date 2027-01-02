@@ -256,7 +256,7 @@ try
     # They can't have that process for themselves forever: their host is a tab now.
     [TestWatch]::Close((Get-Window $shown)[0].Handle)
     Test-That 'they close' ($null -ne (Wait-For 10 { -not (Test-Running $shown) }))
-    $geometry = Wait-For 5 { (Get-Content "$settings\state.json" -Raw | ConvertFrom-Json).persistedWindowGeometries.'(settings)' }
+    $geometry = Wait-For 5 { (Get-State)['persistedWindowGeometries']['(settings)'] }
     Test-That 'and Mullion keeps their place' ($null -ne $geometry)
     Start-Sleep 8
     Test-That 'no other one is started, now that they open in a tab' (@(Get-SettingsProcess).Count -eq 0)
@@ -323,7 +323,7 @@ catch
 }
 finally
 {
-    foreach ($file in 'activity.jsonl', 'last-run.txt', 'state.json', 'settings.json') { Copy-Item "$settings\$file" $Results -ErrorAction SilentlyContinue }
+    foreach ($file in $activity, "$settings\last-run.txt", "$settings\state.json", "$settings\settings.json") { Copy-Item $file $Results -ErrorAction SilentlyContinue }
     Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'mullion.exe', 'mullion-keeper.exe', 'OpenConsole.exe', 'cmd.exe', 'powershell.exe', 'bash.exe' } |
         Select-Object ProcessId, ParentProcessId, Name, CommandLine | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Set-Content "$Results\processes.txt"
 }

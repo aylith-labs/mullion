@@ -16,6 +16,8 @@ Add-Type -TypeDefinition (Get-Content -Raw "$PSScriptRoot\..\input-check\Input.c
 
 $exe = "$Copy\mullion.exe"
 $settings = "$Copy\settings"
+# The log of a copy in a folder isn't in that folder.
+$activity = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\activity.jsonl"
 $failed = 0
 
 function Test-That([string]$What, [bool]$Ok)
@@ -94,7 +96,8 @@ function Get-Record
     Get-Content "$settings\last-run.txt" -ErrorAction SilentlyContinue | ForEach-Object { $name, $value = $_ -split '=', 2; $record[$name] = $value }
     $record
 }
-function Get-Activity([string]$Kind) { @(Get-Content "$settings\activity.jsonl" | ConvertFrom-Json | Where-Object kind -eq $Kind) }
+function Get-Activity([string]$Kind) { @(Get-Content $activity | ConvertFrom-Json | Where-Object kind -eq $Kind) }
+function Get-State { Get-Content "$settings\state.json" -Raw | ConvertFrom-Json -AsHashtable }
 
 function Get-Names([int]$Of) { @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Uia.ps1" -Of $Of | Where-Object { $_ }) }
 function Test-Enabled([int]$Of, [string]$Name) { (powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Uia.ps1" -Of $Of -Do enabled -Name $Name -Type Button) -eq 'True' }

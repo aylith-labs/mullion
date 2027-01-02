@@ -15,6 +15,7 @@ Invoke-WebRequest 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutF
 powershell.exe -NoProfile -Command "`$ErrorActionPreference = 'Continue'; Add-AppxPackage '$runtime'; Add-AppxPackage '$Xaml'; Add-AppxPackage -Register '$Payload\AppxManifest.xml'; Get-AppxPackage WindowsTerminalTest | Format-List Name, Version, InstallLocation"
 
 $settings = "$env:LOCALAPPDATA\Packages\$Package\LocalState"
+$activity = "$settings\activity.jsonl"
 [void](New-Item -ItemType Directory -Force $settings)
 Copy-Item "$Payload\settings\outside-control.json" $settings
 Remove-Item "$Payload\settings" -Recurse -Force
@@ -64,6 +65,7 @@ try
     Save-Screen 'packaged-2'
     Test-That 'and what it printed' ((Get-Text $second $pane.session 100) -match '(?m)^before-the-crash')
     Test-That 'the Settings are as they were' ((Test-Running $apart) -and (Get-Window $apart).Count -eq 1)
+    Test-That 'the activity log has the crash' ($null -ne (Wait-For 10 { Get-Activity 'appCrash' | Where-Object pid -eq $first }))
 }
 catch
 {
