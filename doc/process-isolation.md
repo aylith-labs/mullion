@@ -100,6 +100,8 @@ seconds, XAML plays the file in Mullion. Otherwise the first frame is shown.
 
 ### Not solved
 
+- **The picture in place of a page between the lines.** A program sends this PNG, and XAML still decodes it in
+  Mullion (`InlinePages::_drawPictures`). `Mullion::Reader::Fill` does the same with the reader.
 - **File dialogs** load the shell extensions of other programs into Mullion. Only a process of its own
   for the dialog would help, and it would be one for a dialog that is opened a few times a year.
 - **Input methods, screen readers and overlays** put DLLs into every process with a window. So they are
@@ -118,6 +120,7 @@ Pages are in Edge's own processes. What is left is to notice when those end (`Pr
 |---|---|
 | Browser panes and viewers (`BrowserView.cpp`) | The pane says so and has a button to load it again. A viewer that hangs is stopped |
 | A page in a card, or an integration's page in the preview pane (`WebEmbedHost.cpp`) | The card says that it can't show the page; the preview pane goes back to what it knows about the link. The next page starts a new browser. Before, nothing noticed it, and the browser that had ended was asked for the next page as well |
+| A page between the lines (`InlinePage.cpp`) | It stops, and can be started again. If the browser ended, the next page gets a new one |
 | `HyperlinkHtmlHost` | Nothing makes one. Only its way to find WebView2 is used |
 
 ## The graphics driver
