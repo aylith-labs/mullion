@@ -96,7 +96,9 @@ namespace ControlUnitTests
         _goes(Goes::Refused, L"https://exa mple.com", L"https://exa%20mple.com");
         // A scheme hidden behind a character nobody sees is that scheme.
         _goes(Goes::Refused, L"java\u200bscript:alert(1)", L"javascript:alert(1)");
-        _goes(Goes::File, L"fi\tle:///C:/a.html", L"fi le:///C:/a.html");
+        // A browser drops a tab inside an address. Here it ends a word, and words are
+        // searched for.
+        _goes(Goes::Search, L"fi\tle:///C:/a.html", L"fi le:///C:/a.html");
     }
 
     void BrowserInputTests::BuildsASearch()
