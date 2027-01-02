@@ -39,7 +39,8 @@ namespace
 {
     // What a session printed while nobody looked. Beyond this, the oldest of it goes.
     constexpr size_t maxOutput = 32 * 1024 * 1024;
-    // With nothing to hold on to, the keeper ends.
+    // How long the keeper waits for the first Mullion to say something. After that it ends with the
+    // last one, unless there is something to hold on to.
     constexpr DWORD idleMilliseconds = 10'000;
     // How long a console host may take to print its screen.
     constexpr DWORD screenMilliseconds = 3'000;
@@ -568,6 +569,7 @@ try
     const wil::unique_event connected{ wil::EventOptions::ManualReset };
     Sessions sessions;
     Owners owners;
+    auto hadOwner = false;
     Channel channel{ pipe.get() };
 
     for (;;)
@@ -587,7 +589,9 @@ try
                     }
                     const auto wait = endForgotten(sessions);
                     const auto isIdle = sessions.empty() && owners.empty();
-                    const auto result = WaitForMultipleObjects(gsl::narrow<DWORD>(handles.size()), handles.data(), FALSE, isIdle ? idleMilliseconds : wait);
+                    hadOwner = hadOwner || !owners.empty();
+                    const auto idle = hadOwner ? 0 : idleMilliseconds;
+                    const auto result = WaitForMultipleObjects(gsl::narrow<DWORD>(handles.size()), handles.data(), FALSE, isIdle ? idle : wait);
                     if (result == WAIT_OBJECT_0)
                     {
                         break;

@@ -309,6 +309,7 @@ try
     $ended = @('full', 'prompt', 'plain', 'unix', 'young')
     Test-That 'that ends its programs' ($null -ne (Wait-For 15 { -not @($ended | Where-Object { Test-Running $of[$_].pid }) }))
     Test-That 'but not the one that is to go on' (Test-Running $of.kept.pid)
+    Test-That 'nor the keeper that has it' (@(Get-Program mullion-keeper).Count -eq 1)
     Test-That 'and the Settings' ($null -ne (Wait-For 10 { -not (Test-Running $shown) }))
     Test-That 'and it does not start again' ((Wait-Again $sixth 10) -eq 0)
     $last = [TestInput]::StartPlain($exe, $Copy)

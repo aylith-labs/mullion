@@ -20,6 +20,7 @@
 #include "../inc/KnownAgents.h"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "ActivityPaneContent.h"
+#include "AppLogic.h"
 #include "BrowserPaneContent.h"
 #include "CrashRecovery.h"
 #include "App.h"

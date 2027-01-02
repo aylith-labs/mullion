@@ -196,7 +196,19 @@ catch (...)
     return false;
 }
 
-static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output, const bool stays)
+// The keeper ends with the last Mullion, perhaps the one before us and just while we ask it.
+template<typename Ask>
+static auto _twice(Ask&& ask)
+{
+    try
+    {
+        return ask();
+    }
+    CATCH_LOG()
+    return ask();
+}
+
+static bool _giveOnce(const Op op, const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output, const bool stays)
 {
     const auto connection = _connect(true);
     if (!connection)
@@ -234,6 +246,11 @@ static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const H
     std::wstring answerText;
     std::string answerData;
     return channel.Receive(answerText, answerData).op == Op::Ok;
+}
+
+static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output, const bool stays)
+{
+    return _twice([&]() { return _giveOnce(op, id, pipe, signal, host, client, text, output, stays); });
 }
 
 bool Mullion::Keeper::Put(const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output) noexcept
@@ -314,32 +331,39 @@ catch (...)
 void Mullion::Keeper::Watch(const std::wstring& record, const std::wstring& program, std::function<void()> again) noexcept
 try
 {
-    auto connection = _connect(true);
+    auto connection = _twice([&]() {
+        auto connected = _connect(true);
+        if (connected)
+        {
+            Channel channel{ connected->pipe.get() };
+            channel.Send({ .op = Op::Watch }, record + L"\n" + program);
+            std::wstring text;
+            std::string data;
+            THROW_HR_IF(E_FAIL, channel.Receive(text, data).op != Op::Ok);
+        }
+        return connected;
+    });
     if (!connection)
     {
         return;
     }
-
-    Channel channel{ connection->pipe.get() };
-    channel.Send({ .op = Op::Watch }, record + L"\n" + program);
-    std::wstring text;
-    std::string data;
-    THROW_HR_IF(E_FAIL, channel.Receive(text, data).op != Op::Ok);
 
     // Only used on the queue, and never destroyed for the same reason as that one.
     struct Watched
     {
         wil::unique_handle process;
         wil::unique_threadpool_wait wait;
-        uint64_t since = 0;
+        std::optional<uint64_t> lastEnd;
         std::function<void()> ended;
     };
     static auto& watched = *new Watched{};
+    watched.wait.reset();
     watched.process = std::move(connection->process);
-    watched.since = GetTickCount64();
     watched.ended = [record, program, again = std::move(again)]() {
-        // One that can't stay alive isn't worth the trouble. The next pane tries it once more.
-        if (GetTickCount64() - watched.since > 60'000)
+        // As with Mullion itself, two within a minute are enough. The next pane tries it once more.
+        const auto now = GetTickCount64();
+        const auto before = std::exchange(watched.lastEnd, now);
+        if (!before || now - *before > 60'000)
         {
             Watch(record, program, again);
             again();

@@ -66,6 +66,21 @@ try
     Test-That 'and what it printed' ((Get-Text $second $pane.session 100) -match '(?m)^before-the-crash')
     Test-That 'the Settings are as they were' ((Test-Running $apart) -and (Get-Window $apart).Count -eq 1)
     Test-That 'the activity log has the crash' ($null -ne (Wait-For 10 { Get-Activity 'appCrash' | Where-Object pid -eq $first }))
+
+    # Nothing may stay behind without a reason.
+    $keeper = [int](Get-Keeper)[0].ProcessId
+    $process = Get-Process -Id $second
+    [void]$process.Handle
+    [TestWatch]::Close((Get-Window $second)[0].Handle)
+    Test-That 'it closes' ($process.WaitForExit(20000) -and $process.ExitCode -eq 0)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $left = @{ 'its program' = $pane.pid; 'the Settings' = $apart; 'the keeper' = $keeper }
+    foreach ($name in $left.Keys)
+    {
+        $id = $left[$name]
+        Test-That "and with it $name" ($null -ne (Wait-For 10 { -not (Test-Running $id) } 50))
+        "     after $($clock.ElapsedMilliseconds) ms"
+    }
 }
 catch
 {
