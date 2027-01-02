@@ -1535,6 +1535,15 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         }
     });
 
+    // For every pane, in case of a crash. See _keepProgramsRunning for why not when elevated.
+    // Before the first pane is restored: its program may be one that is still running. The Settings
+    // list those that have no window.
+    if (!Utils::IsRunningElevated())
+    {
+        const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+        TerminalConnection::ConptyConnection::SetKeeperDirectory(winrt::hstring{ (settingsDirectory / L"KeepRunning").native() });
+    }
+
     if (_settingsOnly)
     {
         _openSettingsOnly();
@@ -1545,14 +1554,6 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         const auto env = stringFromDoubleNullTerminated(envMem.get());
         const auto cwd = wil::GetCurrentDirectoryW<std::wstring>();
         const auto showCmd = gsl::narrow_cast<uint32_t>(nCmdShow);
-
-        // For every pane, in case of a crash. See _keepProgramsRunning for why not when elevated.
-        // Before the first pane is restored: its program may be one that is still running.
-        if (!Utils::IsRunningElevated())
-        {
-            const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
-            TerminalConnection::ConptyConnection::SetKeeperDirectory(winrt::hstring{ (settingsDirectory / L"KeepRunning").native() });
-        }
 
         // Also before that: it decides what is left out after a crash.
         _app.Logic().StartRun();

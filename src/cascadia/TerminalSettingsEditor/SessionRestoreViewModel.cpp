@@ -258,7 +258,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
     void SessionRestoreViewModel::OpenKeptProgram(const Editor::KeptProgram& program)
     {
-        // This gets to the window that was used last, which is this one.
+        // This gets to the window that was used last, also from a process of our own.
         const auto path = GetWtExePath();
         const auto arguments = fmt::format(FMT_COMPILE(L"-w 0 new-tab -p {} --sessionId {}"), program.Profile(), program.Id());
         SHELLEXECUTEINFOW info{ .cbSize = sizeof(info) };
