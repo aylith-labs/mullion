@@ -71,6 +71,10 @@ jobs:
         shell: pwsh
         run: node .\tools\Check-CrashShapes.mjs
 
+      - name: Commit message hook
+        shell: pwsh
+        run: node .\tools\Test-CommitMessageHook.mjs
+
       - uses: NuGet/setup-nuget@v4
 
       # Both caches are build.yml's, under the same keys. Restored and never
