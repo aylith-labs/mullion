@@ -176,6 +176,9 @@ namespace winrt::TerminalApp::implementation
         void OutsideControlChanged(bool asks, bool leads);
         void OutsideControlNotify();
         bool HasOutsideTab(uint64_t id) const;
+        void OutsideTest();
+        void ShowSettings(const winrt::hstring& page, const winrt::hstring& argument, int32_t index);
+        void SettingsEnded();
 
         // -------------------------------- WinRT Events ---------------------------------
         // PropertyChanged is surprisingly not a typed event, so we'll define that one manually.

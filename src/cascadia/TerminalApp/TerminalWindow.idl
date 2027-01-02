@@ -207,5 +207,11 @@ namespace TerminalApp
         void OutsideControlNotify();
         // By the number of a tab that OutsideControl knows.
         Boolean HasOutsideTab(UInt64 id);
+        void OutsideTest();
+
+        // In the process of the Settings. See SettingsRequest.
+        void ShowSettings(String page, String argument, Int32 index);
+        // That process has crashed, and this is the window they were opened from.
+        void SettingsEnded();
     }
 }

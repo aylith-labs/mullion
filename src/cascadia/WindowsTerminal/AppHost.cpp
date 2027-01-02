@@ -49,6 +49,7 @@ AppHost::AppHost(WindowEmperor* manager, const winrt::TerminalApp::AppLogic& log
     _windowManager{ manager }
 {
     _HandleCommandlineArgs(args);
+    _launchHidden = manager->StartsHidden();
 
     // _HandleCommandlineArgs will create a _windowLogic
     _useNonClientArea = _windowLogic.GetShowTabsInTitlebar();
@@ -65,7 +66,7 @@ AppHost::AppHost(WindowEmperor* manager, const winrt::TerminalApp::AppLogic& log
     // Update our own internal state tracking if we're in quake mode or not.
     _IsQuakeWindowChanged(nullptr, nullptr);
 
-    _window->SetMinimizeToNotificationAreaBehavior(_windowLogic.GetMinimizeToNotificationArea());
+    _window->SetMinimizeToNotificationAreaBehavior(!manager->SettingsOnly() && _windowLogic.GetMinimizeToNotificationArea());
 
     // Tell the window to callback to us when it's about to handle a WM_CREATE
     auto pfn = [this](auto&& PH1, auto&& PH2) { _HandleCreateWindow(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2)); };
@@ -218,7 +219,7 @@ void AppHost::Initialize()
     // called on a random COM thread.
 
     _window->SetAlwaysOnTop(_windowLogic.GetInitialAlwaysOnTop());
-    _window->SetAutoHideWindow(_windowLogic.AutoHideWindow());
+    _window->SetAutoHideWindow(!_windowManager->SettingsOnly() && _windowLogic.AutoHideWindow());
     _window->SetShowTabsFullscreen(_windowLogic.GetInitialShowTabsFullscreen());
     _updateDock();
 
@@ -526,7 +527,7 @@ LaunchPosition AppHost::_GetWindowLaunchPosition()
 //   maximized/fullscreen state separately.
 void AppHost::PersistWindowGeometry() const
 {
-    if (!_window || !_windowLogic || !_windowLogic.ShouldRememberGeometry())
+    if (!_window || !_windowLogic || _launchHidden || !_windowLogic.ShouldRememberGeometry())
     {
         return;
     }
@@ -572,7 +573,9 @@ void AppHost::PersistWindowGeometry() const
         geometry.LaunchMode(mode);
 
         // See TerminalWindow::RememberedGeometry for the other end of this.
-        const auto name{ _windowLogic.PoppedOut() ? winrt::hstring{ L"(popped out pane)" } : _windowLogic.WindowProperties().WindowName() };
+        const auto name{ _windowLogic.PoppedOut() ? winrt::hstring{ L"(popped out pane)" } :
+                         _windowManager->SettingsOnly() ? winrt::hstring{ L"(settings)" } :
+                                                          _windowLogic.WindowProperties().WindowName() };
         ApplicationState::SharedInstance().SaveWindowGeometry(name, geometry);
     }
     CATCH_LOG();
@@ -1092,6 +1095,51 @@ void AppHost::FlashUntilInFront() const
     FlashWindowEx(&flash);
 }
 
+void AppHost::ShowBeside(const HWND other)
+{
+    const auto hwnd = _window->GetHandle();
+    if (!std::exchange(_launchHidden, false))
+    {
+        // To this virtual desktop, if it's on another one.
+        winrt::TerminalApp::SummonWindowBehavior behavior;
+        behavior.ToggleVisibility(false);
+        HandleSummon(std::move(behavior));
+        return;
+    }
+
+    auto launchMode = LaunchMode::DefaultMode;
+    if (!_applyRememberedGeometry(hwnd, launchMode))
+    {
+        const auto monitor = MonitorFromWindow(other, MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFO info{ .cbSize = sizeof(info) };
+        GetMonitorInfoW(monitor, &info);
+        UINT dpi = USER_DEFAULT_SCREEN_DPI;
+        UINT dpiY = USER_DEFAULT_SCREEN_DPI;
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+
+        RECT over{};
+        if (!other || IsIconic(other) || !GetWindowRect(other, &over))
+        {
+            over = info.rcWork;
+        }
+        const auto width = std::min<LONG>(MulDiv(1120, dpi, USER_DEFAULT_SCREEN_DPI), info.rcWork.right - info.rcWork.left);
+        const auto height = std::min<LONG>(MulDiv(800, dpi, USER_DEFAULT_SCREEN_DPI), info.rcWork.bottom - info.rcWork.top);
+        const auto left = (over.left + over.right - width) / 2;
+        const auto top = (over.top + over.bottom - height) / 2;
+        const auto rect = IslandWindow::ClampRectToWorkArea({ left, top, left + width, top + height }, info.rcWork, _window->GetTotalNonClientExclusiveSize(dpi));
+        LOG_IF_WIN32_BOOL_FALSE(SetWindowPos(hwnd, nullptr, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOZORDER));
+        _window->RefreshCurrentDPI();
+    }
+
+    if (other && WI_IsFlagSet(GetWindowLongPtrW(other, GWL_EXSTYLE), WS_EX_TOPMOST))
+    {
+        // It would be behind the one it was opened from.
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    ShowWindow(hwnd, WI_IsFlagSet(launchMode, LaunchMode::MaximizedMode) ? SW_MAXIMIZE : SW_SHOWNORMAL);
+    SetForegroundWindow(hwnd);
+}
+
 safe_void_coroutine AppHost::HandleSummon(const winrt::TerminalApp::SummonWindowBehavior args) const
 {
     _window->SummonWindow(args);
@@ -1291,8 +1339,9 @@ void AppHost::_HandleSettingsChanged(const winrt::Windows::Foundation::IInspecta
 {
     // We don't need to call in to windowLogic here - it has its own SettingsChanged handler
 
-    _window->SetMinimizeToNotificationAreaBehavior(_windowLogic.GetMinimizeToNotificationArea());
-    _window->SetAutoHideWindow(_windowLogic.AutoHideWindow());
+    // The Settings have no icon there to bring them back.
+    _window->SetMinimizeToNotificationAreaBehavior(!_windowManager->SettingsOnly() && _windowLogic.GetMinimizeToNotificationArea());
+    _window->SetAutoHideWindow(!_windowManager->SettingsOnly() && _windowLogic.AutoHideWindow());
     _window->SetShowTabsFullscreen(_windowLogic.ShowTabsFullscreen());
     _updateDock();
     _updateTheme();
@@ -1521,13 +1570,17 @@ safe_void_coroutine AppHost::_WindowInitializedHandler(const winrt::Windows::Fou
         co_return;
     }
 
-    ShowWindow(_window->GetHandle(), nCmdShow);
+    if (!_launchHidden)
+    {
+        ShowWindow(_window->GetHandle(), nCmdShow);
+    }
 
     // If we didn't start the window hidden (in one way or another), then try to
     // pull ourselves to the foreground. Don't necessarily do a whole "summon",
     // we don't really want to STEAL foreground if someone rightfully took it
 
-    const bool noForeground = nCmdShow == SW_SHOWMINIMIZED ||
+    const bool noForeground = _launchHidden ||
+                              nCmdShow == SW_SHOWMINIMIZED ||
                               nCmdShow == SW_SHOWNOACTIVATE ||
                               nCmdShow == SW_SHOWMINNOACTIVE ||
                               nCmdShow == SW_SHOWNA ||
@@ -1546,6 +1599,11 @@ safe_void_coroutine AppHost::_WindowInitializedHandler(const winrt::Windows::Fou
     // In AppHost::_WindowMoved, we'll make sure we're at least initialized
     // before dismissing open dialogs.
     _isWindowInitialized = WindowInitializedState::Initialized;
+
+    if (_windowManager->SettingsOnly())
+    {
+        _windowManager->SettingsAreReady();
+    }
 }
 
 winrt::TerminalApp::TerminalWindow AppHost::Logic()

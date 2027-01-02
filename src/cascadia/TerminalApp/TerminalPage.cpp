@@ -39,6 +39,7 @@
 
 #include "LaunchPositionRequest.g.cpp"
 #include "WindowListEntry.g.cpp"
+#include "SettingsRequest.g.cpp"
 #include "WindowListRequest.g.cpp"
 #include "RenameWindowRequestedArgs.g.cpp"
 #include "OpenWindowRequestedArgs.g.cpp"
@@ -1518,7 +1519,7 @@ namespace winrt::TerminalApp::implementation
 
     bool TerminalPage::_tabDragDropEnabled() const
     {
-        return CanDragDrop() && _settings.GlobalSettings().EnableTabDragDrop();
+        return CanDragDrop() && _settings.GlobalSettings().EnableTabDragDrop() && !::TerminalApp::CrashRecovery::IsSettingsOnly();
     }
 
     void TerminalPage::Create()
@@ -1552,7 +1553,7 @@ namespace winrt::TerminalApp::implementation
         _newTabButton = tabRowImpl->NewTabButton();
         if (::TerminalApp::CrashRecovery::IsSettingsOnly())
         {
-            _newTabButton.Visibility(Visibility::Collapsed);
+            tabRowImpl->ShowOnlyTabs();
         }
         _workspaceFlyout = tabRowImpl->WorkspaceFlyout();
         _workspaceDropdown = tabRowImpl->WorkspaceDropdown();
@@ -1565,8 +1566,11 @@ namespace winrt::TerminalApp::implementation
         _tabRow.CopyBuildInfoRequested({ get_weak(), &TerminalPage::_CopyBuildInfoRequested });
         _tabRow.ShowAllControlPipeCallsRequested({ get_weak(), &TerminalPage::_ShowAllControlPipeCallsRequested });
         _FollowStreamerMode();
-        RefreshPendingPromotion();
-        _ReconcileCiPollInterval();
+        if (!::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            RefreshPendingPromotion();
+            _ReconcileCiPollInterval();
+        }
 
         // Rebuild the workspace flyout each time it opens so it always
         // reflects the latest set of persisted workspaces.
@@ -1655,7 +1659,7 @@ namespace winrt::TerminalApp::implementation
         // Apply the ShowWorkspacesButton theme setting.
         if (const auto theme = _settings.GlobalSettings().CurrentTheme(_currentWindowSettings()))
         {
-            _tabRow.ShowWorkspacesButton(theme.Window() ? theme.Window().ShowWorkspacesButton() : true);
+            _tabRow.ShowWorkspacesButton(!::TerminalApp::CrashRecovery::IsSettingsOnly() && (theme.Window() ? theme.Window().ShowWorkspacesButton() : true));
         }
 
         _SetUpAgentLookup();
@@ -3103,6 +3107,26 @@ namespace winrt::TerminalApp::implementation
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
     }
 
+    // Next to the terminals, in a process of their own, the Settings have none of what most actions
+    // are about.
+    bool TerminalPage::_worksInSettings(const Command& command)
+    {
+        const auto action = command.ActionAndArgs();
+        switch (action ? action.Action() : ShortcutAction::Invalid)
+        {
+        case ShortcutAction::ClosePane:
+        case ShortcutAction::CloseTab:
+        case ShortcutAction::CloseWindow:
+        case ShortcutAction::OpenSettings:
+        case ShortcutAction::ToggleAlwaysOnTop:
+        case ShortcutAction::ToggleFullscreen:
+        case ShortcutAction::ToggleStreamerMode:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     // Method Description:
     // - Called when the users pressed keyBindings while CommandPaletteElement is open.
     // - As of GH#8480, this is also bound to the TabRowControl's KeyUp event.
@@ -3174,7 +3198,7 @@ namespace winrt::TerminalApp::implementation
             e.Handled(true);
             return;
         }
-        if (!cmd)
+        if (!cmd || (::TerminalApp::CrashRecovery::IsSettingsOnly() && !_worksInSettings(cmd)))
         {
             return;
         }
@@ -3953,6 +3977,17 @@ namespace winrt::TerminalApp::implementation
         // Closing the small window of a popped out pane puts the pane back.
         if (_PutOwnPaneBack())
         {
+            co_return;
+        }
+
+        // Next to the terminals, in a process of their own, the Settings are all there is.
+        if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            const auto settingsTab = _settingsTab ? _GetTabImpl(_settingsTab) : nullptr;
+            if (!settingsTab || !_SettingsRefusesClose(settingsTab->GetRootPane()))
+            {
+                _raiseCloseWindowRequested({});
+            }
             co_return;
         }
 
@@ -5180,21 +5215,13 @@ namespace winrt::TerminalApp::implementation
         _hyperlinkPreviewService->OpenSettings = [weak = get_weak()](hstring page) {
             if (const auto self = weak.get())
             {
-                self->OpenSettingsUI();
-                if (const auto sui = self->_settingsUI.get())
-                {
-                    sui.NavigateToLinkCardSettings(page);
-                }
+                self->_OpenSettingsAt(L"linkCard", page);
             }
         };
     }
 
     // "Matched by <rule>" on a link tooltip, clicked. Put the settings up and open
     // that rule.
-    //
-    // OpenSettingsUI creates the tab or focuses the existing one, and either way
-    // _settingsUI is a live page afterwards -- the create path sets it on the way
-    // through _makeSettingsContent, and an already-open tab set it when it was made.
     void TerminalPage::_EditHyperlinkRuleRequestedHandler(const IInspectable& /*sender*/,
                                                           const Microsoft::Terminal::Control::EditHyperlinkRuleRequestedEventArgs& eventArgs)
     {
@@ -5203,15 +5230,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
-        const auto ruleIndex = eventArgs.RuleIndex();
-        const auto ruleName = eventArgs.RuleName();
-
-        OpenSettingsUI();
-
-        if (const auto sui = _settingsUI.get())
-        {
-            sui.NavigateToLinkTooltipRule(ruleIndex, ruleName);
-        }
+        _OpenSettingsAt(L"linkRule", eventArgs.RuleName(), eventArgs.RuleIndex());
     }
 
     // The preview pane follows the pointer or stops doing so, which it also does when
@@ -5639,8 +5658,7 @@ namespace winrt::TerminalApp::implementation
         else if (target == SettingsTarget::SettingsUITab)
         {
             // Deliberately not OpenSettingsUI: this target means "a tab, here",
-            // and is what the settings window is started with so it does not
-            // ask for a window of its own.
+            // and is what the process of the Settings is started with.
             OpenSettingsUITab();
         }
         else
@@ -5995,9 +6013,8 @@ namespace winrt::TerminalApp::implementation
         }
         else if (paneType == L"settings")
         {
-            if (::TerminalApp::CrashRecovery::SettingsApart())
+            if (::TerminalApp::CrashRecovery::SettingsApart() && _OpenSettingsApart({}, {}, -1))
             {
-                ::TerminalApp::CrashRecovery::OpenSettingsApart();
                 return nullptr;
             }
             content = _makeSettingsContent();
@@ -6321,7 +6338,7 @@ namespace winrt::TerminalApp::implementation
         // Apply the ShowWorkspacesButton theme setting.
         if (const auto theme = _settings.GlobalSettings().CurrentTheme(_currentWindowSettings()))
         {
-            _tabRow.ShowWorkspacesButton(theme.Window() ? theme.Window().ShowWorkspacesButton() : true);
+            _tabRow.ShowWorkspacesButton(!::TerminalApp::CrashRecovery::IsSettingsOnly() && (theme.Window() ? theme.Window().ShowWorkspacesButton() : true));
         }
 
         Media::SolidColorBrush transparent{ Windows::UI::Colors::Transparent() };
@@ -6877,7 +6894,7 @@ namespace winrt::TerminalApp::implementation
         sui.OutsideTestRequested([weakThis{ get_weak() }](auto&&, auto&&) {
             if (const auto page{ weakThis.get() })
             {
-                page->_outsideTest();
+                page->OutsideTest();
             }
         });
 
@@ -6891,47 +6908,110 @@ namespace winrt::TerminalApp::implementation
         return *settingsContent;
     }
 
-    // Method Description:
-    // - Creates a settings UI tab and focuses it. If there's already a settings UI tab open,
-    //   just focus the existing one.
-    // Arguments:
-    // - <none>
-    // Return Value:
-    // - <none>
+    // Where settingsUIHost says: in a window and a process of their own, so that nothing that goes
+    // wrong there can end the terminals, or else in here.
     void TerminalPage::OpenSettingsUI()
     {
-        if (::TerminalApp::CrashRecovery::SettingsApart())
+        _OpenSettingsAt({}, {});
+    }
+
+    void TerminalPage::_OpenSettingsAt(const winrt::hstring& page, const winrt::hstring& argument, const int32_t index)
+    {
+        const auto host = _currentWindowSettings().SettingsUIHost();
+        // In a tab they have ended this build before, or the user wants them apart anyway.
+        if ((host == SettingsUIHost::Window || ::TerminalApp::CrashRecovery::SettingsApart()) && _OpenSettingsApart(page, argument, index))
         {
-            ::TerminalApp::CrashRecovery::OpenSettingsApart();
             return;
         }
 
-        switch (_currentWindowSettings().SettingsUIHost())
+        if (host == SettingsUIHost::Dialog)
         {
-        case SettingsUIHost::Dialog:
             _OpenSettingsDialog();
-            return;
-        case SettingsUIHost::Window:
-            _OpenSettingsWindow();
-            return;
-        default:
-            break;
         }
+        else
+        {
+            OpenSettingsUITab();
+        }
+        _NavigateSettings(page, argument, index);
+    }
 
+    // See WindowsTerminal/SettingsProcess.h. Returns false if it can't be started, or is this one.
+    bool TerminalPage::_OpenSettingsApart(const winrt::hstring& page, const winrt::hstring& argument, const int32_t index)
+    {
+        const auto logic = AppLogic::Current();
+        if (!logic || ::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            return false;
+        }
+        const auto request = winrt::make<SettingsRequest>(page, argument, index, reinterpret_cast<uint64_t>(_hostingHwnd.value_or(nullptr)));
+        logic->SettingsRequested.raise(*this, request);
+        return request.Handled();
+    }
+
+    // In the process of the Settings: another one has asked for this.
+    void TerminalPage::ShowSettings(const winrt::hstring& page, const winrt::hstring& argument, const int32_t index)
+    {
         OpenSettingsUITab();
+        _NavigateSettings(page, argument, index);
+    }
+
+    // Opening them leaves _settingsUI at a page that is there, whether or not it was before.
+    void TerminalPage::_NavigateSettings(const winrt::hstring& page, const winrt::hstring& argument, const int32_t index)
+    {
+        const auto sui = page.empty() ? nullptr : _settingsUI.get();
+        if (!sui)
+        {
+            return;
+        }
+        if (page == L"linkCard")
+        {
+            sui.NavigateToLinkCardSettings(argument);
+        }
+        else if (page == L"linkRule")
+        {
+            sui.NavigateToLinkTooltipRule(index, argument);
+        }
+        else if (page == L"activity")
+        {
+            sui.NavigateToActivity(argument);
+        }
+        else if (page == L"outsideControl")
+        {
+            sui.NavigateToOutsideControl();
+        }
+        else if (page == L"outsideActivity")
+        {
+            sui.NavigateToOutsideActivity(argument);
+        }
+    }
+
+    // The process of the Settings has crashed while the user was looking at it.
+    void TerminalPage::SettingsEnded()
+    {
+        if (const auto infoBar = FindName(L"SettingsEndedInfoBar").try_as<MUX::Controls::InfoBar>())
+        {
+            infoBar.IsOpen(true);
+        }
+    }
+
+    void TerminalPage::_SettingsAgainClick(const IInspectable& /*sender*/, const WUX::RoutedEventArgs& /*args*/)
+    {
+        if (const auto infoBar = FindName(L"SettingsEndedInfoBar").try_as<MUX::Controls::InfoBar>())
+        {
+            infoBar.IsOpen(false);
+        }
+        OpenSettingsUI();
     }
 
     // Method Description:
     // - Puts the settings UI in a tab in THIS window, whatever settingsUIHost
-    //   says. OpenSettingsUI honours the setting and routes here for "tab";
-    //   the window host also routes here, in the new window, so that window
-    //   does not read the setting again and ask for another one forever.
+    //   says. OpenSettingsUI honours the setting and routes here for "tab".
+    //   The process of the Settings has nothing but this tab.
     void TerminalPage::OpenSettingsUITab()
     try
     {
-        if (::TerminalApp::CrashRecovery::SettingsApart())
+        if (::TerminalApp::CrashRecovery::SettingsApart() && _OpenSettingsApart({}, {}, -1))
         {
-            ::TerminalApp::CrashRecovery::OpenSettingsApart();
             return;
         }
 
@@ -6943,6 +7023,11 @@ namespace winrt::TerminalApp::implementation
             auto resultPane = std::make_shared<Pane>(_makeSettingsContent());
             _settingsTab = _CreateNewTabFromPane(resultPane);
             _settingsInFront = std::move(inFront);
+            if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+            {
+                // Nothing in there makes sense for a tab that is alone.
+                _settingsTab.TabViewItem().ContextFlyout(nullptr);
+            }
         }
         else
         {
@@ -6974,34 +7059,6 @@ namespace winrt::TerminalApp::implementation
         }
     }
     CATCH_LOG()
-
-    // Method Description:
-    // - Opens the Settings UI in a window of its own, for settingsUIHost
-    //   "window". Resizable, minimisable, and in the taskbar, because it is an
-    //   ordinary Terminal window rather than anything special.
-    // - Nothing here builds a window type. The window is requested through the
-    //   same path _OpenNewWindow uses, carrying one startup action; startup
-    //   actions REPLACE the default new tab (TerminalPage::_CompleteInitialization
-    //   takes them instead of creating one), so the new window comes up showing
-    //   settings and nothing else.
-    // - The action is SettingsUITab rather than SettingsUI on purpose. The new
-    //   window reads the same settingsUIHost we did, so asking it for
-    //   "the settings UI" would have it ask for another window, forever.
-    void TerminalPage::_OpenSettingsWindow()
-    {
-        OpenSettingsArgs settingsArgs{ SettingsTarget::SettingsUITab };
-
-        ActionAndArgs action{};
-        action.Action(ShortcutAction::OpenSettings);
-        action.Args(settingsArgs);
-
-        auto actions = winrt::single_threaded_vector<ActionAndArgs>({ std::move(action) });
-
-        // Id 0: this lands in WindowEmperor::CreateNewWindow, which allocates one.
-        winrt::TerminalApp::WindowRequestedArgs request{ 0, winrt::TerminalApp::CommandlineArgs{} };
-        request.StartupActions(std::move(actions));
-        RequestNewWindow.raise(*this, request);
-    }
 
     namespace
     {

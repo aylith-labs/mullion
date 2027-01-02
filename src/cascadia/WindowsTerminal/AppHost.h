@@ -29,6 +29,8 @@ public:
     safe_void_coroutine HandleSummon(winrt::TerminalApp::SummonWindowBehavior args) const;
     void DispatchCommandline(winrt::TerminalApp::CommandlineArgs args);
     void FlashUntilInFront() const;
+    // The Settings, in a process of their own. The first time it also shows them.
+    void ShowBeside(HWND other);
 
 private:
     enum class WindowInitializedState : uint32_t
@@ -49,6 +51,7 @@ private:
     WindowInitializedState _isWindowInitialized{ WindowInitializedState::NotInitialized };
     winrt::Microsoft::Terminal::Settings::Model::LaunchMode _launchMode{};
     uint32_t _launchShowWindowCommand{ SW_NORMAL };
+    bool _launchHidden{ false }; // Until ShowBeside
     bool _useNonClientArea{ false };
 
     void _revokeWindowCallbacks();

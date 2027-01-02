@@ -49,8 +49,11 @@ function Get-ProcessTree {
     return $result
 }
 
+# The Settings run in a process of their own, which has no panes and ends with the other one. If it
+# has unsaved changes it asks first, and the promote helper waits for that.
 $devWindows = @(Get-CimInstance Win32_Process -Filter "Name='mullion.exe' OR Name='WindowsTerminal.exe'" |
-    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($DevPayload, [StringComparison]::OrdinalIgnoreCase) })
+    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($DevPayload, [StringComparison]::OrdinalIgnoreCase) -and
+                   $_.CommandLine -notlike '*--settings-only*' })
 
 if ($devWindows.Count -eq 0) {
     Write-Output 'SAFE: no mullion.exe running under the Dev payload'

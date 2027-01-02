@@ -39,8 +39,13 @@ namespace TerminalApp
         Boolean RestoresWindows { get; };
         // When it ended, in Unix seconds.
         Int64 LastRunEnded { get; };
-        // This process only shows the Settings.
-        void SettingsOnly();
+        // This process only shows the Settings. The handler gets what they keep in state.json.
+        void SettingsOnly(Microsoft.Terminal.Settings.Model.SettingsStateHandler handler);
+        event Windows.Foundation.TypedEventHandler<Object, Object> OutsideTestRequested;
+        // ...and this one wants to have it started, or to hear that it was.
+        event Windows.Foundation.TypedEventHandler<Object, SettingsRequest> SettingsRequested;
+        // For the Activity log.
+        void SettingsCrashed(UInt32 processId, UInt32 exitCode);
         // A tab or a pane was opened or closed, in any window.
         event Windows.Foundation.TypedEventHandler<Object, Object> LayoutChanged;
         Microsoft.Terminal.Settings.Model.CascadiaSettings Settings { get; };

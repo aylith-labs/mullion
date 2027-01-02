@@ -1302,7 +1302,8 @@ try
     // settings. It might have data in it that was only relevant for a previous
     // iteration of the settings file. If we don't, we'll load the old state and
     // ignore all dynamic profiles (for example)!
-    if (firstTimeSetup)
+    // The process with the terminals does this for the one with the Settings.
+    if (firstTimeSetup && !winrt::get_self<ApplicationState>(ApplicationState::SharedInstance())->OnlyReads())
     {
         ApplicationState::SharedInstance().Reset();
     }

@@ -674,6 +674,18 @@
     <value>Settings caused it, and open in their own window until the next update.</value>
     <comment>Part of the notice after a crash: the Settings page was open when it happened.</comment>
   </data>
+  <data name="SettingsEndedInfoBar.Title" xml:space="preserve">
+    <value>Settings crashed</value>
+    <comment>Title of a notice in a terminal window. The Settings run in their own window and process.</comment>
+  </data>
+  <data name="SettingsEndedInfoBar.Message" xml:space="preserve">
+    <value>Your terminals aren't affected. Changes you hadn't saved are lost.</value>
+    <comment>Message of the notice that the Settings crashed.</comment>
+  </data>
+  <data name="SettingsEndedInfoBarAgainButton.Content" xml:space="preserve">
+    <value>Open again</value>
+    <comment>Button in the notice that the Settings crashed. Opens the Settings.</comment>
+  </data>
   <data name="SettingsFailedTitle" xml:space="preserve">
     <value>Settings couldn't be opened</value>
     <comment>Title of a dismissible notice, after an error while opening the Settings page.</comment>

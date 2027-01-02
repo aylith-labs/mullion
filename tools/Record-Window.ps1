@@ -95,6 +95,8 @@ for ($i = 0; $i -lt $total; $i++) {
     # is in the middle of restarting, so its process id is not stable.
     $proc = Get-Process -Name 'mullion', 'WindowsTerminal' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($MatchPath, [StringComparison]::OrdinalIgnoreCase) } |
+        # Not the process that has the Settings ready, out of sight.
+        Sort-Object { [RecNative]::WindowsFor([uint32]$_.Id).Count -eq 0 }, StartTime |
         Select-Object -First 1
 
     if ($proc) {

@@ -1813,7 +1813,7 @@
     <comment>Header for a control to choose where the settings pages themselves appear when opened.</comment>
   </data>
   <data name="Globals_SettingsUIHost.Description" xml:space="preserve">
-    <value>Where this settings page appears when you open it. A dialog keeps your terminal in view behind it and closes with Esc.</value>
+    <value>In their own window, settings run apart from your terminals: an error in there can't close them. A dialog keeps your terminal in view behind it and closes with Esc.</value>
     <comment>A description for what the "open settings in" setting does. Presented near "Globals_SettingsUIHost.Header". 'Esc' is the name of the Escape key and should not be translated if the key is labelled that way locally.</comment>
   </data>
   <data name="Globals_MullionLinks.Header" xml:space="preserve">

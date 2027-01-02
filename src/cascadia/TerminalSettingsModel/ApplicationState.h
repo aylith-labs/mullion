@@ -104,7 +104,10 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // Methods
         void Flush();
         void Reset() noexcept;
-        void OnlyRead();
+        void OnlyRead(const Model::SettingsStateHandler& handler);
+        void MergeSettingsState(const hstring& json);
+        void Reload();
+        bool OnlyReads() const noexcept;
 
         void FromJson(const Json::Value& root, FileSource parseSource) const noexcept;
         Json::Value ToJson(FileSource parseSource) const noexcept;
@@ -153,9 +156,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         std::filesystem::path _sharedPath;
         std::filesystem::path _elevatedPath;
         til::throttled_func<> _throttler;
-        std::atomic<bool> _onlyRead{ false };
+        // Set once, before anything is written.
+        Model::SettingsStateHandler _settingsStateHandler{ nullptr };
+        mutable til::shared_mutex<Json::Value> _settingsState; // What the other process knows
 
+        Json::Value _toSettingsState() const;
+        void _mergeSettingsState(const Json::Value& changes) const;
         void _write() const noexcept;
+        void _writeEverything() const;
         void _read() const noexcept;
 
         Json::Value _toJsonWithBlob(Json::Value& root, FileSource parseSource) const noexcept;

@@ -20,6 +20,7 @@ Abstract:
 #include "ControlPipeAsking.h"
 #include "ControlPipeServer.h"
 #include "ResourceSampler.h"
+#include "SettingsProcess.h"
 
 class AppHost;
 
@@ -45,6 +46,11 @@ public:
         // Posted when something changed that outside control shows: a question,
         // an answer, its settings, or which window is in front.
         WM_OUTSIDE_CONTROL,
+        // See SettingsProcess. Something is in _settingsMessages; the process of the Settings has
+        // ended; and in that process, the one with the terminals has.
+        WM_SETTINGS_MESSAGE,
+        WM_SETTINGS_ENDED,
+        WM_TERMINALS_ENDED,
     };
 
     // Used by WM_GET_WINDOW_LIST.  Callers allocate a vector on their
@@ -71,6 +77,11 @@ public:
     void OpenWindow(const winrt::hstring& name);
     // From any thread. Comes back to _followOutsideControl.
     void FollowOutsideControl() const;
+
+    // This process shows the Settings and nothing else, next to another one. See SettingsProcess.h.
+    bool SettingsOnly() const noexcept;
+    bool StartsHidden() const noexcept;
+    void SettingsAreReady();
 
 private:
     struct SummonWindowSelectionArgs
@@ -105,6 +116,12 @@ private:
     void _unregisterHotKey(int index) noexcept;
     void _setupServices(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
     void _openSettingsOnly();
+    void _fromSettings(HWND sender, const ::Mullion::SettingsProcess::Message& message);
+    void _settingsEnded();
+    void _fromTerminals(const ::Mullion::SettingsProcess::Message& message);
+    void _followTerminals();
+    void _terminalsEnded();
+    HWND _findTerminals() const noexcept;
     void _persistSoon();
     void _takeBackProgramsSoon();
     void _takeBackPrograms();
@@ -149,8 +166,15 @@ private:
     HICON _notificationIconPlain = nullptr; // shared, not ours to destroy
     wil::unique_hicon _notificationIconWithCount;
     bool _skipPersistence = false;
-    // This process shows the Settings and nothing else, next to another one. See CrashRecovery.h.
     bool _settingsOnly = false;
+    bool _startsHidden = false;
+    // In the process of the Settings: the message window of the other one, and that process.
+    std::wstring _terminalsClass;
+    SettingsProcess::Watch _terminals;
+    // ...and in the other one.
+    std::unique_ptr<SettingsProcess> _settingsProcess;
+    std::vector<std::pair<HWND, ::Mullion::SettingsProcess::Message>> _settingsMessages;
+    winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
     // Why the message loop is ending, when something knew; the appExit row.
     std::wstring _exitReason;
     // Windows closed in this run, oldest first, and when the last one closed.

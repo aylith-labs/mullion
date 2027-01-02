@@ -10,6 +10,8 @@
 #include "pch.h"
 #include "TerminalPage.h"
 
+#include "AppLogic.h"
+#include "CrashRecovery.h"
 #include "DesktopNotification.h"
 #include "OutsidePanel.h"
 #include "TabRowControl.h"
@@ -84,20 +86,8 @@ namespace winrt::TerminalApp::implementation
         };
         host.leads = [](const OutsideOrigin& origin) { return _outsideWayTo(origin).has_value(); };
         host.follow = [](const OutsideOrigin& origin) { _outsideFollow(origin); };
-        host.openSettings = onPage([](TerminalPage& page) {
-            page.OpenSettingsUI();
-            if (const auto sui = page._settingsUI.get())
-            {
-                sui.NavigateToOutsideControl();
-            }
-        });
-        host.openActivity = onPage([](TerminalPage& page, const winrt::hstring& program) {
-            page.OpenSettingsUI();
-            if (const auto sui = page._settingsUI.get())
-            {
-                sui.NavigateToOutsideActivity(program);
-            }
-        });
+        host.openSettings = onPage([](TerminalPage& page) { page._OpenSettingsAt(L"outsideControl", {}); });
+        host.openActivity = onPage([](TerminalPage& page, const winrt::hstring& program) { page._OpenSettingsAt(L"outsideActivity", program); });
         host.focusTerminal = onPage([](TerminalPage& page) { page._FocusCurrentTab(true); });
         host.shortcut = [weakThis]() -> winrt::hstring {
             const auto page = weakThis.get();
@@ -473,8 +463,18 @@ namespace winrt::TerminalApp::implementation
     // The question that Settings shows on request. It is about a tab of its own:
     // a test that is allowed types for real, and in any other tab that could be
     // a message to an agent at work.
-    safe_void_coroutine TerminalPage::_outsideTest()
+    safe_void_coroutine TerminalPage::OutsideTest()
     {
+        if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            // The tabs are in another process.
+            if (const auto logic = AppLogic::Current())
+            {
+                logic->OutsideTestRequested.raise(nullptr, nullptr);
+            }
+            co_return;
+        }
+
         const auto weakThis = get_weak();
         const auto dispatcher = Dispatcher();
         if (!_outside)

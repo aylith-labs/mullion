@@ -54,6 +54,7 @@
     <ClInclude Include="BaseWindow.h" />
     <ClInclude Include="AgentSkill.h" />
     <ClInclude Include="ControlPipeAsking.h" />
+    <ClInclude Include="SettingsProcess.h" />
     <ClInclude Include="ControlPipeHistory.h" />
     <ClInclude Include="ControlPipeProtocol.h" />
     <ClInclude Include="ControlPipeServer.h" />
@@ -75,6 +76,7 @@
     <ClCompile Include="NonClientIslandWindow.cpp" />
     <ClCompile Include="ResourceSampler.cpp" />
     <ClCompile Include="VirtualDesktopUtils.cpp" />
+    <ClCompile Include="SettingsProcess.cpp" />
     <ClCompile Include="WindowEmperor.cpp" />
     <ClCompile Include="icon.cpp" />
   </ItemGroup>

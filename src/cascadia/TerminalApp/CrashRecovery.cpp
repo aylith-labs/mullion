@@ -371,23 +371,12 @@ bool TerminalApp::CrashRecovery::SettingsApart() noexcept
     return s_run.settingsApart && !s_settingsOnly;
 }
 
-safe_void_coroutine TerminalApp::CrashRecovery::OpenSettingsApart()
+safe_void_coroutine TerminalApp::CrashRecovery::SettingsCrashed(const uint32_t processId, const uint32_t exitCode)
 {
-    const auto path = program();
-    auto commandline = fmt::format(FMT_COMPILE(L"\"{}\" {}"), path, RunRecord::SettingsOnlyArgument);
-    STARTUPINFOW startup{ .cb = sizeof(startup) };
-    wil::unique_process_information process;
-    THROW_IF_WIN32_BOOL_FALSE(CreateProcessW(path.c_str(), commandline.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process));
-    AllowSetForegroundWindow(process.dwProcessId);
-
-    co_await winrt::resume_on_signal(process.hProcess);
-    DWORD exitCode = 0;
-    GetExitCodeProcess(process.hProcess, &exitCode);
-    if (RunRecord::IsCrash(exitCode))
-    {
-        const RunRecord::Run run{ .processId = process.dwProcessId, .started = RunRecord::Now() };
-        record(run.processId, L"the Settings crashed, in a process of their own", exitCode, findEvent(run), til::u16u8(std::wstring_view{ TerminalApp::BuildInfo::Commit() }));
-    }
+    // Asking Windows about it takes a moment.
+    co_await winrt::resume_background();
+    const RunRecord::Run run{ .processId = processId, .started = RunRecord::Now() };
+    record(processId, L"the Settings crashed, in a process of their own", exitCode, findEvent(run), til::u16u8(std::wstring_view{ TerminalApp::BuildInfo::Commit() }));
 }
 
 bool TerminalApp::CrashRecovery::IsSettingsOnly() noexcept

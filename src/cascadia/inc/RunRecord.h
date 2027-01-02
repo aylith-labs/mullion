@@ -23,10 +23,6 @@ namespace Mullion::RunRecord
     // Two crashes within this time, and Mullion doesn't start by itself again.
     inline constexpr int64_t SecondsBetweenCrashes{ 60 };
 
-    // Starts a Mullion that shows the Settings and nothing else, next to the one with the
-    // terminals. That's for a build in which the Settings have ended the whole of it before.
-    inline constexpr std::wstring_view SettingsOnlyArgument{ L"--settings-only" };
-
     struct Run
     {
         uint32_t processId = 0;

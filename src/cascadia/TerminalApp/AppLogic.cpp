@@ -282,6 +282,12 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
+        // The process with the terminals does the same.
+        if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            return;
+        }
+
         Jumplist::UpdateJumplist(_settings);
         applicationState.SettingsHash(hash);
     }
@@ -515,11 +521,15 @@ namespace winrt::TerminalApp::implementation
         return ::TerminalApp::CrashRecovery::EndedAt();
     }
 
-    void AppLogic::SettingsOnly()
+    void AppLogic::SettingsOnly(const SettingsStateHandler& handler)
     {
-        // The state is that of the process with the terminals, and it writes all of it.
-        ApplicationState::SharedInstance().OnlyRead();
+        ApplicationState::SharedInstance().OnlyRead(handler);
         ::TerminalApp::CrashRecovery::SettingsOnly();
+    }
+
+    void AppLogic::SettingsCrashed(const uint32_t processId, const uint32_t exitCode)
+    {
+        ::TerminalApp::CrashRecovery::SettingsCrashed(processId, exitCode);
     }
 
     void AppLogic::ReloadSettingsThrottled()

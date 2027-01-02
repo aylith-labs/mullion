@@ -23,6 +23,8 @@ namespace winrt::TerminalApp::implementation
         void OnTabRowBadgesSizeChanged(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::SizeChangedEventArgs& args);
         void OnPipeActivityFlyoutOpening(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::Foundation::IInspectable& args);
 
+        // For the process of the Settings: what else is in here is about terminals.
+        void ShowOnlyTabs();
         void AddControlPipeCall(const winrt::TerminalApp::ControlPipeCall& call);
         til::typed_event<> ShowAllControlPipeCallsRequested;
 

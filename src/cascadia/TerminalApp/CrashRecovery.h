@@ -30,9 +30,10 @@ namespace TerminalApp::CrashRecovery
     std::shared_ptr<void> SettingsInFront() noexcept;
 
     // They have ended this build before. From then on they open in a process of their own, which
-    // takes nothing with it.
+    // takes nothing with it, even if the user wants them in a tab.
     bool SettingsApart() noexcept;
-    safe_void_coroutine OpenSettingsApart();
+    // ...and now that one has crashed.
+    safe_void_coroutine SettingsCrashed(uint32_t processId, uint32_t exitCode);
     // This is that process.
     bool IsSettingsOnly() noexcept;
     void SettingsOnly() noexcept;

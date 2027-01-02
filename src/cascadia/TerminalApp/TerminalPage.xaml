@@ -57,6 +57,21 @@
                 </mux:InfoBar.ActionButton>
             </mux:InfoBar>
 
+            <!--  In the window that they were opened from. See _OpenSettingsApart.  -->
+            <mux:InfoBar x:Name="SettingsEndedInfoBar"
+                         x:Uid="SettingsEndedInfoBar"
+                         x:Load="False"
+                         CornerRadius="0"
+                         IsClosable="True"
+                         IsIconVisible="True"
+                         IsOpen="False"
+                         Severity="Warning">
+                <mux:InfoBar.ActionButton>
+                    <Button x:Uid="SettingsEndedInfoBarAgainButton"
+                            Click="_SettingsAgainClick" />
+                </mux:InfoBar.ActionButton>
+            </mux:InfoBar>
+
             <!--  Names what was brought back, when the setting asks for a notice.  -->
             <mux:InfoBar x:Name="ResumedSessionsInfoBar"
                          x:Uid="ResumedSessionsInfoBar"

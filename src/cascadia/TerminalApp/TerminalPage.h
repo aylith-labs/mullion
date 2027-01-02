@@ -16,6 +16,7 @@
 #include "RequestMoveContentArgs.g.h"
 #include "LaunchPositionRequest.g.h"
 #include "WindowListEntry.g.h"
+#include "SettingsRequest.g.h"
 #include "WindowListRequest.g.h"
 #include "Toast.h"
 #include "JumplistIconCache.h"
@@ -164,6 +165,29 @@ namespace winrt::TerminalApp::implementation
         til::property<winrt::hstring> Name;
     };
 
+    struct SettingsRequest : SettingsRequestT<SettingsRequest>
+    {
+        SettingsRequest(const winrt::hstring& page, const winrt::hstring& argument, const int32_t index, const uint64_t window) :
+            _Page{ page },
+            _Argument{ argument },
+            _Index{ index },
+            _Window{ window } {}
+
+        WINRT_PROPERTY(bool, Handled, false);
+
+    public:
+        winrt::hstring Page() const noexcept { return _Page; }
+        winrt::hstring Argument() const noexcept { return _Argument; }
+        int32_t Index() const noexcept { return _Index; }
+        uint64_t Window() const noexcept { return _Window; }
+
+    private:
+        winrt::hstring _Page;
+        winrt::hstring _Argument;
+        int32_t _Index;
+        uint64_t _Window;
+    };
+
     struct WindowListRequest : WindowListRequestT<WindowListRequest>
     {
         WindowListRequest() :
@@ -307,7 +331,13 @@ namespace winrt::TerminalApp::implementation
 
         void OpenSettingsUI();
         void OpenSettingsUITab();
-        void _OpenSettingsWindow();
+        void ShowSettings(const winrt::hstring& page, const winrt::hstring& argument, int32_t index);
+        void SettingsEnded();
+        safe_void_coroutine OutsideTest();
+        void _OpenSettingsAt(const winrt::hstring& page, const winrt::hstring& argument, int32_t index = -1);
+        bool _OpenSettingsApart(const winrt::hstring& page, const winrt::hstring& argument, int32_t index);
+        void _NavigateSettings(const winrt::hstring& page, const winrt::hstring& argument, int32_t index);
+        static bool _worksInSettings(const Microsoft::Terminal::Settings::Model::Command& command);
         safe_void_coroutine _OpenSettingsDialog();
         void WindowActivated(const bool activated);
         bool FocusTab(const winrt::TerminalApp::Tab& tab);
@@ -673,7 +703,6 @@ namespace winrt::TerminalApp::implementation
         };
         static std::optional<OutsideWay> _outsideWayTo(const Microsoft::Terminal::Settings::Model::OutsideOrigin& origin);
         static void _outsideFollow(const Microsoft::Terminal::Settings::Model::OutsideOrigin& origin);
-        safe_void_coroutine _outsideTest();
         void _placeOutside();
         void _drawOutsideBadge();
         void _outsideAfterMenu();
@@ -970,6 +999,7 @@ namespace winrt::TerminalApp::implementation
         safe_void_coroutine _ConnectionStateChangedHandler(winrt::weak_ref<Microsoft::Terminal::Control::TermControl> weakControl, const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::Foundation::IInspectable& args);
         void _settingsFailed() noexcept;
         void _CrashDetailsClick(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& args);
+        void _SettingsAgainClick(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& args);
         void _CloseOnExitInfoDismissHandler(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::Foundation::IInspectable& args) const;
         // GH#11607: the controls whose failed connection the close-on-exit
         // bar is about, so it can close once none of them is in a pane.

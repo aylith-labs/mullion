@@ -23,7 +23,7 @@
     "tabWidthMode": "equal",
     "tabPosition": "top",
     "newTabButtonPosition": "bottom",
-    "settingsUIHost": "tab",
+    "settingsUIHost": "window",
     "motion": "system",
     "showTabIndex": false,
     "closeWindowOnLastTab": true,

@@ -43,7 +43,8 @@ namespace winrt::TerminalApp::implementation
         void EndRun();
         bool RestoresWindows() const noexcept;
         int64_t LastRunEnded() const noexcept;
-        void SettingsOnly();
+        void SettingsOnly(const Microsoft::Terminal::Settings::Model::SettingsStateHandler& handler);
+        void SettingsCrashed(uint32_t processId, uint32_t exitCode);
         void NotifyRootInitialized();
 
         Microsoft::Terminal::Settings::Model::CascadiaSettings Settings() const noexcept;
@@ -61,6 +62,8 @@ namespace winrt::TerminalApp::implementation
         // same offer. See SlotPromotion.h.
         til::typed_event<> PendingPromotionChanged;
         til::typed_event<> LayoutChanged;
+        til::typed_event<> OutsideTestRequested;
+        til::typed_event<winrt::Windows::Foundation::IInspectable, winrt::TerminalApp::SettingsRequest> SettingsRequested;
 
     private:
         bool _isElevated{ false };

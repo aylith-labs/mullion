@@ -172,9 +172,50 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         Flush();
     }
 
-    void ApplicationState::OnlyRead()
+    // For Reset, in what goes from the one process to the other.
+    static constexpr const char* settingsStateResetKey{ "reset" };
+
+    static std::string writeCompactJson(const Json::Value& value)
     {
-        _onlyRead = true;
+        Json::StreamWriterBuilder wbuilder;
+        wbuilder.settings_["indentation"] = "";
+        return Json::writeString(wbuilder, value);
+    }
+
+    void ApplicationState::OnlyRead(const Model::SettingsStateHandler& handler)
+    {
+        *_settingsState.lock() = _toSettingsState();
+        _settingsStateHandler = handler;
+    }
+
+    bool ApplicationState::OnlyReads() const noexcept
+    {
+        return _settingsStateHandler != nullptr;
+    }
+
+    void ApplicationState::Reload()
+    {
+        const auto known = _settingsState.lock();
+        _read();
+        *known = _toSettingsState();
+    }
+
+    void ApplicationState::MergeSettingsState(const hstring& json)
+    {
+        const auto text = winrt::to_string(json);
+        Json::Value changes;
+        std::string errs;
+        const std::unique_ptr<Json::CharReader> reader{ Json::CharReaderBuilder{}.newCharReader() };
+        THROW_HR_IF(WEB_E_INVALID_JSON_STRING, !reader->parse(text.data(), text.data() + text.size(), &changes, &errs) || !changes.isObject());
+
+        if (changes.isMember(settingsStateResetKey))
+        {
+            const auto hash = SettingsHash();
+            Reset();
+            SettingsHash(hash);
+        }
+        _mergeSettingsState(changes);
+        _throttler();
     }
 
     void ApplicationState::Flush()
@@ -199,6 +240,19 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     void ApplicationState::Reset() noexcept
     try
     {
+        if (_settingsStateHandler)
+        {
+            const auto known = _settingsState.lock();
+            *_state.lock() = {};
+            *known = _toSettingsState();
+            Json::Value changes{ Json::objectValue };
+            changes[settingsStateResetKey] = true;
+            if (_settingsStateHandler(winrt::to_hstring(writeCompactJson(changes))))
+            {
+                return;
+            }
+        }
+
         LOG_LAST_ERROR_IF(!DeleteFile(_sharedPath.c_str()));
         LOG_LAST_ERROR_IF(!DeleteFile(_elevatedPath.c_str()));
         *_state.lock() = {};
@@ -263,11 +317,40 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     void ApplicationState::_write() const noexcept
     try
     {
-        if (_onlyRead)
+        if (!_settingsStateHandler)
         {
+            _writeEverything();
             return;
         }
 
+        const auto known = _settingsState.lock();
+        auto own = _toSettingsState();
+        Json::Value changes{ Json::objectValue };
+        for (const auto& name : own.getMemberNames())
+        {
+            if (!known->isMember(name) || (*known)[name] != own[name])
+            {
+                changes[name] = own[name];
+            }
+        }
+        if (changes.empty())
+        {
+            return;
+        }
+        if (!_settingsStateHandler(winrt::to_hstring(writeCompactJson(changes))))
+        {
+            // The process with the terminals has just ended, and left the file as it is to be. Ours
+            // is from before that.
+            _read();
+            _mergeSettingsState(changes);
+            _writeEverything();
+        }
+        *known = std::move(own);
+    }
+    CATCH_LOG()
+
+    void ApplicationState::_writeEverything() const
+    {
         Json::StreamWriterBuilder wbuilder;
 
         // When we're elevated, we've got to be tricky. We don't want to write
@@ -314,7 +397,6 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             _writeLocalContents(Json::writeString(wbuilder, ToJson(FileSource::Local | FileSource::Shared)));
         }
     }
-    CATCH_LOG()
 
     // Returns the application-global ApplicationState object.
     Microsoft::Terminal::Settings::Model::ApplicationState ApplicationState::SharedInstance()
@@ -379,6 +461,76 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             ::Microsoft::Terminal::SavedDirectories::Mark(root);
         }
         return root;
+    }
+
+    // What the Settings change here on their own, and nobody else does.
+    static constexpr std::array settingsStateKeys{
+        std::string_view{ "dismissedBadges" },
+        std::string_view{ "expandedSettingsGroups" },
+        std::string_view{ "settingsShowDescriptions" },
+        std::string_view{ "settingsAutoSave" },
+        std::string_view{ "settingsViewFilter" },
+        std::string_view{ "settingsSearchHistory" },
+    };
+    // Where their window was: one of all the windows that are kept there.
+    static constexpr std::string_view settingsGeometriesKey{ "persistedWindowGeometries" };
+    static constexpr std::wstring_view settingsWindowName{ L"(settings)" };
+
+    Json::Value ApplicationState::_toSettingsState() const
+    {
+        const auto all = ToJson(FileSource::Shared | FileSource::Local);
+        Json::Value own{ Json::objectValue };
+        for (const auto key : settingsStateKeys)
+        {
+            if (const auto value = all.find(key.data(), key.data() + key.size()); value && !value->isNull())
+            {
+                own[std::string{ key }] = *value;
+            }
+        }
+        const auto& geometries = all[std::string{ settingsGeometriesKey }];
+        const auto name = winrt::to_string(settingsWindowName);
+        if (geometries.isObject() && geometries.isMember(name))
+        {
+            own[std::string{ settingsGeometriesKey }][name] = geometries[name];
+        }
+        return own;
+    }
+
+    void ApplicationState::_mergeSettingsState(const Json::Value& changes) const
+    {
+        Json::Value root{ Json::objectValue };
+        for (const auto key : settingsStateKeys)
+        {
+            const std::string name{ key };
+            if (changes.isMember(name))
+            {
+                root[name] = changes[name];
+            }
+        }
+
+        const auto state = _state.lock();
+#define MTSM_APPLICATION_STATE_GEN(source, type, name, key, ...) \
+    if (root.isMember(key))                                      \
+        state->name = JsonUtils::GetValueForKey<std::optional<type>>(root, key);
+
+        MTSM_APPLICATION_STATE_FIELDS(MTSM_APPLICATION_STATE_GEN)
+#undef MTSM_APPLICATION_STATE_GEN
+
+        const std::string geometries{ settingsGeometriesKey };
+        if (changes.isMember(geometries))
+        {
+            using Geometries = Windows::Foundation::Collections::IMap<hstring, Model::WindowGeometry>;
+            const auto theirs = JsonUtils::GetValueForKey<std::optional<Geometries>>(changes, geometries);
+            const hstring name{ settingsWindowName };
+            if (theirs && *theirs && theirs->HasKey(name))
+            {
+                if (!state->PersistedWindowGeometries || !*state->PersistedWindowGeometries)
+                {
+                    state->PersistedWindowGeometries = winrt::single_threaded_map<hstring, Model::WindowGeometry>();
+                }
+                state->PersistedWindowGeometries->Insert(name, theirs->Lookup(name));
+            }
+        }
     }
 
 #undef COMMA

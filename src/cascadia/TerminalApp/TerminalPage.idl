@@ -68,6 +68,17 @@ namespace TerminalApp
 
     // Raised by TerminalPage when it needs the list of open windows.
     // The handler (AppHost) fills Entries synchronously.
+    // To open the Settings in a process of their own. "Page" is one of those in
+    // TerminalPage::ShowSettings, or empty.
+    [default_interface] runtimeclass SettingsRequest
+    {
+        String Page { get; };
+        String Argument { get; };
+        Int32 Index { get; };
+        UInt64 Window { get; };
+        Boolean Handled;
+    };
+
     [default_interface] runtimeclass WindowListRequest
     {
         Windows.Foundation.Collections.IVector<WindowListEntry> Entries { get; };

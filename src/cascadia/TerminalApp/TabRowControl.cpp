@@ -133,6 +133,12 @@ namespace winrt::TerminalApp::implementation
         PromoteRequested.raise(*this, nullptr);
     }
 
+    void TabRowControl::ShowOnlyTabs()
+    {
+        NewTabButton().Visibility(WUX::Visibility::Collapsed);
+        TabRowBadges().Visibility(WUX::Visibility::Collapsed);
+    }
+
     void TabRowControl::OnStreamerModeClick(const winrt::Windows::Foundation::IInspectable& /*sender*/,
                                             const winrt::Windows::UI::Xaml::RoutedEventArgs& /*args*/)
     {

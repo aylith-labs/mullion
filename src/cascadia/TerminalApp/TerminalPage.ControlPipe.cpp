@@ -1108,15 +1108,9 @@ namespace winrt::TerminalApp::implementation
     }
 
     // "Show all" under the badge's list: the Activity page, narrowed to pipe
-    // requests. OpenSettingsUI makes or focuses the settings tab, and either way
-    // leaves _settingsUI live - the same route the link tooltip's rule link takes.
+    // requests.
     void TerminalPage::_ShowAllControlPipeCallsRequested(const Windows::Foundation::IInspectable& /*sender*/, const Windows::Foundation::IInspectable& /*args*/)
     {
-        OpenSettingsUI();
-
-        if (const auto sui = _settingsUI.get())
-        {
-            sui.NavigateToActivity(L"controlPipe");
-        }
+        _OpenSettingsAt(L"activity", L"controlPipe");
     }
 }

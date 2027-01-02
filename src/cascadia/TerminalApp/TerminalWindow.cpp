@@ -181,7 +181,8 @@ namespace winrt::TerminalApp::implementation
             // layout will only ever be non-null if there were >0 tabs persisted in
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
             auto actions = wil::to_vector(layout.TabLayout());
-            if (::TerminalApp::CrashRecovery::WithoutSettings())
+            // A tab with them was saved before they had a window of their own.
+            if (::TerminalApp::CrashRecovery::WithoutSettings() || _currentWindowSettings().SettingsUIHost() == SettingsUIHost::Window)
             {
                 ::TerminalApp::CrashRecovery::LeaveOutSettings(actions);
             }
@@ -843,7 +844,7 @@ namespace winrt::TerminalApp::implementation
     //   should actually restore what we saved.
     bool TerminalWindow::ShouldRememberGeometry()
     {
-        return PoppedOut() || _currentWindowSettings().RememberWindowGeometry();
+        return PoppedOut() || ::TerminalApp::CrashRecovery::IsSettingsOnly() || _currentWindowSettings().RememberWindowGeometry();
     }
 
     // Method Description:
@@ -866,6 +867,10 @@ namespace winrt::TerminalApp::implementation
         if (_poppedOut)
         {
             return ApplicationState::SharedInstance().LookupWindowGeometry(L"(popped out pane)");
+        }
+        if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            return ApplicationState::SharedInstance().LookupWindowGeometry(L"(settings)");
         }
 
         // Tear-out: the drag operation decides where this window goes.
@@ -1614,6 +1619,30 @@ namespace winrt::TerminalApp::implementation
     bool TerminalWindow::HasOutsideTab(const uint64_t id) const
     {
         return _root && _root->HasOutsideTab(id);
+    }
+
+    void TerminalWindow::OutsideTest()
+    {
+        if (_root)
+        {
+            _root->OutsideTest();
+        }
+    }
+
+    void TerminalWindow::ShowSettings(const winrt::hstring& page, const winrt::hstring& argument, const int32_t index)
+    {
+        if (_root)
+        {
+            _root->ShowSettings(page, argument, index);
+        }
+    }
+
+    void TerminalWindow::SettingsEnded()
+    {
+        if (_root)
+        {
+            _root->SettingsEnded();
+        }
     }
 
     bool TerminalWindow::ShouldImmediatelyHandoffToElevated()

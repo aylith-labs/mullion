@@ -375,7 +375,7 @@ two.
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
 | `restoreLastClosed` when that was a web page or a file in a viewer | Only a person opens one. |
 | `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
-| `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` is allowed unless `settingsUIHost` is `"window"`. |
+| `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` only if `settingsUIHost` is `"tab"` or `"dialog"`, because by default it opens a window. |
 | `searchWeb`, `openCWD` | Hand a URL or folder to the shell, which opens a browser or Explorer in front of the user. |
 | `exportBuffer` without a `path` | Shows a file picker, a modal dialog. With a `path` it writes the file and returns. |
 | `newTab` or `splitPane` that would elevate | An `elevate` argument, or a profile with `elevate` set: a UAC prompt and a new elevated window. A duplicating `splitPane` copies the focused pane and is allowed. |

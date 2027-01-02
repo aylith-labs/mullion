@@ -2231,15 +2231,15 @@ window.FEATURE_DETAILS = {
     problem:
       "Upstream opens Settings in exactly one place: a tab, beside your terminals. To change a setting you lose sight of the pane you were changing it for, the Settings tab sits in the tab row as if it were a shell, and getting rid of it again means finding and closing that tab. There is no way to put Settings over the window or beside it.",
     how:
-      "<code>settingsUIHost</code> picks the host; the Settings page itself is the same in all three, and only the container differs. <code>\"dialog\"</code> centres it over the current window and dims the terminal behind it. The first time it opens at 85% of the window; grips on every edge and corner resize it about its centre, and the size you leave it at is kept in state.json (<code>settingsDialogWidth</code>/<code>settingsDialogHeight</code>), so it opens at that size next time instead of changing shape with each page. The page scrolls inside the box, and the Close button (which Esc presses) closes it. <code>\"window\"</code> opens an ordinary Terminal window whose only startup action is the Settings UI, so it comes up showing Settings and no shell, and resizes, minimises and appears in the taskbar like any other window. That window asks for a Settings <em>tab</em> rather than \"the Settings UI\" — the new <code>settingsUITab</code> target of <code>openSettings</code> — because otherwise it would read the same setting and ask for another window, and that one for another.",
+      "<code>settingsUIHost</code> picks the host; the Settings page itself is the same in all three, and only the container differs. <code>\"window\"</code>, the default, runs Settings in a process of their own: if they crash, your terminals and the programs in them go on, and a note in the window you opened them from has a button to open them again. That process is started a few seconds after Mullion and waits without a window, so Settings are there as soon as you ask for them. Their window remembers its own size and place. <code>\"dialog\"</code> centres them over the current window and dims the terminal behind it. The first time it opens at 85% of the window; grips on every edge and corner resize it about its centre, and the size you leave it at is kept in state.json (<code>settingsDialogWidth</code>/<code>settingsDialogHeight</code>), so it opens at that size next time instead of changing shape with each page. The page scrolls inside the box, and the Close button (which Esc presses) closes it. <code>\"tab\"</code> is upstream's way: another tab beside your terminals.",
     steps: [
       "Open Settings → Interaction and find <code>Open settings in</code>.",
       "Choose <code>A dialog over the window</code>. Close Settings, then press <code>Ctrl+,</code> in a pane: it comes up over the terminal instead of as a tab.",
       "Drag any edge or corner of the dialog to resize it, press Esc, and open it again — it comes back at the size you left it.",
-      "Choose <code>Its own window</code> and press <code>Ctrl+,</code>: Settings opens as a separate window with its own taskbar button and no shell tab.",
+      "Choose <code>Its own window</code> and press <code>Ctrl+,</code>: Settings opens as a separate window, and no shell in it.",
     ],
     settings: [
-      { key: "settingsUIHost", def: "\"tab\"", note: "tab, dialog, or window. Honoured by <code>openSettings</code> with target <code>settingsUI</code>, which is what <code>Ctrl+,</code> runs." },
+      { key: "settingsUIHost", def: "\"window\"", note: "tab, dialog, or window. Honoured by <code>openSettings</code> with target <code>settingsUI</code>, which is what <code>Ctrl+,</code> runs." },
     ],
     media: [
       { kind: "compare", before: "settings-window-dialog-upstream", after: "settings-window-dialog", caption: "Settings as a dialog over the window, with the terminal still there behind it." },
@@ -2247,6 +2247,7 @@ window.FEATURE_DETAILS = {
     ],
     notes: [
       "<code>{ \"action\": \"openSettings\", \"target\": \"settingsUITab\" }</code> always opens a tab in the current window whatever <code>settingsUIHost</code> says, for a binding that should keep the old behaviour.",
+      "A tab and a dialog run inside Mullion. If Settings have crashed it from there, this build opens them in their own process from then on, whatever the setting says.",
       "The dialog's size is view state, so it lives in state.json, not settings.json, and resizing it is never an unsaved change. Only the size is kept: the dialog is always centred on the window it opens over.",
     ],
     upstream:

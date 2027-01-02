@@ -3620,8 +3620,8 @@
           "type": "string"
         },
         "settingsUIHost": {
-          "default": "tab",
-          "description": "Where the Settings UI opens. Possible values include:\n -\"tab\" as a tab in the current window, alongside the terminals\n -\"dialog\" as a modal dialog over the current window, which dims the terminal and closes on Esc. Not resizable.\n -\"window\" in a window of its own: resizable, minimizable, and with its own taskbar entry.",
+          "default": "window",
+          "description": "Where the Settings UI opens. Possible values include:\n -\"window\" in a window and a process of its own, so that an error in there can't end the terminals\n -\"tab\" as a tab in the current window, alongside the terminals\n -\"dialog\" as a modal dialog over the current window, which dims the terminal and closes on Esc.",
           "enum": [
             "tab",
             "dialog",

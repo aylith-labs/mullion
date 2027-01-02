@@ -7,6 +7,7 @@
 #include "../inc/KeptScreen.h"
 #include "../inc/LeaveOut.h"
 #include "../inc/RunRecord.h"
+#include "../inc/SettingsMessage.h"
 
 using namespace WEX::TestExecution;
 using namespace Mullion;
@@ -47,6 +48,54 @@ namespace ControlUnitTests
             VERIFY_ARE_EQUAL(size_t{ 0 }, KeptScreen::FindOverlap({ L"a", L"b", L"c", L"d" }, { L"x", L"b", L"y", L"z" }));
             // It had more rows than now.
             VERIFY_ARE_EQUAL(size_t{ 4 }, KeptScreen::FindOverlap({ L"0", L"a", L"b", L"c", L"d" }, { L"a", L"b" }));
+        }
+
+        TEST_METHOD(SettingsAndTerminalsUnderstandEachOther)
+        {
+            const SettingsProcess::Message sent{
+                .kind = SettingsProcess::Kind::Show,
+                .on = true,
+                .index = -1,
+                .window = 0x00000001'00020304,
+                .page = L"linkRule",
+                .argument = L"Tickets \x2014 {\"a\":\"b\n\"}",
+            };
+            const auto text = SettingsProcess::Serialize(sent);
+            const auto received = SettingsProcess::Parse(text);
+            VERIFY_IS_TRUE(received.has_value());
+            VERIFY_IS_TRUE(received->kind == sent.kind);
+            VERIFY_ARE_EQUAL(sent.on, received->on);
+            VERIFY_ARE_EQUAL(sent.index, received->index);
+            VERIFY_ARE_EQUAL(sent.window, received->window);
+            VERIFY_ARE_EQUAL(sent.page, received->page);
+            VERIFY_ARE_EQUAL(sent.argument, received->argument);
+
+            // A newer build may have more to say, but not less.
+            VERIFY_IS_TRUE(SettingsProcess::Parse(text + std::wstring(L"more\0", 5)).has_value());
+            VERIFY_IS_FALSE(SettingsProcess::Parse(std::wstring_view{ text }.substr(0, text.size() - 1)).has_value());
+            VERIFY_IS_FALSE(SettingsProcess::Parse({}).has_value());
+            auto unknown = text;
+            unknown.replace(0, 1, L"99");
+            VERIFY_IS_FALSE(SettingsProcess::Parse(unknown).has_value());
+
+            // It can't bring a field of its own.
+            auto sly = sent;
+            sly.page = std::wstring(L"a\0b", 3);
+            VERIFY_ARE_EQUAL(std::wstring{ L"a" }, SettingsProcess::Parse(SettingsProcess::Serialize(sly))->page);
+        }
+
+        TEST_METHOD(SettingsOutliveACrashOnly)
+        {
+            VERIFY_IS_TRUE(SettingsProcess::WhenTerminalsEnd(true, true) == SettingsProcess::Then::Ask);
+            VERIFY_IS_TRUE(SettingsProcess::WhenTerminalsEnd(false, true) == SettingsProcess::Then::Stay);
+            // Nobody has seen them, and the next Mullion starts its own.
+            VERIFY_IS_TRUE(SettingsProcess::WhenTerminalsEnd(true, false) == SettingsProcess::Then::Leave);
+            VERIFY_IS_TRUE(SettingsProcess::WhenTerminalsEnd(false, false) == SettingsProcess::Then::Leave);
+
+            VERIFY_IS_TRUE(SettingsProcess::KeepsReady(true, false, false));
+            VERIFY_IS_TRUE(SettingsProcess::KeepsReady(true, true, true));
+            VERIFY_IS_FALSE(SettingsProcess::KeepsReady(true, true, false));
+            VERIFY_IS_FALSE(SettingsProcess::KeepsReady(false, false, true));
         }
 
         TEST_METHOD(EmptyRowsAreNoReasonToMatch)

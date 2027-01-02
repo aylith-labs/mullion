@@ -1455,10 +1455,13 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     // The Settings on their own are another application, as far as this is concerned.
     {
         const auto args = commandlineToArgArray(GetCommandLineW());
-        _settingsOnly = args.size() == 2 && std::wstring_view{ args[1] } == ::Mullion::RunRecord::SettingsOnlyArgument;
+        _startsHidden = args.size() == 3 && std::wstring_view{ args[2] } == ::Mullion::SettingsProcess::HiddenArgument;
+        _settingsOnly = (args.size() == 2 || _startsHidden) && std::wstring_view{ args[1] } == ::Mullion::SettingsProcess::Argument;
+        _startsHidden = _startsHidden && _settingsOnly;
         if (_settingsOnly)
         {
-            windowClassName.append(L" Settings");
+            _terminalsClass = windowClassName;
+            windowClassName.append(::Mullion::SettingsProcess::ClassSuffix);
         }
     }
 
@@ -1485,12 +1488,28 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     _app = winrt::TerminalApp::App{};
     if (_settingsOnly)
     {
-        // Before the settings are loaded, because that already writes the state.
-        _app.Logic().SettingsOnly();
+        // Before the settings are loaded, because that already writes the state. From any thread.
+        _app.Logic().SettingsOnly([this](const winrt::hstring& json) {
+            return SettingsProcess::Send(_findTerminals(), _window.get(), { .kind = ::Mullion::SettingsProcess::Kind::State, .argument = std::wstring{ json } });
+        });
     }
     _app.Logic().ReloadSettings();
 
     _createMessageWindow(windowClassName.c_str());
+    if (!_settingsOnly)
+    {
+        _settingsProcess = std::make_unique<SettingsProcess>(_window.get(), windowClassName + std::wstring{ ::Mullion::SettingsProcess::ClassSuffix }, WM_SETTINGS_ENDED);
+        _app.Logic().SettingsRequested([this](auto&&, const winrt::TerminalApp::SettingsRequest& request) {
+            _assertIsMainThread();
+            request.Handled(_settingsProcess->Show({
+                .on = winrt::Microsoft::Terminal::Control::StreamerMode::On(),
+                .index = request.Index(),
+                .window = request.Window(),
+                .page = std::wstring{ request.Page() },
+                .argument = std::wstring{ request.Argument() },
+            }));
+        });
+    }
     _setupServices(_app.Logic().Settings());
 
     // When the settings change, we'll want to update our global hotkeys
@@ -1500,6 +1519,19 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         {
             _assertIsMainThread();
             _setupServices(args.NewSettings());
+        }
+    });
+
+    // It's the same on both sides, whichever of them the user changes it in.
+    _streamerModeChanged = winrt::Microsoft::Terminal::Control::StreamerMode::Changed(winrt::auto_revoke, [this](auto&&, const bool on) {
+        const ::Mullion::SettingsProcess::Message message{ .kind = ::Mullion::SettingsProcess::Kind::StreamerMode, .on = on };
+        if (_settingsProcess)
+        {
+            _settingsProcess->Tell(message);
+        }
+        else
+        {
+            SettingsProcess::SendSoon(_findTerminals(), _window.get(), message);
         }
     });
 
@@ -1716,7 +1748,15 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     }
 
     _resourceSampler.reset();
-    if (!_settingsOnly)
+    if (_settingsOnly)
+    {
+        for (const auto& w : _windows)
+        {
+            w->PersistWindowGeometry();
+        }
+        ApplicationState::SharedInstance().Flush();
+    }
+    else
     {
         _app.Logic().LeaveRun();
         _recordAppExit();
@@ -2352,6 +2392,7 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             // We check for AllowHeadless(), as that being true prevents us from ever quitting in the first place.
             // (= If we avoided closing the last window you wouldn't be able to reach a headless state.)
             const auto shouldKeepWindow =
+                !_settingsOnly &&
                 _windows.size() == 1 &&
                 globalSettings.ShouldUsePersistedLayout() &&
                 !globalSettings.AllowHeadless();
@@ -2414,7 +2455,10 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                         _windows.erase(it);
                         // After the erase for the same reason as Close(): this
                         // reads the panes, which may call into XAML.
-                        _rememberClosedWindow(*strong);
+                        if (!_settingsOnly)
+                        {
+                            _rememberClosedWindow(*strong);
+                        }
                         try
                         {
                             strong->Close();
@@ -2553,13 +2597,19 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
         case WM_COPYDATA:
             if (const auto cds = reinterpret_cast<COPYDATASTRUCT*>(lParam); cds->dwData == TERMINAL_HANDOFF_MAGIC)
             {
+                const auto handoff = deserializeHandoffPayload(static_cast<const uint8_t*>(cds->lpData), static_cast<const uint8_t*>(cds->lpData) + cds->cbData);
                 if (_settingsOnly)
                 {
-                    // They were opened once more.
-                    std::ignore = _summonWindow(SummonWindowSelectionArgs{ .SummonBehavior = nullptr });
+                    // Somebody has started them once more. If that was the process with the
+                    // terminals, then it doesn't know of us, and will show us if it wants to.
+                    const auto argv = commandlineToArgArray(handoff.args.c_str());
+                    _settingsMessages.emplace_back(nullptr, ::Mullion::SettingsProcess::Message{
+                                                                .kind = argv.size() > 2 ? ::Mullion::SettingsProcess::Kind::Hello : ::Mullion::SettingsProcess::Kind::Show,
+                                                                .on = winrt::Microsoft::Terminal::Control::StreamerMode::On(),
+                                                            });
+                    PostMessageW(window, WM_SETTINGS_MESSAGE, 0, 0);
                     return 0;
                 }
-                const auto handoff = deserializeHandoffPayload(static_cast<const uint8_t*>(cds->lpData), static_cast<const uint8_t*>(cds->lpData) + cds->cbData);
                 // "Launch at login" is there so that the Terminal is up after
                 // signing in. Windows can take ten minutes to get to it, and by
                 // then the user may well have opened it themselves; one more
@@ -2584,6 +2634,31 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                     _armNoWindowWatchdog();
                 }
             }
+            else if (auto received = SettingsProcess::Read(reinterpret_cast<HWND>(wParam), *cds))
+            {
+                // Not right here, for the same reason as above, and because they wait for it.
+                _settingsMessages.emplace_back(reinterpret_cast<HWND>(wParam), std::move(*received));
+                PostMessageW(window, WM_SETTINGS_MESSAGE, 0, 0);
+            }
+            return 0;
+        case WM_SETTINGS_MESSAGE:
+            for (const auto& [sender, received] : std::exchange(_settingsMessages, {}))
+            {
+                if (_settingsOnly)
+                {
+                    _fromTerminals(received);
+                }
+                else
+                {
+                    _fromSettings(sender, received);
+                }
+            }
+            return 0;
+        case WM_SETTINGS_ENDED:
+            _settingsEnded();
+            return 0;
+        case WM_TERMINALS_ENDED:
+            _terminalsEnded();
             return 0;
         case WM_HOTKEY:
             _hotkeyPressed(static_cast<long>(wParam));
@@ -2693,10 +2768,178 @@ void WindowEmperor::_setupServices(const CascadiaSettings& settings)
     _setupSessionPersistence(_shouldPersistPeriodically(settings));
     _setupControlPipe(settings.GlobalSettings());
     _registerLinks(settings.GlobalSettings().MullionLinks());
+    _settingsProcess->KeepReady(settings.WindowSettingsDefaults().SettingsUIHost() == SettingsUIHost::Window);
+}
+
+void WindowEmperor::_fromSettings(const HWND sender, const ::Mullion::SettingsProcess::Message& message)
+{
+    using Kind = ::Mullion::SettingsProcess::Kind;
+    switch (message.kind)
+    {
+    case Kind::Ready:
+        _settingsProcess->Receive(sender, message);
+        break;
+    case Kind::State:
+        ApplicationState::SharedInstance().MergeSettingsState(winrt::hstring{ message.argument });
+        break;
+    case Kind::StreamerMode:
+        winrt::Microsoft::Terminal::Control::StreamerMode::On(message.on);
+        break;
+    case Kind::OutsideTest:
+        if (const auto window = _mostRecentWindow())
+        {
+            window->Logic().OutsideTest();
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+void WindowEmperor::_settingsEnded()
+{
+    const auto ended = _settingsProcess ? _settingsProcess->OnEnded() : std::nullopt;
+    if (!ended || !ended->crashed)
+    {
+        return;
+    }
+    _app.Logic().SettingsCrashed(ended->processId, ended->exitCode);
+    if (!ended->askedFrom)
+    {
+        return;
+    }
+    auto target = _mostRecentWindow();
+    for (const auto& host : _windows)
+    {
+        if (const auto window = host->GetWindow(); window && reinterpret_cast<uint64_t>(window->GetHandle()) == ended->askedFrom)
+        {
+            target = host.get();
+        }
+    }
+    if (target)
+    {
+        target->Logic().SettingsEnded();
+    }
+}
+
+bool WindowEmperor::SettingsOnly() const noexcept
+{
+    return _settingsOnly;
+}
+
+bool WindowEmperor::StartsHidden() const noexcept
+{
+    return _startsHidden;
+}
+
+HWND WindowEmperor::_findTerminals() const noexcept
+{
+    return _terminalsClass.empty() ? nullptr : FindWindowW(_terminalsClass.c_str(), nullptr);
+}
+
+void WindowEmperor::_followTerminals()
+{
+    if (auto process = SettingsProcess::OpenProcessOf(_findTerminals()))
+    {
+        _terminals.wait.reset();
+        _terminals = SettingsProcess::WatchProcess(std::move(process), _window.get(), WM_TERMINALS_ENDED);
+    }
+}
+
+void WindowEmperor::SettingsAreReady()
+{
+    if (_startsHidden && !_terminals.process)
+    {
+        // Nobody is there to show us.
+        PostQuitMessage(0);
+        return;
+    }
+    SettingsProcess::SendSoon(_findTerminals(), _window.get(), { .kind = ::Mullion::SettingsProcess::Kind::Ready, .on = !_startsHidden });
+    if (_startsHidden)
+    {
+        // It may be hours until somebody wants to see them.
+        SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
+    }
+}
+
+void WindowEmperor::_fromTerminals(const ::Mullion::SettingsProcess::Message& message)
+{
+    using Kind = ::Mullion::SettingsProcess::Kind;
+    const auto host = _mostRecentWindow();
+    switch (message.kind)
+    {
+    case Kind::Hello:
+        _followTerminals();
+        // Otherwise it's told once there is something to show.
+        if (host)
+        {
+            SettingsAreReady();
+        }
+        break;
+    case Kind::Show:
+        if (!host)
+        {
+            break;
+        }
+        if (_startsHidden)
+        {
+            SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+            ApplicationState::SharedInstance().Reload();
+        }
+        winrt::Microsoft::Terminal::Control::StreamerMode::On(message.on);
+        host->Logic().ShowSettings(winrt::hstring{ message.page }, winrt::hstring{ message.argument }, message.index);
+        host->ShowBeside(reinterpret_cast<HWND>(message.window));
+        _startsHidden = false;
+        SettingsAreReady();
+        break;
+    case Kind::Leave:
+        if (_startsHidden)
+        {
+            PostQuitMessage(0);
+        }
+        break;
+    case Kind::StreamerMode:
+        winrt::Microsoft::Terminal::Control::StreamerMode::On(message.on);
+        break;
+    default:
+        break;
+    }
+}
+
+void WindowEmperor::_terminalsEnded()
+{
+    DWORD exitCode = 0;
+    if (!_terminals.process || !GetExitCodeProcess(_terminals.process.get(), &exitCode) || exitCode == STILL_ACTIVE)
+    {
+        return;
+    }
+    _terminals.wait.reset();
+    _terminals = {};
+
+    using Then = ::Mullion::SettingsProcess::Then;
+    switch (::Mullion::SettingsProcess::WhenTerminalsEnd(!::Mullion::RunRecord::IsCrash(exitCode), !_startsHidden))
+    {
+    case Then::Leave:
+        PostQuitMessage(0);
+        break;
+    case Then::Ask:
+        if (const auto host = _mostRecentWindow())
+        {
+            host->Logic().CloseWindow();
+        }
+        break;
+    case Then::Stay:
+        break;
+    }
 }
 
 void WindowEmperor::_openSettingsOnly()
 {
+    _followTerminals();
+    _app.Logic().OutsideTestRequested([this](auto&&, auto&&) {
+        SettingsProcess::SendSoon(_findTerminals(), _window.get(), { .kind = ::Mullion::SettingsProcess::Kind::OutsideTest });
+    });
+
     // SettingsUITab, and not SettingsUI, which can ask for another window.
     ActionAndArgs action;
     action.Action(ShortcutAction::OpenSettings);
