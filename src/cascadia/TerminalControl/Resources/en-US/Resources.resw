@@ -185,6 +185,14 @@
     <value>It can't use the network.</value>
     <comment>Follows "From a program that says it runs on this computer." when what it wants to show is a file.</comment>
   </data>
+  <data name="PageQuestionProgram" xml:space="preserve">
+    <value>Show pages from this program?</value>
+    <comment>Asked when a program on this computer wants to show live pages in the terminal. The path of the program is below this.</comment>
+  </data>
+  <data name="PageQuestionProgramFrom" xml:space="preserve">
+    <value>Its pages can use the network.</value>
+    <comment>Follows the path of a program that wants to show live pages in the terminal.</comment>
+  </data>
   <data name="PageRefused" xml:space="preserve">
     <value>Not shown</value>
     <comment>Shown for a few seconds after someone chose not to show a page, beside a button that says "Don't ask again in this pane".</comment>

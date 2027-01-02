@@ -11,6 +11,7 @@
 
 #include "../../types/inc/utils.hpp"
 
+namespace Orzma = ::Microsoft::Terminal::Orzma;
 namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
 using namespace ::Microsoft::Terminal::WebViews;
 
@@ -136,61 +137,9 @@ namespace
         return folder;
     }
 
-    Answer answer(const Asked& asked, const Viewed& viewed)
+    // A file, or what a program sent. All of it, or the part that was asked for.
+    Answer answer(const Asked& asked, wil::unique_hfile file, const std::shared_ptr<const std::string>& sent, const uint64_t total, const std::wstring_view type)
     {
-        const auto get = asked.method == L"GET";
-        if (!get && asked.method != L"HEAD")
-        {
-            return { 405, L"Method Not Allowed" };
-        }
-
-        auto wanted = ViewerInput::Find(asked.address, viewed.file);
-        const auto sent = viewed.sent && wanted.from == ViewerInput::Wanted::From::File;
-        switch (wanted.from)
-        {
-        case ViewerInput::Wanted::From::Viewers:
-            wanted.path = (viewersFolder() / wanted.path).wstring();
-            break;
-        case ViewerInput::Wanted::From::File:
-            if (sent)
-            {
-                // Its name leads nowhere. The parts of a model that would lie beside it don't exist.
-                if (wanted.path != viewed.file)
-                {
-                    return {};
-                }
-                break;
-            }
-            // Also through a link in the file system, which only the disk knows of.
-            if (::Microsoft::Console::Utils::LeadsToRemotePath(wanted.path))
-            {
-                return { 403, L"Forbidden" };
-            }
-            break;
-        default:
-            return { 403, L"Forbidden" };
-        }
-
-        wil::unique_hfile handle;
-        LARGE_INTEGER size{};
-        if (sent)
-        {
-            size.QuadPart = viewed.sent->size();
-        }
-        else if (handle.reset(::CreateFileW(wanted.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)); !handle)
-        {
-            const auto error = ::GetLastError();
-            LOG_WIN32(error);
-            return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_BAD_NETPATH || error == ERROR_BAD_NET_NAME ?
-                       Answer{} :
-                       Answer{ 403, L"Forbidden" };
-        }
-        else if (::GetFileType(handle.get()) != FILE_TYPE_DISK || !::GetFileSizeEx(handle.get(), &size))
-        {
-            return { 403, L"Forbidden" };
-        }
-
-        const auto total = static_cast<uint64_t>(size.QuadPart);
         const auto range = ViewerInput::ReadRange(asked.range, total);
         Answer out{ 200, L"OK" };
         // A file that is opened again may have changed.
@@ -210,14 +159,135 @@ namespace
         default:
             break;
         }
-        out.headers += fmt::format(FMT_COMPILE(L"Content-Length: {}\r\nContent-Type: {}"), range.size, ViewerInput::TypeOf(wanted.path));
-        if (get && range.size)
+        out.headers += fmt::format(FMT_COMPILE(L"Content-Length: {}\r\nContent-Type: {}"), range.size, type);
+        if (asked.method == L"GET" && range.size)
         {
-            const auto piece = sent ? ::Microsoft::WRL::Make<FilePiece>(viewed.sent, range.first, range.size) : ::Microsoft::WRL::Make<FilePiece>(std::move(handle), range.first, range.size);
+            const auto piece = sent ? ::Microsoft::WRL::Make<FilePiece>(sent, range.first, range.size) : ::Microsoft::WRL::Make<FilePiece>(std::move(file), range.first, range.size);
             THROW_IF_NULL_ALLOC(piece);
             out.content.copy_from(piece.Get());
         }
         return out;
+    }
+
+    Answer answer(const Asked& asked, const std::filesystem::path& path, const std::wstring_view type, const uint64_t most = UINT64_MAX)
+    {
+        wil::unique_hfile file{ ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
+        if (!file)
+        {
+            const auto error = ::GetLastError();
+            LOG_WIN32(error);
+            return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_BAD_NETPATH || error == ERROR_BAD_NET_NAME ?
+                       Answer{} :
+                       Answer{ 403, L"Forbidden" };
+        }
+        LARGE_INTEGER size{};
+        if (::GetFileType(file.get()) != FILE_TYPE_DISK || !::GetFileSizeEx(file.get(), &size) || static_cast<uint64_t>(size.QuadPart) > most)
+        {
+            return { 403, L"Forbidden" };
+        }
+        return answer(asked, std::move(file), nullptr, static_cast<uint64_t>(size.QuadPart), type);
+    }
+
+    bool isRead(const Asked& asked)
+    {
+        return asked.method == L"GET" || asked.method == L"HEAD";
+    }
+
+    Answer answer(const Asked& asked, const Viewed& viewed)
+    {
+        if (!isRead(asked))
+        {
+            return { 405, L"Method Not Allowed" };
+        }
+
+        auto wanted = ViewerInput::Find(asked.address, viewed.file);
+        switch (wanted.from)
+        {
+        case ViewerInput::Wanted::From::Viewers:
+            wanted.path = (viewersFolder() / wanted.path).wstring();
+            break;
+        case ViewerInput::Wanted::From::File:
+            if (viewed.sent)
+            {
+                // Its name leads nowhere. The parts of a model that would lie beside it don't exist.
+                return wanted.path == viewed.file ? answer(asked, {}, viewed.sent, viewed.sent->size(), ViewerInput::TypeOf(wanted.path)) : Answer{};
+            }
+            // Also through a link in the file system, which only the disk knows of.
+            if (::Microsoft::Console::Utils::LeadsToRemotePath(wanted.path))
+            {
+                return { 403, L"Forbidden" };
+            }
+            break;
+        default:
+            return { 403, L"Forbidden" };
+        }
+        return answer(asked, wanted.path, ViewerInput::TypeOf(wanted.path));
+    }
+
+    Answer answer(const Asked& asked, const std::shared_ptr<const Orzma::Registration>& registration)
+    {
+        const auto origin = registration->Origin();
+        if (origin.empty() || !asked.address.starts_with(origin))
+        {
+            return { 403, L"Forbidden" };
+        }
+        if (!isRead(asked))
+        {
+            return { 405, L"Method Not Allowed" };
+        }
+        const auto path = std::wstring_view{ asked.address }.substr(origin.size());
+        if (registration->kind == Orzma::Kind::Html)
+        {
+            const auto name = path.substr(0, path.find_first_of(L"?#"));
+            const std::shared_ptr<const std::string> html{ registration, &registration->html };
+            return name.empty() || name == L"index.html" ? answer(asked, {}, html, html->size(), L"text/html; charset=utf-8") : Answer{};
+        }
+        const auto file = Orzma::PathInAddress(registration->root, path);
+        return file ? answer(asked, *file, Orzma::TypeOf(file->native()), Orzma::MaxFile) : Answer{ 403, L"Forbidden" };
+    }
+
+    // `which` is what to answer from. Reads files away from the UI thread, which is the one this is called on.
+    template<typename T>
+    safe_void_coroutine answerLater(winrt::com_ptr<ICoreWebView2Environment> environment, winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> args, const T which, winrt::Windows::UI::Core::CoreDispatcher dispatcher)
+    {
+        winrt::com_ptr<ICoreWebView2Deferral> deferral;
+        THROW_IF_FAILED(args->GetDeferral(deferral.put()));
+
+        Asked asked;
+        {
+            winrt::com_ptr<ICoreWebView2WebResourceRequest> request;
+            winrt::com_ptr<ICoreWebView2HttpRequestHeaders> headers;
+            wil::unique_cotaskmem_string address, method, range;
+            if (SUCCEEDED_LOG(args->get_Request(request.put())) && SUCCEEDED_LOG(request->get_Uri(&address)) && SUCCEEDED_LOG(request->get_Method(&method)))
+            {
+                asked.address = address.get();
+                asked.method = method.get();
+                if (SUCCEEDED_LOG(request->get_Headers(headers.put())) && SUCCEEDED(headers->GetHeader(L"Range", &range)))
+                {
+                    asked.range = range.get();
+                }
+            }
+        }
+
+        co_await winrt::resume_background();
+        Answer found;
+        try
+        {
+            found = answer(asked, which);
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+            found = { 500, L"Internal Server Error" };
+        }
+
+        co_await wil::resume_foreground(dispatcher);
+        winrt::com_ptr<ICoreWebView2WebResourceResponse> response;
+        if (SUCCEEDED_LOG(environment->CreateWebResourceResponse(found.content.get(), found.status, found.reason.c_str(), found.headers.c_str(), response.put())))
+        {
+            LOG_IF_FAILED(args->put_Response(response.get()));
+        }
+        LOG_IF_FAILED(deferral->Complete());
     }
 }
 
@@ -237,44 +307,15 @@ safe_void_coroutine Microsoft::Terminal::WebViews::AnswerViewer(winrt::com_ptr<I
                                                                 Viewed viewed,
                                                                 winrt::Windows::UI::Core::CoreDispatcher dispatcher)
 {
-    winrt::com_ptr<ICoreWebView2Deferral> deferral;
-    THROW_IF_FAILED(args->GetDeferral(deferral.put()));
+    return answerLater(std::move(environment), std::move(args), std::move(viewed), std::move(dispatcher));
+}
 
-    Asked asked;
-    {
-        winrt::com_ptr<ICoreWebView2WebResourceRequest> request;
-        winrt::com_ptr<ICoreWebView2HttpRequestHeaders> headers;
-        wil::unique_cotaskmem_string address, method, range;
-        if (SUCCEEDED_LOG(args->get_Request(request.put())) && SUCCEEDED_LOG(request->get_Uri(&address)) && SUCCEEDED_LOG(request->get_Method(&method)))
-        {
-            asked.address = address.get();
-            asked.method = method.get();
-            if (SUCCEEDED_LOG(request->get_Headers(headers.put())) && SUCCEEDED(headers->GetHeader(L"Range", &range)))
-            {
-                asked.range = range.get();
-            }
-        }
-    }
-
-    co_await winrt::resume_background();
-    Answer found;
-    try
-    {
-        found = answer(asked, viewed);
-    }
-    catch (...)
-    {
-        LOG_CAUGHT_EXCEPTION();
-        found = { 500, L"Internal Server Error" };
-    }
-
-    co_await wil::resume_foreground(dispatcher);
-    winrt::com_ptr<ICoreWebView2WebResourceResponse> response;
-    if (SUCCEEDED_LOG(environment->CreateWebResourceResponse(found.content.get(), found.status, found.reason.c_str(), found.headers.c_str(), response.put())))
-    {
-        LOG_IF_FAILED(args->put_Response(response.get()));
-    }
-    LOG_IF_FAILED(deferral->Complete());
+safe_void_coroutine Microsoft::Terminal::WebViews::AnswerProgram(winrt::com_ptr<ICoreWebView2Environment> environment,
+                                                                 winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> args,
+                                                                 std::shared_ptr<const Orzma::Registration> registration,
+                                                                 winrt::Windows::UI::Core::CoreDispatcher dispatcher)
+{
+    return answerLater(std::move(environment), std::move(args), std::move(registration), std::move(dispatcher));
 }
 
 void Microsoft::Terminal::WebViews::AnswerPage(ICoreWebView2Environment* environment, ICoreWebView2WebResourceRequestedEventArgs* args, const std::wstring_view address, const std::shared_ptr<const std::string>& page)

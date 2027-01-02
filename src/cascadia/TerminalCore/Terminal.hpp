@@ -17,6 +17,7 @@
 #include "TextWatch.hpp"
 #include "../inc/ViMode.h"
 #include "../inc/RichPlacement.h"
+#include "../inc/OrzmaPages.h"
 
 #include <til/generational.h>
 #include <til/ticket_lock.h>
@@ -331,7 +332,12 @@ public:
 
     // Live pages and files over the output: doc/inline-pages.md.
     ::Microsoft::Terminal::RichPlacement::Host& Placements() noexcept;
-    // Where they are for somebody who looks at the screen now, scrolled up or not.
+    // The same for programs written for orzma, which don't print what they want.
+    void MountPage(std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content> content, const ::Microsoft::Terminal::Orzma::Place& place);
+    void UnmountPages(const std::vector<std::wstring>& instances);
+    void RemoveAllPlacements();
+    bool HasPlacements() const noexcept;
+    // Where they all are for somebody who looks at the screen now, scrolled up or not.
     std::vector<::Microsoft::Terminal::RichPlacement::Shown> VisiblePlacements();
     // Which types of content there is something to show with. Asked once, and only when a
     // program sends its first message: finding out takes longer than a start should.
@@ -512,6 +518,7 @@ private:
     ::Microsoft::Console::VirtualTerminal::ProgramStatus::Records _programStatus;
     // Live pages and files over the output. See TerminalPlacements.cpp.
     ::Microsoft::Terminal::RichPlacement::Host _placements;
+    ::Microsoft::Terminal::Orzma::Mounts _mounts;
     class PlacementGrid;
     std::function<std::vector<std::wstring>()> _pfnPlacementTypes;
 

@@ -105,11 +105,43 @@ RichPlacement::Host& Terminal::Placements() noexcept
 std::vector<RichPlacement::Shown> Terminal::VisiblePlacements()
 {
     _assertLocked();
-    if (_placements.Empty())
+    if (!HasPlacements())
     {
         return {};
     }
-    return _placements.Visible(PlacementGrid{ *this }, _GetMutableViewport().Top() - _VisibleStartIndex());
+    const PlacementGrid grid{ *this };
+    const auto scrolled = _GetMutableViewport().Top() - _VisibleStartIndex();
+    auto all = _placements.Visible(grid, scrolled);
+    _mounts.Visible(grid, scrolled, all);
+    return all;
+}
+
+bool Terminal::HasPlacements() const noexcept
+{
+    return !_placements.Empty() || !_mounts.Empty();
+}
+
+void Terminal::MountPage(std::shared_ptr<const RichPlacement::Content> content, const ::Microsoft::Terminal::Orzma::Place& place)
+{
+    _assertLocked();
+    PlacementGrid grid{ *this };
+    _mounts.Mount(std::move(content), place, grid, GetTickCount64());
+    _activeBuffer().NotifyPaintFrame();
+}
+
+void Terminal::UnmountPages(const std::vector<std::wstring>& instances)
+{
+    _assertLocked();
+    _mounts.Unmount(instances);
+    _activeBuffer().NotifyPaintFrame();
+}
+
+void Terminal::RemoveAllPlacements()
+{
+    _assertLocked();
+    _placements.Reset();
+    _mounts.Reset();
+    _activeBuffer().NotifyPaintFrame();
 }
 
 void Terminal::SetPlacementTypesCallback(std::function<std::vector<std::wstring>()> pfn) noexcept
@@ -154,10 +186,10 @@ void Terminal::ErasePlacements(const std::optional<DispatchTypes::EraseType> typ
     if (type)
     {
         _placements.Erasing(static_cast<int>(*type), PlacementGrid{ *this });
+        _activeBuffer().NotifyPaintFrame();
     }
     else
     {
-        _placements.Reset();
+        RemoveAllPlacements();
     }
-    _activeBuffer().NotifyPaintFrame();
 }

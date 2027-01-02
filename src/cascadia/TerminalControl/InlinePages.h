@@ -42,12 +42,18 @@ namespace Microsoft::Terminal::WebViews
             std::function<void()> Pressed;
             std::function<void(const std::wstring&)> OpenLink;
             std::function<bool(const PageKey&)> KeyPressed;
+            std::function<void(const ::Microsoft::Terminal::Orzma::PressedKey&)> ProgramKey;
+            // Whether somebody is typing in this terminal, or in a page in it.
+            std::function<bool()> HasKeyboard;
         };
 
         InlinePages(const winrt::Windows::UI::Xaml::Controls::Canvas& layer, HWND window, std::wstring self, std::shared_ptr<PageAnswers> answers, Owner owner);
         ~InlinePages() override;
 
         void Present(const PageFrame& frame) noexcept override;
+        void FocusPage(std::optional<std::wstring> instance) override;
+        void NavigatePage(std::wstring instance, ::Microsoft::Terminal::Orzma::Navigation navigation) override;
+        void TellPages(std::vector<std::wstring> instances, std::string message) override;
         void Close() noexcept;
 
         // After an answer was written down.
@@ -68,6 +74,7 @@ namespace Microsoft::Terminal::WebViews
         // To the page that is next to the top, and from there back to the terminal.
         bool TakeFocus();
         bool ReturnFocus();
+        bool HasFocus() const;
         // To the page that had it when somebody went to another window.
         bool ResumeFocus();
 
@@ -97,6 +104,8 @@ namespace Microsoft::Terminal::WebViews
             // When it was last on screen, and when its placement went away.
             ULONGLONG seen{ 0 };
             ULONGLONG gone{ 0 };
+            // Whether its program knows that it is there.
+            bool told{ false };
         };
 
         winrt::weak_ref<winrt::Windows::UI::Xaml::Controls::Canvas> _layer;
@@ -112,6 +121,8 @@ namespace Microsoft::Terminal::WebViews
         std::shared_ptr<const Content> _asking;
         std::weak_ptr<Page> _pressed;
         std::weak_ptr<Page> _under;
+        // The page that a program gives the keyboard to, once it is there.
+        std::wstring _focusNext;
         bool _terminalPressed{ false };
         bool _closed{ false };
         bool _dark{ true };
@@ -146,6 +157,8 @@ namespace Microsoft::Terminal::WebViews
         safe_void_coroutine _drawPictures();
         void _setBounds(const PageFrame& frame);
         void _drop(const std::shared_ptr<Page>& page);
+        void _tellShowing(Page& page, bool showing);
+        void _focusNow();
         void _ask(const PageFrame& frame);
         std::shared_ptr<Page> _at(winrt::Windows::Foundation::Point point);
         std::optional<winrt::Windows::Foundation::Rect> _rectOf(const Page& page);

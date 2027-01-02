@@ -104,6 +104,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void PersistToPath(const winrt::hstring& path, bool elevated);
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
         static int64_t TakePersistMicroseconds() noexcept;
+        static Windows::Foundation::Collections::ValueSet ProgramEnvironment(const winrt::guid& session);
         void OpenCWD();
         void Close();
         Windows::Foundation::Size CharacterDimensions() const;

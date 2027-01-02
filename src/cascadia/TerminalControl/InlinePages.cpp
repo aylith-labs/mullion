@@ -8,6 +8,7 @@
 
 using namespace ::Microsoft::Terminal::WebViews;
 using namespace winrt::Windows::UI::Xaml;
+namespace Orzma = ::Microsoft::Terminal::Orzma;
 namespace RichPlacement = ::Microsoft::Terminal::RichPlacement;
 namespace WF = winrt::Windows::Foundation;
 namespace WUXC = winrt::Windows::UI::Xaml::Controls;
@@ -25,6 +26,12 @@ namespace
     // One yes is for as many placements as a program likes, and each is a browser. So no more
     // than this many start in the time above, which is all of them twice.
     constexpr size_t MostStarts = 2 * RichPlacement::MaxPlacements;
+
+    // One that the mouse and the keyboard can go to.
+    bool usable(const auto& page)
+    {
+        return page.view && page.view->Current() == InlinePage::State::Live && (!page.content->program || page.content->program->registration->interactive);
+    }
 
     bool anyButton(const WUXI::PointerRoutedEventArgs& args)
     {
@@ -159,12 +166,18 @@ void InlinePages::_update()
         return;
     }
 
-    // What is no longer there may be back in a moment.
+    // What is no longer there may be back in a moment. Only a program that says what it wants
+    // takes one away for good.
     const auto now = GetTickCount64();
     std::erase_if(_pages, [&](const auto& page) {
         if (std::ranges::find(frame.pages, page->serial, &Shown::serial) != frame.pages.end())
         {
             return false;
+        }
+        if (page->content->program)
+        {
+            _drop(page);
+            return true;
         }
         page->gone = now;
         if (page->view)
@@ -229,6 +242,7 @@ void InlinePages::_update()
     _ask(frame);
     _hover(nullptr);
     _wait();
+    _focusNow();
 }
 
 std::shared_ptr<InlinePages::Page> InlinePages::_make(const Shown& shown)
@@ -248,7 +262,11 @@ std::shared_ptr<InlinePages::Page> InlinePages::_make(const Shown& shown)
     page->inside.Children().Append(page->picture);
     page->inside.Children().Append(page->text);
     page->frame = WUXC::Border{};
-    page->frame.BorderThickness({ 1, 1, 1, 1 });
+    if (!page->content->program)
+    {
+        // A program draws its own.
+        page->frame.BorderThickness({ 1, 1, 1, 1 });
+    }
     page->frame.Child(page->inside);
     _layer.get().Children().Append(page->frame);
 
@@ -265,8 +283,8 @@ void InlinePages::_reconcile(const std::shared_ptr<Page>& page, const Shown& sho
     if (page->content != shown.content)
     {
         // The same registration with something else in it.
-        const auto network = NetworkFor(page->content->meta, _self);
-        const auto sameBrowser = page->content->meta.type == shown.content->meta.type && page->content->meta.host == shown.content->meta.host && network == NetworkFor(shown.content->meta, _self);
+        const auto network = NetworkFor(*page->content, _self);
+        const auto sameBrowser = page->content->meta.type == shown.content->meta.type && page->content->meta.host == shown.content->meta.host && network == NetworkFor(*shown.content, _self);
         page->content = shown.content;
         page->picture.Source(nullptr);
         if (page->view)
@@ -347,6 +365,7 @@ void InlinePages::_startView(const std::shared_ptr<Page>& page)
             {
                 self->_show(*page, *shown);
                 self->_drawPictures();
+                self->_focusNow();
             }
             if (self->_under.lock() == page)
             {
@@ -372,7 +391,13 @@ void InlinePages::_startView(const std::shared_ptr<Page>& page)
         const auto self = weak.lock();
         return self && self->_owner.KeyPressed(key);
     };
-    page->view = std::make_shared<InlinePage>(_environments, page->content, NetworkFor(page->content->meta, _self), page->inside, _window, _layer.get(), std::move(owner));
+    owner.ProgramKey = [weak](const auto& key) {
+        if (const auto self = weak.lock())
+        {
+            self->_owner.ProgramKey(key);
+        }
+    };
+    page->view = std::make_shared<InlinePage>(_environments, page->content, NetworkFor(*page->content, _self), page->inside, _window, _layer.get(), std::move(owner));
     page->view->Start(_dark);
 }
 
@@ -400,6 +425,10 @@ void InlinePages::_show(Page& page, const Shown& shown)
     }
     page.picture.Visibility(picture ? Visibility::Visible : Visibility::Collapsed);
     page.text.Visibility(text ? Visibility::Visible : Visibility::Collapsed);
+    if (live)
+    {
+        _tellShowing(page, true);
+    }
     // So that nobody takes a page for text, or text for a page.
     if (live || picture || text)
     {
@@ -466,6 +495,7 @@ safe_void_coroutine InlinePages::_drawPictures()
 void InlinePages::_drop(const std::shared_ptr<Page>& page)
 {
     _stopView(*page);
+    _tellShowing(*page, false);
     if (const auto layer = _layer.get())
     {
         uint32_t index = 0;
@@ -475,6 +505,89 @@ void InlinePages::_drop(const std::shared_ptr<Page>& page)
         }
     }
 }
+
+// Once when it is there, and once when it isn't any more.
+void InlinePages::_tellShowing(Page& page, const bool showing)
+{
+    if (const auto& program = page.content->program; program && program->registration->bridge && std::exchange(page.told, showing) != showing)
+    {
+        program->Tell([&](auto& to) { to.Showing(program->registration->handle, program->instance, showing); });
+    }
+}
+
+#pragma region What a program wants
+
+// From its thread to ours. It may be faster than its page, which has to start first.
+void InlinePages::FocusPage(std::optional<std::wstring> instance)
+{
+    _dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weak = weak_from_this(), instance = std::move(instance)]() {
+        const auto self = weak.lock();
+        if (!self || self->_closed)
+        {
+            return;
+        }
+        self->_focusNext = instance.value_or(std::wstring{});
+        if (!instance)
+        {
+            self->ReturnFocus();
+        }
+        self->_focusNow();
+    });
+}
+
+void InlinePages::_focusNow()
+{
+    if (_focusNext.empty())
+    {
+        return;
+    }
+    const auto it = std::ranges::find_if(_pages, [&](const auto& page) { return page->content->program && page->content->id == _focusNext; });
+    if (it == _pages.end() || !(*it)->view || (*it)->view->Current() != InlinePage::State::Live)
+    {
+        return;
+    }
+    _focusNext.clear();
+    // It may not take the keyboard away from another pane, or from another window.
+    if ((*it)->content->program->registration->interactive && _visible && !(*it)->view->HasFocus() && _owner.HasKeyboard())
+    {
+        ReturnFocus();
+        (*it)->view->TakeFocus();
+    }
+}
+
+void InlinePages::NavigatePage(std::wstring instance, Orzma::Navigation navigation)
+{
+    _dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weak = weak_from_this(), instance = std::move(instance), navigation = std::move(navigation)]() {
+        if (const auto self = weak.lock())
+        {
+            for (const auto& page : self->_pages)
+            {
+                if (page->view && page->content->program && page->content->id == instance)
+                {
+                    page->view->Navigate(navigation);
+                }
+            }
+        }
+    });
+}
+
+void InlinePages::TellPages(std::vector<std::wstring> instances, std::string message)
+{
+    _dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weak = weak_from_this(), instances = std::move(instances), message = til::u8u16(message)]() {
+        if (const auto self = weak.lock())
+        {
+            for (const auto& page : self->_pages)
+            {
+                if (page->view && page->content->program && std::ranges::find(instances, page->content->id) != instances.end())
+                {
+                    page->view->Tell(message);
+                }
+            }
+        }
+    });
+}
+
+#pragma endregion
 
 // One question at a time, about the first page in view that nobody was asked about.
 void InlinePages::_ask(const PageFrame& frame)
@@ -645,8 +758,9 @@ void InlinePages::_setBounds(const PageFrame& frame)
         const auto shown = std::ranges::find(frame.pages, page->serial, &Shown::serial);
         if (page->view && shown != frame.pages.end() && shown->part)
         {
-            page->view->Surface().MoveTo({ (shown->left - shown->part->left) * frame.cell.width / frame.scale + 1,
-                                           (std::max(shown->top, 0) - shown->part->top) * frame.cell.height / frame.scale + 1 });
+            const auto edge = page->content->program ? 0.0f : 1.0f;
+            page->view->Surface().MoveTo({ (shown->left - shown->part->left) * frame.cell.width / frame.scale + edge,
+                                           (std::max(shown->top, 0) - shown->part->top) * frame.cell.height / frame.scale + edge });
         }
     }
 }
@@ -675,7 +789,7 @@ std::shared_ptr<InlinePages::Page> InlinePages::_at(const WF::Point point)
     std::shared_ptr<Page> found;
     for (const auto& page : _pages)
     {
-        if (page->view && page->view->Current() == InlinePage::State::Live && (!found || WUXC::Canvas::GetZIndex(page->frame) > WUXC::Canvas::GetZIndex(found->frame)))
+        if (usable(*page) && (!found || WUXC::Canvas::GetZIndex(page->frame) > WUXC::Canvas::GetZIndex(found->frame)))
         {
             if (const auto rect = _rectOf(*page); rect && RectHelper::Contains(*rect, point))
             {
@@ -696,7 +810,8 @@ void InlinePages::_hover(const std::shared_ptr<Page>& page)
     if (_under.lock() != page || !rect)
     {
         _under = rect ? page : nullptr;
-        _owner.Hover(rect ? std::optional{ Hovered{ page->content, page->view ? page->view->Address() : std::wstring{}, *rect } } : std::nullopt);
+        // A program has its own way to close what it shows.
+        _owner.Hover(rect && !page->content->program ? std::optional{ Hovered{ page->content, page->view ? page->view->Address() : std::wstring{}, *rect } } : std::nullopt);
     }
 }
 
@@ -750,6 +865,7 @@ bool InlinePages::PointerPressed(const WUXI::PointerRoutedEventArgs& args)
     {
         _terminalPressed = true;
         _pressed.reset();
+        _focusNext.clear();
         ReturnFocus();
         return false;
     }
@@ -773,12 +889,12 @@ bool InlinePages::PointerReleased(const WUXI::PointerRoutedEventArgs& args)
 }
 
 // Scrolling goes on through a page that comes under the pointer. Once somebody clicked in
-// it, the wheel is the page's.
+// it, the wheel is the page's. A program that shows one doesn't print on, so there it always is.
 bool InlinePages::PointerWheel(const WUXI::PointerRoutedEventArgs& args)
 {
     const auto layer = _layer.get();
     const auto page = _pages.empty() || !layer ? nullptr : _at(args.GetCurrentPoint(layer).Position());
-    if (!page || !page->view->HasFocus())
+    if (!page || (!page->view->HasFocus() && !page->content->program))
     {
         return false;
     }
@@ -800,7 +916,7 @@ bool InlinePages::TakeFocus()
     auto top = 0.0f;
     for (const auto& page : _pages)
     {
-        if (const auto rect = page->view && page->view->Current() == InlinePage::State::Live ? _rectOf(*page) : std::nullopt; rect && (!first || rect->Y < top))
+        if (const auto rect = usable(*page) ? _rectOf(*page) : std::nullopt; rect && (!first || rect->Y < top))
         {
             first = page;
             top = rect->Y;
@@ -816,6 +932,11 @@ bool InlinePages::TakeFocus()
 bool InlinePages::ResumeFocus()
 {
     return std::ranges::any_of(_pages, [](const auto& page) { return page->view && page->view->ResumeFocus(); });
+}
+
+bool InlinePages::HasFocus() const
+{
+    return std::ranges::any_of(_pages, [](const auto& page) { return page->view && page->view->HasFocus(); });
 }
 
 bool InlinePages::ReturnFocus()

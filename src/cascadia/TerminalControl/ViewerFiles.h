@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <OrzmaProtocol.h>
+
 #include "WebViewCallbacks.h"
 
 namespace Microsoft::Terminal::WebViews
@@ -28,5 +30,11 @@ namespace Microsoft::Terminal::WebViews
                                      winrt::Windows::UI::Core::CoreDispatcher dispatcher);
 
     // The same for a page that a program sent. It is the only thing that it can ask for.
+    // And for one of a program that was written for orzma: a page, or any file of a folder.
+    safe_void_coroutine AnswerProgram(winrt::com_ptr<ICoreWebView2Environment> environment,
+                                      winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> args,
+                                      std::shared_ptr<const ::Microsoft::Terminal::Orzma::Registration> registration,
+                                      winrt::Windows::UI::Core::CoreDispatcher dispatcher);
+
     void AnswerPage(ICoreWebView2Environment* environment, ICoreWebView2WebResourceRequestedEventArgs* args, std::wstring_view address, const std::shared_ptr<const std::string>& page);
 }

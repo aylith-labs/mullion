@@ -98,6 +98,19 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             // GH#11057: This is how terminals say that they support 24-bit color.
             environment.as_map().try_emplace(L"COLORTERM", L"truecolor");
 
+            // For programs that were written for orzma. These lead to one terminal, and so never on
+            // to another: not from the one that Mullion was started in, and not into WSL, where
+            // nothing could connect.
+            environment.as_map().erase(L"ORZMA_SOCK");
+            environment.as_map().erase(L"ORZMA_TOKEN");
+            if (_ownEnvironment)
+            {
+                for (const auto item : _ownEnvironment)
+                {
+                    environment.as_map().insert_or_assign(std::wstring{ item.Key() }, std::wstring{ winrt::unbox_value_or<hstring>(item.Value(), L"") });
+                }
+            }
+
             // The profile Guid does include the enclosing '{}'
             environment.as_map().insert_or_assign(L"WT_PROFILE_ID", Utils::GuidToString(_profileGuid));
 
@@ -351,6 +364,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             _environment = settings.TryLookup(L"environment").try_as<Windows::Foundation::Collections::ValueSet>();
             _profileGuid = unbox_prop_or<winrt::guid>(settings, L"profileGuid", _profileGuid);
             _shellIntegration = unbox_prop_or<bool>(settings, L"shellIntegration", false);
+            _ownEnvironment = settings.TryLookup(L"ownEnvironment").try_as<Windows::Foundation::Collections::ValueSet>();
             _keepRunning = unbox_prop_or<bool>(settings, L"keepRunning", false);
 
             _flags = 0;

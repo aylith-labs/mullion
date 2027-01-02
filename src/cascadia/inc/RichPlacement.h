@@ -32,6 +32,11 @@
 
 #include "../../buffer/out/PageAnchor.hpp"
 
+namespace Microsoft::Terminal::Orzma
+{
+    struct Source;
+}
+
 namespace Microsoft::Terminal::RichPlacement
 {
     // 4096 bytes less the "ESC ] 6473 ;" and "ESC \" around a body.
@@ -614,6 +619,8 @@ namespace Microsoft::Terminal::RichPlacement
         Metadata meta;
         std::string body;
         std::string png;
+        // Only for a page that came another way: inc/OrzmaPages.h.
+        std::shared_ptr<const Orzma::Source> program;
     };
 
     // Whether a PNG can be drawn, going by the size that it says it has.

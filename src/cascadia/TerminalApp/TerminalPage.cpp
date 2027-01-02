@@ -2849,6 +2849,7 @@ namespace winrt::TerminalApp::implementation
         TerminalConnection::ITerminalConnection connection{ nullptr };
 
         auto connectionType = profile.ConnectionType();
+        auto sessionId = settings.SessionId();
         Windows::Foundation::Collections::ValueSet valueSet;
 
         if (connectionType == TerminalConnection::AzureConnection::ConnectionType() &&
@@ -2905,6 +2906,18 @@ namespace winrt::TerminalApp::implementation
                 valueSet.Insert(L"shellIntegration", Windows::Foundation::PropertyValue::CreateBoolean(true));
             }
 
+            if (settingsInternal->ShowPagesInOutput())
+            {
+                if (sessionId == winrt::guid{})
+                {
+                    sessionId = ::Microsoft::Console::Utils::CreateGuid();
+                }
+                if (const auto own = TermControl::ProgramEnvironment(sessionId))
+                {
+                    valueSet.Insert(L"ownEnvironment", own);
+                }
+            }
+
             if (profile.KeepRunning())
             {
                 valueSet.Insert(L"keepRunning", Windows::Foundation::PropertyValue::CreateBoolean(true));
@@ -2925,9 +2938,9 @@ namespace winrt::TerminalApp::implementation
             valueSet.Insert(L"ambiguousIsWide", Windows::Foundation::PropertyValue::CreateBoolean(true));
         }
 
-        if (const auto id = settings.SessionId(); id != winrt::guid{})
+        if (sessionId != winrt::guid{})
         {
-            valueSet.Insert(L"sessionId", Windows::Foundation::PropertyValue::CreateGuid(id));
+            valueSet.Insert(L"sessionId", Windows::Foundation::PropertyValue::CreateGuid(sessionId));
         }
 
         connection.Initialize(valueSet);

@@ -164,6 +164,9 @@ namespace Microsoft.Terminal.Control
         void PersistToPath(String path, Boolean elevated);
         void PersistToPathInBackground(String path, Boolean elevated);
         static Int64 TakePersistMicroseconds();
+        // What programs written for orzma look for in the environment of a new connection, as
+        // strings. Null when there is nothing for them to find.
+        static Windows.Foundation.Collections.ValueSet ProgramEnvironment(Guid session);
         void OpenCWD();
         void Close();
         Windows.Foundation.Size CharacterDimensions { get; };

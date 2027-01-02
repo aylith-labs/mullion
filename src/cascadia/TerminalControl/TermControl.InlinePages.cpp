@@ -10,6 +10,7 @@
 #include "ControlInteractivity.h"
 #include "HyperlinkHtmlHost.h"
 #include "InlinePages.h"
+#include "OrzmaSocket.h"
 
 #include <LibraryResources.h>
 #include <winrt/Windows.UI.Text.h>
@@ -74,6 +75,19 @@ namespace
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
+    Windows::Foundation::Collections::ValueSet TermControl::ProgramEnvironment(const winrt::guid& session)
+    {
+        const auto address = ::Microsoft::Terminal::Orzma::AddressFor(session);
+        if (!address)
+        {
+            return nullptr;
+        }
+        Windows::Foundation::Collections::ValueSet environment;
+        environment.Insert(L"ORZMA_SOCK", winrt::box_value(winrt::hstring{ address->path }));
+        environment.Insert(L"ORZMA_TOKEN", winrt::box_value(winrt::hstring{ address->token }));
+        return environment;
+    }
+
     void TermControl::_startPages()
     {
         const auto weak = get_weak();
@@ -112,6 +126,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         owner.KeyPressed = [weak](const WebViews::PageKey& key) {
             const auto self = weak.get();
             return self && self->_pageKeyPressed(key);
+        };
+        owner.ProgramKey = [weak](const auto& key) {
+            if (const auto self = weak.get(); self && !self->_IsClosing())
+            {
+                self->_core->SendPressedKey(key);
+            }
+        };
+        owner.HasKeyboard = [weak]() {
+            const auto self = weak.get();
+            return self && (self->_focused || self->_inlinePages->HasFocus());
         };
         _inlinePages = std::make_shared<WebViews::InlinePages>(PagesCanvas(), reinterpret_cast<HWND>(OwningHwnd()), ::Microsoft::Terminal::Core::Terminal::ThisMachine(), _core->PageAnswers(), std::move(owner));
         _updatePagesTheme();
@@ -202,8 +226,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
-        const auto isUrl = link || _pageAsked->meta.IsUrl();
-        PageQuestionTitle().Text(link ? RS_(L"PageQuestionLink") : questionFor(_pageAsked->meta.type));
+        const auto isProgram = !link && _pageAsked->program;
+        const auto isUrl = !isProgram && (link || _pageAsked->meta.IsUrl());
+        PageQuestionTitle().Text(link ? RS_(L"PageQuestionLink") : isProgram ? RS_(L"PageQuestionProgram") : questionFor(_pageAsked->meta.type));
         const auto what = PageQuestionWhat();
         what.Inlines().Clear();
         const auto add = [&](const std::wstring_view text, const bool strong) {
@@ -228,17 +253,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             add(host, true);
             add(url.substr(start + host.size()), false);
         }
+        else if (isProgram)
+        {
+            const std::wstring_view path{ _pageAsked->program->path };
+            const auto name = path.rfind(L'\\') + 1;
+            add(path.substr(0, name), false);
+            add(path.substr(name), true);
+        }
         else
         {
             add(_pageAsked->meta.title, false);
         }
         PageQuestionWhatScroller().Visibility(what.Inlines().Size() ? Visibility::Visible : Visibility::Collapsed);
         PageQuestionWhatScroller().ChangeView(nullptr, 0.0, nullptr, true);
-        PageQuestionFrom().Text(link ? winrt::hstring{} : winrt::hstring{ fromWhere(_pageAsked->meta) });
+        PageQuestionFrom().Text(link ? winrt::hstring{} : isProgram ? RS_(L"PageQuestionProgramFrom") : winrt::hstring{ fromWhere(_pageAsked->meta) });
         PageQuestionFrom().Visibility(link ? Visibility::Collapsed : Visibility::Visible);
         PageQuestionShow().Content(winrt::box_value(link ? RS_(L"PageQuestionOpenLink") : RS_(L"PageQuestionShow/Content")));
         PageQuestionShow().Visibility(Visibility::Visible);
-        PageQuestionShowAll().Visibility(isUrl ? Visibility::Collapsed : Visibility::Visible);
+        PageQuestionShowAll().Visibility(isUrl || isProgram ? Visibility::Collapsed : Visibility::Visible);
         PageQuestionRefuse().Content(winrt::box_value(link ? RS_(L"PageQuestionLeaveLink") : RS_(L"PageQuestionRefuse/Content")));
         PageQuestionRefuse().Visibility(Visibility::Visible);
         PageQuestionRefuseAll().Visibility(Visibility::Collapsed);

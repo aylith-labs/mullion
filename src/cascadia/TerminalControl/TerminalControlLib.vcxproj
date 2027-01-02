@@ -69,6 +69,8 @@
     <ClInclude Include="PageLayer.h" />
     <ClInclude Include="InlinePage.h" />
     <ClInclude Include="InlinePages.h" />
+    <ClInclude Include="OrzmaScript.h" />
+    <ClInclude Include="OrzmaSocket.h" />
     <ClInclude Include="WebEmbedHost.h">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
     </ClInclude>
@@ -122,6 +124,7 @@
     <ClCompile Include="ViewerFiles.cpp" />
     <ClCompile Include="InlinePage.cpp" />
     <ClCompile Include="InlinePages.cpp" />
+    <ClCompile Include="OrzmaSocket.cpp" />
     <ClCompile Include="PublicProxy.cpp" />
     <ClCompile Include="ControlCore.InlinePages.cpp" />
     <ClCompile Include="TermControl.InlinePages.cpp" />

@@ -356,6 +356,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void PageLayer(std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> layer);
         void PageShowing(uint64_t serial, ::Microsoft::Terminal::RichPlacement::Showing showing);
         const std::shared_ptr<::Microsoft::Terminal::WebViews::PageAnswers>& PageAnswers() const noexcept { return _pageAnswers; }
+        // A key that somebody pressed in a page, and that its program wants.
+        void SendPressedKey(const ::Microsoft::Terminal::Orzma::PressedKey& key);
 
         // -------------------------------- WinRT Events ---------------------------------
         // clang-format off
@@ -539,6 +541,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::pair<std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer>, ::Microsoft::Terminal::WebViews::PageFrame> _presentingPages;
         std::shared_ptr<::Microsoft::Terminal::WebViews::PageAnswers> _pageAnswers{ std::make_shared<::Microsoft::Terminal::WebViews::PageAnswers>() };
         std::optional<bool> _showPages;
+        class ProgramPane;
+        std::shared_ptr<ProgramPane> _programPane;
+        void _connectPrograms();
         void _updatePageTypesUnderLock();
         void _framePainted();
         void _framePresenting();

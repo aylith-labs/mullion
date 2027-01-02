@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "InlinePage.h"
 #include "HyperlinkHtmlHost.h"
+#include "OrzmaScript.h"
 #include "ViewerFiles.h"
 
 #include <BrowserInput.h>
@@ -16,6 +17,7 @@
 using namespace ::Microsoft::Terminal::WebViews;
 namespace RichPlacement = ::Microsoft::Terminal::RichPlacement;
 namespace BrowserInput = ::Microsoft::Terminal::BrowserInput;
+namespace Orzma = ::Microsoft::Terminal::Orzma;
 namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
 namespace PublicProxy = ::Microsoft::Terminal::PublicProxy;
 using winrt::Microsoft::Terminal::Control::implementation::HyperlinkHtmlHost;
@@ -27,12 +29,15 @@ namespace
     using ContextMenuRequested = Event<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2, ICoreWebView2ContextMenuRequestedEventArgs>;
     using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
     using FocusChanged = Event<ICoreWebView2FocusChangedEventHandler, ICoreWebView2Controller, IUnknown>;
+    using FrameCreated = Event<ICoreWebView2FrameCreatedEventHandler, ICoreWebView2, ICoreWebView2FrameCreatedEventArgs>;
+    using FrameMessageReceived = Event<ICoreWebView2FrameWebMessageReceivedEventHandler, ICoreWebView2Frame, ICoreWebView2WebMessageReceivedEventArgs>;
     using MessageReceived = Event<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2, ICoreWebView2WebMessageReceivedEventArgs>;
     using MoveFocusRequested = Event<ICoreWebView2MoveFocusRequestedEventHandler, ICoreWebView2Controller, ICoreWebView2MoveFocusRequestedEventArgs>;
     using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
     using ProcessFailed = Event<ICoreWebView2ProcessFailedEventHandler, ICoreWebView2, ICoreWebView2ProcessFailedEventArgs>;
     using ProgramStarting = Event<ICoreWebView2LaunchingExternalUriSchemeEventHandler, ICoreWebView2, ICoreWebView2LaunchingExternalUriSchemeEventArgs>;
     using ScriptAdded = Completed<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler, const wchar_t>;
+    using SourceChanged = Event<ICoreWebView2SourceChangedEventHandler, ICoreWebView2, ICoreWebView2SourceChangedEventArgs>;
     using ResourceRequested = Event<ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2, ICoreWebView2WebResourceRequestedEventArgs>;
 
     // A page that gets the keyboard later than this after a click took it by itself.
@@ -59,6 +64,7 @@ namespace
         case PageNetwork::None:
             return L"Inline";
         case PageNetwork::Here:
+        case PageNetwork::Program:
             return L"InlineHere";
         default:
             return fmt::format(FMT_COMPILE(L"Inline{:016x}"), til::hash(host));
@@ -93,11 +99,12 @@ namespace
     }
 }
 
-PageNetwork Microsoft::Terminal::WebViews::NetworkFor(const RichPlacement::Metadata& meta, const std::wstring_view self)
+PageNetwork Microsoft::Terminal::WebViews::NetworkFor(const RichPlacement::Content& content, const std::wstring_view self)
 {
-    return !meta.IsUrl()      ? PageNetwork::None :
-           meta.host == self ? PageNetwork::Here :
-                               PageNetwork::Public;
+    return content.program            ? PageNetwork::Program :
+           !content.meta.IsUrl()      ? PageNetwork::None :
+           content.meta.host == self ? PageNetwork::Here :
+                                       PageNetwork::Public;
 }
 
 #pragma region PageEnvironments
@@ -143,6 +150,9 @@ void PageEnvironments::Get(const PageNetwork which, Then then)
         {
             hr = HyperlinkHtmlHost::CreateEnvironment(L"Public", publicOnly(port), handler.get());
         }
+        break;
+    case PageNetwork::Program:
+        hr = HyperlinkHtmlHost::CreateEnvironment(L"Programs", {}, handler.get(), L"orzma");
         break;
     }
     if (FAILED(hr))
@@ -295,28 +305,55 @@ HRESULT InlinePage::_configure()
     LOG_IF_FAILED(controller->put_IsVisible(_visible));
     if (_file.empty())
     {
-        return _keepFromClipboard();
+        return _addScripts();
     }
     _navigate();
     return S_OK;
 }
 
-// And then goes there. The script has to be in place before.
-HRESULT InlinePage::_keepFromClipboard()
+// And then goes there. What runs before the page's own scripts has to be in place before.
+HRESULT InlinePage::_addScripts()
 {
-    return _webView->AddScriptToExecuteOnDocumentCreated(noClipboard, make_callback<ScriptAdded>([alive = _alive, this](const HRESULT hr, const wchar_t*) {
-                                                                          if (!*alive || !_webView)
-                                                                          {
-                                                                              return;
-                                                                          }
-                                                                          if (FAILED_LOG(hr))
-                                                                          {
-                                                                              _stop();
-                                                                              return;
-                                                                          }
-                                                                          _ready = true;
-                                                                          _navigate();
-                                                                      }).get());
+    std::vector<std::wstring> scripts;
+    const auto& program = _content->program;
+    // What a program shows of its own is no worse than what it could copy by itself.
+    if (!program || _content->meta.IsUrl())
+    {
+        scripts.emplace_back(noClipboard);
+    }
+    if (program)
+    {
+        _secret = Orzma::details::hex(Orzma::details::random());
+        scripts.push_back(Orzma::PageScript(*program->registration, _secret));
+        scripts.insert(scripts.end(), program->registration->preload.begin(), program->registration->preload.end());
+    }
+    if (scripts.empty())
+    {
+        _ready = true;
+        _navigate();
+        return S_OK;
+    }
+    _scripts = scripts.size();
+    for (const auto& script : scripts)
+    {
+        RETURN_IF_FAILED(_webView->AddScriptToExecuteOnDocumentCreated(script.c_str(), make_callback<ScriptAdded>([alive = _alive, this](const HRESULT hr, const wchar_t*) {
+                                                                                           if (!*alive || !_webView)
+                                                                                           {
+                                                                                               return;
+                                                                                           }
+                                                                                           if (FAILED_LOG(hr))
+                                                                                           {
+                                                                                               _stop();
+                                                                                               return;
+                                                                                           }
+                                                                                           if (--_scripts == 0)
+                                                                                           {
+                                                                                               _ready = true;
+                                                                                               _navigate();
+                                                                                           }
+                                                                                       }).get()));
+    }
+    return S_OK;
 }
 
 // What a page may not do. Every one of these has to work, or there is none.
@@ -346,7 +383,7 @@ HRESULT InlinePage::_lockDown()
 
     const auto webView18 = _webView.try_as<ICoreWebView2_18>();
     RETURN_HR_IF_NULL(E_NOINTERFACE, webView18);
-    RETURN_IF_FAILED(webView18->put_IsMuted(TRUE));
+    RETURN_IF_FAILED(webView18->put_IsMuted(_network != PageNetwork::Program));
 
     EventRegistrationToken token{};
     RETURN_IF_FAILED(webView18->add_PermissionRequested(make_callback<PermissionRequested>([](ICoreWebView2PermissionRequestedEventArgs* args) {
@@ -396,6 +433,12 @@ HRESULT InlinePage::_lockDown()
                                                             }).get(),
                                                             &token));
 
+    if (_network == PageNetwork::Program)
+    {
+        RETURN_IF_FAILED(settings->put_IsWebMessageEnabled(TRUE));
+        return _answerProgram(webView18.get());
+    }
+
     const auto& type = _content->meta.type;
     const auto viewer = _network == PageNetwork::None && type != L"text/html";
     RETURN_IF_FAILED(settings->put_IsWebMessageEnabled(viewer));
@@ -439,6 +482,172 @@ HRESULT InlinePage::_lockDown()
     return WatchViewerRequests(_webView.get());
 }
 
+// The other end of OrzmaScript.h, and the addresses that only this page has.
+HRESULT InlinePage::_answerProgram(ICoreWebView2_18* webView)
+{
+    EventRegistrationToken token{};
+    RETURN_IF_FAILED(webView->add_WebMessageReceived(make_callback<MessageReceived>([alive = _alive, this](ICoreWebView2WebMessageReceivedEventArgs* args) {
+                                                         if (*alive)
+                                                         {
+                                                             _programMessage(args, false);
+                                                         }
+                                                     }).get(),
+                                                     &token));
+    RETURN_IF_FAILED(webView->add_FrameCreated(make_callback<FrameCreated>([alive = _alive, this](ICoreWebView2FrameCreatedEventArgs* args) {
+                                                   winrt::com_ptr<ICoreWebView2Frame> frame;
+                                                   THROW_IF_FAILED(args->get_Frame(frame.put()));
+                                                   EventRegistrationToken token{};
+                                                   THROW_IF_FAILED(frame.as<ICoreWebView2Frame2>()->add_WebMessageReceived(make_callback<FrameMessageReceived>([alive, this](ICoreWebView2WebMessageReceivedEventArgs* args) {
+                                                                                                                               if (*alive)
+                                                                                                                               {
+                                                                                                                                   _programMessage(args, true);
+                                                                                                                               }
+                                                                                                                           }).get(),
+                                                                                                                           &token));
+                                               }).get(),
+                                               &token));
+
+    const auto& registration = _content->program->registration;
+    if (registration->kind == Orzma::Kind::Url)
+    {
+        if (!registration->bridge)
+        {
+            return S_OK;
+        }
+        return webView->add_SourceChanged(make_callback<SourceChanged>([alive = _alive, this](ICoreWebView2SourceChangedEventArgs*) {
+                                              if (*alive)
+                                              {
+                                                  const auto& program = *_content->program;
+                                                  program.Tell([&](auto& to) { to.AddressChanged(program.registration->handle, program.instance, Address()); });
+                                              }
+                                          }).get(),
+                                          &token);
+    }
+    RETURN_IF_FAILED(webView->add_WebResourceRequested(make_callback<ResourceRequested>([alive = _alive, this](ICoreWebView2WebResourceRequestedEventArgs* args) {
+                                                           if (*alive)
+                                                           {
+                                                               winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> kept;
+                                                               kept.copy_from(args);
+                                                               AnswerProgram(_environment, std::move(kept), _content->program->registration, _dispatcher);
+                                                           }
+                                                       }).get(),
+                                                       &token));
+    winrt::com_ptr<ICoreWebView2_22> webView22;
+    if (SUCCEEDED(webView->QueryInterface(webView22.put())))
+    {
+        return webView22->AddWebResourceRequestedFilterWithRequestSourceKinds(L"orzma://*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
+    }
+#pragma warning(suppress : 4996) // An older WebView2 has only this one.
+    return webView->AddWebResourceRequestedFilter(L"orzma://*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+}
+
+void InlinePage::_programMessage(ICoreWebView2WebMessageReceivedEventArgs* args, const bool inFrame)
+{
+    const auto& program = *_content->program;
+    const auto& registration = *program.registration;
+    wil::unique_cotaskmem_string text;
+    if (SUCCEEDED(args->TryGetWebMessageAsString(&text)))
+    {
+        const auto key = Orzma::ReadPressedKey(text.get(), _secret);
+        const auto keys = registration.keys.load();
+        if (key && keys && Orzma::Wants(*keys, key->vkey, key->Sign(), key->held))
+        {
+            _owner.ProgramKey(*key);
+        }
+        return;
+    }
+    if (inFrame || FAILED_LOG(args->get_WebMessageAsJson(&text)))
+    {
+        return;
+    }
+    const auto message = Orzma::details::parse(til::u16u8(text.get()));
+    if (!message || !message->isObject())
+    {
+        return;
+    }
+    const auto kind = Orzma::details::text(*message, "kind").value_or("");
+    if (kind == "orzma.ready")
+    {
+        // They may have changed since the script was made.
+        if (const auto keys = registration.keys.load())
+        {
+            Tell(til::u8u16(Orzma::KeysMessage(*keys)));
+        }
+    }
+    else if (registration.bridge && kind == "orzma.call")
+    {
+        const auto id = Orzma::details::text(*message, "reqId");
+        const auto method = Orzma::details::text(*message, "method");
+        if (!id || id->empty() || !method)
+        {
+            return;
+        }
+        if (const auto to = program.program.lock())
+        {
+            to->Call(registration.handle, program.instance, *id, *method, (*message)["params"]);
+        }
+        else
+        {
+            Json::Value answer{ Json::objectValue };
+            answer["kind"] = "orzma";
+            answer["reqId"] = *id;
+            answer["ok"] = false;
+            answer["error"] = "owner_disconnected";
+            Tell(til::u8u16(Orzma::details::line(answer)));
+        }
+    }
+    else if (registration.bridge && kind == "orzma.emit")
+    {
+        if (const auto event = Orzma::details::text(*message, "event"))
+        {
+            program.Tell([&](auto& to) { to.Event(registration.handle, *event, (*message)["payload"]); });
+        }
+    }
+}
+
+void InlinePage::Tell(const std::wstring& message)
+{
+    if (_webView)
+    {
+        LOG_IF_FAILED(_webView->PostWebMessageAsJson(message.c_str()));
+    }
+}
+
+void InlinePage::Navigate(const Orzma::Navigation& navigation)
+{
+    if (!_webView || !_ready)
+    {
+        return;
+    }
+    switch (navigation.action)
+    {
+    case Orzma::Navigation::Action::Back:
+        LOG_IF_FAILED(_webView->GoBack());
+        break;
+    case Orzma::Navigation::Action::Forward:
+        LOG_IF_FAILED(_webView->GoForward());
+        break;
+    case Orzma::Navigation::Action::Reload:
+        LOG_IF_FAILED(_webView->Reload());
+        break;
+    case Orzma::Navigation::Action::To:
+        if (_content->meta.IsUrl())
+        {
+            LOG_IF_FAILED(_webView->Navigate(navigation.url.c_str()));
+        }
+        break;
+    }
+}
+
+void InlinePage::_focusIsHere(const bool here)
+{
+    if (std::exchange(_hasFocus, here) != here && _content->program)
+    {
+        const auto& program = *_content->program;
+        program.Tell([&](auto& to) { to.FocusChanged(program.registration->handle, program.instance, here); });
+    }
+}
+
 HRESULT InlinePage::_listen()
 {
     const auto controller = _surface->Controller();
@@ -464,7 +673,7 @@ HRESULT InlinePage::_listen()
                                                   {
                                                       return;
                                                   }
-                                                  _hasFocus = true;
+                                                  _focusIsHere(true);
                                                   if (GetTickCount64() - _focusGiven > FocusTime)
                                                   {
                                                       // It took it. Somebody is typing.
@@ -476,7 +685,8 @@ HRESULT InlinePage::_listen()
                                                    if (*alive)
                                                    {
                                                        // There is no active window of ours then.
-                                                       _hadFocus = std::exchange(_hasFocus, false) && ::GetActiveWindow() != _surface->Parent();
+                                                       _hadFocus = _hasFocus && ::GetActiveWindow() != _surface->Parent();
+                                                       _focusIsHere(false);
                                                    }
                                                }).get(),
                                                &token));
@@ -503,7 +713,7 @@ HRESULT InlinePage::_listen()
                                                                    // A way to type a character, or half a shortcut.
                                                                    return;
                                                                }
-                                                               _hasFocus = true;
+                                                               _focusIsHere(true);
                                                                if (_owner.KeyPressed({ key, status.ScanCode, IsDown(VK_CONTROL), status.IsMenuKeyDown || IsDown(VK_MENU), IsDown(VK_SHIFT), IsDown(VK_LWIN) || IsDown(VK_RWIN) }))
                                                                {
                                                                    LOG_IF_FAILED(args->put_Handled(TRUE));
@@ -517,6 +727,7 @@ void InlinePage::_navigate()
 {
     const auto address = !_file.empty()                     ? ViewerInput::PageAddress(_file, _dark) :
                          _network == PageNetwork::None ? _address :
+                         _content->program              ? Orzma::AddressOf(*_content->program->registration) :
                                                          _content->meta.url;
     if (FAILED_LOG(_webView->Navigate(address.c_str())))
     {
@@ -560,10 +771,15 @@ void InlinePage::_navigationStarting(ICoreWebView2NavigationStartingEventArgs* a
                 _file.empty() ? whole == page :
                                 whole.substr(0, whole.rfind(L'&')) == std::wstring_view{ page }.substr(0, page.rfind(L'&'));
     }
+    else if (const auto origin = _content->program ? _content->program->registration->Origin() : std::wstring{}; !origin.empty())
+    {
+        // A page of its own stays there. What is in a part of it may come from anywhere.
+        stays = uri.starts_with(origin) || leads == BrowserInput::Leads::InThePage || (inFrame && leads == BrowserInput::Leads::OnTheWeb);
+    }
     else
     {
         stays = leads == BrowserInput::Leads::InThePage ||
-                (leads == BrowserInput::Leads::OnTheWeb && (_network == PageNetwork::Here || !RichPlacement::IsLocalHost(RichPlacement::HostOf(uri))));
+                (leads == BrowserInput::Leads::OnTheWeb && (_network != PageNetwork::Public || !RichPlacement::IsLocalHost(RichPlacement::HostOf(uri))));
     }
     if (stays)
     {
@@ -571,7 +787,7 @@ void InlinePage::_navigationStarting(ICoreWebView2NavigationStartingEventArgs* a
     }
     LOG_IF_FAILED(args->put_Cancel(TRUE));
     BOOL clicked = FALSE;
-    if (_network == PageNetwork::None && !inFrame && SUCCEEDED_LOG(args->get_IsUserInitiated(&clicked)) && clicked)
+    if (!_content->meta.IsUrl() && !inFrame && SUCCEEDED_LOG(args->get_IsUserInitiated(&clicked)) && clicked)
     {
         _openLink(uri);
     }
@@ -673,7 +889,7 @@ void InlinePage::TakeFocus()
     if (const auto controller = _webView ? _surface->Controller() : nullptr; controller && ::GetActiveWindow() == _surface->Parent())
     {
         _focusGiven = GetTickCount64();
-        _hasFocus = SUCCEEDED_LOG(controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC));
+        _focusIsHere(SUCCEEDED_LOG(controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)));
     }
 }
 
@@ -682,7 +898,9 @@ void InlinePage::ReturnFocus()
     _focusGiven = 0;
     _hadFocus = false;
     const auto parent = _surface->Parent();
-    if (parent && std::exchange(_hasFocus, false) && ::GetActiveWindow() == parent)
+    const auto had = _hasFocus;
+    _focusIsHere(false);
+    if (parent && had && ::GetActiveWindow() == parent)
     {
         ::SetFocus(parent);
     }

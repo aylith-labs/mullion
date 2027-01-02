@@ -107,6 +107,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         til::env _initialEnv{};
         guid _profileGuid{};
         bool _shellIntegration{ false };
+        Windows::Foundation::Collections::ValueSet _ownEnvironment{ nullptr };
 
         // For "Keep running"
         bool _keepRunning{ false };

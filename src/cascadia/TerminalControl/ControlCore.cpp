@@ -385,7 +385,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // there is nothing to do.
     void ControlCore::_framePainted()
     {
-        if (!_pageLayer || (_pageFrame.pages.empty() && _terminal->Placements().Empty()))
+        if (!_pageLayer || (_pageFrame.pages.empty() && !_terminal->HasPlacements()))
         {
             return;
         }
@@ -464,6 +464,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 conpty.ReparentWindow(_owningHwnd);
             }
+            _connectPrograms();
 
             // This event is explicitly revoked in the destructor: does not need weak_ref
             _connectionOutputEventRevoker = _connection.TerminalOutput(winrt::auto_revoke, { this, &ControlCore::_connectionOutputHandler });

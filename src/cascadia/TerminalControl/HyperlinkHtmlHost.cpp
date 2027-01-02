@@ -281,7 +281,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
     CATCH_RETURN()
 
-    HRESULT HyperlinkHtmlHost::CreateEnvironment(const std::wstring& folder, const std::wstring& arguments, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler) noexcept
+    HRESULT HyperlinkHtmlHost::CreateEnvironment(const std::wstring& folder, const std::wstring& arguments, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler, const wchar_t* scheme) noexcept
     try
     {
         const auto& loader = webView2Loader();
@@ -292,6 +292,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto options = ::Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
         RETURN_IF_NULL_ALLOC(options);
         RETURN_IF_FAILED(options->put_AdditionalBrowserArguments(arguments.c_str()));
+        if (scheme)
+        {
+            // Pages that live at addresses like this count as much as those from https.
+            const auto registration = ::Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>(scheme);
+            RETURN_IF_NULL_ALLOC(registration);
+            RETURN_IF_FAILED(registration->put_IsSecure(TRUE));
+            RETURN_IF_FAILED(registration->put_HasAuthorityComponent(TRUE));
+            ::Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> options4;
+            RETURN_IF_FAILED(options.As(&options4));
+            ICoreWebView2CustomSchemeRegistration* registrations{ registration.Get() };
+            RETURN_IF_FAILED(options4->SetCustomSchemeRegistrations(1, &registrations));
+        }
         const auto path = webView2UserDataFolder() + L"-" + folder;
         return loader.createEnvironmentWithOptions(nullptr, path.c_str(), options.Get(), handler);
     }

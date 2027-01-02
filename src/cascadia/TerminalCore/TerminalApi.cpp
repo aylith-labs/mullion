@@ -292,6 +292,10 @@ void Terminal::UseAlternateScreenBuffer(const TextAttribute& attrs)
                                               _mainBuffer->GetRenderer());
     _mainBuffer->SetAsActiveBuffer(false);
     _placements.ClearAlternate();
+    if (!_mounts.Empty())
+    {
+        _mounts.EnterAlternate(GetTickCount64());
+    }
 
     // Copy our cursor state to the new buffer's cursor
     {
@@ -341,6 +345,7 @@ void Terminal::UseMainScreenBuffer()
 
     _mainBuffer->SetAsActiveBuffer(true);
     _placements.ClearAlternate();
+    _mounts.LeaveAlternate();
 
     if (_deferredResize.has_value())
     {
