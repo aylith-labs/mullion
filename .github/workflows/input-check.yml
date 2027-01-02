@@ -1,0 +1,69 @@
+# The mouse, the keys and an input method in a browser pane, for real. A GitHub runner has a desktop
+# that nobody is at, so nothing takes anybody's focus. By hand, after a change to how a page gets its
+# input:
+#
+#   gh workflow run input-check.yml --repo aylith-labs/mullion [-f build=<id of a Build run>]
+#
+# The screenshots are in the artifacts.
+name: Input check
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'The Build run to test. Empty for the newest good one on main'
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [page, input-method]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          $build = $env:BUILD ? $env:BUILD : (gh run list --repo $env:REPO --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download $build --repo $env:REPO --name dev-payload --dir C:\payload
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tools/New-PortableTestCopy.ps1 -From C:\payload\test-staged -To C:\MullionTest
+
+      - name: Add Japanese
+        if: matrix.test == 'input-method'
+        shell: pwsh
+        run: |
+          # Microsoft's own takes over ten minutes to install here.
+          choco install googlejapaneseinput -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tip = '0411:{D5A86FD5-5308-47EA-AD16-9C4EB160EC3C}{773EB24E-CA1D-4B1B-B420-FA985BB0B80D}'
+          $languages = Get-WinUserLanguageList
+          $languages.Add('ja-JP')
+          $languages[-1].InputMethodTips.Clear()
+          $languages[-1].InputMethodTips.Add($tip)
+          Set-WinUserLanguageList $languages -Force
+
+      - name: Test
+        shell: pwsh
+        run: ./tools/input-check/${{ matrix.test }}.ps1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.test }}
+          path: C:\results

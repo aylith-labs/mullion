@@ -56,7 +56,7 @@ keys, focus, the profile. `BrowserPaneContent` (TerminalApp) is the toolbar arou
 `TerminalPage.Browser.cpp` is what the window does with one. `inc/BrowserInput.h` decides what an
 address, a link and a key mean; it has no WinRT in it and is tested in `BrowserInputTests.cpp`.
 
-Two things have to be right for the keyboard:
+Three things have to be right for the keyboard:
 
 - **XAML doesn't know that a page has the focus.** The pane's `PageArea` has XAML's focus for it, and
   gives the page the keyboard once it has. When XAML moves its focus somewhere else, the pane takes
@@ -64,6 +64,27 @@ Two things have to be right for the keyboard:
 - **A page waits while its keys are looked at.** `AcceleratorKeyPressed` comes before the page gets
   the key, and answers at once. What the key does happens after that, because an action may close the
   page. `AllowHostInputProcessing` does nothing with visual hosting.
+- **A press waits until the page has the keyboard.** On every press XAML takes the keyboard to a
+  window of its own, for about 2 ms. A list (`<select>`) that the press opened would close again.
+  `WebViewSurface` therefore gives the page the keyboard first and the press after that.
 
 The profile is in `LocalState\WebView2` of the package, or in `settings\WebView2` of the portable
 build.
+
+## Measured
+
+On 2 January 2027, with a window of 130 by 32 characters on a 150 % display, a page that says when it
+draws, and WebView2's own processes counted.
+
+| | |
+|---|---|
+| From a terminal tab to a page that is open, 50 times | The page draws after 17.9 ms (median), 23.7 ms at the slowest |
+| From one terminal tab to another, for comparison | Mullion answers after 14.0 ms (median), 20.2 ms at the slowest |
+| Times the page was loaded meanwhile | 1 |
+| Memory with no page | 85 MB |
+| With one page | 87 MB, and 191 MB in WebView2 |
+| With five pages | 92 MB, and 313 MB in WebView2 |
+
+A page in a tab that is not shown stays alive and draws nothing. Also checked: typing Japanese through
+an input method, in a page and in the address box, and a page on another machine's localhost through
+an SSH forward.

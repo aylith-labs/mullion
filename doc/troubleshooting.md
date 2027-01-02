@@ -501,6 +501,16 @@ For Mullion this means:
 - Don't press what opens a browser or Explorer, or copies: the first two open on the
   real desktop, and the clipboard is shared with it.
 
+**Real keys, a real mouse or an input method** don't reach a desktop of its own. A GitHub
+runner has a desktop that nobody is at, and [`input-check.yml`](../.github/workflows/input-check.yml)
+uses it for the browser pane: `tools/input-check/` has the keys, the mouse, the screenshots and
+the page that says what it got. Three things to know there:
+
+- Everything is elevated, and Mullion opens no page in an elevated window. `StartPlain` in
+  `Input.cs` takes the administrator rights away. A scheduled task with `RunLevel Limited` does not.
+- `SetCursorPos` moves the pointer, and XAML hears nothing of it: no drag, no hover. Send a move.
+- Microsoft's input methods take over ten minutes to install. Google's for Japanese takes one.
+
 ## Local build traps, retained for reference
 
 Builds happen in CI now (see the build section of `AGENTS.md`), so none of these
