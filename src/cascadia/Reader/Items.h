@@ -31,4 +31,7 @@ namespace Mullion::Reader
     Result CompileHlsl(const std::wstring& target, Input input);
 
     Result FromBytes(std::vector<std::byte> bytes);
+
+    // For the tests: an animation takes longer than anyone would wait.
+    inline bool s_slow = false;
 }

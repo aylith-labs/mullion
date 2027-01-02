@@ -99,6 +99,7 @@ namespace
         static const auto test = GetEnvironmentVariableW(L"MULLION_READER_TEST", nullptr, 0) != 0;
         s_nonsense = false;
         s_late = false;
+        s_slow = false;
         if (!test)
         {
             return;
@@ -151,6 +152,10 @@ namespace
         else if (what.starts_with("late"))
         {
             s_late = true;
+        }
+        else if (what.starts_with("slow"))
+        {
+            s_slow = true;
         }
     }
 
@@ -291,6 +296,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
     if (!pipe || GetFileType(pipe.get()) != FILE_TYPE_PIPE)
     {
         return 1;
+    }
+    // And for a reader that starts, but never says a word.
+    wchar_t test[8]{};
+    if (GetEnvironmentVariableW(L"MULLION_READER_TEST", &test[0], ARRAYSIZE(test)) && std::wstring_view{ &test[0] } == L"silent")
+    {
+        hang();
     }
     winrt::init_apartment();
     while (serve(pipe.get()))

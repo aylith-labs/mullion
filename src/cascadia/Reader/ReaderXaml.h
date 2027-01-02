@@ -161,7 +161,15 @@ namespace Mullion::Reader
             return host.empty() ? path.substr(std::min<size_t>(path.size(), 1)) : L"\\\\" + std::wstring{ host } + path;
         }
 
-        inline bool CanBeRead(const HANDLE file, const Streams::IBuffer& bytes)
+        enum class Verdict
+        {
+            Bad,
+            Good,
+            // An animation that takes too long to go through: nobody knows about the rest.
+            OnlyFirstFrame,
+        };
+
+        inline Verdict Check(const HANDLE file, const Streams::IBuffer& bytes)
         {
             // Small, since only whether it can be read matters.
             Job job{ .op = Op::Picture, .flags = Flags::EveryFrame, .file = file, .maxWidth = 64, .maxHeight = 64, .limit = std::chrono::seconds{ 20 } };
@@ -170,16 +178,37 @@ namespace Mullion::Reader
                 SetInput(job, {}, bytes);
             }
             Pixels pixels;
-            const auto outcome = ReadPixels(Shared(), job, pixels).outcome;
+            const auto answer = ReadPixels(Shared(), job, pixels);
+            if (answer.outcome == Outcome::Ok && answer.reply.onlyFirst)
+            {
+                return Verdict::OnlyFirstFrame;
+            }
             // Without a reader nothing was found out.
-            return outcome == Outcome::Ok || outcome == Outcome::NoReader;
+            return answer.outcome == Outcome::Ok || answer.outcome == Outcome::NoReader ? Verdict::Good : Verdict::Bad;
+        }
+
+        // The first frame alone, for a screen. Nothing if it can't be read.
+        inline Streams::IBuffer FirstFrame(const HANDLE file, const Streams::IBuffer& bytes)
+        {
+            Job job{ .op = Op::Picture, .flags = Flags::Straight, .file = file, .maxWidth = 3840, .maxHeight = 3840 };
+            if (!file)
+            {
+                SetInput(job, {}, bytes);
+            }
+            Pixels pixels;
+            return ReadPixels(Shared(), job, pixels).outcome == Outcome::Ok ? ToBmp(pixels) : nullptr;
         }
 
         // Every pane of a profile shows the same one.
-        inline bool CanFileBeRead(const std::wstring& path)
+        inline Verdict CheckFile(const std::wstring& path)
         {
+            struct Known
+            {
+                std::pair<uint64_t, uint64_t> version;
+                Verdict verdict;
+            };
             static std::mutex mutex;
-            static std::map<std::wstring, std::pair<uint64_t, uint64_t>> known;
+            static std::map<std::wstring, Known> known;
 
             const auto file = OpenForReading(path.c_str());
             FILETIME time{};
@@ -187,24 +216,24 @@ namespace Mullion::Reader
             if (!file || !GetFileTime(file.get(), nullptr, nullptr, &time) || !GetFileSizeEx(file.get(), &size))
             {
                 // XAML will find the same, and that does no harm.
-                return true;
+                return Verdict::Good;
             }
             const std::pair version{ uint64_t{ time.dwHighDateTime } << 32 | time.dwLowDateTime, static_cast<uint64_t>(size.QuadPart) };
             {
                 const std::lock_guard lock{ mutex };
-                if (const auto it = known.find(path); it != known.end() && it->second == version)
+                if (const auto it = known.find(path); it != known.end() && it->second.version == version)
                 {
-                    return true;
+                    return it->second.verdict;
                 }
             }
             // Not with the lock: one that hangs would keep all the others from being shown.
-            if (!CanBeRead(file.get(), nullptr))
+            const auto verdict = Check(file.get(), nullptr);
+            if (verdict != Verdict::Bad)
             {
-                return false;
+                const std::lock_guard lock{ mutex };
+                known.insert_or_assign(path, Known{ version, verdict });
             }
-            const std::lock_guard lock{ mutex };
-            known.insert_or_assign(path, version);
-            return true;
+            return verdict;
         }
 
         // Nothing at all: the image then says that it failed, as with any other damaged file.
@@ -235,6 +264,20 @@ namespace Mullion::Reader
         const auto shown = details::Readable(bytes, maxWidth, maxHeight);
         co_await winrt::resume_foreground(dispatcher);
         details::Give(image, shown);
+    }
+
+    // The same for somebody who waits for it, and throws if it can't be shown.
+    inline winrt::Windows::Foundation::IAsyncAction FillAndWait(const Imaging::BitmapImage image, const Streams::IBuffer bytes, const uint32_t maxWidth, const uint32_t maxHeight)
+    {
+        const auto dispatcher = image.Dispatcher();
+        co_await winrt::resume_background();
+        const auto shown = details::Readable(bytes, maxWidth, maxHeight);
+        co_await winrt::resume_foreground(dispatcher);
+        winrt::check_hresult(shown ? S_OK : HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
+        const Streams::InMemoryRandomAccessStream stream;
+        co_await stream.WriteAsync(shown);
+        stream.Seek(0);
+        co_await image.SetSourceAsync(stream);
     }
 
     // The same for what is at a web address. A view that is drawn again asks for its icons
@@ -294,7 +337,7 @@ namespace Mullion::Reader
             co_return;
         }
         Streams::IBuffer bytes{ nullptr };
-        auto good = false;
+        auto verdict = details::Verdict::Bad;
         try
         {
             co_await winrt::resume_background();
@@ -302,19 +345,25 @@ namespace Mullion::Reader
             {
                 bytes = co_await details::Fetch(uri, static_cast<uint32_t>(MaxPreviewFile));
             }
-            good = web ? details::CanBeRead(nullptr, bytes) : details::CanFileBeRead(details::PathOf(uri));
+            verdict = web ? details::Check(nullptr, bytes) : details::CheckFile(details::PathOf(uri));
+            if (verdict == details::Verdict::OnlyFirstFrame)
+            {
+                const auto opened = web ? wil::unique_hfile{} : OpenForReading(details::PathOf(uri).c_str());
+                bytes = details::FirstFrame(web ? nullptr : opened.get(), bytes);
+            }
         }
         catch (...)
         {
+            verdict = details::Verdict::Bad;
         }
         co_await winrt::resume_foreground(dispatcher);
-        if (good && !web)
+        if (verdict == details::Verdict::Good && !web)
         {
             image.UriSource(uri);
         }
         else
         {
-            details::Give(image, good ? bytes : nullptr);
+            details::Give(image, verdict == details::Verdict::Bad ? nullptr : bytes);
         }
     }
 }

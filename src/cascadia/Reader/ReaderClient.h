@@ -92,6 +92,9 @@ namespace Mullion::Reader
         std::chrono::milliseconds limit{ 10000 };
         // An event that ends the wait.
         HANDLE cancel{ nullptr };
+        // A picture that a program sends to its terminal, which shows nothing else until it is
+        // read. One of the readers is kept for these, whatever else there is to read.
+        bool forTerminal{ false };
         // Where reply.bytes bytes go. The reply was found sensible before this is called.
         std::function<std::byte*(const Reply& reply)> place;
     };
@@ -288,6 +291,8 @@ namespace Mullion::Reader
             }
 
             Clock::time_point lastUse{ Clock::now() };
+            // Why it may do as much as Mullion itself. 0 if it may not.
+            DWORD unrestricted{ ERROR_SUCCESS };
 
         private:
             enum class Io
@@ -365,11 +370,14 @@ namespace Mullion::Reader
                 static constexpr auto flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW;
                 wil::unique_process_information info;
                 const auto token = RestrictedToken();
-                // Without the token it is still a process of its own, which matters most.
-                if ((!token || !CreateProcessAsUserW(token.get(), exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE, flags, environment.data(), &folder[0], &startup.StartupInfo, info.addressof())) &&
-                    !CreateProcessW(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE, flags, environment.data(), &folder[0], &startup.StartupInfo, info.reset_and_addressof()))
+                if (!token || !CreateProcessAsUserW(token.get(), exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE, flags, environment.data(), &folder[0], &startup.StartupInfo, info.addressof()))
                 {
-                    return false;
+                    // Without the token it is still a process of its own, which matters most.
+                    unrestricted = std::max<DWORD>(GetLastError(), 1);
+                    if (!CreateProcessW(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE, flags, environment.data(), &folder[0], &startup.StartupInfo, info.reset_and_addressof()))
+                    {
+                        return false;
+                    }
                 }
                 _process.reset(std::exchange(info.hProcess, nullptr));
                 return true;
@@ -491,17 +499,30 @@ namespace Mullion::Reader
         };
     }
 
+    // How many readers there are, and how long things take.
+    struct Limits
+    {
+        size_t most{ 3 };
+        // With nothing to read.
+        std::chrono::milliseconds rest{ std::chrono::seconds{ 30 } };
+        // Until a new one says that it is there.
+        std::chrono::milliseconds start{ std::chrono::seconds{ 15 } };
+        // Before the next one is started when several in a row didn't say so.
+        std::chrono::milliseconds pause{ std::chrono::minutes{ 1 } };
+    };
+
     // The readers of one part of Mullion. There are as many as there is to read at the same
     // time, up to a few, and after a while with nothing to read there is none.
     class Client
     {
     public:
-        explicit Client(std::filesystem::path exe, const size_t most = 3, const std::chrono::milliseconds rest = std::chrono::seconds{ 30 }) :
+        explicit Client(std::filesystem::path exe, const Limits limits = {}) :
             _exe{ std::move(exe) },
-            _most{ most },
-            _rest{ rest },
+            _limits{ limits },
             _timer{ CreateThreadpoolTimer([](PTP_CALLBACK_INSTANCE, void* context, PTP_TIMER) noexcept { static_cast<Client*>(context)->_endResting(); }, this, nullptr) }
         {
+            // So that none of them is ever lost for want of memory.
+            _resting.reserve(_limits.most);
         }
 
         Client(const Client&) = delete;
@@ -509,6 +530,8 @@ namespace Mullion::Reader
 
         // Called with what went wrong, other than with the item itself.
         std::function<void(const Job&, const Answer&)> report;
+        // Called with the error when a reader had to be started without restrictions.
+        std::function<void(DWORD)> unrestricted;
 
         Answer Run(const Job& job) noexcept
         {
@@ -558,21 +581,36 @@ namespace Mullion::Reader
             auto gone = wil::scope_exit([&]() noexcept {
                 // First the process, so that there are never more of them than we say.
                 reader.reset();
-                _count(-1);
+                _leave(job, nullptr);
             });
             auto answer = reader->Ask(job);
             if (answer.outcome <= Outcome::TooLarge && reader->Alive())
             {
                 gone.release();
-                reader->lastUse = details::Clock::now();
-                {
-                    const std::lock_guard lock{ _mutex };
-                    _resting.push_back(std::move(reader));
-                    _wakeIn(_rest);
-                }
-                _freed.notify_one();
+                _leave(job, std::move(reader));
             }
             return answer;
+        }
+
+        // With the reader, if it can be used again.
+        void _leave(const Job& job, std::unique_ptr<details::Process> reader) noexcept
+        {
+            {
+                const std::lock_guard lock{ _mutex };
+                _others -= job.forTerminal ? 0 : 1;
+                if (reader)
+                {
+                    reader->lastUse = details::Clock::now();
+                    _resting.push_back(std::move(reader));
+                    _wakeIn(_limits.rest);
+                }
+                else
+                {
+                    --_running;
+                }
+            }
+            // All of them: not everyone may have it.
+            _freed.notify_all();
         }
 
         static bool _cancelled(const Job& job) noexcept
@@ -583,25 +621,32 @@ namespace Mullion::Reader
         std::unique_ptr<details::Process> _take(const Job& job)
         {
             const auto deadline = details::Clock::now() + job.limit;
+            const auto mostOthers = std::max<size_t>(_limits.most, 2) - 1;
             {
                 std::unique_lock lock{ _mutex };
                 for (;;)
                 {
-                    while (!_resting.empty())
+                    const auto may = job.forTerminal || _others < mostOthers;
+                    while (may && !_resting.empty())
                     {
                         auto reader = std::move(_resting.back());
                         _resting.pop_back();
                         if (reader->Alive())
                         {
+                            _others += job.forTerminal ? 0 : 1;
                             return reader;
                         }
                         --_running;
                     }
-                    if (_running < _most)
+                    const auto now = details::Clock::now();
+                    if (may && _running < _limits.most)
                     {
+                        if (now < _noStartBefore)
+                        {
+                            return nullptr;
+                        }
                         break;
                     }
-                    const auto now = details::Clock::now();
                     if (now >= deadline || _cancelled(job))
                     {
                         return nullptr;
@@ -609,25 +654,36 @@ namespace Mullion::Reader
                     _freed.wait_until(lock, job.cancel ? std::min(deadline, now + std::chrono::milliseconds{ 50 }) : deadline);
                 }
                 ++_running;
+                _others += job.forTerminal ? 0 : 1;
             }
-            auto failed = wil::scope_exit([&]() noexcept { _count(-1); });
-            auto reader = details::Process::Start(_exe);
+            std::unique_ptr<details::Process> reader;
+            auto failed = wil::scope_exit([&]() noexcept {
+                reader.reset();
+                _leave(job, nullptr);
+            });
+            reader = details::Process::Start(_exe);
             // The time a PC needs to start a program isn't the item's.
-            if (!reader || reader->Ask({ .op = Op::Ping, .limit = std::chrono::seconds{ 15 }, .cancel = job.cancel }).outcome != Outcome::Ok)
+            const auto outcome = reader ? reader->Ask({ .op = Op::Ping, .limit = _limits.start, .cancel = job.cancel }).outcome : Outcome::NoReader;
+            if (outcome != Outcome::Cancelled)
+            {
+                // When something on this PC keeps them from starting, each item would wait for it.
+                const std::lock_guard lock{ _mutex };
+                _failedStarts = outcome == Outcome::Ok ? 0 : _failedStarts + 1;
+                if (_failedStarts >= 3)
+                {
+                    _noStartBefore = details::Clock::now() + _limits.pause;
+                }
+            }
+            if (outcome != Outcome::Ok)
             {
                 return nullptr;
             }
+            if (reader->unrestricted && unrestricted)
+            {
+                unrestricted(reader->unrestricted);
+            }
             failed.release();
             return reader;
-        }
-
-        void _count(const int change) noexcept
-        {
-            {
-                const std::lock_guard lock{ _mutex };
-                _running += change;
-            }
-            _freed.notify_one();
         }
 
         void _wakeIn(const std::chrono::milliseconds time) noexcept
@@ -646,24 +702,27 @@ namespace Mullion::Reader
             const std::lock_guard lock{ _mutex };
             const auto now = details::Clock::now();
             // The one that rests the longest is in front.
-            while (!_resting.empty() && now - _resting.front()->lastUse >= _rest)
+            while (!_resting.empty() && now - _resting.front()->lastUse >= _limits.rest)
             {
                 _resting.erase(_resting.begin());
                 --_running;
             }
             if (!_resting.empty())
             {
-                _wakeIn(std::chrono::duration_cast<std::chrono::milliseconds>(_resting.front()->lastUse + _rest - now) + std::chrono::milliseconds{ 1 });
+                _wakeIn(std::chrono::duration_cast<std::chrono::milliseconds>(_resting.front()->lastUse + _limits.rest - now) + std::chrono::milliseconds{ 1 });
             }
         }
 
         std::filesystem::path _exe;
-        size_t _most;
-        std::chrono::milliseconds _rest;
+        Limits _limits;
         std::mutex _mutex;
         std::condition_variable _freed;
         std::vector<std::unique_ptr<details::Process>> _resting;
         size_t _running{ 0 };
+        // Items that aren't for a terminal, and have a reader.
+        size_t _others{ 0 };
+        size_t _failedStarts{ 0 };
+        details::Clock::time_point _noStartBefore{};
         // The last, so that it is the first to go.
         wil::unique_threadpool_timer _timer;
     };
@@ -723,13 +782,21 @@ namespace Mullion::Reader
         auto answer = ReadBytes(client, job, bytes);
         if (answer.outcome == Outcome::Ok)
         {
-            if (auto unpacked = Unpack(bytes))
+            try
             {
-                strings = std::move(*unpacked);
+                if (auto unpacked = Unpack(bytes))
+                {
+                    strings = std::move(*unpacked);
+                }
+                else
+                {
+                    answer.outcome = Outcome::Nonsense;
+                }
             }
-            else
+            catch (...)
             {
-                answer.outcome = Outcome::Nonsense;
+                // No memory for them a second time.
+                answer.outcome = Outcome::TooLarge;
             }
         }
         return answer;

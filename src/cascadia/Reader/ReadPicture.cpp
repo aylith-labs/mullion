@@ -125,11 +125,11 @@ namespace
     // Returns false when that takes longer than anyone would wait: then it isn't played.
     bool readEveryFrame(IWICBitmapDecoder* const decoder, const UINT count)
     {
-        const auto end = GetTickCount64() + 4000;
+        const auto end = GetTickCount64() + (s_slow ? 0 : 4000);
         std::vector<std::byte> row;
         for (UINT i = 0; i < count; ++i)
         {
-            if (GetTickCount64() > end)
+            if (GetTickCount64() >= end)
             {
                 return false;
             }
@@ -198,6 +198,7 @@ namespace
         if ((request.flags & Flags::EveryFrame) && result.reply.count > 1 && !readEveryFrame(decoder.get(), count))
         {
             result.reply.count = 1;
+            result.reply.onlyFirst = 1;
         }
 
         com_ptr<IWICBitmapSource> source;

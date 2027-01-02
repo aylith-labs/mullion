@@ -10,12 +10,16 @@
 #include <msopc.h>
 #include <psapi.h>
 #include <shlwapi.h>
+#include <wincrypt.h>
 
 #include <random>
 #include <thread>
 
+#include <wil/result_macros.h>
+
 #include "../Reader/ReaderClient.h"
 
+#pragma comment(lib, "crypt32.lib")
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "shlwapi.lib")
 
@@ -58,7 +62,7 @@ namespace
 
     // A picture that is red, and blue in its last row. What is put after the end is in the
     // file, and no decoder minds it.
-    std::string picture(const uint32_t width, const uint32_t height, const std::string_view after = {}, const GUID& format = GUID_ContainerFormatPng)
+    std::string picture(const uint32_t width, const uint32_t height, const std::string_view after = {}, const GUID& format = GUID_ContainerFormatPng, const uint32_t frames = 1)
     {
         const auto factory = winrt::create_instance<IWICImagingFactory>(CLSID_WICImagingFactory);
         winrt::com_ptr<IStream> stream;
@@ -66,21 +70,16 @@ namespace
         winrt::com_ptr<IWICBitmapEncoder> encoder;
         winrt::check_hresult(factory->CreateEncoder(format, nullptr, encoder.put()));
         winrt::check_hresult(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
-        winrt::com_ptr<IWICBitmapFrameEncode> frame;
-        winrt::check_hresult(encoder->CreateNewFrame(frame.put(), nullptr));
-        winrt::check_hresult(frame->Initialize(nullptr));
-        winrt::check_hresult(frame->SetSize(width, height));
         std::vector<uint32_t> pixels(size_t{ width } * height, 0xffff0000);
         std::fill(pixels.end() - width, pixels.end(), 0xff0000ff);
         winrt::com_ptr<IWICBitmap> bitmap;
         winrt::check_hresult(factory->CreateBitmapFromMemory(width, height, GUID_WICPixelFormat32bppBGRA, width * 4, width * height * 4, reinterpret_cast<BYTE*>(pixels.data()), bitmap.put()));
         winrt::com_ptr<IWICBitmapSource> source;
+        winrt::com_ptr<IWICPalette> palette;
         if (format == GUID_ContainerFormatGif)
         {
-            winrt::com_ptr<IWICPalette> palette;
             winrt::check_hresult(factory->CreatePalette(palette.put()));
             winrt::check_hresult(palette->InitializeFromBitmap(bitmap.get(), 16, FALSE));
-            winrt::check_hresult(frame->SetPalette(palette.get()));
             winrt::com_ptr<IWICFormatConverter> converter;
             winrt::check_hresult(factory->CreateFormatConverter(converter.put()));
             winrt::check_hresult(converter->Initialize(bitmap.get(), GUID_WICPixelFormat8bppIndexed, WICBitmapDitherTypeNone, palette.get(), 0, WICBitmapPaletteTypeCustom));
@@ -90,8 +89,19 @@ namespace
         {
             winrt::check_hresult(WICConvertBitmapSource(format == GUID_ContainerFormatPng ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat24bppBGR, bitmap.get(), source.put()));
         }
-        winrt::check_hresult(frame->WriteSource(source.get(), nullptr));
-        winrt::check_hresult(frame->Commit());
+        for (uint32_t i = 0; i < frames; ++i)
+        {
+            winrt::com_ptr<IWICBitmapFrameEncode> frame;
+            winrt::check_hresult(encoder->CreateNewFrame(frame.put(), nullptr));
+            winrt::check_hresult(frame->Initialize(nullptr));
+            winrt::check_hresult(frame->SetSize(width, height));
+            if (palette)
+            {
+                winrt::check_hresult(frame->SetPalette(palette.get()));
+            }
+            winrt::check_hresult(frame->WriteSource(source.get(), nullptr));
+            winrt::check_hresult(frame->Commit());
+        }
         winrt::check_hresult(encoder->Commit());
         return read(stream.get()).append(after);
     }
@@ -195,6 +205,8 @@ namespace ControlUnitTests
         TEST_METHOD(Shaders);
         TEST_METHOD(FilesAreReadFromDisk);
         TEST_METHOD(DamagedFiles);
+        TEST_METHOD(CodecsFromTheStore);
+        TEST_METHOD(AnimationsThatTakeTooLong);
 
         TEST_METHOD(ACrashEndsOnlyTheReader);
         TEST_METHOD(AHangEndsInTime);
@@ -204,6 +216,8 @@ namespace ControlUnitTests
         TEST_METHOD(AReaderMayDoLittle);
         TEST_METHOD(ARestingReaderEnds);
         TEST_METHOD(WithoutTheProgram);
+        TEST_METHOD(ReadersThatNeverAnswer);
+        TEST_METHOD(OneIsKeptForTerminals);
         TEST_METHOD(HowFastItIs);
 
         // Every kind of item goes wrong in the way the words say, and after it the next
@@ -273,7 +287,13 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(with([](Reply& r) { r.status = Status::Unreadable; r.bytes = 0; }));
 
         VERIFY_IS_TRUE(IsSensible({ .op = Op::Office }, { .bytes = 5 }));
-        VERIFY_IS_FALSE(IsSensible({ .op = Op::Office }, { .bytes = MaxResult + 1 }));
+        // Much less than for pixels: nothing that is read here has a text or a shader that large.
+        for (const auto op : { Op::Ping, Op::Office, Op::PageHead, Op::Glsl, Op::Hlsl })
+        {
+            VERIFY_IS_TRUE(IsSensible({ .op = op }, { .bytes = MostBytes(op) }));
+            VERIFY_IS_FALSE(IsSensible({ .op = op }, { .bytes = MostBytes(op) + 1 }));
+            VERIFY_IS_LESS_THAN_OR_EQUAL(MostBytes(op), 64u * 1024 * 1024);
+        }
         VERIFY_IS_TRUE(IsSensible({ .op = Op::PdfPage, .flags = Flags::CountOnly }, { .count = 5 }));
         VERIFY_IS_FALSE(IsSensible({ .op = Op::PdfPage, .flags = Flags::CountOnly }, { .count = 5, .bytes = 4 }));
     }
@@ -567,6 +587,103 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(ReadPixels(client, pictureJob(png), pixels).outcome == Outcome::Ok);
     }
 
+    // WebP, AVIF and HEIC are read by DLLs in packages from the Store, which is the kind of thing
+    // that a restricted process may not get at. Windows Server has none of them.
+    void ReaderTests::CodecsFromTheStore()
+    {
+        if (!thereIsAReader())
+        {
+            return;
+        }
+        // Each is red all over.
+        static constexpr std::pair<const wchar_t*, const wchar_t*> files[]{
+            { L"WebP",
+            L"UklGRiAAAABXRUJQVlA4TBQAAAAvB0ABAAcQ7Y/+BwCC8L9tIqL/IQ==" },
+            { L"AVIF",
+            L"AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVy"
+            L"AAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAdAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGpp"
+            L"cHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAA"
+            L"AAAAAQABBAECgwQAAAAlbWRhdAoGGBV//bAIMhMYAAAAUAAAAAoFeVJuQ9k6RgIo" },
+            { L"HEIC",
+            L"AAAAIGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZk1pSEIAAAF6bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAA"
+            L"AQAAADhpaW5mAAAAAAACAAAAFWluZmUCAAAAAAEAAGh2YzEAAAAAFWluZmUCAAABAAIAAEV4aWYAAAAALGlsb2MAAAAARAAAAgABAAAAAQAAAeIAAAAiAAIA"
+            L"AAABAAACBAAAAEYAAADBaXBycAAAAKNpcGNvAAAAFGlzcGUAAAAAAAAAQAAAAEAAAAB3aHZjQwEBQAAAALAAAAAAAAPwAPz9+PgBAAsDoAABABhAAQwB//8B"
+            L"QAAAAwCwAAADAAADAAMqAkChAAEAKkIBAQFAAAADALAAAAMAAAMAA6AggQXKk7cuTcBDQIEAAAMAZAAAAwBkCKIAAQAHRAHAcYCbIAAAABBwaXhpAAAAAAMI"
+            L"CAgAAAAWaXBtYQAAAAAAAAABAAEDAYIDAAAAGmlyZWYAAAAAAAAADmNkc2MAAgABAAEAAABAZnJlZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            L"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcG1kYXQAAAAeKAGvC8Aapj/zif/+ofZe2v3Ow6weLXb0Re7BYAHNAAAAAElJKgAIAAAAAwAaAQUAAQAAADIA"
+            L"AAAbAQUAAQAAADoAAAAoAQMAAQAAAAIAAAAAAAAAYAAAAAEAAABgAAAAAQAAAA==" },
+        };
+        const auto isRed = [](const uint32_t pixel) { return (pixel & 0xff0000) >= 0xf80000 && (pixel & 0xffff) < 0x0808; };
+
+        Client client{ readerExe() };
+        for (const auto& [name, text] : files)
+        {
+            std::string file(1024, '\0');
+            auto size = static_cast<DWORD>(file.size());
+            VERIFY_IS_TRUE(CryptStringToBinaryW(text, 0, CRYPT_STRING_BASE64, reinterpret_cast<BYTE*>(file.data()), &size, nullptr, nullptr));
+            file.resize(size);
+
+            uint32_t here = 0;
+            const auto hr = [&]() -> HRESULT {
+                const auto factory = winrt::create_instance<IWICImagingFactory>(CLSID_WICImagingFactory);
+                winrt::com_ptr<IStream> stream;
+                stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), size));
+                winrt::com_ptr<IWICBitmapDecoder> decoder;
+                RETURN_IF_FAILED_EXPECTED(factory->CreateDecoderFromStream(stream.get(), nullptr, WICDecodeMetadataCacheOnDemand, decoder.put()));
+                winrt::com_ptr<IWICBitmapFrameDecode> frame;
+                RETURN_IF_FAILED_EXPECTED(decoder->GetFrame(0, frame.put()));
+                winrt::com_ptr<IWICBitmapSource> source;
+                RETURN_IF_FAILED_EXPECTED(WICConvertBitmapSource(GUID_WICPixelFormat32bppPBGRA, frame.get(), source.put()));
+                const WICRect one{ 0, 0, 1, 1 };
+                return source->CopyPixels(&one, 4, 4, reinterpret_cast<BYTE*>(&here));
+            }();
+            if (FAILED(hr))
+            {
+                Log::Comment(fmt::format(FMT_COMPILE(L"{}: Windows can't read it here, {:#x}"), name, static_cast<uint32_t>(hr)).c_str());
+                continue;
+            }
+            VERIFY_IS_TRUE(isRed(here));
+
+            Pixels pixels;
+            auto job = pictureJob(file);
+            job.limit = 60s;
+            const auto outcome = ReadPixels(client, job, pixels).outcome;
+            VERIFY_IS_TRUE(outcome == Outcome::Ok, fmt::format(FMT_COMPILE(L"{}: {}"), name, ToString(outcome)).c_str());
+            uint32_t there = 0;
+            memcpy(&there, pixels.bytes.data(), 4);
+            VERIFY_IS_TRUE(isRed(there));
+        }
+    }
+
+    // XAML plays an animation in Mullion. One that the reader didn't get through is not played.
+    void ReaderTests::AnimationsThatTakeTooLong()
+    {
+        if (!thereIsAReader())
+        {
+            return;
+        }
+        Client client{ readerExe() };
+        Pixels pixels;
+        const auto read = [&](const std::string_view after, const uint32_t flags) {
+            const auto file = picture(8, 6, after, GUID_ContainerFormatGif, 3);
+            auto job = pictureJob(file);
+            job.flags = flags;
+            const auto answer = ReadPixels(client, job, pixels);
+            VERIFY_IS_TRUE(answer.outcome == Outcome::Ok);
+            VERIFY_ARE_EQUAL(size_t{ 8 * 6 * 4 }, pixels.bytes.size());
+            return answer.reply;
+        };
+        auto reply = read({}, Flags::EveryFrame);
+        VERIFY_ARE_EQUAL(3u, reply.count);
+        VERIFY_ARE_EQUAL(0u, reply.onlyFirst);
+        reply = read("mullion-reader:slow", Flags::EveryFrame);
+        VERIFY_ARE_EQUAL(1u, reply.count);
+        VERIFY_ARE_EQUAL(1u, reply.onlyFirst);
+        // Nobody asked for the others.
+        reply = read("mullion-reader:slow", 0);
+        VERIFY_ARE_EQUAL(0u, reply.onlyFirst);
+    }
+
     void ReaderTests::ACrashEndsOnlyTheReader()
     {
         if (thereIsAReader())
@@ -706,7 +823,7 @@ namespace ControlUnitTests
         {
             return;
         }
-        Client client{ readerExe(), 3, 300ms };
+        Client client{ readerExe(), { .rest = 300ms } };
         VERIFY_IS_TRUE(client.Run({ .op = Op::Ping }).outcome == Outcome::Ok);
         const auto ids = client.Resting();
         VERIFY_ARE_EQUAL(1u, ids.size());
@@ -730,6 +847,81 @@ namespace ControlUnitTests
         Pixels pixels;
         VERIFY_IS_TRUE(ReadPixels(client, pictureJob(png), pixels).outcome == Outcome::NoReader);
         VERIFY_ARE_EQUAL(1, reports);
+    }
+
+    // Something on this PC lets them start, and then they say nothing.
+    void ReaderTests::ReadersThatNeverAnswer()
+    {
+        if (!thereIsAReader())
+        {
+            return;
+        }
+        Client client{ readerExe(), { .start = 300ms, .pause = 2s } };
+        const auto png = picture(3, 2);
+        Pixels pixels;
+        const auto read = [&]() {
+            const auto start = std::chrono::steady_clock::now();
+            const auto outcome = ReadPixels(client, pictureJob(png), pixels).outcome;
+            return std::pair{ outcome, milliseconds(start) };
+        };
+        {
+            SetEnvironmentVariableW(L"MULLION_READER_TEST", L"silent");
+            const auto restore = wil::scope_exit([]() noexcept { SetEnvironmentVariableW(L"MULLION_READER_TEST", L"1"); });
+            for (auto i = 0; i < 3; ++i)
+            {
+                const auto [outcome, time] = read();
+                VERIFY_IS_TRUE(outcome == Outcome::NoReader);
+                VERIFY_IS_TRUE(time >= 250);
+            }
+            // From now on nobody waits for one.
+            for (auto i = 0; i < 20; ++i)
+            {
+                const auto [outcome, time] = read();
+                VERIFY_IS_TRUE(outcome == Outcome::NoReader);
+                VERIFY_IS_TRUE(time < 100, std::to_wstring(time).c_str());
+            }
+        }
+        Sleep(2100);
+        VERIFY_IS_TRUE(read().first == Outcome::Ok);
+        VERIFY_IS_TRUE(read().first == Outcome::Ok);
+    }
+
+    void ReaderTests::OneIsKeptForTerminals()
+    {
+        if (!thereIsAReader())
+        {
+            return;
+        }
+        Client client{ readerExe() };
+        const auto stuck = picture(4, 4, "mullion-reader:hang");
+        const auto good = picture(3, 2);
+        std::vector<std::thread> threads;
+        for (auto i = 0; i < 6; ++i)
+        {
+            threads.emplace_back([&]() {
+                Pixels pixels;
+                auto job = pictureJob(stuck);
+                job.limit = 4s;
+                ReadPixels(client, job, pixels);
+            });
+        }
+        Sleep(1000);
+        for (auto i = 0; i < 5; ++i)
+        {
+            Pixels pixels;
+            auto job = pictureJob(good);
+            job.forTerminal = true;
+            const auto start = std::chrono::steady_clock::now();
+            VERIFY_IS_TRUE(ReadPixels(client, job, pixels).outcome == Outcome::Ok);
+            VERIFY_IS_TRUE(milliseconds(start) < 1000);
+        }
+        for (auto& thread : threads)
+        {
+            thread.join();
+        }
+        // And after that there is one for everybody again.
+        Pixels pixels;
+        VERIFY_IS_TRUE(ReadPixels(client, pictureJob(good), pixels).outcome == Outcome::Ok);
     }
 
     // Numbers for doc/process-isolation.md. Nothing here fails for being slow.

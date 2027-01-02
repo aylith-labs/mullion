@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <ActivityLog.h>
+
 #include "ReaderClient.h"
 
 namespace Mullion::Reader
@@ -19,6 +21,20 @@ namespace Mullion::Reader
             auto made = std::make_unique<Client>(folder / L"mullion-reader.exe");
             made->report = [](const Job& job, const Answer& answer) {
                 LOG_HR_MSG(E_FAIL, "mullion-reader: item %u %ls, %08x", static_cast<unsigned int>(job.op), ToString(answer.outcome).data(), answer.exitCode);
+            };
+            made->unrestricted = [](const DWORD error) {
+                LOG_WIN32_MSG(error, "mullion-reader: without restrictions");
+                // It would be the same for every other one. This is where somebody can find it.
+                static std::atomic<bool> said{ false };
+                if (!said.exchange(true))
+                {
+                    ::Microsoft::Terminal::ActivityLog::Record({
+                        .kind = ::Microsoft::Terminal::ActivityLog::Kind::Helper,
+                        .exe = L"mullion-reader.exe",
+                        .parentPid = GetCurrentProcessId(),
+                        .reason = L"reads files with all the rights of Mullion: it could not be restricted, error " + std::to_wstring(error),
+                    });
+                }
             };
             return made.release();
         }();

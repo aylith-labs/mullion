@@ -118,6 +118,10 @@ namespace Mullion::Reader
         uint32_t count{ 0 };
         uint32_t messageLength{ 0 };
         uint64_t bytes{ 0 };
+        // With EveryFrame: going through all frames took too long. So nobody knows whether they
+        // can be read, and only the first one, which is what comes, may be shown.
+        uint32_t onlyFirst{ 0 };
+        uint32_t unused{ 0 };
         wchar_t message[256]{};
     };
 
@@ -139,10 +143,31 @@ namespace Mullion::Reader
         return op == Op::Picture || op == Op::PdfPage;
     }
 
+    // The most that an item can turn into. For pixels that depends on what was asked for.
+    constexpr uint64_t MostBytes(const Op op) noexcept
+    {
+        switch (op)
+        {
+        case Op::Picture:
+        case Op::PdfPage:
+            return MaxResult;
+        case Op::Office:
+            // A few sheets, or a megabyte of text.
+            return 64 * 1024 * 1024;
+        case Op::Glsl:
+        case Op::Hlsl:
+            return 32 * 1024 * 1024;
+        case Op::PageHead:
+            return 1024 * 1024;
+        default:
+            return 0;
+        }
+    }
+
     // Whether a reply can be believed at all. Everything after this works with its numbers.
     constexpr bool IsSensible(const Request& request, const Reply& reply) noexcept
     {
-        if (reply.magic != Magic || reply.status > Status::TooLarge || reply.messageLength > std::size(reply.message) || reply.bytes > MaxResult)
+        if (reply.magic != Magic || reply.status > Status::TooLarge || reply.messageLength > std::size(reply.message) || reply.bytes > MostBytes(request.op))
         {
             return false;
         }

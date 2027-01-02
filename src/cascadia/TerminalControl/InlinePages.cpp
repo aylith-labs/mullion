@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "InlinePages.h"
+#include "../Reader/ReaderXaml.h"
 
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 
@@ -425,7 +426,6 @@ void InlinePages::_show(Page& page, const Shown& shown)
 // between are left out.
 safe_void_coroutine InlinePages::_drawPictures()
 {
-    namespace WSS = winrt::Windows::Storage::Streams;
     const auto self = shared_from_this();
     if (std::exchange(_drawing, true))
     {
@@ -446,14 +446,10 @@ safe_void_coroutine InlinePages::_drawPictures()
         page->pictured = content;
         try
         {
-            const WSS::InMemoryRandomAccessStream stream;
-            const WSS::DataWriter writer{ stream };
-            writer.WriteBytes({ reinterpret_cast<const uint8_t*>(content->png.data()), gsl::narrow_cast<uint32_t>(content->png.size()) });
-            co_await writer.StoreAsync();
-            writer.DetachStream();
-            stream.Seek(0);
+            // A program made it, so another process reads it. If that one can't, there is no picture.
+            const auto png = ::Mullion::Reader::ToBuffer(std::as_bytes(std::span{ content->png }));
             const WUXM::Imaging::BitmapImage bitmap;
-            co_await bitmap.SetSourceAsync(stream);
+            co_await ::Mullion::Reader::FillAndWait(bitmap, png, 0, 0);
             if (page->content == content)
             {
                 page->picture.Source(bitmap);
