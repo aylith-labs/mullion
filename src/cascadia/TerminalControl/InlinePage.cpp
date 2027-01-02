@@ -29,7 +29,9 @@ namespace
     using ContextMenuRequested = Event<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2, ICoreWebView2ContextMenuRequestedEventArgs>;
     using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
     using FocusChanged = Event<ICoreWebView2FocusChangedEventHandler, ICoreWebView2Controller, IUnknown>;
+    using ChildFrameCreated = Event<ICoreWebView2FrameChildFrameCreatedEventHandler, ICoreWebView2Frame, ICoreWebView2FrameCreatedEventArgs>;
     using FrameCreated = Event<ICoreWebView2FrameCreatedEventHandler, ICoreWebView2, ICoreWebView2FrameCreatedEventArgs>;
+    using FrameDestroyed = Event<ICoreWebView2FrameDestroyedEventHandler, ICoreWebView2Frame, IUnknown>;
     using FrameMessageReceived = Event<ICoreWebView2FrameWebMessageReceivedEventHandler, ICoreWebView2Frame, ICoreWebView2WebMessageReceivedEventArgs>;
     using MessageReceived = Event<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2, ICoreWebView2WebMessageReceivedEventArgs>;
     using MoveFocusRequested = Event<ICoreWebView2MoveFocusRequestedEventHandler, ICoreWebView2Controller, ICoreWebView2MoveFocusRequestedEventArgs>;
@@ -206,6 +208,7 @@ void InlinePage::Close() noexcept
     if (std::exchange(*_alive, false))
     {
         ReturnFocus();
+        _frames.clear();
         _webView = nullptr;
         _environment = nullptr;
         _surface->Close();
@@ -489,21 +492,15 @@ HRESULT InlinePage::_answerProgram(ICoreWebView2_18* webView)
     RETURN_IF_FAILED(webView->add_WebMessageReceived(make_callback<MessageReceived>([alive = _alive, this](ICoreWebView2WebMessageReceivedEventArgs* args) {
                                                          if (*alive)
                                                          {
-                                                             _programMessage(args, false);
+                                                             _programMessage(args, nullptr);
                                                          }
                                                      }).get(),
                                                      &token));
     RETURN_IF_FAILED(webView->add_FrameCreated(make_callback<FrameCreated>([alive = _alive, this](ICoreWebView2FrameCreatedEventArgs* args) {
-                                                   winrt::com_ptr<ICoreWebView2Frame> frame;
-                                                   THROW_IF_FAILED(args->get_Frame(frame.put()));
-                                                   EventRegistrationToken token{};
-                                                   THROW_IF_FAILED(frame.as<ICoreWebView2Frame2>()->add_WebMessageReceived(make_callback<FrameMessageReceived>([alive, this](ICoreWebView2WebMessageReceivedEventArgs* args) {
-                                                                                                                               if (*alive)
-                                                                                                                               {
-                                                                                                                                   _programMessage(args, true);
-                                                                                                                               }
-                                                                                                                           }).get(),
-                                                                                                                           &token));
+                                                   if (*alive)
+                                                   {
+                                                       _frameCreated(args);
+                                                   }
                                                }).get(),
                                                &token));
 
@@ -541,7 +538,42 @@ HRESULT InlinePage::_answerProgram(ICoreWebView2_18* webView)
     return webView->AddWebResourceRequestedFilter(L"orzma://*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
 }
 
-void InlinePage::_programMessage(ICoreWebView2WebMessageReceivedEventArgs* args, const bool inFrame)
+// Somebody can type in a frame too, and there the program wants its keys as well.
+void InlinePage::_frameCreated(ICoreWebView2FrameCreatedEventArgs* args)
+{
+    winrt::com_ptr<ICoreWebView2Frame> created;
+    THROW_IF_FAILED(args->get_Frame(created.put()));
+    const auto frame = created.as<ICoreWebView2Frame2>();
+    EventRegistrationToken token{};
+    THROW_IF_FAILED(frame->add_WebMessageReceived(make_callback<FrameMessageReceived>([alive = _alive, this, which = frame.get()](ICoreWebView2WebMessageReceivedEventArgs* args) {
+                                                      if (*alive)
+                                                      {
+                                                          _programMessage(args, which);
+                                                      }
+                                                  }).get(),
+                                                  &token));
+    THROW_IF_FAILED(frame->add_Destroyed(make_callback<FrameDestroyed>([alive = _alive, this, which = frame.get()](IUnknown*) {
+                                             if (*alive)
+                                             {
+                                                 std::erase_if(_frames, [=](const auto& frame) { return frame.get() == which; });
+                                             }
+                                         }).get(),
+                                         &token));
+    // One in another frame. An older WebView2 says nothing of those.
+    if (const auto frame7 = frame.try_as<ICoreWebView2Frame7>())
+    {
+        THROW_IF_FAILED(frame7->add_FrameCreated(make_callback<ChildFrameCreated>([alive = _alive, this](ICoreWebView2FrameCreatedEventArgs* args) {
+                                                     if (*alive)
+                                                     {
+                                                         _frameCreated(args);
+                                                     }
+                                                 }).get(),
+                                                 &token));
+    }
+    _frames.push_back(frame);
+}
+
+void InlinePage::_programMessage(ICoreWebView2WebMessageReceivedEventArgs* args, ICoreWebView2Frame2* frame)
 {
     const auto& program = *_content->program;
     const auto& registration = *program.registration;
@@ -556,7 +588,7 @@ void InlinePage::_programMessage(ICoreWebView2WebMessageReceivedEventArgs* args,
         }
         return;
     }
-    if (inFrame || FAILED_LOG(args->get_WebMessageAsJson(&text)))
+    if (FAILED_LOG(args->get_WebMessageAsJson(&text)))
     {
         return;
     }
@@ -571,10 +603,11 @@ void InlinePage::_programMessage(ICoreWebView2WebMessageReceivedEventArgs* args,
         // They may have changed since the script was made.
         if (const auto keys = registration.keys.load())
         {
-            Tell(til::u8u16(Orzma::KeysMessage(*keys)));
+            const auto message = til::u8u16(Orzma::KeysMessage(*keys));
+            LOG_IF_FAILED(frame ? frame->PostWebMessageAsJson(message.c_str()) : _webView->PostWebMessageAsJson(message.c_str()));
         }
     }
-    else if (registration.bridge && kind == "orzma.call")
+    else if (registration.bridge && kind == "orzma.call" && !frame)
     {
         const auto id = Orzma::details::text(*message, "reqId");
         const auto method = Orzma::details::text(*message, "method");
@@ -611,6 +644,15 @@ void InlinePage::Tell(const std::wstring& message)
     {
         LOG_IF_FAILED(_webView->PostWebMessageAsJson(message.c_str()));
     }
+    // What the program says is for the page, and only its keys are for the frames too.
+    if (const auto keys = _content->program->registration->keys.load(); keys && std::exchange(_frameKeys, keys) != keys && !_frames.empty())
+    {
+        const auto known = til::u8u16(Orzma::KeysMessage(*keys));
+        for (const auto& frame : _frames)
+        {
+            LOG_IF_FAILED(frame->PostWebMessageAsJson(known.c_str()));
+        }
+    }
 }
 
 void InlinePage::Navigate(const Orzma::Navigation& navigation)
@@ -645,6 +687,16 @@ void InlinePage::_focusIsHere(const bool here)
     {
         const auto& program = *_content->program;
         program.Tell([&](auto& to) { to.FocusChanged(program.registration->handle, program.instance, here); });
+        _owner.FocusChanged();
+    }
+}
+
+// Only while the window is the active one, or this would bring it to the front.
+void InlinePage::_focusTerminal()
+{
+    if (const auto parent = _surface->Parent(); parent && ::GetActiveWindow() == parent)
+    {
+        ::SetFocus(parent);
     }
 }
 
@@ -673,11 +725,17 @@ HRESULT InlinePage::_listen()
                                                   {
                                                       return;
                                                   }
-                                                  _focusIsHere(true);
-                                                  if (GetTickCount64() - _focusGiven > FocusTime)
+                                                  if (_hasFocus || GetTickCount64() - _focusGiven <= FocusTime)
                                                   {
-                                                      // It took it. Somebody is typing.
-                                                      ReturnFocus();
+                                                      _focusIsHere(true);
+                                                      return;
+                                                  }
+                                                  // It took it, and somebody is typing. Or this is late, and
+                                                  // the keyboard is in the next page already.
+                                                  _hadFocus = false;
+                                                  if (!_owner.FocusTaken())
+                                                  {
+                                                      _focusTerminal();
                                                   }
                                               }).get(),
                                               &token));
@@ -897,12 +955,10 @@ void InlinePage::ReturnFocus()
 {
     _focusGiven = 0;
     _hadFocus = false;
-    const auto parent = _surface->Parent();
-    const auto had = _hasFocus;
-    _focusIsHere(false);
-    if (parent && had && ::GetActiveWindow() == parent)
+    if (_hasFocus)
     {
-        ::SetFocus(parent);
+        _focusIsHere(false);
+        _focusTerminal();
     }
 }
 
@@ -937,6 +993,7 @@ void InlinePage::_processFailed(ICoreWebView2ProcessFailedEventArgs* args)
 void InlinePage::_stop()
 {
     ReturnFocus();
+    _frames.clear();
     _webView = nullptr;
     _environment = nullptr;
     _surface->Detach();

@@ -695,6 +695,8 @@ namespace Microsoft::Terminal::RichPlacement
         bool away = false;
         // There is no page yet, and nothing was printed where it goes. So its text belongs there.
         bool blank = false;
+        // Its program drew something over it, and that is what shows.
+        bool covered = false;
         // The part of the whole rectangle that is on screen. Empty when nothing of it is.
         std::optional<Window> part;
         std::shared_ptr<const Content> content;
@@ -712,6 +714,8 @@ namespace Microsoft::Terminal::RichPlacement
         virtual std::pair<int, int> Cursor() const = 0;
         virtual bool IsAlternate() const = 0;
         virtual bool IsBlank(int row, int column, int rows, int columns) const = 0;
+        // Whether any of it has a background of its own.
+        virtual bool IsColored(int /*row*/, int /*column*/, int /*rows*/, int /*columns*/) const { return false; }
         virtual std::shared_ptr<PageAnchor> Attach(int row, int column) = 0;
         // Calls back with every anchor in the rows `first` to `last`, of which the first may
         // be negative. Some may be in neither.

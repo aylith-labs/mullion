@@ -262,6 +262,15 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(one.Say(reply));
         VERIFY_ARE_EQUAL(L""s, one.Done());
 
+        // Its page is gone when the answer comes.
+        const auto [otherHandle, otherInstance] = one.Page();
+        one.program->Call(til::u8u16(otherHandle), til::u8u16(otherInstance), "o8", "save", params);
+        const auto late = one.Answer();
+        VERIFY_IS_TRUE(one.Say(R"({"op":"unregister","handle":")" + otherHandle + R"("})"));
+        VERIFY_ARE_EQUAL(L"remove " + til::u8u16(otherInstance), one.Done());
+        VERIFY_IS_TRUE(one.Say(R"({"op":"reply","reqId":")" + late["reqId"].asString() + R"(","ok":true})"));
+        VERIFY_ARE_EQUAL(L""s, one.Done());
+
         // Nobody waits for the answer to this one.
         one.program->AddressChanged(wideHandle, wide, L"https://example.com/b");
         const auto moved = one.Answer();

@@ -7,6 +7,45 @@ $buffer = [byte[]]::new(1MB)
 $rest = ''
 $lines = [Collections.Generic.Queue[string]]::new()
 $names = @{}
+# Keys, and whether the program was told that the keyboard came or went, which .NET keeps to itself.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class Input
+{
+    [StructLayout(LayoutKind.Explicit, Size = 20)]
+    struct Record
+    {
+        [FieldOffset(0)] public ushort Type;
+        [FieldOffset(4)] public int Down;
+        [FieldOffset(10)] public ushort Key;
+        [FieldOffset(16)] public uint Held;
+    }
+    [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
+    [DllImport("kernel32.dll")] static extern bool GetNumberOfConsoleInputEvents(IntPtr input, out uint count);
+    [DllImport("kernel32.dll", EntryPoint = "ReadConsoleInputW")] static extern bool ReadConsoleInput(IntPtr input, [Out] Record[] records, uint size, out uint count);
+    public static List<string> Read()
+    {
+        var all = new List<string>();
+        var input = GetStdHandle(-10);
+        uint count;
+        while (GetNumberOfConsoleInputEvents(input, out count) && count > 0)
+        {
+            var records = new Record[count];
+            if (!ReadConsoleInput(input, records, count, out count)) break;
+            for (var i = 0; i < count; i++)
+            {
+                var record = records[i];
+                if (record.Type == 0x10) all.Add("{\"op\":\"keyboard\",\"here\":" + (record.Down != 0 ? "true" : "false") + "}");
+                if (record.Type == 1 && record.Down != 0 && (record.Key < 0x10 || record.Key > 0x12))
+                    all.Add("{\"op\":\"key\",\"key\":\"" + (ConsoleKey)record.Key + "\",\"held\":" + record.Held + "}");
+            }
+        }
+        return all;
+    }
+}
+'@
 
 function Write-Log([string]$Line) { Add-Content "$Results\program.log" $Line }
 
@@ -50,11 +89,7 @@ try
     for ($n = 1; $true; )
     {
         if ($late = Receive-Answer 30) { Write-Log "unexpected: $($late | ConvertTo-Json -Compress)" }
-        while ([Console]::KeyAvailable)
-        {
-            $key = [Console]::ReadKey($true)
-            Write-Log (@{ op = 'key'; key = "$($key.Key)"; held = "$($key.Modifiers)" } | ConvertTo-Json -Compress)
-        }
+        [Input]::Read() | ForEach-Object { Write-Log $_ }
         if (-not (Test-Path "$Results\step-$n")) { continue }
         $message = Get-Content "$Results\step-$n" -Raw | ConvertFrom-Json -AsHashtable
         if ($message.op -eq 'end') { break }

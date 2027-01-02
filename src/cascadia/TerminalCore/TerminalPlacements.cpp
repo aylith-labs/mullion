@@ -54,6 +54,29 @@ public:
         return true;
     }
 
+    bool IsColored(const int row, const int column, const int rows, const int columns) const override
+    {
+        for (auto y = row; y < row + rows; y++)
+        {
+            const auto text = _row(y);
+            if (!text)
+            {
+                continue;
+            }
+            auto start = 0;
+            for (const auto& run : text->Attributes().runs())
+            {
+                const auto end = start + run.length;
+                if (end > column && start < column + columns && (!run.value.BackgroundIsDefault() || run.value.IsReverseVideo()))
+                {
+                    return true;
+                }
+                start = end;
+            }
+        }
+        return false;
+    }
+
     std::shared_ptr<PageAnchor> Attach(const int row, const int column) override
     {
         auto& anchors = _buffer.GetMutableRowByOffset(_top + row).GetMutablePageAnchors();

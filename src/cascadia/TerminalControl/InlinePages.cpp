@@ -26,6 +26,8 @@ namespace
     // One yes is for as many placements as a program likes, and each is a browser. So no more
     // than this many start in the time above, which is all of them twice.
     constexpr size_t MostStarts = 2 * RichPlacement::MaxPlacements;
+    // How long a program's page may take to be mounted after it was given the keyboard.
+    constexpr ULONGLONG MissingFor = 1000;
 
     // One that the mouse and the keyboard can go to.
     bool usable(const auto& page)
@@ -91,7 +93,7 @@ try
     const auto same = frame.cell == _frame.cell && frame.scale == _frame.scale &&
                       std::ranges::equal(frame.pages, _frame.pages, [](const auto& a, const auto& b) {
                           return a.serial == b.serial && a.order == b.order && a.content == b.content && a.rows == b.rows && a.columns == b.columns &&
-                                 a.hidden == b.hidden && a.blank == b.blank && a.part.has_value() == b.part.has_value();
+                                 a.hidden == b.hidden && a.blank == b.blank && a.covered == b.covered && a.part.has_value() == b.part.has_value();
                       });
     _frame = frame;
 
@@ -127,7 +129,7 @@ void InlinePages::_post()
 // units, of which the element that is moved has nothing but its size.
 void InlinePages::_move(const Place& place, const Shown* shown, const PageFrame& frame)
 {
-    if (!shown || !shown->part)
+    if (!shown || !shown->part || shown->covered)
     {
         place.clip.BottomInset(1'000'000);
         return;
@@ -169,15 +171,22 @@ void InlinePages::_update()
     // What is no longer there may be back in a moment. Only a program that says what it wants
     // takes one away for good.
     const auto now = GetTickCount64();
+    std::vector<std::shared_ptr<Page>> gone;
     std::erase_if(_pages, [&](const auto& page) {
         if (std::ranges::find(frame.pages, page->serial, &Shown::serial) != frame.pages.end())
         {
             return false;
         }
+        gone.push_back(page);
+        return true;
+    });
+    // Not in there: where the keyboard goes now depends on the pages that are left.
+    for (const auto& page : gone)
+    {
         if (page->content->program)
         {
             _drop(page);
-            return true;
+            continue;
         }
         page->gone = now;
         if (page->view)
@@ -185,8 +194,7 @@ void InlinePages::_update()
             page->view->Visible(false);
         }
         _kept.push_back(page);
-        return true;
-    });
+    }
 
     for (const auto& shown : frame.pages)
     {
@@ -397,6 +405,26 @@ void InlinePages::_startView(const std::shared_ptr<Page>& page)
             self->_owner.ProgramKey(key);
         }
     };
+    owner.FocusChanged = [weak]() {
+        if (const auto self = weak.lock())
+        {
+            self->_owner.ProgramFocused(std::ranges::any_of(self->_pages, [](const auto& page) { return page->view && page->content->program && page->view->HasFocus(); }));
+        }
+    };
+    owner.FocusTaken = [weak]() {
+        const auto self = weak.lock();
+        if (!self)
+        {
+            return false;
+        }
+        const auto page = std::ranges::find_if(self->_pages, [](const auto& page) { return page->view && page->view->HasFocus(); });
+        if (page == self->_pages.end())
+        {
+            return false;
+        }
+        (*page)->view->TakeFocus();
+        return true;
+    };
     page->view = std::make_shared<InlinePage>(_environments, page->content, NetworkFor(*page->content, _self), page->inside, _window, _layer.get(), std::move(owner));
     page->view->Start(_dark);
 }
@@ -495,6 +523,10 @@ safe_void_coroutine InlinePages::_drawPictures()
 void InlinePages::_drop(const std::shared_ptr<Page>& page)
 {
     _stopView(*page);
+    if (page->content->program && page->content->id == _focusNext)
+    {
+        _focusMissing = GetTickCount64();
+    }
     _tellShowing(*page, false);
     if (const auto layer = _layer.get())
     {
@@ -527,6 +559,7 @@ void InlinePages::FocusPage(std::optional<std::wstring> instance)
             return;
         }
         self->_focusNext = instance.value_or(std::wstring{});
+        self->_focusMissing = GetTickCount64();
         if (!instance)
         {
             self->ReturnFocus();
@@ -541,8 +574,19 @@ void InlinePages::_focusNow()
     {
         return;
     }
+    if (_focusMissing && GetTickCount64() - _focusMissing > MissingFor)
+    {
+        _focusNext.clear();
+        return;
+    }
     const auto it = std::ranges::find_if(_pages, [&](const auto& page) { return page->content->program && page->content->id == _focusNext; });
-    if (it == _pages.end() || !(*it)->view || (*it)->view->Current() != InlinePage::State::Live)
+    if (it == _pages.end())
+    {
+        return;
+    }
+    // From here on it may take its time.
+    _focusMissing = 0;
+    if (!(*it)->view || (*it)->view->Current() != InlinePage::State::Live)
     {
         return;
     }
@@ -773,7 +817,7 @@ std::optional<WF::Rect> InlinePages::_rectOf(const Page& page)
 {
     const auto frame = _now();
     const auto shown = std::ranges::find(frame.pages, page.serial, &Shown::serial);
-    if (shown == frame.pages.end() || !shown->part)
+    if (shown == frame.pages.end() || !shown->part || shown->covered)
     {
         return std::nullopt;
     }

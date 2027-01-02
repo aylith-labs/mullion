@@ -3410,6 +3410,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - This is related to work done for GH#2988.
     void ControlCore::GotFocus()
     {
+        _keyboardHere = true;
         const auto shared = _shared.lock_shared();
         if (shared->focusChanged)
         {
@@ -3420,6 +3421,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // See GotFocus.
     void ControlCore::LostFocus()
     {
+        _keyboardHere = false;
         const auto shared = _shared.lock_shared();
         if (shared->focusChanged)
         {
@@ -3433,7 +3435,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto lock = _terminal->LockForWriting();
             _renderer->AllowCursorVisibility(Render::InhibitionSource::Host, focused || _forceCursorVisible);
-            out = _terminal->FocusChanged(focused);
+            out = _terminal->FocusChanged(focused || _keyboardInPage);
             if (_renderEngine)
             {
                 _renderEngine->SetFocused(focused);

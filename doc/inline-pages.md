@@ -81,6 +81,8 @@ What is different from orzma:
 | Programs in WSL or on another machine | Can't connect: a socket of Windows is not one there |
 | A program in a shell that kept running while Mullion restarted | Has the address of the old one. A new tab has the right one |
 | Keys that a program asks for | Compared by the letter on the key, not by its place |
+| What a program draws over its page, as the help of `orzbrowser` | The page goes away while anything with a background is drawn there. In orzma a page lies below the text, here above it. Text without a background stays below the page |
+| `orzma.call` in a frame of a page | Refused, because the answer goes to the page. `orzma.emit` works there |
 
 ## How it works
 

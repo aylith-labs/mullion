@@ -52,6 +52,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _terminal->Placements().SetShowing(serial, showing);
     }
 
+    void ControlCore::ProgramPageFocused(const bool focused)
+    {
+        if (_keyboardInPage.exchange(focused) != focused)
+        {
+            _keyboardHere ? GotFocus() : LostFocus();
+        }
+    }
+
     namespace Orzma = ::Microsoft::Terminal::Orzma;
     namespace RichPlacement = ::Microsoft::Terminal::RichPlacement;
 
@@ -68,7 +76,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool Add(const std::shared_ptr<Orzma::Program>& program, const std::shared_ptr<const Orzma::Registration>& registration, const std::wstring& instance) override
         {
             const auto core = _core.get();
-            if (!core || core->_IsClosing())
+            if (!core || core->_closing)
             {
                 return false;
             }

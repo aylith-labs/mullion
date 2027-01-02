@@ -355,6 +355,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Draws the live pages and files over the output: see InlinePages.h.
         void PageLayer(std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> layer);
         void PageShowing(uint64_t serial, ::Microsoft::Terminal::RichPlacement::Showing showing);
+        // Whether the keyboard is in a page of a program. To that program its terminal has it still.
+        void ProgramPageFocused(bool focused);
         const std::shared_ptr<::Microsoft::Terminal::WebViews::PageAnswers>& PageAnswers() const noexcept { return _pageAnswers; }
         // A key that somebody pressed in a page, and that its program wants.
         void SendPressedKey(const ::Microsoft::Terminal::Orzma::PressedKey& key);
@@ -486,6 +488,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _isBackgroundTransparent();
         void _focusChanged(bool focused);
+        bool _keyboardHere{ false };
+        std::atomic<bool> _keyboardInPage{ false };
 
         void _selectSpan(til::point_span s);
         void _repositionCursorWithMouse(const til::point terminalPosition);
@@ -502,7 +506,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 #ifndef NDEBUG
             if (_dispatcher)
             {
-                // _closing isn't atomic and may only be accessed from the main thread.
+                // What is checked here stays so only on the main thread.
                 //
                 // Though, the unit tests don't actually run in TAEF's main
                 // thread, so we don't care when we're running in tests.
@@ -570,7 +574,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         ::Microsoft::Terminal::Core::Terminal::HyperlinkInfo _lastHoveredLink;
         std::atomic<bool> _initializedTerminal{ false };
         bool _isReadOnly{ false };
-        bool _closing{ false };
+        // The threads of the programs in inc/OrzmaProtocol.h look at it too.
+        std::atomic<bool> _closing{ false };
 
         struct StashedColorScheme
         {

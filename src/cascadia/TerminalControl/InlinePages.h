@@ -43,6 +43,8 @@ namespace Microsoft::Terminal::WebViews
             std::function<void(const std::wstring&)> OpenLink;
             std::function<bool(const PageKey&)> KeyPressed;
             std::function<void(const ::Microsoft::Terminal::Orzma::PressedKey&)> ProgramKey;
+            // Whether the keyboard is in a page of a program.
+            std::function<void(bool)> ProgramFocused;
             // Whether somebody is typing in this terminal, or in a page in it.
             std::function<bool()> HasKeyboard;
         };
@@ -121,8 +123,10 @@ namespace Microsoft::Terminal::WebViews
         std::shared_ptr<const Content> _asking;
         std::weak_ptr<Page> _pressed;
         std::weak_ptr<Page> _under;
-        // The page that a program gives the keyboard to, once it is there.
+        // The page that a program gives the keyboard to, once it is there. And since when there
+        // is no such page, because it may come a moment later, but not at any time.
         std::wstring _focusNext;
+        ULONGLONG _focusMissing{ 0 };
         bool _terminalPressed{ false };
         bool _closed{ false };
         bool _dark{ true };

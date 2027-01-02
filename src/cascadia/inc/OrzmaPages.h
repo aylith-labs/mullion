@@ -149,6 +149,9 @@ namespace Microsoft::Terminal::Orzma
                 if (last > first && right > shown.left)
                 {
                     shown.part = RichPlacement::Window{ first - shown.top, 0, last - first, right - shown.left };
+                    // In orzma a page lies below the text, and a background hides it. So a program
+                    // draws its help over its page. Here the whole page makes room for that.
+                    shown.covered = mount.alternate && grid.IsColored(first, shown.left, last - first, right - shown.left);
                 }
             }
         }

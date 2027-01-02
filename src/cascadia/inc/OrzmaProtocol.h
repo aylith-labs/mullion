@@ -635,6 +635,7 @@ namespace Microsoft::Terminal::Orzma
             // The count is for all programs, and none of them can answer for another.
             static std::atomic<uint64_t> counter;
             const auto own = std::to_string(counter++);
+            if (!id.empty())
             {
                 const std::lock_guard lock{ _mutex };
                 _calls.insert_or_assign(own, std::pair{ instance, id });
@@ -762,6 +763,7 @@ namespace Microsoft::Terminal::Orzma
                     {
                         const std::lock_guard lock{ _mutex };
                         _entries.erase(*handle);
+                        std::erase_if(_calls, [&](const auto& call) { return std::ranges::find(instances, call.second.first) != instances.end(); });
                     }
                     if (const auto pane = _pane.lock(); pane && !instances.empty())
                     {
@@ -996,7 +998,7 @@ namespace Microsoft::Terminal::Orzma
                 _calls.erase(it);
             }
             const auto pane = _pane.lock();
-            if (!pane || call.second.empty())
+            if (!pane)
             {
                 return;
             }

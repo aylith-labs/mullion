@@ -24,6 +24,7 @@ namespace ControlUnitTests
         TEST_CLASS(OrzmaTerminalTests);
         TEST_METHOD(LiesOverTheText);
         TEST_METHOD(GoesToTheOtherScreen);
+        TEST_METHOD(MakesRoomForWhatIsDrawnOverIt);
     };
 
     static std::shared_ptr<const RP::Content> pageOf(const std::wstring& instance)
@@ -104,5 +105,31 @@ namespace ControlUnitTests
 
         terminal.Write(L"\x1b[?1049l");
         VERIFY_IS_FALSE(terminal.HasPlacements());
+    }
+
+    void OrzmaTerminalTests::MakesRoomForWhatIsDrawnOverIt()
+    {
+        Terminal terminal{ Terminal::TestDummyMarker{} };
+        DummyRenderer renderer{ &terminal };
+        const auto lock = terminal.LockForWriting();
+        terminal.Create({ 40, 10 }, 100, renderer);
+        const auto covered = [&]() { return terminal.VisiblePlacements()[0].covered; };
+
+        // What somebody printed before, colours and all.
+        terminal.Write(L"\x1b[3;7H\x1b[44mblue\x1b[m");
+        terminal.MountPage(pageOf(L"one"), { 2, 5, 4, 20 });
+        VERIFY_IS_FALSE(covered());
+
+        // The bar above it and the text that is there until the page is don't count.
+        terminal.Write(L"\x1b[?1049h\x1b[2J\x1b[2;1H\x1b[44m          \x1b[3;1H     \x1b[m\x1b[3;26H\x1b[7mnext\x1b[m\x1b[4;8Hloading");
+        VERIFY_IS_FALSE(covered());
+
+        terminal.Write(L"\x1b[6;25H\x1b[44mh\x1b[m");
+        VERIFY_IS_TRUE(covered());
+        VERIFY_IS_TRUE(terminal.VisiblePlacements()[0].part.has_value());
+        terminal.Write(L"\x1b[6;25H ");
+        VERIFY_IS_FALSE(covered());
+        terminal.Write(L"\x1b[3;6H\x1b[7mh\x1b[m");
+        VERIFY_IS_TRUE(covered());
     }
 }

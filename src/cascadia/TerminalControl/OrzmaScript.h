@@ -44,9 +44,10 @@ namespace Microsoft::Terminal::Orzma
         const handler = message && handlers[message.kind];
         if (handler) handler(message);
     });
-    if (window !== window.top) return;
     post({ kind: 'orzma.ready' });
     if (!bridge) return;
+    // A frame in the page can tell the program something, and hears nothing from it.
+    const whole = window === window.top;
 
     let count = 0;
     const calls = new Map();
@@ -74,6 +75,7 @@ namespace Microsoft::Terminal::Orzma
     const api = {
         call(method, params) {
             if (typeof method !== 'string') return Promise.reject(new TypeError('orzma.call: method must be a string'));
+            if (!whole) return Promise.reject(new Error('orzma.call: not from a frame in the page'));
             const reqId = 'o' + count++;
             return new Promise((resolve, reject) => {
                 calls.set(reqId, { resolve, reject });

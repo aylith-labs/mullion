@@ -33,7 +33,7 @@ function Test-Receiver([string]$What, [string]$Who, [int[]]$Keys, [string]$Name)
 Start-Mullion @{ action = 'newTab'; commandline = "pwsh.exe -NoProfile -File `"$PSScriptRoot\orzma-program.ps1`" `"$Results`"" }
 for ($i = 0; $i -lt 120 -and -not (Test-Path $log); $i++) { Start-Sleep -Milliseconds 500 }
 Show-Mullion
-Invoke-Step @{ as = 'page'; op = 'register'; kind = 'dir'; root = $PSScriptRoot; entry = 'orzma.html'; forward_keys = @(@{ mods = @('ctrl'); key = 'q' }, @{ key = 'escape' }) }
+Invoke-Step @{ as = 'page'; op = 'register'; kind = 'dir'; root = $PSScriptRoot; entry = 'orzma.html'; forward_keys = @(@{ mods = @('ctrl'); key = 'q' }, @{ key = 'esc' }) }
 Invoke-Step @{ op = 'mount'; instance = 'page'; row = 3; col = 2; rows = 14; cols = 80 }
 
 $root = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
@@ -69,6 +69,7 @@ $mouse = @(Get-PageSaid $from 'mouse')
 Test-That 'The page gets a click' ($mouse.Count -eq 1)
 if (-not $mouse) { Save-Screen 'no-click'; Stop-Page }
 Test-That 'And the program learns that its page has the keyboard' ([bool]@(Get-Said $from | Where-Object { $_.op -eq 'focus_changed' -and $_.focused }))
+Test-That 'But not that its terminal lost it' (-not @(Get-Said $from | Where-Object op -eq 'keyboard'))
 Test-Receiver 'And then the keyboard' 'page' 0x47 'g'
 Test-Receiver 'A key that the program wants goes to it' 'program' 0x11, 0x51 'q'
 Test-Receiver 'And another one' 'program' 0x1B 'Escape'
@@ -85,6 +86,18 @@ Save-Screen '2-typed'
 $value = @(Get-PageSaid $from 'input')[-1].text
 Test-That "Letters go into its field ($value)" ($value -eq 'abc')
 
+# The frame is at 360, 20 in the page.
+[TestInput]::Click([int]($left + 440 * $mouse[0].dpr), [int]($top + 60 * $mouse[0].dpr))
+Start-Sleep 1
+$from = Get-Count
+[TestInput]::Press(0x4E)
+Start-Sleep 1
+Test-That 'A frame in the page gets keys, and can tell the program' (@(Get-PageSaid $from 'frame')[-1].key -eq 'n')
+Test-Receiver 'A key that the program wants goes to it from there too' 'program' 0x11, 0x51 'q'
+Invoke-Step @{ op = 'set_forward_keys'; handle = 'page'; keys = @(@{ key = 'o' }) }
+Start-Sleep 1
+Test-Receiver 'And a new one' 'program' 0x4F 'o'
+
 [TestInput]::Press(0x75)
 Start-Sleep 1
 Test-Receiver 'F6 goes back to the terminal' 'program' 0x49 'i'
@@ -97,9 +110,11 @@ Test-Receiver 'And takes it back' 'program' 0x4B 'k'
 
 $other = [Windows.Forms.Form]@{ Text = 'Another window'; Left = 900; Top = 20; Width = 200; Height = 200; StartPosition = 'Manual' }
 $other.Show()
+$from = Get-Count
 [void][TestInput]::SetForegroundWindow($other.Handle)
 [Windows.Forms.Application]::DoEvents()
 Start-Sleep 1
+Test-That 'The program is told when its terminal loses the keyboard' (@(Get-Said $from | Where-Object op -eq 'keyboard')[-1].here -eq $false)
 Invoke-Step @{ op = 'focus'; instance = 'page' }
 Start-Sleep 1
 Test-That 'It does not take the keyboard from another window' ([TestInput]::GetForegroundWindow() -eq $other.Handle)

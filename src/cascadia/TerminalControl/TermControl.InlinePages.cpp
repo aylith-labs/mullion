@@ -133,6 +133,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 self->_core->SendPressedKey(key);
             }
         };
+        owner.ProgramFocused = [weak](const bool focused) {
+            if (const auto self = weak.get(); self && !self->_IsClosing())
+            {
+                self->_core->ProgramPageFocused(focused);
+            }
+        };
         owner.HasKeyboard = [weak]() {
             const auto self = weak.get();
             return self && (self->_focused || self->_inlinePages->HasFocus());

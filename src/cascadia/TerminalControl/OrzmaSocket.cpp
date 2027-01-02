@@ -127,6 +127,12 @@ namespace
             shutdown(_socket, SD_BOTH);
         }
 
+        bool Closed()
+        {
+            const std::lock_guard lock{ _mutex };
+            return _closed;
+        }
+
     private:
         SOCKET _socket;
         std::mutex _mutex;
@@ -158,10 +164,6 @@ namespace
     void serve(const wil::unique_socket client)
     try
     {
-        // A read that is waiting while the other end closes can miss it, and then it waits forever.
-        const DWORD again = 500;
-        LOG_LAST_ERROR_IF(setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&again), sizeof(again)) != 0);
-
         const auto writer = std::make_shared<Writer>(client.get());
         std::thread writing{ [&]() { writer->Run(); } };
         const auto program = std::make_shared<Program>([](const std::wstring& token) { return panes().Find(token); },
@@ -172,11 +174,16 @@ namespace
             std::string buffer(64 * 1024, '\0');
             while (true)
             {
-                const auto got = recv(client.get(), buffer.data(), gsl::narrow_cast<int>(buffer.size()), 0);
-                if (got < 0 && WSAGetLastError() == WSAETIMEDOUT)
+                // A read that is waiting while the other end closes can miss it, and then it waits
+                // forever. This one doesn't, but it misses that the writer has closed this end.
+                fd_set readable{ 1, { client.get() } };
+                const timeval again{ 0, 500'000 };
+                const auto some = select(0, &readable, nullptr, nullptr, &again);
+                if (some == 0 && !writer->Closed())
                 {
                     continue;
                 }
+                const auto got = some > 0 ? recv(client.get(), buffer.data(), gsl::narrow_cast<int>(buffer.size()), 0) : 0;
                 if (got <= 0 || !program->Receive({ buffer.data(), gsl::narrow_cast<size_t>(got) }))
                 {
                     break;

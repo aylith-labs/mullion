@@ -3,9 +3,11 @@
 <style>
     body { margin: 0; height: 3000px; background: linear-gradient(#264f78, #3a1d5c); color: #fff; font: 16px "Segoe UI" }
     input { position: fixed; left: 20px; top: 60px; width: 200px }
+    iframe { position: fixed; left: 360px; top: 20px; width: 200px; height: 120px; border: 0 }
 </style>
 <p>A page of a program</p>
 <input id="text">
+<iframe src="orzma-frame.html"></iframe>
 <script>
     const say = (event, more) => orzma.emit(event, { ...more, text: document.getElementById('text').value });
     addEventListener('mousedown', e => say('mouse', { x: e.clientX, y: e.clientY, dpr: devicePixelRatio }));

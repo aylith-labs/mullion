@@ -81,6 +81,10 @@ namespace Microsoft::Terminal::WebViews
             std::function<bool(const PageKey&)> KeyPressed;
             // A key that the page's program wants for itself.
             std::function<void(const ::Microsoft::Terminal::Orzma::PressedKey&)> ProgramKey;
+            // The keyboard came to a program's page, or went away from it.
+            std::function<void()> FocusChanged;
+            // It took the keyboard. Returns whether that is back in another page, which had it.
+            std::function<bool()> FocusTaken;
         };
 
         InlinePage(std::shared_ptr<PageEnvironments> environments,
@@ -142,6 +146,9 @@ namespace Microsoft::Terminal::WebViews
         // What only our script in a program's page knows, and how many of its scripts aren't in place yet.
         std::wstring _secret;
         size_t _scripts{ 0 };
+        // The frames in a program's page, and the keys that they know of.
+        std::vector<winrt::com_ptr<ICoreWebView2Frame2>> _frames;
+        std::shared_ptr<const ::Microsoft::Terminal::Orzma::Chords> _frameKeys;
 
         void _setState(State state);
         void _createController();
@@ -150,8 +157,10 @@ namespace Microsoft::Terminal::WebViews
         HRESULT _listen();
         HRESULT _addScripts();
         HRESULT _answerProgram(ICoreWebView2_18* webView);
-        void _programMessage(ICoreWebView2WebMessageReceivedEventArgs* args, bool inFrame);
+        void _frameCreated(ICoreWebView2FrameCreatedEventArgs* args);
+        void _programMessage(ICoreWebView2WebMessageReceivedEventArgs* args, ICoreWebView2Frame2* frame);
         void _focusIsHere(bool here);
+        void _focusTerminal();
         void _navigate();
         void _navigationStarting(ICoreWebView2NavigationStartingEventArgs* args, bool inFrame);
         void _messageReceived(ICoreWebView2WebMessageReceivedEventArgs* args);
