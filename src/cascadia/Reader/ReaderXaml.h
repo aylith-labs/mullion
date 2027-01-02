@@ -190,15 +190,19 @@ namespace Mullion::Reader
                 return true;
             }
             const std::pair version{ uint64_t{ time.dwHighDateTime } << 32 | time.dwLowDateTime, static_cast<uint64_t>(size.QuadPart) };
-            const std::lock_guard lock{ mutex };
-            if (const auto it = known.find(path); it != known.end() && it->second == version)
             {
-                return true;
+                const std::lock_guard lock{ mutex };
+                if (const auto it = known.find(path); it != known.end() && it->second == version)
+                {
+                    return true;
+                }
             }
+            // Not with the lock: one that hangs would keep all the others from being shown.
             if (!CanBeRead(file.get(), nullptr))
             {
                 return false;
             }
+            const std::lock_guard lock{ mutex };
             known.insert_or_assign(path, version);
             return true;
         }

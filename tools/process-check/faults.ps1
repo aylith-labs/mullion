@@ -31,6 +31,8 @@ $profiles = @(
 )
 Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
 $first = Start-Mullion
+# A card that the mouse is on stays, whatever is hovered next.
+[TestInput]::Move(1000, 700)
 Test-That 'there is no reader before there is something to read' ((Get-Reader).Count -eq 0)
 
 '--- Pictures in the terminal'
@@ -115,11 +117,14 @@ Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
 Start-Sleep 3
 function Get-Browser { @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' -and $_.CommandLine -like "*$copy*" }) }
 Test-Card 'good' -Words 'A page like any other'
-$browser = Wait-For 20 { Get-Browser }
-Test-That 'the page is in a browser of its own' ([bool]$browser)
+[void](Wait-For 20 { Get-Browser })
 Start-Sleep 3
+$browser = @(Get-Browser)
+Test-That 'the page is in a browser of its own' ($browser.Count -eq 1)
 Save-Screen 'page-before'
-foreach ($one in $browser) { Stop-Process -Id $one.ProcessId -Force }
+foreach ($one in $browser) { Say "$($one.ProcessId): $($one.CommandLine)"; Stop-Process -Id $one.ProcessId -Force }
+Start-Sleep 1
+Say "left: $((Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ForEach-Object { "$($_.ProcessId) of $($_.ParentProcessId) $($_.CommandLine -replace '^.*?(--type=\S+|--embedded).*$', '$1')" }) -join ', ')"
 Test-That 'the card says so when the browser ends' ([bool](Wait-For 15 { (Get-Names) -match "This page can.t be shown in the card" }))
 Save-Screen 'page-after'
 Test-Card 'again' -Words 'The page after that'
