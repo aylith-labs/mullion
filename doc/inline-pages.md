@@ -35,7 +35,9 @@ stays.
   (`showPagesInOutput`) turns it off. Programs are then told so.
 
 `clear` removes what is on screen. What scrolled away keeps its page until its line leaves the
-scrollback.
+scrollback. In a tab that moves to another window the page loads again, without a new question.
+
+A page that has a dark look shows it when the terminal's background is dark, whatever Windows is set to.
 
 ## What a page may do
 
