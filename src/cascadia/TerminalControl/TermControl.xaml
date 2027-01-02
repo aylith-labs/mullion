@@ -1484,24 +1484,28 @@
                                    FontSize="12"
                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
                                    TextWrapping="Wrap" />
+                        <!--  With Spacing, the buttons that aren't there would take room too.  -->
                         <StackPanel x:Name="PageQuestionButtons"
-                                    Margin="0,10,0,0"
-                                    Orientation="Horizontal"
-                                    Spacing="8">
+                                    Margin="0,10,-8,-8"
+                                    Orientation="Horizontal">
                             <Button x:Name="PageQuestionShow"
                                     x:Uid="PageQuestionShow"
+                                    Margin="0,0,8,8"
                                     AllowFocusOnInteraction="False"
                                     Click="_PageQuestionShowClick" />
                             <Button x:Name="PageQuestionShowAll"
                                     x:Uid="PageQuestionShowAll"
+                                    Margin="0,0,8,8"
                                     AllowFocusOnInteraction="False"
                                     Click="_PageQuestionShowAllClick" />
                             <Button x:Name="PageQuestionRefuse"
                                     x:Uid="PageQuestionRefuse"
+                                    Margin="0,0,8,8"
                                     AllowFocusOnInteraction="False"
                                     Click="_PageQuestionRefuseClick" />
                             <Button x:Name="PageQuestionRefuseAll"
                                     x:Uid="PageQuestionRefuseAll"
+                                    Margin="0,0,8,8"
                                     AllowFocusOnInteraction="False"
                                     Click="_PageQuestionRefuseAllClick" />
                         </StackPanel>

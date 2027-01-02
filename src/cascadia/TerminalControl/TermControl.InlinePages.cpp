@@ -138,7 +138,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_inlinePages)
         {
             const til::color background{ _core->BackgroundColor() };
-            _inlinePages->Dark(background.r * 299 + background.g * 587 + background.b * 114 < 128 * 1000);
+            const auto dark = background.r * 299 + background.g * 587 + background.b * 114 < 128 * 1000;
+            // A quarter of the way to white or black, and not by being see-through: there can be
+            // text below.
+            const auto edge = [&](const uint8_t part) { return gsl::narrow_cast<uint8_t>((part * 3 + (dark ? 255 : 0)) / 4); };
+            _inlinePages->Theme(dark, { 255, edge(background.r), edge(background.g), edge(background.b) });
         }
     }
 

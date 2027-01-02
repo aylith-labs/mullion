@@ -52,7 +52,8 @@ namespace Microsoft::Terminal::WebViews
 
         // After an answer was written down.
         void Answered();
-        void Dark(bool dark);
+        // What the terminal looks like, and a colour for the edge of a page in it.
+        void Theme(bool dark, winrt::Windows::UI::Color edge);
         // Whether the terminal is on screen at all.
         void Visible(bool visible);
         void WindowMoved();
@@ -114,6 +115,7 @@ namespace Microsoft::Terminal::WebViews
         bool _terminalPressed{ false };
         bool _closed{ false };
         bool _dark{ true };
+        winrt::Windows::UI::Color _edge{};
         bool _visible{ true };
         bool _drawing{ false };
         // When the last browsers were started, and whether one has to wait for its turn.
@@ -129,7 +131,6 @@ namespace Microsoft::Terminal::WebViews
         bool _updating{ false };
         bool _ticking{ false };
 
-        winrt::Windows::UI::Composition::Compositor _place(const PageFrame& frame);
         static void _move(const Place& place, const Shown* shown, const PageFrame& frame);
         void _post();
         void _update();

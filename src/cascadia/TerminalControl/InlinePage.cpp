@@ -327,6 +327,8 @@ HRESULT InlinePage::_lockDown()
     RETURN_IF_FAILED(settings->put_AreHostObjectsAllowed(FALSE));
     RETURN_IF_FAILED(settings->put_AreDevToolsEnabled(FALSE));
     RETURN_IF_FAILED(settings->put_AreDefaultScriptDialogsEnabled(FALSE));
+    // The address of a link stays there when the pointer has left. And a link that leads out asks.
+    LOG_IF_FAILED(settings->put_IsStatusBarEnabled(FALSE));
     RETURN_IF_FAILED(settings->put_IsZoomControlEnabled(_network != PageNetwork::None));
     const auto settings3 = settings.try_as<ICoreWebView2Settings3>();
     RETURN_HR_IF_NULL(E_NOINTERFACE, settings3);

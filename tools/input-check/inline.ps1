@@ -63,8 +63,10 @@ for ($i = 0; $i -lt 60 -and -not $app.MainWindowHandle; $i++) { Start-Sleep 1; $
 Show-Mullion
 
 $show = Find-Button 'Show' 40
+if ($show) { Invoke-ButtonClick $show }
+$show = Find-Button 'Show' 1
 Save-Screen '0-question'
-Test-That 'It asks before it goes to an address' ([bool]$show)
+Test-That 'It asks before it goes to an address, and a click at once is no answer' ([bool]$show)
 if (-not $show) { Stop-Page }
 Test-Receiver 'The question leaves the keyboard to the terminal' 'terminal' 'e'
 Test-That 'Nothing was loaded before the answer' (-not (Get-PageEvent -Of 'rects'))
@@ -122,7 +124,11 @@ $from = Get-PageEventCount
 [TestInput]::Move($x, $y)
 [TestInput]::Wheel(-3)
 Start-Sleep 1
-Test-That 'The wheel scrolls the page under the pointer' ([bool](Get-PageEvent $from 'scroll'))
+Test-That 'The wheel is not for a page that nobody clicked' (-not (Get-PageEvent $from 'scroll'))
+[TestInput]::Click($x, $y)
+[TestInput]::Wheel(-3)
+Start-Sleep 1
+Test-That 'After a click it scrolls the page' ([bool](Get-PageEvent $from 'scroll'))
 [TestInput]::Wheel(10)
 Start-Sleep 1
 
@@ -146,9 +152,41 @@ Test-That 'A selection that ends over the page stays with the terminal' (-not (G
 Start-Sleep 1
 Test-Receiver 'The next click is for the page' 'page' 'k'
 
+# With something selected, the terminal doesn't follow the output.
+[TestInput]::Click($client.Left + 60, $client.Bottom - 30)
+Start-Sleep 1
+Test-Receiver 'A click on the text gives the keyboard back' 'terminal' 'm'
+[TestInput]::Click($x, $y)
+Start-Sleep 1
+
 Set-Content "$Results\next" ((1..60 | ForEach-Object { "line $_`r`n" }) -join '') -NoNewline
 Move-Item "$Results\next" "$Results\do"
 Start-Sleep 2
 Save-Screen '5-away'
 Test-Receiver 'A page that scrolled out of view gives the keyboard back' 'terminal' 'l'
+
+# The same one again, at the bottom, and closed with its button.
+$e = [char]27
+Set-Content "$Results\next" "$("`r`n" * 12)$e[12A$e]6473;0;p;i=$(Get-Content "$Results\id");r=10;c=80$e\$e[12B`r" -NoNewline
+Move-Item "$Results\next" "$Results\do"
+Start-Sleep 4
+Save-Screen '6-again'
+Test-That 'What was allowed is not asked about again' (-not (Find-Button 'Show' 1))
+Test-That 'The button to close a page waits for the pointer' (-not (Find-Button 'Close this page' 1))
+[TestInput]::Move($x, $client.Bottom - 150)
+Start-Sleep 1
+Save-Screen '7-pointed-at'
+$close = Find-Button 'Close this page' 5
+Test-That 'The pointer on a page brings it' ([bool]$close)
+if ($close)
+{
+    Invoke-ButtonClick $close
+    Start-Sleep 1
+    Save-Screen '8-closed'
+    $from = Get-PageEventCount
+    [TestInput]::Click($x, $client.Bottom - 150)
+    Start-Sleep 1
+    Test-That 'And it closes the page' (-not (Get-PageEvent $from 'mouse'))
+    Test-Receiver 'The keyboard is still with the terminal' 'terminal' 'n'
+}
 Stop-Page

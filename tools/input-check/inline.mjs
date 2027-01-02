@@ -11,6 +11,7 @@ process.stdin.setRawMode(true);
 process.stdin.on('data', (data) => appendFileSync(`${folder}/typed`, data));
 
 const id = randomBytes(16).toString('hex');
+writeFileSync(`${folder}/id`, id);
 console.log('Before the page');
 say('r', `i=${id};n=0;s=meta`, JSON.stringify({ type: 'url', text: 'A page', host: hostname().toLowerCase(), url }));
 process.stdout.write(`${'\r\n'.repeat(18)}\x1b[18A`);

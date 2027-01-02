@@ -101,7 +101,8 @@ a green field in the same lines of text, and pictures of the window were compare
 | A line every 16 ms | 128 of 488 | 0.25 frames behind |
 
 It was never more than one step behind. So there is no still picture in place of the page while the
-text moves.
+text moves. Waiting for the compositor before the text is presented was tried too. With a line every
+16 ms the page was then a line ahead in 22 to 28 of 100 pictures, instead of a line behind in 23.
 
 **How long the terminal takes to answer.** The question whether it can show anything, and the standard
 question that every terminal answers (DA1), sent together 20 times:
@@ -116,3 +117,17 @@ Both answers arrived together every time. The protocol has programs wait 250 ms 
 
 **Large files.** 4 MiB arrived in 0.3 s and 32 MiB in 1.7 s, whole, while the window was resized all the
 time.
+
+**Memory**, of Mullion and of the browsers that it starts:
+
+| | Mullion | WebView2 |
+|---|---|---|
+| No page | 104 MB | None |
+| 1 page | 105 MB | 157 MB |
+| 12 pages in view | 109 MB | 463 MB |
+| 12 pages in a hidden tab | 108 MB | 442 MB |
+
+**As fast as before.** Without a page, 60 MB of text took 1.6 s before this was added, and it takes
+1.6 s now. Going from one terminal tab to another took 16 to 19 ms before, and takes 18 to 19 ms now:
+the middle of 50 switches, in four runs each. A tab with a page in its output shows it 28 ms after it was chosen, half
+of the time, and 41 ms at most in 50 switches. The page was never loaded again.
