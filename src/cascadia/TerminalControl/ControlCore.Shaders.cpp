@@ -27,8 +27,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::wstring error;
     };
 
-    // The largest ones take seconds.
-    static constexpr std::chrono::seconds CompileTime{ 30 };
+    // The window waits for this one, which takes milliseconds.
+    static constexpr std::chrono::seconds TranslationTime{ 3 };
+    // Only the pane waits for this one, and the largest shaders take seconds.
+    static constexpr std::chrono::seconds CompileTime{ 20 };
 
     static std::wstring _noAnswer(const Reader::Answer& answer)
     {
@@ -72,7 +74,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Another process does the work, see Reader/ReaderProtocol.h.
         std::vector<std::wstring> read;
-        const auto answer = Reader::ReadStrings(Reader::Shared(), { .op = Reader::Op::Glsl, .bytes = std::as_bytes(std::span{ source }), .limit = CompileTime }, read);
+        const auto answer = Reader::ReadStrings(Reader::Shared(), { .op = Reader::Op::Glsl, .bytes = std::as_bytes(std::span{ source }), .limit = TranslationTime }, read);
         if (answer.outcome == Reader::Outcome::Ok && read.size() == 2)
         {
             loaded.shader.hlsl = til::u16u8(read[0]);

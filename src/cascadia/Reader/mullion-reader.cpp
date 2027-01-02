@@ -226,8 +226,9 @@ namespace
 
         if (s_nonsense)
         {
+            // No size that fits the picture, or none that anything has.
             result.reply.width = 0x7fffffff;
-            result.reply.bytes = 16;
+            result.reply.bytes = GivesPixels(request.op) ? 16 : MaxResult + 1;
         }
         if (!transfer(pipe, true, &result.reply, sizeof(result.reply)))
         {
