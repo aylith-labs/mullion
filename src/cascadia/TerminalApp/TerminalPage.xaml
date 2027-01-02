@@ -42,6 +42,21 @@
                 </mux:InfoBar.ActionButton>
             </mux:InfoBar>
 
+            <!--  The start after a crash. See CrashRecovery.h.  -->
+            <mux:InfoBar x:Name="CrashInfoBar"
+                         x:Uid="CrashInfoBar"
+                         x:Load="False"
+                         CornerRadius="0"
+                         IsClosable="True"
+                         IsIconVisible="True"
+                         IsOpen="False"
+                         Severity="Warning">
+                <mux:InfoBar.ActionButton>
+                    <Button x:Uid="CrashInfoBarDetailsButton"
+                            Click="_CrashDetailsClick" />
+                </mux:InfoBar.ActionButton>
+            </mux:InfoBar>
+
             <!--  Names what was brought back, when the setting asks for a notice.  -->
             <mux:InfoBar x:Name="ResumedSessionsInfoBar"
                          x:Uid="ResumedSessionsInfoBar"

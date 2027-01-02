@@ -513,6 +513,8 @@ namespace winrt::TerminalApp::implementation
         void _UpdateTabIndices();
 
         TerminalApp::Tab _settingsTab{ nullptr };
+        // While it is the one that's open. See CrashRecovery.h.
+        std::shared_ptr<void> _settingsInFront;
         // The settings page behind _settingsTab, so a deep link (the link tooltip's
         // "Matched by <rule>" line) can steer it after OpenSettingsUI has put it up.
         // Weak: the page belongs to its pane content, and the tab can be closed.
@@ -747,6 +749,7 @@ namespace winrt::TerminalApp::implementation
         void _raiseCloseWindowRequested(std::wstring_view detail);
         void _recordWindowClose(std::wstring_view detail) noexcept;
         void _recordPaneOpened(const std::shared_ptr<Pane>& pane) noexcept;
+        void _layoutChanged() noexcept;
         // SetStartupOrigin's value: where the startup actions came from.
         std::wstring _startupOrigin;
         std::wstring _startupOriginDetail;
@@ -965,6 +968,8 @@ namespace winrt::TerminalApp::implementation
         void _OpenElevatedWT(winrt::Microsoft::Terminal::Settings::Model::NewTerminalArgs newTerminalArgs);
 
         safe_void_coroutine _ConnectionStateChangedHandler(winrt::weak_ref<Microsoft::Terminal::Control::TermControl> weakControl, const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::Foundation::IInspectable& args);
+        void _settingsFailed() noexcept;
+        void _CrashDetailsClick(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::RoutedEventArgs& args);
         void _CloseOnExitInfoDismissHandler(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::Foundation::IInspectable& args) const;
         // GH#11607: the controls whose failed connection the close-on-exit
         // bar is about, so it can close once none of them is in a pane.

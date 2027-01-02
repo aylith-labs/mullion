@@ -190,6 +190,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 return { RS_(L"Activity_KindControlPipe/Text"), RS_(L"Activity_KindControlPipeTip/Text") };
             }
+            if (k == AL::Kind::AppCrash)
+            {
+                return { RS_(L"Activity_KindAppCrash/Text"), RS_(L"Activity_KindAppCrashTip/Text") };
+            }
+            if (k == AL::Kind::SettingsLeftOut)
+            {
+                return { RS_(L"Activity_KindSettingsLeftOut/Text"), RS_(L"Activity_KindSettingsLeftOutTip/Text") };
+            }
 
             // A kind this build has no name for is still worth showing by its own
             // name: the file is written by whichever terminal ran, which may be a

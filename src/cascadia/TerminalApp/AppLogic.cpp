@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "AppLogic.h"
 #include "AppLogic.g.cpp"
+#include "CrashRecovery.h"
 #include "SettingsLoadEventArgs.h"
 #include "SlotPromotion.h"
 
@@ -487,6 +488,28 @@ namespace winrt::TerminalApp::implementation
     void AppLogic::FlushActivityLog()
     {
         ::Microsoft::Terminal::ActivityLog::Flush();
+    }
+
+    void AppLogic::StartRun()
+    {
+        ::TerminalApp::CrashRecovery::Start(_isElevated);
+    }
+
+    void AppLogic::LeaveRun()
+    {
+        ::TerminalApp::CrashRecovery::Leave();
+    }
+
+    void AppLogic::EndRun()
+    {
+        ::TerminalApp::CrashRecovery::End();
+    }
+
+    void AppLogic::SettingsOnly()
+    {
+        // The state is that of the process with the terminals, and it writes all of it.
+        ApplicationState::SharedInstance().OnlyRead();
+        ::TerminalApp::CrashRecovery::SettingsOnly();
     }
 
     void AppLogic::ReloadSettingsThrottled()

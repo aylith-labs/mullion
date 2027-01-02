@@ -136,6 +136,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void _UpdateViewFilterChrome();
         void _LazyLoadProfileDefaultsViewModel();
         void _Navigate(const IInspectable& vm, BreadcrumbSubPage subPage = BreadcrumbSubPage::None, hstring elementToFocus = {});
+        void _NavigateTo(const IInspectable& vm, BreadcrumbSubPage subPage, const hstring& elementToFocus);
+        std::wstring _NameOfPage(const IInspectable& vm);
+        void _ShowLeftOut();
         void _NavigateToSearchResult(const IInspectable& result);
         void _NavigateToProfileHandler(const IInspectable& sender, winrt::guid profileGuid);
         void _NavigateToColorSchemeHandler(const IInspectable& sender, const IInspectable& args);

@@ -103,6 +103,9 @@ private:
     void _hotkeyPressed(long hotkeyIndex);
     void _registerHotKey(int index, const winrt::Microsoft::Terminal::Control::KeyChord& hotkey) noexcept;
     void _unregisterHotKey(int index) noexcept;
+    void _setupServices(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
+    void _openSettingsOnly();
+    void _persistSoon();
     void _setupGlobalHotkeys();
     static bool _shouldPersistPeriodically(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
     void _setupSessionPersistence(bool enabled);
@@ -144,6 +147,8 @@ private:
     HICON _notificationIconPlain = nullptr; // shared, not ours to destroy
     wil::unique_hicon _notificationIconWithCount;
     bool _skipPersistence = false;
+    // This process shows the Settings and nothing else, next to another one. See CrashRecovery.h.
+    bool _settingsOnly = false;
     // Why the message loop is ending, when something knew; the appExit row.
     std::wstring _exitReason;
     // Windows closed in this run, oldest first, and when the last one closed.
@@ -160,6 +165,7 @@ private:
     std::optional<std::chrono::steady_clock::time_point> _lastWindowClosedAt;
     bool _needsPersistenceCleanup = false;
     SafeDispatcherTimer _persistStateTimer;
+    SafeDispatcherTimer _persistSoonTimer;
     SafeDispatcherTimer _handoffTimeoutTimer;
     SafeDispatcherTimer _noWindowWatchdogTimer;
     std::optional<bool> _currentSystemThemeIsDark;

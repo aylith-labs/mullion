@@ -36,6 +36,7 @@
     <ClCompile Include="GradientTests.cpp" />
     <ClCompile Include="KnownAgentsTests.cpp" />
     <ClCompile Include="PaneShellTests.cpp" />
+    <ClCompile Include="CrashRecoveryTests.cpp" />
     <ClCompile Include="PromptBoxTests.cpp" />
     <ClCompile Include="GlslShaderTests.cpp" />
     <!-- Shared with the standalone preflight; its conditional includes cannot use /Yu. -->

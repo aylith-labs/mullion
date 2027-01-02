@@ -51,6 +51,8 @@ namespace Microsoft.Terminal.Settings.Model
 
         void Flush();
         void Reset();
+        // From here on nothing is written, for a process next to the one whose state this is.
+        void OnlyRead();
 
         void AppendPersistedWindowLayout(WindowLayout layout);
         Boolean DismissBadge(String badgeId);

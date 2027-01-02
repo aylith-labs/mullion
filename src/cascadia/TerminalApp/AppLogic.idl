@@ -29,6 +29,16 @@ namespace TerminalApp
         // log's queue is per module, and the process ends with
         // TerminateProcess, so the window manager asks each module in turn.
         void FlushActivityLog();
+
+        // See CrashRecovery.h. StartRun comes before the first window is restored, LeaveRun once
+        // the user has closed the last one, and EndRun right before the process ends.
+        void StartRun();
+        void LeaveRun();
+        void EndRun();
+        // This process only shows the Settings.
+        void SettingsOnly();
+        // A tab or a pane was opened or closed, in any window.
+        event Windows.Foundation.TypedEventHandler<Object, Object> LayoutChanged;
         Microsoft.Terminal.Settings.Model.CascadiaSettings Settings { get; };
 
         TerminalWindow CreateNewWindow(String windowName);

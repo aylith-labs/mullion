@@ -27,6 +27,7 @@
 #include "CountBadge.h"
 #include "resource.h"
 #include "VirtualDesktopUtils.h"
+#include "../inc/RunRecord.h"
 #include "../../types/inc/User32Utils.hpp"
 #include "../../types/inc/utils.hpp"
 
@@ -1451,6 +1452,16 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         }
     }
 
+    // The Settings on their own are another application, as far as this is concerned.
+    {
+        const auto args = commandlineToArgArray(GetCommandLineW());
+        _settingsOnly = args.size() == 2 && std::wstring_view{ args[1] } == ::Mullion::RunRecord::SettingsOnlyArgument;
+        if (_settingsOnly)
+        {
+            windowClassName.append(L" Settings");
+        }
+    }
+
     // Windows Terminal is a single-instance application. Either acquire ownership
     // over the mutex, or hand off the command line to the existing instance.
     const auto mutex = acquireMutexOrAttemptHandoff(windowClassName.c_str(), nCmdShow);
@@ -1472,14 +1483,15 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     }
 
     _app = winrt::TerminalApp::App{};
+    if (_settingsOnly)
+    {
+        // Before the settings are loaded, because that already writes the state.
+        _app.Logic().SettingsOnly();
+    }
     _app.Logic().ReloadSettings();
 
     _createMessageWindow(windowClassName.c_str());
-    _setupGlobalHotkeys();
-    _checkWindowsForNotificationIcon();
-    _setupSessionPersistence(_shouldPersistPeriodically(_app.Logic().Settings()));
-    _setupControlPipe(_app.Logic().Settings().GlobalSettings());
-    _registerLinks(_app.Logic().Settings().GlobalSettings().MullionLinks());
+    _setupServices(_app.Logic().Settings());
 
     // When the settings change, we'll want to update our global hotkeys
     // and our notification icon based on the new settings.
@@ -1487,14 +1499,15 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         if (SUCCEEDED(args.Result()))
         {
             _assertIsMainThread();
-            _setupGlobalHotkeys();
-            _checkWindowsForNotificationIcon();
-            _setupSessionPersistence(_shouldPersistPeriodically(args.NewSettings()));
-            _setupControlPipe(args.NewSettings().GlobalSettings());
-            _registerLinks(args.NewSettings().GlobalSettings().MullionLinks());
+            _setupServices(args.NewSettings());
         }
     });
 
+    if (_settingsOnly)
+    {
+        _openSettingsOnly();
+    }
+    else
     {
         const wil::unique_environstrings_ptr envMem{ GetEnvironmentStringsW() };
         const auto env = stringFromDoubleNullTerminated(envMem.get());
@@ -1508,6 +1521,12 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
             const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
             TerminalConnection::ConptyConnection::SetKeeperDirectory(winrt::hstring{ (settingsDirectory / L"KeepRunning").native() });
         }
+
+        // Also before that: it decides what is left out after a crash.
+        _app.Logic().StartRun();
+        _app.Logic().LayoutChanged([this](auto&&, auto&&) {
+            _persistSoon();
+        });
 
         // Restore persisted windows.
         const auto state = ApplicationState::SharedInstance();
@@ -1604,6 +1623,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         LOG_IF_WIN32_BOOL_FALSE(SetCurrentDirectoryW(system32.c_str()));
     }
 
+    if (!_settingsOnly)
     {
         TerminalConnection::ConptyConnection::NewConnection([this](TerminalConnection::ConptyConnection conn) {
             TerminalApp::CommandlineArgs args;
@@ -1692,8 +1712,12 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
     }
 
     _resourceSampler.reset();
-    _recordAppExit();
-    _finalizeSessionPersistence();
+    if (!_settingsOnly)
+    {
+        _app.Logic().LeaveRun();
+        _recordAppExit();
+        _finalizeSessionPersistence();
+    }
     // TerminateProcess below drops whatever is still queued, in every module.
     _flushActivityLog();
     if (const auto& control = _controlPipeAsking->Control())
@@ -1732,6 +1756,8 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
             }
         }
     }
+
+    _app.Logic().EndRun();
 
     // There's a mysterious crash in XAML on Windows 10 if you just let _app get destroyed (GH#15410).
     // We also need to ensure that all UI threads exit before WindowEmperor leaves the scope on the main thread (MSFT:46744208).
@@ -2243,7 +2269,7 @@ void WindowEmperor::_postQuitMessageIfNeeded() const
     if (
         _messageBoxCount <= 0 &&
         _windowCount <= 0 &&
-        !_app.Logic().Settings().GlobalSettings().AllowHeadless())
+        (_settingsOnly || !_app.Logic().Settings().GlobalSettings().AllowHeadless()))
     {
         PostQuitMessage(0);
     }
@@ -2522,6 +2548,12 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
         case WM_COPYDATA:
             if (const auto cds = reinterpret_cast<COPYDATASTRUCT*>(lParam); cds->dwData == TERMINAL_HANDOFF_MAGIC)
             {
+                if (_settingsOnly)
+                {
+                    // They were opened once more.
+                    std::ignore = _summonWindow(SummonWindowSelectionArgs{ .SummonBehavior = nullptr });
+                    return 0;
+                }
                 const auto handoff = deserializeHandoffPayload(static_cast<const uint8_t*>(cds->lpData), static_cast<const uint8_t*>(cds->lpData) + cds->cbData);
                 // "Launch at login" is there so that the Terminal is up after
                 // signing in. Windows can take ten minutes to get to it, and by
@@ -2560,8 +2592,12 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             return TRUE;
         case WM_ENDSESSION:
             _exitReason = L"Windows is shutting down or signing out (WM_ENDSESSION)";
-            // An update closes us the same way. After that the programs go on.
-            _finalizeSessionPersistence(WI_IsFlagClear(lParam, ENDSESSION_CLOSEAPP));
+            if (!_settingsOnly)
+            {
+                _app.Logic().LeaveRun();
+                // An update closes us the same way. After that the programs go on.
+                _finalizeSessionPersistence(WI_IsFlagClear(lParam, ENDSESSION_CLOSEAPP));
+            }
             _skipPersistence = true;
             PostQuitMessage(0);
             return 0;
@@ -2573,7 +2609,10 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
             if (message == WM_TASKBARCREATED)
             {
                 _notificationIconShown = false;
-                _checkWindowsForNotificationIcon();
+                if (!_settingsOnly)
+                {
+                    _checkWindowsForNotificationIcon();
+                }
                 return 0;
             }
         }
@@ -2629,8 +2668,68 @@ void WindowEmperor::_setupSessionPersistence(bool enabled)
 
         _persistState(ApplicationState::SharedInstance());
         _persistBuffers();
+        // ...unless this does it first.
+        _persistSoon();
     });
     _persistStateTimer.Start();
+}
+
+// What runs besides the windows, as the settings have it.
+void WindowEmperor::_setupServices(const CascadiaSettings& settings)
+{
+    // All of it belongs to the process with the terminals.
+    if (_settingsOnly)
+    {
+        return;
+    }
+
+    _setupGlobalHotkeys();
+    _checkWindowsForNotificationIcon();
+    _setupSessionPersistence(_shouldPersistPeriodically(settings));
+    _setupControlPipe(settings.GlobalSettings());
+    _registerLinks(settings.GlobalSettings().MullionLinks());
+}
+
+void WindowEmperor::_openSettingsOnly()
+{
+    // SettingsUITab, and not SettingsUI, which can ask for another window.
+    ActionAndArgs action;
+    action.Action(ShortcutAction::OpenSettings);
+    action.Args(OpenSettingsArgs{ SettingsTarget::SettingsUITab });
+
+    winrt::TerminalApp::WindowRequestedArgs request{ 0, winrt::TerminalApp::CommandlineArgs{} };
+    request.StartupActions(winrt::single_threaded_vector<ActionAndArgs>({ std::move(action) }));
+    CreateNewWindow(std::move(request));
+}
+
+// Saves the windows a moment after the last change to their tabs and panes, so that a crash
+// doesn't bring back those of a few minutes ago. The text in them can wait for the other timer.
+void WindowEmperor::_persistSoon()
+{
+    if (_app.Logic().Settings().GlobalSettings().FirstWindowPreference() == FirstWindowPreference::DefaultProfile)
+    {
+        return;
+    }
+
+    _persistSoonTimer.Stop();
+    _persistSoonTimer.Interval(3s);
+    _persistSoonTimer.Tick([this](auto&&, auto&&) {
+        _persistSoonTimer.Stop();
+        for (const auto& w : _windows)
+        {
+            // Not while one is still being restored. What was saved before would be lost.
+            if (!w->Logic().GetWindowLayout())
+            {
+                _persistSoonTimer.Start();
+                return;
+            }
+        }
+        if (!_windows.empty())
+        {
+            _persistState(ApplicationState::SharedInstance());
+        }
+    });
+    _persistSoonTimer.Start();
 }
 
 void WindowEmperor::_persistState(const ApplicationState& state) const

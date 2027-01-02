@@ -10,6 +10,7 @@
 #include "KeyChordViewModel.g.cpp"
 #include "../TerminalSettingsModel/AllShortcutActions.h"
 #include "EnumEntry.h"
+#include "LeftOut.h"
 #include "ColorSchemeViewModel.h"
 #include "../WinRTUtils/inc/Utils.h"
 #include "../fzf/fzf.h"
@@ -1488,14 +1489,22 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         commandList.reserve(allCommands.Size());
         for (const auto& cmd : allCommands)
         {
-            if (!UnimplementedShortcutActions.contains(cmd.ActionAndArgs().Action()))
-            {
-                std::vector<Control::KeyChord> keyChordList = wil::to_vector(_Settings.ActionMap().AllKeyBindingsForAction(cmd.ID()));
-                auto cmdVM{ make_self<CommandViewModel>(cmd, std::move(keyChordList), *this, _AvailableActionsAndNamesMap, _NameToActionMap) };
-                _RegisterCmdVMEvents(cmdVM);
-                cmdVM->Initialize();
-                commandList.push_back(*cmdVM);
-            }
+            const auto make = [&]() {
+                if (!UnimplementedShortcutActions.contains(cmd.ActionAndArgs().Action()))
+                {
+                    std::vector<Control::KeyChord> keyChordList = wil::to_vector(_Settings.ActionMap().AllKeyBindingsForAction(cmd.ID()));
+                    auto cmdVM{ make_self<CommandViewModel>(cmd, std::move(keyChordList), *this, _AvailableActionsAndNamesMap, _NameToActionMap) };
+                    _RegisterCmdVMEvents(cmdVM);
+                    cmdVM->Initialize();
+                    // The list is sorted by it, and that is no place to fail.
+                    std::ignore = cmdVM->DisplayName();
+                    commandList.push_back(*cmdVM);
+                }
+            };
+            LeftOut::Try(make, [&]() {
+                const auto name = cmd.Name();
+                return std::wstring{ name.empty() ? cmd.ID() : name };
+            });
         }
 
         std::sort(commandList.begin(), commandList.end(), [](const Editor::CommandViewModel& lhs, const Editor::CommandViewModel& rhs) {

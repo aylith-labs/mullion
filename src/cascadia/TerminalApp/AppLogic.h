@@ -38,6 +38,10 @@ namespace winrt::TerminalApp::implementation
         void ReloadSettings();
         void ReloadSettingsThrottled();
         void FlushActivityLog();
+        void StartRun();
+        void LeaveRun();
+        void EndRun();
+        void SettingsOnly();
         void NotifyRootInitialized();
 
         Microsoft::Terminal::Settings::Model::CascadiaSettings Settings() const noexcept;
@@ -54,6 +58,7 @@ namespace winrt::TerminalApp::implementation
         // App-global because the marker is app-global; every window shows the
         // same offer. See SlotPromotion.h.
         til::typed_event<> PendingPromotionChanged;
+        til::typed_event<> LayoutChanged;
 
     private:
         bool _isElevated{ false };

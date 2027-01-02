@@ -172,6 +172,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         Flush();
     }
 
+    void ApplicationState::OnlyRead()
+    {
+        _onlyRead = true;
+    }
+
     void ApplicationState::Flush()
     {
         // This will ensure that we not just cancel the last outstanding timer,
@@ -258,6 +263,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     void ApplicationState::_write() const noexcept
     try
     {
+        if (_onlyRead)
+        {
+            return;
+        }
+
         Json::StreamWriterBuilder wbuilder;
 
         // When we're elevated, we've got to be tricky. We don't want to write

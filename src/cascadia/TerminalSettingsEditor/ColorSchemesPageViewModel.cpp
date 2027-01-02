@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "ColorSchemesPageViewModel.h"
 #include "ColorSchemesPageViewModel.g.cpp"
+#include "LeftOut.h"
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
@@ -81,14 +82,17 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto colorSchemeMap = _settings.GlobalSettings().ColorSchemes();
         for (const auto& pair : colorSchemeMap)
         {
-            const auto scheme = pair.Value();
-            auto viewModel{ winrt::make<ColorSchemeViewModel>(scheme, *this, _settings) };
-            allColorSchemes.emplace_back(viewModel);
+            const auto make = [&]() {
+                const auto scheme = pair.Value();
+                auto viewModel{ winrt::make<ColorSchemeViewModel>(scheme, *this, _settings) };
 
-            // We will need access to the settings model object later, but we don't
-            // want to expose it on the color scheme VM, so we store the reference to it
-            // in our internal map
-            _viewModelToSchemeMap.Insert(viewModel, scheme);
+                // We will need access to the settings model object later, but we don't
+                // want to expose it on the color scheme VM, so we store the reference to it
+                // in our internal map
+                _viewModelToSchemeMap.Insert(viewModel, scheme);
+                allColorSchemes.emplace_back(viewModel);
+            };
+            LeftOut::Try(make, [&]() { return std::wstring{ pair.Key() }; });
         }
 
         _AllColorSchemes = single_threaded_observable_vector<Editor::ColorSchemeViewModel>(std::move(allColorSchemes));

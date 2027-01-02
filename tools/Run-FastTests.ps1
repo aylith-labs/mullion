@@ -51,6 +51,7 @@ $TaefSources = @(
     "$Tests\GradientTests.cpp"
     "$Tests\KnownAgentsTests.cpp"
     "$Tests\PaneShellTests.cpp"
+    "$Tests\CrashRecoveryTests.cpp"
 )
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null

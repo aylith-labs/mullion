@@ -8,6 +8,7 @@
 #include "../../inc/LintelHomes.h"
 #include "TerminalPage.h"
 
+#include <ActivityLog.h>
 #include <TerminalCore/ControlKeyStates.hpp>
 #include <TerminalThemeHelpers.h>
 #include <til/hash.h>
@@ -20,6 +21,7 @@
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "ActivityPaneContent.h"
 #include "BrowserPaneContent.h"
+#include "CrashRecovery.h"
 #include "App.h"
 #include "DebugTapConnection.h"
 #include "LinkPreviewPaneContent.h"
@@ -1548,6 +1550,10 @@ namespace winrt::TerminalApp::implementation
 
         auto tabRowImpl = winrt::get_self<implementation::TabRowControl>(_tabRow);
         _newTabButton = tabRowImpl->NewTabButton();
+        if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            _newTabButton.Visibility(Visibility::Collapsed);
+        }
         _workspaceFlyout = tabRowImpl->WorkspaceFlyout();
         _workspaceDropdown = tabRowImpl->WorkspaceDropdown();
 
@@ -2103,6 +2109,14 @@ namespace winrt::TerminalApp::implementation
                 if (auto self{ weak.get() })
                 {
                     self->Initialized.raise(*self, nullptr);
+                    if (const auto note = ::TerminalApp::CrashRecovery::TakeNote())
+                    {
+                        if (const auto infoBar = self->FindName(L"CrashInfoBar").try_as<MUX::Controls::InfoBar>())
+                        {
+                            infoBar.Message(*note);
+                            infoBar.IsOpen(true);
+                        }
+                    }
                     if (!self->_pendingLink.empty())
                     {
                         self->OpenLink(std::exchange(self->_pendingLink, {}));
@@ -5761,6 +5775,11 @@ namespace winrt::TerminalApp::implementation
                                                           const winrt::TerminalApp::Tab& sourceTab,
                                                           TerminalConnection::ITerminalConnection existingConnection)
     {
+        if (::TerminalApp::CrashRecovery::IsSettingsOnly())
+        {
+            return nullptr;
+        }
+
         // First things first - Check for making a pane from content ID.
         if (newTerminalArgs &&
             newTerminalArgs.ContentId() != 0)
@@ -5976,6 +5995,11 @@ namespace winrt::TerminalApp::implementation
         }
         else if (paneType == L"settings")
         {
+            if (::TerminalApp::CrashRecovery::SettingsApart())
+            {
+                ::TerminalApp::CrashRecovery::OpenSettingsApart();
+                return nullptr;
+            }
             content = _makeSettingsContent();
         }
         else if (paneType == L"snippets")
@@ -6815,6 +6839,8 @@ namespace winrt::TerminalApp::implementation
 
     TerminalApp::IPaneContent TerminalPage::_makeSettingsContent()
     {
+        const auto inFront = ::TerminalApp::CrashRecovery::SettingsInFront();
+
         if (auto app{ winrt::Windows::UI::Xaml::Application::Current().try_as<winrt::TerminalApp::App>() })
         {
             if (auto appPrivate{ winrt::get_self<implementation::App>(app) })
@@ -6874,6 +6900,12 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void TerminalPage::OpenSettingsUI()
     {
+        if (::TerminalApp::CrashRecovery::SettingsApart())
+        {
+            ::TerminalApp::CrashRecovery::OpenSettingsApart();
+            return;
+        }
+
         switch (_currentWindowSettings().SettingsUIHost())
         {
         case SettingsUIHost::Dialog:
@@ -6895,19 +6927,53 @@ namespace winrt::TerminalApp::implementation
     //   the window host also routes here, in the new window, so that window
     //   does not read the setting again and ask for another one forever.
     void TerminalPage::OpenSettingsUITab()
+    try
     {
+        if (::TerminalApp::CrashRecovery::SettingsApart())
+        {
+            ::TerminalApp::CrashRecovery::OpenSettingsApart();
+            return;
+        }
+
         // If we're holding the settings tab's switch command, don't create a new one, switch to the existing one.
         if (!_settingsTab)
         {
             // Create the tab
+            auto inFront = ::TerminalApp::CrashRecovery::SettingsInFront();
             auto resultPane = std::make_shared<Pane>(_makeSettingsContent());
             _settingsTab = _CreateNewTabFromPane(resultPane);
+            _settingsInFront = std::move(inFront);
         }
         else
         {
             _tabView.SelectedItem(_settingsTab.TabViewItem());
         }
     }
+    catch (...)
+    {
+        _settingsFailed();
+    }
+
+    // The page couldn't be made at all. Its parts are left out one by one where that's possible,
+    // see LeftOut.h. Called while the exception is still the current one.
+    void TerminalPage::_settingsFailed() noexcept
+    try
+    {
+        LOG_CAUGHT_EXCEPTION();
+        ::Microsoft::Terminal::ActivityLog::Record({
+            .kind = ::Microsoft::Terminal::ActivityLog::Kind::SettingsLeftOut,
+            .pid = GetCurrentProcessId(),
+            .reason = fmt::format(FMT_COMPILE(L"The Settings couldn't be opened: {:#010x} {}"), static_cast<uint32_t>(winrt::to_hresult().value), winrt::to_message()),
+        });
+        _LaunchSettings(SettingsTarget::SettingsFile);
+        if (const auto infoBar = FindName(L"CrashInfoBar").try_as<MUX::Controls::InfoBar>())
+        {
+            infoBar.Title(RS_(L"SettingsFailedTitle"));
+            infoBar.Message(RS_(L"SettingsFailedMessage"));
+            infoBar.IsOpen(true);
+        }
+    }
+    CATCH_LOG()
 
     // Method Description:
     // - Opens the Settings UI in a window of its own, for settingsUIHost
@@ -7224,7 +7290,17 @@ namespace winrt::TerminalApp::implementation
             co_return;
         }
 
-        const auto content{ _makeSettingsContent() };
+        const auto inFront{ ::TerminalApp::CrashRecovery::SettingsInFront() };
+        TerminalApp::IPaneContent content{ nullptr };
+        try
+        {
+            content = _makeSettingsContent();
+        }
+        catch (...)
+        {
+            _settingsFailed();
+            co_return;
+        }
         const auto root{ content.GetRoot() };
         if (!root)
         {
@@ -7763,6 +7839,16 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     // Return Value:
     // - <none>
+    // After a crash, "Details". The log has it at the top.
+    void TerminalPage::_CrashDetailsClick(const IInspectable& /*sender*/, const WUX::RoutedEventArgs& /*args*/)
+    {
+        if (const auto infoBar = FindName(L"CrashInfoBar").try_as<MUX::Controls::InfoBar>())
+        {
+            infoBar.IsOpen(false);
+        }
+        LOG_IF_FAILED(_OpenNewTab(BaseContentArgs{ L"activity" }));
+    }
+
     void TerminalPage::_CloseOnExitInfoDismissHandler(const IInspectable& /*sender*/, const IInspectable& /*args*/) const
     {
         _DismissMessage(InfoBarMessage::CloseOnExitInfo);

@@ -650,6 +650,30 @@
     <value>Not now</value>
     <comment>Button that leaves the restored panes as plain shells without re-running anything.</comment>
   </data>
+  <data name="CrashInfoBar.Title" xml:space="preserve">
+    <value>Mullion crashed</value>
+    <comment>{Locked="Mullion"} Title of a dismissible notice, shown once by the start after a crash.</comment>
+  </data>
+  <data name="CrashNoteRestored" xml:space="preserve">
+    <value>Your windows are back.</value>
+    <comment>Part of the notice after a crash: windows and tabs were restored.</comment>
+  </data>
+  <data name="CrashNoteSettings" xml:space="preserve">
+    <value>Settings caused it, and open in their own window until the next update.</value>
+    <comment>Part of the notice after a crash: the Settings page was open when it happened.</comment>
+  </data>
+  <data name="SettingsFailedTitle" xml:space="preserve">
+    <value>Settings couldn't be opened</value>
+    <comment>Title of a dismissible notice, after an error while opening the Settings page.</comment>
+  </data>
+  <data name="SettingsFailedMessage" xml:space="preserve">
+    <value>The settings file was opened instead.</value>
+    <comment>Text of a dismissible notice, after an error while opening the Settings page.</comment>
+  </data>
+  <data name="CrashInfoBarDetailsButton.Content" xml:space="preserve">
+    <value>Details</value>
+    <comment>Button on the notice after a crash. Opens the activity log.</comment>
+  </data>
   <data name="ResumedSessionsInfoBar.Title" xml:space="preserve">
     <value>Resumed</value>
     <comment>Title of a dismissible notice listing the commands that were just re-run in restored panes.</comment>

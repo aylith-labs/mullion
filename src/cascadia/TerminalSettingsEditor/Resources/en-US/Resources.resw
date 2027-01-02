@@ -1396,6 +1396,26 @@
     <value>Another program used the control pipe to list panes, read one, type into one or focus one. The program is the one that asked; the command shows what it asked for, including any text it typed, and the reason shows how it was answered.</value>
     <comment>Tooltip explaining the "outside control" event kind.</comment>
   </data>
+  <data name="Activity_KindAppCrash.Text" xml:space="preserve">
+    <value>crash</value>
+    <comment>Badge naming an event where Terminal itself crashed.</comment>
+  </data>
+  <data name="Activity_KindAppCrashTip.Text" xml:space="preserve">
+    <value>Terminal ended because of an error. The reason names the module, the build, and the memory dump if Windows kept one.</value>
+    <comment>Tooltip explaining the "crash" event kind.</comment>
+  </data>
+  <data name="Activity_KindSettingsLeftOut.Text" xml:space="preserve">
+    <value>settings error</value>
+    <comment>Badge naming an event where the Settings couldn't show one item or page.</comment>
+  </data>
+  <data name="Activity_KindSettingsLeftOutTip.Text" xml:space="preserve">
+    <value>Settings left something out because of an error. The reason has its name and the error.</value>
+    <comment>Tooltip explaining the "settings error" event kind.</comment>
+  </data>
+  <data name="LeftOutInfoBar.Title" xml:space="preserve">
+    <value>Left out because of an error</value>
+    <comment>Title of a dismissible note in Settings. Its message is a list of names: commands, profiles, color schemes or pages that couldn't be shown.</comment>
+  </data>
   <data name="Activity_KindUnknown.Text" xml:space="preserve">
     <value>unknown event</value>
     <comment>Badge shown for a recorded event that carries no kind at all.</comment>

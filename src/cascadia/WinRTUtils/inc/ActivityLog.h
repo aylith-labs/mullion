@@ -91,6 +91,13 @@ namespace Microsoft::Terminal::ActivityLog
         // The Terminal process started, and is about to exit.
         inline constexpr std::wstring_view AppStart{ L"appStart" };
         inline constexpr std::wstring_view AppExit{ L"appExit" };
+        // It crashed. Written by the next start: pid and exitCode are those of
+        // the process that crashed, and the reason has what Windows knows of it,
+        // its build, and its dump if there is one.
+        inline constexpr std::wstring_view AppCrash{ L"appCrash" };
+        // The Settings left something out because making it failed. The reason
+        // has its name and the error.
+        inline constexpr std::wstring_view SettingsLeftOut{ L"settingsLeftOut" };
     }
 
     // One record. Every field is optional: fill in what the call site actually

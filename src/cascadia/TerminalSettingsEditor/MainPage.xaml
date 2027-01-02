@@ -507,12 +507,22 @@
 
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+            <!--  Names what couldn't be shown. See LeftOut.h.  -->
+            <muxc:InfoBar x:Name="LeftOutInfoBar"
+                          x:Uid="LeftOutInfoBar"
+                          Grid.Row="0"
+                          MaxWidth="{StaticResource StandardControlMaxWidth}"
+                          Margin="16,0,16,12"
+                          IsClosable="True"
+                          IsOpen="False"
+                          Severity="Warning" />
             <!--  GH#12004: the page a setting lives on is the main landmark; the navigation pane beside it is its own.  -->
             <ScrollViewer x:Name="SettingsMainPage_ScrollViewer"
-                          Grid.Row="0"
+                          Grid.Row="1"
                           AutomationProperties.LandmarkType="Main">
                 <Frame x:Name="contentFrame"
                        Grid.Row="0"
@@ -529,7 +539,7 @@
                 </Frame>
             </ScrollViewer>
             <!--  Explicitly set the background color on grid to prevent the navigation animation from overflowing it  -->
-            <Grid Grid.Row="1"
+            <Grid Grid.Row="2"
                   Height="56"
                   BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                   BorderThickness="0,1,0,0">

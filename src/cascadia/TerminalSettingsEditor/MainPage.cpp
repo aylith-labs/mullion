@@ -17,6 +17,7 @@
 #include "Documentation.h"
 #include "Compatibility.h"
 #include "Extensions.h"
+#include "LeftOut.h"
 #include "Actions.h"
 #include "ProfileViewModel.h"
 #include "GlobalAppearance.h"
@@ -197,6 +198,18 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     {
         InitializeComponent();
 
+        // A page that can't be made would end everything, unless somebody says that it's handled.
+        // It only says so while we navigate, and so we are still there.
+        contentFrame().NavigationFailed([this](const auto&, const WUX::Navigation::NavigationFailedEventArgs& args) {
+            args.Handled(true);
+            std::wstring name{ args.SourcePageType().Name };
+            name.erase(0, name.find_last_of(L'.') + 1);
+            LeftOut::Report(std::move(name), args.Exception(), L"the page failed");
+            // Not the page from before, under the title of this one.
+            contentFrame().Content(nullptr);
+            _ShowLeftOut();
+        });
+
         // Every page the frame shows is filtered from its Loading, which comes after
         // the page's tree is built and before anything in it is measured. Nothing
         // here is captured: the filter keeps its own weak list of pages, and a page
@@ -324,6 +337,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _UpdateSearchIndex();
 
         _ReadEditorChromePreferences();
+        _ShowLeftOut();
 
         // Last, so the baseline is taken from a clone nothing has touched yet. The
         // machinery that watches for it moving is armed in SettingsNav_Loaded rather
@@ -450,7 +464,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             }
         }
 
+        LeftOutInfoBar().IsOpen(false);
         _Navigate(destination, subPage);
+        _ShowLeftOut();
         if (subPage == BreadcrumbSubPage::Integrations_Integration)
         {
             _OpenIntegration(openIntegration);
@@ -1041,6 +1057,54 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     // - subPage: the sub page to navigate to, used for pages that have multiple sub pages (i.e. Profile > Appearance/Terminal/Advanced)
     // - elementToFocus: the name of the element to focus on the target page
     void MainPage::_Navigate(const IInspectable& vm, BreadcrumbSubPage subPage, hstring elementToFocus)
+    {
+        if (!LeftOut::Try([&]() { _NavigateTo(vm, subPage, elementToFocus); }, [&]() { return _NameOfPage(vm); }))
+        {
+            contentFrame().Content(nullptr);
+            _ShowLeftOut();
+        }
+    }
+
+    // For the note, if it can't be shown.
+    std::wstring MainPage::_NameOfPage(const IInspectable& vm)
+    {
+        if (const auto tag = vm.try_as<hstring>())
+        {
+            for (uint32_t i = 0; _menuItemSource && i < _menuItemSource.Size(); ++i)
+            {
+                const auto item = _menuItemSource.GetAt(i);
+                const auto navItem = item.try_as<MUX::Controls::NavigationViewItem>();
+                if (navItem && navItem.Tag().try_as<hstring>() == tag)
+                {
+                    if (const auto content = navItem.Content().try_as<hstring>())
+                    {
+                        return std::wstring{ *content };
+                    }
+                }
+            }
+            return std::wstring{ *tag };
+        }
+        if (const auto profile = vm.try_as<Editor::ProfileViewModel>())
+        {
+            return std::wstring{ profile.Name() };
+        }
+        if (const auto scheme = vm.try_as<Editor::ColorSchemeViewModel>())
+        {
+            return std::wstring{ scheme.Name() };
+        }
+        return {};
+    }
+
+    void MainPage::_ShowLeftOut()
+    {
+        if (const auto names = LeftOut::Names().Take(); !names.empty())
+        {
+            LeftOutInfoBar().Message(hstring{ names });
+            LeftOutInfoBar().IsOpen(true);
+        }
+    }
+
+    void MainPage::_NavigateTo(const IInspectable& vm, BreadcrumbSubPage subPage, const hstring& elementToFocus)
     {
         _PreNavigateHelper();
 
@@ -1954,13 +2018,16 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         profileVMs.Clear();
         for (const auto& profile : _settingsClone.AllProfiles())
         {
-            if (!profile.Deleted())
-            {
-                auto profileVM = _viewModelForProfile(profile, _settingsClone, _windowSettingsClone, Dispatcher());
-                profileVM.SetupAppearances(_colorSchemesPageVM.AllColorSchemes());
-                profileVM.DeleteProfileRequested({ this, &MainPage::_DeleteProfile });
-                profileVMs.Append(profileVM);
-            }
+            const auto make = [&]() {
+                if (!profile.Deleted())
+                {
+                    auto profileVM = _viewModelForProfile(profile, _settingsClone, _windowSettingsClone, Dispatcher());
+                    profileVM.SetupAppearances(_colorSchemesPageVM.AllColorSchemes());
+                    profileVM.DeleteProfileRequested({ this, &MainPage::_DeleteProfile });
+                    profileVMs.Append(profileVM);
+                }
+            };
+            LeftOut::Try(make, [&]() { return std::wstring{ profile.Name() }; });
         }
     }
 

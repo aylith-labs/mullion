@@ -104,6 +104,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // Methods
         void Flush();
         void Reset() noexcept;
+        void OnlyRead();
 
         void FromJson(const Json::Value& root, FileSource parseSource) const noexcept;
         Json::Value ToJson(FileSource parseSource) const noexcept;
@@ -152,6 +153,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         std::filesystem::path _sharedPath;
         std::filesystem::path _elevatedPath;
         til::throttled_func<> _throttler;
+        std::atomic<bool> _onlyRead{ false };
 
         void _write() const noexcept;
         void _read() const noexcept;

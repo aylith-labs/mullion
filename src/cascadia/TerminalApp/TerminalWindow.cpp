@@ -5,6 +5,7 @@
 #include "TerminalWindow.h"
 
 #include "AppLogic.h"
+#include "CrashRecovery.h"
 
 #include <ActivityLog.h>
 
@@ -179,7 +180,11 @@ namespace winrt::TerminalApp::implementation
         {
             // layout will only ever be non-null if there were >0 tabs persisted in
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
-            const auto actions = wil::to_vector(layout.TabLayout());
+            auto actions = wil::to_vector(layout.TabLayout());
+            if (::TerminalApp::CrashRecovery::WithoutSettings())
+            {
+                ::TerminalApp::CrashRecovery::LeaveOutSettings(actions);
+            }
             // Without an index this is a window being opened again while the
             // app runs: a saved workspace, or one that was recently closed.
             const auto idx = LoadPersistedLayoutIdx();
@@ -370,7 +375,8 @@ namespace winrt::TerminalApp::implementation
 
     bool TerminalWindow::GetMinimizeToNotificationArea()
     {
-        return _currentWindowSettings().MinimizeToNotificationArea();
+        // The Settings on their own have no icon there.
+        return _currentWindowSettings().MinimizeToNotificationArea() && !::TerminalApp::CrashRecovery::IsSettingsOnly();
     }
 
     bool TerminalWindow::GetAlwaysShowNotificationIcon()

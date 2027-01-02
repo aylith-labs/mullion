@@ -15,6 +15,8 @@
 #include "../../inc/til/string.h"
 #include <til/io.h>
 
+#include "AppLogic.h"
+#include "CrashRecovery.h"
 #include "TabRowControl.h"
 #include "TmuxControl.h"
 #include "SettingsPaneContent.h"
@@ -663,6 +665,7 @@ namespace winrt::TerminalApp::implementation
     try
     {
         namespace AL = ::Microsoft::Terminal::ActivityLog;
+        _layoutChanged();
         if (!pane || !AL::Enabled())
         {
             return;
@@ -810,6 +813,7 @@ namespace winrt::TerminalApp::implementation
         if (tab == _settingsTab)
         {
             _settingsTab = nullptr;
+            _settingsInFront = nullptr;
         }
 
         if (_stashed.draggedTab && *_stashed.draggedTab == tab)
@@ -827,7 +831,7 @@ namespace winrt::TerminalApp::implementation
         // To close the window here, we need to close the hosting window.
         if (_tabs.Size() == 0)
         {
-            if (allowReplacementTab && !_poppedOut && !_currentWindowSettings().CloseWindowOnLastTab())
+            if (allowReplacementTab && !_poppedOut && !_currentWindowSettings().CloseWindowOnLastTab() && !::TerminalApp::CrashRecovery::IsSettingsOnly())
             {
                 // Keep the window and start it over with a fresh tab. Leaving an
                 // empty window would be worse than either alternative: there is
@@ -1382,6 +1386,7 @@ namespace winrt::TerminalApp::implementation
             p.Visibility(Visibility::Collapsed);
         }
         _UpdateTabView();
+        _layoutChanged();
     }
 
     void TerminalPage::_OnTabPointerPressed(const IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e)
@@ -1456,8 +1461,22 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    // For WindowEmperor, which then saves all windows before long. A crash doesn't wait for the
+    // next time it does so anyway.
+    void TerminalPage::_layoutChanged() noexcept
+    try
+    {
+        if (const auto logic = AppLogic::Current())
+        {
+            logic->LayoutChanged.raise(nullptr, nullptr);
+        }
+    }
+    CATCH_LOG()
+
     void TerminalPage::_UpdatedSelectedTab(const winrt::TerminalApp::Tab& tab)
     {
+        _settingsInFront = tab && tab == _settingsTab ? ::TerminalApp::CrashRecovery::SettingsInFront() : nullptr;
+
         // The line under the tab a question is about is only for one that isn't open.
         const auto outside = wil::scope_exit([&]() { _outsideDrawn(); });
 

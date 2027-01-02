@@ -364,6 +364,7 @@
     <ClCompile Include="AppLogic.cpp">
       <DependentUpon>AppLogic.idl</DependentUpon>
     </ClCompile>
+    <ClCompile Include="CrashRecovery.cpp" />
     <ClCompile Include="ContentManager.cpp">
       <DependentUpon>TerminalPage.idl</DependentUpon>
     </ClCompile>

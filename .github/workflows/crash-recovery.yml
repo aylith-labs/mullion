@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: 'The Build run to test. Empty for the newest good one on main'
+        description: 'The Build run to test. Empty for the newest good one on this branch'
         required: false
   push:
     branches: [contain-crashes]
@@ -33,8 +33,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BUILD: ${{ inputs.build }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          $build = $env:BUILD ? $env:BUILD : (gh run list --repo $env:REPO --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          $build = $env:BUILD ? $env:BUILD : (gh run list --repo $env:REPO --workflow build.yml --branch $env:BRANCH --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download $build --repo $env:REPO --name dev-payload --dir C:\payload
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
