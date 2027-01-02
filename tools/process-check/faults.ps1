@@ -122,11 +122,10 @@ function Get-Browser([switch]$Page)
 }
 function Stop-Browser([switch]$Page)
 {
+    # A browser that ends before it has a page is started again by WebView2 itself.
     [void](Wait-For 20 { Get-Browser -Page })
     Start-Sleep 3
-    $script:stopped = @(Get-Browser -Page:$Page)
-    Say "ends $($stopped.ProcessId -join ', ')"
-    foreach ($one in $stopped) { Stop-Process -Id $one.ProcessId -Force }
+    foreach ($one in Get-Browser -Page:$Page) { Say "ends $($one.ProcessId)"; Stop-Process -Id $one.ProcessId -Force }
 }
 # A card with a page has the keyboard, and stays for it.
 function Close-Card
@@ -144,10 +143,8 @@ Close-Card
 Test-Card 'again' -Words 'The page after that' -Not $gone
 Test-That 'and the next page is there' ([bool](Wait-For 20 { Get-Browser -Page }))
 Stop-Browser
-# Newer versions of WebView2 start it again by themselves, with the page.
-$how = Wait-For 20 { if ((Get-Names) -match $gone) { 'says so' } elseif (Get-Browser -Page | Where-Object ProcessId -notin $stopped.ProcessId) { 'has its page again' } }
+Test-That 'the card says so when the whole browser ends' ([bool](Wait-For 15 { (Get-Names) -match $gone }))
 Save-Screen 'browser-ended'
-Test-That "a card whose whole browser ends $how" ([bool]$how)
 Close-Card
 Test-Card 'good' -Words 'A page like any other' -Not $gone
 Test-That 'and the next page is there' ([bool](Wait-For 20 { Get-Browser -Page }))

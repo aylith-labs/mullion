@@ -33,10 +33,10 @@ Nothing in an answer is a pointer, an offset or a length that is used before it 
 | hangs | ends it after 10 seconds (20 for a PDF page, an Office file, a shader; 3 for the translation of a shader, which the window waits for) |
 | wants more than 1.25 GB of memory | doesn't get it, and the item is too large |
 | answers with nonsense | ends it |
-| can't be started | the same as for an item that can't be read. Nothing is read in Mullion instead |
+| can't be started | the same as for an item that can't be read. Nothing is read in Mullion instead, but a background picture is shown unchecked, as before |
 
 **What it may do.** It has a token without privileges, at low integrity, with Administrators for deny
-only: it can't write to files or to the registry of the user. It is in a job of its own that ends it
+only: it can't write to the user's files or registry. It is in a job of its own that ends it
 together with Mullion, limits its memory and lets it start no other program. No input method and no hook
 gets into it. It is given the handles it needs and no others.
 
@@ -47,7 +47,7 @@ a folder that isn't its own. Low integrity works in both. The risk that is left:
 the reader can read what the user can read.
 
 **Each DLL has readers of its own** (`Microsoft.Terminal.Control`, `TerminalApp`, `UIMarkdown`,
-`Settings.Model`), because they share no code that isn't WinRT. In practice one of them runs.
+`Settings.Model`), because they share no code that isn't WinRT. Usually there are one or two in all.
 
 ### Adding something to it
 
@@ -117,7 +117,7 @@ Pages are in Edge's own processes. What is left is to notice when those end (`Pr
 | Where | When the browser or the page ends |
 |---|---|
 | Browser panes and viewers (`BrowserView.cpp`) | The pane says so and has a button to load it again. A viewer that hangs is stopped |
-| A page in a card, or an integration's page in the preview pane (`WebEmbedHost.cpp`) | The card says that it can't show the page; the preview pane goes back to what it knows about the link. The next page starts a new browser. Before, both stayed empty until Mullion was restarted |
+| A page in a card, or an integration's page in the preview pane (`WebEmbedHost.cpp`) | The card says that it can't show the page; the preview pane goes back to what it knows about the link. The next page starts a new browser. Before, nothing noticed it, and the browser that had ended was asked for the next page as well |
 | `HyperlinkHtmlHost` | Nothing makes one. Only its way to find WebView2 is used |
 
 ## The graphics driver
