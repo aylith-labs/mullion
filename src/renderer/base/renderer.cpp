@@ -484,6 +484,16 @@ try
                 enginesToPresent.push_back(pEngine);
             }
         }
+
+        if (_pfnFramePainted)
+        {
+            _pfnFramePainted();
+        }
+    }
+
+    if (_pfnFramePresenting)
+    {
+        _pfnFramePresenting();
     }
 
     for (const auto pEngine : enginesToPresent)
@@ -2205,6 +2215,17 @@ void Renderer::SetFrameColorChangedCallback(std::function<void()> pfn)
 void Renderer::SetRendererEnteredErrorStateCallback(std::function<void()> pfn)
 {
     _pfnRendererEnteredErrorState = std::move(pfn);
+}
+
+// Method Description:
+// - Registers callbacks for every frame. Set them before painting is enabled.
+// Arguments:
+// - painted: called with the console locked, when the engines have taken what they draw
+// - presenting: called without the lock, right before the engines present it
+void Renderer::SetFrameCallbacks(std::function<void()> painted, std::function<void()> presenting)
+{
+    _pfnFramePainted = std::move(painted);
+    _pfnFramePresenting = std::move(presenting);
 }
 
 void Renderer::UpdateHyperlinkHoveredId(uint16_t id) noexcept

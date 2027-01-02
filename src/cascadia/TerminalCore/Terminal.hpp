@@ -16,6 +16,7 @@
 #include "../../cascadia/terminalcore/ITerminalInput.hpp"
 #include "TextWatch.hpp"
 #include "../inc/ViMode.h"
+#include "../inc/RichPlacement.h"
 
 #include <til/generational.h>
 #include <til/ticket_lock.h>
@@ -223,6 +224,8 @@ public:
     void NotifyShellIntegrationMark() override;
     void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) override;
     void ReportProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatus::Report& report) override;
+    void ReceivePlacement(const std::wstring_view message) override;
+    void ErasePlacements(const std::optional<::Microsoft::Console::VirtualTerminal::DispatchTypes::EraseType> type) override;
 
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override;
     void SearchMissingCommand(const std::wstring_view command) override;
@@ -326,6 +329,16 @@ public:
     std::optional<::Microsoft::Console::VirtualTerminal::ProgramStatus::Record> GetProgramStatus() const;
     void MarkProgramStatusSeen();
     void ProgramExited();
+
+    // Live pages and files over the output: doc/inline-pages.md.
+    ::Microsoft::Terminal::RichPlacement::Host& Placements() noexcept;
+    // Where they are for somebody who looks at the screen now, scrolled up or not.
+    std::vector<::Microsoft::Terminal::RichPlacement::Shown> VisiblePlacements();
+    // Which types of content there is something to show with. Asked once, and only when a
+    // program sends its first message: finding out takes longer than a start should.
+    void SetPlacementTypesCallback(std::function<std::vector<std::wstring>()> pfn) noexcept;
+    // The name that a program on this computer has for it, in lower case.
+    static std::wstring ThisMachine();
 
     void ColorSelection(const TextAttribute& attr, winrt::Microsoft::Terminal::Core::MatchMode matchMode);
     void PreviewText(std::wstring_view input);
@@ -498,6 +511,10 @@ private:
     size_t _taskbarState = 0;
     size_t _taskbarProgress = 0;
     ::Microsoft::Console::VirtualTerminal::ProgramStatus::Records _programStatus;
+    // Live pages and files over the output. See TerminalPlacements.cpp.
+    ::Microsoft::Terminal::RichPlacement::Host _placements;
+    class PlacementGrid;
+    std::function<std::vector<std::wstring>()> _pfnPlacementTypes;
 
     // Indices into the pattern list in Terminal::_getPatterns.
     size_t _hyperlinkPatternId = 0;

@@ -202,6 +202,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, AllowOscNotifications)          \
     X(_profile, NotifyWhenFocused)              \
     X(_profile, ShowProgramStatus)              \
+    X(_profile, ShowPagesInOutput)              \
     X(_profile, NotifyOnCommandFinish)          \
     X(_profile, NotifyOnCommandFinishAfter)     \
     X(_profile, NotifyOnCommandFinishAction)    \

@@ -834,7 +834,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     bool TermControl::_linkCardContainsFocus() const
     {
-        return std::any_of(_linkCards.begin(), _linkCards.end(), [](const auto& card) { return card->ContainsFocus(); });
+        return _pageQuestionFocused || std::any_of(_linkCards.begin(), _linkCards.end(), [](const auto& card) { return card->ContainsFocus(); });
     }
 
     // A card took a key and saw it pressed, but it was let go elsewhere: in a menu, or in
@@ -970,9 +970,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // Method Description:
-    // - Moves the keyboard into the link card that is on screen.
+    // - Moves the keyboard into the link card that is on screen. Without one, into the
+    //   question about a page in the output, or into the page.
     // Return Value:
-    // - false when there is no card, so the key can go to the terminal instead.
+    // - false when there is nothing of that, so the key can go to the terminal instead.
     bool TermControl::FocusLinkCard()
     {
         if (const auto card = _temporaryLinkCard())
@@ -980,7 +981,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return card->FocusFirst();
         }
         // The last one that was pinned is on top.
-        return !_linkCards.empty() && _linkCards.back()->FocusFirst();
+        return (!_linkCards.empty() && _linkCards.back()->FocusFirst()) || _focusPages();
     }
 
     // The pane's "pane only" switch. Nothing is torn down: the card simply stops

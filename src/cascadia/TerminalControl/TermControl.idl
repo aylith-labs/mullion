@@ -156,6 +156,7 @@ namespace Microsoft.Terminal.Control
         void LabelLinks(LinkLabelAction action, String letters);
         // Moves the keyboard into the link card on screen. False when there is none.
         Boolean FocusLinkCard();
+        void WindowMoved();
         void ClearBuffer(ClearBufferType clearType);
         void RestoreFromPath(String path, Boolean showRestoredLine);
         void ContinueFromPath(String path);

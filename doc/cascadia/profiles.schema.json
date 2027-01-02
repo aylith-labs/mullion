@@ -3909,6 +3909,11 @@
           "description": "When set to true, a tab shows whether its program is working, has finished, has failed or is waiting for you, as reported by the program with OSC 7501. When set to false, reports are ignored and programs are not told that they are supported.",
           "type": "boolean"
         },
+        "showPagesInOutput": {
+          "default": true,
+          "description": "When set to true, a program can show a web page or a file (PDF, SVG, video, 3D model) between its lines of text, after you were asked. When set to false, programs are told that nothing can be shown. Part of an experiment that may still change: see doc/inline-pages.md.",
+          "type": "boolean"
+        },
         "notifyOnCommandFinish": {
           "default": "never",
           "description": "When to say that a command has ended. The shell has to mark its commands with shell integration (OSC 133). Possible values:\n -\"never\"\n -\"unfocused\" (unless the pane is the active one of the active window)\n -\"always\"",

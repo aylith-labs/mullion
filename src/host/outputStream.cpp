@@ -481,6 +481,16 @@ void ConhostInternalGetSet::ReportProgramStatus(const ::Microsoft::Console::Virt
     // Not implemented for conhost - program status is a Terminal app feature.
 }
 
+void ConhostInternalGetSet::ReceivePlacement(const std::wstring_view /*message*/)
+{
+    // Not implemented for conhost - what shows the pages is the terminal behind it.
+}
+
+void ConhostInternalGetSet::ErasePlacements(const std::optional<::Microsoft::Console::VirtualTerminal::DispatchTypes::EraseType> /*type*/)
+{
+    // Not implemented for conhost.
+}
+
 void ConhostInternalGetSet::InvokeCompletions(std::wstring_view /*menuJson*/, unsigned int /*replaceLength*/)
 {
     // Not implemented for conhost.

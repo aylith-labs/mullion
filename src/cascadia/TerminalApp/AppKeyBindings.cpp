@@ -4,6 +4,9 @@
 #include "pch.h"
 #include "AppKeyBindings.h"
 #include "ActivityCause.h"
+#include "../TerminalSettingsModel/AllShortcutActions.h"
+
+#include <BrowserInput.h>
 
 #include "AppKeyBindings.g.cpp"
 
@@ -31,6 +34,45 @@ namespace winrt::TerminalApp::implementation
         case Match::Waiting:
         case Match::NotBound:
             return true;
+        default:
+            return false;
+        }
+    }
+
+    // The page waits to hear whether it gets the key, and an action may close the page. So
+    // that comes right after.
+    bool AppKeyBindings::TryKeyChordInPage(const KeyChord& kc)
+    {
+        winrt::Microsoft::Terminal::Settings::Model::Command cmd{ nullptr };
+        const auto expected = Peek(kc, cmd);
+        const auto action = expected == Match::Action && cmd ? cmd.ActionAndArgs() : nullptr;
+        if (expected == Match::None || (expected == Match::Action && (!action || IsAboutTerminalText(action.Action()))))
+        {
+            return false;
+        }
+        Press(kc, cmd);
+        if (action)
+        {
+            winrt::Windows::System::DispatcherQueue::GetForCurrentThread().TryEnqueue([strong = get_strong(), action, keys = PressedKeys()]() {
+                ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding",
+                                                             .detail = std::wstring{ winrt::Microsoft::Terminal::Settings::Model::KeyChordSerialization::ToString(keys) } } };
+                strong->_dispatch.DoAction(action);
+            });
+        }
+        return true;
+    }
+
+    bool AppKeyBindings::IsAboutTerminalText(const winrt::Microsoft::Terminal::Settings::Model::ShortcutAction action) noexcept
+    {
+        using winrt::Microsoft::Terminal::Settings::Model::ShortcutAction;
+        switch (action)
+        {
+#define ON_ALL_ACTIONS(id)   \
+    case ShortcutAction::id: \
+        return ::Microsoft::Terminal::BrowserInput::IsAboutTerminalText(#id);
+            ALL_SHORTCUT_ACTIONS
+            INTERNAL_SHORTCUT_ACTIONS
+#undef ON_ALL_ACTIONS
         default:
             return false;
         }
