@@ -2285,6 +2285,19 @@ namespace winrt::TerminalApp::implementation
             newTabFlyout.Items().Append(tmuxItem);
         }
 
+        // A web page opens in a tab as a shell does, so it is offered with the profiles.
+        static constexpr std::wstring_view openBrowserTab{ L"Terminal.OpenBrowserTab" };
+        if (_settings.ActionMap().GetActionByID(winrt::hstring{ openBrowserTab }))
+        {
+            auto browserItem = _CreateNewTabFlyoutAction(winrt::hstring{ openBrowserTab }, {});
+            browserItem.Text(RS_(L"BrowserMenuItem"));
+            WUX::Controls::FontIcon browserIcon{};
+            browserIcon.Glyph(L"\xE774"); // Globe
+            browserIcon.FontFamily(Media::FontFamily{ L"Segoe Fluent Icons, Segoe MDL2 Assets" });
+            browserItem.Icon(browserIcon);
+            newTabFlyout.Items().Append(browserItem);
+        }
+
         // add menu separator
         auto separatorItem = WUX::Controls::MenuFlyoutSeparator{};
         newTabFlyout.Items().Append(separatorItem);
