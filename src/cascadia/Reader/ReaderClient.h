@@ -581,19 +581,19 @@ namespace Mullion::Reader
             auto gone = wil::scope_exit([&]() noexcept {
                 // First the process, so that there are never more of them than we say.
                 reader.reset();
-                _leave(job, nullptr);
+                _giveBack(job, nullptr);
             });
             auto answer = reader->Ask(job);
             if (answer.outcome <= Outcome::TooLarge && reader->Alive())
             {
                 gone.release();
-                _leave(job, std::move(reader));
+                _giveBack(job, std::move(reader));
             }
             return answer;
         }
 
         // With the reader, if it can be used again.
-        void _leave(const Job& job, std::unique_ptr<details::Process> reader) noexcept
+        void _giveBack(const Job& job, std::unique_ptr<details::Process> reader) noexcept
         {
             {
                 const std::lock_guard lock{ _mutex };
@@ -659,7 +659,7 @@ namespace Mullion::Reader
             std::unique_ptr<details::Process> reader;
             auto failed = wil::scope_exit([&]() noexcept {
                 reader.reset();
-                _leave(job, nullptr);
+                _giveBack(job, nullptr);
             });
             reader = details::Process::Start(_exe);
             // The time a PC needs to start a program isn't the item's.
