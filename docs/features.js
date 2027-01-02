@@ -17,6 +17,14 @@
 window.RELEASE = "813679f";
 window.FEATURES = [
   {
+    id: "inline-pages", title: "Pages, PDFs, videos and 3D models in the output",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    standout: true, after: "813679f",
+    dateAdded: "2027-01-02",
+    commits: ["b6c24dc20", "68d3332f8", "df0938a73", "b3722383b", "6d575fe8a", "372d21435", "6c81579ed", "2a27d41d6", "03ddc465c"], files: 72, ins: 6899, del: 325,
+    desc: "An experiment. A program places the real thing between its lines of text, and it scrolls with them: a report you can click in, a PDF, a video, a 3D model. You are asked before anything is shown, and a file gets no network. It works over SSH too.",
+  },
+  {
     id: "browser-pane", title: "A web browser beside your terminal",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     standout: true, after: "813679f",

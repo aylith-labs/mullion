@@ -90,3 +90,17 @@ a green field in the same lines of text, and pictures of the window were compare
 
 It was never more than one step behind. So there is no still picture in place of the page while the
 text moves.
+
+**How long the terminal takes to answer.** The question whether it can show anything, and the standard
+question that every terminal answers (DA1), sent together 20 times:
+
+| Where the program runs | Median | Slowest |
+|---|---|---|
+| WSL | 1.2 ms | 8.3 ms |
+| PowerShell | 2.3 ms | 5.9 ms |
+| Linux over SSH | 28 ms | 50 ms |
+
+Both answers arrived together every time. The protocol has programs wait 250 ms after the standard one.
+
+**Large files.** 4 MiB arrived in 0.3 s and 32 MiB in 1.7 s, whole, while the window was resized all the
+time.
