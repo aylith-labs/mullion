@@ -390,7 +390,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return;
         }
-        ::Microsoft::Terminal::WebViews::PageFrame frame{ _terminal->VisiblePlacements(), _actualFont.GetCellSize(), _compositionScale };
+        ::Microsoft::Terminal::WebViews::PageFrame frame{ _terminal->VisiblePlacements(), _actualFont.GetCellSizeInPhysicalPx(), _compositionScale };
         if (frame == _pageFrame)
         {
             return;

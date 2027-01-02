@@ -5,6 +5,8 @@
 
 #include "pch.h"
 #include "TermControl.h"
+#include "ControlCore.h"
+#include "ControlInteractivity.h"
 #include "HyperlinkHtmlHost.h"
 #include "InlinePages.h"
 
