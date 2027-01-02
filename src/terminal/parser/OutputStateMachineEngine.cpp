@@ -947,6 +947,9 @@ bool OutputStateMachineEngine::ActionOscDispatch(const size_t parameter, const s
     case OscActionCodes::ProgramStatusAction:
         _dispatch->DoProgramStatusAction(string);
         break;
+    case OscActionCodes::RichPlacementAction:
+        _dispatch->DoRichPlacementAction(string);
+        break;
     default:
         _dispatch->UnknownSequence();
         break;

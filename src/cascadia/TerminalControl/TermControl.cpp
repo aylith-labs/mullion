@@ -18,6 +18,7 @@
 #include "../../tsf/Handle.h"
 #include "LinkLabels.h"
 #include "LinkCard.h"
+#include "InlinePages.h"
 #include "StreamerMode.h"
 
 #include "TermControl.g.cpp"
@@ -1269,6 +1270,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         BackgroundBrush(RootGrid().Background());
+        _updatePagesTheme();
 
         // Don't use the normal BackgroundBrush() Observable Property setter
         // here. (e.g. `BackgroundBrush()`). The one from the macro will
@@ -1566,6 +1568,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
 
             _interactivity->Initialize();
+            _startPages();
 
             if (!_restorePath.empty())
             {
@@ -1579,6 +1582,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         else
         {
             _core->SizeOrScaleChanged(panelWidth, panelHeight, panelScaleX);
+            _startPages();
         }
 
         _core->EnablePainting();
@@ -2216,6 +2220,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _CapturePointer(sender, args);
 
+        if (_inlinePages && _inlinePages->PointerPressed(args))
+        {
+            args.Handled(true);
+            return;
+        }
+
         const auto ptr = args.Pointer();
         const auto point = args.GetCurrentPoint(*this);
         const auto type = ptr.PointerDeviceType();
@@ -2279,6 +2289,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             FocusFollowMouseRequested.raise(*this, nullptr);
         }
 
+        if (_inlinePages && _inlinePages->PointerMoved(args))
+        {
+            args.Handled(true);
+            return;
+        }
+
         if (type == Windows::Devices::Input::PointerDeviceType::Mouse ||
             type == Windows::Devices::Input::PointerDeviceType::Pen)
         {
@@ -2328,6 +2344,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _ReleasePointerCapture(sender, args);
 
+        if (_inlinePages && _inlinePages->PointerReleased(args))
+        {
+            args.Handled(true);
+            return;
+        }
+
         if (type == Windows::Devices::Input::PointerDeviceType::Mouse ||
             type == Windows::Devices::Input::PointerDeviceType::Pen)
         {
@@ -2362,6 +2384,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         RestorePointerCursor.raise(*this, nullptr);
+
+        if (_inlinePages && _inlinePages->PointerWheel(args))
+        {
+            args.Handled(true);
+            return;
+        }
 
         const auto point = args.GetCurrentPoint(*this);
         auto delta = point.Properties().MouseWheelDelta();
@@ -2523,6 +2551,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if ((_searchBox && _searchBox->ContainsFocus()) || _linkCardContainsFocus())
         {
             return;
+        }
+
+        if (_inlinePages)
+        {
+            _inlinePages->ResumeFocus();
         }
 
         // Only update the appearance here if an unfocused config exists - if an
@@ -2923,6 +2956,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _endStarting(false);
             _stopReading();
             _gradient.reset();
+            _stopPages();
             _streamerModeChanged.revoke();
             _hidePressedKeys();
 
@@ -2961,11 +2995,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Unlike IsLoaded(), Parent() reliably reports whether we're in the live tree.
         // See: https://github.com/microsoft/microsoft-ui-xaml/issues/1900
         _core->ContentVisibilityChanged(Parent() != nullptr || _picturesShown > 0);
+        if (_inlinePages)
+        {
+            _inlinePages->Visible(Parent() != nullptr);
+        }
     }
 
     void TermControl::Detach()
     {
         _revokers = {};
+        _stopPages();
 
         decltype(_interactivity) old{ nullptr };
         std::swap(old, _interactivity);
@@ -3746,9 +3785,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - sender: not used
     // - args: event data
     void TermControl::_PointerExitedHandler(const Windows::Foundation::IInspectable& /*sender*/,
-                                            const Windows::UI::Xaml::Input::PointerRoutedEventArgs& /*e*/)
+                                            const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e)
     {
         _core->ClearHoveredCell();
+        if (_inlinePages)
+        {
+            _inlinePages->PointerLeft(e);
+        }
 
         // Not at once: a card may reach over the edge the pointer just crossed.
         _scheduleLinkCardHide();

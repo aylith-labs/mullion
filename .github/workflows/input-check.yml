@@ -1,6 +1,6 @@
-# The mouse, the keys and an input method in a browser pane, for real. A GitHub runner has a desktop
-# that nobody is at, so nothing takes anybody's focus. By hand, after a change to how a page gets its
-# input:
+# The mouse, the keys and an input method in a browser pane and in a page between the lines of the
+# terminal, for real. A GitHub runner has a desktop that nobody is at, so nothing takes anybody's
+# focus. By hand, after a change to how a page gets its input:
 #
 #   gh workflow run input-check.yml --repo aylith-labs/mullion [-f build=<id of a Build run>]
 #
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [page, input-method]
+        test: [page, input-method, inline]
 
     steps:
       - uses: actions/checkout@v7

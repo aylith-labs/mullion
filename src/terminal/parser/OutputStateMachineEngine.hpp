@@ -231,6 +231,7 @@ namespace Microsoft::Console::VirtualTerminal
             VsCodeAction = 633,
             UrxvtAction = 777,
             ITerm2Action = 1337,
+            RichPlacementAction = 6473,
             ProgramStatusAction = 7501,
             WTAction = 9001,
         };

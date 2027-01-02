@@ -16,7 +16,6 @@
 #include "ActivityCause.h"
 #include "BrowserPaneContent.h"
 #include "Tab.h"
-#include "../TerminalSettingsModel/AllShortcutActions.h"
 #include "../../types/inc/utils.hpp"
 
 #include <BrowserInput.h>
@@ -30,21 +29,6 @@ namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
 
 namespace winrt::TerminalApp::implementation
 {
-    static constexpr std::string_view _actionName(const ShortcutAction action) noexcept
-    {
-        switch (action)
-        {
-#define ON_ALL_ACTIONS(id)   \
-    case ShortcutAction::id: \
-        return #id;
-            ALL_SHORTCUT_ACTIONS
-            INTERNAL_SHORTCUT_ACTIONS
-#undef ON_ALL_ACTIONS
-        default:
-            return {};
-        }
-    }
-
     winrt::com_ptr<BrowserPaneContent> TerminalPage::_MakeBrowserContent()
     {
         const auto content{ winrt::make_self<BrowserPaneContent>() };
@@ -198,7 +182,7 @@ namespace winrt::TerminalApp::implementation
         Command command{ nullptr };
         const auto expected{ _bindings->Peek(keys, command) };
         if (expected == Match::None ||
-            (expected == Match::Action && (!command || !command.ActionAndArgs() || BrowserInput::IsAboutTerminalText(_actionName(command.ActionAndArgs().Action())))))
+            (expected == Match::Action && (!command || !command.ActionAndArgs() || AppKeyBindings::IsAboutTerminalText(command.ActionAndArgs().Action()))))
         {
             return;
         }
@@ -306,6 +290,10 @@ namespace winrt::TerminalApp::implementation
                     if (const auto browser{ content ? content.try_as<TerminalApp::BrowserPaneContent>() : nullptr })
                     {
                         winrt::get_self<BrowserPaneContent>(browser)->WindowMoved();
+                    }
+                    else if (const auto& control{ pane->GetTerminalControl() })
+                    {
+                        control.WindowMoved();
                     }
                     return false;
                 });

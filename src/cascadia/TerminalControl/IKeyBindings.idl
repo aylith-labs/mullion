@@ -10,5 +10,7 @@ namespace Microsoft.Terminal.Control
     {
         Boolean TryKeyChord(KeyChord kc);
         Boolean IsKeyChordExplicitlyUnbound(KeyChord kc);
+        // For a key that was pressed in a page over the output. What it does comes after this returns.
+        Boolean TryKeyChordInPage(KeyChord kc);
     }
 }

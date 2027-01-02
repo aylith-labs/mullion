@@ -22,6 +22,45 @@
 //   upstream  what Microsoft did about it, where that is known
 window.FEATURE_DETAILS = {
 
+  "inline-pages": {
+    problem:
+      "A tool can only print text. The report it made, the chart, the video of the failed test or the part you are about to print is somewhere else, and its output ends with a path. Pictures in a terminal helped, but a picture doesn’t scroll, play or turn.",
+    how:
+      "A program places the real thing between its lines of text, and it stays there: it scrolls with them, goes into the scrollback, and is gone after <code>clear</code>. A PDF has its pages and its search, a video plays, a 3D model turns, and a page works as a page. You are asked before anything is shown. The question names what it is, the whole web address, and the computer that the program says it runs on. A file gets no network. A page from another machine can only reach addresses that are the same for everybody, never your own computer or your network. Click in it to use it, and press <code>F6</code> to go back to the text. The program sends all of it through the terminal, so it works over SSH too. This is an experiment: the messages that programs send are at version 0 and may change.",
+    steps: [
+      "Save <a href=\"https://github.com/aylith-labs/mullion/blob/main/tools/place.mjs\">place.mjs</a>, one file that needs Node and nothing else.",
+      "Run <code>node place.mjs report.pdf</code>, or give it a video, a 3D model, an SVG, an HTML file or a web address.",
+      "Read the question and press <strong>Show</strong>.",
+      "Scroll: it moves with the text. Click in it to use it, and press <code>F6</code> to go back.",
+      "Rest the pointer on it and press the ✕ to close it.",
+    ],
+    settings: [
+      { key: "showPagesInOutput", def: "true", note: "Set per profile. When it is off, programs are told that nothing can be shown, and print text." },
+    ],
+    media: [
+      { base: "inline-report", caption: "A test run prints its report, and the report is there: a page between two lines of text." },
+      { base: "inline-pdf", caption: "A PDF in the output. Scroll its pages, search it or copy from it." },
+      { base: "inline-model", caption: "A 3D model that a program has just written. Drag to turn it." },
+      { base: "inline-question", caption: "The question before a web page is shown, with the whole address and where the request comes from." },
+      {
+        kind: "evidence",
+        caption: "What a program can put between its lines of text.",
+        columns: ["Content", "In the output"],
+        before: { label: "Windows Terminal (upstream)", rows: [["Text", "Yes"], ["A picture (Sixel)", "Yes"], ["A page, a PDF, a video, a 3D model", "No"]] },
+        after: { label: "Mullion", rows: [["Text", "Yes"], ["A picture (Sixel)", "Yes"], ["A web page or an HTML file", "Live, and it can be clicked"], ["PDF", "Its pages, with finding and copying"], ["Video: .mp4, .webm", "Plays"], ["3D model: .glb, .obj, .stl", "Turns"], ["SVG", "With its animations"]] },
+      },
+    ],
+    notes: [
+      "A web address is asked about every time. Files can be allowed for the pane until it closes.",
+      "They can’t download, open windows, use the camera or the clipboard, or keep anything. They are silent until you click in one.",
+      "A window with administrator rights shows none.",
+      "A terminal that doesn’t know these messages shows the text that the program printed for them.",
+      "It needs WebView2, which is part of Windows 11.",
+      "How it works, and the numbers, are in <a href=\"https://github.com/aylith-labs/mullion/blob/main/doc/inline-pages.md\">doc/inline-pages.md</a>.",
+    ],
+    upstream: "Windows Terminal shows text and Sixel pictures.",
+  },
+
   "browser-pane": {
     problem:
       "Half of what you need while you work in a terminal is a web page: the docs, a pull request, the site your dev server serves. It sits in another window, so you switch back and forth, or arrange two programs on one screen and do it again tomorrow.",

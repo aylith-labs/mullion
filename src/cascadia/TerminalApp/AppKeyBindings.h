@@ -36,6 +36,9 @@ namespace winrt::TerminalApp::implementation
 
         bool TryKeyChord(const winrt::Microsoft::Terminal::Control::KeyChord& kc);
         bool IsKeyChordExplicitlyUnbound(const winrt::Microsoft::Terminal::Control::KeyChord& kc);
+        bool TryKeyChordInPage(const winrt::Microsoft::Terminal::Control::KeyChord& kc);
+        // In a page the keys of these are the page's.
+        static bool IsAboutTerminalText(winrt::Microsoft::Terminal::Settings::Model::ShortcutAction action) noexcept;
 
         void SetDispatch(const winrt::TerminalApp::ShortcutActionDispatch& dispatch);
         void SetActionMap(const Microsoft::Terminal::Settings::Model::IActionMapView& actionMap);

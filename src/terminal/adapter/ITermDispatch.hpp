@@ -168,6 +168,8 @@ public:
 
     virtual void DoProgramStatusAction(const std::wstring_view string) = 0;
 
+    virtual void DoRichPlacementAction(const std::wstring_view string) = 0;
+
     virtual StringHandler DefineSixelImage(const VTInt macroParameter,
                                            const DispatchTypes::SixelBackground backgroundSelect,
                                            const VTParameter backgroundColor) = 0; // SIXEL
