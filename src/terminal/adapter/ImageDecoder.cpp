@@ -223,7 +223,7 @@ int ImageDecoder::Base64Value(const wchar_t ch) noexcept
     return -1;
 }
 
-bool Base64::Decode(const std::wstring_view text, std::vector<uint8_t>& data)
+bool ImageDecoder::Base64::Decode(const std::wstring_view text, std::vector<uint8_t>& data)
 {
     if (text.size() / 4 * 3 > MaxDataSize - std::min(data.size(), MaxDataSize))
     {

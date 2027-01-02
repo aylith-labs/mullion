@@ -229,7 +229,7 @@ namespace Mullion::Reader
         const auto dispatcher = image.Dispatcher();
         co_await winrt::resume_background();
         const auto shown = details::Readable(bytes, maxWidth, maxHeight);
-        co_await wil::resume_foreground(dispatcher);
+        co_await winrt::resume_foreground(dispatcher);
         details::Give(image, shown);
     }
 
@@ -270,7 +270,7 @@ namespace Mullion::Reader
             catch (...)
             {
             }
-            co_await wil::resume_foreground(dispatcher);
+            co_await winrt::resume_foreground(dispatcher);
         }
         details::Give(image, shown);
     }
@@ -303,7 +303,7 @@ namespace Mullion::Reader
         catch (...)
         {
         }
-        co_await wil::resume_foreground(dispatcher);
+        co_await winrt::resume_foreground(dispatcher);
         if (good && !web)
         {
             image.UriSource(uri);
