@@ -1,0 +1,104 @@
+# Starts a finished build and goes through it: every page of the Settings, every command, every kind of
+# pane, closing and starting again, and broken files. It fails if any process of Mullion's crashes, hangs
+# or leaves a dump, and if Mullion writes down an error that it got over.
+#
+# build.yml calls this after a build, so a build that fails here is never offered: Fetch-CIBuild.ps1
+# only takes runs that are green as a whole. To check any other finished build:
+#
+#   gh workflow run crash-check.yml --repo aylith-labs/mullion -f build=<id of a Build run>
+name: Crash check
+
+on:
+  workflow_call:
+    inputs:
+      build:
+        description: 'The Build run to check'
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'The Build run to check. Empty for the newest good one on main'
+        required: false
+  # A change to the check is checked itself, with the newest good build.
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'tools/crash-check/**'
+      - '.github/workflows/crash-check.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Side by side, so that the longest one is what this takes.
+        suite: [settings, rich-pages, rich-actions, commands, window, start]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          $build = $env:BUILD ? $env:BUILD : (gh run list --repo $env:REPO --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          "BUILD=$build" >> $env:GITHUB_ENV
+          gh run download $build --repo $env:REPO --name dev-payload --dir C:\payload
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tools/New-PortableTestCopy.ps1 -From C:\payload\test-staged -To C:\MullionCheck
+
+          # Which pages and actions there are is read from the sources, and those have to be the build's own.
+          $commit = gh run view $build --repo $env:REPO --json headSha --jq .headSha
+          if ($commit -ne (git rev-parse HEAD))
+          {
+            git fetch --quiet --depth 1 origin $commit
+            git restore --source=$commit --worktree -- src/cascadia/TerminalSettingsEditor src/cascadia/TerminalSettingsModel src/cascadia/inc
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Set up the desktop and the dumps
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+          [void](New-Item "$key\LocalDumps" -Force)
+          Set-ItemProperty $key DontShowUI 1
+          Set-ItemProperty "$key\LocalDumps" DumpFolder C:\dumps
+          Set-ItemProperty "$key\LocalDumps" DumpType 2
+          Set-ItemProperty "$key\LocalDumps" DumpCount 20
+
+      - name: Check
+        shell: pwsh
+        run: |
+          ./tools/crash-check/${{ matrix.suite }}.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          # Without a record of what was done there is nothing to believe.
+          $done = Get-Content -Raw C:\results\done.json | ConvertFrom-Json
+          if ($done.failures -or $done.counts.steps -lt 10) { exit 1 }
+          "**$($done.suite)**, $($done.seconds) s: $(($done.counts.PSObject.Properties | ForEach-Object { "$($_.Value) $($_.Name)" }) -join ', ')" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Explain
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/crash-check/Explain.ps1 -Build $env:BUILD
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: crash-check-${{ matrix.suite }}
+          path: C:\results
+          retention-days: 5
