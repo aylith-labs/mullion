@@ -57,7 +57,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         case NewTabMenuEntryType::Action:
             return ActionEntry::FromJson(json);
         default:
-            return nullptr;
+        {
+            // No "type" at all. As a null in the menu it would end the app in the first loop that
+            // doesn't expect one, so it's reported like a "type" that doesn't exist.
+            JsonUtils::DeserializationError e{ json };
+            e.SetKey(TypeKey);
+            e.expectedType = JsonUtils::ConversionTrait<NewTabMenuEntryType>{}.TypeDescription();
+            throw e;
+        }
         }
     }
 }

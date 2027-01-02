@@ -1110,13 +1110,16 @@ safe_void_coroutine AppHost::HandleSummon(const winrt::TerminalApp::SummonWindow
     // Just like AppHost::GetVirtualDesktopId:
     // IVirtualDesktopManager is cross-process COM into explorer.exe,
     // and we can't use that on the UI thread.
+    //
+    // The handle is taken first: this window can be closed while Explorer makes up its mind.
+    const auto hwnd = _window->GetHandle();
     co_await winrt::resume_background();
 
     // First thing - make sure that we're not on the current desktop. If
     // we are, then don't call MoveWindowToDesktop. This is to mitigate
     // MSFT:33035972
     BOOL onCurrentDesktop{ false };
-    if (SUCCEEDED(desktopManager->IsWindowOnCurrentVirtualDesktop(_window->GetHandle(), &onCurrentDesktop)) && onCurrentDesktop)
+    if (SUCCEEDED(desktopManager->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrentDesktop)) && onCurrentDesktop)
     {
         // If we succeeded, and the window was on the current desktop, then do nothing.
     }
@@ -1129,7 +1132,7 @@ safe_void_coroutine AppHost::HandleSummon(const winrt::TerminalApp::SummonWindow
         GUID currentlyActiveDesktop{ 0 };
         if (VirtualDesktopUtils::GetCurrentVirtualDesktopId(&currentlyActiveDesktop))
         {
-            LOG_IF_FAILED(desktopManager->MoveWindowToDesktop(_window->GetHandle(), currentlyActiveDesktop));
+            LOG_IF_FAILED(desktopManager->MoveWindowToDesktop(hwnd, currentlyActiveDesktop));
         }
         // If GetCurrentVirtualDesktopId failed, then just leave the window
         // where it is. Nothing else to be done :/

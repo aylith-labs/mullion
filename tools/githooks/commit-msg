@@ -1,0 +1,60 @@
+#!/bin/sh
+#
+# Ask a crash fix for the check that catches the crash when it comes back.
+#
+# A crash takes every window along with the programs in them, and the ones that
+# came back did so because only the code was fixed (AGENTS.md, "every crash leaves
+# a check"). So when the message of a commit to src/ talks about a crash, the
+# commit has to touch one of these as well:
+#
+#   a test            src/**/UnitTests*, ut_*, LocalTests*, or tools/Test-*
+#   a static check    tools/Check-*
+#   the crash check   tools/input-check
+#
+# Where that can't be done, or the message is about something else, say so in the
+# message, in a line of its own:
+#
+#   No-check: <why not>
+#
+# Enable (once per clone):   git config core.hooksPath tools/githooks
+# Tested by:                 node tools/Test-CommitMessageHook.mjs
+
+# The other side of a merge was asked when it was committed.
+git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
+
+# What `git commit -v` shows below the scissors is the diff, not the message.
+message=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+
+subject=$(printf '%s\n' "$message" | sed -n '/./{p;q;}')
+# Folded into the commit it is for, which is asked.
+case $subject in 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;; esac
+
+# Things that are named after a crash and are none.
+told=$(printf '%s\n' "$message" | sed -E 's/crash[ -](record|report|dump|check|shape|log|stack)s?//gI')
+printf '%s\n' "$told" | grep -qiE '\bcrash(es|ed|ing)?\b|\bfail-?fast|\b0xc0[0-9a-f]{6}\b|\baccess violation|\bstack overflow|\buse[ -]after[ -]free|\b(end|kill|close|terminate)(s|d|ed)? (mullion|the (whole )?(app|terminal|process)|every window)\b|\b(tak(es?|ing)|took|br(ings?|ought)) [a-z ]{0,30}\bdown\b' || exit 0
+
+files=$(git diff --cached --name-only)
+# An amended commit shows only what is new in it, so what it already had counts too.
+if [ -z "$files" ] || [ "$subject" = "$(git log -1 --format=%s 2>/dev/null)" ]; then
+    files=$(printf '%s\n' "$files"; git show --name-only --format= HEAD 2>/dev/null)
+fi
+
+printf '%s\n' "$files" | grep -q '^src/' || exit 0
+printf '%s\n' "$files" | grep -qE '^src/(.*/)?(UnitTests|LocalTests|ut_)[^/]*/|^tools/(Check-|Test-|input-check)' && exit 0
+printf '%s\n' "$message" | grep -qE '^No-check: *[^ ].{9,}' && exit 0
+
+cat >&2 <<'END'
+
+Commit refused: it is about a crash, and nothing in it would catch that crash
+when it comes back.
+
+Add one of these to the commit:
+  - a rule in tools/Check-CrashShapes.mjs, when the mistake can be seen in the code
+  - a test in src/cascadia/UnitTests_Control (tools/Run-FastTests.ps1), when it can't
+  - a step in tools/input-check, when it takes the running app
+
+If there is no way, or this fixes no crash, say why in a line of the message:
+  No-check: <why not>
+
+END
+exit 1
