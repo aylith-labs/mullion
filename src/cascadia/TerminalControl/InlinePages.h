@@ -36,7 +36,7 @@ namespace Microsoft::Terminal::WebViews
             // Somebody has to be asked about this. Nothing when there is no question, or none any more.
             std::function<void(const std::shared_ptr<const Content>&)> Ask;
             std::function<void(const std::optional<Hovered>&)> Hover;
-            std::function<void(uint64_t serial, Showing showing)> Showing;
+            std::function<void(uint64_t serial, Showing showing)> ShowingChanged;
             std::function<void()> Pressed;
             std::function<void(const std::wstring&)> OpenLink;
             std::function<bool(UINT vkey, UINT scanCode)> KeyPressed;
@@ -119,6 +119,7 @@ namespace Microsoft::Terminal::WebViews
         bool _updating{ false };
         bool _ticking{ false };
 
+        winrt::Windows::UI::Composition::Compositor _place(const PageFrame& frame);
         static void _move(const Place& place, const Shown* shown, const PageFrame& frame);
         void _post();
         void _update();

@@ -82,6 +82,23 @@ CATCH_LOG()
 void InlinePages::Present(const PageFrame& frame) noexcept
 try
 {
+    // TODO before the merge: one fixed number, or none of this.
+    static const auto wait = []() {
+        wchar_t value[16]{};
+        return GetEnvironmentVariableW(L"MULLION_PAGE_WAIT", value, 16) ? _wtoi(value) : 0;
+    }();
+    if (const auto compositor = _place(frame); compositor && wait > 0)
+    {
+        const auto done = std::make_shared<wil::slim_event_manual_reset>();
+        compositor.RequestCommitAsync().Completed([done](auto&&, auto&&) { done->SetEvent(); });
+        done->wait(wait);
+    }
+}
+CATCH_LOG()
+
+// Returns the compositor when it has something new to show.
+winrt::Windows::UI::Composition::Compositor InlinePages::_place(const PageFrame& frame)
+{
     const std::scoped_lock lock{ _mutex };
 
     // Only what is new, gone or out of view is worth a trip to the UI thread, and that the
@@ -93,17 +110,22 @@ try
                       });
     _frame = frame;
 
+    winrt::Windows::UI::Composition::Compositor compositor{ nullptr };
     for (const auto& place : _places)
     {
         const auto shown = std::ranges::find(frame.pages, place.serial, &Shown::serial);
         _move(place, shown == frame.pages.end() ? nullptr : &*shown, frame);
+        if (shown != frame.pages.end() && shown->part)
+        {
+            compositor = place.visual.Compositor();
+        }
     }
     if (!same || !_ticking)
     {
         _post();
     }
+    return compositor;
 }
-CATCH_LOG()
 
 // Needs the mutex.
 void InlinePages::_post()
@@ -389,7 +411,7 @@ void InlinePages::_show(Page& page, const Shown& shown)
                                                   Showing::Text;
     if (std::exchange(page.showing, showing) != showing)
     {
-        _owner.Showing(page.serial, showing);
+        _owner.ShowingChanged(page.serial, showing);
     }
 }
 

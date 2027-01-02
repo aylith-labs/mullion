@@ -81,7 +81,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 self->_hoverPage(hovered ? hovered->content : nullptr, hovered ? hovered->where : Windows::Foundation::Rect{});
             }
         };
-        owner.Showing = [weak](const uint64_t serial, const RichPlacement::Showing showing) {
+        owner.ShowingChanged = [weak](const uint64_t serial, const RichPlacement::Showing showing) {
             if (const auto self = weak.get(); self && !self->_IsClosing())
             {
                 self->_core->PageShowing(serial, showing);
