@@ -297,7 +297,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // Pages that live at addresses like this count as much as those from https.
             const auto registration = ::Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>(scheme);
             RETURN_IF_NULL_ALLOC(registration);
-            RETURN_IF_FAILED(registration->put_IsSecure(TRUE));
+            RETURN_IF_FAILED(registration->put_TreatAsSecure(TRUE));
             RETURN_IF_FAILED(registration->put_HasAuthorityComponent(TRUE));
             ::Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> options4;
             RETURN_IF_FAILED(options.As(&options4));
