@@ -12,6 +12,8 @@ namespace Protocol = ::Mullion::SettingsProcess;
 
 // Long enough that it isn't in the way of a start, or of closing the window before.
 static constexpr auto delay = 4s;
+// One that isn't ready by then never will be.
+static constexpr uint64_t startMilliseconds = 30'000;
 
 SettingsProcess::SettingsProcess(const HWND window, std::wstring className, const UINT ended) :
     _own{ window },
@@ -59,6 +61,18 @@ try
     if (!_watch.process)
     {
         _start(true);
+    }
+    else if (!_window)
+    {
+        if (GetTickCount64() - _since > startMilliseconds)
+        {
+            // OnEnded starts another one.
+            LOG_IF_WIN32_BOOL_FALSE(TerminateProcess(_watch.process.get(), 1));
+        }
+        else
+        {
+            LOG_IF_WIN32_BOOL_FALSE(SetPriorityClass(_watch.process.get(), NORMAL_PRIORITY_CLASS));
+        }
     }
     // Otherwise it couldn't come to the front.
     AllowSetForegroundWindow(_watch.processId);
@@ -185,6 +199,7 @@ void SettingsProcess::_follow(wil::unique_handle process)
     _visible = false;
     _watch.wait.reset();
     _watch = WatchProcess(std::move(process), _own, _endedMessage);
+    _since = GetTickCount64();
 }
 
 // In the background, because the other side may be busy, and nothing here has to wait for it.

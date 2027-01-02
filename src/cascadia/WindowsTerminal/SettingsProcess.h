@@ -65,6 +65,7 @@ private:
     bool _wanted = false;
     bool _triedAgain = false;
     uint64_t _askedFrom = 0;
+    uint64_t _since = 0;
     std::optional<::Mullion::SettingsProcess::Message> _request; // Until it has been answered
     SafeDispatcherTimer _timer;
 };
