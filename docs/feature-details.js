@@ -22,6 +22,84 @@
 //   upstream  what Microsoft did about it, where that is known
 window.FEATURE_DETAILS = {
 
+  "browser-pane": {
+    problem:
+      "Half of what you need while you work in a terminal is a web page: the docs, a pull request, the site your dev server serves. It sits in another window, so you switch back and forth, or arrange two programs on one screen and do it again tomorrow.",
+    how:
+      "A pane can hold a web page as it can hold a shell. It has an address box, back, forward, reload and find, and it is a browser for real work: it keeps you signed in, downloads, plays sound and takes an input method. The page is part of the window, so menus and the command palette are drawn over it, and it splits, moves, zooms and closes like every pane. Mullion’s shortcuts work in a page too. Those about text, such as <code>Ctrl+C</code>, go to the page. Links that you open from a terminal tab share one browser pane in that tab. A page in a tab you aren’t looking at stays loaded and stops drawing, so going back to it shows it at once.",
+    steps: [
+      "Open the command palette with <code>Ctrl+Shift+P</code> and choose <strong>Open browser pane</strong>.",
+      "Type an address, or words to search for. <code>localhost:3000</code> works too.",
+      "Press <code>F6</code> to go back to the terminal, and use your shortcut for the next pane to return to the page.",
+      "Print a link in the terminal, point at it, and choose <strong>Open in browser pane</strong> in the … menu.",
+    ],
+    settings: [
+      { key: "hyperlink.primaryAction", def: "\"open\"", note: "<code>browserPane</code> opens every link you click in the browser pane." },
+      { key: "searchWebDefaultQueryUrl", def: "\"https://www.google.com/search?q=%s\"", note: "Where words typed in the address box are searched for." },
+    ],
+    media: [
+      { base: "browser-pane", caption: "A web page in a pane, next to the shell it belongs to." },
+      {
+        kind: "evidence",
+        caption: "Where a web page opens.",
+        columns: ["You", "It opens"],
+        before: { label: "Windows Terminal (upstream)", rows: [["Open a link", "In your browser, in another window"], ["Split a pane", "A shell"]] },
+        after: { label: "Mullion", rows: [["Open a link", "In your browser, or in a pane beside the shell"], ["Split a pane", "A shell, or a web page"], ["Start Mullion again", "The same page, in the same place"]] },
+      },
+      {
+        kind: "evidence",
+        caption: "Time from choosing the tab of a page until the page is on screen, in 50 quick switches between a terminal tab and a browser tab.",
+        columns: ["Switch", "Time"],
+        after: { label: "Mullion", rows: [["Half of them took less than", "18 ms"], ["The slowest", "24 ms"], ["Times the page was loaded again", "0"]] },
+        note: "On one PC, on 2 January 2027, with a page that says when it draws. A screen at 60 Hz shows a new picture every 17 ms.",
+      },
+    ],
+    notes: [
+      "There is no shortcut for it until you add one: <code>{ \"action\": \"splitPane\", \"type\": \"browser\", \"url\": \"https://example.com\" }</code>.",
+      "No program can open a page: not one in a terminal, not through the control pipe, and not a <code>mullion://</code> link. There is no debugging port.",
+      "A page can’t open files of this PC. Only a link that you click can start another program.",
+      "All browser panes share one profile, apart from your other browsers and from the pages that link cards show. <strong>Clear browsing data</strong> is in the … menu.",
+      "A window with administrator rights shows no pages.",
+      "One page takes about 190 MB of memory, and five take about 310 MB: they share one browser engine.",
+      "It needs WebView2, which is part of Windows 11.",
+    ],
+    upstream: "Windows Terminal has no pane for web pages.",
+  },
+
+  "file-viewers": {
+    problem:
+      "A tool writes a report as PDF, a recording of a test, a part to print or a chart as SVG, and says where it is. To see it you leave the terminal for three different programs, and over WSL you first work out what Windows calls that path.",
+    how:
+      "The card of such a path has a button with an eye, <strong>Open in viewer</strong>. It opens the whole file in a pane. A PDF has its pages, text you can select and search, and links that work. A video plays and jumps to any place without being read first. A 3D model turns, zooms and plays its animation. An SVG moves as it was made to, where a picture of it would stand still. A tab shows its files in one pane, and the file is there again after a restart. The viewers are pages that come with Mullion: nothing is fetched, and nothing is sent.",
+    steps: [
+      "Print the path of a PDF, a video, a 3D model or an SVG, for example with <code>dir /b *.pdf</code>.",
+      "Point at it and press the eye.",
+      "In a PDF, press <code>Ctrl+F</code> to find text. In a model, drag to turn it.",
+      "Press <code>F6</code> to go back to the terminal, and <code>F5</code> to read the file again after it changed.",
+    ],
+    settings: [
+      { key: "hyperlink.primaryAction", def: "\"open\"", note: "<code>browserPane</code> opens such a file in its viewer with a click on the path." },
+    ],
+    media: [
+      { base: "viewer-pdf", caption: "A PDF next to the shell. Select text in it, or search it." },
+      { base: "viewer-3d", caption: "A 3D model. Drag to turn it." },
+      {
+        kind: "evidence",
+        caption: "What a click on the path opens.",
+        columns: ["File", "Opens"],
+        before: { label: "Windows Terminal (upstream)", rows: [["Any of them", "Nothing: a path is not a link there"]] },
+        after: { label: "Mullion", rows: [[".pdf", "Pages, with selecting, finding and links"], [".mp4, .m4v, .webm, .mov, .mkv, .ogv", "The video, as far as Edge plays its format"], [".glb, .gltf, .obj, .stl", "The model, lit and ready to turn"], [".svg", "The drawing, with its animations"]] },
+      },
+    ],
+    notes: [
+      "The page that shows a file has no network and gets only that file. Scripts in a PDF or an SVG don’t run.",
+      "A link in a PDF opens as a link in the terminal does.",
+      "Files on a server, over SSH or a network share, don’t open in a viewer.",
+      "PDFs are drawn by <a href=\"https://mozilla.github.io/pdf.js/\">pdf.js</a> and models by <a href=\"https://threejs.org\">three.js</a>, both part of the download.",
+    ],
+    upstream: "Windows Terminal shows no files.",
+  },
+
   "web-content": {
     problem:
       "Tools and agents print links to what they made: a report in Markdown, a chart, a page with the results, often on a small server on your own PC. The card showed a name and a size for the file, and a title for the page. To see what was in it you had to leave the terminal.",

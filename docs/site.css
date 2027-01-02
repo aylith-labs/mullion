@@ -987,6 +987,7 @@ figure.no-media, .section-empty { display: none !important; }
   padding: 1px 7px; border-radius: 4px; background: var(--bg-alt); border: 1px solid var(--border); color: var(--muted);
 }
 .doc .evidence .table-scroll table { min-width: 28rem; }
+.doc .evidence .table-scroll table:not(:has(th:nth-child(3))) { min-width: 0; }
 .doc .evidence td { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 0.84rem; }
 .doc .evidence tr.marked td { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .evidence .none { color: var(--text-tertiary); font-style: italic; font-family: inherit; }

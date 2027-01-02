@@ -17,6 +17,22 @@
 window.RELEASE = "813679f";
 window.FEATURES = [
   {
+    id: "browser-pane", title: "A web browser beside your terminal",
+    cat: "ui", catLabel: "UI & theming", kind: "feature",
+    standout: true, after: "813679f",
+    dateAdded: "2027-01-02",
+    commits: ["c9681a87d", "e73a4e90c", "9cbb1720c", "fa15acb5e", "781cbc393", "855d90bf7", "fea82c434"], files: 52, ins: 4094, del: 464,
+    desc: "Open a web page in a pane or a tab: the docs next to the code, the page you are building next to the server that runs it. It is a full browser where you stay signed in, your shortcuts go on working in it, and F6 takes you back to the terminal. After a restart the page is there again.",
+  },
+  {
+    id: "file-viewers", title: "PDFs, videos and 3D models open in a pane",
+    cat: "links", catLabel: "Links", kind: "feature",
+    standout: true, after: "813679f",
+    dateAdded: "2027-01-02",
+    commits: ["eda507276", "7cea2cd25"], files: 282, ins: 120076, del: 90,
+    desc: "Point at the path of a file and open it next to the terminal. Read, search and copy from a PDF, play a video, turn a 3D model, or watch an animated SVG. The file gets no network, and nothing in it can run.",
+  },
+  {
     id: "web-content", title: "See the file or page behind a link",
     cat: "links", catLabel: "Links", kind: "feature",
     after: "78ba52f",
