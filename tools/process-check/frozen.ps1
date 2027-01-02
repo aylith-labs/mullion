@@ -65,6 +65,13 @@ function Show-Picture([string]$Session, [string]$Name, [string]$Say)
     [void](Wait-For 10 { (Get-Text $Session) -match "$Say starts" })
     Start-Sleep 1
 }
+# The new connection is a new session. Gives that.
+function Restart([string]$Session, [string]$Shown)
+{
+    $known = @(Get-Pane | ForEach-Object session)
+    try { [void](Invoke-Action $Session 'restartConnection' $Shown) } catch { Say "$_" }
+    Wait-For 60 { (Get-Pane | Where-Object { $_.session -notin $known })[0].session }
+}
 function Test-Gone([string]$Session) { @(Get-Pane $Session).Count -eq 0 }
 
 '--- A connection is restarted in the middle of a picture'
@@ -81,27 +88,27 @@ foreach ($try in 1..4)
     Send-Line $first "cls; & '$PSScriptRoot\show.ps1' $files hang.png -Say $($try % 2 ? "try$try" : "try$try -Kitty")"
     [void](Wait-For 20 { (Get-Text $first) -match "try$try starts" })
     Start-Sleep 1
-    [void](Invoke-Action $first 'restartConnection' "try$try starts")
-    Start-Sleep 2
-    $works = (-not $app.HasExited) -and [bool](Wait-For 60 { Test-Works $first })
+    $first = Restart $first "try$try starts"
+    $works = $first -and [bool](Wait-For 60 { Test-Works $first })
     Test-That "the shell works after restart $try" $works
-    if (-not $works) { break }
+    if ($app.HasExited) { Say ('Mullion ended with {0:x}' -f $app.ExitCode); break }
 }
-if (-not $app.HasExited)
+if ($works)
 {
     Send-Line $first "cls; & '$PSScriptRoot\show.ps1' $files good.png -Say after"
     Test-That 'and the next picture is there' ([bool](Wait-For 30 { (Measure-Color 255 0 0) -gt 2000 }))
 }
 Save-Screen 'restarted'
-Stop-Mullion
+if ($app.HasExited) { Test-That 'Mullion is still the same process' $false } else { Stop-Mullion }
 
 $first = Start-Mullion
 $window = [TestWatch]::Windows($app.Id)[0]
 
 '--- The same, and how long it takes'
-$usual = Measure-Freeze { Show-Picture $first 'good.png' 'one'; Invoke-Action $first 'restartConnection' 'one starts' } { Start-Sleep 1; Test-Works $first }
+Show-Picture $first 'good.png' 'one'
+$usual = Measure-Freeze { $script:first = Restart $first 'one starts' } { Start-Sleep 1; Test-Works $first }
 Show-Picture $first 'hang.png' 'two'
-$now = Measure-Freeze { Invoke-Action $first 'restartConnection' 'two starts' } { Start-Sleep 1; Test-Works $first }
+$now = Measure-Freeze { $script:first = Restart $first 'two starts' } { Start-Sleep 1; Test-Works $first }
 Test-Freeze 'a connection is restarted while a picture hangs' $usual $now
 
 '--- A tab opens while the reader hangs on its shader'

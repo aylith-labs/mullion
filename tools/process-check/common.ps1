@@ -143,14 +143,16 @@ function Get-Reader { @(Get-CimInstance Win32_Process -Filter "Name='mullion-rea
 function Write-Settings([hashtable]$More = @{}, [hashtable[]]$Profiles = @(), [string]$settings = "$copy\settings")
 {
     [void](New-Item -ItemType Directory -Force $settings)
-    (@{
+    $all = @{
         defaultProfile = '{11111111-1111-4111-8111-111111111111}'
         'warning.confirmOnClose' = 'never'
         initialPosition = '10,10'
         initialCols = 100
         initialRows = 30
         profiles = @{ list = @(@{ guid = '{11111111-1111-4111-8111-111111111111}'; name = 'Plain'; commandline = $shell }) + $Profiles }
-    } + $More) | ConvertTo-Json -Depth 9 | Set-Content "$settings\settings.json" -Encoding utf8
+    }
+    foreach ($key in $More.Keys) { $all[$key] = $More[$key] }
+    $all | ConvertTo-Json -Depth 9 | Set-Content "$settings\settings.json" -Encoding utf8
     # The question about other programs comes at the first start, in front of everything.
     @{ firstStartDone = $true; may = @{ act = 'allow'; front = 'allow'; see = 'allow'; type = 'allow' }; noAnswerSeconds = 60; notInFront = 'flash'; programs = @(); version = 1 } |
         ConvertTo-Json -Depth 5 | Set-Content "$settings\outside-control.json" -Encoding utf8
