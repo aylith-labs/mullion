@@ -72,7 +72,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             image.Height(state->height * scale);
         }
 
-        fire_and_forget RenderPage(std::shared_ptr<FileImageState> state, uint32_t index)
+        // Not fire_and_forget: coming back to the UI thread after the catch fails once the
+        // window is closed, and that would end every other window.
+        safe_void_coroutine RenderPage(std::shared_ptr<FileImageState> state, uint32_t index)
         {
             const auto generation = ++state->generation;
             const apartment_context ui;
@@ -125,7 +127,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return {};
         }
 
-        fire_and_forget LoadImage(std::shared_ptr<FileImageState> state, hstring path, bool pdf, Windows::Storage::Streams::IBuffer bytes)
+        safe_void_coroutine LoadImage(std::shared_ptr<FileImageState> state, hstring path, bool pdf, Windows::Storage::Streams::IBuffer bytes)
         {
             const auto generation = ++state->generation;
             const apartment_context ui;
