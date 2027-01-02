@@ -171,11 +171,6 @@ For anything that should sit inside the work area, add only the invisible resize
 border - the same thickness on every side, already halved elsewhere to compute
 `left`.
 
-**`Grid::SetRow`/`SetColumn`/`SetRowSpan`/`SetColumnSpan` take a
-`FrameworkElement`,** while `Grid::Children().Append` takes a `UIElement`. A
-`try_as<UIElement>` on something you are about to position is a compile error
-one CI round away.
-
 **A `SettingsCard` cannot be invoked over UI Automation, so it cannot be clicked
 by script.** `SettingsCardAutomationPeer` derives from `ButtonBaseAutomationPeerT`,
 which supplies no `IInvokeProvider`, and `ButtonBase`'s entire public surface is
@@ -212,81 +207,85 @@ If the headers are absent (a fresh clone that has never built), the same answers
 are in the Windows SDK metadata - but do not guess, and do not "just try it" when
 trying it costs a CI cycle.
 
-## Preventing a crash beats diagnosing one
+## Every crash leaves a check
 
-Three layers, and they do different jobs. Reach for the first that applies.
+The rule is in `AGENTS.md`. This is which check there is for which crash. Rule names without a file are
+rules of `tools/Check-CrashShapes.mjs`; `--list` prints them with the commits they come from.
 
-**1. Make the failure non-fatal, where the failure is a leaf.** A missing label for
-one dropdown value should not kill a window. `LocalizedNameForEnumName`
-(`TerminalSettingsEditor/Utils.cpp`) now falls back to the enum's own name when the
-resource is absent, so the row reads `SettingsUITab` instead of the Settings UI
-dying on open. `_ApplyTabPosition`'s try/catch is the same idea one level up: a
-layout that throws degrades to a top strip rather than taking the process.
+| What went wrong | What catches it now |
+|---|---|
+| A list that is null, where code loops over it | `null-list`, `null-returned-list` |
+| A string, enum label or argument name that no `.resw` has | `Check-SettingsModelConsistency.ps1` for the settings, `missing-string` for the rest |
+| A style, brush or template key that nothing defines | `Check-XamlResourceKeys.ps1` in markup, `code-resource-key` in C++ |
+| A theme brush of the own page inside a `DataTemplate` | `template-theme-key` |
+| An `x:Uid` resource for a property the control doesn't have | `uid-property` |
+| A setter that announces the selection it was just given | `self-announcing-setter` |
+| A getter that throws while XAML reads it | `throwing-getter` |
+| A plain vector as `ItemsSource` | `unbindable-items` |
+| An element or object of another kind than the code assumes | `expander-items`, `heading-cast`, `cast-to-bare-class` |
+| A tooltip set on a link in a text that isn't shown yet | `tooltip-on-link` |
+| An exception in a coroutine that nobody catches | `uncaught-coroutine` |
+| An object, a parameter or a list that is gone after a `co_await` | `unheld-this`, `awaited-reference`, `awaiting-loop` |
+| Text so long that XAML can't measure it | `FilePreviewTests` |
+| A pane that is read before it was drawn | `ControlCoreTests` |
+| A promotion that stops half way | `Test-SlotPromotion.ps1` |
+| Closing: a callback or timer that outlives its page, an element taken down inside its own click | the running app only: `tools/input-check` |
+| Live elements moved or given another template; a style that loses its template; a list that is reset under a page being closed | the running app only: `tools/input-check` |
+| No window at start | the running app only: `tools/input-check`, and `_armNoWindowWatchdog` ends such a process |
 
-Degrade a **leaf** - one label, one icon, one optional pane. Never degrade
-something structural, because a swallowed structural failure is a bug you now
-cannot see. And know the limit: **this cannot catch the crashes that hurt most
-here.** A half-expanded template fails on the next measure inside
-`CCoreServices::NWDrawTree`, and a stowed `0xc000027b` fail-fasts with none of our
-frames on the stack. There is no XAML equivalent of a React ErrorBoundary for
-those; for them, prevention is the only lever.
+"The running app only" means that no reading of the code finds these. It doesn't mean that the crash
+check already does: look for the step, and add it if it isn't there.
 
-**2. Gate it, so it cannot ship.** `Check-SettingsModelConsistency.ps1` exists for
-exactly the missing-resource class and **missed one on 2026-09-09**, because it
-only recognised `INITIALIZE_BINDABLE_ENUM_SETTING` while the Actions editor calls
-`_InitializeEnumListAndValue` directly. Settings died on open in the Dev slot.
+### Adding the next one
 
-The lesson is not "run the gate" - it was run, and it said "No inconsistencies
-found". It is that **a gate only covers the shapes it was taught**, so when you add
-a new way of doing an old thing, the gate needs teaching too.
+1. Copy a rule in `tools/Check-CrashShapes.mjs`. Put the code that crashed into `broken` and the fix
+   into `good`: every run starts by telling the two apart, so the rule can't go blind unnoticed.
+2. Run it over the source from before the fix, and see it name the lines that the fix changed:
+   ```bash
+   mkdir old && git archive <fix>^ src/cascadia | tar -x -C old
+   node tools/Check-CrashShapes.mjs --root=old/src/cascadia <rule>
+   ```
+3. Run it over today's code. What it finds there is the same crash waiting, or a reason to make the rule
+   narrower. A single place that is right goes into `allow`, with why.
+4. Look at the number of places it prints. A rule that looks at nothing fails, and one that looks at three
+   when you expected fifty is half blind.
 
-**3. Prove the gate bites.** An intermediate version of that same fix matched
-nothing and reported success - a check that checks nothing, which is strictly worse
-than no check, because it buys false confidence. Whenever you extend one, break the
-thing on purpose and confirm it fails:
+**A gate only covers the shapes it was taught.** On 2026-09-09 the enum labels were checked, and Settings
+still died on one: the check knew `INITIALIZE_BINDABLE_ENUM_SETTING`, and the Actions editor calls
+`_InitializeEnumListAndValue` itself. So whoever adds a new way of doing an old thing teaches the gate too.
 
-```bash
-# remove the string you just added, run the checker, expect FAIL, restore
-cp "$R" "$S/resw.bak" && node -e "…strip the entry…"
-pwsh -NoProfile ./tools/Check-SettingsModelConsistency.ps1   # must FAIL
-cp "$S/resw.bak" "$R"
-```
+### Where a failure can be made harmless
 
-Watch the count it prints, too (`206 enum dropdown labels`, not `0`) - that number
-falling to zero is what a silently-dead check looks like.
+A missing label for one dropdown value shouldn't end a window, so `LocalizedNameForEnumName` falls back to
+the name of the enum. Do that for a **leaf**: one label, one icon, one optional pane. Never for something
+structural, because then the bug is still there and nobody sees it. It doesn't help with the worst ones
+either: a half-expanded template fails on the next measure, with none of our frames on the stack.
 
-## Gates that cost seconds and save a round trip
+## Checks that cost seconds and save a round trip
 
-Run these before pushing anything:
+All of them run in `fast-tests.yml`. Run these before pushing:
 
 ```powershell
-.\tools\Check-SettingsModelConsistency.ps1   # missing resw strings, enum labels
-.\tools\Check-XamlResourceKeys.ps1           # a {StaticResource} nothing defines any more
+node .\tools\Check-CrashShapes.mjs
+.\tools\Check-SettingsModelConsistency.ps1   # also a setting that is missing in the .idl or the schema
+.\tools\Check-XamlResourceKeys.ps1
+.\tools\Check-XamlComments.ps1
+```
+
+For a new settings card, also run the index generator into a scratch folder, and look for the card's uid
+in the output. An entry with an empty `ElementName` means that search lands on the page and never scrolls
+to the setting: the card has no `x:Name`.
+
+```powershell
 .\tools\GenerateSettingsIndex.ps1 -SourceDir .\src\cascadia\TerminalSettingsEditor -OutputDir <scratch>
 ```
 
-The first matters most: a missing resource string compiles, packages, passes both
-test suites, and then access-violates the first time the Settings UI asks for a
-name. It also catches an `MTSMSettings.h` entry with no matching
-`INHERITABLE_SETTING` in the `.idl` - which compiles and packages and simply does
-not work. It earned its keep on `settingsUIHost` while that was being added.
-
-The second is safe to run by hand into a scratch directory (the build runs it
-into `Generated Files`). Grep the output for a new card's uid: an entry with an
-empty `ElementName` means search will land on the page but never scroll to the
-setting, which is the symptom of a missing `x:Name`. Also worth the few seconds - parse what you edited:
+And parse what you edited:
 
 ```powershell
 Get-Content .\src\cascadia\TerminalSettingsModel\defaults.json -Raw | ConvertFrom-Json
 [xml](Get-Content .\src\cascadia\TerminalSettingsEditor\Resources\en-US\Resources.resw -Raw)
 py -3 -c "import yaml; yaml.safe_load(open('.github/workflows/build.yml',encoding='utf-8'))"
-```
-
-And check line endings survived every edit, because most sources here are CRLF
-and `.gitattributes` normalises nothing:
-
-```bash
-cr=$(tr -cd '\r' < "$f" | wc -c); lf=$(tr -cd '\n' < "$f" | wc -c)   # cr==lf means CRLF
 ```
 
 ## Slot rules that apply while debugging
