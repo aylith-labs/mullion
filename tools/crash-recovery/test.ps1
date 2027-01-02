@@ -85,9 +85,9 @@ function Wait-Programs([int]$In, [int]$Seconds = 60)
     [bool]$ok
 }
 # Which programs are together in a tab.
-function Get-Shape([int]$Of)
+function Get-Shape([int]$In)
 {
-    $tabs = Get-Pane $Of | Group-Object { "$($_.window).$($_.tab)" } | ForEach-Object {
+    $tabs = Get-Pane $In | Group-Object { "$($_.window).$($_.tab)" } | ForEach-Object {
         $pids = $_.Group.pid
         @($of.Keys | Where-Object { $pids -contains $of[$_].pid } | Sort-Object) -join '+'
     }
