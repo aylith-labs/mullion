@@ -16,6 +16,7 @@ namespace
     using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
     using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
     using SignInRequested = Event<ICoreWebView2BasicAuthenticationRequestedEventHandler, ICoreWebView2, ICoreWebView2BasicAuthenticationRequestedEventArgs>;
+    using ProcessFailed = Event<ICoreWebView2ProcessFailedEventHandler, ICoreWebView2, ICoreWebView2ProcessFailedEventArgs>;
     using ClientCertificateRequested = Event<ICoreWebView2ClientCertificateRequestedEventHandler, ICoreWebView2, ICoreWebView2ClientCertificateRequestedEventArgs>;
 
     bool isWeb(const std::wstring_view uri)
@@ -279,6 +280,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                        PageShown.raise(*this, nullptr);
                                                    }).get(),
                                                    &token));
+        LOG_IF_FAILED(_webView->add_ProcessFailed(make_callback<ProcessFailed>([alive = _alive, this](ICoreWebView2ProcessFailedEventArgs* args) {
+                                                      COREWEBVIEW2_PROCESS_FAILED_KIND kind{};
+                                                      if (!*alive || !args || FAILED_LOG(args->get_ProcessFailedKind(&kind)))
+                                                      {
+                                                          return;
+                                                      }
+                                                      if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED)
+                                                      {
+                                                          // Everything of it is gone, and has to be made anew.
+                                                          _surface->Detach();
+                                                          _webView = nullptr;
+                                                          _environment = nullptr;
+                                                          _failed();
+                                                      }
+                                                      else if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED)
+                                                      {
+                                                          _failed();
+                                                      }
+                                                  }).get(),
+                                                  &token));
+
         if (_IsWebPage)
         {
             _confine();

@@ -344,6 +344,13 @@ namespace winrt::TerminalApp::implementation
                     self->_leaveEmbed();
                 }
             });
+            // Without it, and when it is gone later on, there is still what the card says.
+            _embedHost.PageFailed([weak = get_weak()](auto&&, auto&&) {
+                if (const auto self = weak.get(); self && self->_embedOpen)
+                {
+                    self->_leaveEmbed();
+                }
+            });
         }
 
         ContentScroll().Visibility(Visibility::Collapsed);
