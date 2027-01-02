@@ -65,7 +65,9 @@ try
     Save-Screen 'packaged-2'
     Test-That 'and what it printed' ((Get-Text $second $pane.session 100) -match '(?m)^before-the-crash')
     Test-That 'the Settings are as they were' ((Test-Running $apart) -and (Get-Window $apart).Count -eq 1)
-    Test-That 'the activity log has the crash' ($null -ne (Wait-For 10 { Get-Activity 'appCrash' | Where-Object pid -eq $first }))
+    $crash = Wait-For 10 { Get-Activity 'appCrash' | Where-Object pid -eq $first }
+    "     $($crash.reason)"
+    Test-That 'the activity log has the crash' ($crash.reason -match 'exception 0x')
 
     # Nothing may stay behind without a reason.
     $keeper = [int](Get-Keeper)[0].ProcessId

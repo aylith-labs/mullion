@@ -300,7 +300,9 @@ try
     Save-Screen '11-note'
     Test-That 'nothing else ends' ((Test-Running $sixth) -and (Wait-Programs $sixth 5))
     Test-That 'a note says so' (@((Get-Names $sixth) -eq 'Settings crashed').Count -eq 1)
-    Test-That 'and so does the activity log' ($null -ne (Wait-For 15 { Get-Activity 'appCrash' | Where-Object pid -eq $shown }))
+    $crash = Wait-For 15 { Get-Activity 'appCrash' | Where-Object pid -eq $shown }
+    "     $($crash.reason)"
+    Test-That 'and so does the activity log' ($crash.reason -match 'exception 0x')
     Test-That 'its button opens them again' ((Invoke-Click $sixth 'Open again' 'Button') -and ($null -ne (Wait-For 20 { @(Get-SettingsProcess | Where-Object { (Get-Window $_.ProcessId).Count }).Count })))
     $shown = [int](Get-SettingsProcess)[0].ProcessId
 

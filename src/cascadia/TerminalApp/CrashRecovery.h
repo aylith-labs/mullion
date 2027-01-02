@@ -33,7 +33,7 @@ namespace TerminalApp::CrashRecovery
     // takes nothing with it, even if the user wants them in a tab.
     bool SettingsApart() noexcept;
     // ...and now that one has crashed.
-    safe_void_coroutine SettingsCrashed(uint32_t processId, uint32_t exitCode);
+    void SettingsCrashed(uint32_t processId, uint32_t exitCode);
     // This is that process.
     bool IsSettingsOnly() noexcept;
     void SettingsOnly() noexcept;

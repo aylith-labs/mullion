@@ -171,6 +171,21 @@ namespace
     }
     CATCH_LOG()
 
+    // Windows can take longer to write down what happened than the keeper to start us again.
+    safe_void_coroutine recordSoon(const RunRecord::Run run, std::wstring reason, std::optional<RunRecord::CrashEvent> event)
+    {
+        co_await winrt::resume_background();
+        for (auto i = 0; i < 10 && !event; ++i)
+        {
+            if (i != 0)
+            {
+                co_await winrt::resume_after(std::chrono::milliseconds{ 500 });
+            }
+            event = findEvent(run);
+        }
+        record(run.processId, std::move(reason), run.exitCode, event, run.commit);
+    }
+
     void describe(const RunRecord::Run& last, const RunRecord::Verdict& verdict)
     {
         std::wstring note;
@@ -238,7 +253,7 @@ try
             {
                 fmt::format_to(std::back_inserter(reason), FMT_COMPILE(L", and {} of its programs were ended after a day without a window"), last->programsEndedCount);
             }
-            record(last->processId, std::move(reason), last->exitCode, event, last->commit);
+            recordSoon(*last, std::move(reason), event);
             describe(*last, verdict);
         }
     }
@@ -378,12 +393,12 @@ bool TerminalApp::CrashRecovery::SettingsApart() noexcept
     return s_run.settingsApart && !s_settingsOnly;
 }
 
-safe_void_coroutine TerminalApp::CrashRecovery::SettingsCrashed(const uint32_t processId, const uint32_t exitCode)
+void TerminalApp::CrashRecovery::SettingsCrashed(const uint32_t processId, const uint32_t exitCode)
 {
-    // Asking Windows about it takes a moment.
-    co_await winrt::resume_background();
-    const RunRecord::Run run{ .processId = processId, .started = RunRecord::Now() };
-    record(processId, L"the Settings crashed, in a process of their own", exitCode, findEvent(run), til::u16u8(std::wstring_view{ TerminalApp::BuildInfo::Commit() }));
+    RunRecord::Run run{ .processId = processId, .started = RunRecord::Now() };
+    run.exitCode = exitCode;
+    run.commit = til::u16u8(std::wstring_view{ TerminalApp::BuildInfo::Commit() });
+    recordSoon(run, L"the Settings crashed, in a process of their own", std::nullopt);
 }
 
 bool TerminalApp::CrashRecovery::IsSettingsOnly() noexcept
