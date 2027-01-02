@@ -208,9 +208,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (const auto uri = source ? source.UriSource() : nullptr)
             {
                 const auto kept = _keptImage(L"icon " + std::wstring{ uri.RawUri() }, [&]() {
-                    Media::Imaging::BitmapImage image;
-                    image.UriSource(uri);
-                    return image;
+                    return Previews::HyperlinkPreviewHelpers::ImageFromUri(uri.RawUri());
                 });
                 element = _bitmap(kept, 16, 16);
                 element.as<Controls::Image>().Stretch(Media::Stretch::Uniform);

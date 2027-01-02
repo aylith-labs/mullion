@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "RemoteIconCache.h"
 #include "FileUtils.h"
+#include "../Reader/Reader.h"
 
 #include <til/hash.h>
 #include <winrt/Windows.Web.Http.h>
@@ -106,6 +107,18 @@ namespace
         if (!buffer || buffer.Length() == 0 || buffer.Length() > MaxIconBytes)
         {
             co_return;
+        }
+
+        // From now on it is in every list of profiles, so a program of its own looks at it
+        // first. One that takes that down isn't kept.
+        {
+            namespace Reader = ::Mullion::Reader;
+            Reader::Pixels pixels;
+            const auto answer{ Reader::ReadPixels(Reader::Shared(), { .op = Reader::Op::Picture, .bytes = { reinterpret_cast<const std::byte*>(buffer.data()), buffer.Length() }, .maxWidth = 256, .maxHeight = 256 }, pixels) };
+            if (answer.outcome == Reader::Outcome::Crashed || answer.outcome == Reader::Outcome::TimedOut || answer.outcome == Reader::Outcome::Nonsense)
+            {
+                co_return;
+            }
         }
 
         std::error_code ec;

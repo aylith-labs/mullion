@@ -8,11 +8,9 @@
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include "../inc/LintelFileTypes.g.h"
 #include "../UIMarkdown/SyntaxHighlight.h"
-#include <winrt/Windows.Data.Pdf.h>
-#include <winrt/Windows.Graphics.Imaging.h>
-#include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
+#include "../Reader/ReaderXaml.h"
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
@@ -20,7 +18,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         using namespace Windows::UI::Xaml;
         namespace Controls = Windows::UI::Xaml::Controls;
-        using Windows::Data::Pdf::PdfDocument;
+        namespace Reader = ::Mullion::Reader;
         struct FileImageState
         {
             // Neither has a handler, so nothing but this keeps the object apart from what is
@@ -35,7 +33,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // A small picture is shown as it is until Fit is asked for.
             bool enlarge = false;
             weak_ref<Controls::ComboBox> pages;
-            PdfDocument document{ nullptr };
+            // What is shown, and how many pages it has if it is a PDF.
+            hstring path;
+            Windows::Storage::Streams::IBuffer bytes{ nullptr };
+            uint32_t pageCount = 0;
             uint32_t generation = 0;
             bool closed = false;
             bool compact = false;
@@ -72,6 +73,23 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             image.Height(state->height * scale);
         }
 
+        // What to say instead of showing it. Nothing if it was read.
+        hstring FailureOf(const Reader::Answer& answer, const std::wstring_view tooLarge)
+        {
+            switch (answer.outcome)
+            {
+            case Reader::Outcome::Ok:
+                return {};
+            case Reader::Outcome::TooLarge:
+                return hstring{ tooLarge };
+            case Reader::Outcome::Unreadable:
+                if (const auto message = answer.Message(); !message.empty()) return hstring{ message };
+                [[fallthrough]];
+            default:
+                return L"File could not be rendered.";
+            }
+        }
+
         fire_and_forget RenderPage(std::shared_ptr<FileImageState> state, uint32_t index)
         {
             const auto generation = ++state->generation;
@@ -79,29 +97,25 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             hstring failure;
             try
             {
-                const auto document = state->document;
-                if (!document) co_return;
+                const auto pageCount = state->pageCount;
+                if (!pageCount) co_return;
+                const auto path = state->path;
+                const auto bytes = state->bytes;
                 co_await resume_background();
-                auto page = document.GetPage(index);
-                Windows::Storage::Streams::InMemoryRandomAccessStream stream;
-                Windows::Data::Pdf::PdfPageRenderOptions options;
-                const auto size = page.Size();
-                if (size.Width <= 0 || size.Height <= 0 || size.Height / size.Width > 16)
-                    throw hresult_error(E_FAIL, L"Page dimensions exceed the preview limit.");
-                const auto width = std::min(state->compact ? 1280u : 1600u, static_cast<uint32_t>(std::sqrt(16000000.0 * size.Width / size.Height)));
-                options.DestinationWidth(std::max(1u, width));
-                co_await page.RenderToStreamAsync(stream, options);
-                page.Close();
+                Reader::Job job{ .op = Reader::Op::PdfPage, .maxPixels = Reader::MaxPreviewPixels, .maxWidth = state->compact ? 1280u : 1600u, .page = index, .limit = std::chrono::seconds{ 20 } };
+                const auto file = Reader::SetInput(job, path, bytes);
+                Reader::Pixels pixels;
+                failure = FailureOf(Reader::ReadPixels(Reader::Shared(), job, pixels), L"Page dimensions exceed the preview limit.");
                 co_await ui;
                 if (state->closed || state->generation != generation) co_return;
-                Media::Imaging::BitmapImage bitmap;
-                co_await bitmap.SetSourceAsync(stream);
-                if (state->closed || state->generation != generation) co_return;
-                state->width = bitmap.PixelWidth();
-                state->height = bitmap.PixelHeight();
-                SizeImage(state);
-                if (const auto& image = state->image) image.Source(bitmap);
-                if (const auto& status = state->status) SetStatus(status, state->compact ? L"Page " + to_hstring(index + 1) + L" of " + to_hstring(document.PageCount()) : hstring{});
+                if (failure.empty())
+                {
+                    state->width = pixels.width;
+                    state->height = pixels.height;
+                    SizeImage(state);
+                    if (const auto& image = state->image) image.Source(Reader::ToBitmap(pixels));
+                    if (const auto& status = state->status) SetStatus(status, state->compact ? L"Page " + to_hstring(index + 1) + L" of " + to_hstring(pageCount) : hstring{});
+                }
             }
             catch (const hresult_error& error)
             {
@@ -125,6 +139,27 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return {};
         }
 
+        // An animation plays by itself, from the file. The reader got through all of it before.
+        Windows::Foundation::IAsyncOperation<Media::ImageSource> Moving(hstring path, Windows::Storage::Streams::IBuffer bytes, uint32_t width)
+        {
+            Windows::Storage::Streams::IRandomAccessStream stream{ nullptr };
+            if (bytes)
+            {
+                stream = Windows::Storage::Streams::InMemoryRandomAccessStream{};
+                co_await stream.WriteAsync(bytes);
+                stream.Seek(0);
+            }
+            else
+            {
+                const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
+                stream = co_await file.OpenReadAsync();
+            }
+            Media::Imaging::BitmapImage bitmap;
+            bitmap.DecodePixelWidth(static_cast<int32_t>(width));
+            co_await bitmap.SetSourceAsync(stream);
+            co_return bitmap;
+        }
+
         fire_and_forget LoadImage(std::shared_ptr<FileImageState> state, hstring path, bool pdf, Windows::Storage::Streams::IBuffer bytes)
         {
             const auto generation = ++state->generation;
@@ -132,31 +167,28 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             hstring failure;
             try
             {
+                state->path = path;
+                state->bytes = bytes;
                 co_await resume_background();
-                Windows::Storage::Streams::IRandomAccessStream stream{ nullptr };
-                if (bytes)
+                Reader::Job job{ .op = pdf ? Reader::Op::PdfPage : Reader::Op::Picture, .flags = pdf ? Reader::Flags::CountOnly : Reader::Flags::EveryFrame, .maxPixels = Reader::MaxPreviewPixels, .maxWidth = state->compact ? 640u : 4096u };
+                const auto file = Reader::SetInput(job, path, bytes);
+                Reader::Pixels pixels;
+                const auto answer = Reader::ReadPixels(Reader::Shared(), job, pixels);
+                failure = FailureOf(answer, L"Image exceeds the 16 megapixel preview limit.");
+                co_await ui;
+                if (state->closed || state->generation != generation) co_return;
+                if (!failure.empty())
                 {
-                    stream = Windows::Storage::Streams::InMemoryRandomAccessStream{};
-                    co_await stream.WriteAsync(bytes);
-                    stream.Seek(0);
+                    // Said below.
                 }
-                else
+                else if (pdf)
                 {
-                    const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
-                    stream = co_await file.OpenReadAsync();
-                }
-                if (stream.Size() > 50 * 1024 * 1024) throw hresult_error(E_FAIL, L"File exceeds the 50 MiB preview limit.");
-                if (pdf)
-                {
-                    auto document = co_await PdfDocument::LoadFromStreamAsync(stream);
-                    co_await ui;
-                    if (state->closed || state->generation != generation) co_return;
-                    state->document = document;
+                    state->pageCount = answer.reply.count;
                     if (const auto pages = state->pages.get(); pages && !state->compact)
                     {
                         // Populate on demand instead of constructing one item per page of a huge PDF.
                         pages.Items().Clear();
-                        const auto count = std::min(document.PageCount(), 10000u);
+                        const auto count = std::min(state->pageCount, 10000u);
                         for (uint32_t i = 0; i < count; ++i) pages.Items().Append(box_value(L"Page " + to_hstring(i + 1)));
                         pages.SelectedIndex(0);
                     }
@@ -164,23 +196,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
                 else
                 {
-                    const auto decoder = co_await Windows::Graphics::Imaging::BitmapDecoder::CreateAsync(stream);
-                    const auto width = decoder.PixelWidth();
-                    const auto height = decoder.PixelHeight();
-                    if (static_cast<uint64_t>(width) * height > 16000000)
-                        throw hresult_error(E_FAIL, L"Image exceeds the 16 megapixel preview limit.");
-                    co_await ui;
-                    if (state->closed || state->generation != generation) co_return;
-                    Media::Imaging::BitmapImage bitmap;
-                    bitmap.DecodePixelWidth(state->compact ? 640 : std::min(width, 4096u));
-                    stream.Seek(0);
-                    co_await bitmap.SetSourceAsync(stream);
+                    const auto width = pixels.fullWidth;
+                    const auto height = pixels.fullHeight;
+                    Media::ImageSource source{ nullptr };
+                    if (pixels.count > 1) source = co_await Moving(path, bytes, pixels.width);
+                    else source = Reader::ToBitmap(pixels);
                     if (state->closed || state->generation != generation) co_return;
                     state->width = width;
                     state->height = height;
                     SizeImage(state);
                     if (const auto& status = state->status) SetStatus(status, state->compact ? to_hstring(width) + L" × " + to_hstring(height) : hstring{});
-                    if (const auto& image = state->image) image.Source(bitmap);
+                    if (const auto& image = state->image) image.Source(source);
                 }
             }
             catch (const hresult_error& error)
@@ -300,7 +326,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             root.Children().Append(status);
             root.Unloaded([state](auto&&, auto&&) {
-                state->closed = true; ++state->generation; state->document = nullptr;
+                state->closed = true; ++state->generation; state->pageCount = 0;
             });
             root.Loaded([state, path = preview.FilePath(), pdf = preview.FileKind() == L"pdf", bytes = preview.WebPage() ? preview.WebPage().Picture() : nullptr](auto&&, auto&&) {
                 state->closed = false;

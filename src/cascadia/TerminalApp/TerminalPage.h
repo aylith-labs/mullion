@@ -731,6 +731,7 @@ namespace winrt::TerminalApp::implementation
         void _UpdateTitlebarStripTitle();
         bool _TabStripIsVertical() const noexcept;
         void _SetBackgroundImage(const winrt::Microsoft::Terminal::Settings::Model::IAppearanceConfig& newAppearance);
+        Windows::Foundation::Uri _backgroundImageUri{ nullptr };
 
         void _DuplicateTab(const Tab& tab);
 

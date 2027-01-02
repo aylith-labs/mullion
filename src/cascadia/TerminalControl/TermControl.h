@@ -469,6 +469,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _ApplyUISettings();
         void UpdateAppearance(Control::IControlAppearance newAppearance);
         void _SetBackgroundImage(const IControlAppearance& newAppearance);
+        Windows::Foundation::Uri _backgroundImageUri{ nullptr };
 
         void _InitializeBackgroundBrush();
         safe_void_coroutine _coreBackgroundColorChanged(const IInspectable& sender, const IInspectable& args);

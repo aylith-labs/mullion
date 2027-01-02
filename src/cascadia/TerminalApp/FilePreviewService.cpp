@@ -6,6 +6,7 @@
 #include "../TerminalControl/HyperlinkRules.h"
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include "FilePreviewReader.h"
+#include "../Reader/Reader.h"
 #include "RemoteFileRead.h"
 #include "LinkTargets.h"
 #include "../../inc/ProcessCaptureImpl.h"
@@ -309,11 +310,18 @@ namespace winrt::TerminalApp::implementation
             {
                 preview.FileKind(ext == L".xlsx" ? L"sheet" : L"document");
                 auto sections = single_threaded_vector<Control::HyperlinkPreviewTab>();
-                for (const auto& [label, body] : ReadOfficeSections(path.wstring(), ext))
+                // Another process takes it apart, see Reader/ReaderProtocol.h.
+                namespace Reader = ::Mullion::Reader;
+                const auto file = Reader::OpenForReading(path.c_str());
+                if (!file) throw hresult_error(E_ACCESSDENIED, L"File could not be opened for preview.");
+                std::vector<std::wstring> read;
+                const auto answer = Reader::ReadStrings(Reader::Shared(), { .op = Reader::Op::Office, .text = ext, .file = file.get(), .limit = std::chrono::seconds{ 20 } }, read);
+                if (answer.outcome != Reader::Outcome::Ok) throw hresult_error(E_FAIL, answer.Message().empty() ? L"File could not be read." : hstring{ answer.Message() });
+                for (size_t i = 0; i + 1 < read.size(); i += 2)
                 {
                     Control::HyperlinkPreviewTab section;
-                    section.Label(label);
-                    section.Body(body);
+                    section.Label(read[i]);
+                    section.Body(read[i + 1]);
                     sections.Append(section);
                 }
                 preview.FileSections(sections);

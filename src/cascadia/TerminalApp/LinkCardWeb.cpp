@@ -11,6 +11,7 @@
 #include "WebPageFetcher.h"
 #include "../inc/FileIcons.h"
 #include "../inc/PictureSize.h"
+#include "../Reader/Reader.h"
 
 #include <future>
 #include <winrt/Windows.Storage.Streams.h>
@@ -340,6 +341,21 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        // Another process reads the page, see Reader/ReaderProtocol.h. One that it can't get
+        // through has nothing to say about itself.
+        Web::PageHead ReadHead(const Web::Reply& reply)
+        {
+            namespace Reader = ::Mullion::Reader;
+            const std::wstring type{ winrt::to_hstring(reply.contentTypeFull) };
+            std::vector<std::wstring> read;
+            const auto answer = Reader::ReadStrings(Reader::Shared(), { .op = Reader::Op::PageHead, .text = type, .bytes = std::as_bytes(std::span{ reply.body.data(), reply.body.size() }) }, read);
+            if (answer.outcome != Reader::Outcome::Ok || read.size() != 5)
+            {
+                return {};
+            }
+            return { std::move(read[0]), std::move(read[1]), std::move(read[2]), std::move(read[3]), std::move(read[4]) };
+        }
+
         // Blocks for up to five seconds. Without `agreed` it goes wherever the address leads.
         WebPagePtr FetchPage(const Web::Address& address, const bool allowNetwork, const std::optional<std::vector<std::wstring>>& agreed)
         {
@@ -395,7 +411,7 @@ namespace winrt::TerminalApp::implementation
                 }
                 return page;
             }
-            page->Head = Web::ParseHead(Web::DecodePage(reply.body, reply.contentTypeFull));
+            page->Head = ReadHead(reply);
             if (page->Head.title.empty() && CanShowPages())
             {
                 // It can still be looked at.

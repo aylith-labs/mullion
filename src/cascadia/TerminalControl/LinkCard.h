@@ -524,7 +524,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Requests. A result for an older generation is dropped.
         uint32_t _generation{ 0 };
         Windows::Foundation::IAsyncInfo _operation{ nullptr };
-        Windows::UI::Xaml::Media::Imaging::BitmapImage _picture{ nullptr };
+        Windows::UI::Xaml::Media::ImageSource _picture{ nullptr };
         bool _pictureFailed{ false };
         // Pictures that are loaded. Everything is built anew when something changes, and one
         // that is loaded anew as well is not there for a moment.

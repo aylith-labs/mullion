@@ -10,10 +10,10 @@
 #include "HyperlinkPreview.h"
 #include "../inc/LintelFileTypes.g.h"
 #include "../inc/ViewerInput.h"
+#include "../Reader/ReaderXaml.h"
 #include "../../inc/LintelPaths.h"
 #include "../../types/inc/utils.hpp"
 #include <LibraryResources.h>
-#include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 
 using namespace winrt::Windows::UI::Xaml;
@@ -22,6 +22,7 @@ using namespace ::Microsoft::Terminal::LinkCard;
 namespace WF = winrt::Windows::Foundation;
 namespace WUXI = winrt::Windows::UI::Xaml::Input;
 namespace Previews = winrt::Microsoft::Terminal::Control;
+namespace Reader = ::Mullion::Reader;
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
@@ -894,35 +895,26 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto dispatcher{ Dispatcher() };
         const auto generation = _generation;
 
-        Media::Imaging::BitmapImage bitmap{ nullptr };
+        Reader::Pixels pixels;
+        Windows::Storage::Streams::IRandomAccessStream moving{ nullptr };
         try
         {
             co_await winrt::resume_background();
-            Windows::Storage::Streams::IRandomAccessStream stream{ nullptr };
-            if (bytes)
+            Reader::Job job{ .op = Reader::Op::Picture, .flags = Reader::Flags::EveryFrame, .maxPixels = Reader::MaxPreviewPixels, .maxWidth = 1280 };
+            const auto file = Reader::SetInput(job, path, bytes);
+            if (Reader::ReadPixels(Reader::Shared(), job, pixels).outcome == Reader::Outcome::Ok && pixels.count > 1)
             {
-                stream = Windows::Storage::Streams::InMemoryRandomAccessStream{};
-                co_await stream.WriteAsync(bytes);
-                stream.Seek(0);
-            }
-            else
-            {
-                const auto file = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
-                stream = co_await file.OpenReadAsync();
-            }
-            // The limits of the preview pane.
-            if (stream.Size() <= 50 * 1024 * 1024)
-            {
-                const auto decoder = co_await Windows::Graphics::Imaging::BitmapDecoder::CreateAsync(stream);
-                if (static_cast<uint64_t>(decoder.PixelWidth()) * decoder.PixelHeight() <= 16000000)
+                // An animation plays by itself, now that all of it could be read.
+                if (bytes)
                 {
-                    const auto width = decoder.PixelWidth();
-                    co_await winrt::resume_foreground(dispatcher);
-                    Media::Imaging::BitmapImage image;
-                    image.DecodePixelWidth(gsl::narrow_cast<int32_t>(std::min(width, 1280u)));
-                    stream.Seek(0);
-                    co_await image.SetSourceAsync(stream);
-                    bitmap = image;
+                    moving = Windows::Storage::Streams::InMemoryRandomAccessStream{};
+                    co_await moving.WriteAsync(bytes);
+                    moving.Seek(0);
+                }
+                else
+                {
+                    const auto stored = co_await Windows::Storage::StorageFile::GetFileFromPathAsync(path);
+                    moving = co_await stored.OpenReadAsync();
                 }
             }
         }
@@ -934,8 +926,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         co_await winrt::resume_foreground(dispatcher);
         if (const auto self = weakThis.get(); self && !self->_closed && self->_generation == generation)
         {
-            self->_picture = bitmap;
-            self->_pictureFailed = !bitmap;
+            self->_picture = nullptr;
+            if (moving)
+            {
+                Media::Imaging::BitmapImage image;
+                image.DecodePixelWidth(gsl::narrow_cast<int32_t>(pixels.width));
+                [[maybe_unused]] const auto loading = image.SetSourceAsync(moving);
+                self->_picture = image;
+            }
+            else if (!pixels.bytes.empty())
+            {
+                self->_picture = Reader::ToBitmap(pixels);
+            }
+            self->_pictureFailed = !self->_picture;
             self->_drawArrived();
         }
     }
@@ -943,7 +946,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // A few pixels of the icon of a web page, only to see how bright it is.
     safe_void_coroutine LinkCard::_readIcon(Windows::Storage::Streams::IBuffer bytes)
     {
-        namespace Imaging = winrt::Windows::Graphics::Imaging;
         const auto weakThis{ get_weak() };
         const auto dispatcher{ Dispatcher() };
 
@@ -951,16 +953,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         try
         {
             co_await winrt::resume_background();
-            const Windows::Storage::Streams::InMemoryRandomAccessStream stream;
-            co_await stream.WriteAsync(bytes);
-            stream.Seek(0);
-            const auto decoder = co_await Imaging::BitmapDecoder::CreateAsync(stream);
-            Imaging::BitmapTransform shrink;
-            shrink.ScaledWidth(16);
-            shrink.ScaledHeight(16);
-            const auto data = co_await decoder.GetPixelDataAsync(Imaging::BitmapPixelFormat::Bgra8, Imaging::BitmapAlphaMode::Straight, shrink, Imaging::ExifOrientationMode::IgnoreExifOrientation, Imaging::ColorManagementMode::DoNotColorManage);
-            const auto part = data.DetachPixelData();
-            pixels.assign(part.begin(), part.end());
+            Reader::Job job{ .op = Reader::Op::Picture, .flags = Reader::Flags::Straight, .maxPixels = Reader::MaxPreviewPixels, .maxWidth = 16, .maxHeight = 16 };
+            Reader::SetInput(job, {}, bytes);
+            Reader::Pixels read;
+            if (Reader::ReadPixels(Reader::Shared(), job, read).outcome == Reader::Outcome::Ok)
+            {
+                pixels.resize(read.bytes.size());
+                memcpy(pixels.data(), read.bytes.data(), pixels.size());
+            }
         }
         catch (...)
         {

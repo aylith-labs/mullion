@@ -5,6 +5,7 @@
 #include "HyperlinkPreview.h"
 #include "../inc/FileIcons.h"
 #include "../inc/RunnableFiles.h"
+#include "../Reader/ReaderXaml.h"
 
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 
@@ -114,6 +115,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 lowered.erase(query);
             }
+            // What comes from the web is read in a process of its own, SVG as well.
+            if (const Windows::Foundation::Uri address{ uri }; ::Mullion::Reader::IsWebAddress(address))
+            {
+                Imaging::BitmapImage image;
+                ::Mullion::Reader::FillFromWeb(image, address, 96);
+                return image;
+            }
             if (lowered.ends_with(L".svg") || lowered.ends_with(L".svgz"))
             {
                 Imaging::SvgImageSource svg;
@@ -134,33 +142,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
-    static safe_void_coroutine LoadImageBytes(Imaging::BitmapImage image, Windows::Storage::Streams::IBuffer bytes)
-    {
-        try
-        {
-            const Windows::Storage::Streams::InMemoryRandomAccessStream stream;
-            co_await stream.WriteAsync(bytes);
-            stream.Seek(0);
-            co_await image.SetSourceAsync(stream);
-        }
-        catch (...)
-        {
-            // Not a picture after all: the space stays empty.
-        }
-    }
-
     ImageSource HyperlinkPreviewHelpers::ImageFromBytes(const Windows::Storage::Streams::IBuffer& bytes, int32_t decodeHeight)
     {
         if (!bytes || bytes.Length() == 0)
         {
             return nullptr;
         }
+        // If it isn't a picture after all, the space stays empty.
         Imaging::BitmapImage image;
-        if (decodeHeight > 0)
-        {
-            image.DecodePixelHeight(decodeHeight);
-        }
-        LoadImageBytes(image, bytes);
+        ::Mullion::Reader::Fill(image, bytes, 0, static_cast<uint32_t>(std::max(decodeHeight, 0)));
         return image;
     }
 

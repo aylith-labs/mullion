@@ -19,6 +19,7 @@
 #include "LinkLabels.h"
 #include "LinkCard.h"
 #include "StreamerMode.h"
+#include "../Reader/ReaderXaml.h"
 
 #include "TermControl.g.cpp"
 
@@ -1139,15 +1140,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         auto imageSource = BackgroundImage().Source().try_as<Media::Imaging::BitmapImage>();
 
         if (imageSource == nullptr ||
-            imageSource.UriSource() == nullptr ||
-            !imageSource.UriSource().Equals(imageUri))
+            _backgroundImageUri == nullptr ||
+            !_backgroundImageUri.Equals(imageUri))
         {
-            // Note that BitmapImage handles the image load asynchronously,
+            // Note that the image is loaded asynchronously,
             // which is especially important since the image
             // may well be both large and somewhere out on the
             // internet.
-            Media::Imaging::BitmapImage image(imageUri);
+            Media::Imaging::BitmapImage image;
             BackgroundImage().Source(image);
+            _backgroundImageUri = imageUri;
+            ::Mullion::Reader::ShowAfterCheck(image, imageUri);
         }
 
         // Apply stretch, opacity and alignment settings

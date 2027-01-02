@@ -9,6 +9,7 @@
 #include "MarkdownBlocks.h"
 #include "TaskLists.h"
 #include "../inc/PictureSize.h"
+#include "../Reader/ReaderXaml.h"
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
@@ -22,6 +23,7 @@ namespace winrt
     using IInspectable = Windows::Foundation::IInspectable;
 }
 using namespace winrt;
+namespace Reader = ::Mullion::Reader;
 
 // Bullet points used for unordered lists.
 static constexpr std::wstring_view bullets[]{
@@ -268,8 +270,8 @@ static winrt::hstring notLoaded(const winrt::hstring& host)
     return host.empty() ? winrt::hstring{ L"[Picture not loaded] " } : winrt::hstring{ L"[Picture from " + host + L" not loaded] " };
 }
 
-// A stranger may have made the picture, and XAML would decode it whatever its size. So it
-// is measured before it is shown.
+// A stranger may have made the picture, and XAML would decode it in here whatever its size.
+// So it is measured, and then another process turns it into pixels.
 static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, winrt::Windows::Foundation::Uri uri)
 {
     namespace Streams = winrt::Windows::Storage::Streams;
@@ -282,7 +284,6 @@ static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, winrt:
     {
         co_await winrt::resume_background();
         const auto stream = co_await Streams::RandomAccessStreamReference::CreateFromUri(uri).OpenReadAsync();
-        const Streams::InMemoryRandomAccessStream copy;
         std::vector<uint8_t> bytes;
         while (true)
         {
@@ -293,20 +294,36 @@ static safe_void_coroutine loadServicePicture(WUX::Controls::Image image, winrt:
             }
             bytes.insert(bytes.end(), part.data(), part.data() + part.Length());
             THROW_HR_IF(E_BOUNDS, bytes.size() > DocumentPictures::MaxServiceBytes);
-            co_await copy.WriteAsync(part);
         }
         const auto size = ::Microsoft::Terminal::PictureSize::Read(std::span<const uint8_t>{ bytes });
         const auto pixels = static_cast<uint64_t>(size.width) * size.height;
         THROW_HR_IF(E_INVALIDARG, pixels == 0 || pixels > DocumentPictures::MaxServicePixels || size.format == ::Microsoft::Terminal::PictureSize::Format::Mp4);
-        copy.Seek(0);
+
+        Reader::Job job{ .op = Reader::Op::Picture, .flags = Reader::Flags::EveryFrame, .bytes = std::as_bytes(std::span{ bytes }), .maxPixels = DocumentPictures::MaxServicePixels, .maxWidth = 1280 };
+        Reader::Pixels read;
+        THROW_HR_IF(E_INVALIDARG, Reader::ReadPixels(Reader::Shared(), job, read).outcome != Reader::Outcome::Ok);
+        const Streams::InMemoryRandomAccessStream moving;
+        if (read.count > 1)
+        {
+            // An animation plays by itself, now that all of it could be read.
+            co_await moving.WriteAsync(Reader::ToBuffer(std::as_bytes(std::span{ bytes })));
+            moving.Seek(0);
+        }
 
         co_await winrt::resume_foreground(dispatcher);
         if (const auto target = weakImage.get())
         {
-            WUX::Media::Imaging::BitmapImage bitmap;
-            bitmap.DecodePixelWidth(static_cast<int32_t>(std::min(size.width, 1280u)));
-            target.Source(bitmap);
-            co_await bitmap.SetSourceAsync(copy);
+            if (read.count > 1)
+            {
+                WUX::Media::Imaging::BitmapImage bitmap;
+                bitmap.DecodePixelWidth(static_cast<int32_t>(read.width));
+                target.Source(bitmap);
+                co_await bitmap.SetSourceAsync(moving);
+            }
+            else
+            {
+                target.Source(Reader::ToBitmap(read));
+            }
         }
         co_return;
     }
@@ -348,8 +365,8 @@ void MarkdownToXaml::_AppendPicture(const winrt::hstring& url)
     {
         place.Child(image);
         WUX::Media::Imaging::BitmapImage bitmap;
-        bitmap.UriSource(winrt::Windows::Foundation::Uri{ ::Microsoft::Console::Utils::FilePathToUri(file) });
         image.Source(bitmap);
+        Reader::ShowAfterCheck(bitmap, winrt::Windows::Foundation::Uri{ ::Microsoft::Console::Utils::FilePathToUri(file) });
     }
     else
     {
