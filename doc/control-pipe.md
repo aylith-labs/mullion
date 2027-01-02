@@ -373,6 +373,7 @@ two.
 | `globalSummon`, `quakeMode` (when it asks) | Bring a window to the front or hide it. |
 | `renameWindow` to `_quake` | A window with that name drops down over the others. |
 | `restoreLastClosed` when the window has no closed tab or pane to bring back | Opens the last closed window. |
+| `restoreLastClosed` when that was a web page or a file in a viewer | Only a person opens one. |
 | `moveTab`, `movePane`, `moveTabGroup` with a `window` | Move to another or a new window, which opens or raises it. Moving within the window is allowed. |
 | `openSettings` with a file target (`settingsFile`, `defaultsFile`, `allFiles`, `directory`) | Opens an external editor or Explorer. `settingsUITab` is always allowed; `settingsUI` is allowed unless `settingsUIHost` is `"window"`. |
 | `searchWeb`, `openCWD` | Hand a URL or folder to the shell, which opens a browser or Explorer in front of the user. |

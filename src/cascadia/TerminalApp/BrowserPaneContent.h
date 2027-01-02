@@ -28,6 +28,8 @@ namespace winrt::TerminalApp::implementation
         void Initialize(uint64_t parentWindow, bool elevated);
         // What a person typed or clicked, or what the last window had open.
         void Open(const winrt::hstring& address);
+        // The same for an address that a page or a link had, which is taken as it is.
+        void OpenAddress(const winrt::hstring& address);
         // From here on this is a viewer. Which files have one is up to the caller.
         void OpenFile(const winrt::hstring& path);
         bool IsViewer() const noexcept { return !_file.empty(); }
@@ -92,6 +94,7 @@ namespace winrt::TerminalApp::implementation
         void _updateVisible();
         void _notice(const winrt::hstring& text);
         void _go();
+        void _load(const winrt::hstring& address);
         void _showAddress();
         void _focusPage(winrt::Windows::UI::Xaml::FocusState reason = winrt::Windows::UI::Xaml::FocusState::Programmatic);
         void _closeFind();

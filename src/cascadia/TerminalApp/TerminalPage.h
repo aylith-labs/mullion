@@ -641,6 +641,7 @@ namespace winrt::TerminalApp::implementation
         void _OpenInBrowserPane(const IInspectable& sender, const winrt::hstring& address);
         static bool _CanView(const winrt::hstring& path);
         void _OpenInViewer(const IInspectable& sender, const winrt::hstring& path);
+        void _OpenBesideTerminal(const winrt::hstring& target, const winrt::hstring& path);
         void _ShowPage(const IInspectable& sender, bool viewer, const std::function<void(BrowserPaneContent&)>& show);
         void _OpenBrowserTab(const Microsoft::Terminal::Control::BrowserNewPage& newPage);
         void _BrowserKeyPressed(const TerminalApp::BrowserPaneContent& sender, const Microsoft::Terminal::Control::BrowserKeyEventArgs& e);

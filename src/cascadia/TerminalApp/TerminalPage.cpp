@@ -348,6 +348,7 @@ namespace winrt::TerminalApp::implementation
             {
                 if (action == L"open") self->_OpenHyperlinkHandler(nullptr, Microsoft::Terminal::Control::OpenHyperlinkEventArgs{ target });
                 else if (action == L"showInPane") self->_ShowHyperlinkPreviewRequestedHandler(nullptr, Microsoft::Terminal::Control::ShowHyperlinkPreviewRequestedEventArgs{ target, integration, path });
+                else if (action == L"browserPane") self->_OpenBesideTerminal(target, path);
                 else self->_HyperlinkTooltipActionInvokedHandler(nullptr, Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs{ action, target });
             }
         };
@@ -1776,6 +1777,7 @@ namespace winrt::TerminalApp::implementation
             {
                 if (action == L"open") self->_OpenHyperlinkHandler(nullptr, Microsoft::Terminal::Control::OpenHyperlinkEventArgs{ target });
                 else if (action == L"showInPane") self->_ShowHyperlinkPreviewRequestedHandler(nullptr, Microsoft::Terminal::Control::ShowHyperlinkPreviewRequestedEventArgs{ target, integration, path });
+                else if (action == L"browserPane") self->_OpenBesideTerminal(target, path);
                 else self->_HyperlinkTooltipActionInvokedHandler(nullptr, Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs{ action, target });
             }
         };
@@ -6024,10 +6026,15 @@ namespace winrt::TerminalApp::implementation
 
             content = *activityContent;
         }
+        else if (_isRunningForPipe && (paneType == L"browser" || paneType == L"viewer"))
+        {
+            // Only a person opens a page or a file here.
+            return nullptr;
+        }
         else if (paneType == L"browser")
         {
             const auto& browserContent{ _MakeBrowserContent() };
-            browserContent->Open(contentArgs.as<BaseContentArgs>().Url());
+            browserContent->OpenAddress(contentArgs.as<BaseContentArgs>().Url());
             content = *browserContent;
         }
         else if (paneType == L"viewer")

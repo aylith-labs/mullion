@@ -593,6 +593,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto address = _isViewer() ? winrt::hstring{ ViewerInput::PageAddress(_file, _dark) } : _address;
         if (!address.empty())
         {
+            // Also after the one before took its process with it.
+            _state = BrowserState::Ready;
             _loading = true;
             if (FAILED_LOG(_webView->Navigate(address.c_str())))
             {
@@ -605,6 +607,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_webView)
         {
+            _state = BrowserState::Ready;
             LOG_IF_FAILED(_webView->GoBack());
         }
     }
@@ -613,6 +616,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (_webView)
         {
+            _state = BrowserState::Ready;
             LOG_IF_FAILED(_webView->GoForward());
         }
     }
@@ -705,7 +709,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A page must not start a program by itself. When somebody clicked, WebView2 asks
         // whether to open the program, and names it.
         BOOL clicked = FALSE;
-        const auto wanted = std::exchange(_openingProgram, false);
+        const auto wanted = std::exchange(_openingProgram, {}) == uri;
         if (leads == BrowserInput::Leads::ToAProgram && (wanted || (SUCCEEDED_LOG(args->get_IsUserInitiated(&clicked)) && clicked)))
         {
             return;
@@ -770,8 +774,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             case BrowserInput::Leads::ToAProgram:
                 // There is no page in it. This one asks the question instead.
                 LOG_IF_FAILED(args->put_Handled(TRUE));
-                _openingProgram = true;
-                LOG_IF_FAILED(_webView->Navigate(target.get()));
+                _openingProgram = uri;
+                if (FAILED_LOG(_webView->Navigate(target.get())))
+                {
+                    _openingProgram.clear();
+                }
                 return;
             default:
                 break;
@@ -809,6 +816,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (const auto controller = _webView ? _surface->Controller() : nullptr)
         {
+            // While somebody is in another window this would bring ours to the front. When
+            // they come back, XAML gives the focus to what had it, and that asks again.
+            if (::GetActiveWindow() != _surface->Parent())
+            {
+                return;
+            }
             // It says so itself later, and may have to give it back before that.
             _hasFocus = SUCCEEDED_LOG(controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC));
         }

@@ -131,7 +131,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool _canGoBack{ false };
         bool _canGoForward{ false };
         bool _fullScreen{ false };
-        bool _openingProgram{ false };
+        std::wstring _openingProgram;
         int32_t _foundCount{ 0 };
         int32_t _foundIndex{ 0 };
         Control::BrowserState _state{ Control::BrowserState::Empty };

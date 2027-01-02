@@ -80,7 +80,25 @@ namespace winrt::TerminalApp::implementation
     {
         if (BrowserInput::LeadsTo(address) == BrowserInput::Leads::OnTheWeb)
         {
-            _ShowPage(sender, false, [&](auto& content) { content.Open(address); });
+            _ShowPage(sender, false, [&](auto& content) { content.OpenAddress(address); });
+        }
+    }
+
+    // What a link leads to, from a card that is in a pane of its own: a file in its
+    // viewer, a page in the browser, and anything else as it always opens.
+    void TerminalPage::_OpenBesideTerminal(const winrt::hstring& target, const winrt::hstring& path)
+    {
+        if (_CanView(path))
+        {
+            _OpenInViewer(nullptr, path);
+        }
+        else if (path.empty() && BrowserInput::LeadsTo(target) == BrowserInput::Leads::OnTheWeb)
+        {
+            _OpenInBrowserPane(nullptr, target);
+        }
+        else
+        {
+            _OpenHyperlinkHandler(nullptr, OpenHyperlinkEventArgs{ target });
         }
     }
 
@@ -139,7 +157,17 @@ namespace winrt::TerminalApp::implementation
 
         const auto content{ _MakeBrowserContent() };
         show(*content);
-        _SplitPane(tab, SplitDirection::Automatic, 0.5f, std::make_shared<Pane>(*content));
+        const auto pane{ std::make_shared<Pane>(*content) };
+        const winrt::Windows::Foundation::Size space{ static_cast<float>(_tabContent.ActualWidth()), static_cast<float>(_tabContent.ActualHeight()) };
+        if (tab && *tab != _settingsTab && tab->PreCalculateCanSplit(SplitDirection::Automatic, 0.5f, space))
+        {
+            _SplitPane(tab, SplitDirection::Automatic, 0.5f, pane);
+        }
+        else
+        {
+            // There is no room beside it.
+            _CreateNewTabFromPane(pane);
+        }
     }
 
     // A page opened another one. Not right away: the page that asked waits for an answer,

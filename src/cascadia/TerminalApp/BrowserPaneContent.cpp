@@ -156,10 +156,27 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
+        _load(winrt::hstring{ typed.text });
+    }
+
+    void BrowserPaneContent::OpenAddress(const winrt::hstring& address)
+    {
+        if (BrowserInput::LeadsTo(address) != BrowserInput::Leads::OnTheWeb)
+        {
+            Open(address);
+        }
+        else if (!_elevated)
+        {
+            _load(address);
+        }
+    }
+
+    void BrowserPaneContent::_load(const winrt::hstring& address)
+    {
         _typing = false;
         _notice({});
         _closeFind();
-        _view.Load(winrt::hstring{ typed.text });
+        _view.Load(address);
     }
 
     void BrowserPaneContent::OpenFile(const winrt::hstring& path)
@@ -186,7 +203,15 @@ namespace winrt::TerminalApp::implementation
 
     void BrowserPaneContent::_go()
     {
-        Open(AddressBox().Text());
+        // Enter without a change is the same page again.
+        if (const auto text = AddressBox().Text(); text == _shownAddress)
+        {
+            OpenAddress(text);
+        }
+        else
+        {
+            Open(text);
+        }
         if (Notice().Visibility() == WUX::Visibility::Collapsed && !Address().empty())
         {
             _focusPage();

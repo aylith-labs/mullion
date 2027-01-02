@@ -93,6 +93,17 @@ namespace
         };
     }
 
+    bool OpensPage(const MTSM::ActionAndArgs& action)
+    {
+        const auto args{ action ? action.Args() : nullptr };
+        if (const auto newTab{ args ? args.try_as<MTSM::NewTabArgs>() : nullptr })
+        {
+            return OpensPage(newTab.ContentArgs());
+        }
+        const auto splitPane{ args ? args.try_as<MTSM::SplitPaneArgs>() : nullptr };
+        return splitPane && OpensPage(splitPane.ContentArgs());
+    }
+
     // As OutsideControlActionTable.h knows it: refused there, or not there at all.
     bool IsRefusedByName(const MTSM::ShortcutAction action) noexcept
     {
@@ -474,8 +485,11 @@ namespace winrt::TerminalApp::implementation
         }
 
         // With no closed tab or pane left in this window, restoreLastClosed opens
-        // the last closed window instead, and the pipe never opens a window.
-        if ((action.Action() == MTSM::ShortcutAction::RestoreLastClosed && _previouslyClosedPanesAndTabs.empty()) ||
+        // the last closed window instead, and the pipe never opens a window. Nor a
+        // page: what gets around this, such as one of several actions, ends in
+        // _MakePane.
+        if ((action.Action() == MTSM::ShortcutAction::RestoreLastClosed &&
+             (_previouslyClosedPanesAndTabs.empty() || std::ranges::any_of(_previouslyClosedPanesAndTabs.back(), [](const auto& one) { return OpensPage(one); }))) ||
             (nested && IsRefusedByName(action.Action())) ||
             IsRefusedOverPipe(action, _settings, _currentWindowSettings().SettingsUIHost()))
         {

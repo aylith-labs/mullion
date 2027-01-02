@@ -331,7 +331,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 try
                 {
                     const auto openAction = _hyperlinkPreviewProvider.ResolveOpenAction(link.uri, link.settings.integration);
-                    if (!openAction.empty() && !til::equals_insensitive_ascii(std::wstring_view{ openAction }, L"open"))
+                    // Neither "open" nor "browserPane" has anything to open without an
+                    // address, and the second comes back here.
+                    if (!openAction.empty() && !til::equals_insensitive_ascii(std::wstring_view{ openAction }, L"open") &&
+                        !til::equals_insensitive_ascii(std::wstring_view{ openAction }, L"browserPane"))
                     {
                         _invokeHyperlinkOpenAction(link.uri, link.settings.integration, openAction, {});
                     }
