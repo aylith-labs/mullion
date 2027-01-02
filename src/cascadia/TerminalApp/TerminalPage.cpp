@@ -6098,7 +6098,12 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
-        assert(content);
+        if (!content)
+        {
+            // A type this build doesn't know: a typo in settings.json, or a window that a
+            // newer Mullion left behind.
+            return nullptr;
+        }
 
         return std::make_shared<Pane>(content);
     }
