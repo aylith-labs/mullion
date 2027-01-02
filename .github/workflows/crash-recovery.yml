@@ -51,3 +51,42 @@ jobs:
         with:
           name: results
           path: C:\results
+
+  # What it costs while nothing crashes, next to the newest build of main.
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch both builds
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          $newest = { gh run list --repo $env:REPO --workflow build.yml --branch $args[0] --status success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"' }
+          $this = $env:BUILD ? $env:BUILD : (& $newest $env:BRANCH)
+          $other = & $newest main
+          "this build: $this, the other: $other"
+          foreach ($one in @($this, 'this'), @($other, 'other')) {
+            gh run download ($one[0] -split ' ')[0] --repo $env:REPO --name dev-payload --dir "C:\payload-$($one[1])"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Measure
+        shell: pwsh
+        run: |
+          ./tools/New-PortableTestCopy.ps1 -From C:\payload-this\test-staged -To C:\MullionTest
+          ./tools/New-PortableTestCopy.ps1 -From C:\payload-other\test-staged -To C:\MullionOther
+          ./tools/crash-recovery/measure.ps1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: measured
+          path: C:\results
