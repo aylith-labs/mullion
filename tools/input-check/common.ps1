@@ -50,11 +50,9 @@ function Write-Text([string]$Letters)
     }
 }
 
-# Opens one page of page.mjs in a browser tab.
-function Start-Page([string]$Path)
+# Starts the copy with one tab.
+function Start-Mullion([hashtable]$Tab)
 {
-    $script:server = Start-Process node "`"$PSScriptRoot\page.mjs`" $port `"$log`"" -PassThru -WindowStyle Hidden
-    for ($i = 0; $i -lt 60 -and -not (Test-Path $log); $i++) { Start-Sleep -Milliseconds 500 }
     @{
         defaultProfile = '{11111111-1111-4111-8111-111111111111}'
         firstWindowPreference = 'persistedLayout'
@@ -64,13 +62,31 @@ function Start-Page([string]$Path)
         initialRows = 30
         profiles = @{ list = @(@{ guid = '{11111111-1111-4111-8111-111111111111}'; name = 'Command Prompt'; commandline = 'cmd.exe' }) }
     } | ConvertTo-Json -Depth 9 | Set-Content "$Copy\settings\settings.json" -Encoding utf8
-    @{ persistedWindowLayouts = @(@{ tabLayout = @(@{ action = 'newTab'; type = 'browser'; url = "http://127.0.0.1:$port$Path" }) }) } |
+    @{ persistedWindowLayouts = @(@{ tabLayout = @($Tab) }) } |
         ConvertTo-Json -Depth 9 | Set-Content "$Copy\settings\state.json" -Encoding utf8
     # The question about other programs comes at the first start, in front of everything.
     @{ firstStartDone = $true; may = @{ act = 'ask'; front = 'ask'; see = 'allow'; type = 'ask' }; noAnswerSeconds = 60; notInFront = 'flash'; programs = @(); version = 1 } |
         ConvertTo-Json -Depth 5 | Set-Content "$Copy\settings\outside-control.json" -Encoding utf8
 
     $script:app = Get-Process -Id ([TestInput]::StartPlain("$Copy\mullion.exe", $Copy))
+    # Without it there is no exit code later.
+    [void]$app.Handle
+}
+
+# Brings the window to the front, so that it gets the keys.
+function Show-Mullion
+{
+    $app.Refresh()
+    [void][TestInput]::SetForegroundWindow($app.MainWindowHandle)
+    Start-Sleep 1
+}
+
+# Opens one page of page.mjs in a browser tab.
+function Start-Page([string]$Path)
+{
+    $script:server = Start-Process node "`"$PSScriptRoot\page.mjs`" $port `"$log`"" -PassThru -WindowStyle Hidden
+    for ($i = 0; $i -lt 60 -and -not (Test-Path $log); $i++) { Start-Sleep -Milliseconds 500 }
+    Start-Mullion @{ action = 'newTab'; type = 'browser'; url = "http://127.0.0.1:$port$Path" }
     $end = (Get-Date).AddSeconds(60)
     while (-not (Get-PageEvent -Of 'rects'))
     {
@@ -79,9 +95,7 @@ function Start-Page([string]$Path)
         Start-Sleep 1
     }
     Start-Sleep 3
-    $app.Refresh()
-    [void][TestInput]::SetForegroundWindow($app.MainWindowHandle)
-    Start-Sleep 1
+    Show-Mullion
 }
 
 # Clicks the element with this id. The page fills the window to the right and to the bottom.
@@ -98,6 +112,6 @@ function Stop-Page
     [void]$app.CloseMainWindow()
     Test-That 'Mullion closes by itself' $app.WaitForExit(10000)
     if (-not $app.HasExited) { $app.Kill() }
-    $server.Kill()
+    if ($server) { $server.Kill() }
     exit $failed
 }
