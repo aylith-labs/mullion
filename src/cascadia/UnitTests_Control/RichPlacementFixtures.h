@@ -206,9 +206,58 @@ namespace ControlUnitTests::RichPlacementFixtures
         return setup;
     }
 
+    // What a parser makes of some output: the bodies of the messages, and the text. A test
+    // without a parser of its own leaves the text out.
+    struct Split
+    {
+        std::vector<std::wstring> bodies;
+        std::optional<std::wstring> text;
+    };
+
+    inline void RunParse(const std::function<Split(std::wstring_view)>& parse)
+    {
+        const auto all = Load();
+        for (const auto& fixture : all["parse"])
+        {
+            const auto name = Wide(fixture["name"]);
+            const auto bytes = Bytes(fixture["bytes"]);
+            const auto split = parse(bytes);
+            Json::Value messages{ Json::arrayValue };
+            for (const auto& body : split.bodies)
+            {
+                const auto message = RP::Parse(body);
+                if (!message)
+                {
+                    continue;
+                }
+                Json::Value one;
+                one["verb"] = til::u16u8(std::wstring_view{ &message->verb, 1 });
+                if (message->version)
+                {
+                    one["version"] = Number(message->version);
+                }
+                for (const auto& [key, value] : message->keys)
+                {
+                    one["keys"][til::u16u8(key)] = til::u16u8(value);
+                }
+                if (!message->data.empty())
+                {
+                    one["dataLength"] = Number(gsl::narrow_cast<int>(message->data.size()));
+                }
+                messages.append(one);
+            }
+            Same(fixture["messages"], messages, name);
+            if (split.text)
+            {
+                VERIFY_ARE_EQUAL(Wide(fixture["text"]), *split.text, name.c_str());
+            }
+        }
+    }
+
     inline void RunSession(const Make& make)
     {
-        for (const auto& fixture : Load()["session"])
+        const auto all = Load();
+        for (const auto& fixture : all["session"])
         {
             const auto name = Wide(fixture["name"]);
             const auto subject = make(ReadSetup(fixture["host"], {}));

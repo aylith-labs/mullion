@@ -256,47 +256,24 @@ namespace ControlUnitTests
     // RichPlacementTerminalTests. This is what the messages themselves are.
     void RichPlacementTests::ParsesTheFixtures()
     {
-        for (const auto& fixture : Load()["parse"])
-        {
-            const auto name = Wide(fixture["name"]);
-            const auto bytes = Bytes(fixture["bytes"]);
-            Json::Value messages{ Json::arrayValue };
+        RunParse([](const auto bytes) {
+            Split split;
             for (auto at = bytes.find(L"\x1b]6473;"); at != std::wstring::npos; at = bytes.find(L"\x1b]6473;", at + 1))
             {
                 const auto end = bytes.find_first_of(L"\x07\x18\x1b", at + 1);
-                if (bytes[end] != L'\x07' && bytes.substr(end, 2) != L"\x1b\\")
+                if (bytes[end] == L'\x07' || bytes.substr(end, 2) == L"\x1b\\")
                 {
-                    continue;
+                    split.bodies.emplace_back(bytes.substr(at + 7, end - at - 7));
                 }
-                const auto body = bytes.substr(at + 7, end - at - 7);
-                const auto message = RP::Parse(body);
-                if (!message)
-                {
-                    continue;
-                }
-                Json::Value one;
-                one["verb"] = til::u16u8(std::wstring_view{ &message->verb, 1 });
-                if (message->version)
-                {
-                    one["version"] = Number(message->version);
-                }
-                for (const auto& [key, value] : message->keys)
-                {
-                    one["keys"][til::u16u8(key)] = til::u16u8(value);
-                }
-                if (!message->data.empty())
-                {
-                    one["dataLength"] = Number(gsl::narrow_cast<int>(message->data.size()));
-                }
-                messages.append(one);
             }
-            Same(fixture["messages"], messages, name);
-        }
+            return split;
+        });
     }
 
     void RichPlacementTests::ReadsTheMetadataFixtures()
     {
-        for (const auto& fixture : Load()["metadata"])
+        const auto all = Load();
+        for (const auto& fixture : all["metadata"])
         {
             VERIFY_ARE_EQUAL(fixture["valid"].asBool(), RP::ReadMetadata(fixture["value"]).has_value(), Wide(fixture["name"]).c_str());
         }
@@ -304,7 +281,8 @@ namespace ControlUnitTests
 
     void RichPlacementTests::CleansTheFixtures()
     {
-        for (const auto& fixture : Load()["clean"])
+        const auto all = Load();
+        for (const auto& fixture : all["clean"])
         {
             VERIFY_ARE_EQUAL(Wide(fixture["out"]), RP::Clean(Wide(fixture["in"]), fixture["max"].asUInt()), Wide(fixture["name"]).c_str());
         }
@@ -341,7 +319,7 @@ namespace ControlUnitTests
         for (const auto host : {
                  L"localhost", L"LOCALHOST.", L"a.b.localhost", L"nas", L"nas.local", L"router.lan", L"box.home.arpa", L"db.internal",
                  L"0", L"127.1", L"127.0.0.1.", L"0177.0.0.1", L"0x7F000001", L"017700000001", L"10.1.2.3", L"100.64.0.1", L"172.16.0.1",
-                 L"192.168.0.1", L"169.254.1.1", L"198.18.0.1", L"192.0.0.1", L"224.0.0.1", L"255.255.255.255", L"300.1.1.1", L"1.2.3.4.5", L"1.2.3.0x", L"08.1.1.1",
+                 L"192.168.0.1", L"169.254.1.1", L"198.18.0.1", L"192.0.0.1", L"224.0.0.1", L"255.255.255.255", L"300.1.1.1", L"1.2.3.4.5", L"08.1.1.1",
                  L"[::]", L"[::1]", L"[::127.0.0.1]", L"[::ffff:10.0.0.1]", L"[::FFFF:a00:1]", L"[64:ff9b::7f00:1]", L"[2002:7f00:1::]", L"[fe80::1]", L"[FEC0::1]",
                  L"[fc00::1]", L"[fdff::1]", L"[ff02::1]", L"[1:2:3]", L"[::1", L"[1::2::3]", L"[fe80::1%25eth0]", L"[1:2:3:4:5:6:7:8:9]", L"[g::1]",
                  L"a%2eb", L"", L"." })

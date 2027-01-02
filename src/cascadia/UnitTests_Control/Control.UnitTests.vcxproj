@@ -67,6 +67,7 @@
     <ClCompile Include="BrowserInputTests.cpp" />
     <ClCompile Include="ViewerInputTests.cpp" />
     <ClCompile Include="RichPlacementTests.cpp" />
+    <ClCompile Include="RichPlacementTerminalTests.cpp" />
     <ClCompile Include="ShellIntegrationTests.cpp" />
     <ClCompile Include="ResourceLogTests.cpp" />
     <!-- Shared with the standalone preflight, like FilePreviewTests. -->
