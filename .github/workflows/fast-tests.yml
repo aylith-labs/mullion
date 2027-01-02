@@ -39,14 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # This is the only gate that catches a missing resource string: that
-      # compiles clean, packages clean, passes both test suites, and then takes
-      # an access violation in the field the first time the Settings UI asks an
-      # action for its name.
       - name: Promotion helper regression tests
         shell: powershell
         run: .\tools\Test-SlotPromotion.ps1
 
+      # A missing resource string compiles clean, packages clean, passes both
+      # test suites, and then takes an access violation in the field the first
+      # time the Settings UI asks an action for its name.
       - name: Settings model consistency
         shell: pwsh
         run: .\tools\Check-SettingsModelConsistency.ps1
@@ -65,6 +64,12 @@ jobs:
       - name: XAML resource keys
         shell: pwsh
         run: .\tools\Check-XamlResourceKeys.ps1
+
+      # One rule for each way Mullion has crashed that can be read off the code.
+      # Every rule first proves that it still finds the crash it was written for.
+      - name: Crash shapes
+        shell: pwsh
+        run: node .\tools\Check-CrashShapes.mjs
 
       - uses: NuGet/setup-nuget@v4
 
