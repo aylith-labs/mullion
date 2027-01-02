@@ -133,6 +133,8 @@ namespace Microsoft::Terminal::WebViews
         _controller = nullptr;
         _composition = nullptr;
         _cursor = nullptr;
+        _holding = false;
+        _held.clear();
     }
 
     void WebViewSurface::Close() noexcept
@@ -282,10 +284,18 @@ namespace Microsoft::Terminal::WebViews
             {
                 Pressed();
             }
-            // Keyboard input follows a click, as it would in a browser.
-            if (_controller)
+            // Keyboard input follows a click, as it would in a browser. But XAML takes the
+            // keyboard to a window of its own as soon as this returns, and a list that the
+            // press opened closes when the page loses it. So the page gets it back first,
+            // and the press after that.
+            if (_controller && !std::exchange(_holding, true))
             {
-                LOG_IF_FAILED(_controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC));
+                element.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [alive = _alive, this]() {
+                    if (*alive)
+                    {
+                        _letGo();
+                    }
+                });
             }
         }
         _forwardPointer(args, event, data);
@@ -326,6 +336,32 @@ namespace Microsoft::Terminal::WebViews
         WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_SHIFT, (modifiers & VirtualKeyModifiers::Shift) == VirtualKeyModifiers::Shift);
         WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_CONTROL, (modifiers & VirtualKeyModifiers::Control) == VirtualKeyModifiers::Control);
 
-        LOG_IF_FAILED(_composition->SendMouseInput(kind, static_cast<COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS>(keys), mouseData, where));
+        const PointerInput input{ kind, static_cast<COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS>(keys), mouseData, where };
+        if (_holding)
+        {
+            _held.push_back(input);
+        }
+        else
+        {
+            _send(input);
+        }
+    }
+
+    void WebViewSurface::_letGo()
+    {
+        _holding = false;
+        LOG_IF_FAILED(_controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC));
+        for (const auto& input : std::exchange(_held, {}))
+        {
+            _send(input);
+        }
+    }
+
+    void WebViewSurface::_send(const PointerInput& input)
+    {
+        if (_composition)
+        {
+            LOG_IF_FAILED(_composition->SendMouseInput(input.kind, input.keys, input.data, input.where));
+        }
     }
 }

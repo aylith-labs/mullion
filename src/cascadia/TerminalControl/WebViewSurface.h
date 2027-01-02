@@ -54,6 +54,14 @@ namespace Microsoft::Terminal::WebViews
         std::function<void()> Pressed;
 
     private:
+        struct PointerInput
+        {
+            COREWEBVIEW2_MOUSE_EVENT_KIND kind;
+            COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS keys;
+            uint32_t data;
+            POINT where;
+        };
+
         winrt::weak_ref<winrt::Windows::UI::Xaml::FrameworkElement> _host;
         HWND _parent{ nullptr };
         HWND _island{ nullptr };
@@ -63,6 +71,9 @@ namespace Microsoft::Terminal::WebViews
         std::shared_ptr<bool> _alive{ std::make_shared<bool>(true) };
         HCURSOR _cursor{ nullptr };
         bool _pointerCaptured{ false };
+        // A press, and what came after it, until the page has the keyboard.
+        bool _holding{ false };
+        std::vector<PointerInput> _held;
         RECT _bounds{};
         double _boundsScale{ 0 };
 
@@ -78,5 +89,7 @@ namespace Microsoft::Terminal::WebViews
         double _scale() const;
         void _pressedOrReleased(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args, bool pressed);
         void _forwardPointer(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args, COREWEBVIEW2_MOUSE_EVENT_KIND kind, uint32_t mouseData);
+        void _letGo();
+        void _send(const PointerInput& input);
     };
 }
