@@ -1,5 +1,6 @@
 // node inline.mjs <folder> <address>: shows a page between lines of text, and writes down every
-// key that comes here. What is in a file named "do" it prints.
+// key that comes here. It starts when there is a file named "go", and what is in one named "do" it
+// prints.
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -13,6 +14,9 @@ process.stdin.on('data', (data) => appendFileSync(`${folder}/typed`, data));
 const id = randomBytes(16).toString('hex');
 writeFileSync(`${folder}/id`, id);
 console.log('Before the page');
+while (!existsSync(`${folder}/go`)) {
+    await new Promise((done) => setTimeout(done, 10));
+}
 say('r', `i=${id};n=0;s=meta`, JSON.stringify({ type: 'url', text: 'A page', host: hostname().toLowerCase(), url }));
 process.stdout.write(`${'\r\n'.repeat(18)}\x1b[18A`);
 say('p', `i=${id};r=18;c=80`);

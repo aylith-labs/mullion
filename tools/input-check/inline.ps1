@@ -8,15 +8,15 @@ $languages = New-WinUserLanguageList de-DE
 Set-WinUserLanguageList $languages -Force
 Start-Sleep 2
 
-function Find-Button([string]$Name, [int]$Seconds = 10)
+function Find-Button([string]$Name, [int]$Seconds = 10, [int]$Every = 250)
 {
     $window = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
     $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Name)
-    for ($i = 0; $i -lt $Seconds * 4; $i++)
+    for ($i = 0; $i -lt $Seconds * 1000 / $Every; $i++)
     {
         $found = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
         if ($found) { return $found }
-        Start-Sleep -Milliseconds 250
+        Start-Sleep -Milliseconds $Every
     }
 }
 
@@ -62,11 +62,20 @@ Start-Mullion @{ action = 'newTab'; commandline = "`"$node`" `"$PSScriptRoot\inl
 for ($i = 0; $i -lt 60 -and -not $app.MainWindowHandle; $i++) { Start-Sleep 1; $app.Refresh() }
 Show-Mullion
 
-$show = Find-Button 'Show' 40
-if ($show) { Invoke-ButtonClick $show }
+[void](Find-Button 'Nothing has this name' 3)
+$clock = [Diagnostics.Stopwatch]::StartNew()
+Set-Content "$Results\go" ''
+$show = Find-Button 'Show' 40 20
+Test-That 'It asks before it goes to an address' ([bool]$show)
+if (-not $show) { Save-Screen 'no-question'; Stop-Page }
+$at = $show.Current.BoundingRectangle
+[TestInput]::Click([int]($at.X + $at.Width / 2), [int]($at.Y + $at.Height / 2))
+$took = $clock.ElapsedMilliseconds
+Start-Sleep 1
 $show = Find-Button 'Show' 1
 Save-Screen '0-question'
-Test-That 'It asks before it goes to an address, and a click at once is no answer' ([bool]$show)
+if ($took -lt 700) { Test-That "A click at once is no answer ($took ms after the program began)" ([bool]$show) }
+else { "-    A click at once: not tested, it came after $took ms" }
 if (-not $show) { Stop-Page }
 Test-Receiver 'The question leaves the keyboard to the terminal' 'terminal' 'e'
 Test-That 'Nothing was loaded before the answer' (-not (Get-PageEvent -Of 'rects'))
