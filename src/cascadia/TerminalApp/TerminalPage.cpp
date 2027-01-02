@@ -5593,9 +5593,12 @@ namespace winrt::TerminalApp::implementation
         // and immediately deadlock. *Tada* 5s app freeze.
         //
         // Solution: Just do it on the UI thread. Just like conhost.
+        //
+        // The handle is taken first: by the time it's our turn there, this window may have been closed.
+        const auto owner = _hostingHwnd.value_or(nullptr);
         co_await wil::resume_foreground(Dispatcher());
 
-        if (const auto clipboard = clipboard::open(_hostingHwnd.value_or(nullptr)))
+        if (const auto clipboard = clipboard::open(owner))
         {
             const auto plain = args.Plain();
             const auto html = args.Html();

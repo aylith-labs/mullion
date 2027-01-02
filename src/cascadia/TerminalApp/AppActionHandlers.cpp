@@ -1436,7 +1436,8 @@ namespace winrt::TerminalApp::implementation
     {
         if (args)
         {
-            if (const auto& realArgs = args.ActionArgs().try_as<MultipleActionsArgs>())
+            // Settings with a "multipleActions" that has no "actions" load fine, and then there is no list.
+            if (const auto& realArgs = args.ActionArgs().try_as<MultipleActionsArgs>(); realArgs && realArgs.Actions())
             {
                 for (const auto& action : realArgs.Actions())
                 {

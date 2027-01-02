@@ -178,6 +178,9 @@ The macro and `_lookupEnumEntry` in `LinkTooltipViewModel.cpp` both guard it now
 That was not the cause of the crash above -- `Lookup` was never throwing -- but
 it is the other way to kill the process from a binding.
 
+Both shapes are refused before the build now: the rules `self-announcing-setter` and
+`throwing-getter` of `tools/Check-CrashShapes.mjs`.
+
 The same class also arrives as a use-after-free: a lambda that captured a raw
 `this` and now lives inside a view model object XAML still holds through an
 `ItemsSource`, read during teardown. Weak references, or capture the settings
@@ -230,6 +233,21 @@ offending commit compiled, packaged and passed both test suites.
 
 An empty event log does not rule a crash out: see "The window vanished and there is no
 crash record" in `.claude/skills/terminal-fork-diagnostics/SKILL.md`.
+
+### The other cause: a list that is null
+
+Seen on 2027-01-02, with the same symptom and an access violation as well. Settings sets up every action as
+it opens, and loops over the arguments that each one describes. The two actions for a browser answered
+`return {};`. For a list that isn't an empty one, it is null, and a `for` over null reads address zero.
+No `catch` helps, because an access violation is no C++ exception.
+
+- A function that gives back a list gives back an empty one:
+  `winrt::single_threaded_vector<T>().GetView()`.
+- A list that is read from settings.json gets an empty list as its default, because the key can be missing.
+  A `multipleActions` without `"actions"` and a folder of the new tab menu without `"entries"` ended the
+  app in the same way.
+
+`tools/Check-CrashShapes.mjs` refuses both (`null-returned-list` and `null-list`).
 
 ### What found it, with no build and no running Terminal
 

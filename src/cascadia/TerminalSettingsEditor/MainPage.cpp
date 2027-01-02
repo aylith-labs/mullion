@@ -2483,6 +2483,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             _currentSearch.Cancel();
             co_return;
         }
+        // Settings can be closed while it searches, and everything after the co_await is this page's.
+        const auto lifetime = get_strong();
         _currentSearch = SearchIndex::Instance().SearchAsync(sanitizedQuery,
                                                              _profilesPageVM.Profiles().GetView(),
                                                              get_self<implementation::NewTabMenuViewModel>(_newTabMenuPageVM)->FolderTreeFlatList().GetView(),

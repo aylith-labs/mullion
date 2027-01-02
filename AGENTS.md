@@ -78,6 +78,26 @@ git config core.hooksPath tools/githooks
 
 `--no-verify` bypasses it, for the rare case where a flip is genuinely intended.
 
+## HARD REQUIREMENT: every crash leaves a check
+
+A crash here ends every window and every program in them, and crashes have come back because only the
+code was fixed. **A crash fix is finished when something automatic fails without it:**
+
+- **The mistake can be read off the code:** a rule in `tools/Check-CrashShapes.mjs`. Most can.
+- **It takes an unexpected value:** a test in `src/cascadia/UnitTests_Control`, listed in
+  `tools/Run-FastTests.ps1`.
+- **It takes the running app** (closing, moving elements, layout): a step in `tools/input-check`. That
+  is the crash check, the job in `build.yml` that starts the app and goes through it. New code that
+  Settings runs as it opens has to be covered there too: a mistake in it means no Settings at all.
+
+See the new check fail on the broken code, and say so in the commit. A `commit-msg` hook refuses a commit
+to `src/` that talks about a crash and brings none of these. The way out is a line in the message:
+`No-check: <why not>`. The `terminal-fork-diagnostics` skill lists which check covers which crash.
+
+**Call a build tested only after its crash check passed.** Without it, green means that it compiles,
+packages and passes its unit tests. It never says whether a page looks right, an icon resolves or a
+setting takes effect, so name what a `mult` run would still have to confirm.
+
 ## HARD REQUIREMENT: read the upstream issues and PRs before implementing anything
 
 **When I ask for a feature or a fix, search microsoft/terminal's open issues and pull requests for
@@ -217,10 +237,6 @@ for how, and the narrow exception to it). `mult` is refreshed by running
 actively open test window's binaries out from under it would defeat the point of it staying put
 while it's being used.
 
-CI green means the build compiles, packages, and passes its two test suites — report exactly
-that, and name the UI behaviour a `mult` run would still need to confirm, rather than implying more
-than CI itself proved.
-
 **Two agents pushing to `main` at once will starve each other of CI results.** `build.yml` sets
 `concurrency: cancel-in-progress`, which is right for one person pushing repeatedly and actively
 harmful for two sharing a branch when a build takes ~40 minutes: each push cancels the run in
@@ -283,9 +299,7 @@ the next time you want that worktree. Check with Windows git (`/mnt/c/Program Fi
 
 For a crash or a silent UI failure — a `0xc000027b` fail-fast, controls that vanish without a
 crash, a template that will not render — use the **`terminal-fork-diagnostics`** skill
-(`.claude/skills/terminal-fork-diagnostics/`) rather than reasoning about it. It carries the cdb
-capture procedure, the HRESULT decoder, the UI Automation verification scripts, and the MUX/UWP
-traps this repo has already paid for. Its first rule is the one worth repeating here: **a XAML
+(`.claude/skills/terminal-fork-diagnostics/`) rather than reasoning about it. Its first rule: **a XAML
 failure in this app almost never fails where you can see it**, so capture a first-chance stack
 before forming a theory. Builds cost forty minutes; a capture costs four.
 
@@ -516,9 +530,8 @@ Hidden`/`SW_HIDE` call.
 
 ## What CI will not tell you, and what costs a round trip to learn
 
-Builds happen only in CI, so every mistake below costs ~40 minutes to discover.
-Three of them cost exactly that on 2026-09-06; the first cost more, because it
-does not fail at all.
+Builds happen only in CI, so every mistake below costs ~40 minutes to discover,
+and the first costs more, because it does not fail at all.
 
 - **A packaged asset must be covered by `src/cascadia/CascadiaResources.build.items`.**
   Each asset *directory* gets one entry, and that entry **is** a recursive glob —
@@ -550,16 +563,11 @@ does not fail at all.
   other by two different sessions.
 - **`get_weak()` inside an implementation hands back the implementation, not the
   projection.** `weakThis.get()` is a `com_ptr<implementation::Foo>`, so reach
-  private members straight through it — `page->_Thing()`. Two mistakes follow from
-  forgetting that, and both cost a CI round on 2026-09-12, in opposite directions:
-  calling a *projected* member on it (`page.IsLoaded()`) fails with
-  `error C2039: 'IsLoaded': is not a member of 'winrt::com_ptr<D>'` and needs a
-  `try_as<WUX::FrameworkElement>()` first; and wrapping it in `get_self`
-  (`get_self<MainPage>(page)`) asks for `producer<MainPage, MainPage>` and fails
-  with `C2079 ... uses undefined struct produce<D,I>` from inside `base.h`, which
-  names no code of ours until you read the instantiation context. `get_self` is
-  for going the other way, from a projected type to the implementation behind it —
-  a `weak_ref<Editor::MainPage>` resolved from file scope does need it.
+  private members straight through it: `page->_Thing()`. For a *projected* member
+  (`page.IsLoaded()`, otherwise `C2039 ... is not a member of 'winrt::com_ptr<D>'`) use
+  `try_as<WUX::FrameworkElement>()` first. `get_self` on it fails with `C2079 ... undefined
+  struct produce<D,I>` from inside `base.h`: that goes the other way, from a projected
+  type such as a `weak_ref<Editor::MainPage>` to the implementation behind it.
 - **A `winrt/…h` the pch does not carry is a compile error at the first call, not
   at the type name.** `using namespace winrt::Windows::UI::Xaml::Documents;` and
   `Documents::Run r;` both compile against the forward declarations; `r.Text(...)`
@@ -577,20 +585,16 @@ does not fail at all.
   compile error one round trip away.
 - **`GETSET_BINDABLE_ENUM_SETTING`'s setter raises no `PropertyChanged`.** If
   anything on the page derives from that value, hand-write the setter and notify
-  the derived properties — but never the property the binding just wrote (see
-  `doc/troubleshooting.md`, "The whole Terminal vanishes while you are in Settings").
+  the derived properties only (the crash rule `self-announcing-setter`).
 - **The view-model macros leave the class in `private:`.** `GETSET_BINDABLE_ENUM_SETTING`
   and `VIEW_MODEL_OBSERVABLE_PROPERTY` both end there, so anything declared straight
   after one lands private. A method the projection needs — an `x:Bind` target, or
   something reached through `get_self` — then fails to compile from a *generated*
   header (`error C2248: cannot access private member`, pointing at
   `Generated Files\winrt\...h`), which reads as a problem with the generated code
-  rather than with where you put the declaration. Write `public:` before it. Cost
-  a CI round twice on 2026-09-09, once for each macro.
+  rather than with where you put the declaration. Write `public:` before it.
 
-Green means it compiles, packages and passes two unit suites. It says nothing
-about whether a page draws, an icon resolves, or a setting takes effect — see
-`doc/troubleshooting.md`, "A settings page comes up half filled in".
+A settings page that comes up half filled in has its own section in `doc/troubleshooting.md`.
 
 ### Sharing the tree with another session
 

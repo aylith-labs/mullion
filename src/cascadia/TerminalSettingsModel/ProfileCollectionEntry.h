@@ -28,7 +28,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // Since a comma does not work very nicely in a macro and we need one
         // for our map definition, we use a macro te define a comma.
 #define COMMA ,
-        WINRT_PROPERTY(winrt::Windows::Foundation::Collections::IMap<int COMMA Model::Profile>, Profiles);
+        // Never null: only the first "remainingProfiles" of a menu gets its profiles, and the others are still asked for theirs (GH#20124).
+        WINRT_PROPERTY(winrt::Windows::Foundation::Collections::IMap<int COMMA Model::Profile>, Profiles, winrt::single_threaded_map<int COMMA Model::Profile>());
 #undef COMMA
 
         // We have a protected/hidden constructor so consumers cannot instantiate

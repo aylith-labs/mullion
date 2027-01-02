@@ -1983,7 +1983,9 @@ safe_void_coroutine WindowEmperor::_dispatchCommandlineCurrentDesktop(winrt::Ter
     if (winrt::guid currentDesktop; VirtualDesktopUtils::GetCurrentVirtualDesktopId(reinterpret_cast<GUID*>(&currentDesktop)))
     {
         int64_t max = INT64_MIN;
-        for (const auto& w : _windows)
+        // A copy, because this waits for Explorer once per window, and a window that closes meanwhile leaves the list.
+        const auto windows = _windows;
+        for (const auto& w : windows)
         {
             const auto lastActivatedTime = w->GetLastActivatedTime();
             const auto desktopId = co_await w->GetVirtualDesktopId();
