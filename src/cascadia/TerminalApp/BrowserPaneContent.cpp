@@ -385,7 +385,7 @@ namespace winrt::TerminalApp::implementation
         _view.Reload();
     }
 
-    void BrowserPaneContent::_leave()
+    void BrowserPaneContent::_leavePage()
     {
         LeaveRequested.raise(*this, nullptr);
     }
@@ -419,7 +419,7 @@ namespace winrt::TerminalApp::implementation
         switch (key)
         {
         case BrowserInput::Key::LeavePage:
-            _later(&BrowserPaneContent::_leave);
+            _later(&BrowserPaneContent::_leavePage);
             return true;
         case BrowserInput::Key::Address:
             _later(&BrowserPaneContent::FocusAddress);

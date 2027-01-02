@@ -99,7 +99,7 @@ namespace winrt::TerminalApp::implementation
         void _reload();
         void _enterPage();
         void _leftPage();
-        void _leave();
+        void _leavePage();
         bool _ownKey(int vkey, bool ctrl, bool alt, bool shift, bool win);
         winrt::Windows::Foundation::IInspectable _focused();
 
