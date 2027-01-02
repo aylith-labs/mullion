@@ -490,7 +490,8 @@ namespace Microsoft::Terminal::Orzma
         }
         std::wstring decoded;
         // A slash that was written as %2F is part of a name, and no name has one.
-        if (std::ranges::count(bytes, '/') != std::ranges::count(path, L'/') || FAILED(til::u8u16(bytes, decoded)))
+        // And what isn't UTF-8 is no name at all.
+        if (std::ranges::count(bytes, '/') != std::ranges::count(path, L'/') || FAILED(til::u8u16(bytes, decoded)) || decoded.find(L'\xFFFD') != std::wstring::npos)
         {
             return std::nullopt;
         }
