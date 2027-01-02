@@ -71,6 +71,7 @@ foreach ($what in 'crash', 'failfast', 'hang')
 }
 [IO.File]::WriteAllText("$Folder\good.pdf", (New-Pdf), [Text.Encoding]::ASCII)
 New-Document "$Folder\good.docx" 'Words of a good document'
+Set-Content "$Folder\pictures.md" "![one](crash.png)`n`n![two](good.png)`n`nText after the pictures"
 Set-Content "$Folder\good.glsl" 'void mainImage(out vec4 c, in vec2 p) { c = vec4(0.0, 1.0, 0.0, 1.0); }'
 # The terminal as it is, with a green edge.
 Set-Content "$Folder\edge.glsl" 'void mainImage(out vec4 c, in vec2 p) { vec2 uv = p / iResolution.xy; c = uv.x > 0.8 ? vec4(0.0, 1.0, 0.0, 1.0) : texture(iChannel0, uv); }'

@@ -28,12 +28,21 @@ $profiles = @(
     @{ guid = '{11111111-1111-4111-8111-000000000001}'; name = 'Background that crashes'; commandline = $shell; backgroundImage = "$files\crash.png"; backgroundImageOpacity = 1.0 }
     @{ guid = '{11111111-1111-4111-8111-000000000002}'; name = 'Background that hangs'; commandline = $shell; backgroundImage = "$files\hang.png"; backgroundImageOpacity = 1.0 }
     @{ guid = '{11111111-1111-4111-8111-000000000003}'; name = 'Background'; commandline = $shell; backgroundImage = "$files\good.png"; backgroundImageOpacity = 1.0 }
+    @{ guid = '{11111111-1111-4111-8111-000000000004}'; name = 'Icon that crashes'; commandline = $shell; icon = "http://127.0.0.1:$port/crash.png?icon" }
+    @{ guid = '{11111111-1111-4111-8111-000000000005}'; name = 'Icon'; commandline = $shell; icon = "http://127.0.0.1:$port/good.png?icon" }
 )
 Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
 $first = Start-Mullion
 # A card that the mouse is on stays, whatever is hovered next.
 [TestInput]::Move(1000, 700)
-Test-That 'there is no reader before there is something to read' ((Get-Reader).Count -eq 0)
+
+'--- Icons from the web'
+function Test-Asked([string]$For) { [bool](Wait-For 15 { (Get-Content "$files\requests.txt") -contains $For }) }
+Test-That 'both were asked for' ((Test-Asked '/crash.png?icon') -and (Test-Asked '/good.png?icon'))
+Start-Sleep 3
+$kept = @(Get-ChildItem "$copy\settings\RemoteIcons" -ErrorAction SilentlyContinue)
+Test-That "only the good one is kept ($($kept.Count))" ($kept.Count -eq 1 -and $kept[0].Length -eq (Get-Item "$files\good.png").Length)
+Test-That 'without anything to read there is no reader' ([bool](Wait-For 45 { (Get-Reader).Count -eq 0 }))
 
 '--- Pictures in the terminal'
 Send-Line $first "& '$PSScriptRoot\show.ps1' $files crash.png,failfast.png,good.png -Say one"
@@ -89,7 +98,7 @@ function Test-Card([string]$Name, [string]$Words, [int[]]$Color, [string]$Not, [
     if ($Not) { Test-That "and not '$Not'" (-not ($script:names -match $Not)) }
     if (-not $right) { Say "names: $(($script:names | Select-Object -Unique) -join ' | ')" }
 }
-$links = 'good.png', 'crash.png', 'hang.png', 'moving.gif', 'good.pdf', 'crash.pdf', 'hang.pdf', 'good.docx', 'crash.docx', 'hang.docx'
+$links = 'good.png', 'crash.png', 'hang.png', 'moving.gif', 'good.pdf', 'crash.pdf', 'hang.pdf', 'good.docx', 'crash.docx', 'hang.docx', 'pictures.md'
 Write-Links "file:///$($files -replace '\\', '/')" $links
 Test-Card 'crash.png' -Words "This picture can.t be read"
 Test-Card 'good.png' -Color 255, 0, 0 -Not 'can.t be read'
@@ -101,12 +110,14 @@ Test-Card 'hang.pdf' -Words 'File could not be rendered' -Seconds 25
 Test-Card 'crash.docx' -Words 'Try again' -Not 'Words of'
 Test-Card 'good.docx' -Words 'Words of a good document'
 Test-Card 'hang.docx' -Words 'Try again' -Not 'Words of' -Seconds 30
+Test-Card 'pictures.md' -Words 'Text after the pictures' -Color 255, 0, 0
+Save-Screen 'card-pictures'
 Test-Card 'good.png' -Color 255, 0, 0
 
 '--- Cards of web pages'
 Write-Settings ($web + @{ 'hyperlink.openAs' = 'oneLine' }) $profiles
 Start-Sleep 3
-Write-Links "http://127.0.0.1:$port" 'good', 'crash', 'hang', 'again'
+Write-Links "http://127.0.0.1:$port" 'good', 'crash', 'hang', 'again', 'picture'
 Test-Card 'crash' -Words '127.0.0.1' -Not 'A page that crashes'
 Test-Card 'good' -Words 'A page like any other'
 Test-Card 'hang' -Words '127.0.0.1' -Not 'A page that hangs'
@@ -145,6 +156,9 @@ Test-That 'and the next page is there' ([bool](Wait-For 20 { Get-Browser -Page }
 Stop-Browser
 Test-That 'the card says so when the whole browser ends' ([bool](Wait-For 15 { (Get-Names) -match $gone }))
 Save-Screen 'browser-ended'
+Close-Card
+Test-Card 'picture' -Words 'A page with a bad picture'
+Test-That 'its picture was asked for' (Test-Asked '/crash.png?page')
 Close-Card
 Test-Card 'good' -Words 'A page like any other' -Not $gone
 Test-That 'and the next page is there' ([bool](Wait-For 20 { Get-Browser -Page }))
