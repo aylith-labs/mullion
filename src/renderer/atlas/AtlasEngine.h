@@ -8,7 +8,6 @@
 #include <dxgi1_3.h>
 
 #include "common.h"
-#include "DeviceLosses.h"
 
 namespace Microsoft::Console::Render::Atlas
 {
@@ -138,7 +137,7 @@ namespace Microsoft::Console::Render::Atlas
 
         std::unique_ptr<IBackend> _b;
         RenderingPayload _p;
-        DeviceLosses _deviceLosses;
+        u64 _deviceMade = 0;
 
         struct ApiState
         {

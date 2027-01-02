@@ -37,6 +37,7 @@
     <ClCompile Include="GradientTests.cpp" />
     <ClCompile Include="ReaderTests.cpp" />
     <ClCompile Include="DeviceLossesTests.cpp" />
+    <ClCompile Include="ShaderTrialsTests.cpp" />
     <ClCompile Include="KnownAgentsTests.cpp" />
     <ClCompile Include="PaneShellTests.cpp" />
     <ClCompile Include="PromptBoxTests.cpp" />

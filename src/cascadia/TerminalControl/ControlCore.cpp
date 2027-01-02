@@ -212,9 +212,35 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetGraphicsAPI(parseGraphicsAPI(GraphicsAPI::Direct2D));
             _renderEngine->SetSoftwareRendering(true);
             _renderer->EnablePainting();
+            _tryGraphicsAgain(_graphicsRetries++);
             return;
         }
         RendererEnteredErrorState.raise(nullptr, nullptr);
+    }
+
+    // A driver that is being updated can be away for longer than the renderer tries it. So this
+    // goes back to what the settings say: after a minute, after ten more, and after another hour.
+    safe_void_coroutine ControlCore::_tryGraphicsAgain(const size_t retries)
+    {
+        static constexpr std::array waits{ 1, 10, 60 };
+        if (retries >= waits.size())
+        {
+            co_return;
+        }
+        const auto weak = get_weak();
+        co_await winrt::resume_after(std::chrono::minutes{ til::at(waits, retries) });
+        if (const auto self = weak.get())
+        {
+            const auto lock = self->_terminal->LockForWriting();
+            // Otherwise the settings were loaded again, which does the same.
+            if (self->_renderFailures == 1 && self->_graphicsRetries == retries + 1)
+            {
+                self->_renderFailures = 0;
+                self->_renderEngine->SetGraphicsAPI(parseGraphicsAPI(self->_settings.GraphicsAPI()));
+                self->_renderEngine->SetSoftwareRendering(self->_settings.SoftwareRendering());
+                self->_renderer->TriggerRedrawAll();
+            }
+        }
     }
 
     void ControlCore::_setupDispatcherAndCallbacks()
@@ -337,10 +363,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_connection)
         {
             // One of them may be waiting for a picture.
-            _pictureCancel.SetEvent();
+            const PictureStop stop{ *this };
             _connection.Close();
             _connection = nullptr;
-            _pictureCancel.ResetEvent();
         }
     }
 
@@ -484,7 +509,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlCore::HardResetWithoutErase()
     {
-        const auto lock = _terminal->LockForWriting();
+        // What was printed until now doesn't matter any more, and neither does its picture.
+        const PictureStop stop{ *this };
+        const auto lock = _lockBetweenWrites();
         _terminal->HardResetWithoutErase();
     }
 
@@ -1043,22 +1070,31 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::ToggleShaderEffects()
     {
         const auto path = _settings.PixelShaderPath();
-        auto shaders = _loadShaders(_settings);
+        const auto shaders = _settings.Shaders();
         const auto lock = _terminal->LockForWriting();
         // Originally, this action could be used to enable the retro effects
         // even when they're set to `false` in the settings. If the user didn't
         // specify a custom pixel shader, manually enable the legacy retro
         // effect first. This will ensure that a toggle off->on will still work,
         // even if they currently have retro effect off.
-        if (path.empty() && shaders.empty())
+        if (path.empty() && (!shaders || shaders.Size() == 0))
         {
             _renderEngine->SetRetroTerminalEffect(!_renderEngine->GetRetroTerminalEffect());
         }
         else
         {
             const auto on = !_renderEngine->GetPixelShaderPath().empty() || _renderEngine->HasCustomShaders();
-            _renderEngine->SetPixelShaderPath(on ? std::wstring_view{} : std::wstring_view{ path });
-            _renderEngine->SetCustomShaders(on ? decltype(shaders){} : std::move(shaders));
+            if (on)
+            {
+                _renderEngine->SetPixelShaderPath({});
+                _showShadersUnderLock({});
+            }
+            else
+            {
+                _tryShadersAgain(_settings);
+                _renderEngine->SetPixelShaderPath(path);
+                _applyShadersUnderLock(_loadShaders(_settings), _settings);
+            }
         }
         // Always redraw after toggling effects. This way even if the control
         // does not have focus it will update immediately.
@@ -1477,6 +1513,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 // Inform the renderer of our opacity
                 _renderEngine->EnableTransparentBackground(_isBackgroundTransparent());
                 _renderFailures = 0; // We may have changed the engine; reset the failure counter.
+                _graphicsRetries = 0;
 
                 // Trigger a redraw to repaint the window background and tab colors.
                 _renderer->TriggerRedrawAll(true, true);
@@ -3026,7 +3063,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         try
         {
             {
-                const auto lock = _terminal->LockForWriting();
+                // The text from before a restart can be on its way at the same time.
+                const auto lock = _lockBetweenWrites();
                 _terminal->Write(winrt_array_to_wstring_view(str));
             }
 

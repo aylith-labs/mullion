@@ -14,6 +14,7 @@
 
 #include "TermControlAutomationPeer.h"
 #include "../../renderer/atlas/AtlasEngine.h"
+#include "../../renderer/atlas/ShaderTrials.h"
 #include "../../types/inc/utils.hpp"
 #include "../../tsf/Handle.h"
 #include "LinkLabels.h"
@@ -1507,6 +1508,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         case D2DERR_SHADER_COMPILE_FAILED:
             message = RS_fmt(L"PixelShaderCompileFailed", parameter);
             break;
+        case HRESULT_FROM_WIN32(ERROR_PROCESS_ABORTED):
+            message = RS_fmt(L"PixelShaderLeftOut", parameter);
+            break;
+        case HRESULT_FROM_WIN32(ERROR_TIMEOUT):
+            message = RS_fmt(L"PixelShaderTooSlow", parameter);
+            break;
         case DWRITE_E_NOFONT:
             message = RS_fmt(L"RendererErrorFontNotFound", parameter);
             break;
@@ -2852,6 +2859,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     bool TermControl::KeepRunning(const winrt::hstring& path, const winrt::hstring& description)
     {
         const auto connection = _core->Connection().try_as<TerminalConnection::ConptyConnection>();
+        // The thread that StopReading waits for may be waiting for a picture.
+        const ControlCore::PictureStop stop{ *_core };
         if (!connection || !connection.StopReading())
         {
             return false;
@@ -2936,6 +2945,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     int64_t TermControl::TakePersistMicroseconds() noexcept
     {
         return _persistMicroseconds.exchange(0, std::memory_order_relaxed);
+    }
+
+    void TermControl::ShaderTrialsFolder(const winrt::hstring& path)
+    {
+        ::Microsoft::Console::Render::Atlas::shaderTrials.Folder(std::wstring{ path });
     }
 
     void TermControl::OpenCWD()

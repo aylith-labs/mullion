@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "AtlasEngine.h"
+#include "DeviceLosses.h"
 
 #include "BackendD2D.h"
 #include "BackendD3D.h"
@@ -32,10 +33,7 @@ using namespace Microsoft::Console::Render::Atlas;
 [[nodiscard]] HRESULT AtlasEngine::Present(HANDLE shutdownEvent) noexcept
 try
 {
-    if (_deviceLosses.Refuse()) [[unlikely]]
-    {
-        return DXGI_ERROR_DEVICE_REMOVED;
-    }
+    _p.shutdownEvent = shutdownEvent;
 
     if (!_p.dxgi.adapter)
     {
@@ -71,8 +69,19 @@ catch (const wil::ResultException& exception)
 
     if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET || hr == D2DERR_RECREATE_TARGET)
     {
+        if (_b)
+        {
+            shaderLosses.Lost(_b->DrawnShaders(), _deviceMade, GetTickCount64());
+        }
         _p.dxgi = {};
-        return _deviceLosses.Lost(GetTickCount64()) ? E_PENDING : hr;
+        return E_PENDING;
+    }
+
+    if (hr == E_ABORT)
+    {
+        // Somebody waits for this thread. If it goes on later, it starts with a new backend.
+        _b.reset();
+        return E_PENDING;
     }
 
     if constexpr (Feature_AtlasEngineLoudErrors::IsEnabled())
@@ -307,6 +316,7 @@ void AtlasEngine::_recreateBackend()
 
     _p.device = std::move(device);
     _p.deviceContext = std::move(deviceContext);
+    _deviceMade = GetTickCount64();
 
     switch (graphicsAPI)
     {

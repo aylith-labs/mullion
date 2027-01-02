@@ -430,10 +430,10 @@ namespace Microsoft::Console::Render::Atlas
     // Without these it happens in this one.
     struct CustomShaderHelpers
     {
-        // As D3DCompile and D3DCompileFromFile.
-        HRESULT (*compile)(const char* target, const CustomShader& shader, ID3DBlob** code, ID3DBlob** error) = nullptr;
+        // As D3DCompile and D3DCompileFromFile. `cancel` is an event that ends it, or null.
+        HRESULT (*compile)(const char* target, const CustomShader& shader, HANDLE cancel, ID3DBlob** code, ID3DBlob** error) = nullptr;
         // The pixels of a picture, premultiplied BGRA. Throws if there are none.
-        std::vector<std::byte> (*readPicture)(const wchar_t* path, u32x2& size) = nullptr;
+        std::vector<std::byte> (*readPicture)(const wchar_t* path, HANDLE cancel, u32x2& size) = nullptr;
     };
     inline CustomShaderHelpers customShaderHelpers;
 
@@ -624,6 +624,8 @@ namespace Microsoft::Console::Render::Atlas
         wil::com_ptr<IDWriteTextAnalyzer1> textAnalyzer;
         std::function<void(HRESULT, wil::zwstring_view)> warningCallback;
         std::function<void(HANDLE)> swapChainChangedCallback;
+        // The one of Present(). Somebody waits for this thread to end once it's set.
+        HANDLE shutdownEvent = nullptr;
 
         //// Parameters which are constant for the existence of the backend.
         struct
@@ -722,5 +724,7 @@ namespace Microsoft::Console::Render::Atlas
         virtual void ReleaseResources() noexcept = 0;
         virtual void Render(RenderingPayload& payload) = 0;
         virtual bool RequiresContinuousRedraw() noexcept = 0;
+        // The custom shaders that have drawn with this device, as one number. 0 if there are none.
+        virtual size_t DrawnShaders() const noexcept { return 0; }
     };
 }

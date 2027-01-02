@@ -89,6 +89,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         int bufferHeight;
     };
 
+    // A shader of an appearance, or what is wrong with it.
+    struct LoadedShader
+    {
+        std::wstring path;
+        // What to compile. If it is empty, it is the file at the path.
+        std::string hlsl;
+        std::wstring error;
+    };
+    // Nothing while one of them still has to be translated.
+    using LoadedShaders = std::optional<std::vector<LoadedShader>>;
+
     struct ControlCore : winrt::implements<ControlCore, winrt::Windows::Foundation::IInspectable, ICoreState>
     {
     public:
@@ -210,6 +221,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void PersistToPath(const std::wstring& path, bool elevated);
         void RestoreFromPath(const wchar_t* path, bool showRestoredLine, bool continues = false) const;
         std::wstring SerializeScreen() const;
+
+        // No picture is read while one of these is there: the one that is being read ends, and the
+        // terminal goes on without it. For whoever is about to wait for the thread that does it.
+        class PictureStop
+        {
+        public:
+            explicit PictureStop(const ControlCore& core);
+            ~PictureStop();
+            PictureStop(const PictureStop&) = delete;
+            PictureStop& operator=(const PictureStop&) = delete;
+
+        private:
+            const ControlCore& _core;
+        };
 
         void ClearQuickFix();
 
@@ -453,6 +478,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                    const std::chrono::microseconds duration);
         bool _readPicture(std::span<const uint8_t> data, bool onlyPng, GraphicsImage& image);
         std::unique_lock<til::recursive_ticket_lock> _lockBetweenWrites() const;
+        safe_void_coroutine _tryGraphicsAgain(size_t retries);
         void _terminalSearchMissingCommand(std::wstring_view missingCommand, const til::CoordType& bufferRow);
         void _terminalShowNotification(std::wstring_view title, std::wstring_view body);
         void _terminalCommandFinished(std::wstring_view command, std::chrono::steady_clock::duration duration, std::optional<unsigned int> exitCode);
@@ -468,9 +494,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Held while the text is written to a file.
         std::mutex _persistMutex;
         std::optional<uint64_t> _persistedMutationId;
-        std::vector<::Microsoft::Console::Render::Atlas::CustomShader> _loadShaders(const IControlAppearance& appearance);
+        static LoadedShaders _loadShaders(const IControlAppearance& appearance);
         static void _compileShadersElsewhere();
-        void _applyShadersUnderLock(std::vector<::Microsoft::Console::Render::Atlas::CustomShader> shaders, const IControlAppearance& appearance);
+        static void _tryShadersAgain(const IControlAppearance& appearance);
+        void _applyShadersUnderLock(LoadedShaders shaders, const IControlAppearance& appearance);
+        void _showShadersUnderLock(std::vector<LoadedShader> shaders);
+        safe_void_coroutine _translateShaders(std::vector<std::wstring> paths, uint64_t wanted);
+        // Counts up, so that a translation that took long doesn't replace what came after it.
+        uint64_t _shadersWanted{ 0 };
         safe_void_coroutine _renderEngineSwapChainChanged(const HANDLE handle);
         void _rendererBackgroundColorChanged();
         void _rendererTabColorChanged();
@@ -546,6 +577,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _framePainted();
         void _framePresenting();
         uint8_t _renderFailures{ 0 };
+        size_t _graphicsRetries{ 0 };
         bool _forceCursorVisible = false;
         bool _windowVisible = true;
         bool _contentVisible = true;
@@ -557,6 +589,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // A picture that is being read. The flag belongs to the terminal's lock.
         bool _readingPicture{ false };
         wil::unique_event _pictureCancel{ wil::EventOptions::ManualReset };
+        mutable wil::srwlock _pictureStopsLock;
+        mutable size_t _pictureStops{ 0 };
 
         // Other stuff.
         winrt::Windows::System::DispatcherQueue _dispatcher{ nullptr };

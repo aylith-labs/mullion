@@ -2685,6 +2685,12 @@ void WindowEmperor::_flushActivityLog() const
     }
     CATCH_LOG();
     ::Microsoft::Terminal::ActivityLog::Flush();
+    try
+    {
+        // A shader that is being tried at this moment is not what ends the process.
+        winrt::Microsoft::Terminal::Control::TermControl::ShaderTrialsFolder({});
+    }
+    CATCH_LOG();
 }
 
 // The process is leaving its message loop. Every window still open goes with

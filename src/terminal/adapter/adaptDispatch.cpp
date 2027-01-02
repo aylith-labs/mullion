@@ -3758,7 +3758,9 @@ void AdaptDispatch::DoITerm2Action(const std::wstring_view string)
         {
             _itermImages = std::make_shared<ITermImages>(*this);
         }
-        _itermImages->Command(string);
+        // Reading an image can let others have the terminal, and one of them may reset it.
+        const auto images = _itermImages;
+        images->Command(string);
         return;
     }
 

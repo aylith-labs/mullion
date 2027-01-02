@@ -164,6 +164,9 @@ namespace Microsoft.Terminal.Control
         void PersistToPath(String path, Boolean elevated);
         void PersistToPathInBackground(String path, Boolean elevated);
         static Int64 TakePersistMicroseconds();
+        // Where it is noted which shaders are being tried, or nothing when Mullion ends as it
+        // should. See atlas/ShaderTrials.h.
+        static void ShaderTrialsFolder(String path);
         void OpenCWD();
         void Close();
         Windows.Foundation.Size CharacterDimensions { get; };

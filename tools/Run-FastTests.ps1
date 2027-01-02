@@ -54,6 +54,7 @@ $TaefSources = @(
     "$Tests\GradientTests.cpp"
     "$Tests\ReaderTests.cpp"
     "$Tests\DeviceLossesTests.cpp"
+    "$Tests\ShaderTrialsTests.cpp"
     "$Tests\KnownAgentsTests.cpp"
     "$Tests\PaneShellTests.cpp"
 )

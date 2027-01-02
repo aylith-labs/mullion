@@ -19,6 +19,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         namespace Reader = ::Mullion::Reader;
 
+        if (_pictureCancel.is_signaled())
+        {
+            return false;
+        }
+
         // The same as for a MIDI note: the UI thread might want the lock, and would wait for
         // as long as the picture takes.
         _readingPicture = true;
@@ -30,6 +35,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         job.bytes = std::as_bytes(data);
         job.maxPixels = ImageDecoder::MaxDimension * ImageDecoder::MaxDimension;
         job.cancel = _pictureCancel.get();
+        job.forTerminal = true;
         job.place = [&](const Reader::Reply& reply) -> std::byte* {
             if (reply.width > ImageDecoder::MaxDimension || reply.height > ImageDecoder::MaxDimension)
             {
@@ -42,8 +48,29 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return Reader::Shared().Run(job).outcome == Reader::Outcome::Ok;
     }
 
-    // Anything but the connection that writes to the terminal has to do it between two
-    // sequences. While a picture is read, the lock is free in the middle of one.
+    ControlCore::PictureStop::PictureStop(const ControlCore& core) :
+        _core{ core }
+    {
+        const auto guard = _core._pictureStopsLock.lock_exclusive();
+        if (_core._pictureStops++ == 0)
+        {
+            _core._pictureCancel.SetEvent();
+        }
+    }
+
+    ControlCore::PictureStop::~PictureStop()
+    {
+        const auto guard = _core._pictureStopsLock.lock_exclusive();
+        if (--_core._pictureStops == 0)
+        {
+            _core._pictureCancel.ResetEvent();
+        }
+    }
+
+    // While a picture is read, the lock is free in the middle of a sequence. Whoever writes to
+    // the terminal, resets it, or asks it something in sequences has to do it between two of them.
+    // For everything else the lock alone is enough: after the picture, the sequence looks at the
+    // buffer, the page and the settings anew.
     std::unique_lock<til::recursive_ticket_lock> ControlCore::_lockBetweenWrites() const
     {
         auto lock = _terminal->LockForWriting();
@@ -51,18 +78,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return lock;
         }
+        std::optional<PictureStop> stop;
         for (auto tries = 0; _readingPicture; ++tries)
         {
             lock.unlock();
             if (tries == 30)
             {
                 // Then without the picture.
-                _pictureCancel.SetEvent();
+                stop.emplace(*this);
             }
             Sleep(10);
             lock.lock();
         }
-        _pictureCancel.ResetEvent();
         return lock;
     }
 }

@@ -21,6 +21,7 @@
 
 #include "BuiltinGlyphs.h"
 #include "CustomGlyphs.h"
+#include "DeviceLosses.h"
 #include "dwrite_helpers.h"
 #include "wic.h"
 #include "../../types/inc/ColorFix.hpp"
@@ -262,7 +263,7 @@ void BackendD3D::Render(RenderingPayload& p)
         presetsWaiting = std::ranges::any_of(_customShaderPasses, [](const auto& pass) { return pass.preset && pass.preset->GetState() != RetroArchPreset::State::Ready; });
     }
     // Once a preset is ready, or has failed, the next frame shows it, and so there has to be one.
-    _requiresContinuousRedraw = presetsWaiting || (_customShaderMoves && (p.s->misc->shaderAnimation == ShaderAnimation::Always || (p.s->misc->shaderAnimation == ShaderAnimation::Focused && p.focused)));
+    _requiresContinuousRedraw = presetsWaiting || _updateTrials() || (_customShaderMoves && (p.s->misc->shaderAnimation == ShaderAnimation::Always || (p.s->misc->shaderAnimation == ShaderAnimation::Focused && p.focused)));
 
     _debugDumpRenderTarget(p);
 }
@@ -270,6 +271,11 @@ void BackendD3D::Render(RenderingPayload& p)
 bool BackendD3D::RequiresContinuousRedraw() noexcept
 {
     return _requiresContinuousRedraw;
+}
+
+size_t BackendD3D::DrawnShaders() const noexcept
+{
+    return _customShadersDrawn ? _customShadersKey : 0;
 }
 
 void BackendD3D::_handleSettingsUpdate(const RenderingPayload& p)
@@ -412,6 +418,8 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     _customFlatTarget = {};
     _customVertexShader.reset();
     _customShaderPasses.clear();
+    _customShaderTrials.clear();
+    _customShaderTrialsStart = 0;
     _customShaderGlobalsBuffer.reset();
     _customShaderClampSamplerState.reset();
     _customShaderConstantBuffer.reset();
@@ -424,8 +432,61 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
     _customOpaqueShader.reset();
     _customOpaqueBlendState.reset();
 
+    _customShadersDrawn = false;
+    _customShadersKey = 0;
+    if (!_customShaderSource.path.empty() || !_customShaderSource.shaders.empty())
+    {
+        til::hasher hasher;
+        hasher.write(_customShaderSource.path.data(), _customShaderSource.path.size());
+        for (const auto& shader : _customShaderSource.shaders)
+        {
+            hasher.write(shader.path.data(), shader.path.size());
+            hasher.write(shader.hlsl.data(), shader.hlsl.size());
+            // One that was changed is another one.
+            std::error_code ec;
+            hasher.write(std::filesystem::last_write_time(shader.path, ec).time_since_epoch().count());
+        }
+        // 0 is for none.
+        _customShadersKey = hasher.finalize() | 1;
+    }
+    const auto leaveAllOut = shaderLosses.LeaveOut(_customShadersKey);
+    if (leaveAllOut && p.warningCallback)
+    {
+        std::wstring names{ _customShaderSource.path };
+        for (const auto& shader : _customShaderSource.shaders)
+        {
+            names.append(names.empty() ? L"" : L"\n").append(shader.path);
+        }
+        p.warningCallback(HRESULT_FROM_WIN32(ERROR_TIMEOUT), names);
+    }
+
+    // Somebody is waiting for this thread to end. Then this is done again when it goes on.
+    const auto stopIfUnwanted = [&]() {
+        THROW_HR_IF(E_ABORT, p.shutdownEvent && WaitForSingleObject(p.shutdownEvent, 0) == WAIT_OBJECT_0);
+    };
+
     // One that doesn't compile says why, and is left out.
     const auto compile = [&](const CustomShader& shader) {
+        stopIfUnwanted();
+        if (leaveAllOut)
+        {
+            return;
+        }
+
+        auto leaveOut = false;
+        if (auto note = shaderTrials.Begin(shader.path, leaveOut))
+        {
+            _customShaderTrials.push_back(std::move(note));
+        }
+        if (leaveOut)
+        {
+            if (p.warningCallback)
+            {
+                p.warningCallback(HRESULT_FROM_WIN32(ERROR_PROCESS_ABORTED), shader.path);
+            }
+            return;
+        }
+
         if (RetroArchPreset::IsPreset(shader.path))
         {
             if (std::error_code ec; !std::filesystem::exists(shader.path, ec))
@@ -473,7 +534,7 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
         HRESULT hr = S_OK;
         if (shader.hlsl.empty())
         {
-            hr = customShaderHelpers.compile ? customShaderHelpers.compile(target, shader, blob.addressof(), error.addressof()) : D3DCompileFromFile(
+            hr = customShaderHelpers.compile ? customShaderHelpers.compile(target, shader, p.shutdownEvent, blob.addressof(), error.addressof()) : D3DCompileFromFile(
                 /* pFileName   */ shader.path.c_str(),
                 /* pDefines    */ nullptr,
                 /* pInclude    */ D3D_COMPILE_STANDARD_FILE_INCLUDE,
@@ -486,19 +547,62 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
         }
         else
         {
-            // These can take a while, and each pane has its own BackendD3D.
+            // These can take a while, and each pane has its own BackendD3D. The panes of a profile
+            // want the same one: the first of them has it compiled, and the others wait for that.
+            // Nobody waits for the shader of somebody else.
+            struct Compiled
+            {
+                wil::unique_event done{ wil::EventOptions::ManualReset };
+                wil::com_ptr<ID3DBlob> blob;
+            };
             static std::mutex mutex;
-            static std::unordered_map<std::string, wil::com_ptr<ID3DBlob>> cache;
-            const std::lock_guard lock{ mutex };
+            static std::unordered_map<std::string, std::shared_ptr<Compiled>> cache;
 
             const auto key = target + shader.hlsl;
-            if (const auto it = cache.find(key); it != cache.end())
+            std::shared_ptr<Compiled> mine;
+            while (!mine && !blob)
             {
-                blob = it->second;
+                std::shared_ptr<Compiled> theirs;
+                {
+                    const std::lock_guard lock{ mutex };
+                    if (const auto it = cache.find(key); it != cache.end())
+                    {
+                        theirs = it->second;
+                    }
+                    else
+                    {
+                        if (cache.size() >= 32)
+                        {
+                            cache.clear();
+                        }
+                        mine = std::make_shared<Compiled>();
+                        cache.emplace(key, mine);
+                    }
+                }
+                if (theirs)
+                {
+                    const HANDLE handles[]{ theirs->done.get(), p.shutdownEvent };
+                    WaitForMultipleObjects(p.shutdownEvent ? 2 : 1, &handles[0], FALSE, INFINITE);
+                    stopIfUnwanted();
+                    // None if that one failed. Then this one finds out why.
+                    blob = theirs->blob;
+                }
             }
-            else
+            if (mine)
             {
-                hr = customShaderHelpers.compile ? customShaderHelpers.compile(target, shader, blob.addressof(), error.addressof()) : D3DCompile(
+                const auto finish = wil::scope_exit([&]() noexcept {
+                    mine->blob = blob;
+                    if (!blob)
+                    {
+                        const std::lock_guard lock{ mutex };
+                        if (const auto it = cache.find(key); it != cache.end() && it->second == mine)
+                        {
+                            cache.erase(it);
+                        }
+                    }
+                    mine->done.SetEvent();
+                });
+                hr = customShaderHelpers.compile ? customShaderHelpers.compile(target, shader, p.shutdownEvent, blob.addressof(), error.addressof()) : D3DCompile(
                     /* pSrcData    */ shader.hlsl.data(),
                     /* SrcDataSize */ shader.hlsl.size(),
                     /* pSourceName */ nullptr,
@@ -511,15 +615,11 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
                     /* Flags2      */ 0,
                     /* ppCode      */ blob.addressof(),
                     /* ppErrorMsgs */ error.addressof());
-                if (SUCCEEDED(hr))
-                {
-                    if (cache.size() >= 32)
-                    {
-                        cache.clear();
-                    }
-                    cache.emplace(key, blob);
-                }
             }
+        }
+        if (FAILED(hr))
+        {
+            stopIfUnwanted();
         }
 
         if (SUCCEEDED(hr))
@@ -560,11 +660,12 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
         {
             try
             {
-                WIC::LoadTextureFromFile(p.device.get(), p.s->misc->customPixelShaderImagePath.c_str(), _customShaderTexture.addressof(), _customShaderTextureView.addressof());
+                WIC::LoadTextureFromFile(p.device.get(), p.s->misc->customPixelShaderImagePath.c_str(), p.shutdownEvent, _customShaderTexture.addressof(), _customShaderTextureView.addressof());
             }
             catch (...)
             {
                 LOG_CAUGHT_EXCEPTION();
+                stopIfUnwanted();
                 _customShaderPasses.clear();
                 _customShaderMoves = false;
                 if (p.warningCallback)
@@ -2925,6 +3026,33 @@ void BackendD3D::_updatePresets(const RenderingPayload& p)
     }
 }
 
+// Returns whether a shader is still on trial. Then it has to draw, whether or not there is
+// anything new to see.
+bool BackendD3D::_updateTrials()
+{
+    static constexpr u64 seconds = 3;
+
+    if (_customShaderTrials.empty())
+    {
+        return false;
+    }
+    const auto now = queryPerfCount();
+    if (_customShaderTrialsStart == 0)
+    {
+        _customShaderTrialsStart = now;
+    }
+    if (now - _customShaderTrialsStart < seconds * queryPerfFreq())
+    {
+        return true;
+    }
+    for (const auto& note : _customShaderTrials)
+    {
+        note->Passed();
+    }
+    _customShaderTrials.clear();
+    return false;
+}
+
 // With shaders, the default background is transparent, see AtlasEngine::_resolveTransparencySettings().
 // Presets don't look at the alpha channel, so to them it would be black, and dark text on a light
 // background could not be read. This draws the input on the background color, for them to use.
@@ -2961,16 +3089,13 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
     UNREFERENCED_PARAMETER(p);
 
 #if TIL_FEATURE_CONHOSTATLASENGINECUSTOMSHADERS_ENABLED
-    {
-        // Windows can't be told to take the graphics device away on a PC without a graphics card.
-        // So tools/process-check says how often a shader has lost it.
-        static std::atomic<int> losses = []() {
-            wchar_t count[8]{};
-            GetEnvironmentVariableW(L"MULLION_SHADER_TEST", &count[0], ARRAYSIZE(count));
-            return _wtoi(&count[0]);
-        }();
-        THROW_HR_IF(DXGI_ERROR_DEVICE_REMOVED, losses > 0 && losses-- > 0);
-    }
+    // For tools/process-check: how often a shader loses the graphics device, which Windows can't be
+    // told to take away on a PC without a graphics card, or "end" for one that ends the program.
+    static const auto test = []() {
+        wchar_t text[8]{};
+        GetEnvironmentVariableW(L"MULLION_SHADER_TEST", &text[0], ARRAYSIZE(text));
+        return std::wstring{ &text[0] };
+    }();
 
     {
         // See the comment in _recreateCustomShader() which initializes the two members below and explains what they do.
@@ -3031,6 +3156,19 @@ void BackendD3D::_executeCustomShader(RenderingPayload& p)
         {
             passes.push_back(&pass);
         }
+    }
+    if (!passes.empty())
+    {
+        _customShadersDrawn = true;
+
+        static std::atomic<int> losses = _wtoi(test.c_str());
+        if (losses > 0 && losses-- > 0)
+        {
+            // As long as Windows lets a shader run.
+            Sleep(2000);
+            THROW_HR(DXGI_ERROR_DEVICE_REMOVED);
+        }
+        FAIL_FAST_IF(test == L"end");
     }
     if (passes.empty())
     {

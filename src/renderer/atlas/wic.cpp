@@ -66,7 +66,7 @@ void WIC::SaveTextureToPNG(ID3D11DeviceContext* deviceContext, ID3D11Resource* s
     THROW_IF_FAILED(encoder->Commit());
 }
 
-void WIC::LoadTextureFromFile(ID3D11Device* device, const wchar_t* fileName, ID3D11Texture2D** out_texture, ID3D11ShaderResourceView** out_textureView)
+void WIC::LoadTextureFromFile(ID3D11Device* device, const wchar_t* fileName, HANDLE cancel, ID3D11Texture2D** out_texture, ID3D11ShaderResourceView** out_textureView)
 {
     __assume(device != nullptr);
     __assume(fileName != nullptr);
@@ -76,7 +76,7 @@ void WIC::LoadTextureFromFile(ID3D11Device* device, const wchar_t* fileName, ID3
     if (const auto read = customShaderHelpers.readPicture)
     {
         u32x2 size{};
-        const auto pixels = read(fileName, size);
+        const auto pixels = read(fileName, cancel, size);
         const auto stride = uint64_t{ size.x } * sizeof(u32);
         THROW_HR_IF(E_BOUNDS, pixels.empty() || pixels.size() != stride * size.y || pixels.size() > UINT32_MAX);
         const D3D11_TEXTURE2D_DESC desc = {

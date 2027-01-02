@@ -10,6 +10,7 @@
 
 #include "Backend.h"
 #include "RetroArchPreset.h"
+#include "ShaderTrials.h"
 
 namespace Microsoft::Console::Render::Atlas
 {
@@ -21,6 +22,7 @@ namespace Microsoft::Console::Render::Atlas
         void ReleaseResources() noexcept override;
         void Render(RenderingPayload& payload) override;
         bool RequiresContinuousRedraw() noexcept override;
+        size_t DrawnShaders() const noexcept override;
 
         // NOTE: D3D constant buffers sizes must be a multiple of 16 bytes.
         struct alignas(16) VSConstBuffer
@@ -279,6 +281,7 @@ namespace Microsoft::Console::Render::Atlas
         void _drawSelection(const RenderingPayload& p);
         void _executeCustomShader(RenderingPayload& p);
         void _updatePresets(const RenderingPayload& p);
+        bool _updateTrials();
         void _addBackground(const RenderingPayload& p, ID3D11ShaderResourceView* input) const;
         void _makeOpaque(const RenderingPayload& p) const;
         void _updateShaderGlobals(const RenderingPayload& p);
@@ -329,6 +332,12 @@ namespace Microsoft::Console::Render::Atlas
         wil::com_ptr<ID3D11ShaderResourceView> _customOffscreenTextureView;
         wil::com_ptr<ID3D11VertexShader> _customVertexShader;
         CustomShaderSource _customShaderSource;
+        // See DeviceLosses.
+        size_t _customShadersKey = 0;
+        bool _customShadersDrawn = false;
+        // Those that haven't drawn for long enough yet, and since when they draw.
+        std::vector<std::shared_ptr<ShaderTrials::Note>> _customShaderTrials;
+        u64 _customShaderTrialsStart = 0;
         std::vector<CustomShaderPass> _customShaderPasses;
         // Between two shaders. The first one reads _customOffscreenTexture, which has to
         // stay as it is, because the next frame may draw only a part of it.

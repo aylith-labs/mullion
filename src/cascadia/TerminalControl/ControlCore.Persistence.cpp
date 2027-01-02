@@ -119,7 +119,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - For a program that keeps running without a window. See Terminal::SerializeScreen.
     std::wstring ControlCore::SerializeScreen() const
     {
-        const auto lock = _terminal->LockForWriting();
+        const auto lock = _lockBetweenWrites();
         return _terminal->SerializeScreen();
     }
 }

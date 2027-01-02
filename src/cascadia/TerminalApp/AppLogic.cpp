@@ -215,6 +215,9 @@ namespace winrt::TerminalApp::implementation
             TraceLoggingBool(_settings.WindowSettingsDefaults().ShowTabsInTitlebar(), "TabsInTitlebar"),
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+
+        const std::filesystem::path settingsDirectory{ std::wstring_view{ CascadiaSettings::SettingsDirectory() } };
+        winrt::Microsoft::Terminal::Control::TermControl::ShaderTrialsFolder(winrt::hstring{ (settingsDirectory / L"ShaderTrials").native() });
     }
 
     // Method Description:
