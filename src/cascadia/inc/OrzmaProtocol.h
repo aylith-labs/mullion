@@ -382,7 +382,7 @@ namespace Microsoft::Terminal::Orzma
         {
             const auto colon = url.find(L"://");
             auto scheme = std::wstring{ url.substr(0, colon == std::wstring_view::npos ? 0 : colon) };
-            std::ranges::transform(scheme, scheme.begin(), til::tolower_ascii);
+            std::ranges::transform(scheme, scheme.begin(), [](const auto ch) { return til::tolower_ascii(ch); });
             if (scheme.empty())
             {
                 // "mailto:x" has a scheme as well, and no host.
