@@ -1405,6 +1405,12 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(L"", core->GetHyperlink({ 17, 2 }));
         VERIFY_IS_TRUE(core->IsSameHyperlink({ 10, 1 }, { 5, 2 }, winrt::hstring{ path }));
         VERIFY_IS_FALSE(core->IsSameHyperlink({ 10, 1 }, { 5, 3 }, winrt::hstring{ path }));
+
+        Log::Comment(L"The card keeps off every row of the link");
+        VERIFY_IS_TRUE((core->GetHyperlinkRows({ 2, 1 }) == std::pair<int32_t, int32_t>{ 1, 2 }));
+        VERIFY_IS_TRUE((core->GetHyperlinkRows({ 2, 2 }) == std::pair<int32_t, int32_t>{ 1, 2 }));
+        VERIFY_IS_TRUE((core->GetHyperlinkRows({ 2, 5 }) == std::pair<int32_t, int32_t>{ 5, 5 }));
+        VERIFY_IS_TRUE((core->GetHyperlinkRows({ 2, 0 }) == std::pair<int32_t, int32_t>{ 0, 0 }));
     }
 
     void ControlCoreTests::TestLinkLabels()

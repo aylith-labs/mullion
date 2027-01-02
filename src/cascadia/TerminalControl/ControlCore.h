@@ -192,6 +192,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::vector<::Microsoft::Terminal::Core::VisibleLink> GetVisibleLinks();
         winrt::hstring GetHyperlink(const Core::Point position, ::Microsoft::Terminal::Core::HyperlinkSource* source = nullptr) const;
         std::pair<int32_t, int32_t> GetHyperlinkColumns(const Core::Point position, const winrt::hstring& uri) const;
+        std::pair<int32_t, int32_t> GetHyperlinkRows(const Core::Point position) const;
         bool IsSameHyperlink(const Core::Point from, const Core::Point to, const winrt::hstring& uri) const;
         std::shared_ptr<const GraphicsImage> GetImage(const Core::Point position) const;
         bool IsHyperlinkClickable(::Microsoft::Terminal::Core::HyperlinkSource source) const;

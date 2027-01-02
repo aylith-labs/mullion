@@ -1131,6 +1131,35 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         });
     }
 
+    // The first and the last row on screen of the detected link at this cell.
+    std::pair<int32_t, int32_t> ControlCore::GetHyperlinkRows(const Core::Point pos) const
+    {
+        const auto lock = _terminal->LockForReading();
+        const til::rect viewport{ _terminal->GetViewport().Dimensions() };
+        std::pair<int32_t, int32_t> rows{ pos.Y, pos.Y };
+        if (!viewport.contains(til::point{ pos }))
+        {
+            return rows;
+        }
+
+        const auto link = _terminal->GetHyperlinkInfoAtViewportPosition(til::point{ pos });
+        const auto add = [&](const auto& part) {
+            // The end is exclusive, so one at the start of a row is not in it.
+            const auto last = part.stop.x > 0 ? part.stop.y : part.stop.y - 1;
+            rows.first = std::max<int32_t>(0, std::min<int32_t>(rows.first, part.start.y));
+            rows.second = std::min<int32_t>(viewport.bottom - 1, std::max<int32_t>(rows.second, last));
+        };
+        if (link.interval)
+        {
+            add(*link.interval);
+        }
+        for (const auto& part : link.otherParts)
+        {
+            add(part);
+        }
+        return rows;
+    }
+
     bool ControlCore::IsSameHyperlink(const Core::Point from, const Core::Point to, const winrt::hstring& uri) const
     {
         const auto lock = _terminal->LockForReading();

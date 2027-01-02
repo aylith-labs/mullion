@@ -525,7 +525,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto left = static_cast<double>(start.X) - offset.x;
         const auto top = static_cast<double>(start.Y) - offset.y;
         LinkPlace place;
-        place.link = { left, top, left + (last - first + 1) * static_cast<double>(size.Width), top + size.Height };
+        // A card on the rows a link goes on over would hide the rest of it.
+        const auto [topRow, bottomRow] = _core->GetHyperlinkRows(cell);
+        place.link = { left, top + (topRow - cell.Y) * static_cast<double>(size.Height), left + (last - first + 1) * static_cast<double>(size.Width), top + (bottomRow - cell.Y + 1) * static_cast<double>(size.Height) };
         place.pane = pane;
         if (byPointer)
         {
