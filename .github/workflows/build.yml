@@ -260,6 +260,7 @@ jobs:
             'TerminalApp.pdb'
             'mullion.pdb'
             'mullion-keeper.pdb'
+            'mullion-reader.pdb'
             'OpenConsole.pdb'
             'Microsoft.Terminal.Control.pdb'
             'Microsoft.Terminal.Settings.Model.pdb'
