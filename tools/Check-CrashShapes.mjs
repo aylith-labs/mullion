@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 // ---- reading C++ and XAML ----
 
-const blank = text => text.replace(/[^\n]/g, ' ');
+const blank = text => text.split('\n').map(line => ' '.repeat(line.length)).join('\n');
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Comments become spaces, so that lines and columns stay what they were.
@@ -171,10 +171,12 @@ const rules = [
             }
             if (!nullable.size) return;
             const names = [...nullable].join('|');
+            const mentioned = new RegExp(`\\b(?:${names})\\(\\)`);
             const use = new RegExp(`((?:\\w+(?:\\(\\))?(?:\\.|->))+(?:${names})\\(\\))(?=\\)?\\s*([.)]?)\\s*(\\w*))`, 'g');
             for (const { name, text } of tree.code) {
                 const lines = text.split('\n');
                 lines.forEach((line, i) => {
+                    if (!mentioned.test(line)) return;
                     const stored = /\bauto&?\s+(\w+)\s*(?:=|\{)\s*([^;]*?)\s*\}?;/.exec(line);
                     for (const match of line.matchAll(use)) {
                         const expression = match[1];
@@ -450,7 +452,7 @@ const rules = [
                 }
             }
             for (const [project, property] of new Map(tree.bindings.filter(one => one.attribute === 'ItemsSource').map(one => [`${one.file.split('/')[0]}/${one.property}`, [one.file.split('/')[0], one.property]])).values()) {
-                for (const { name, text } of tree.code.filter(file => file.name.startsWith(`${project}/`))) {
+                for (const { name, text } of tree.code.filter(file => file.name.startsWith(`${project}/`) && file.text.includes(`${property}()`))) {
                     for (const [, member] of text.matchAll(new RegExp(`\\b${property}\\(\\)[^;{}]*\\{\\s*return (_\\w+)`, 'g'))) for (const { name: other, text: source } of tree.code.filter(file => file.name.replace(/\.\w+$/, '') === name.replace(/\.\w+$/, ''))) {
                         see();
                         const match = made(source, member);
