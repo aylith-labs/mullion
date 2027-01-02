@@ -45,14 +45,6 @@ namespace
     using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
     using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
     using ContextMenuRequested = Event<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2, ICoreWebView2ContextMenuRequestedEventArgs>;
-
-    bool isDown(const int vkey) noexcept
-    {
-        // What the message said, and what the keyboard says: the key itself comes from
-        // another process, and either of the two can be a moment behind.
-        return ::GetKeyState(vkey) < 0 || ::GetAsyncKeyState(vkey) < 0;
-    }
-
 }
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -851,7 +843,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
-        const auto altGr = isDown(VK_RMENU) && isDown(VK_LCONTROL);
+        const auto altGr = IsDown(VK_RMENU) && IsDown(VK_LCONTROL);
         if (altGr || (key >= VK_SHIFT && key <= VK_MENU) || key == VK_LWIN || key == VK_RWIN)
         {
             // Half a shortcut, or a way to type a character.
@@ -861,10 +853,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto pressed = winrt::make_self<BrowserKeyEventArgs>();
         pressed->virtualKey = gsl::narrow_cast<uint16_t>(key);
         pressed->scanCode = gsl::narrow_cast<uint16_t>(status.ScanCode);
-        pressed->ctrl = isDown(VK_CONTROL);
-        pressed->alt = status.IsMenuKeyDown || isDown(VK_MENU);
-        pressed->shift = isDown(VK_SHIFT);
-        pressed->win = isDown(VK_LWIN) || isDown(VK_RWIN);
+        pressed->ctrl = IsDown(VK_CONTROL);
+        pressed->alt = status.IsMenuKeyDown || IsDown(VK_MENU);
+        pressed->shift = IsDown(VK_SHIFT);
+        pressed->win = IsDown(VK_LWIN) || IsDown(VK_RWIN);
         KeyPressed.raise(*this, *pressed);
         if (pressed->Handled())
         {

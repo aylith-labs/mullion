@@ -28,6 +28,8 @@ namespace Microsoft::Terminal::WebViews
         struct Hovered
         {
             std::shared_ptr<const Content> content;
+            // Where a page from the web is now.
+            std::wstring address;
             winrt::Windows::Foundation::Rect where;
         };
 
@@ -39,7 +41,7 @@ namespace Microsoft::Terminal::WebViews
             std::function<void(uint64_t serial, Showing showing)> ShowingChanged;
             std::function<void()> Pressed;
             std::function<void(const std::wstring&)> OpenLink;
-            std::function<bool(UINT vkey, UINT scanCode)> KeyPressed;
+            std::function<bool(const PageKey&)> KeyPressed;
         };
 
         InlinePages(const winrt::Windows::UI::Xaml::Controls::Canvas& layer, HWND window, std::wstring self, std::shared_ptr<PageAnswers> answers, Owner owner);
@@ -65,6 +67,8 @@ namespace Microsoft::Terminal::WebViews
         // To the page that is next to the top, and from there back to the terminal.
         bool TakeFocus();
         bool ReturnFocus();
+        // To the page that had it when somebody went to another window.
+        bool ResumeFocus();
 
     private:
         // What the render thread moves.
@@ -84,6 +88,8 @@ namespace Microsoft::Terminal::WebViews
             winrt::Windows::UI::Xaml::Controls::Grid inside{ nullptr };
             winrt::Windows::UI::Xaml::Controls::TextBlock text{ nullptr };
             winrt::Windows::UI::Xaml::Controls::Image picture{ nullptr };
+            // What was last drawn in there, or tried to be.
+            std::shared_ptr<const Content> pictured;
             std::shared_ptr<InlinePage> view;
             Place place;
             Showing showing{ Showing::Wait };
@@ -109,6 +115,10 @@ namespace Microsoft::Terminal::WebViews
         bool _closed{ false };
         bool _dark{ true };
         bool _visible{ true };
+        bool _drawing{ false };
+        // When the last browsers were started, and whether one has to wait for its turn.
+        std::vector<ULONGLONG> _starts;
+        bool _delayed{ false };
         SafeDispatcherTimer _timer;
         PageFrame _settled;
 
@@ -128,9 +138,11 @@ namespace Microsoft::Terminal::WebViews
         PageFrame _now();
         std::shared_ptr<Page> _make(const Shown& shown);
         void _reconcile(const std::shared_ptr<Page>& page, const Shown& shown, const PageFrame& frame);
+        bool _mayStart();
         void _startView(const std::shared_ptr<Page>& page);
         void _stopView(Page& page);
         void _show(Page& page, const Shown& shown);
+        safe_void_coroutine _drawPictures();
         void _setBounds(const PageFrame& frame);
         void _drop(const std::shared_ptr<Page>& page);
         void _ask(const PageFrame& frame);

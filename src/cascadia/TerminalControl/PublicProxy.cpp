@@ -8,8 +8,10 @@
 // Again: only after those two it has something for a socket.
 #include <wil/resource.h>
 
+#include <atomic>
 #include <thread>
 
+#include <NextDoor.h>
 #include <PublicProxy.h>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -21,6 +23,11 @@ namespace
     constexpr size_t MaxHead = 128 * 1024;
     constexpr int HeadTime = 30'000; // milliseconds
     constexpr int ConnectTime = 8'000;
+    // For what is still on its way when one end is done.
+    constexpr int RestTime = 30'000;
+    // A browser has no more than 32 to one proxy, and as many again for web sockets.
+    constexpr int MostConnections = 128;
+    std::atomic<int> connections{ 0 };
 
     void sendAll(const SOCKET to, std::string_view bytes)
     {
@@ -40,6 +47,10 @@ namespace
 
     bool isPublic(const addrinfoexW& address)
     {
+        if ((address.ai_family == AF_INET || address.ai_family == AF_INET6) && Network::IsNeighbour(address.ai_addr))
+        {
+            return false;
+        }
         if (address.ai_family == AF_INET)
         {
             return !RichPlacement::IsLocalV4(ntohl(reinterpret_cast<const sockaddr_in*>(address.ai_addr)->sin_addr.s_addr));
@@ -71,18 +82,27 @@ namespace
         }
         waits = 0;
         ioctlsocket(server.get(), FIONBIO, &waits);
+        // One that takes nothing any more, while the page has long gone.
+        const DWORD longest = RestTime;
+        setsockopt(server.get(), SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&longest), sizeof(longest));
         return server;
     }
 
-    // Carries bytes both ways until both ends are done.
+    // Carries bytes both ways. A browser that closes its end wants no more of it. A server
+    // that does may have asked for that, and what the browser still sends goes nowhere.
     void relay(const SOCKET client, const SOCKET server)
     {
         std::vector<char> buffer(64 * 1024);
         std::array<WSAPOLLFD, 2> polls{ { { client, POLLIN }, { server, POLLIN } } };
-        while (polls[0].fd != INVALID_SOCKET || polls[1].fd != INVALID_SOCKET)
+        while (polls[0].fd != INVALID_SOCKET)
         {
-            // Somebody has to close it, or it stays as long as the page.
-            THROW_LAST_ERROR_IF(WSAPoll(polls.data(), gsl::narrow_cast<ULONG>(polls.size()), -1) < 0);
+            // With both ends open it may be quiet for hours.
+            const auto ready = WSAPoll(polls.data(), gsl::narrow_cast<ULONG>(polls.size()), polls[1].fd == INVALID_SOCKET ? RestTime : -1);
+            THROW_LAST_ERROR_IF(ready < 0);
+            if (ready == 0)
+            {
+                return;
+            }
             for (size_t i = 0; i < polls.size(); i++)
             {
                 auto& from = polls.at(i);
@@ -213,9 +233,15 @@ namespace
                     Sleep(10);
                     continue;
                 }
+                if (connections >= MostConnections)
+                {
+                    continue;
+                }
+                connections++;
+                auto done = wil::scope_exit([]() { connections--; });
                 try
                 {
-                    std::thread{ [client = std::move(client)]() {
+                    std::thread{ [client = std::move(client), done = std::move(done)]() {
                         try
                         {
                             serve(client.get());

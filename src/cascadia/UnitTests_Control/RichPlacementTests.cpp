@@ -247,6 +247,9 @@ namespace ControlUnitTests
         TEST_METHOD(FollowsTheGridFixtures);
         TEST_METHOD(KnowsLocalAddresses);
         TEST_METHOD(FindsThePlaceThePersonScrolledTo);
+        TEST_METHOD(KeepsWhatIsOnTheOtherScreen);
+        TEST_METHOD(DrawsNoPictureThatIsTooLarge);
+        TEST_METHOD(ShowsOnlyPlainAddresses);
         TEST_METHOD(ForgetsTheOldestThatIsNotPlaced);
         TEST_METHOD(DropsWhatIsNeverFinished);
         TEST_METHOD(ClosedOnesStayClosed);
@@ -357,6 +360,66 @@ namespace ControlUnitTests
         VERIFY_IS_FALSE(terminal.Visible(0).at(0).part.has_value());
         VERIFY_IS_TRUE((shows(290, { 0, 0, 4, 10 })));
         VERIFY_IS_FALSE(terminal.Visible(280).at(0).part.has_value());
+    }
+
+    // A page below a full-screen program is not gone, or it would load again afterwards.
+    void RichPlacementTests::KeepsWhatIsOnTheOtherScreen()
+    {
+        SmallTerminal terminal{ { .rows = 6, .columns = 20 } };
+        terminal.Feed(registers(id, R"({"type":"url","text":"x","host":"desk","url":"http://a.example/"})"));
+        terminal.Feed(std::wstring{ L"\x1b]6473;0;p;i=" } + id + L";r=4;c=10\x1b\\");
+        const auto serial = terminal.Visible().at(0).serial;
+        VERIFY_IS_TRUE(terminal.Visible().at(0).part.has_value());
+
+        terminal.Feed(L"\x1b[?1049h\x1b[2J");
+        VERIFY_ARE_EQUAL(1u, terminal.Visible().size());
+        VERIFY_ARE_EQUAL(serial, terminal.Visible().at(0).serial);
+        VERIFY_IS_TRUE(terminal.Visible().at(0).away);
+        VERIFY_IS_FALSE(terminal.Visible().at(0).part.has_value());
+
+        terminal.Feed(L"\x1b[?1049l");
+        VERIFY_ARE_EQUAL(serial, terminal.Visible().at(0).serial);
+        VERIFY_IS_FALSE(terminal.Visible().at(0).away);
+        VERIFY_IS_TRUE(terminal.Visible().at(0).part.has_value());
+    }
+
+    void RichPlacementTests::DrawsNoPictureThatIsTooLarge()
+    {
+        const auto png = [](const uint32_t width, const uint32_t height) {
+            std::string out{ "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR", 16 };
+            for (const auto side : { width, height })
+            {
+                for (const auto shift : { 24, 16, 8, 0 })
+                {
+                    out.push_back(static_cast<char>(side >> shift & 0xFF));
+                }
+            }
+            return out;
+        };
+        VERIFY_IS_TRUE(RP::PngFits(png(1, 1)));
+        VERIFY_IS_TRUE(RP::PngFits(png(3840, 2160)));
+        VERIFY_IS_TRUE(RP::PngFits(png(4096, 2304)));
+        VERIFY_IS_FALSE(RP::PngFits(png(4096, 2305)));
+        VERIFY_IS_FALSE(RP::PngFits(png(16000, 16000)));
+        VERIFY_IS_FALSE(RP::PngFits(png(0xFFFFFFFF, 0xFFFFFFFF)));
+        VERIFY_IS_FALSE(RP::PngFits(png(0, 100)));
+        VERIFY_IS_FALSE(RP::PngFits(png(100, 100).substr(0, 20)));
+        VERIFY_IS_FALSE(RP::PngFits("GIF89a, and then some more of it"));
+        VERIFY_IS_FALSE(RP::PngFits(""));
+    }
+
+    // What a page asks to open is shown in a question, like what a program sends.
+    void RichPlacementTests::ShowsOnlyPlainAddresses()
+    {
+        for (const auto url : { L"https://example.com/", L"http://localhost:3000/a?b=c#d", L"https://xn--bcher-kva.example/%C3%BC", L"http://[::1]:8080" })
+        {
+            VERIFY_IS_TRUE(RP::IsPlainAddress(url), url);
+        }
+        for (const auto url : { L"", L"example.com", L"ftp://example.com/", L"https://", L"https:///a", L"https://bank.example@evil.example/", L"https://b\u00fccher.example/", L"https://example.com/\u202egnp.exe", L"https://example.com/a b" })
+        {
+            VERIFY_IS_FALSE(RP::IsPlainAddress(url), url);
+        }
+        VERIFY_IS_FALSE(RP::IsPlainAddress(L"https://example.com/" + std::wstring(2048, L'a')));
     }
 
     void RichPlacementTests::ForgetsTheOldestThatIsNotPlaced()

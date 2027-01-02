@@ -107,6 +107,10 @@ namespace Microsoft::Terminal::WebViews
         void _send(const PointerInput& input);
     };
 
+    // What the message said, and what the keyboard says: a key that a page got comes from
+    // another process, and either of the two can be a moment behind.
+    bool IsDown(int vkey) noexcept;
+
     // A browser's menu over something that is no website has a dozen entries that are about
     // one. This leaves those that are about what is selected.
     void KeepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args);

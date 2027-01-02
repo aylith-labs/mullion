@@ -24,7 +24,10 @@ stays.
 - **Files can be allowed for the pane** (**Show all files in this pane**) until it closes, because they
   have no network. A web address is asked about every time.
 - After **Don't show**, the text stays where it is, and you can choose **Don't ask again in this pane**.
-- **Rest the pointer on a page** to see its name and a button that closes it.
+- **Rest the pointer on a page** to see what it is and a button that closes it. For a web page that is
+  the address it is at now.
+- **A link that leads out of a file asks too.** The strip shows the address, because the page chose it
+  and can put what you typed into it.
 - **Click in a page to use it.** The wheel scrolls the terminal until you do. F6, or a click on the
   text, leads back. **Move into the link card or the page in the output** (Ctrl+Shift+L) goes to the
   question or the page by key.
@@ -46,7 +49,8 @@ machine. So it may do little.
 | Kept afterwards | Nothing | Nothing |
 
 Neither gets downloads, windows, script dialogs, the camera, the microphone, the location,
-notifications, the clipboard, a saved password or another program. They start without sound, until you
+notifications, the clipboard, a saved password or another program. You can copy from a page, and get
+what you selected. They start without sound, until you
 click in one. An administrator window shows none, and says so to programs that ask.
 
 The name of the other machine is what the program says. Nobody can check it, and the question says so.
@@ -66,15 +70,23 @@ thread, and only when a page comes, goes, or leaves the view.
 **Two browsers that can't reach what they shouldn't** (`InlinePage.cpp`):
 
 - Files and pages that were sent run in one without a network: no name leads anywhere, and every
-  connection goes to a port that nobody listens on. What they ask for is answered from memory.
+  connection goes to a port that nobody listens on. What they ask for is answered from memory. Calls
+  between browsers (WebRTC) have a switch of their own, `--webrtc-ip-handling-policy`. Chromium knows
+  it with `force-` in front as well, and WebView2 ignores that one without a word.
 - Addresses from another machine run in one that reaches the network only through `PublicProxy`, a
-  small proxy inside Mullion. It looks up the name, refuses what is private or on this computer, and
-  connects to the very address that it looked at. So a redirect, or a name that leads somewhere else
+  small proxy inside Mullion. It looks up the name, refuses what is private, on this computer or on
+  the same network (`inc/NextDoor.h`: with IPv6 those look like any other address), and connects to
+  the very address that it looked at. So a redirect, or a name that leads somewhere else
   the next time, changes nothing.
 
 **Cost.** With nothing placed there is one comparison per frame. A page that scrolled out of view, or
 is in a hidden tab, rests after two seconds. One that was erased stays for ten, so that a program that
-clears the screen and draws it again gets its page back as it was.
+clears the screen and draws it again gets its page back as it was. One below a full-screen program
+stays as long as that runs. A program that places new pages all the time gets 24 browsers in ten
+seconds, and the next ones wait.
+
+**The clipboard** has no setting in WebView2. A script that runs before the page's own takes away
+what writes to it (`noClipboard` in `InlinePage.cpp`).
 
 ## Measured
 

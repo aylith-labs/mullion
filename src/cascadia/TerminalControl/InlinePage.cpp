@@ -32,20 +32,22 @@ namespace
     using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
     using ProcessFailed = Event<ICoreWebView2ProcessFailedEventHandler, ICoreWebView2, ICoreWebView2ProcessFailedEventArgs>;
     using ProgramStarting = Event<ICoreWebView2LaunchingExternalUriSchemeEventHandler, ICoreWebView2, ICoreWebView2LaunchingExternalUriSchemeEventArgs>;
+    using ScriptAdded = Completed<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler, const wchar_t>;
     using ResourceRequested = Event<ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2, ICoreWebView2WebResourceRequestedEventArgs>;
 
     // A page that gets the keyboard later than this after a click took it by itself.
     constexpr ULONGLONG FocusTime = 3000;
 
     // No name leads anywhere, no connection gets further than a port that nobody listens on,
-    // and calls between browsers have to take that way as well. What a page does ask for is
-    // answered before any of this: ViewerFiles.cpp.
+    // and calls between browsers have to take that way as well. (Chromium has a switch with
+    // "force-" before the name of that one too, and the browser here ignores it.) What a page
+    // does ask for is answered before any of this: ViewerFiles.cpp.
     constexpr auto noNetwork = L"--host-resolver-rules=\"MAP * ~NOTFOUND\" --proxy-server=\"http://127.0.0.1:9\" --proxy-bypass-list=\"<-loopback>\" "
-                               L"--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-background-networking --no-pings";
+                               L"--webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-background-networking --no-pings";
 
     std::wstring publicOnly(const uint16_t port)
     {
-        return fmt::format(FMT_COMPILE(L"--proxy-server=\"http://127.0.0.1:{}\" --proxy-bypass-list=\"<-loopback>\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic"), port);
+        return fmt::format(FMT_COMPILE(L"--proxy-server=\"http://127.0.0.1:{}\" --proxy-bypass-list=\"<-loopback>\" --webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic"), port);
     }
 
     // The machine's own cookies, for as long as a page of it is open. Only some characters
@@ -63,12 +65,31 @@ namespace
         }
     }
 
-    // An origin that no other page has, or they would share what they store.
+    // What is pasted next goes into a shell. A page may write to the clipboard after any click
+    // in it, and change what somebody copies. There is no setting against the one or the other,
+    // so this runs before the page's own scripts, in all of its frames.
+    constexpr auto noClipboard = LR"((() => {
+    const command = Document.prototype.execCommand;
+    Object.defineProperty(Document.prototype, 'execCommand', { value(name, ...rest) {
+        return /^\s*(copy|cut|paste)\s*$/i.test(String(name)) ? false : command.call(this, String(name), ...rest);
+    } });
+    if (window.Clipboard) {
+        for (const name of ['read', 'readText', 'write', 'writeText']) {
+            Object.defineProperty(Clipboard.prototype, name, { value: () => Promise.reject(new DOMException('Not allowed', 'NotAllowedError')) });
+        }
+    }
+    for (const name of ['copy', 'cut']) {
+        addEventListener(name, event => event.stopImmediatePropagation(), true);
+    }
+})())";
+
+    // An origin that no other page has, or they would share what they store. Cookies too, and
+    // those are shared by everything below the last two parts of a name.
     std::wstring ownAddress()
     {
         GUID id{};
         THROW_IF_FAILED(CoCreateGuid(&id));
-        return fmt::format(FMT_COMPILE(L"https://{:08x}{:04x}{:04x}.mullion-page.invalid/"), id.Data1, id.Data2, id.Data3);
+        return fmt::format(FMT_COMPILE(L"https://{:08x}{:04x}{:04x}.invalid/"), id.Data1, id.Data2, id.Data3);
     }
 }
 
@@ -272,8 +293,30 @@ HRESULT InlinePage::_configure()
     RETURN_IF_FAILED(_listen());
     Dark(_dark);
     LOG_IF_FAILED(controller->put_IsVisible(_visible));
+    if (_file.empty())
+    {
+        return _keepFromClipboard();
+    }
     _navigate();
     return S_OK;
+}
+
+// And then goes there. The script has to be in place before.
+HRESULT InlinePage::_keepFromClipboard()
+{
+    return _webView->AddScriptToExecuteOnDocumentCreated(noClipboard, make_callback<ScriptAdded>([alive = _alive, this](const HRESULT hr, const wchar_t*) {
+                                                                          if (!*alive || !_webView)
+                                                                          {
+                                                                              return;
+                                                                          }
+                                                                          if (FAILED_LOG(hr))
+                                                                          {
+                                                                              _stop();
+                                                                              return;
+                                                                          }
+                                                                          _ready = true;
+                                                                          _navigate();
+                                                                      }).get());
 }
 
 // What a page may not do. Every one of these has to work, or there is none.
@@ -403,6 +446,7 @@ HRESULT InlinePage::_listen()
                                                       {
                                                           _background();
                                                           _setState(State::Live);
+                                                          _owner.Changed();
                                                       }
                                                   }).get(),
                                                   &token));
@@ -429,7 +473,8 @@ HRESULT InlinePage::_listen()
     RETURN_IF_FAILED(controller->add_LostFocus(make_callback<FocusChanged>([alive = _alive, this](IUnknown*) {
                                                    if (*alive)
                                                    {
-                                                       _hasFocus = false;
+                                                       // There is no active window of ours then.
+                                                       _hadFocus = std::exchange(_hasFocus, false) && ::GetActiveWindow() != _surface->Parent();
                                                    }
                                                }).get(),
                                                &token));
@@ -451,7 +496,13 @@ HRESULT InlinePage::_listen()
                                                                {
                                                                    return;
                                                                }
-                                                               if (_owner.KeyPressed(key, status.ScanCode))
+                                                               if ((IsDown(VK_RMENU) && IsDown(VK_LCONTROL)) || (key >= VK_SHIFT && key <= VK_MENU) || key == VK_LWIN || key == VK_RWIN)
+                                                               {
+                                                                   // A way to type a character, or half a shortcut.
+                                                                   return;
+                                                               }
+                                                               _hasFocus = true;
+                                                               if (_owner.KeyPressed({ key, status.ScanCode, IsDown(VK_CONTROL), status.IsMenuKeyDown || IsDown(VK_MENU), IsDown(VK_SHIFT), IsDown(VK_LWIN) || IsDown(VK_RWIN) }))
                                                                {
                                                                    LOG_IF_FAILED(args->put_Handled(TRUE));
                                                                }
@@ -474,10 +525,16 @@ void InlinePage::_navigate()
 void InlinePage::Show(std::shared_ptr<const RichPlacement::Content> content)
 {
     _content = std::move(content);
-    if (_webView)
+    if (_webView && (_ready || !_file.empty()))
     {
         _navigate();
     }
+}
+
+std::wstring InlinePage::Address() const
+{
+    wil::unique_cotaskmem_string address;
+    return _webView && SUCCEEDED_LOG(_webView->get_Source(&address)) ? std::wstring{ address.get() } : std::wstring{};
 }
 
 void InlinePage::_navigationStarting(ICoreWebView2NavigationStartingEventArgs* args, const bool inFrame)
@@ -584,6 +641,11 @@ void InlinePage::Visible(const bool visible)
     {
         return;
     }
+    if (!visible)
+    {
+        // What is typed has to go where somebody can see it.
+        ReturnFocus();
+    }
     const auto controller = _surface->Controller();
     if (!controller || !_webView)
     {
@@ -613,11 +675,22 @@ void InlinePage::TakeFocus()
 void InlinePage::ReturnFocus()
 {
     _focusGiven = 0;
+    _hadFocus = false;
     const auto parent = _surface->Parent();
     if (parent && std::exchange(_hasFocus, false) && ::GetActiveWindow() == parent)
     {
         ::SetFocus(parent);
     }
+}
+
+bool InlinePage::ResumeFocus()
+{
+    if (!std::exchange(_hadFocus, false) || !_visible)
+    {
+        return false;
+    }
+    TakeFocus();
+    return true;
 }
 
 void InlinePage::_processFailed(ICoreWebView2ProcessFailedEventArgs* args)
@@ -635,6 +708,11 @@ void InlinePage::_processFailed(ICoreWebView2ProcessFailedEventArgs* args)
         // A frame, a helper, or a page that takes its time.
         return;
     }
+    _stop();
+}
+
+void InlinePage::_stop()
+{
     ReturnFocus();
     _webView = nullptr;
     _environment = nullptr;

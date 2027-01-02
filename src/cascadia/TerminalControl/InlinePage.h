@@ -22,6 +22,17 @@ namespace Microsoft::Terminal::WebViews
         Public, // only addresses that are the same everywhere: inc/PublicProxy.h
     };
 
+    // A key that somebody pressed in a page, and that may be one of ours.
+    struct PageKey
+    {
+        UINT vkey;
+        UINT scanCode;
+        bool ctrl;
+        bool alt;
+        bool shift;
+        bool win;
+    };
+
     PageNetwork NetworkFor(const ::Microsoft::Terminal::RichPlacement::Metadata& meta, std::wstring_view self);
 
     // One browser for each kind of network, shared by all the pages in a terminal. They are
@@ -56,12 +67,14 @@ namespace Microsoft::Terminal::WebViews
 
         struct Owner
         {
+            // Its state, or its address.
             std::function<void()> Changed;
             std::function<void()> Pressed;
-            // A link that somebody clicked, which leads out of the page.
+            // Where a click in the page would lead, out of it. The page chose that, and not
+            // whoever clicked, so it is a question and not yet a link to open.
             std::function<void(const std::wstring&)> OpenLink;
             // Returns whether the key is taken.
-            std::function<bool(UINT vkey, UINT scanCode)> KeyPressed;
+            std::function<bool(const PageKey&)> KeyPressed;
         };
 
         InlinePage(std::shared_ptr<PageEnvironments> environments,
@@ -81,10 +94,14 @@ namespace Microsoft::Terminal::WebViews
         void Close() noexcept;
 
         State Current() const noexcept { return _state; }
+        // Where a page from the web is now, which needn't be where it was asked to go.
+        std::wstring Address() const;
         WebViewSurface& Surface() noexcept { return *_surface; }
         // The page itself never gets the keyboard by asking for it.
         void TakeFocus();
         void ReturnFocus();
+        // The window is in front again. Returns whether the keyboard was here before.
+        bool ResumeFocus();
         bool HasFocus() const noexcept { return _hasFocus; }
 
     private:
@@ -102,9 +119,13 @@ namespace Microsoft::Terminal::WebViews
         std::wstring _address;
         std::wstring _file;
         bool _creating{ false };
+        // What keeps it from the clipboard is in place, and it may go to its address.
+        bool _ready{ false };
         bool _dark{ false };
         bool _visible{ true };
         bool _hasFocus{ false };
+        // It had the keyboard when somebody went to another window.
+        bool _hadFocus{ false };
         // When somebody last gave it the keyboard.
         ULONGLONG _focusGiven{ 0 };
         bool _heard{ false };
@@ -114,12 +135,14 @@ namespace Microsoft::Terminal::WebViews
         HRESULT _configure();
         HRESULT _lockDown();
         HRESULT _listen();
+        HRESULT _keepFromClipboard();
         void _navigate();
         void _navigationStarting(ICoreWebView2NavigationStartingEventArgs* args, bool inFrame);
         void _messageReceived(ICoreWebView2WebMessageReceivedEventArgs* args);
         void _background();
         void _tellTheme();
         void _processFailed(ICoreWebView2ProcessFailedEventArgs* args);
+        void _stop();
         void _openLink(std::wstring_view address);
     };
 }

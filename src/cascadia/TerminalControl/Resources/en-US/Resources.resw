@@ -121,6 +121,34 @@
     <value>Read aloud</value>
     <comment>The label of a button that has a voice read the selected text, or what the last command printed.</comment>
   </data>
+  <data name="PageQuestionLink" xml:space="preserve">
+    <value>Open this link?</value>
+    <comment>Asked when someone clicked in a page between the lines of the terminal, and the click leads somewhere else. The address is below this.</comment>
+  </data>
+  <data name="PageQuestionOpenLink" xml:space="preserve">
+    <value>Open link</value>
+    <comment>A button that opens the address in the question.</comment>
+  </data>
+  <data name="PageQuestionLeaveLink" xml:space="preserve">
+    <value>Don't open</value>
+    <comment>A button that closes the question about a link, without opening it.</comment>
+  </data>
+  <data name="PageKindHtml" xml:space="preserve">
+    <value>Page</value>
+    <comment>What something in the output is: a page that a program made itself. Used for {0} in "PageChipFile".</comment>
+  </data>
+  <data name="PageKindVideo" xml:space="preserve">
+    <value>Video</value>
+    <comment>What something in the output is. Used for {0} in "PageChipFile".</comment>
+  </data>
+  <data name="PageKindModel" xml:space="preserve">
+    <value>3D model</value>
+    <comment>What something in the output is. Used for {0} in "PageChipFile".</comment>
+  </data>
+  <data name="PageChipFile" xml:space="preserve">
+    <value>{0}: “{1}”</value>
+    <comment>The name of a file that a program shows in the output, on a small bar over it. {0} is what it is, as in "Video". {1} is the name that the program gave it.</comment>
+  </data>
   <data name="PageQuestionUrl" xml:space="preserve">
     <value>Show a web page here?</value>
     <comment>Asked when a program wants to show a web page between the lines of its text. The address is below this.</comment>

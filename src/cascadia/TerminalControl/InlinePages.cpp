@@ -22,19 +22,14 @@ namespace
     constexpr ULONGLONG RestAfter = 2000;
     // A program that clears the screen and draws it again gets its page back as it was.
     constexpr ULONGLONG KeepFor = 10'000;
+    // One yes is for as many placements as a program likes, and each is a browser. So no more
+    // than this many start in the time above, which is all of them twice.
+    constexpr size_t MostStarts = 2 * RichPlacement::MaxPlacements;
 
-    safe_void_coroutine setPicture(WUXC::Image image, std::shared_ptr<const RichPlacement::Content> content)
+    bool anyButton(const WUXI::PointerRoutedEventArgs& args)
     {
-        namespace WSS = winrt::Windows::Storage::Streams;
-        const WSS::InMemoryRandomAccessStream stream;
-        const WSS::DataWriter writer{ stream };
-        writer.WriteBytes({ reinterpret_cast<const uint8_t*>(content->png.data()), gsl::narrow_cast<uint32_t>(content->png.size()) });
-        co_await writer.StoreAsync();
-        writer.DetachStream();
-        stream.Seek(0);
-        const WUXM::Imaging::BitmapImage bitmap;
-        co_await bitmap.SetSourceAsync(stream);
-        image.Source(bitmap);
+        const auto properties = args.GetCurrentPoint(nullptr).Properties();
+        return properties.IsLeftButtonPressed() || properties.IsRightButtonPressed() || properties.IsMiddleButtonPressed() || properties.IsXButton1Pressed() || properties.IsXButton2Pressed();
     }
 }
 
@@ -215,6 +210,10 @@ void InlinePages::_update()
                 (*kept)->serial = (*kept)->place.serial = shown.serial;
                 // The terminal has a new placement, and doesn't know what it shows.
                 (*kept)->showing = Showing::Wait;
+                if ((*kept)->view && (*kept)->view->Current() == InlinePage::State::Stopped)
+                {
+                    _stopView(**kept);
+                }
                 _pages.push_back(*kept);
                 _kept.erase(kept);
             }
@@ -222,6 +221,12 @@ void InlinePages::_update()
         }
         _reconcile(*it, shown, frame);
     }
+    while (!_kept.empty() && _pages.size() + _kept.size() > RichPlacement::MaxPlacements)
+    {
+        _drop(_kept.front());
+        _kept.erase(_kept.begin());
+    }
+    _drawPictures();
 
     {
         const std::scoped_lock lock{ _mutex };
@@ -286,7 +291,8 @@ void InlinePages::_reconcile(const std::shared_ptr<Page>& page, const Shown& sho
         page->picture.Source(nullptr);
         if (page->view)
         {
-            if (sameBrowser && _answers->For(*page->content) == PageAnswer::Yes)
+            // One that broke gets another try with what is new.
+            if (sameBrowser && page->view->Current() != InlinePage::State::Stopped && _answers->For(*page->content) == PageAnswer::Yes)
             {
                 page->view->Show(page->content);
             }
@@ -306,11 +312,16 @@ void InlinePages::_reconcile(const std::shared_ptr<Page>& page, const Shown& sho
     {
         page->seen = GetTickCount64();
     }
+    else if (page->view)
+    {
+        // What is typed has to go where somebody can see it.
+        page->view->ReturnFocus();
+    }
     switch (_answers->For(*page->content))
     {
     case PageAnswer::Yes:
         // Not before somebody can see it.
-        if (!page->view && inView)
+        if (!page->view && inView && _mayStart())
         {
             _startView(page);
         }
@@ -328,6 +339,19 @@ void InlinePages::_reconcile(const std::shared_ptr<Page>& page, const Shown& sho
     _show(*page, shown);
 }
 
+bool InlinePages::_mayStart()
+{
+    const auto now = GetTickCount64();
+    std::erase_if(_starts, [&](const auto at) { return now - at > KeepFor; });
+    if (_starts.size() >= MostStarts)
+    {
+        _delayed = true;
+        return false;
+    }
+    _starts.push_back(now);
+    return true;
+}
+
 void InlinePages::_startView(const std::shared_ptr<Page>& page)
 {
     const auto weak = weak_from_this();
@@ -342,6 +366,13 @@ void InlinePages::_startView(const std::shared_ptr<Page>& page)
             if (const auto shown = std::ranges::find(frame.pages, page->serial, &Shown::serial); shown != frame.pages.end())
             {
                 self->_show(*page, *shown);
+                self->_drawPictures();
+            }
+            if (self->_under.lock() == page)
+            {
+                // It may be somewhere else now, and the bar says where.
+                self->_under.reset();
+                self->_hover(page);
             }
         }
     };
@@ -357,9 +388,9 @@ void InlinePages::_startView(const std::shared_ptr<Page>& page)
             self->_owner.OpenLink(address);
         }
     };
-    owner.KeyPressed = [weak](const UINT vkey, const UINT scanCode) {
+    owner.KeyPressed = [weak](const PageKey& key) {
         const auto self = weak.lock();
-        return self && self->_owner.KeyPressed(vkey, scanCode);
+        return self && self->_owner.KeyPressed(key);
     };
     page->view = std::make_shared<InlinePage>(_environments, page->content, NetworkFor(page->content->meta, _self), page->inside, _window, _layer.get(), std::move(owner));
     page->view->Start(_dark);
@@ -379,14 +410,10 @@ void InlinePages::_show(Page& page, const Shown& shown)
 {
     const auto live = page.view && page.view->Current() == InlinePage::State::Live;
     const auto stopped = page.view && page.view->Current() == InlinePage::State::Stopped;
-    const auto picture = !live && !page.content->png.empty();
+    const auto picture = !live && RichPlacement::PngFits(page.content->png);
     const auto text = !live && !picture && shown.blank;
     const auto refused = _answers->For(*page.content) == PageAnswer::No;
 
-    if (picture && !page.picture.Source())
-    {
-        setPicture(page.picture, page.content);
-    }
     if (text)
     {
         page.text.Text(page.content->meta.text);
@@ -412,6 +439,48 @@ void InlinePages::_show(Page& page, const Shown& shown)
     if (std::exchange(page.showing, showing) != showing)
     {
         _owner.ShowingChanged(page.serial, showing);
+    }
+}
+
+// One after the other. A program can send them faster than they are drawn, and then those in
+// between are left out.
+safe_void_coroutine InlinePages::_drawPictures()
+{
+    namespace WSS = winrt::Windows::Storage::Streams;
+    const auto self = shared_from_this();
+    if (std::exchange(_drawing, true))
+    {
+        co_return;
+    }
+    const auto done = wil::scope_exit([&]() { _drawing = false; });
+    while (!_closed)
+    {
+        const auto next = std::ranges::find_if(_pages, [](const auto& page) {
+            return page->pictured != page->content && RichPlacement::PngFits(page->content->png) && !(page->view && page->view->Current() == InlinePage::State::Live);
+        });
+        if (next == _pages.end())
+        {
+            co_return;
+        }
+        const auto page = *next;
+        const auto content = page->content;
+        page->pictured = content;
+        try
+        {
+            const WSS::InMemoryRandomAccessStream stream;
+            const WSS::DataWriter writer{ stream };
+            writer.WriteBytes({ reinterpret_cast<const uint8_t*>(content->png.data()), gsl::narrow_cast<uint32_t>(content->png.size()) });
+            co_await writer.StoreAsync();
+            writer.DetachStream();
+            stream.Seek(0);
+            const WUXM::Imaging::BitmapImage bitmap;
+            co_await bitmap.SetSourceAsync(stream);
+            if (page->content == content)
+            {
+                page->picture.Source(bitmap);
+            }
+        }
+        CATCH_LOG()
     }
 }
 
@@ -534,6 +603,11 @@ void InlinePages::_wait()
 
 void InlinePages::_tick()
 {
+    if (std::exchange(_delayed, false))
+    {
+        _update();
+    }
+
     const auto now = GetTickCount64();
     std::erase_if(_kept, [&](const auto& page) {
         const auto over = now - page->gone > KeepFor;
@@ -570,7 +644,7 @@ void InlinePages::_tick()
     if (frame == _settled)
     {
         _setBounds(frame);
-        if (resting && _kept.empty())
+        if (resting && _kept.empty() && !_delayed)
         {
             _timer.Stop();
             const std::scoped_lock lock{ _mutex };
@@ -642,7 +716,7 @@ void InlinePages::_hover(const std::shared_ptr<Page>& page)
     if (_under.lock() != page || !rect)
     {
         _under = rect ? page : nullptr;
-        _owner.Hover(rect ? std::optional{ Hovered{ page->content, *rect } } : std::nullopt);
+        _owner.Hover(rect ? std::optional{ Hovered{ page->content, page->view ? page->view->Address() : std::wstring{}, *rect } } : std::nullopt);
     }
 }
 
@@ -657,6 +731,12 @@ void InlinePages::_pointerGone(const WUXI::PointerRoutedEventArgs& args)
 
 bool InlinePages::PointerMoved(const WUXI::PointerRoutedEventArgs& args)
 {
+    if ((_terminalPressed || !_pressed.expired()) && !anyButton(args))
+    {
+        // It was let go where nobody told us, as at the end of a drag to another program.
+        _terminalPressed = false;
+        _pressed.reset();
+    }
     if (const auto pressed = _pressed.lock(); pressed && pressed->view)
     {
         pressed->view->Surface().PointerMoved(args);
@@ -689,6 +769,7 @@ bool InlinePages::PointerPressed(const WUXI::PointerRoutedEventArgs& args)
     if (!page)
     {
         _terminalPressed = true;
+        _pressed.reset();
         ReturnFocus();
         return false;
     }
@@ -750,6 +831,11 @@ bool InlinePages::TakeFocus()
         first->view->TakeFocus();
     }
     return first != nullptr;
+}
+
+bool InlinePages::ResumeFocus()
+{
+    return std::ranges::any_of(_pages, [](const auto& page) { return page->view && page->view->ResumeFocus(); });
 }
 
 bool InlinePages::ReturnFocus()

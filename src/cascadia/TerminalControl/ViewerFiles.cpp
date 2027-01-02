@@ -286,7 +286,8 @@ void Microsoft::Terminal::WebViews::AnswerPage(ICoreWebView2Environment* environ
     // Its scripts run, and have nobody to talk to. The browser it is in has no network
     // either, so this is the second of two locks.
     std::wstring headers{ L"Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
-                          L"Content-Security-Policy: default-src data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src data: blob:; form-action 'none'; base-uri 'none'\r\n" };
+                          L"Content-Security-Policy: default-src data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src data: blob:; form-action 'none'; base-uri 'none'\r\n"
+                          L"Permissions-Policy: clipboard-read=(), clipboard-write=()\r\n" };
     winrt::com_ptr<IStream> content;
     if (found)
     {

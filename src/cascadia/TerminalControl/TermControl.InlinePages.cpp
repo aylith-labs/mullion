@@ -51,6 +51,15 @@ namespace
         return RS_(L"PageQuestionHtml");
     }
 
+    winrt::hstring kindOf(const std::wstring_view type)
+    {
+        return type == L"application/pdf"     ? L"PDF" :
+               type == L"image/svg+xml"       ? L"SVG" :
+               type.starts_with(L"video/") ? RS_(L"PageKindVideo") :
+               type.starts_with(L"model/") ? RS_(L"PageKindModel") :
+                                                RS_(L"PageKindHtml");
+    }
+
     std::wstring fromWhere(const RichPlacement::Metadata& meta)
     {
         std::wstring from{ meta.host == ::Microsoft::Terminal::Core::Terminal::ThisMachine() ? RS_(L"PageQuestionHere") : winrt::hstring{ RS_fmt(L"PageQuestionElsewhere", meta.host) } };
@@ -78,7 +87,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         owner.Hover = [weak](const auto& hovered) {
             if (const auto self = weak.get())
             {
-                self->_hoverPage(hovered ? hovered->content : nullptr, hovered ? hovered->where : Windows::Foundation::Rect{});
+                self->_hoverPage(hovered ? hovered->content : nullptr, hovered ? hovered->address : std::wstring{}, hovered ? hovered->where : Windows::Foundation::Rect{});
             }
         };
         owner.ShowingChanged = [weak](const uint64_t serial, const RichPlacement::Showing showing) {
@@ -97,12 +106,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         owner.OpenLink = [weak](const std::wstring& address) {
             if (const auto self = weak.get())
             {
-                self->OpenHyperlink.raise(*self, winrt::make<OpenHyperlinkEventArgs>(winrt::hstring{ address }));
+                self->_askAboutPageLink(address);
             }
         };
-        owner.KeyPressed = [weak](const UINT vkey, const UINT scanCode) {
+        owner.KeyPressed = [weak](const WebViews::PageKey& key) {
             const auto self = weak.get();
-            return self && self->_pageKeyPressed(vkey, scanCode);
+            return self && self->_pageKeyPressed(key);
         };
         _inlinePages = std::make_shared<WebViews::InlinePages>(PagesCanvas(), reinterpret_cast<HWND>(OwningHwnd()), ::Microsoft::Terminal::Core::Terminal::ThisMachine(), _core->PageAnswers(), std::move(owner));
         _updatePagesTheme();
@@ -118,6 +127,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         _pageNoticeTimer.Destroy();
         _pageAsked = nullptr;
+        _pageLinkAsked.clear();
         _pageHovered = nullptr;
     }
 
@@ -146,15 +156,39 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         _pageAsked = content;
         // The last answer is still there, with a button of its own.
-        if (!_pageNoticeTimer.IsEnabled())
+        if (!_pageNoticeTimer.IsEnabled() && _pageLinkAsked.empty())
         {
             _showPageQuestion();
         }
     }
 
+    // Somebody clicked in a page. Where that leads is up to the page, and the address may carry
+    // what was typed there, so it is read before it opens.
+    void TermControl::_askAboutPageLink(const std::wstring& address)
+    {
+        if (!_IsClosing() && RichPlacement::IsPlainAddress(address))
+        {
+            _pageNoticeTimer.Stop();
+            _pageLinkAsked = address;
+            _showPageQuestion();
+        }
+    }
+
+    void TermControl::_answerPageLink(const bool open)
+    {
+        const auto address = std::exchange(_pageLinkAsked, {});
+        // Comes back with what it was about before, if there is something.
+        _showPageQuestion();
+        if (open)
+        {
+            OpenHyperlink.raise(*this, winrt::make<OpenHyperlinkEventArgs>(winrt::hstring{ address }));
+        }
+    }
+
     void TermControl::_showPageQuestion()
     {
-        if (!_pageAsked || _IsClosing())
+        const auto link = !_pageLinkAsked.empty();
+        if ((!_pageAsked && !link) || _IsClosing())
         {
             _hidePageQuestion();
             return;
@@ -164,8 +198,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
-        const auto& meta = _pageAsked->meta;
-        PageQuestionTitle().Text(questionFor(meta.type));
+        const auto isUrl = link || _pageAsked->meta.IsUrl();
+        PageQuestionTitle().Text(link ? RS_(L"PageQuestionLink") : questionFor(_pageAsked->meta.type));
         const auto what = PageQuestionWhat();
         what.Inlines().Clear();
         const auto add = [&](const std::wstring_view text, const bool strong) {
@@ -180,10 +214,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 what.Inlines().Append(run);
             }
         };
-        if (meta.IsUrl())
+        if (isUrl)
         {
             // All of it. The part that says who it is stands out.
-            const std::wstring_view url{ meta.url };
+            const std::wstring_view url{ link ? _pageLinkAsked : _pageAsked->meta.url };
             const auto host = RichPlacement::HostOf(url);
             const auto start = gsl::narrow_cast<size_t>(host.data() - url.data());
             add(url.substr(0, start), false);
@@ -192,14 +226,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         else
         {
-            add(meta.title, false);
+            add(_pageAsked->meta.title, false);
         }
         PageQuestionWhatScroller().Visibility(what.Inlines().Size() ? Visibility::Visible : Visibility::Collapsed);
         PageQuestionWhatScroller().ChangeView(nullptr, 0.0, nullptr, true);
-        PageQuestionFrom().Text(fromWhere(meta));
-        PageQuestionFrom().Visibility(Visibility::Visible);
+        PageQuestionFrom().Text(link ? winrt::hstring{} : winrt::hstring{ fromWhere(_pageAsked->meta) });
+        PageQuestionFrom().Visibility(link ? Visibility::Collapsed : Visibility::Visible);
+        PageQuestionShow().Content(winrt::box_value(link ? RS_(L"PageQuestionOpenLink") : RS_(L"PageQuestionShow/Content")));
         PageQuestionShow().Visibility(Visibility::Visible);
-        PageQuestionShowAll().Visibility(meta.IsUrl() ? Visibility::Collapsed : Visibility::Visible);
+        PageQuestionShowAll().Visibility(isUrl ? Visibility::Collapsed : Visibility::Visible);
+        PageQuestionRefuse().Content(winrt::box_value(link ? RS_(L"PageQuestionLeaveLink") : RS_(L"PageQuestionRefuse/Content")));
         PageQuestionRefuse().Visibility(Visibility::Visible);
         PageQuestionRefuseAll().Visibility(Visibility::Collapsed);
 
@@ -243,6 +279,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::_PageQuestionShowClick(const IInspectable&, const RoutedEventArgs&)
     {
+        if (!_pageLinkAsked.empty())
+        {
+            if (GetTickCount64() - _pageAskedAt >= ReadingTime)
+            {
+                _answerPageLink(true);
+            }
+            return;
+        }
         _answerPageQuestion([](auto& answers, const auto& content) { answers.Set(content, true); });
     }
 
@@ -256,6 +300,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::_PageQuestionRefuseClick(const IInspectable&, const RoutedEventArgs&)
     {
+        if (!_pageLinkAsked.empty())
+        {
+            _answerPageLink(false);
+            return;
+        }
         if (!_pageAsked || GetTickCount64() - _pageAskedAt < ReadingTime)
         {
             return;
@@ -337,7 +386,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
 #pragma region The page under the pointer
 
-    void TermControl::_hoverPage(const std::shared_ptr<const RichPlacement::Content>& content, const Windows::Foundation::Rect where)
+    void TermControl::_hoverPage(const std::shared_ptr<const RichPlacement::Content>& content, const std::wstring_view address, const Windows::Foundation::Rect where)
     {
         _pageHovered = content;
         _pageHoveredAt = where;
@@ -356,11 +405,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto& meta = content->meta;
-        const auto origin = RichPlacement::OriginOf(meta.url);
-        const auto name = meta.IsUrl() ? std::wstring_view{ origin } : !meta.title.empty() ? std::wstring_view{ meta.title } : std::wstring_view{ meta.text };
-        PageChipName().Text(winrt::hstring{ name });
+        // A page from the web can have gone somewhere else since. What a file is called is up to
+        // the program, so it must not look like an address that was checked.
+        const std::wstring url{ address.empty() ? std::wstring_view{ meta.url } : address };
+        const std::wstring kind{ kindOf(meta.type) };
+        const auto& name = meta.title.empty() ? meta.text : meta.title;
+        PageChipName().Text(winrt::hstring{ meta.IsUrl() ? RichPlacement::OriginOf(url) : std::wstring{ RS_fmt(L"PageChipFile", kind, name) } });
         const auto from = fromWhere(meta);
-        Controls::ToolTipService::SetToolTip(PageChipName(), winrt::box_value(winrt::hstring{ meta.IsUrl() ? meta.url + L"\n" + from : from }));
+        Controls::ToolTipService::SetToolTip(PageChipName(), winrt::box_value(winrt::hstring{ meta.IsUrl() ? url + L"\n" + from : from }));
         PageChip().Visibility(Visibility::Visible);
         _placePageChip();
     }
@@ -409,20 +461,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // The page has the keyboard, and asks whether it may have this key as well.
-    bool TermControl::_pageKeyPressed(const UINT vkey, const UINT scanCode)
+    bool TermControl::_pageKeyPressed(const WebViews::PageKey& key)
     {
-        const auto modifiers = _GetPressedModifierKeys();
-        const auto ctrl = modifiers.IsCtrlPressed();
-        const auto alt = modifiers.IsAltPressed();
-        const auto shift = modifiers.IsShiftPressed();
-        const auto win = modifiers.IsWinPressed();
         // F6 goes around the parts of a window, and the text is the next one.
-        if (vkey == VK_F6 && !ctrl && !alt && !shift && !win)
+        if (key.vkey == VK_F6 && !key.ctrl && !key.alt && !key.shift && !key.win)
         {
             _inlinePages->ReturnFocus();
             return true;
         }
-        if (!vkey || !_keyBindings || !_keyBindings.TryKeyChordInPage({ ctrl, alt, shift, win, gsl::narrow_cast<int32_t>(vkey), gsl::narrow_cast<int32_t>(scanCode) }))
+        if (!key.vkey || !_keyBindings || !_keyBindings.TryKeyChordInPage({ key.ctrl, key.alt, key.shift, key.win, gsl::narrow_cast<int32_t>(key.vkey), gsl::narrow_cast<int32_t>(key.scanCode) }))
         {
             return false;
         }

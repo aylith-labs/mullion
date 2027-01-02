@@ -132,6 +132,11 @@ namespace ControlUnitTests::RichPlacementFixtures
         Json::Value all{ Json::arrayValue };
         for (const auto& shown : subject.Visible())
         {
+            if (shown.away)
+            {
+                // The fixtures know only the screen that is there.
+                continue;
+            }
             Json::Value one;
             one["p"] = Number(shown.number);
             if (shown.hidden)

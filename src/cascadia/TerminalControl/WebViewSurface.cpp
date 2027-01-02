@@ -406,6 +406,11 @@ namespace Microsoft::Terminal::WebViews
         }
     }
 
+    bool IsDown(const int vkey) noexcept
+    {
+        return ::GetKeyState(vkey) < 0 || ::GetAsyncKeyState(vkey) < 0;
+    }
+
     void KeepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args)
     {
         static constexpr std::array<std::wstring_view, 8> kept{ L"undo", L"redo", L"cut", L"copy", L"paste", L"selectAll", L"copyImage", L"copyLinkLocation" };

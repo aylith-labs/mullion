@@ -38,6 +38,8 @@ namespace Microsoft::Terminal::RichPlacement
     inline constexpr size_t MaxBody = 4087;
     inline constexpr size_t MaxMeta = 8192;
     inline constexpr size_t MaxPng = 1024 * 1024;
+    // In pixels, and a bit more than a 4K screen. Few bytes can hold far more than that.
+    inline constexpr uint64_t MaxPngArea = 4096 * 2304;
     inline constexpr size_t MaxContent = 32 * 1024 * 1024;
     inline constexpr size_t MaxStored = 64 * 1024 * 1024;
     inline constexpr size_t MaxUnfinished = 4;
@@ -53,6 +55,17 @@ namespace Microsoft::Terminal::RichPlacement
         constexpr bool isDigit(const wchar_t ch) noexcept { return ch >= L'0' && ch <= L'9'; }
         constexpr bool isLower(const wchar_t ch) noexcept { return ch >= L'a' && ch <= L'z'; }
         constexpr bool isAlnum(const wchar_t ch) noexcept { return isDigit(ch) || isLower(ch) || (ch >= L'A' && ch <= L'Z'); }
+
+        // All of it can be shown as it is, and nothing in it looks like the host without being it.
+        inline bool isPlainAddress(const std::wstring_view url) noexcept
+        {
+            const auto start = url.starts_with(L"http://") ? 7u : url.starts_with(L"https://") ? 8u : 0u;
+            const auto end = std::min(url.find_first_of(L"/?#", start), url.size());
+            const auto authority = url.substr(start, end - start);
+            return start && !authority.empty() &&
+                   std::ranges::all_of(authority, [](const auto ch) { return isAlnum(ch) || std::wstring_view{ L"._-[]:%" }.find(ch) != std::wstring_view::npos; }) &&
+                   std::ranges::all_of(url.substr(end), [](const auto ch) { return ch >= L'!' && ch <= L'~'; });
+        }
 
         inline std::wstring lower(const std::wstring_view text)
         {
@@ -358,17 +371,7 @@ namespace Microsoft::Terminal::RichPlacement
         {
             return std::nullopt;
         }
-        const std::wstring_view url{ meta.url };
-        const auto start = url.starts_with(L"http://") ? 7u : url.starts_with(L"https://") ? 8u : 0u;
-        const auto end = std::min(url.find_first_of(L"/?#", start), url.size());
-        const auto authority = url.substr(start, end - start);
-        if (!start || authority.empty() ||
-            !std::ranges::all_of(authority, [](const auto ch) { return isAlnum(ch) || std::wstring_view{ L"._-[]:%" }.find(ch) != std::wstring_view::npos; }) ||
-            !std::ranges::all_of(url.substr(end), [](const auto ch) { return ch >= L'!' && ch <= L'~'; }))
-        {
-            return std::nullopt;
-        }
-        return meta;
+        return isPlainAddress(meta.url) ? std::optional{ std::move(meta) } : std::nullopt;
     }
 
     // Addresses that mean something only on, or near, the machine that uses them, and those
@@ -556,7 +559,13 @@ namespace Microsoft::Terminal::RichPlacement
                last == L"lan" || last == L"invalid" || host.ends_with(L".home.arpa");
     }
 
-    // The host in an address that ReadMetadata let through, without the port.
+    // What can be shown in a question word for word. The same test as for what a program sends.
+    inline bool IsPlainAddress(const std::wstring_view url) noexcept
+    {
+        return url.size() <= 2048 && details::isPlainAddress(url);
+    }
+
+    // The host in such an address, without the port.
     inline std::wstring_view HostOf(std::wstring_view url) noexcept
     {
         const auto scheme = url.find(L"://");
@@ -607,6 +616,26 @@ namespace Microsoft::Terminal::RichPlacement
         std::string png;
     };
 
+    // Whether a PNG can be drawn, going by the size that it says it has.
+    inline bool PngFits(const std::string_view png) noexcept
+    {
+        static constexpr std::string_view start{ "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR", 16 };
+        if (png.size() < 24 || !png.starts_with(start))
+        {
+            return false;
+        }
+        const auto number = [&](const size_t at) {
+            uint64_t value = 0;
+            for (size_t i = 0; i < 4; i++)
+            {
+                value = value << 8 | static_cast<uint8_t>(png[at + i]);
+            }
+            return value;
+        };
+        const auto area = number(16) * number(20);
+        return area > 0 && area <= MaxPngArea;
+    }
+
     // What is on screen for a placement, which is all that a program learns.
     enum class Showing
     {
@@ -655,6 +684,8 @@ namespace Microsoft::Terminal::RichPlacement
         int top = 0;
         int left = 0;
         bool hidden = false;
+        // It belongs to the other screen, as the page below a full-screen program does.
+        bool away = false;
         // There is no page yet, and nothing was printed where it goes. So its text belongs there.
         bool blank = false;
         // The part of the whole rectangle that is on screen. Empty when nothing of it is.
@@ -805,8 +836,8 @@ namespace Microsoft::Terminal::RichPlacement
             }
         }
 
-        // Every placement of this screen, in no order. `scrolled` is how many rows the person
-        // has scrolled up. What is out of reach is in there too, but without a place.
+        // Every placement, in no order. `scrolled` is how many rows the person has scrolled up.
+        // What is out of reach, or on the other screen, is in there too, but without a place.
         std::vector<Shown> Visible(const Grid& grid, const int scrolled = 0)
         {
             _sweep();
@@ -821,10 +852,7 @@ namespace Microsoft::Terminal::RichPlacement
 
             for (const auto& placement : _placements)
             {
-                if (placement.alternate != grid.IsAlternate())
-                {
-                    continue;
-                }
+                const auto away = placement.alternate != grid.IsAlternate();
                 auto& shown = all.emplace_back(Shown{
                     .serial = placement.serial,
                     .order = placement.order,
@@ -832,8 +860,13 @@ namespace Microsoft::Terminal::RichPlacement
                     .rows = placement.rows,
                     .columns = placement.columns,
                     .hidden = placement.hidden,
+                    .away = away,
                     .content = _contents.at(placement.id).content,
                 });
+                if (away)
+                {
+                    continue;
+                }
                 const auto anchor = placement.anchor.lock();
                 const auto row = rows.find(anchor.get());
                 if (placement.hidden || row == rows.end())

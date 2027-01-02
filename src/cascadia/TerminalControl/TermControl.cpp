@@ -2553,6 +2553,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        if (_inlinePages)
+        {
+            _inlinePages->ResumeFocus();
+        }
+
         // Only update the appearance here if an unfocused config exists - if an
         // unfocused config does not exist then we never would have switched
         // appearances anyway so there's no need to switch back upon gaining

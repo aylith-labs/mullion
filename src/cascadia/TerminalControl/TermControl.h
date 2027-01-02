@@ -23,6 +23,7 @@ namespace Microsoft::Console::VirtualTerminal
 namespace Microsoft::Terminal::WebViews
 {
     class InlinePages;
+    struct PageKey;
 }
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -573,6 +574,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::shared_ptr<::Microsoft::Terminal::WebViews::InlinePages> _inlinePages;
         // What the question on screen is about, and since when it is there.
         std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content> _pageAsked;
+        // Or the address that a click in a page would open, which comes before that.
+        std::wstring _pageLinkAsked;
         std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content> _pageHovered;
         Windows::Foundation::Rect _pageHoveredAt{};
         ULONGLONG _pageAskedAt{ 0 };
@@ -583,12 +586,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _updatePagesTheme();
         bool _focusPages();
         void _askAboutPage(const std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content>& content);
+        void _askAboutPageLink(const std::wstring& address);
+        void _answerPageLink(bool open);
         void _showPageQuestion();
         void _hidePageQuestion();
         void _answerPageQuestion(const std::function<void(::Microsoft::Terminal::WebViews::PageAnswers&, const ::Microsoft::Terminal::RichPlacement::Content&)>& answer);
-        void _hoverPage(const std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content>& content, Windows::Foundation::Rect where);
+        void _hoverPage(const std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content>& content, std::wstring_view address, Windows::Foundation::Rect where);
         void _placePageChip();
-        bool _pageKeyPressed(UINT vkey, UINT scanCode);
+        bool _pageKeyPressed(const ::Microsoft::Terminal::WebViews::PageKey& key);
         bool _windowVisible = true;
         void _setBackgroundGradient(const IControlAppearance& appearance);
         void _layoutGradient();
