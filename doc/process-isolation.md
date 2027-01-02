@@ -133,8 +133,8 @@ What is there for everything short of that:
 
 - **The device is lost** (a driver update, a reset after a hang, a remote session): `AtlasEngine::Present`
   makes a new one and draws again.
-- **A shader that hangs the card loses each new device as well.** That went on for as long as the pane was
-  open, and the whole desktop stood still for two seconds each time. Now, after three losses in a minute,
+- **A shader that hangs the card loses each new device as well.** Nothing ended
+  that, and Windows waits two seconds each time before it resets the card. Now, after three losses in a minute,
   painting fails for good (`DeviceLosses.h`), and `ControlCore` does what it does then: Direct2D with the
   processor (WARP), without shaders.
 - **A shader that doesn't compile** is left out, with a message. One that takes the compiler down is
