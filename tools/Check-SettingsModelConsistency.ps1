@@ -310,6 +310,21 @@ foreach ($file in Get-ChildItem $EditorDir -Recurse -Include *.cpp -File | Where
   }
 }
 
+# ---- No action answers "no arguments" with null ----
+#
+# The settings go through the argument list of every action when they open, the
+# ones in defaults.json included. On 2027-01-02 the two actions for a browser
+# returned {} there, which is null for a list, and the settings ended the app.
+$argLists = [regex]::Matches($actionArgs, '(?s)GetArgDescriptors\(\)\s*\r?\n(\s*)\{.*?\r?\n\1\}')
+if ($argLists.Count -eq 0) {
+    $problems.Add("found no GetArgDescriptors() in ActionArgs.h -- this checker needs updating")
+}
+foreach ($argList in $argLists) {
+    if ($argList.Value -match 'return\s*(\{\s*\}|nullptr)\s*;') {
+        $problems.Add("a GetArgDescriptors() in ActionArgs.h returns null -- return an empty list, or opening the settings ends the app")
+    }
+}
+
 # ---- Every global/window setting is described in profiles.schema.json ----
 #
 # Nothing else checks this, and the failure is silent in the worst way: the build
