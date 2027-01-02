@@ -42,6 +42,7 @@
     <ClInclude Include="..\GlyphProtocol.hpp" />
     <ClInclude Include="..\KittyGraphics.hpp" />
     <ClInclude Include="..\SixelParser.hpp" />
+    <ClInclude Include="..\TerminalState.hpp" />
     <ClInclude Include="..\precomp.h" />
     <ClInclude Include="..\terminalOutput.hpp" />
     <ClInclude Include="..\ITermDispatch.hpp" />

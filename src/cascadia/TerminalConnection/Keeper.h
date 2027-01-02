@@ -1,8 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 //
-// Starts and talks to the keeper, which holds on to sessions while no window shows them.
-// See ../SessionKeeper.
+// Starts and talks to the keeper, which holds on to sessions while no window shows them, and
+// after a crash. See ../SessionKeeper.
 
 #pragma once
 
@@ -34,6 +34,11 @@ namespace Mullion::Keeper
 
     // The handles stay ours, the keeper gets copies.
     bool Put(const winrt::guid& id, HANDLE pipe, HANDLE signal, HANDLE host, HANDLE client, std::wstring_view text, std::string_view output) noexcept;
+    // The same for the case that we crash. Until then the session is ours, and has to be ended or
+    // put there like any other: closing our handles isn't enough anymore.
+    bool Hold(const winrt::guid& id, HANDLE pipe, HANDLE signal, HANDLE host, HANDLE client, std::wstring_view text) noexcept;
+    // Starts the program again if we crash. See ../inc/RunRecord.h.
+    bool Watch(const std::wstring& record, const std::wstring& program) noexcept;
     std::optional<Session> Take(const winrt::guid& id) noexcept;
     std::vector<Description> List() noexcept;
     void End(const winrt::guid& id) noexcept;

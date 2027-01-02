@@ -11,6 +11,7 @@
 
 #include "CTerminalHandoff.h"
 #include "Keeper.h"
+#include "../inc/KeptScreen.h"
 #include "../../types/inc/utils.hpp"
 #include <ActivityLog.h>
 #include <ShellIntegration.h>
@@ -648,6 +649,15 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         LOG_IF_FAILED(SetThreadDescription(_hOutputThread.get(), L"ConptyConnection Output Thread"));
 
         _transitionToState(ConnectionState::Connected);
+
+        if (_keepRunning)
+        {
+            {
+                const std::lock_guard guard{ _holdLock };
+                _mayHold = true;
+            }
+            _hold();
+        }
     }
     catch (...)
     {
@@ -746,6 +756,9 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             }
             CATCH_LOG()
         }
+
+        // There's nothing left to hold on to.
+        _endHold();
 
         _piClient.reset();
 
@@ -967,7 +980,53 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         HANDLE host = nullptr;
         HANDLE signal = nullptr;
         THROW_IF_FAILED(ConptyUnpackPseudoConsole(_hPC.get(), &host, &signal));
-        return ::Mullion::Keeper::Put(_sessionId, _pipe.get(), signal, host, _piClient.hProcess, description, til::u16u8(screen) + _unread);
+        const auto kept = ::Mullion::Keeper::Put(_sessionId, _pipe.get(), signal, host, _piClient.hProcess, description, til::u16u8(screen) + _unread);
+        if (kept)
+        {
+            // It's the keeper's alone now, and closing this connection must not end it.
+            const std::lock_guard guard{ _holdLock };
+            _mayHold = false;
+            _held = false;
+        }
+        return kept;
+    }
+
+    // Gives the keeper copies of our handles, so that the program survives if we crash. That takes
+    // a moment, above all if there is no keeper yet, and nothing has to wait for it.
+    safe_void_coroutine ConptyConnection::_hold()
+    {
+        const auto strong = get_strong();
+        co_await winrt::resume_background();
+
+        const std::lock_guard guard{ _holdLock };
+        if (!_mayHold || _held || !_hPC || !_piClient.hProcess)
+        {
+            co_return;
+        }
+        HANDLE host = nullptr;
+        HANDLE signal = nullptr;
+        THROW_IF_FAILED(ConptyUnpackPseudoConsole(_hPC.get(), &host, &signal));
+        // For the list of programs that run without a window, like the one of _keepProgramsRunning.
+        const auto description = fmt::format(FMT_COMPILE(L"{}\n{}"), _profileGuid, _startingTitle.empty() ? std::wstring_view{ _clientName } : std::wstring_view{ _startingTitle });
+        _held = ::Mullion::Keeper::Hold(_sessionId, _pipe.get(), signal, host, _piClient.hProcess, description);
+    }
+
+    // The console host closes its programs once nobody has the other end of its signal pipe, and so
+    // the keeper has to let go of it as well.
+    void ConptyConnection::_endHold() noexcept
+    {
+        const std::lock_guard guard{ _holdLock };
+        _mayHold = false;
+        if (std::exchange(_held, false))
+        {
+            ::Mullion::Keeper::End(_sessionId);
+        }
+    }
+
+    safe_void_coroutine ConptyConnection::StartAgainAfterCrash(const winrt::hstring record, const winrt::hstring program)
+    {
+        co_await winrt::resume_background();
+        ::Mullion::Keeper::Watch(std::wstring{ record }, std::wstring{ program });
     }
 
     TerminalConnection::ConptyConnection ConptyConnection::FindKept(const winrt::guid& sessionId)
@@ -1041,9 +1100,16 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             _keptOutput = {};
         });
 
-        // In pieces, so that the window doesn't have to wait for all of it.
         std::wstring wstr;
-        for (std::string_view rest{ _keptOutput }; !rest.empty() && !_isStateAtOrBeyond(ConnectionState::Closing);)
+        const auto parts = ::Mullion::KeptScreen::Split(_keptOutput);
+        if (parts.found && !_isStateAtOrBeyond(ConnectionState::Closing))
+        {
+            LOG_IF_FAILED(til::u8u16(parts.rows, wstr));
+            ScreenFollows.raise(*this, winrt::hstring{ wstr });
+        }
+
+        // In pieces, so that the window doesn't have to wait for all of it.
+        for (auto rest = parts.screen; !rest.empty() && !_isStateAtOrBeyond(ConnectionState::Closing);)
         {
             const auto piece = rest.substr(0, 128 * 1024);
             rest.remove_prefix(piece.size());
@@ -1070,6 +1136,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             ::Mullion::Keeper::End(_sessionId);
         }
         _withKeeper = false;
+        _endHold();
 
         // This will signal ConPTY to send out a CTRL_CLOSE_EVENT to all attached clients.
         // Once they're all disconnected it'll close its half of the pipes.
@@ -1339,6 +1406,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
     safe_void_coroutine ConptyConnection::final_release(std::unique_ptr<ConptyConnection> connection)
     {
         co_await winrt::resume_background(); // move to background
+        connection->_endHold(); // in case nobody called Close()
         connection.reset(); // explicitly destruct
     }
 }

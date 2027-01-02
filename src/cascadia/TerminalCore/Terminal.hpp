@@ -188,6 +188,7 @@ public:
     til::CoordType MainBufferUsedRows() const;
     SerializationResult SerializeMainBuffer(SerializationProgress& progress, size_t maxLength, std::wstring& buffer) const;
     std::wstring SerializeScreen();
+    void MakeRoomForScreen(std::wstring_view rows);
 
 #pragma region ITerminalApi
     // These methods are defined in TerminalApi.cpp

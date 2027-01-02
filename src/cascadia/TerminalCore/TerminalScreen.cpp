@@ -6,38 +6,11 @@
 
 #include "pch.h"
 #include "Terminal.hpp"
+#include "../inc/KeptScreen.h"
+#include "../../terminal/adapter/TerminalState.hpp"
 
 using namespace Microsoft::Terminal::Core;
 using namespace Microsoft::Console::VirtualTerminal;
-
-// The part of an answer that starts after the marker.
-static std::wstring_view _answerAfter(const std::wstring_view answer, const std::wstring_view marker) noexcept
-{
-    const auto position = answer.find(marker);
-    if (position == std::wstring_view::npos)
-    {
-        return {};
-    }
-    const auto rest = answer.substr(position + marker.size());
-    // Up to the string terminator, ESC \ or the 8-bit one.
-    return rest.substr(0, rest.find_first_of(L"\x1b\x9c"));
-}
-
-// Rows of a buffer, to be printed from the top left on. After this, the cursor is anywhere.
-static void _appendRows(const TextBuffer& buffer, const til::CoordType firstRow, std::wstring& text)
-{
-    const auto lastRow = buffer.GetLastNonSpaceCharacter(nullptr).y;
-    if (firstRow <= lastRow)
-    {
-        TextBuffer::SerializationState state;
-        buffer.SerializeRows(firstRow, lastRow, SIZE_MAX, state, text);
-        // Below the last row of the screen, this would scroll it.
-        if (text.ends_with(L"\r\n"))
-        {
-            text.resize(text.size() - 2);
-        }
-    }
-}
 
 // Method Description:
 // - Describes the screen and the state of the terminal, for a new terminal with the same
@@ -60,9 +33,6 @@ std::wstring Terminal::SerializeScreen()
         _stateMachine->ProcessString(question);
         return answer;
     };
-    const auto isEnabled = [&](const std::wstring_view mode) {
-        return ask(fmt::format(FMT_COMPILE(L"\x1b[{}$p"), mode)).find(L";1$y") != std::wstring::npos;
-    };
 
     std::wstring screen;
     const auto height = _mutableViewport.Height();
@@ -77,29 +47,17 @@ std::wstring Terminal::SerializeScreen()
         screen.append(L"\r\n");
     }
     screen.append(L"\x1b[H\x1b[J");
-    _appendRows(*_mainBuffer, top, screen);
+    TerminalState::AppendRows(screen, *_mainBuffer, top, lastRow);
 
     if (_inAltBuffer())
     {
         // Where the cursor is when the program leaves it.
         const auto cursor = _mainBuffer->GetCursor().GetPosition();
         fmt::format_to(std::back_inserter(screen), FMT_COMPILE(L"\x1b[m\x1b[{};{}H\x1b[?1049h\x1b[H"), cursor.y - top + 1, cursor.x + 1);
-        _appendRows(*_altBuffer, 0, screen);
+        TerminalState::AppendRows(screen, *_altBuffer, 0, _altBuffer->GetLastNonSpaceCharacter(nullptr).y);
     }
 
-    // Those that are off in a new terminal...
-    for (const std::wstring_view mode : { L"4", L"20", L"?1", L"?5", L"?66", L"?67", L"?69", L"?80", L"?117", L"?1000", L"?1002", L"?1003", L"?1004", L"?1005", L"?1006", L"?2004", L"?9001" })
-    {
-        if (isEnabled(mode))
-        {
-            fmt::format_to(std::back_inserter(screen), FMT_COMPILE(L"\x1b[{}h"), mode);
-        }
-    }
-    // ...and those that are on.
-    for (const std::wstring_view mode : { L"?7", L"?8", L"?25", L"?1007" })
-    {
-        fmt::format_to(std::back_inserter(screen), FMT_COMPILE(L"\x1b[{}{}"), mode, isEnabled(mode) ? L'h' : L'l');
-    }
+    TerminalState::AppendModes(screen, _GetMutableViewport().Height(), ask);
 
     if (const auto answer = ask(L"\x1b[?u"); !answer.empty())
     {
@@ -107,25 +65,9 @@ std::wstring Terminal::SerializeScreen()
         fmt::format_to(std::back_inserter(screen), FMT_COMPILE(L"\x1b[={};1u"), flags.substr(0, flags.find(L'u')));
     }
 
-    // Margins are only there if they are not the whole screen. The new one can have another size.
-    if (const auto answer = ask(L"\x1bP$qr\x1b\\"); !answer.empty())
-    {
-        const auto margins = _answerAfter(answer, L"1$r");
-        if (margins != fmt::format(FMT_COMPILE(L"1;{}r"), _GetMutableViewport().Height()))
-        {
-            screen.append(L"\x1b[").append(margins);
-        }
-    }
-    if (isEnabled(L"?69"))
-    {
-        screen.append(L"\x1b[").append(_answerAfter(ask(L"\x1bP$qs\x1b\\"), L"1$r"));
-    }
-
-    screen.append(L"\x1bP2$t").append(_answerAfter(ask(L"\x1b[2$w"), L"2$u")).append(L"\x1b\\");
-
     if (_activeBuffer().GetCursor().GetType() != GetUserDefaultCursorStyle().first)
     {
-        screen.append(L"\x1b[").append(_answerAfter(ask(L"\x1bP$q q\x1b\\"), L"1$r"));
+        TerminalState::AppendCursorStyle(screen, ask);
     }
 
     // Colors that a program has changed. The others follow the color scheme.
@@ -151,11 +93,42 @@ std::wstring Terminal::SerializeScreen()
         screen.append(L"\x1b]2;").append(*_title).append(L"\x1b\\");
     }
 
-    // The cursor comes last, because some of the above moves it. This also has the character
-    // sets, and whether the next character goes to the next line.
-    screen.append(L"\x1bP1$t").append(_answerAfter(ask(L"\x1b[1$w"), L"1$u")).append(L"\x1b\\");
-    screen.append(L"\x1b[").append(_answerAfter(ask(L"\x1bP$qm\x1b\\"), L"1$r"));
+    TerminalState::AppendCursor(screen, ask);
 
     screen.append(unfinished);
     return screen;
+}
+
+// Method Description:
+// - For a program that has outlived a crash. Its screen is printed next, from the top left on, and
+//   the saved text above may end with some of the same rows. Moves that part, or the end of the
+//   text, to the top of the viewport. See KeptScreen.h.
+// Arguments:
+// - rows: the text of the rows of that screen.
+void Terminal::MakeRoomForScreen(const std::wstring_view rows)
+{
+    _assertLocked();
+
+    const auto height = _mutableViewport.Height();
+    auto lastRow = _mainBuffer->GetLastNonSpaceCharacter(nullptr).y;
+    std::vector<std::wstring_view> saved;
+    for (auto row = std::max(0, lastRow - height + 1); row <= lastRow; ++row)
+    {
+        saved.push_back(Mullion::KeptScreen::WithoutTrailingSpaces(_mainBuffer->GetRowByOffset(row).GetText()));
+    }
+    if (lastRow == 0 && saved.front().empty())
+    {
+        // There's no text at all.
+        saved.clear();
+        lastRow = -1;
+    }
+
+    const auto overlap = gsl::narrow_cast<til::CoordType>(Mullion::KeptScreen::FindOverlap(saved, Mullion::KeptScreen::SplitRows(rows)));
+    const auto top = lastRow + 1 - overlap;
+    std::wstring text{ L"\x1b[m" };
+    for (auto row = _mainBuffer->GetCursor().GetPosition().y; row < top + height - 1; ++row)
+    {
+        text.append(L"\r\n");
+    }
+    _stateMachine->ProcessString(text);
 }

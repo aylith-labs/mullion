@@ -47,6 +47,7 @@ typedef struct _PseudoConsole
 #define PTY_SIGNAL_CLEAR_WINDOW (2u)
 #define PTY_SIGNAL_REPARENT_WINDOW (3u)
 #define PTY_SIGNAL_SET_CELL_SIZE (4u)
+// 5 is sent by the session keeper, see cascadia/inc/KeptScreen.h.
 #define PTY_SIGNAL_RESIZE_WINDOW (8u)
 
 // CreatePseudoConsole Flags

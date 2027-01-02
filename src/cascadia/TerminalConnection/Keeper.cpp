@@ -127,7 +127,7 @@ namespace
 }
 
 // Without a keeper, and without having to start one, this returns nothing.
-static std::optional<Connection> _connect(const bool start)
+static std::optional<Connection> _connect(const bool start, const Generation generation = Generation::WithHold)
 {
     if (s_directory.empty())
     {
@@ -135,7 +135,7 @@ static std::optional<Connection> _connect(const bool start)
     }
 
     const auto instance = _instance();
-    const auto name = PipeName(instance);
+    const auto name = PipeName(instance, generation);
     auto started = false;
     const auto deadline = GetTickCount64() + 5'000;
     for (;;)
@@ -176,8 +176,10 @@ static std::optional<Connection> _connect(const bool start)
     }
 }
 
-bool Mullion::Keeper::Put(const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output) noexcept
-try
+// The keeper that was left by an earlier version still has the sessions it was given.
+static constexpr std::array generations{ Generation::WithHold, Generation::First };
+
+static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output)
 {
     const auto connection = _connect(true);
     if (!connection)
@@ -200,12 +202,19 @@ try
         return reinterpret_cast<uint64_t>(result);
     };
 
-    Message message{ .op = Op::Put, .session = id };
+    Message message{ .op = op, .session = id };
     message.handles.pipe = copy(pipe);
     message.handles.signal = copy(signal);
     message.handles.host = copy(host);
     message.handles.client = copy(client);
     message.since = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    if (op == Op::Hold)
+    {
+        // The console host that we start can print its screen again. One that was started by an
+        // earlier version may not, and ends if it's asked to.
+        const auto version = [](const std::filesystem::path& program) { return program.parent_path().filename(); };
+        message.count = version(wil::QueryFullProcessImageNameW<std::wstring>(host)) == version(ConsoleHost()) ? 1 : 0;
+    }
 
     Channel channel{ connection->pipe.get() };
     channel.Send(message, text.substr(0, MaxText), output);
@@ -213,6 +222,44 @@ try
     std::wstring answerText;
     std::string answerData;
     return channel.Receive(answerText, answerData).op == Op::Ok;
+}
+
+bool Mullion::Keeper::Put(const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output) noexcept
+try
+{
+    return _give(Op::Put, id, pipe, signal, host, client, text, output);
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
+}
+
+bool Mullion::Keeper::Hold(const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text) noexcept
+try
+{
+    return _give(Op::Hold, id, pipe, signal, host, client, text, {});
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
+}
+
+bool Mullion::Keeper::Watch(const std::wstring& record, const std::wstring& program) noexcept
+try
+{
+    const auto connection = _connect(true);
+    if (!connection)
+    {
+        return false;
+    }
+
+    Channel channel{ connection->pipe.get() };
+    channel.Send({ .op = Op::Watch }, record + L"\n" + program);
+    std::wstring text;
+    std::string data;
+    return channel.Receive(text, data).op == Op::Ok;
 }
 catch (...)
 {
@@ -223,27 +270,31 @@ catch (...)
 std::optional<Session> Mullion::Keeper::Take(const winrt::guid& id) noexcept
 try
 {
-    const auto connection = _connect(false);
-    if (!connection)
+    for (const auto generation : generations)
     {
-        return std::nullopt;
-    }
+        const auto connection = _connect(false, generation);
+        if (!connection)
+        {
+            continue;
+        }
 
-    Channel channel{ connection->pipe.get() };
-    channel.Send({ .op = Op::Take, .session = id });
-    Session session;
-    std::wstring text;
-    const auto message = channel.Receive(text, session.output);
-    if (message.op != Op::Ok)
-    {
-        return std::nullopt;
+        Channel channel{ connection->pipe.get() };
+        channel.Send({ .op = Op::Take, .session = id });
+        Session session;
+        std::wstring text;
+        const auto message = channel.Receive(text, session.output);
+        if (message.op != Op::Ok)
+        {
+            continue;
+        }
+        session.pipe.reset(reinterpret_cast<HANDLE>(message.handles.pipe));
+        session.signal.reset(reinterpret_cast<HANDLE>(message.handles.signal));
+        session.host.reset(reinterpret_cast<HANDLE>(message.handles.host));
+        session.client.reset(reinterpret_cast<HANDLE>(message.handles.client));
+        session.running = message.running != 0;
+        return session;
     }
-    session.pipe.reset(reinterpret_cast<HANDLE>(message.handles.pipe));
-    session.signal.reset(reinterpret_cast<HANDLE>(message.handles.signal));
-    session.host.reset(reinterpret_cast<HANDLE>(message.handles.host));
-    session.client.reset(reinterpret_cast<HANDLE>(message.handles.client));
-    session.running = message.running != 0;
-    return session;
+    return std::nullopt;
 }
 catch (...)
 {
@@ -255,8 +306,14 @@ std::vector<Description> Mullion::Keeper::List() noexcept
 try
 {
     std::vector<Description> sessions;
-    if (const auto connection = _connect(false))
+    for (const auto generation : generations)
     {
+        const auto connection = _connect(false, generation);
+        if (!connection)
+        {
+            continue;
+        }
+
         Channel channel{ connection->pipe.get() };
         channel.Send({ .op = Op::List });
         std::wstring text;
@@ -279,13 +336,19 @@ catch (...)
 void Mullion::Keeper::End(const winrt::guid& id) noexcept
 try
 {
-    if (const auto connection = _connect(false))
+    for (const auto generation : generations)
     {
-        Channel channel{ connection->pipe.get() };
-        channel.Send({ .op = Op::End, .session = id });
-        std::wstring text;
-        std::string data;
-        channel.Receive(text, data);
+        if (const auto connection = _connect(false, generation))
+        {
+            Channel channel{ connection->pipe.get() };
+            channel.Send({ .op = Op::End, .session = id });
+            std::wstring text;
+            std::string data;
+            if (channel.Receive(text, data).op == Op::Ok)
+            {
+                return;
+            }
+        }
     }
 }
 CATCH_LOG()

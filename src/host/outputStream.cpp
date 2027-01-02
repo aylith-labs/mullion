@@ -49,6 +49,12 @@ void ConhostInternalGetSet::UnknownSequence() noexcept
 // - <none>
 void ConhostInternalGetSet::ReturnResponse(const std::wstring_view response)
 {
+    if (AnswerTo)
+    {
+        AnswerTo->append(response);
+        return;
+    }
+
     auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
 
     // ConPTY should not respond to requests. That's the job of the terminal.

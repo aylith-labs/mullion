@@ -8,7 +8,9 @@
 #include "output.h"
 #include "handle.h"
 #include "_stream.h"
+#include "../cascadia/inc/KeptScreen.h"
 #include "../interactivity/inc/ServiceLocator.hpp"
+#include "../terminal/adapter/TerminalState.hpp"
 
 using namespace Microsoft::Console;
 using namespace Microsoft::Console::Interactivity;
@@ -166,6 +168,11 @@ try
             _DoSetCellSize(msg);
             break;
         }
+        case PtySignal::PrintScreen:
+        {
+            _DoPrintScreen();
+            break;
+        }
         default:
             THROW_HR(E_UNEXPECTED);
         }
@@ -277,6 +284,100 @@ void PtySignalInputThread::_DoSetCellSize(const CellSizeData& data) const noexce
         ServiceLocator::LocateGlobals().ptyCellSize = { data.width, data.height };
     }
 }
+
+// Method Description:
+// - The terminal at the other end has crashed, and another one takes its place. It knows nothing
+//   about the screen, and so this prints all there is to know: the text, and the state that comes
+//   with it. The program isn't involved, and what it prints next continues from there.
+// - Things that only a terminal knows are lost: the colors that a program has changed, and the
+//   flags of the kitty keyboard protocol.
+// Arguments:
+// - <none>
+// Return Value:
+// - <none>
+void PtySignalInputThread::_DoPrintScreen()
+try
+{
+    LockConsole();
+    auto Unlock = wil::scope_exit([&] { UnlockConsole(); });
+
+    if (!_consoleConnected)
+    {
+        return;
+    }
+
+    auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
+    const auto& main = gci.GetActiveOutputBuffer().GetMainBuffer();
+    const auto& active = gci.GetActiveOutputBuffer().GetActiveBuffer();
+    auto& stateMachine = _api.GetStateMachine();
+
+    // The rest of it is what the program prints next. We have to wait for it as well.
+    const auto unfinished = stateMachine.TakeUnfinishedSequence();
+
+    const auto ask = [&](const std::wstring_view question) {
+        std::wstring answer;
+        ConhostInternalGetSet::AnswerTo = &answer;
+        const auto restore = wil::scope_exit([&]() noexcept { ConhostInternalGetSet::AnswerTo = nullptr; });
+        stateMachine.ProcessString(question);
+        return answer;
+    };
+    const auto lastRowOf = [](const SCREEN_INFORMATION& screenInfo) {
+        const auto viewport = screenInfo.GetVirtualViewport();
+        return screenInfo.GetTextBuffer().GetLastNonSpaceCharacter(&viewport).y;
+    };
+
+    const auto& buffer = main.GetTextBuffer();
+    const auto top = main.GetVirtualViewport().Top();
+    const auto lastRow = lastRowOf(main);
+
+    std::wstring rows;
+    for (auto row = top; row <= lastRow; ++row)
+    {
+        for (const auto ch : Mullion::KeptScreen::WithoutTrailingSpaces(buffer.GetRowByOffset(row).GetText()))
+        {
+            rows.push_back(ch < L' ' || (ch >= L'\x7f' && ch <= L'\x9f') ? L' ' : ch);
+        }
+        rows.push_back(static_cast<wchar_t>(Mullion::KeptScreen::RowSeparator));
+    }
+
+    std::wstring screen{ L"\x1b[m\x1b[H\x1b[J" };
+    TerminalState::AppendRows(screen, buffer, top, lastRow);
+    if (&active != &main)
+    {
+        // Where the cursor is when the program leaves it.
+        const auto cursor = buffer.GetCursor().GetPosition();
+        fmt::format_to(std::back_inserter(screen), FMT_COMPILE(L"\x1b[m\x1b[{};{}H\x1b[?1049h\x1b[H"), cursor.y - top + 1, cursor.x + 1);
+        TerminalState::AppendRows(screen, active.GetTextBuffer(), active.GetVirtualViewport().Top(), lastRowOf(active));
+    }
+    TerminalState::AppendModes(screen, active.GetVirtualViewport().Height(), ask);
+    TerminalState::AppendCursorStyle(screen, ask);
+    if (const auto title = gci.GetTitle(); !title.empty())
+    {
+        screen.append(L"\x1b]2;");
+        for (const auto ch : title)
+        {
+            screen.push_back(ch < L' ' || (ch >= L'\x7f' && ch <= L'\x9f') ? L' ' : ch);
+        }
+        screen.append(L"\x1b\\");
+    }
+    // These are for us, whether or not the program wants them. See VtIo::StartIfNeeded.
+    screen.append(L"\x1b[?1004h\x1b[?9001h");
+    TerminalState::AppendCursor(screen, ask);
+
+    stateMachine.ProcessString(unfinished);
+
+    auto writer = gci.GetVtWriter();
+    // Whatever was cut off there is no part of this.
+    writer.WriteUTF8("\x18");
+    writer.WriteUTF8(Mullion::KeptScreen::Begin);
+    writer.WriteUTF16(rows);
+    writer.WriteUTF8(Mullion::KeptScreen::EndOfRows);
+    writer.WriteUTF16(screen);
+    writer.WriteUTF8(Mullion::KeptScreen::End);
+    writer.WriteUTF16(unfinished);
+    writer.Submit();
+}
+CATCH_LOG()
 
 // Method Description:
 // - Retrieves bytes from the file stream and exits or throws errors should the pipe state

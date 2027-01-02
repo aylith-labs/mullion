@@ -329,6 +329,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         _connectionOutputEventRevoker.revoke();
         _connectionStateChangedRevoker.revoke();
+        _screenFollowsRevoker.revoke();
 
         // One of the tasks for `ITerminalConnection::Close()` is to block until all pending
         // callback calls have completed. This solves the race-condition issue mentioned above.
@@ -428,6 +429,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             if (auto conpty{ newConnection.try_as<TerminalConnection::ConptyConnection>() })
             {
                 conpty.ReparentWindow(_owningHwnd);
+                _screenFollowsRevoker = conpty.ScreenFollows(winrt::auto_revoke, [this](auto&&, const winrt::hstring& rows) {
+                    const auto lock = _terminal->LockForWriting();
+                    _terminal->MakeRoomForScreen(rows);
+                });
             }
 
             // This event is explicitly revoked in the destructor: does not need weak_ref

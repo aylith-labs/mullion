@@ -583,6 +583,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Technically none of these members are destroyed here. Instead, the destructor will call Close()
         // which calls _closeConnection() which in turn manually & safely destroys them in the correct order.
         TerminalConnection::ITerminalConnection::TerminalOutput_revoker _connectionOutputEventRevoker;
+        TerminalConnection::ConptyConnection::ScreenFollows_revoker _screenFollowsRevoker;
         TerminalConnection::ITerminalConnection::StateChanged_revoker _connectionStateChangedRevoker;
         TerminalConnection::ITerminalConnection _connection{ nullptr };
 

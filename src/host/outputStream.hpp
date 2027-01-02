@@ -31,6 +31,8 @@ public:
 
     void UnknownSequence() noexcept override;
     void ReturnResponse(const std::wstring_view response) override;
+    // While this is set, answers end up there. Only with the console locked.
+    static inline std::wstring* AnswerTo = nullptr;
 
     bool IsConPTY() const noexcept override;
     Microsoft::Console::VirtualTerminal::StateMachine& GetStateMachine() override;

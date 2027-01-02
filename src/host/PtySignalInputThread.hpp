@@ -42,6 +42,7 @@ namespace Microsoft::Console
             ClearBuffer = 2,
             SetParent = 3,
             SetCellSize = 4, // Not known to the conhost.exe that ships with Windows.
+            PrintScreen = 5, // That one neither.
             ResizeWindow = 8
         };
 
@@ -79,6 +80,7 @@ namespace Microsoft::Console
         void _DoSetCellSize(const CellSizeData& data) const noexcept;
         void _DoClearBuffer(bool keepCursorRow) const;
         void _DoShowHide(const ShowHideData& data);
+        void _DoPrintScreen();
         void _Shutdown();
 
         wil::unique_hfile _hFile;

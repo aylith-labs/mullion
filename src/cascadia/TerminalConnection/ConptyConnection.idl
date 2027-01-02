@@ -47,6 +47,13 @@ namespace Microsoft.Terminal.TerminalConnection
         static ConptyConnection FindKept(Guid sessionId);
         static KeptSession[] KeptSessions();
         static void EndKept(Guid sessionId);
+        // Raised before the output of a program that has outlived a crash, with the text of the
+        // rows on its screen. That screen is printed next, from the top left on. The saved text
+        // above may end with some of it.
+        event Windows.Foundation.EventHandler<String> ScreenFollows;
+        // Starts the program again if this process crashes. "record" is the file for its
+        // RunRecord.
+        static void StartAgainAfterCrash(String record, String program);
 
         static event NewConnectionHandler NewConnection;
         static void StartInboundListener();

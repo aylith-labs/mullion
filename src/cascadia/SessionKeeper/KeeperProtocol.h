@@ -3,7 +3,8 @@
 //
 // What Mullion and its keeper say to each other. The keeper is a small program that holds on
 // to sessions while no window shows them: their handles, so that they keep running, and what
-// they print. It can be older than the Mullion that talks to it, so nothing here may change
+// they print. It has copies of the handles before that already, for the case that Mullion
+// crashes. It can be older than the Mullion that talks to it, so nothing here may change
 // without a new Version.
 
 #pragma once
@@ -29,6 +30,19 @@ namespace Mullion::Keeper
         Take, // Give it back, with everything it printed since.
         List, // The answer has one message for every session. "count" says how many.
         End, // Close it, like closing its tab would.
+        Hold, // Like Put, but only from the moment on that the sender crashes. Until then it may
+              // End it, which drops the handles, or Put it. "count" is 1 if the console host can
+              // print its screen again.
+        Watch, // Start the sender again if it crashes. The text has the file with its RunRecord,
+               // a line break, and what to start.
+    };
+
+    // A keeper that doesn't know Hold answers Failed, but never closes the handles it was given.
+    // So there is another one for those that do, and the older one is only asked for what it has.
+    enum class Generation
+    {
+        First,
+        WithHold,
     };
 
     // Values of handles, in the process of whoever receives them.
@@ -136,13 +150,13 @@ namespace Mullion::Keeper
     }
 
     // One keeper for each user, level of rights, and copy of Mullion.
-    inline std::wstring PipeName(const std::wstring_view instance)
+    inline std::wstring PipeName(const std::wstring_view instance, const Generation generation = Generation::WithHold)
     {
         const auto token = wil::open_current_access_token(TOKEN_QUERY);
         const auto user = wil::get_token_information<TOKEN_USER>(token.get());
         wil::unique_hlocal_string sid;
         THROW_IF_WIN32_BOOL_FALSE(ConvertSidToStringSidW(user->User.Sid, &sid));
-        std::wstring name{ L"\\\\.\\pipe\\mullion-keeper-" };
+        std::wstring name{ generation == Generation::First ? L"\\\\.\\pipe\\mullion-keeper-" : L"\\\\.\\pipe\\mullion-keeper-2-" };
         name.append(sid.get()).append(L"-").append(std::to_wstring(IntegrityOf(token.get()))).append(L"-").append(instance);
         return name;
     }
