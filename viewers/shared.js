@@ -36,15 +36,16 @@ export function fail(text) {
 
 // Gone is not the same as broken, and the person can do something about it.
 export async function failToOpen(source, what) {
-    let missing = !source;
+    let status = 404;
     if (source) {
         try {
-            missing = (await fetch(source, { method: 'HEAD' })).status === 404;
+            status = (await fetch(source, { method: 'HEAD' })).status;
         } catch {
-            missing = true;
+            // Nobody answers.
         }
     }
-    fail(missing ? 'The file isn’t there anymore. It was moved, renamed or deleted.' : what);
+    fail(status === 404 ? 'The file isn’t there anymore. It was moved, renamed or deleted.' :
+        status === 403 ? 'The file can’t be read. Another program may have it open, or it is on another computer.' : what);
 }
 
 const icons = {
@@ -81,7 +82,7 @@ export function hasCommandKey(event) {
 }
 
 // Ctrl with plus, minus and zero, and Ctrl with the wheel, which is also what a pinch on
-// a touchpad arrives as. The app would make the whole page larger instead.
+// a touchpad arrives as, except in WebKit, which has events for it. The app would make the whole page larger instead.
 export function onZoom(element, { by, reset }) {
     addEventListener('keydown', event => {
         if (!hasCommandKey(event)) {
@@ -104,4 +105,14 @@ export function onZoom(element, { by, reset }) {
             by(Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) / 200), event);
         }
     }, { passive: false });
+    let pinched = 1;
+    element.addEventListener('gesturestart', event => {
+        event.preventDefault();
+        pinched = 1;
+    });
+    element.addEventListener('gesturechange', event => {
+        event.preventDefault();
+        by(event.scale / pinched, event);
+        pinched = event.scale;
+    });
 }

@@ -192,6 +192,13 @@ namespace Microsoft::Terminal::ViewerInput
         return type ? type->type : std::wstring_view{ L"application/octet-stream" };
     }
 
+    // What a page knows the file as. SmartScreen may look up the address of a page, and
+    // what somebody's files are called is not for that.
+    inline std::wstring AliasOf(const std::wstring_view file)
+    {
+        return L"open" + std::wstring{ file.substr(std::min(file.rfind(L'.'), file.size())) };
+    }
+
     // The page for this file, which then asks for the file. Empty without a viewer.
     inline std::wstring PageAddress(const std::wstring_view file, const bool dark)
     {
@@ -213,14 +220,11 @@ namespace Microsoft::Terminal::ViewerInput
         default:
             return {};
         }
-        const auto name = details::escape(NameOf(file));
         std::wstring address{ Origin };
         address += L"viewers/";
         address += folder;
         address += L"/index.html?src=";
-        address += details::escape(L"../../file/" + name);
-        address += L"&name=";
-        address += name;
+        address += details::escape(L"../../file/" + AliasOf(file));
         address += dark ? L"&theme=dark" : L"&theme=light";
         return address;
     }
@@ -261,7 +265,7 @@ namespace Microsoft::Terminal::ViewerInput
         }
         auto path = details::unescape(address.substr(fromPages ? pages.size() : files.size()));
         const auto name = NameOf(file);
-        if (path && !fromPages && *path == name)
+        if (path && !fromPages && *path == AliasOf(file))
         {
             return { Wanted::From::File, std::wstring{ file } };
         }

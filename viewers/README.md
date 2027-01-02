@@ -14,7 +14,9 @@ HTML, CSS and JavaScript without a build step, and the same folder is used on Wi
 ## What the app does
 
 - It opens `viewers/<kind>/index.html?src=<address>&name=<file name>&theme=dark|light`. `src` is
-  relative to that page. Addresses with a scheme or a host are refused.
+  relative to that page. Addresses with a scheme or a host are refused. `name` can be left out.
+  Mullion does that, and calls the file `open.pdf` in `src`: SmartScreen may look up the
+  addresses that a WebView2 goes to, and what your files are called is nobody's business.
 - It serves these files and the one that was opened, answers byte-range requests (a video and a
   long PDF need them), and blocks everything else. A 3D model may be made of several files, so
   for `.gltf` and `.obj` it also serves what lies beside it.
@@ -54,5 +56,6 @@ Copied unchanged from the packages on npm, and only the files that are used.
 | Draco decoder | with three.js | Apache 2.0 | `3d/three/addons/libs/draco/` |
 | meshoptimizer decoder | 1.3, with three.js | MIT | `3d/three/addons/libs/` |
 
-The `legacy` build of pdf.js is there for the web view of older macOS versions. The inline
+The `legacy` build of pdf.js is there for the web view of older macOS versions. The 3D page
+needs Safari 16.4, the first with import maps. The inline
 `importmap` in `3d/index.html` is allowed by its hash, so a change to it needs a new hash.

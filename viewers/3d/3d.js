@@ -88,6 +88,21 @@ manager.setURLModifier(url => {
     return resolved.startsWith(folder) || resolved.startsWith(new URL('.', import.meta.url).href) ? resolved : 'data:,';
 });
 
+// The pictures on an OBJ arrive after it is drawn. One that doesn't would leave black.
+manager.onLoad = () => {
+    scene.traverse(({ material }) => {
+        for (const one of [material ?? []].flat()) {
+            for (const key in one) {
+                if (one[key]?.isTexture && !one[key].image) {
+                    one[key] = null;
+                    one.needsUpdate = true;
+                }
+            }
+        }
+    });
+    draw();
+};
+
 class Unsupported extends Error {}
 
 async function readGltf(data) {
@@ -115,7 +130,7 @@ async function readObj(data) {
     ]);
     const text = new TextDecoder().decode(data);
     const loader = new OBJLoader(manager);
-    const library = /^mtllib\s+(.+?)\s*$/m.exec(text)?.[1];
+    const library = /^mtllib[ \t]+(.+)$/m.exec(text)?.[1].trim();
     if (library) {
         try {
             const materials = await new MTLLoader(manager).setPath(folder).loadAsync(library);
@@ -195,17 +210,27 @@ function play(button, on) {
     draw();
 }
 
-// Turned with the arrow keys, which OrbitControls keeps for moving sideways.
+// The arrow keys turn it, and with Shift they move it. OrbitControls has it the other way
+// around, and only the first.
 canvas.addEventListener('keydown', event => {
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (by && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    if (by && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const away = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-        away.theta += by[0] * 0.15;
-        away.phi += by[1] * 0.15;
-        away.makeSafe();
-        camera.position.setFromSpherical(away).add(controls.target);
+        const away = camera.position.clone().sub(controls.target);
+        if (event.shiftKey) {
+            const step = away.length() * 0.05;
+            const move = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0).multiplyScalar(by[0] * step)
+                .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), -by[1] * step);
+            camera.position.add(move);
+            controls.target.add(move);
+        } else {
+            const turned = new THREE.Spherical().setFromVector3(away);
+            turned.theta += by[0] * 0.15;
+            turned.phi += by[1] * 0.15;
+            turned.makeSafe();
+            camera.position.setFromSpherical(turned).add(controls.target);
+        }
         controls.update();
         draw();
     }

@@ -49,6 +49,25 @@ body {
     font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
+/* For a file that takes its time. One that opens at once never shows it. */
+body:not(.shown, .failed)::before {
+    content: "Opening…";
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--quiet);
+    opacity: 0;
+    pointer-events: none;
+    animation: opening 0.2s 0.8s forwards;
+}
+
+@keyframes opening {
+    to {
+        opacity: 1;
+    }
+}
+
 .bar {
     display: flex;
     flex: none;

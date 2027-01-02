@@ -26,6 +26,7 @@ machine, over SSH or on a network share, don't open in one.
 | Ctrl+F | In a PDF: find. Enter and Shift+Enter go through the matches, Esc closes |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0, Ctrl+wheel | Zoom |
 | Arrow keys | Scroll a PDF, turn a model, move a drawing that is larger than the pane |
+| Shift+arrow keys | Move a model |
 | Space | Play or pause a video |
 
 ## Why a file can't do harm

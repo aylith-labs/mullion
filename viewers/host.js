@@ -10,7 +10,8 @@
 const app = window.chrome?.webview ?? window.webkit?.messageHandlers?.host;
 const parameters = new URLSearchParams(location.search);
 
-export const name = parameters.get('name') || 'File';
+// Left out, the page is called what it shows: "PDF", "Video".
+export const name = parameters.get('name') || document.title;
 
 // The file, or null when what was asked for isn't beside this page: a viewer shows what
 // the app gives it, and never an address.
@@ -47,5 +48,7 @@ globalThis.fromApp = message => {
 window.chrome?.webview?.addEventListener('message', event => globalThis.fromApp(event.data));
 
 setTheme(parameters.get('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-document.title = name;
-post({ type: 'title', text: name });
+if (parameters.has('name')) {
+    document.title = name;
+    post({ type: 'title', text: name });
+}

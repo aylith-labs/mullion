@@ -64,10 +64,9 @@ namespace ControlUnitTests
 
     void ViewerInputTests::MakesThePageAddress()
     {
-        VERIFY_ARE_EQUAL(std::wstring{ L"https://mullion-viewer.invalid/viewers/pdf/index.html?src=..%2F..%2Ffile%2Fa.pdf&name=a.pdf&theme=dark" }, PageAddress(L"C:\\x\\a.pdf", true));
-        // The name is escaped once for the address in `src`, and that once more.
-        VERIFY_ARE_EQUAL(std::wstring{ L"https://mullion-viewer.invalid/viewers/3d/index.html?src=..%2F..%2Ffile%2Fa%2526b%2520%25231.glb&name=a%26b%20%231.glb&theme=light" }, PageAddress(L"C:\\x\\a&b #1.glb", false));
-        VERIFY_ARE_EQUAL(std::wstring{ L"https://mullion-viewer.invalid/viewers/video/index.html?src=..%2F..%2Ffile%2F%25C3%25A9.mp4&name=%C3%A9.mp4&theme=dark" }, PageAddress(L"\u00e9.mp4", true));
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://mullion-viewer.invalid/viewers/pdf/index.html?src=..%2F..%2Ffile%2Fopen.pdf&theme=dark" }, PageAddress(L"C:\\x\\salaries 2026.pdf", true));
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://mullion-viewer.invalid/viewers/3d/index.html?src=..%2F..%2Ffile%2Fopen.glb&theme=light" }, PageAddress(L"C:\\x\\a&b #1.glb", false));
+        VERIFY_ARE_EQUAL(std::wstring{ L"https://mullion-viewer.invalid/viewers/video/index.html?src=..%2F..%2Ffile%2Fopen.MP4&theme=dark" }, PageAddress(L"\u00e9.MP4", true));
         VERIFY_ARE_EQUAL(std::wstring{}, PageAddress(L"C:\\x\\a.txt", true));
     }
 
@@ -77,16 +76,18 @@ namespace ControlUnitTests
         constexpr auto file = L"C:\\x\\a&b #1.pdf";
         _finds(L"https://mullion-viewer.invalid/viewers/pdf/index.html?src=x&theme=dark", file, Viewers, L"pdf\\index.html");
         _finds(L"https://mullion-viewer.invalid/viewers/host.js", file, Viewers, L"host.js");
-        _finds(L"https://mullion-viewer.invalid/file/a%26b%20%231.pdf", file, File, file);
-        _finds(L"https://mullion-viewer.invalid/file/a&b%20%231.pdf#page=2", file, File, file);
-        _finds(L"https://mullion-viewer.invalid/file/%C3%A9.mp4", L"C:\\x\\\u00e9.mp4", File, L"C:\\x\\\u00e9.mp4");
+        _finds(L"https://mullion-viewer.invalid/file/open.pdf", file, File, file);
+        _finds(L"https://mullion-viewer.invalid/file/open.pdf#page=2", file, File, file);
+        _finds(L"https://mullion-viewer.invalid/file/open%2Emp4", L"C:\\x\\\u00e9.mp4", File, L"C:\\x\\\u00e9.mp4");
+        // Not by its own name.
+        _finds(L"https://mullion-viewer.invalid/file/a%26b%20%231.pdf", file, Nowhere, L"");
     }
 
     void ViewerInputTests::FindsThePartsOfAModel()
     {
         using enum Wanted::From;
         constexpr auto model = L"C:\\x\\car.gltf";
-        _finds(L"https://mullion-viewer.invalid/file/car.gltf", model, File, model);
+        _finds(L"https://mullion-viewer.invalid/file/open.gltf", model, File, model);
         _finds(L"https://mullion-viewer.invalid/file/car.bin", model, File, L"C:\\x\\car.bin");
         _finds(L"https://mullion-viewer.invalid/file/textures/red%20paint.PNG", model, File, L"C:\\x\\textures\\red paint.PNG");
         _finds(L"https://mullion-viewer.invalid/file/car.mtl", L"C:\\x\\car.OBJ", File, L"C:\\x\\car.mtl");

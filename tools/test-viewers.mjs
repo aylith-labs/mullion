@@ -107,6 +107,23 @@ function obj({ positions, normals, indices }) {
     return rows.join('\n');
 }
 
+// The objects by number, as they stand in the file.
+function pdf(objects) {
+    const last = Math.max(...Object.keys(objects).map(Number));
+    const at = {};
+    let text = '%PDF-1.7\n';
+    for (const number in objects) {
+        at[number] = text.length;
+        text += `${number} 0 obj\n${objects[number]}\nendobj\n`;
+    }
+    const table = text.length;
+    text += `xref\n0 ${last + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= last; i++) {
+        text += at[i] ? `${String(at[i]).padStart(10, '0')} 00000 n \n` : '0000000000 00001 f \n';
+    }
+    return `${text}trailer\n<</Size ${last + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF\n`;
+}
+
 const write = (name, data) => writeFileSync(join(files, name), data);
 const mesh = knot();
 const model = gltf(mesh);
@@ -122,6 +139,19 @@ writeFileSync(join(work, 'secret.bin'), model.buffer);
 write('empty.gltf', JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [] }] }));
 write('model.fbx', 'FBX');
 write('wheel.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><style>@keyframes t{to{transform:rotate(360deg)}}g{animation:t 6s linear infinite;transform-origin:120px 120px}</style><g fill="none" stroke="#0067c0" stroke-width="10"><circle cx="120" cy="120" r="90"/>${[0, 45, 90, 135].map(a => `<path d="M30 120H210" transform="rotate(${a} 120 120)"/>`).join('')}</g><circle cx="120" cy="120" r="16" fill="#c42b1c"><animate attributeName="r" values="16;26;16" dur="2s" repeatCount="indefinite"/></circle></svg>`);
+write('textured.mtl', 'newmtl paint\nKd 1 1 1\nmap_Kd paint.png\n');
+write('unpainted.mtl', 'newmtl paint\nKd 1 1 1\nmap_Kd gone.png\n');
+for (const library of ['textured', 'unpainted']) {
+    write(`${library}.obj`, `mtllib ${library}.mtl\nv -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl paint\nf 1/1/1 2/2/1 3/3/1 4/4/1\n`);
+}
+write('paint.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQ6z6g132AAUIBACcCBeU6rx6PAAAAAElFTkSuQmCC', 'base64'));
+write('spaces.obj', `mtllib a${' '.repeat(300000)}b\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n`);
+write('adapts.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><style>path{stroke:#000}@media (prefers-color-scheme: dark){path{stroke:#fff}}</style><path d="M8 24h32M24 8v32" stroke-width="6"/></svg>');
+const pdfPage = parent => `<</Type/Page/Parent ${parent} 0 R/MediaBox[0 0 300 300]/Resources<<>>>>`;
+const catalog = '<</Type/Catalog/Pages 2 0 R>>';
+write('no-pages.pdf', pdf({ 1: catalog, 2: '<</Type/Pages/Count 0/Kids[]>>' }));
+write('no-first-page.pdf', pdf({ 1: catalog, 2: '<</Type/Pages/Count 2/Kids[7 0 R 3 0 R]>>', 3: pdfPage(2) }));
+write('a-billion-pages.pdf', pdf({ 1: catalog, 2: '<</Type/Pages/Count 1000000002/Kids[3 0 R 4 0 R 5 0 R]>>', 3: pdfPage(2), 4: '<</Type/Pages/Parent 2 0 R/Count 1000000000/Kids[6 0 R]>>', 5: pdfPage(2), 6: pdfPage(4) }));
 write('white.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><path d="M8 24h32M24 8v32" stroke="#fff" stroke-width="6"/></svg>');
 write('hostile.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><script>top.document.title="taken"</script><image href="https://example.com/x.png" width="9" height="9"/><foreignObject width="50" height="50"><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://example.com"/></foreignObject><rect width="100" height="100" fill="#0a0"/></svg>');
 const noise = Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919 + 13) % 251));
@@ -377,6 +407,56 @@ await test('White drawing gets a dark ground', async () => {
     equal(await page.evaluate(`document.querySelector('.content').dataset.ground`), 'dark', 'ground');
     await page.close();
 });
+await test('Drawing with colors for each theme keeps a ground to be seen on', async () => {
+    const page = await openPage(address('svg', 'adapts.svg', 'light'));
+    await page.until(ready);
+    equal(await page.evaluate(`document.querySelector('.content').dataset.ground`), 'light', 'ground');
+    await page.evaluate(`fromApp({ type: 'theme', value: 'dark' })`);
+    await page.until(`document.querySelector('.content').dataset.ground === 'dark'`);
+    await page.close();
+});
+for (const file of ['textured.obj', 'unpainted.obj', 'spaces.obj']) {
+    await test(`${file} isn’t black`, async () => {
+        const page = await openPage(address('3d', file));
+        await page.until(ready);
+        await sleep(700);
+        const { data } = await page.call('Page.captureScreenshot', { format: 'png', clip: { x: 440, y: 310, width: 20, height: 20, scale: 1 } });
+        const light = await page.evaluate(`(async () => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob('${data}'), c => c.charCodeAt(0))])); const x = new OffscreenCanvas(20, 20).getContext('2d'); x.drawImage(i, 0, 0); return Math.max(...x.getImageData(10, 10, 1, 1).data.slice(0, 3)); })()`);
+        if (light < 60) {
+            throw new Error(`${light} of 255`);
+        }
+        await page.close();
+    });
+}
+await test('Model moves with Shift and an arrow key', async () => {
+    const page = await openPage(address('3d', 'model.glb'));
+    await page.until(ready);
+    const shot = async () => (await page.call('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 60, width: 200, height: 560, scale: 0.5 } })).data;
+    const empty = await shot();
+    for (let i = 0; i < 12; i++) {
+        await page.key('ArrowRight', { modifiers: 8 });
+    }
+    await sleep(600);
+    if (await shot() === empty) {
+        throw new Error('it is where it was');
+    }
+    await page.close();
+});
+await test('Slow pinch makes a PDF larger', async () => {
+    const page = await openPage(address('pdf', 'book.pdf'));
+    await page.until(ready);
+    const percent = () => page.evaluate(`parseInt(document.querySelectorAll('.bar button')[2].textContent)`);
+    const before = await percent();
+    for (let i = 0; i < 100; i++) {
+        await page.call('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 400, y: 300, deltaX: 0, deltaY: -1, modifiers: 2 });
+    }
+    await sleep(300);
+    const by = await percent() / before;
+    if (Math.abs(by - 1.65) > 0.05) {
+        throw new Error(`${by.toFixed(2)} times, not 1.65`);
+    }
+    await page.close();
+});
 await test('Hostile SVG does nothing', async () => {
     const page = await openPage(address('svg', 'hostile.svg'));
     await page.until(ready);
@@ -385,7 +465,7 @@ await test('Hostile SVG does nothing', async () => {
     equal(page.outside, [], 'answers from outside');
     await page.close();
 });
-for (const [file, kind] of [['broken.pdf', 'pdf'], ['nothing.pdf', 'pdf'], ['broken.glb', '3d'], ['nothing.glb', '3d'], ['broken.gltf', '3d'], ['nothing.gltf', '3d'], ['broken.obj', '3d'], ['nothing.obj', '3d'], ['broken.stl', '3d'], ['nothing.stl', '3d'], ['empty.gltf', '3d'], ['reaches-out.gltf', '3d'], ['reaches-up.gltf', '3d'], ['model.fbx', '3d'], ['broken.svg', 'svg'], ['nothing.svg', 'svg'], ['broken.mp4', 'video'], ['nothing.mp4', 'video'], ['gone.pdf', 'pdf'], ['gone.glb', '3d'], ['gone.svg', 'svg'], ['gone.mp4', 'video']]) {
+for (const [file, kind] of [['broken.pdf', 'pdf'], ['nothing.pdf', 'pdf'], ['broken.glb', '3d'], ['nothing.glb', '3d'], ['broken.gltf', '3d'], ['nothing.gltf', '3d'], ['broken.obj', '3d'], ['nothing.obj', '3d'], ['broken.stl', '3d'], ['nothing.stl', '3d'], ['empty.gltf', '3d'], ['reaches-out.gltf', '3d'], ['reaches-up.gltf', '3d'], ['model.fbx', '3d'], ['broken.svg', 'svg'], ['nothing.svg', 'svg'], ['broken.mp4', 'video'], ['nothing.mp4', 'video'], ['no-pages.pdf', 'pdf'], ['no-first-page.pdf', 'pdf'], ['a-billion-pages.pdf', 'pdf'], ['gone.pdf', 'pdf'], ['gone.glb', '3d'], ['gone.svg', 'svg'], ['gone.mp4', 'video']]) {
     await test(`${file} says what is wrong`, async () => {
         const page = await openPage(address(kind, file));
         const text = await page.until(error);

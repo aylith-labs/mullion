@@ -162,6 +162,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         _file = path;
         _title = {};
+        if (_state == BrowserState::Stopped)
+        {
+            // A page that hangs doesn't go anywhere else either.
+            _drop();
+        }
         if (_webView)
         {
             _navigate();
@@ -627,6 +632,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return;
         }
+        if (_isViewer() && _state == BrowserState::Stopped)
+        {
+            _drop();
+        }
         if (_webView)
         {
             _state = BrowserState::Ready;
@@ -731,6 +740,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
         const auto type = message.GetNamedString(L"type", L"");
+        if (_state == BrowserState::Stopped)
+        {
+            // It only took its time.
+            _state = BrowserState::Ready;
+            Changed.raise(*this, nullptr);
+        }
         if (type == L"ready")
         {
             // It may have changed while the page was on its way.
@@ -793,6 +808,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LOG_IF_FAILED(args->get_ProcessFailedKind(&kind));
         switch (kind)
         {
+        case COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE:
+            // A web page may be back in a moment, and has shown something before. A file
+            // that keeps its viewer busy for this long was most likely made to. When it is
+            // only large, the page says so as soon as it is done.
+            if (!_isViewer() || _state == BrowserState::Stopped)
+            {
+                return;
+            }
+            break;
         case COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED:
             // Everything of it is gone, and has to be made anew.
             _drop();

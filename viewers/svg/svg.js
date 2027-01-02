@@ -17,7 +17,9 @@ const value = document.createElement('button');
 value.type = 'button';
 value.dataset.tip = 'Fit to the pane';
 value.addEventListener('click', fit);
+let chosen = false;
 const ground = iconButton('contrast', 'Switch background', () => {
+    chosen = true;
     content.dataset.ground = content.dataset.ground === 'dark' ? 'light' : 'dark';
 });
 bar.append(iconButton('minus', 'Zoom out', () => zoom(1 / 1.2)), value, iconButton('plus', 'Zoom in', () => zoom(1.2)), ground);
@@ -78,6 +80,13 @@ function groundFor() {
         return 'light';
     }
 }
+
+// A drawing may have colors for each theme. It has the new ones two frames later.
+addEventListener('themechange', () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (width && !chosen) {
+        content.dataset.ground = groundFor();
+    }
+})));
 
 onZoom(content, { by: zoom, reset: fit });
 content.addEventListener('dblclick', fit);

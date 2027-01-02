@@ -43,8 +43,20 @@ bar.append(
     iconButton('plus', 'Zoom in', () => zoom(1.2)),
 );
 
+// pdf.js keeps to whole percents. What is left over counts the next time, or a slow pinch
+// would do nothing.
+let rest = 1;
+
 function zoom(by, at) {
     if (viewer.pdfDocument) {
+        rest *= by;
+        const now = viewer.currentScale;
+        const next = Math.round(now * rest * 100) / 100;
+        if (next === now) {
+            return;
+        }
+        by = next / now;
+        rest = next < 0.1 || next > 10 ? 1 : rest / by;
         viewer.updateScale({ scaleFactor: by, drawingDelay: 200, origin: at ? [at.clientX, at.clientY] : undefined });
     }
 }
@@ -106,6 +118,9 @@ function search(type, findPrevious = false) {
 }
 
 function openFind() {
+    if (!viewer.pdfDocument) {
+        return;
+    }
     find.hidden = false;
     const selected = getSelection().toString().trim();
     if (selected && selected.length < 100 && !selected.includes('\n')) {
@@ -152,8 +167,13 @@ addEventListener('keydown', event => {
 const ask = document.querySelector('#password');
 const secret = document.querySelector('#secret');
 
+function asking(on) {
+    ask.hidden = !on;
+    bar.inert = scroll.parentElement.inert = on;
+}
+
 function askPassword(answer, reason) {
-    ask.hidden = false;
+    asking(true);
     if (reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD) {
         ask.querySelector('label').textContent = 'That isn’t the password. Try again.';
     }
@@ -161,10 +181,14 @@ function askPassword(answer, reason) {
     secret.focus();
     ask.onsubmit = event => {
         event.preventDefault();
-        ask.hidden = true;
+        asking(false);
         answer(secret.value);
     };
 }
+
+// A file can claim any number of pages, and each of them takes room before it is drawn.
+const mostPages = 50000;
+const tooLarge = new Error('too many pages');
 
 async function load() {
     const task = pdfjs.getDocument({
@@ -179,6 +203,11 @@ async function load() {
     });
     task.onPassword = askPassword;
     const pdf = await task.promise;
+    if (pdf.numPages > mostPages) {
+        throw tooLarge;
+    }
+    // The viewer says nothing when it can't read the first page.
+    await pdf.getPage(1);
     viewer.setDocument(pdf);
     linkService.setDocument(pdf);
     page.value = 1;
@@ -190,8 +219,8 @@ async function load() {
 if (source) {
     load().catch(error => {
         console.warn(error);
-        ask.hidden = true;
-        if (error?.name === 'UnknownErrorException' && /worker/i.test(error.message)) {
+        asking(false);
+        if (error === tooLarge || (error?.name === 'UnknownErrorException' && /worker/i.test(error.message))) {
             fail('This PDF is too large or too complex to show here.');
         } else {
             failToOpen(source, 'This PDF didn’t open. The file is damaged, or it isn’t a PDF.');
