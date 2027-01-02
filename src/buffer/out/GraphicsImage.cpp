@@ -584,7 +584,8 @@ static std::shared_ptr<const GraphicsImage> s_SixelImageAt(const TextBuffer& buf
 // - position - The cell, in buffer coordinates.
 // Return Value:
 // - The part of the image that's on display, or null if the cell shows none.
-//   An image behind text doesn't count where there is text in front of it.
+//   An image behind text doesn't count where there is text in front of it,
+//   and one behind the cells' own background never does: see below.
 std::shared_ptr<const GraphicsImage> GraphicsLookup::ImageAt(const TextBuffer& buffer, const til::point position)
 {
     const auto size = buffer.GetSize();
@@ -599,6 +600,13 @@ std::shared_ptr<const GraphicsImage> GraphicsLookup::ImageAt(const TextBuffer& b
         for (const auto& ref : row.GetGraphics())
         {
             const auto& placement = *ref.placement;
+            // Below INT32_MIN / 2 an image is drawn behind the background of cells
+            // that have one. Programs draw boxes and page backgrounds that way, and
+            // nobody who presses on one means a picture.
+            if (placement.z < INT32_MIN / 2)
+            {
+                continue;
+            }
             if ((placement.z < 0) == belowText &&
                 position.x >= placement.column &&
                 position.x < placement.column + placement.columns &&

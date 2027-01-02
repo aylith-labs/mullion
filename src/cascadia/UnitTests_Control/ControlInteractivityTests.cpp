@@ -1271,6 +1271,13 @@ namespace ControlUnitTests
         VERIFY_IS_NULL(at(0, 7).get());
         VERIFY_IS_NOT_NULL(at(2, 7).get());
 
+        Log::Comment(L"One behind the cells' own background is decoration, from INT32_MIN / 2 - 1 on");
+        write(L"\x1b[9;1H\x1b_Ga=p,q=2,C=1,i=7,p=4,z=-1073741825,c=4,r=1\x1b\\");
+        VERIFY_IS_NULL(at(0, 8).get());
+        write(L"\x1b_Ga=p,q=2,C=1,i=7,p=5,z=-1073741824,c=2,r=1\x1b\\");
+        VERIFY_IS_NOT_NULL(at(0, 8).get());
+        VERIFY_IS_NULL(at(3, 8).get(), L"only where the other one is");
+
         Log::Comment(L"Placeholder characters");
         write(fmt::format(L"\x1b_Ga=T,q=2,U=1,i=42,f=32,s=2,v=2,c=2,r=1;{}\x1b\\", fourPixels));
         write(L"\x1b[10;1H\x1b[38;5;42m\xDBFB\xDEEE\x0305\x0305\xDBFB\xDEEE\x0305\x030D\x1b[m");
@@ -1397,6 +1404,19 @@ namespace ControlUnitTests
         press(onImage, none);
         release(onImage, none);
         VERIFY_IS_TRUE(took({}));
+
+        Log::Comment(L"The box such a program draws behind its text is no image: Shift selects there");
+        conn->WriteInput(winrt_wstring_to_array_view(L"\x1b[9;1H\x1b_Ga=p,q=2,C=1,i=7,p=2,z=-1073741825,c=12,r=2\x1b\\\x1b[15;1H"));
+        press(cell(1, 9), shift);
+        interactivity->PointerMoved(0, left, WM_MOUSEMOVE, shift, cell(6, 9));
+        release(cell(6, 9), shift);
+        VERIFY_IS_TRUE(took({}));
+        VERIFY_IS_TRUE(core->HasSelection());
+        core->ClearSelection();
+        press(cell(1, 9), shift);
+        release(cell(1, 9), shift);
+        VERIFY_IS_TRUE(took({}), L"nor does a click enlarge it");
+        core->ClearSelection();
         core->_terminal->Write(L"\x1b[?1000l");
 
         Log::Comment(L"Each of the three can be turned off");
