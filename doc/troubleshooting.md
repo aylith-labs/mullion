@@ -491,6 +491,13 @@ For Mullion this means:
   windows, `-w`, `--pos`, `--size` and `nt -p` all work there. Dragging a tab or an
   edge does not: that takes the real mouse, through AgentDriver.
 - No window is ever in front there, so the title bar can be drawn as not active.
+- **A shell that came in over ssh is in session 0**, where there is no desktop at all: the
+  script ends with `-1073741502` (`0xC0000142`) in half a second. `(Get-Process -Id
+  $PID).SessionId` says which one it is. From there, start it through WSL, whose Windows
+  programs run in the session of the user: `ssh <user>@localhost`, then `pwsh.exe -File …`.
+- A web page in a pane can be looked into: start the copy with
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`. Mullion itself
+  never opens one.
 - Don't press what opens a browser or Explorer, or copies: the first two open on the
   real desktop, and the clipboard is shared with it.
 

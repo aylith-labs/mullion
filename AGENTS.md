@@ -566,6 +566,9 @@ does not fail at all.
   is what fails, with `C3779: a function that returns 'auto' cannot be used before
   it is defined`. The editor's pch carries `Media` and `Markup` but not
   `Documents`, so anything building inlines by hand includes it itself.
+- **`_leave` is a keyword.** MSVC reads `_leave`, `_try`, `_except` and `_finally` as the
+  ones with two underscores, so a member called that is `error C2059: syntax error:
+  '__leave'`. The underscore this code puts before private members makes it easy to hit.
 - **`StyleProperty` is on `FrameworkElement`, not `Control`.** `Control` inherits
   `Style`, but the static DP accessor is declared on the base. Same trap with
   **`Grid::SetRow`/`SetColumn`/`SetRowSpan`/`SetColumnSpan`**, which take a
