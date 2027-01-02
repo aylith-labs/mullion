@@ -247,6 +247,16 @@ public:
         }
     }
 
+    void ReceivePlacement(const std::wstring_view /*message*/) override
+    {
+        Log::Comment(L"ReceivePlacement MOCK called...");
+    }
+
+    void ErasePlacements(const std::optional<DispatchTypes::EraseType> /*type*/) override
+    {
+        Log::Comment(L"ErasePlacements MOCK called...");
+    }
+
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override
     {
         Log::Comment(L"InvokeCompletions MOCK called...");

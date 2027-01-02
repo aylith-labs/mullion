@@ -12,6 +12,8 @@
 struct PageAnchor
 {
     int column = 0;
+    // Not any more, once the page was moved or closed. The next one in this row clears it away.
+    bool used = true;
 };
 
 // Nearly no row ever has one. A pointer that is null costs the others the least.

@@ -1566,6 +1566,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
 
             _interactivity->Initialize();
+            _startPages();
 
             if (!_restorePath.empty())
             {
@@ -1579,6 +1580,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         else
         {
             _core->SizeOrScaleChanged(panelWidth, panelHeight, panelScaleX);
+            _startPages();
         }
 
         _core->EnablePainting();
@@ -2923,6 +2925,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _endStarting(false);
             _stopReading();
             _gradient.reset();
+            _stopPages();
             _streamerModeChanged.revoke();
             _hidePressedKeys();
 
@@ -2966,6 +2969,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::Detach()
     {
         _revokers = {};
+        _stopPages();
 
         decltype(_interactivity) old{ nullptr };
         std::swap(old, _interactivity);

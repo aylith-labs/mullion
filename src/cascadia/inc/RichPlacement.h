@@ -778,12 +778,12 @@ namespace Microsoft::Terminal::RichPlacement
         // Whoever enters or leaves the alternate screen finds nothing of the last program there.
         void ClearAlternate()
         {
-            std::erase_if(_placements, [](const auto& placement) { return placement.alternate; });
+            _erase([](const auto& placement) { return placement.alternate; });
         }
 
         void Reset()
         {
-            _placements.clear();
+            _erase([](const auto&) { return true; });
             _contents.clear();
             _transfers.clear();
         }
@@ -791,7 +791,7 @@ namespace Microsoft::Terminal::RichPlacement
         // The person closed it, or its line is gone.
         void Close(const uint64_t serial)
         {
-            std::erase_if(_placements, [=](const auto& placement) { return placement.serial == serial; });
+            _erase([=](const auto& placement) { return placement.serial == serial; });
         }
 
         void SetShowing(const uint64_t serial, const Showing showing)
@@ -893,6 +893,27 @@ namespace Microsoft::Terminal::RichPlacement
         std::map<std::wstring, Entry> _contents;
         std::vector<Transfer> _transfers;
         uint64_t _counter = 0;
+
+        template<typename T>
+        size_t _erase(T&& predicate)
+        {
+            return std::erase_if(_placements, [&](const auto& placement) {
+                const auto gone = predicate(placement);
+                if (gone)
+                {
+                    _letGo(placement);
+                }
+                return gone;
+            });
+        }
+
+        static void _letGo(const Placement& placement)
+        {
+            if (const auto anchor = placement.anchor.lock())
+            {
+                anchor->used = false;
+            }
+        }
 
         // A placement goes with the line that it starts on.
         void _sweep()
@@ -1139,7 +1160,7 @@ namespace Microsoft::Terminal::RichPlacement
             it->window = *window;
             it->hidden = hidden;
             it->alternate = grid.IsAlternate();
-            // The row it was on keeps the old one, which means nothing to anybody now.
+            _letGo(*it);
             it->anchor = hidden ? nullptr : grid.Attach(row, column);
 
             static constexpr std::array<const wchar_t*, 4> names{ L"wait", L"live", L"png", L"text" };
@@ -1172,7 +1193,7 @@ namespace Microsoft::Terminal::RichPlacement
             {
                 return _error(L"EINVAL");
             }
-            const auto removed = std::erase_if(_placements, [&](const auto& placement) {
+            const auto removed = _erase([&](const auto& placement) {
                 return (!id || placement.id == *id) && (!p || placement.number == number);
             });
             if (p)

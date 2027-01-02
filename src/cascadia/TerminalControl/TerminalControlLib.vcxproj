@@ -66,6 +66,8 @@
     <ClInclude Include="WebViewCallbacks.h" />
     <ClInclude Include="WebViewSurface.h" />
     <ClInclude Include="ViewerFiles.h" />
+    <ClInclude Include="PageLayer.h" />
+    <ClInclude Include="InlinePages.h" />
     <ClInclude Include="WebEmbedHost.h">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
     </ClInclude>
@@ -117,6 +119,8 @@
     <ClCompile Include="LinkCard.View.cpp" />
     <ClCompile Include="WebViewSurface.cpp" />
     <ClCompile Include="ViewerFiles.cpp" />
+    <ClCompile Include="InlinePages.cpp" />
+    <ClCompile Include="TermControl.InlinePages.cpp" />
     <ClCompile Include="WebEmbedHost.cpp">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
     </ClCompile>

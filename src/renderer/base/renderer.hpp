@@ -80,6 +80,9 @@ namespace Microsoft::Console::Render
         void SetBackgroundColorChangedCallback(std::function<void()> pfn);
         void SetFrameColorChangedCallback(std::function<void()> pfn);
         void SetRendererEnteredErrorStateCallback(std::function<void()> pfn);
+        // For what lies over the text and has to move with it. The first is called with the
+        // console locked, once a frame is painted. The second right before it is presented.
+        void SetFrameCallbacks(std::function<void()> painted, std::function<void()> presenting);
 
         void UpdateHyperlinkHoveredId(uint16_t id) noexcept;
         void UpdateLastHoveredInterval(const std::optional<interval_tree::IntervalTree<til::point, size_t>::interval>& newInterval, std::vector<interval_tree::IntervalTree<til::point, size_t>::interval> otherParts = {});
@@ -204,6 +207,8 @@ namespace Microsoft::Console::Render
         std::function<void()> _pfnBackgroundColorChanged;
         std::function<void()> _pfnFrameColorChanged;
         std::function<void()> _pfnRendererEnteredErrorState;
+        std::function<void()> _pfnFramePainted;
+        std::function<void()> _pfnFramePresenting;
         bool _isSynchronizingOutput = false;
         bool _forceUpdateViewport = false;
 

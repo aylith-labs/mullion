@@ -19,6 +19,11 @@ namespace Microsoft::Console::VirtualTerminal
     struct MouseButtonState;
 }
 
+namespace Microsoft::Terminal::WebViews
+{
+    class InlinePages;
+}
+
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
     struct ControlCore;
@@ -561,6 +566,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         struct GradientBackground;
         std::shared_ptr<GradientBackground> _gradient;
+
+        // Live pages and files over the output. See InlinePages.h.
+        std::shared_ptr<::Microsoft::Terminal::WebViews::InlinePages> _inlinePages;
+        void _startPages();
+        void _stopPages();
         bool _windowVisible = true;
         void _setBackgroundGradient(const IControlAppearance& appearance);
         void _layoutGradient();

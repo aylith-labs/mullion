@@ -24,6 +24,8 @@
 #include "../../renderer/inc/FontInfoDesired.hpp"
 #include "../../terminal/adapter/ITermDispatch.hpp"
 
+#include "PageLayer.h"
+
 #include <functional>
 
 namespace Microsoft::Console::Render::Atlas
@@ -350,6 +352,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // -------------------------------- Events ---------------------------------------
         std::function<void(CoreScrollPositionUpdate)> ScrollPositionChanged;
 
+        // Draws the live pages and files over the output: see InlinePages.h.
+        void PageLayer(std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> layer);
+
         // -------------------------------- WinRT Events ---------------------------------
         // clang-format off
         til::typed_event<IInspectable, Control::FontSizeChangedArgs> FontSizeChanged;
@@ -525,6 +530,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         float _panelWidth{ 0 };
         float _panelHeight{ 0 };
         float _compositionScale{ 0 };
+
+        // The first two need the console lock. The third is the render thread's own.
+        std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> _pageLayer;
+        ::Microsoft::Terminal::WebViews::PageFrame _pageFrame;
+        std::pair<std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer>, ::Microsoft::Terminal::WebViews::PageFrame> _presentingPages;
+        void _framePainted();
+        void _framePresenting();
         uint8_t _renderFailures{ 0 };
         bool _forceCursorVisible = false;
         bool _windowVisible = true;

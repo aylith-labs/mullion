@@ -1319,6 +1319,10 @@
                                 CompositionScaleChanged="_SwapChainScaleChanged"
                                 DragStarting="_ImageDragStarting"
                                 SizeChanged="_SwapChainSizeChanged">
+                    <!--  Live pages and files over the output: InlinePages.h. They are visuals, and no elements.  -->
+                    <Canvas x:Name="PagesCanvas"
+                            AutomationProperties.AccessibilityView="Raw"
+                            IsHitTestVisible="False" />
                     <Canvas x:Name="OverlayCanvas"
                             Visibility="Visible">
                         <!--

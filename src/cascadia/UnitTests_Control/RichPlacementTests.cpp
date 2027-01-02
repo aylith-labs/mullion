@@ -371,12 +371,13 @@ namespace ControlUnitTests
 
         VERIFY_IS_FALSE(terminal.Visible(0).at(0).part.has_value());
         VERIFY_ARE_EQUAL(-10, terminal.Visible(0).at(0).top);
-        // Two rows of it at the bottom, all of it, and its last row at the top.
-        VERIFY_IS_TRUE(RP::Window{ 3, 0, 1, 10 } == terminal.Visible(7).at(0).part);
-        VERIFY_IS_TRUE(RP::Window{ 0, 0, 4, 10 } == terminal.Visible(10).at(0).part);
+        // Its last row, and then all of it.
+        const auto shows = [&](const int scrolled, const RP::Window part) { return terminal.Visible(scrolled).at(0).part == part; };
+        VERIFY_IS_TRUE((shows(7, { 3, 0, 1, 10 })));
+        VERIFY_IS_TRUE((shows(10, { 0, 0, 4, 10 })));
         terminal.Feed(std::wstring(280, L'\n'));
         VERIFY_IS_FALSE(terminal.Visible(0).at(0).part.has_value());
-        VERIFY_IS_TRUE(RP::Window{ 0, 0, 4, 10 } == terminal.Visible(290).at(0).part);
+        VERIFY_IS_TRUE((shows(290, { 0, 0, 4, 10 })));
         VERIFY_IS_FALSE(terminal.Visible(280).at(0).part.has_value());
     }
 

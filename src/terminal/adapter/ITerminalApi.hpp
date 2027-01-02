@@ -101,6 +101,11 @@ namespace Microsoft::Console::VirtualTerminal
         // Only called with OptionalFeature::ProgramStatus on, except to clear.
         virtual void ReportProgramStatus(const ProgramStatus::Report& report) = 0;
 
+        // Live pages and files over the output. The message is what follows "OSC 6473 ;".
+        virtual void ReceivePlacement(const std::wstring_view message) = 0;
+        // Called before this much of the display is erased. Nothing stands for a full reset.
+        virtual void ErasePlacements(const std::optional<DispatchTypes::EraseType> type) = 0;
+
         virtual void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) = 0;
 
         virtual void SearchMissingCommand(const std::wstring_view command) = 0;

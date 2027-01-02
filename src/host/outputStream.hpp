@@ -74,6 +74,9 @@ public:
     void NotifyCommandBoundary(const MarkKind kind, const std::optional<unsigned int> exitCode) override;
     void ReportProgramStatus(const ::Microsoft::Console::VirtualTerminal::ProgramStatus::Report& report) override;
 
+    void ReceivePlacement(const std::wstring_view message) override;
+    void ErasePlacements(const std::optional<::Microsoft::Console::VirtualTerminal::DispatchTypes::EraseType> type) override;
+
     void InvokeCompletions(std::wstring_view menuJson, unsigned int replaceLength) override;
 
     void SearchMissingCommand(std::wstring_view missingCommand) override;
