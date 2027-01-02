@@ -7,7 +7,7 @@
 <meta name="description" content="Where Mullion has been announced or listed: awesome lists, directories and forum posts, each with the text exactly as it reads there." />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='2' y='3' width='22' height='20' rx='4' fill='%23005fb8'/%3E%3Crect x='12' y='3' width='2' height='20' fill='%23fff'/%3E%3Crect x='2' y='8' width='22' height='1.6' fill='%23fff'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="site.css?v=2027-01-02" />
+<link rel="stylesheet" href="site.css?v=2027-01-02b" />
 <script src="site.js?v=2026-12-31a"></script>
 <script defer src="https://analytics.aylith.com/script.js" data-website-id="ff54ad51-b1c8-4a4c-a2dd-b6d77c4eb13d" data-domains="mullion.aylith.com"></script>
 </head>
@@ -105,7 +105,7 @@
     <svg class="listing-icon" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="3" width="22" height="20" rx="4" fill="#005fb8"/><rect x="12" y="3" width="2" height="20" fill="#fff"/><rect x="2" y="8" width="22" height="1.6" fill="#fff"/></svg>
     <div class="listing-hero-text">
       <p class="listing-name">Mullion</p>
-      <p class="listing-tagline">A fork of Windows Terminal with hover previews for links and files, tabs on any edge, and sessions that come back after a restart.</p>
+      <p class="listing-tagline">A fork of Windows Terminal built for working with agents: real pictures in the terminal, previews for links and files, and sessions that come back after a restart.</p>
       <p class="listing-chips"><span class="listing-chip listing-chip-strong">Free</span><span class="listing-chip">Open source · MIT</span><span class="listing-chip">Windows</span><span class="listing-chip">by Aylith</span></p>
     </div>
   </div>
@@ -114,23 +114,26 @@
     <span class="listing-alt">Windows Terminal</span><span class="listing-alt">Tabby</span><span class="listing-alt">ConEmu</span><span class="listing-alt">WezTerm</span>
   </div>
   <div class="listing-shots">
-    <figure><img class="shot-light" alt="Hovering a GitHub issue link shows its details in a card" src="media/integration-previews-github-card-light.png"><img class="shot-dark" alt="Hovering a GitHub issue link shows its details in a card" src="media/integration-previews-github-card-dark.png"><figcaption>Hovering a GitHub issue link shows its details in a card</figcaption></figure>
-    <figure><img class="shot-light" alt="Tabs in a vertical sidebar on the left" src="media/tab-edges-left-light.png"><img class="shot-dark" alt="Tabs in a vertical sidebar on the left" src="media/tab-edges-left-dark.png"><figcaption>Tabs in a vertical sidebar on the left</figcaption></figure>
-    <figure><img class="shot-light" alt="Hovering a Markdown file path previews it rendered" src="media/file-previews-markdown-light.png"><img class="shot-dark" alt="Hovering a Markdown file path previews it rendered" src="media/file-previews-markdown-dark.png"><figcaption>Hovering a Markdown file path previews it rendered</figcaption></figure>
+    <figure><img class="shot-light" alt="A picture and a chart drawn right in the terminal" src="media/kitty-graphics-light.png"><img class="shot-dark" alt="A picture and a chart drawn right in the terminal" src="media/kitty-graphics-dark.png"><figcaption>A picture and a chart drawn right in the terminal</figcaption></figure>
+    <figure><img class="shot-light" alt="A link's card with a ticket, pinned over the output" src="media/one-line-card-pinned-light.png"><img class="shot-dark" alt="A link's card with a ticket, pinned over the output" src="media/one-line-card-pinned-dark.png"><figcaption>A link's card with a ticket, pinned over the output</figcaption></figure>
+    <figure><img class="shot-light" alt="A Markdown file previewed when you hover over its path" src="media/file-previews-card-light.png"><img class="shot-dark" alt="A Markdown file previewed when you hover over its path" src="media/file-previews-card-dark.png"><figcaption>A Markdown file previewed when you hover over its path</figcaption></figure>
+    <figure><img class="shot-light" alt="The preview pane beside the terminal, showing a pull request" src="media/preview-pane-follow-light.png"><img class="shot-dark" alt="The preview pane beside the terminal, showing a pull request" src="media/preview-pane-follow-dark.png"><figcaption>The preview pane beside the terminal, showing a pull request</figcaption></figure>
+    <figure><img class="shot-light" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-light.png"><img class="shot-dark" alt="Tabs in a sidebar on the left" src="media/tab-edges-left-dark.png"><figcaption>Tabs in a sidebar on the left</figcaption></figure>
   </div>
   <ul class="listing-features" aria-label="Features ticked">
     <li>No registration required</li><li>Portable</li><li>Support for themes</li><li>Command line interface</li><li>Ad-free</li><li>Dark mode</li><li>Works offline</li>
   </ul>
   <div class="listing-desc">
-    <p>Mullion is my fork of Windows Terminal, free and MIT-licensed, with the features I wanted in my own terminal:</p>
+    <p>Mullion is my fork of Windows Terminal, free and MIT-licensed, built for working with command-line tools and coding agents:</p>
     <ul>
-      <li><strong>Hover previews</strong>: GitHub issues and pull requests, Jira keys, Slack links and local files (rendered Markdown, highlighted source, images, PDFs) open in a card without leaving the terminal.</li>
-      <li><strong>Paths are links</strong>: Windows, UNC, WSL and ~/ paths open in the right WSL distribution.</li>
-      <li><strong>Tabs on any edge</strong>: top, bottom, or a resizable sidebar on the left or right.</li>
-      <li><strong>Sessions come back</strong>: after a restart a pane reattaches the tmux or zellij session it was running.</li>
-      <li><strong>A Settings UI</strong> with a filter, drag-to-reorder profiles, and a Save button that lists what will change.</li>
+      <li>Pictures in the terminal: programs that use the kitty graphics protocol draw real images and charts, and Claude Code can show image thumbnails.</li>
+      <li>Links that answer: hover over a GitHub issue or pull request, a Jira ticket or a Slack link to see what's behind it. Pin the card, or keep it in a pane beside your output.</li>
+      <li>File previews: Markdown, source code, images and PDFs open from their path. Windows, UNC, WSL and ~/ paths all work.</li>
+      <li>Sessions come back: after a restart, panes return to what they were running, including tmux and zellij sessions and coding agents' conversations.</li>
+      <li>tmux as tabs: with tmux -CC, its windows are tabs and its panes are panes.</li>
+      <li>Tabs on any edge: top, bottom, or a resizable sidebar on the left or right.</li>
     </ul>
-    <p>It runs from a portable ZIP: no installer, no Developer Mode. The website shows every feature beside upstream Windows Terminal, in light and dark.</p>
+    <p>It runs from a portable ZIP for x64 and ARM64, with no installer. The website shows the features next to Windows Terminal, in light and dark.</p>
     <p>Not affiliated with or endorsed by Microsoft.</p>
   </div>
   <dl class="listing-facts">
@@ -139,9 +142,9 @@
     <div><dt>Tags</dt><dd>terminal-emulator, console</dd></div>
     <div><dt>Category</dt><dd>OS &amp; Utilities</dd></div>
     <div><dt>Released</dt><dd>27 September 2026</dd></div>
-    <div><dt>Review</dt><dd>Normal queue</dd></div>
+    <div><dt>Updated</dt><dd>30 December 2026</dd></div>
   </dl>
-  <blockquote class="listing-note"><span class="listing-label">Note to reviewers</span>I'm the developer. Mullion is an independent, open-source fork of Windows Terminal, so it fits best as an alternative to Windows Terminal. The description lists what it adds.</blockquote>
+  <blockquote class="listing-note"><span class="listing-label">Note to reviewers</span>I'm the developer. New screenshots of the current version, and the description now covers what was added since November.</blockquote>
 </div>
 </template>
 <template id="post-awesome-windows-115">

@@ -705,9 +705,11 @@ table.upstream-table td.title-cell .desc a { font-weight: 400; color: var(--acce
 .listing-alt { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 0.86rem;
   background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); }
 .listing-alt::before { content: "\21C4"; font-weight: 400; }
-.listing-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+/* Whole pictures, never cut: the first across the full width, the others in pairs. */
+.listing-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.listing-shots figure:first-child { grid-column: 1 / -1; }
 .listing-shots figure { display: grid; gap: 6px; align-content: start; }
-.listing-shots img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-radius: 8px;
+.listing-shots img { width: 100%; height: auto; border-radius: 8px;
   border: 1px solid var(--stroke-subtle); box-shadow: var(--shadow-card); }
 .listing-shots figcaption { font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
 .mention-posted .listing-features { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
