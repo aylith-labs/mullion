@@ -71,13 +71,13 @@ off, the edge is lit without moving.
 
 ## Where settings open
 
-**Appearance → Open settings in** decides what happens when you open this page.
+**Interaction → Open settings in** decides what happens when you open the settings.
 
 | Choice | What you get |
 |---|---|
-| A tab | Settings as a tab in the current window. The default, and upstream's only behaviour. |
+| A tab | Settings as a tab in the current window. Upstream's only behaviour. |
 | A dialog over the window | Settings floating over your terminal, which stays visible behind it. Closes with `Esc`. |
-| Its own window | A separate top-level window, with its own taskbar entry. |
+| Its own window | A window of their own, in a process of their own. The default: if the settings crash, [your terminals go on](session-restore.md#after-a-crash). |
 
 Each suits a different habit:
 
@@ -87,7 +87,8 @@ Each suits a different habit:
   still on screen behind it, so you can watch a colour scheme or a font size land. `Esc`
   dismisses it, so it costs nothing to open.
 - **Its own window** is right for a long session of editing: you can put it on a second
-  monitor, alt-tab to it, and resize it independently of the terminal.
+  monitor, alt-tab to it, and resize it independently of the terminal. It comes back where you
+  left it.
 
 The choice applies from the next time you open settings; it does not move a settings page
 that is already open.
