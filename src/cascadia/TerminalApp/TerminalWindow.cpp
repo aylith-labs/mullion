@@ -486,6 +486,14 @@ namespace winrt::TerminalApp::implementation
         co_return result;
     }
 
+    void TerminalWindow::WindowMoved()
+    {
+        if (_root)
+        {
+            _root->WindowMoved();
+        }
+    }
+
     // Method Description:
     // - Dismiss the (only) visible ContentDialog
     void TerminalWindow::DismissDialog()

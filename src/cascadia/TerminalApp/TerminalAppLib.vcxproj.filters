@@ -134,6 +134,7 @@
     <Page Include="SnippetsPaneContent.xaml" />
     <Page Include="ActivityPaneContent.xaml" />
     <Page Include="MarkdownPaneContent.xaml" />
+    <Page Include="BrowserPaneContent.xaml" />
     <Page Include="LinkPreviewView.xaml" />
   </ItemGroup>
   <ItemGroup>

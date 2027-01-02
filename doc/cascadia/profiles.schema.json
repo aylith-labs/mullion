@@ -733,6 +733,18 @@
     },
     "NewTerminalArgs": {
       "properties": {
+        "type": {
+          "description": "What to open instead of a terminal. \"browser\" shows web pages, \"snippets\" your saved commands and \"activity\" what Mullion has started. Every other argument is ignored then, except \"url\" for a browser.",
+          "enum": [
+            "browser",
+            "snippets",
+            "activity"
+          ]
+        },
+        "url": {
+          "description": "With \"type\": \"browser\", the page to open: an http or https address.",
+          "type": "string"
+        },
         "commandline": {
           "description": "A commandline to use instead of the profile's",
           "type": "string"
@@ -2893,7 +2905,7 @@
         },
         "hyperlink.primaryAction": {
           "default": "open",
-          "description": "What the primary click chord does: one of the tooltip button ids (\"open\", \"copyLink\", \"copyPath\", \"reveal\", \"showInPane\"), the id of an entry under \"actions\", or \"none\". A matching rule's \"primaryAction\" overrides this.",
+          "description": "What the primary click chord does: one of the tooltip button ids (\"open\", \"copyLink\", \"copyPath\", \"reveal\", \"showInPane\"), \"browserPane\" to open a web link in a browser pane, the id of an entry under \"actions\", or \"none\". A matching rule's \"primaryAction\" overrides this.",
           "type": "string"
         },
         "hyperlink.alternativeClickModifier": {

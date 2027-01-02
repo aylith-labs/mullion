@@ -633,6 +633,8 @@
         { "command": "moveAllTabsToShefrd", "id": "Terminal.MoveAllTabsToShefrd" },
         { "command": { "action": "splitPane", "type": "snippets" }, "id": "Terminal.OpenSnippetsPane", "name": { "key": "SnippetsPaneCommandName" } },
         { "command": { "action": "splitPane", "type": "activity" }, "id": "Terminal.OpenActivityPane", "name": { "key": "ActivityPaneCommandName" } },
+        { "command": { "action": "splitPane", "type": "browser" }, "id": "Terminal.OpenBrowserPane", "name": { "key": "BrowserPaneCommandName" } },
+        { "command": { "action": "newTab", "type": "browser" }, "id": "Terminal.OpenBrowserTab", "name": { "key": "BrowserTabCommandName" } },
 
         // Clipboard Integration
         { "command": { "action": "copy", "singleLine": false }, "id": "Terminal.CopyToClipboard" },

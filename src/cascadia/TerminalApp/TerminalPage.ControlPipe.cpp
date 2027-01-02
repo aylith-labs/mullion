@@ -72,6 +72,13 @@ namespace
         return terminalArgs && (!terminalArgs.ResumeCommand().empty() || terminalArgs.SessionId() != winrt::guid{} || terminalArgs.ContentId() != 0);
     }
 
+    // A page in a browser pane may be one where the user is signed in. Only they open
+    // one.
+    bool OpensPage(const MTSM::INewContentArgs& content)
+    {
+        return content && content.Type() == L"browser";
+    }
+
     // Who started a request, for what the activity log says it caused.
     ::Microsoft::Terminal::ActivityLog::Origin LoggedOrigin(const MTSM::OutsideOrigin& origin)
     {
@@ -201,12 +208,12 @@ namespace
         {
             const auto tabArgs{ args ? args.try_as<MTSM::NewTabArgs>() : nullptr };
             const auto content{ tabArgs ? tabArgs.ContentArgs() : nullptr };
-            return BringsSomethingBack(content) || OpensElevated(settings, content);
+            return BringsSomethingBack(content) || OpensPage(content) || OpensElevated(settings, content);
         }
         case MTSM::ShortcutAction::SplitPane:
         {
             const auto splitArgs{ args ? args.try_as<MTSM::SplitPaneArgs>() : nullptr };
-            if (splitArgs && BringsSomethingBack(splitArgs.ContentArgs()))
+            if (splitArgs && (BringsSomethingBack(splitArgs.ContentArgs()) || OpensPage(splitArgs.ContentArgs())))
             {
                 return true;
             }

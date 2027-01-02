@@ -247,7 +247,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::equals_insensitive_ascii(id, L"copyLink") ||
             til::equals_insensitive_ascii(id, L"copyPath") ||
             til::equals_insensitive_ascii(id, L"reveal") ||
-            til::equals_insensitive_ascii(id, L"showInPane"))
+            til::equals_insensitive_ascii(id, L"showInPane") ||
+            til::equals_insensitive_ascii(id, L"browserPane"))
         {
             _invokeHyperlinkActionById(_linkFor(text), openAction);
             co_return;
@@ -279,7 +280,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // Runs one of the built-in action ids -- "open", "copyLink", "copyPath",
-    // "reveal", "showInPane" -- or hands anything else to TerminalPage as an entry
+    // "reveal", "showInPane", "browserPane" -- or hands anything else to TerminalPage as an entry
     // under "actions". The card's buttons, the link labels and the two click chords
     // come through here, so binding a chord to a button's id does exactly what the
     // button does. "" and "none" are no-ops: the former is an unresolved inherit,
@@ -374,6 +375,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (actionId == L"showInPane")
         {
             _raiseShowHyperlinkPreviewRequested(link);
+            return;
+        }
+        if (actionId == L"browserPane")
+        {
+            // TerminalPage has the panes. It takes web addresses only.
+            HyperlinkTooltipActionInvoked.raise(*this, winrt::make<HyperlinkTooltipActionInvokedEventArgs>(actionId, _linkTarget(link)));
             return;
         }
 

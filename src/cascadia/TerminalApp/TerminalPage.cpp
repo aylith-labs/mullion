@@ -19,6 +19,7 @@
 #include "../inc/KnownAgents.h"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "ActivityPaneContent.h"
+#include "BrowserPaneContent.h"
 #include "App.h"
 #include "DebugTapConnection.h"
 #include "LinkPreviewPaneContent.h"
@@ -1525,6 +1526,10 @@ namespace winrt::TerminalApp::implementation
             if (const auto page{ weakThis.get() })
             {
                 page->_ShowKeySequence(keys, waiting);
+                if (!waiting)
+                {
+                    page->_ReleaseBrowserFocus();
+                }
             }
         });
 
@@ -4969,8 +4974,14 @@ namespace winrt::TerminalApp::implementation
     // handed to a shell", any "%u" in it is replaced with the hovered link's raw URI first.
     // An action with no "%u" in it (or of any other type) still runs unmodified: clicking a
     // custom button is a legitimate way to fire an action that ignores which link was hovered.
-    void TerminalPage::_HyperlinkTooltipActionInvokedHandler(const IInspectable& /*sender*/, const Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs& eventArgs)
+    void TerminalPage::_HyperlinkTooltipActionInvokedHandler(const IInspectable& sender, const Microsoft::Terminal::Control::HyperlinkTooltipActionInvokedEventArgs& eventArgs)
     {
+        if (eventArgs.ActionId() == L"browserPane")
+        {
+            _OpenInBrowserPane(sender, eventArgs.Uri());
+            return;
+        }
+
         const auto action = _settings.ActionMap().GetActionByID(eventArgs.ActionId());
         if (!action)
         {
@@ -6008,6 +6019,12 @@ namespace winrt::TerminalApp::implementation
 
             content = *activityContent;
         }
+        else if (paneType == L"browser")
+        {
+            const auto& browserContent{ _MakeBrowserContent() };
+            browserContent->Open(contentArgs.as<BaseContentArgs>().Url());
+            content = *browserContent;
+        }
         else if (paneType == L"x-link-preview")
         {
             // One per tab, like the snippets pane above: if the focused tab already
@@ -6465,6 +6482,13 @@ namespace winrt::TerminalApp::implementation
         if (const auto& control{ tab.GetActiveTerminalControl() })
         {
             control.CreateSearchBoxControl();
+        }
+        else if (const auto content{ tab.GetActiveContent() })
+        {
+            if (const auto browser{ content.try_as<BrowserPaneContent>() })
+            {
+                browser->OpenFind();
+            }
         }
     }
 
@@ -8351,6 +8375,11 @@ namespace winrt::TerminalApp::implementation
             const auto rootPane = _GetFocusedTabImpl()->GetRootPane();
             const auto mruPanes = _GetFocusedTabImpl()->GetMruPanes();
             auto activePane = _GetFocusedTabImpl()->GetActivePane();
+            // A pane that isn't a terminal has no profile.
+            const auto iconOf = [](const std::shared_ptr<Pane>& pane) {
+                const auto profile{ pane->GetProfile() };
+                return profile ? profile.Icon().Resolved() : pane->GetContent().Icon();
+            };
             rootPane->WalkTree([&](auto p) {
                 if (const auto& c{ p->GetTerminalControl() })
                 {
@@ -8363,22 +8392,22 @@ namespace winrt::TerminalApp::implementation
 
             if (auto neighbor = rootPane->NavigateDirection(activePane, FocusDirection::Down, mruPanes))
             {
-                makeItem(RS_(L"SwapPaneDownText"), neighbor->GetProfile().Icon().Resolved(), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Down } }, swapPaneMenu);
+                makeItem(RS_(L"SwapPaneDownText"), iconOf(neighbor), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Down } }, swapPaneMenu);
             }
 
             if (auto neighbor = rootPane->NavigateDirection(activePane, FocusDirection::Right, mruPanes))
             {
-                makeItem(RS_(L"SwapPaneRightText"), neighbor->GetProfile().Icon().Resolved(), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Right } }, swapPaneMenu);
+                makeItem(RS_(L"SwapPaneRightText"), iconOf(neighbor), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Right } }, swapPaneMenu);
             }
 
             if (auto neighbor = rootPane->NavigateDirection(activePane, FocusDirection::Up, mruPanes))
             {
-                makeItem(RS_(L"SwapPaneUpText"), neighbor->GetProfile().Icon().Resolved(), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Up } }, swapPaneMenu);
+                makeItem(RS_(L"SwapPaneUpText"), iconOf(neighbor), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Up } }, swapPaneMenu);
             }
 
             if (auto neighbor = rootPane->NavigateDirection(activePane, FocusDirection::Left, mruPanes))
             {
-                makeItem(RS_(L"SwapPaneLeftText"), neighbor->GetProfile().Icon().Resolved(), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Left } }, swapPaneMenu);
+                makeItem(RS_(L"SwapPaneLeftText"), iconOf(neighbor), ActionAndArgs{ ShortcutAction::SwapPane, SwapPaneArgs{ FocusDirection::Left } }, swapPaneMenu);
             }
 
             makeMenuItem(RS_(L"SwapPaneText"), L"\xF1CB", swapPaneMenu, menu);

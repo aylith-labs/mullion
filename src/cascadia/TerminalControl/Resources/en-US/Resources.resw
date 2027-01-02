@@ -977,6 +977,9 @@
   <data name="LinkCard_ShowInPane" xml:space="preserve">
     <value>Show in pane</value>
   </data>
+  <data name="LinkCard_OpenInBrowserPane" xml:space="preserve">
+    <value>Open in browser pane</value>
+  </data>
   <data name="LinkCard_ShowPageDetails" xml:space="preserve">
     <value>Show page details</value>
   </data>

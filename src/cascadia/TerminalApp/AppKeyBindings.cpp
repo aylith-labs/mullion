@@ -50,6 +50,12 @@ namespace winrt::TerminalApp::implementation
         return match;
     }
 
+    AppKeyBindings::Match AppKeyBindings::Peek(const KeyChord& kc, winrt::Microsoft::Terminal::Settings::Model::Command& command) const
+    {
+        auto sequence = _sequence;
+        return sequence.Press(kc, _actionMap, command);
+    }
+
     void AppKeyBindings::_show(const Match match)
     {
         if (!_timer)

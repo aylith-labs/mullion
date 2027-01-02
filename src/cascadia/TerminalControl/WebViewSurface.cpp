@@ -1,0 +1,331 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+#include "pch.h"
+#include "WebViewSurface.h"
+
+using namespace winrt::Windows::UI::Xaml;
+using namespace winrt::Windows::UI::Xaml::Hosting;
+namespace WUX = winrt::Windows::UI::Xaml;
+
+namespace Microsoft::Terminal::WebViews
+{
+    WebViewSurface::WebViewSurface(const FrameworkElement& host, const HWND parent) :
+        _host{ host },
+        _parent{ parent }
+    {
+        // A pane has no window handle of its own to give. Whatever holds focus on this
+        // thread is inside the Terminal's window -- this runs from a click in it -- and
+        // its root is the window keyboard focus has to come back to.
+        if (!_parent)
+        {
+            if (const auto focused = ::GetFocus())
+            {
+                _parent = ::GetAncestor(focused, GA_ROOT);
+            }
+        }
+        if (!_parent)
+        {
+            _parent = ::GetActiveWindow();
+        }
+
+        // The page is a visual of this element's own, sized with it.
+        const auto compositor = ElementCompositionPreview::GetElementVisual(host).Compositor();
+        _visual = compositor.CreateContainerVisual();
+        _visual.RelativeSizeAdjustment({ 1.0f, 1.0f });
+        ElementCompositionPreview::SetElementChildVisual(host, _visual);
+
+        _sizeChanged = host.SizeChanged(winrt::auto_revoke, [this](auto&&, auto&&) { ApplyBounds(); });
+        // The element can be moved without being resized: by another pane, by the tabs.
+        _layoutUpdated = host.LayoutUpdated(winrt::auto_revoke, [this](auto&&, auto&&) { ApplyBounds(); });
+
+        // XAML gets the pointer, not the page: every event goes across by hand.
+        _pointerMoved = host.PointerMoved(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
+            _forwardPointer(args, COREWEBVIEW2_MOUSE_EVENT_KIND_MOVE, 0);
+            if (_cursor)
+            {
+                ::SetCursor(_cursor);
+            }
+        });
+        _pointerPressed = host.PointerPressed(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
+            _pressedOrReleased(args, true);
+        });
+        _pointerReleased = host.PointerReleased(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
+            _pressedOrReleased(args, false);
+        });
+        _pointerWheel = host.PointerWheelChanged(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
+            const auto element = _host.get();
+            if (!element)
+            {
+                return;
+            }
+            const auto properties = args.GetCurrentPoint(element).Properties();
+            // The wheel delta travels as a signed WORD in an unsigned field, as it does
+            // in WM_MOUSEWHEEL.
+            const auto delta = static_cast<uint32_t>(static_cast<int32_t>(properties.MouseWheelDelta()));
+            _forwardPointer(args, properties.IsHorizontalMouseWheel() ? COREWEBVIEW2_MOUSE_EVENT_KIND_HORIZONTAL_WHEEL : COREWEBVIEW2_MOUSE_EVENT_KIND_WHEEL, delta);
+        });
+        _pointerExited = host.PointerExited(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
+            if (!_pointerCaptured)
+            {
+                _forwardPointer(args, COREWEBVIEW2_MOUSE_EVENT_KIND_LEAVE, 0);
+            }
+        });
+        _pointerCaptureLost = host.PointerCaptureLost(winrt::auto_revoke, [this](auto&&, auto&&) {
+            _pointerCaptured = false;
+        });
+    }
+
+    WebViewSurface::~WebViewSurface()
+    {
+        // The element may be gone, and is not to be looked for from here.
+        Detach();
+    }
+
+    void WebViewSurface::Attach(ICoreWebView2CompositionController* composition)
+    {
+        Detach();
+        _alive = std::make_shared<bool>(true);
+        _composition.copy_from(composition);
+        _controller = _composition.try_as<ICoreWebView2Controller>();
+        THROW_HR_IF_NULL(E_NOINTERFACE, _controller);
+
+        // Sizes in pixels of the screen, which is also what the pointer is given in.
+        if (const auto controller3 = _controller.try_as<ICoreWebView2Controller3>())
+        {
+            LOG_IF_FAILED(controller3->put_BoundsMode(COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS));
+            LOG_IF_FAILED(controller3->put_ShouldDetectMonitorScaleChanges(FALSE));
+        }
+        // Transparent until the page paints, so nothing flashes white over a dark card.
+        if (const auto controller2 = _controller.try_as<ICoreWebView2Controller2>())
+        {
+            LOG_IF_FAILED(controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{ 0, 0, 0, 0 }));
+        }
+        LOG_IF_FAILED(_composition->put_RootVisualTarget(static_cast<::IUnknown*>(winrt::get_unknown(_visual))));
+
+        // The page decides the pointer's shape -- a hand over a link, a beam over text.
+        EventRegistrationToken token{};
+        LOG_IF_FAILED(_composition->add_CursorChanged(make_callback<CursorChanged>([alive = _alive, this](IUnknown* /*args*/) {
+                                                          if (!*alive || !_composition)
+                                                          {
+                                                              return;
+                                                          }
+                                                          HCURSOR cursor{ nullptr };
+                                                          if (SUCCEEDED(_composition->get_Cursor(&cursor)))
+                                                          {
+                                                              _cursor = cursor;
+                                                              ::SetCursor(cursor);
+                                                          }
+                                                      }).get(),
+                                                      &token));
+        _bounds = {};
+        _boundsScale = 0;
+        ApplyBounds();
+    }
+
+    void WebViewSurface::Detach() noexcept
+    {
+        *_alive = false;
+        if (_controller)
+        {
+            LOG_IF_FAILED(_controller->Close());
+        }
+        _controller = nullptr;
+        _composition = nullptr;
+        _cursor = nullptr;
+    }
+
+    void WebViewSurface::Close() noexcept
+    try
+    {
+        _sizeChanged.revoke();
+        _layoutUpdated.revoke();
+        _pointerMoved.revoke();
+        _pointerPressed.revoke();
+        _pointerReleased.revoke();
+        _pointerWheel.revoke();
+        _pointerExited.revoke();
+        _pointerCaptureLost.revoke();
+        Detach();
+        if (const auto host = _host.get())
+        {
+            ElementCompositionPreview::SetElementChildVisual(host, nullptr);
+        }
+        _visual = nullptr;
+    }
+    CATCH_LOG()
+
+    double WebViewSurface::_scale() const
+    {
+        try
+        {
+            if (const auto host = _host.get())
+            {
+                if (const auto root = host.XamlRoot())
+                {
+                    return root.RasterizationScale();
+                }
+            }
+        }
+        CATCH_LOG();
+        return 1.0;
+    }
+
+    void WebViewSurface::ApplyBounds()
+    {
+        const auto host = _host.get();
+        if (!host || !_controller)
+        {
+            return;
+        }
+
+        const auto scale = _scale();
+        if (!(scale > 0))
+        {
+            return;
+        }
+
+        // Where the element is in XAML's window, and where that is in the Terminal's.
+        POINT corner{};
+        try
+        {
+            if (host.XamlRoot())
+            {
+                const auto point = host.TransformToVisual(nullptr).TransformPoint({ 0, 0 });
+                corner = { std::lround(point.X * scale), std::lround(point.Y * scale) };
+            }
+        }
+        CATCH_LOG();
+        if (!_island)
+        {
+            _island = ::FindWindowExW(_parent, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr);
+        }
+        if (_island)
+        {
+            ::MapWindowPoints(_island, _parent, &corner, 1);
+        }
+
+        const RECT bounds{
+            corner.x,
+            corner.y,
+            corner.x + std::lround(host.ActualWidth() * scale),
+            corner.y + std::lround(host.ActualHeight() * scale),
+        };
+        if (scale == _boundsScale && ::EqualRect(&bounds, &_bounds))
+        {
+            return;
+        }
+
+        if (scale != _boundsScale)
+        {
+            if (const auto controller3 = _controller.try_as<ICoreWebView2Controller3>())
+            {
+                LOG_IF_FAILED(controller3->put_RasterizationScale(scale));
+            }
+            // WebView2 draws in pixels of the screen, and XAML scales everything under it.
+            const auto back = static_cast<float>(1.0 / scale);
+            _visual.Scale({ back, back, 1.0f });
+        }
+        _bounds = bounds;
+        _boundsScale = scale;
+        LOG_IF_FAILED(_controller->put_Bounds(bounds));
+    }
+
+    void WebViewSurface::WindowMoved()
+    {
+        if (_controller)
+        {
+            LOG_IF_FAILED(_controller->NotifyParentWindowPositionChanged());
+        }
+    }
+
+    void WebViewSurface::_pressedOrReleased(const WUX::Input::PointerRoutedEventArgs& args, const bool pressed)
+    {
+        const auto element = _host.get();
+        if (!element)
+        {
+            return;
+        }
+
+        using winrt::Windows::UI::Input::PointerUpdateKind;
+        auto event = pressed ? COREWEBVIEW2_MOUSE_EVENT_KIND_LEFT_BUTTON_DOWN : COREWEBVIEW2_MOUSE_EVENT_KIND_LEFT_BUTTON_UP;
+        uint32_t data = 0;
+        switch (args.GetCurrentPoint(element).Properties().PointerUpdateKind())
+        {
+        case PointerUpdateKind::RightButtonPressed:
+        case PointerUpdateKind::RightButtonReleased:
+            event = pressed ? COREWEBVIEW2_MOUSE_EVENT_KIND_RIGHT_BUTTON_DOWN : COREWEBVIEW2_MOUSE_EVENT_KIND_RIGHT_BUTTON_UP;
+            break;
+        case PointerUpdateKind::MiddleButtonPressed:
+        case PointerUpdateKind::MiddleButtonReleased:
+            event = pressed ? COREWEBVIEW2_MOUSE_EVENT_KIND_MIDDLE_BUTTON_DOWN : COREWEBVIEW2_MOUSE_EVENT_KIND_MIDDLE_BUTTON_UP;
+            break;
+        case PointerUpdateKind::XButton1Pressed:
+        case PointerUpdateKind::XButton1Released:
+            event = pressed ? COREWEBVIEW2_MOUSE_EVENT_KIND_X_BUTTON_DOWN : COREWEBVIEW2_MOUSE_EVENT_KIND_X_BUTTON_UP;
+            data = XBUTTON1;
+            break;
+        case PointerUpdateKind::XButton2Pressed:
+        case PointerUpdateKind::XButton2Released:
+            event = pressed ? COREWEBVIEW2_MOUSE_EVENT_KIND_X_BUTTON_DOWN : COREWEBVIEW2_MOUSE_EVENT_KIND_X_BUTTON_UP;
+            data = XBUTTON2;
+            break;
+        default:
+            break;
+        }
+
+        if (pressed)
+        {
+            // A drag that leaves the element still belongs to the page.
+            _pointerCaptured = element.CapturePointer(args.Pointer());
+            if (Pressed)
+            {
+                Pressed();
+            }
+            // Keyboard input follows a click, as it would in a browser.
+            if (_controller)
+            {
+                LOG_IF_FAILED(_controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC));
+            }
+        }
+        _forwardPointer(args, event, data);
+        if (!pressed && _pointerCaptured)
+        {
+            element.ReleasePointerCapture(args.Pointer());
+            _pointerCaptured = false;
+        }
+    }
+
+    void WebViewSurface::_forwardPointer(const WUX::Input::PointerRoutedEventArgs& args, COREWEBVIEW2_MOUSE_EVENT_KIND kind, uint32_t mouseData)
+    {
+        // Ours either way: nothing under the page should also act on it.
+        args.Handled(true);
+
+        const auto host = _host.get();
+        if (!host || !_composition)
+        {
+            return;
+        }
+
+        const auto point = args.GetCurrentPoint(host);
+        const auto properties = point.Properties();
+        const auto position = point.Position();
+        const auto scale = _scale();
+
+        // In the page's own pixels, wherever the page is in the window.
+        const POINT where{ std::lround(position.X * scale), std::lround(position.Y * scale) };
+
+        uint32_t keys = COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_NONE;
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_LEFT_BUTTON, properties.IsLeftButtonPressed());
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_RIGHT_BUTTON, properties.IsRightButtonPressed());
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_MIDDLE_BUTTON, properties.IsMiddleButtonPressed());
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_X_BUTTON1, properties.IsXButton1Pressed());
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_X_BUTTON2, properties.IsXButton2Pressed());
+        using winrt::Windows::System::VirtualKeyModifiers;
+        const auto modifiers = args.KeyModifiers();
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_SHIFT, (modifiers & VirtualKeyModifiers::Shift) == VirtualKeyModifiers::Shift);
+        WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_CONTROL, (modifiers & VirtualKeyModifiers::Control) == VirtualKeyModifiers::Control);
+
+        LOG_IF_FAILED(_composition->SendMouseInput(kind, static_cast<COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS>(keys), mouseData, where));
+    }
+}

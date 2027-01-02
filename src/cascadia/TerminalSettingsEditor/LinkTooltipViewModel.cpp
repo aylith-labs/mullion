@@ -92,6 +92,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return RS_(L"LinkTooltip_ButtonShowInPane");
         }
+        if (id == L"browserPane")
+        {
+            return RS_(L"LinkTooltip_ActionBrowserPane");
+        }
         return winrt::hstring{ id };
     }
 
@@ -121,7 +125,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     }
 
     // What a click chord can be bound to: the same ids the card's buttons use,
-    // plus "none". `includeInherit` adds a leading "" entry, which only makes
+    // "browserPane", which is in the card's menu, and "none". `includeInherit` adds a leading "" entry, which only makes
     // sense on a rule -- the global setting has nothing to inherit from.
     static std::vector<Editor::IntegrationChoiceViewModel> _buildActionChoices(const bool includeInherit)
     {
@@ -135,6 +139,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             choices.push_back(winrt::make<IntegrationChoiceViewModel>(winrt::hstring{ id }, _buttonLabel(id)));
         }
+        static constexpr std::wstring_view browserPane{ L"browserPane" };
+        choices.push_back(winrt::make<IntegrationChoiceViewModel>(winrt::hstring{ browserPane }, _buttonLabel(browserPane)));
         return choices;
     }
 

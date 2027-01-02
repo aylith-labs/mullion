@@ -1571,6 +1571,114 @@ Applying on next launch closes nothing now: the swap happens once you have close
     <value>Activity</value>
     <comment>Header for a pane listing the programs this terminal has started.</comment>
   </data>
+  <data name="BrowserPane_Title" xml:space="preserve">
+    <value>Browser</value>
+    <comment>The title of a tab with a browser pane that shows no page yet.</comment>
+  </data>
+  <data name="BrowserPane_BackButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="BrowserPane_BackButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="BrowserPane_ForwardButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="BrowserPane_ForwardButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="BrowserPane_ReloadName" xml:space="preserve">
+    <value>Reload page</value>
+  </data>
+  <data name="BrowserPane_StopName" xml:space="preserve">
+    <value>Stop loading</value>
+  </data>
+  <data name="BrowserPane_MoreButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="BrowserPane_MoreButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="BrowserPane_AddressBox.PlaceholderText" xml:space="preserve">
+    <value>Search or enter an address</value>
+  </data>
+  <data name="BrowserPane_AddressBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="BrowserPane_PageArea.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Web page</value>
+  </data>
+  <data name="BrowserPane_FindItem.Text" xml:space="preserve">
+    <value>Find in page</value>
+  </data>
+  <data name="BrowserPane_OutsideItem.Text" xml:space="preserve">
+    <value>Open in default browser</value>
+  </data>
+  <data name="BrowserPane_ClearItem.Text" xml:space="preserve">
+    <value>Clear browsing data</value>
+  </data>
+  <data name="BrowserPane_ClearText.Text" xml:space="preserve">
+    <value>This signs you out of every site you use in browser panes, and removes their cookies and saved files.</value>
+  </data>
+  <data name="BrowserPane_ClearButton.Content" xml:space="preserve">
+    <value>Clear browsing data</value>
+  </data>
+  <data name="BrowserPane_TryAgainButton.Content" xml:space="preserve">
+    <value>Reload page</value>
+  </data>
+  <data name="BrowserPane_FindBox.PlaceholderText" xml:space="preserve">
+    <value>Find in page</value>
+  </data>
+  <data name="BrowserPane_FindBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Find in page</value>
+  </data>
+  <data name="BrowserPane_FindPreviousButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Previous match</value>
+  </data>
+  <data name="BrowserPane_FindPreviousButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Previous match</value>
+  </data>
+  <data name="BrowserPane_FindNextButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Next match</value>
+  </data>
+  <data name="BrowserPane_FindNextButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Next match</value>
+  </data>
+  <data name="BrowserPane_FindCloseButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="BrowserPane_FindCloseButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="BrowserPane_FoundCount" xml:space="preserve">
+    <value>{0} of {1}</value>
+    <comment>{Locked="{0}"}{Locked="{1}"} Which match is selected, and how many there are. "3 of 12".</comment>
+  </data>
+  <data name="BrowserPane_FoundNone" xml:space="preserve">
+    <value>No matches</value>
+  </data>
+  <data name="BrowserPane_Empty" xml:space="preserve">
+    <value>Enter an address or a search above. F6 goes back to the terminal.</value>
+  </data>
+  <data name="BrowserPane_Stopped" xml:space="preserve">
+    <value>This page stopped working.</value>
+  </data>
+  <data name="BrowserPane_Unavailable" xml:space="preserve">
+    <value>The page didn’t open. Check that the Microsoft Edge WebView2 Runtime is installed, then reload.</value>
+  </data>
+  <data name="BrowserPane_Elevated" xml:space="preserve">
+    <value>Web pages don’t open in an administrator window. Use a window without administrator rights.</value>
+  </data>
+  <data name="BrowserPane_NotAFile" xml:space="preserve">
+    <value>Files don’t open here. Enter a web address.</value>
+  </data>
+  <data name="BrowserPane_NotAWebAddress" xml:space="preserve">
+    <value>Only http and https addresses open here.</value>
+  </data>
+  <data name="BrowserPane_NoSearch" xml:space="preserve">
+    <value>The web search address in your settings isn’t complete. Enter a full address instead.</value>
+    <comment>The setting is searchWebDefaultQueryUrl.</comment>
+  </data>
   <data name="ActivityFilterBox.PlaceholderText" xml:space="preserve">
     <value>Filter activity...</value>
     <comment>Placeholder text for a text box to filter the activity list (on the same pane as the 'ActivityPaneTitle')</comment>

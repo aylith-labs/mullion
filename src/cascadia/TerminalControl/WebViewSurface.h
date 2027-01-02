@@ -1,0 +1,82 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+//
+// A WebView2 drawn in a XAML element, with the pointer handed to it. What is shown,
+// and what it may do, is up to the owner: WebEmbedHost for a link card, BrowserView
+// for a browser pane.
+//
+// Why composition and not a child window: the Terminal's top-level window is
+// WS_EX_NOREDIRECTIONBITMAP and its XAML island does not clip siblings, so a WebView2
+// *window* parented there loads its page and is never seen. As a visual in the
+// element's own composition tree the page is drawn by XAML's compositor, clips and
+// scrolls with its container, and sits under anything XAML draws above it. The price
+// is input: XAML receives the pointer, and every event is forwarded here. The
+// keyboard goes to the page by itself, as soon as it has the focus.
+
+#pragma once
+
+// Neither is in the pch, and a forward-declared projection compiles until the first
+// call. Composition for the visual, Hosting for ElementCompositionPreview.
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
+
+#include "WebViewCallbacks.h"
+
+namespace Microsoft::Terminal::WebViews
+{
+    // Everything runs on the UI thread.
+    class WebViewSurface
+    {
+    public:
+        WebViewSurface(const winrt::Windows::UI::Xaml::FrameworkElement& host, HWND parent);
+        ~WebViewSurface();
+        WebViewSurface(const WebViewSurface&) = delete;
+        WebViewSurface& operator=(const WebViewSurface&) = delete;
+
+        // The Terminal's window. Zero was given when a pane didn't know it.
+        HWND Parent() const noexcept { return _parent; }
+        // Null until a browser is attached, and after Close.
+        ICoreWebView2Controller* Controller() const noexcept { return _controller.get(); }
+
+        // Takes the browser, which is drawn in the element from here on.
+        void Attach(ICoreWebView2CompositionController* composition);
+        // Lets go of the browser. Another one can be attached.
+        void Detach() noexcept;
+        // Lets go of the element as well.
+        void Close() noexcept;
+
+        // Tells the page where it is. It opens its menus, and the input method its
+        // list of words, by that.
+        void ApplyBounds();
+        void WindowMoved();
+
+        // The element was pressed, and the page is about to get that and the keyboard.
+        std::function<void()> Pressed;
+
+    private:
+        winrt::weak_ref<winrt::Windows::UI::Xaml::FrameworkElement> _host;
+        HWND _parent{ nullptr };
+        HWND _island{ nullptr };
+        winrt::Windows::UI::Composition::ContainerVisual _visual{ nullptr };
+        winrt::com_ptr<ICoreWebView2CompositionController> _composition;
+        winrt::com_ptr<ICoreWebView2Controller> _controller;
+        std::shared_ptr<bool> _alive{ std::make_shared<bool>(true) };
+        HCURSOR _cursor{ nullptr };
+        bool _pointerCaptured{ false };
+        RECT _bounds{};
+        double _boundsScale{ 0 };
+
+        winrt::Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker _sizeChanged;
+        winrt::Windows::UI::Xaml::FrameworkElement::LayoutUpdated_revoker _layoutUpdated;
+        winrt::Windows::UI::Xaml::UIElement::PointerMoved_revoker _pointerMoved;
+        winrt::Windows::UI::Xaml::UIElement::PointerPressed_revoker _pointerPressed;
+        winrt::Windows::UI::Xaml::UIElement::PointerReleased_revoker _pointerReleased;
+        winrt::Windows::UI::Xaml::UIElement::PointerWheelChanged_revoker _pointerWheel;
+        winrt::Windows::UI::Xaml::UIElement::PointerExited_revoker _pointerExited;
+        winrt::Windows::UI::Xaml::UIElement::PointerCaptureLost_revoker _pointerCaptureLost;
+
+        double _scale() const;
+        void _pressedOrReleased(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args, bool pressed);
+        void _forwardPointer(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args, COREWEBVIEW2_MOUSE_EVENT_KIND kind, uint32_t mouseData);
+    };
+}

@@ -246,8 +246,8 @@ Two chords are configurable, each a modifier plus a mouse gesture plus the actio
 | `hyperlink.alternativeAction` | `"open"` | as above |
 
 An action id is one of the card's own button ids (`open`, `copyLink`, `copyPath`, `reveal`,
-`showInPane`) or the id of an entry under `actions`, which is invoked with the hovered link
-available as `%u` — so binding a chord to a button's id does exactly what pressing that button
+`showInPane`), `browserPane`, which opens a web link in a [browser pane](browser-pane.md), or the
+id of an entry under `actions`, which is invoked with the hovered link available as `%u` — so binding a chord to a button's id does exactly what pressing that button
 does. Modifiers are matched exactly, so `ctrl` does not fire while Ctrl+Shift is held. A `left`
 chord resolves on mouse release and only if the click did not become a selection, so dragging
 across a URL still selects it; `middle` and `double` resolve on press. `alt` and `shift` also

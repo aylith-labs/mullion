@@ -1871,6 +1871,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     self._requestClose(false);
                 });
             }
+            if (const auto address = _host.target(_link); path.empty() && !refused && ::Microsoft::Terminal::WebLinks::Parse(address))
+            {
+                _addItem(menu, L'\uE774', RS_(L"LinkCard_OpenInBrowserPane"), [](LinkCard& self) {
+                    self._host.act(self._link, L"browserPane");
+                    if (!self._inPane)
+                    {
+                        self._requestClose(false);
+                    }
+                });
+            }
         }
 
         if (const auto page = preview ? preview.WebPage() : nullptr; page && page.CanAllowSite() && page.State() != Previews::HyperlinkWebState::HoldsKey && page.State() != Previews::HyperlinkWebState::TurnedOff)

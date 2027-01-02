@@ -4,7 +4,7 @@
     <!-- Keep the version in step with WebView2PackageRoot in src\common.nugetversions.targets. -->
     <MullionWebView2Arch>$(Platform.ToLowerInvariant())</MullionWebView2Arch>
     <MullionWebView2Arch Condition="'$(MullionWebView2Arch)'=='win32'">x86</MullionWebView2Arch>
-    <MullionWebView2Loader>$(OpenConsoleDir)packages\Microsoft.Web.WebView2.1.0.1661.34\build\native\$(MullionWebView2Arch)\WebView2Loader.dll</MullionWebView2Loader>
+    <MullionWebView2Loader>$(OpenConsoleDir)packages\Microsoft.Web.WebView2.1.0.4402.50\build\native\$(MullionWebView2Arch)\WebView2Loader.dll</MullionWebView2Loader>
     <!-- What runs RetroArch presets. See dep\vcpkg-overlay-ports\librashader, which has no x86 build. -->
     <MullionLibrashader Condition="'$(Platform)'=='x64' Or '$(Platform)'=='ARM64'">$(OpenConsoleDir)obj\$(Platform)\vcpkg\$(Platform.ToLowerInvariant())-windows-static\bin\librashader.dll</MullionLibrashader>
   </PropertyGroup>

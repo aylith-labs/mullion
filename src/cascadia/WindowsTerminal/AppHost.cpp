@@ -1441,6 +1441,7 @@ void AppHost::_WindowMoved()
         // Closing the popup in the UI tree as done below is not sufficient because
         // it does not terminate the dialog's async operation.
         _windowLogic.DismissDialog();
+        _windowLogic.WindowMoved();
 
         const auto root{ _windowLogic.GetRoot() };
         if (root && root.XamlRoot())

@@ -83,6 +83,9 @@
     <Page Include="MarkdownPaneContent.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="BrowserPaneContent.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="LinkPreviewView.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -209,6 +212,9 @@
     </ClInclude>
     <ClInclude Include="MarkdownPaneContent.h">
       <DependentUpon>MarkdownPaneContent.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="BrowserPaneContent.h">
+      <DependentUpon>BrowserPaneContent.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="LinkPreviewView.h">
       <DependentUpon>LinkPreviewView.xaml</DependentUpon>
@@ -395,6 +401,13 @@
       <DependentUpon>MarkdownPaneContent.xaml</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
+    <ClCompile Include="BrowserPaneContent.cpp">
+      <DependentUpon>BrowserPaneContent.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="TerminalPage.Browser.cpp">
+      <DependentUpon>TerminalPage.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="LinkPreviewView.cpp">
       <DependentUpon>LinkPreviewView.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -471,6 +484,10 @@
     </Midl>
     <Midl Include="MarkdownPaneContent.idl">
       <DependentUpon>MarkdownPaneContent.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="BrowserPaneContent.idl">
+      <DependentUpon>BrowserPaneContent.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
     <Midl Include="LinkPreviewView.idl">

@@ -5098,6 +5098,10 @@ This action is applied immediately and cannot be undone.</value>
     <value>Show in Explorer</value>
     <comment>{Locked="Explorer"} Label for the link tooltip button that shows a file link in File Explorer.</comment>
   </data>
+  <data name="LinkTooltip_ActionBrowserPane" xml:space="preserve">
+    <value>Open in browser pane</value>
+    <comment>What a click on a link can do: show the web page in a pane, next to the terminal.</comment>
+  </data>
   <data name="LinkTooltip_ButtonShowInPane" xml:space="preserve">
     <value>Show in pane</value>
     <comment>Label for the link tooltip button that opens the link's details in a pane.</comment>

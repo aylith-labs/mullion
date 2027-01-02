@@ -32,15 +32,30 @@ namespace
         return loader;
     }
 
-    // WebView2 wants a writable folder of its own. The package's LocalState is the right
-    // home for it; the temp directory is the answer for the unpackaged case, where
-    // ApplicationData::Current() throws rather than returning null.
+    // WebView2 wants a writable folder of its own, and a browser pane keeps in it what
+    // sites remember. So it goes where the settings are: the package's LocalState, and
+    // without a package, where ApplicationData::Current() throws, the folder that
+    // GetBaseSettingsPath in TerminalSettingsModel/FileUtils.cpp picks.
     std::wstring webView2UserDataFolder()
     {
         try
         {
             const auto local = winrt::Windows::Storage::ApplicationData::Current().LocalFolder().Path();
             return std::wstring{ local } + L"\\WebView2";
+        }
+        CATCH_LOG();
+
+        try
+        {
+            const std::filesystem::path module{ wil::GetModuleFileNameW<std::wstring>(wil::GetModuleInstanceHandle()) };
+            const auto folder = module.parent_path();
+            if (std::filesystem::exists(folder / L".portable"))
+            {
+                return (folder / L"settings" / L"WebView2").wstring();
+            }
+            wil::unique_cotaskmem_string local;
+            THROW_IF_FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local));
+            return (std::filesystem::path{ local.get() } / L"Microsoft\\Windows Terminal\\WebView2").wstring();
         }
         CATCH_LOG();
 

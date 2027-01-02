@@ -175,10 +175,10 @@ namespace ControlUnitTests
         {
             byHand.insert(key);
         }
-        VERIFY_IS_TRUE((byHand == std::set<std::string>{ "type", "sessionId", "resumeCommand", "appendCommandLine", "__content", "actions" }));
+        VERIFY_IS_TRUE((byHand == std::set<std::string>{ "type", "sessionId", "resumeCommand", "appendCommandLine", "__content", "url", "actions" }));
         auto terminal = lists["NEW_TERMINAL_ARGS"];
         VERIFY_IS_TRUE(terminal.contains("commandline"));
-        terminal.insert({ "type", "sessionId", "resumeCommand", "appendCommandLine", "__content" });
+        terminal.insert({ "type", "sessionId", "resumeCommand", "appendCommandLine", "__content", "url" });
         takes["NewTab"] = terminal;
         takes["NewWindow"] = terminal;
         takes["SplitPane"] = terminal;

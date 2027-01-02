@@ -1,0 +1,13 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "IPaneContent.idl";
+
+namespace TerminalApp
+{
+    [default_interface] runtimeclass BrowserPaneContent : Windows.UI.Xaml.Controls.UserControl, IPaneContent
+    {
+        BrowserPaneContent();
+        String Address { get; };
+    }
+}

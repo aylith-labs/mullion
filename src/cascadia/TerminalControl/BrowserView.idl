@@ -1,0 +1,103 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.Control
+{
+    enum BrowserState
+    {
+        // No page was asked for, or it is not on screen yet.
+        Empty,
+        Ready,
+        // There is no WebView2 to show a page with.
+        Unavailable,
+        // The page's process is gone. Reload() brings it back.
+        Stopped,
+    };
+
+    // A key pressed while the page has the keyboard, before the page gets it.
+    [default_interface] runtimeclass BrowserKeyEventArgs
+    {
+        UInt16 VirtualKey { get; };
+        UInt16 ScanCode { get; };
+        Boolean Ctrl { get; };
+        Boolean Alt { get; };
+        Boolean Shift { get; };
+        Boolean Win { get; };
+        // Set, the page never hears of it.
+        Boolean Handled;
+    };
+
+    // A page that another page opened. It has to be given to a new BrowserView, or it
+    // never opens: the two stay connected, which is how signing in through another site
+    // works.
+    [default_interface] runtimeclass BrowserNewPage
+    {
+        String Address { get; };
+    };
+
+    // A web page that a person opened, inside a XAML element, with what a browser has:
+    // it signs in, keeps what sites remember, downloads and makes sound. See
+    // WebEmbedHost for the pages a link card shows, which share nothing with these.
+    //
+    // It shows http and https only. A link to another program, when somebody clicked it,
+    // makes WebView2 ask first. Anything else goes nowhere.
+    [default_interface] runtimeclass BrowserView
+    {
+        // host: the element the page fills. parentWindow: the top-level window.
+        BrowserView(Windows.UI.Xaml.FrameworkElement host, UInt64 parentWindow);
+
+        static Boolean IsAvailable { get; };
+
+        // A complete http or https address. Nothing is started before the page is visible.
+        void Load(String address);
+        void Adopt(BrowserNewPage page);
+        void GoBack();
+        void GoForward();
+        void Reload();
+        void Stop();
+        // Forgets what sites have stored, for all browser panes.
+        void ClearData();
+
+        // Gives the page the keyboard, and takes it back to the window. XAML doesn't
+        // know about either.
+        void TakeFocus();
+        void ReturnFocus();
+
+        // Shows what was found, and how much of it there is, as FoundChanged.
+        void Find(String text);
+        void FindNext(Boolean forward);
+        void StopFinding();
+        Boolean CanFind { get; };
+        Int32 FoundCount { get; };
+        // Counted from 1. 0 when there is none.
+        Int32 FoundIndex { get; };
+
+        void SetDark(Boolean dark);
+        void WindowMoved();
+        void Close();
+
+        Boolean Visible;
+        BrowserState State { get; };
+        // Empty for a page that isn't on the web, such as about:blank.
+        String Address { get; };
+        // As the page wrote it, which can be anything.
+        String Title { get; };
+        Boolean CanGoBack { get; };
+        Boolean CanGoForward { get; };
+        Boolean IsLoading { get; };
+        Boolean HasFocus { get; };
+        // The page made a video, or itself, as large as it can.
+        Boolean IsFullScreen { get; };
+
+        event Windows.Foundation.TypedEventHandler<BrowserView, Object> Changed;
+        event Windows.Foundation.TypedEventHandler<BrowserView, Object> FoundChanged;
+        event Windows.Foundation.TypedEventHandler<BrowserView, BrowserKeyEventArgs> KeyPressed;
+        event Windows.Foundation.TypedEventHandler<BrowserView, BrowserNewPage> NewPageRequested;
+        // The element was clicked, and the page is about to get the keyboard.
+        event Windows.Foundation.TypedEventHandler<BrowserView, Object> Pressed;
+        // Tab went past the last element of the page, or the other way round.
+        event Windows.Foundation.TypedEventHandler<BrowserView, Object> TabbedOut;
+        // The page closed itself.
+        event Windows.Foundation.TypedEventHandler<BrowserView, Object> CloseRequested;
+    }
+}

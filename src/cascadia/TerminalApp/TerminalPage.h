@@ -65,6 +65,7 @@ namespace winrt::Microsoft::Terminal::Settings
 namespace winrt::TerminalApp::implementation
 {
     struct TerminalPaneContent;
+    struct BrowserPaneContent;
 
     struct TerminalSettingsCache;
     struct TmuxControl;
@@ -302,6 +303,7 @@ namespace winrt::TerminalApp::implementation
 
         bool CanDragDrop() const noexcept;
         bool IsRunningElevated() const noexcept;
+        void WindowMoved();
 
         void OpenSettingsUI();
         void OpenSettingsUITab();
@@ -632,6 +634,15 @@ namespace winrt::TerminalApp::implementation
 
         void _KeyDownHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
         void _ShowKeySequence(const winrt::hstring& keys, bool waiting);
+
+        // TerminalPage.Browser.cpp
+        winrt::weak_ref<TerminalApp::BrowserPaneContent> _focusHeldFrom;
+        winrt::com_ptr<BrowserPaneContent> _MakeBrowserContent();
+        void _OpenInBrowserPane(const IInspectable& sender, const winrt::hstring& address);
+        void _OpenBrowserTab(const Microsoft::Terminal::Control::BrowserNewPage& newPage);
+        void _BrowserKeyPressed(const TerminalApp::BrowserPaneContent& sender, const Microsoft::Terminal::Control::BrowserKeyEventArgs& e);
+        void _LeaveBrowserPane(const TerminalApp::BrowserPaneContent& sender);
+        void _ReleaseBrowserFocus();
 
         winrt::Microsoft::Terminal::Control::StreamerMode::Changed_revoker _streamerModeChanged;
         void _FollowStreamerMode();

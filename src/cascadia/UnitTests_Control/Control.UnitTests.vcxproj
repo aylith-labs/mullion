@@ -63,6 +63,7 @@
     <ClCompile Include="LinkCardFactsTests.cpp" />
     <ClCompile Include="WebPageFetcherTests.cpp" />
     <ClCompile Include="MullionLinkTests.cpp" />
+    <ClCompile Include="BrowserInputTests.cpp" />
     <ClCompile Include="ShellIntegrationTests.cpp" />
     <ClCompile Include="ResourceLogTests.cpp" />
     <!-- Shared with the standalone preflight, like FilePreviewTests. -->

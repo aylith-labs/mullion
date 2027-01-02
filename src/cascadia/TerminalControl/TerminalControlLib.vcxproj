@@ -63,8 +63,13 @@
       <DependentUpon>HyperlinkPreview.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="HyperlinkHtmlHost.h" />
+    <ClInclude Include="WebViewCallbacks.h" />
+    <ClInclude Include="WebViewSurface.h" />
     <ClInclude Include="WebEmbedHost.h">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="BrowserView.h">
+      <DependentUpon>BrowserView.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="SearchBoxControl.h">
       <DependentUpon>SearchBoxControl.xaml</DependentUpon>
@@ -109,8 +114,12 @@
     <ClCompile Include="LinkCard.Editor.cpp" />
     <ClCompile Include="LinkCard.Pane.cpp" />
     <ClCompile Include="LinkCard.View.cpp" />
+    <ClCompile Include="WebViewSurface.cpp" />
     <ClCompile Include="WebEmbedHost.cpp">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="BrowserView.cpp">
+      <DependentUpon>BrowserView.idl</DependentUpon>
     </ClCompile>
     <ClCompile Include="HyperlinkTooltipRule.cpp">
       <DependentUpon>IControlSettings.idl</DependentUpon>
@@ -158,6 +167,7 @@
     <Midl Include="HyperlinkPreview.idl" />
     <Midl Include="StreamerMode.idl" />
     <Midl Include="WebEmbedHost.idl" />
+    <Midl Include="BrowserView.idl" />
     <Midl Include="IKeyBindings.idl" />
     <Midl Include="IControlSettings.idl" />
     <Midl Include="IControlAppearance.idl" />

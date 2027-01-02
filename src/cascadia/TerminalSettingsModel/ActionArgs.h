@@ -369,13 +369,16 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             BaseContentArgs(L"") {}
 
         ACTION_ARG(winrt::hstring, Type, L"");
+        ACTION_ARG(winrt::hstring, Url, L"");
 
         static constexpr std::string_view TypeKey{ "type" };
+        static constexpr std::string_view UrlKey{ "url" };
 
     public:
         bool Equals(INewContentArgs other) const
         {
-            return other.Type() == _Type;
+            const auto otherArgs{ other.try_as<Model::BaseContentArgs>() };
+            return otherArgs && otherArgs.Type() == Type() && otherArgs.Url() == Url();
         }
         size_t Hash() const
         {
@@ -386,17 +389,20 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void Hash(til::hasher& h) const
         {
             h.write(Type());
+            h.write(Url());
         }
         INewContentArgs Copy() const
         {
             auto copy{ winrt::make_self<BaseContentArgs>() };
             copy->_Type = _Type;
+            copy->_Url = _Url;
             return *copy;
         }
         winrt::hstring GenerateName() const { return GenerateName(GetLibraryResourceLoader().ResourceContext()); }
         winrt::hstring GenerateName(const winrt::Windows::ApplicationModel::Resources::Core::ResourceContext&) const
         {
-            return winrt::hstring{ L"type: " } + Type();
+            const auto name{ winrt::hstring{ L"type: " } + Type() };
+            return Url().empty() ? name : name + L", url: " + Url();
         }
         static Json::Value ToJson(const Model::BaseContentArgs& val)
         {
@@ -407,6 +413,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             auto args{ get_self<BaseContentArgs>(val) };
             Json::Value json{ Json::ValueType::objectValue };
             JsonUtils::SetValueForKey(json, TypeKey, args->_Type);
+            JsonUtils::SetValueForKey(json, UrlKey, args->_Url);
             return json;
         }
     };
@@ -559,9 +566,15 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return { terminalArgs, {} };
         }
 
-        // For now, we don't support any other concrete types of content
-        // with args. Just return a placeholder type that only includes the type
-        return { *winrt::make_self<BaseContentArgs>(type), {} };
+        // Every other type of content has the same few arguments, and ignores those
+        // that mean nothing to it.
+        const auto args{ winrt::make_self<BaseContentArgs>(type) };
+        winrt::hstring url;
+        if (JsonUtils::GetValueForKey(json, "url", url))
+        {
+            args->Url(url);
+        }
+        return { *args, {} };
     }
     static Json::Value ContentArgsToJson(const Model::INewContentArgs& contentArgs)
     {
@@ -575,10 +588,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::Microsoft::Terminal::Settings::Model::implementation::NewTerminalArgs::ToJson(contentArgs.try_as<Model::NewTerminalArgs>());
         }
 
-        // For now, we don't support any other concrete types of content
-        // with args. Just return a placeholder.
-        auto base{ winrt::make_self<BaseContentArgs>(contentArgs.Type()) };
-        return BaseContentArgs::ToJson(*base);
+        return BaseContentArgs::ToJson(contentArgs.try_as<Model::BaseContentArgs>());
     }
 
 }

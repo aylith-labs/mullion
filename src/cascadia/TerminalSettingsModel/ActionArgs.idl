@@ -165,9 +165,12 @@ namespace Microsoft.Terminal.Settings.Model
         String GenerateName(Windows.ApplicationModel.Resources.Core.ResourceContext context);
     };
 
-    runtimeclass BaseContentArgs : [default] INewContentArgs {
+    runtimeclass BaseContentArgs : INewContentArgs {
         BaseContentArgs();
         BaseContentArgs(String type);
+
+        // The page a "browser" pane shows.
+        String Url;
     };
 
     runtimeclass NewTerminalArgs : INewContentArgs, IActionArgsDescriptorAccess {

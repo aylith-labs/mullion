@@ -134,6 +134,14 @@
     <value>Open activity pane</value>
     <comment>This will open a pane listing the programs the terminal has started, and the console programs handed to it, so the user can see where an unexpected window came from</comment>
   </data>
+  <data name="BrowserPaneCommandName" xml:space="preserve">
+    <value>Open browser pane</value>
+    <comment>This will open a pane that shows web pages, next to the current one</comment>
+  </data>
+  <data name="BrowserTabCommandName" xml:space="preserve">
+    <value>Open browser tab</value>
+    <comment>This will open a tab that shows web pages</comment>
+  </data>
   <data name="ApplicationDisplayNamePortable" xml:space="preserve">
     <value>Mullion (Portable)</value>
     <comment>This display name is used when the Terminal application is running in a "portable" mode, where settings are not stored in a shared location.</comment>

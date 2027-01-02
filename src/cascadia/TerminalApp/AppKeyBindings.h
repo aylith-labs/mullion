@@ -24,6 +24,8 @@ namespace winrt::TerminalApp::implementation
         // Takes the next key and says what it means, for callers that run the
         // command themselves.
         Match Press(const winrt::Microsoft::Terminal::Control::KeyChord& kc, winrt::Microsoft::Terminal::Settings::Model::Command& command);
+        // What Press would say, without taking the key.
+        Match Peek(const winrt::Microsoft::Terminal::Control::KeyChord& kc, winrt::Microsoft::Terminal::Settings::Model::Command& command) const;
         // The keys that Press just matched, with the ones before the last one.
         const winrt::Microsoft::Terminal::Control::KeyChord& PressedKeys() const noexcept { return _sequence.Keys(); }
         // How long to wait for the next key. Zero is forever.

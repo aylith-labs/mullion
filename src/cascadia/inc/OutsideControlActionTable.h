@@ -29,8 +29,9 @@ namespace OutsideGate
 
     // newTab, splitPane and newWindow. `resumeCommand` is typed into the new
     // shell, and no name of any action has ever said so. `sessionId` and
-    // `__content` bring something back that only Mullion knows.
-#define OUTSIDE_NEW_TERMINAL "type commandline startingDirectory tabTitle tabColor index profile suppressApplicationTitle colorScheme elevate reloadEnvironmentVariables !appendCommandLine !resumeCommand !sessionId !__content"
+    // `__content` bring something back that only Mullion knows. Only a person opens
+    // a web page, which may be one where they are signed in.
+#define OUTSIDE_NEW_TERMINAL "type commandline startingDirectory tabTitle tabColor index profile suppressApplicationTitle colorScheme elevate reloadEnvironmentVariables !appendCommandLine !resumeCommand !sessionId !__content !url"
 
     inline constexpr KnownAction KnownActions[] = {
         { "CopyText", "copy", "dismissSelection singleLine withControlSequences copyFormatting", false, L"Copy the selected text" },

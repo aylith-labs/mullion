@@ -547,6 +547,11 @@ namespace winrt::TerminalApp::implementation
                 // that our taskbar progress changed.
                 _UpdateProgressState();
             }
+            else if (const auto content{ GetActiveContent() }; content && content.try_as<winrt::TerminalApp::BrowserPaneContent>())
+            {
+                content.Focus(_focusState);
+                _UpdateProgressState();
+            }
             // When we gain focus, remove the bell indicator if it is active
             if (_tabStatus.BellIndicator())
             {
@@ -2306,11 +2311,12 @@ namespace winrt::TerminalApp::implementation
         const auto isTerm = content && content.try_as<winrt::TerminalApp::TerminalPaneContent>() != nullptr;
         _duplicateTabMenuItem.IsEnabled(isTerm);
         _exportTabMenuItem.IsEnabled(isTerm);
-        _findMenuItem.IsEnabled(isTerm);
+        const auto isBrowser = content && content.try_as<winrt::TerminalApp::BrowserPaneContent>() != nullptr;
+        _findMenuItem.IsEnabled(isTerm || isBrowser);
         _restartConnectionMenuItem.IsEnabled(isTerm);
 
         // Snippets Pane can technically be split
-        _splitTabMenuItem.IsEnabled(isTerm || (content && content.try_as<winrt::TerminalApp::SnippetsPaneContent>() != nullptr));
+        _splitTabMenuItem.IsEnabled(isTerm || isBrowser || (content && content.try_as<winrt::TerminalApp::SnippetsPaneContent>() != nullptr));
     }
 
     // Method Description:
