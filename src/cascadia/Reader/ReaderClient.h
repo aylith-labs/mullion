@@ -347,7 +347,6 @@ namespace Mullion::Reader
                 HANDLE jobs[]{ _job.get() };
                 HANDLE handles[]{ theirs };
                 DWORD64 mitigations = PROCESS_CREATION_MITIGATION_POLICY_EXTENSION_POINT_DISABLE_ALWAYS_ON |
-                                      PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_REMOTE_ALWAYS_ON |
                                       PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_LOW_LABEL_ALWAYS_ON |
                                       PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON;
                 DWORD children = PROCESS_CREATION_CHILD_PROCESS_RESTRICTED;

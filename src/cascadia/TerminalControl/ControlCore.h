@@ -445,7 +445,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                    const int velocity,
                                    const std::chrono::microseconds duration);
         bool _readPicture(std::span<const uint8_t> data, bool onlyPng, GraphicsImage& image);
-        std::unique_lock<til::recursive_ticket_lock> _lockBetweenWrites();
+        std::unique_lock<til::recursive_ticket_lock> _lockBetweenWrites() const;
         void _terminalSearchMissingCommand(std::wstring_view missingCommand, const til::CoordType& bufferRow);
         void _terminalShowNotification(std::wstring_view title, std::wstring_view body);
         void _terminalCommandFinished(std::wstring_view command, std::chrono::steady_clock::duration duration, std::optional<unsigned int> exitCode);

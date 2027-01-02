@@ -44,7 +44,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     // Anything but the connection that writes to the terminal has to do it between two
     // sequences. While a picture is read, the lock is free in the middle of one.
-    std::unique_lock<til::recursive_ticket_lock> ControlCore::_lockBetweenWrites()
+    std::unique_lock<til::recursive_ticket_lock> ControlCore::_lockBetweenWrites() const
     {
         auto lock = _terminal->LockForWriting();
         if (!_readingPicture)
