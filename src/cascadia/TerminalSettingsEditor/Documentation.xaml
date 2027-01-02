@@ -222,6 +222,17 @@
                 </local:SettingsCard.HeaderIcon>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="TopicBrowserPanes"
+                                x:Uid="Documentation_TopicBrowserPanes"
+                                Click="TopicCard_Click"
+                                IsClickEnabled="True"
+                                IsForkFeature="True"
+                                Tag="browser-panes">
+                <local:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE774;" />
+                </local:SettingsCard.HeaderIcon>
+            </local:SettingsCard>
+
             <local:SettingsCard x:Name="TopicTmux"
                                 x:Uid="Documentation_TopicTmux"
                                 Click="TopicCard_Click"
