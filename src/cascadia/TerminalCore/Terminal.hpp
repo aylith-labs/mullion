@@ -336,6 +336,8 @@ public:
     // Which types of content there is something to show with. Asked once, and only when a
     // program sends its first message: finding out takes longer than a start should.
     void SetPlacementTypesCallback(std::function<std::vector<std::wstring>()> pfn) noexcept;
+    // The name that a program on this computer has for it, in lower case.
+    static std::wstring ThisMachine();
 
     void ColorSelection(const TextAttribute& attr, winrt::Microsoft::Terminal::Core::MatchMode matchMode);
     void PreviewText(std::wstring_view input);

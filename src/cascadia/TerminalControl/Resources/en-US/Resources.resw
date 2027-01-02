@@ -121,6 +121,70 @@
     <value>Read aloud</value>
     <comment>The label of a button that has a voice read the selected text, or what the last command printed.</comment>
   </data>
+  <data name="PageQuestionUrl" xml:space="preserve">
+    <value>Show a web page here?</value>
+    <comment>Asked when a program wants to show a web page between the lines of its text. The address is below this.</comment>
+  </data>
+  <data name="PageQuestionHtml" xml:space="preserve">
+    <value>Show a page here?</value>
+    <comment>Asked when a program wants to show a page that it made itself, which isn't on the web.</comment>
+  </data>
+  <data name="PageQuestionPdf" xml:space="preserve">
+    <value>Show a PDF here?</value>
+    <comment>Asked when a program wants to show a PDF between the lines of its text.</comment>
+  </data>
+  <data name="PageQuestionSvg" xml:space="preserve">
+    <value>Show a picture here?</value>
+    <comment>Asked when a program wants to show an SVG picture between the lines of its text.</comment>
+  </data>
+  <data name="PageQuestionVideo" xml:space="preserve">
+    <value>Show a video here?</value>
+    <comment>Asked when a program wants to show a video between the lines of its text.</comment>
+  </data>
+  <data name="PageQuestionModel" xml:space="preserve">
+    <value>Show a 3D model here?</value>
+    <comment>Asked when a program wants to show a 3D model between the lines of its text.</comment>
+  </data>
+  <data name="PageQuestionHere" xml:space="preserve">
+    <value>From a program that says it runs on this computer.</value>
+    <comment>Below the question whether to show a page. Nobody can check what the program says.</comment>
+  </data>
+  <data name="PageQuestionElsewhere" xml:space="preserve">
+    <value>From a program that says it runs on {0}.</value>
+    <comment>Below the question whether to show a page. {0} is the name of a computer. Nobody can check what the program says.</comment>
+  </data>
+  <data name="PageQuestionNoNetwork" xml:space="preserve">
+    <value>It can't use the network.</value>
+    <comment>Follows "From a program that says it runs on this computer." when what it wants to show is a file.</comment>
+  </data>
+  <data name="PageRefused" xml:space="preserve">
+    <value>Not shown</value>
+    <comment>Shown for a few seconds after someone chose not to show a page, beside a button that says "Don't ask again in this pane".</comment>
+  </data>
+  <data name="PageQuestionShow.Content" xml:space="preserve">
+    <value>Show</value>
+    <comment>A button that shows the page or the file that the question is about.</comment>
+  </data>
+  <data name="PageQuestionShowAll.Content" xml:space="preserve">
+    <value>Show all files in this pane</value>
+    <comment>A button that shows this file, and every other one that programs in this pane send, without asking again. Web pages are still asked about.</comment>
+  </data>
+  <data name="PageQuestionRefuse.Content" xml:space="preserve">
+    <value>Don't show</value>
+    <comment>A button that leaves the text of the page or the file where it is, without the page.</comment>
+  </data>
+  <data name="PageQuestionRefuseAll.Content" xml:space="preserve">
+    <value>Don't ask again in this pane</value>
+    <comment>A button that refuses every page and file that programs in this pane send from now on.</comment>
+  </data>
+  <data name="PageChipClose.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close this page</value>
+    <comment>The name of the button that closes a page in the output.</comment>
+  </data>
+  <data name="PageChipClose.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close this page</value>
+    <comment>The tooltip of the button that closes a page in the output.</comment>
+  </data>
   <data name="ReadAloudStopText.Text" xml:space="preserve">
     <value>Stop reading</value>
     <comment>The label of a button that stops the voice that reads text aloud.</comment>

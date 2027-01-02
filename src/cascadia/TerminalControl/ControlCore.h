@@ -354,6 +354,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Draws the live pages and files over the output: see InlinePages.h.
         void PageLayer(std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> layer);
+        void PageShowing(uint64_t serial, ::Microsoft::Terminal::RichPlacement::Showing showing);
+        const std::shared_ptr<::Microsoft::Terminal::WebViews::PageAnswers>& PageAnswers() const noexcept { return _pageAnswers; }
 
         // -------------------------------- WinRT Events ---------------------------------
         // clang-format off
@@ -535,6 +537,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> _pageLayer;
         ::Microsoft::Terminal::WebViews::PageFrame _pageFrame;
         std::pair<std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer>, ::Microsoft::Terminal::WebViews::PageFrame> _presentingPages;
+        std::shared_ptr<::Microsoft::Terminal::WebViews::PageAnswers> _pageAnswers{ std::make_shared<::Microsoft::Terminal::WebViews::PageAnswers>() };
+        std::optional<bool> _showPages;
+        void _updatePageTypesUnderLock();
         void _framePainted();
         void _framePresenting();
         uint8_t _renderFailures{ 0 };

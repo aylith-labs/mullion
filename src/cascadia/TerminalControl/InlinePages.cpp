@@ -3,20 +3,53 @@
 
 #include "pch.h"
 #include "InlinePages.h"
-#include "HyperlinkHtmlHost.h"
 
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 
 using namespace ::Microsoft::Terminal::WebViews;
+using namespace winrt::Windows::UI::Xaml;
 namespace RichPlacement = ::Microsoft::Terminal::RichPlacement;
-namespace WUC = winrt::Windows::UI::Composition;
-using winrt::Microsoft::Terminal::Control::implementation::HyperlinkHtmlHost;
+namespace WF = winrt::Windows::Foundation;
+namespace WUXC = winrt::Windows::UI::Xaml::Controls;
+namespace WUXI = winrt::Windows::UI::Xaml::Input;
+namespace WUXM = winrt::Windows::UI::Xaml::Media;
 using winrt::Windows::UI::Xaml::Hosting::ElementCompositionPreview;
 
-InlinePages::InlinePages(const winrt::Windows::UI::Xaml::FrameworkElement& layer, const HWND window) :
+namespace
+{
+    constexpr auto TickTime = std::chrono::milliseconds{ 250 };
+    // A page that scrolled out of view rests after this, in milliseconds.
+    constexpr ULONGLONG RestAfter = 2000;
+    // A program that clears the screen and draws it again gets its page back as it was.
+    constexpr ULONGLONG KeepFor = 10'000;
+
+    WUXM::Brush brush(const wchar_t* name)
+    {
+        return Application::Current().Resources().Lookup(winrt::box_value(name)).try_as<WUXM::Brush>();
+    }
+
+    safe_void_coroutine setPicture(WUXC::Image image, std::shared_ptr<const RichPlacement::Content> content)
+    {
+        namespace WSS = winrt::Windows::Storage::Streams;
+        const WSS::InMemoryRandomAccessStream stream;
+        const WSS::DataWriter writer{ stream };
+        writer.WriteBytes({ reinterpret_cast<const uint8_t*>(content->png.data()), gsl::narrow_cast<uint32_t>(content->png.size()) });
+        co_await writer.StoreAsync();
+        writer.DetachStream();
+        stream.Seek(0);
+        const WUXM::Imaging::BitmapImage bitmap;
+        co_await bitmap.SetSourceAsync(stream);
+        image.Source(bitmap);
+    }
+}
+
+InlinePages::InlinePages(const WUXC::Canvas& layer, const HWND window, std::wstring self, std::shared_ptr<PageAnswers> answers, Owner owner) :
     _layer{ layer },
     _dispatcher{ layer.Dispatcher() },
-    _window{ window }
+    _window{ window },
+    _self{ std::move(self) },
+    _answers{ std::move(answers) },
+    _owner{ std::move(owner) }
 {
 }
 
@@ -32,53 +65,55 @@ try
     {
         return;
     }
-    std::vector<std::shared_ptr<Page>> pages;
     {
         const std::scoped_lock lock{ _mutex };
-        pages.swap(_pages);
+        _places.clear();
     }
-    for (const auto& page : pages)
+    _timer.Destroy();
+    for (const auto& list : { &_pages, &_kept })
     {
-        if (page->controller)
+        for (const auto& page : std::exchange(*list, {}))
         {
-            LOG_IF_FAILED(page->controller->Close());
+            _drop(page);
         }
     }
-    if (const auto layer = _layer.get(); layer && _root)
-    {
-        ElementCompositionPreview::SetElementChildVisual(layer, nullptr);
-    }
-    _root = nullptr;
+    _asking = nullptr;
+    _environments = nullptr;
 }
 CATCH_LOG()
 
-// The render thread.
+#pragma region The render thread
+
 void InlinePages::Present(const PageFrame& frame) noexcept
 try
 {
     const std::scoped_lock lock{ _mutex };
 
-    // Only what is new or gone is worth a trip to the UI thread, or the text would wait for it.
+    // Only what is new, gone or out of view is worth a trip to the UI thread, and that the
+    // text has begun to move. That thread finds out by itself when it stops.
     const auto same = frame.cell == _frame.cell && frame.scale == _frame.scale &&
                       std::ranges::equal(frame.pages, _frame.pages, [](const auto& a, const auto& b) {
-                          return a.serial == b.serial && a.content == b.content && a.rows == b.rows && a.columns == b.columns && a.hidden == b.hidden;
+                          return a.serial == b.serial && a.order == b.order && a.content == b.content && a.rows == b.rows && a.columns == b.columns &&
+                                 a.hidden == b.hidden && a.blank == b.blank && a.part.has_value() == b.part.has_value();
                       });
     _frame = frame;
 
-    for (const auto& page : _pages)
+    for (const auto& place : _places)
     {
-        const auto shown = std::ranges::find(frame.pages, page->serial, &RichPlacement::Shown::serial);
-        if (shown == frame.pages.end())
-        {
-            page->window.IsVisible(false);
-        }
-        else
-        {
-            _place(*page, *shown, frame.cell);
-        }
+        const auto shown = std::ranges::find(frame.pages, place.serial, &Shown::serial);
+        _move(place, shown == frame.pages.end() ? nullptr : &*shown, frame);
     }
+    if (!same || !_ticking)
+    {
+        _post();
+    }
+}
+CATCH_LOG()
 
-    if (!same && !std::exchange(_updating, true))
+// Needs the mutex.
+void InlinePages::_post()
+{
+    if (!std::exchange(_updating, true))
     {
         _dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [weak = weak_from_this()]() {
             if (const auto self = weak.lock())
@@ -88,152 +123,618 @@ try
         });
     }
 }
-CATCH_LOG()
 
-void InlinePages::_place(const Page& page, const RichPlacement::Shown& shown, const til::size cell)
+// Shows the part of a page that is on screen, and cuts off the rest. Everything in XAML's
+// units, of which the element that is moved has nothing but its size.
+void InlinePages::_move(const Place& place, const Shown* shown, const PageFrame& frame)
 {
-    if (!shown.part)
+    if (!shown || !shown->part)
     {
-        page.window.IsVisible(false);
+        place.clip.BottomInset(1'000'000);
         return;
     }
-    const auto& part = *shown.part;
-    const auto x = [&](const int columns) { return static_cast<float>(columns * cell.width); };
-    const auto y = [&](const int rows) { return static_cast<float>(rows * cell.height); };
-    page.window.Offset({ x(shown.left), y(std::max(shown.top, 0)), 0 });
-    page.window.Size({ x(part.columns), y(part.rows) });
-    page.whole.Offset({ -x(part.left), -y(part.top), 0 });
-    page.window.IsVisible(true);
+    const auto& part = *shown->part;
+    const auto x = [&](const int columns) { return static_cast<float>(columns * frame.cell.width) / frame.scale; };
+    const auto y = [&](const int rows) { return static_cast<float>(rows * frame.cell.height) / frame.scale; };
+    place.visual.Properties().InsertVector3(L"Translation", { x(shown->left - part.left), y(std::max(shown->top, 0) - part.top), 0 });
+    place.clip.LeftInset(x(part.left));
+    place.clip.TopInset(y(part.top));
+    place.clip.RightInset(x(shown->columns - part.left - part.columns));
+    place.clip.BottomInset(y(shown->rows - part.top - part.rows));
+}
+
+#pragma endregion
+
+#pragma region Pages come and go
+
+PageFrame InlinePages::_now()
+{
+    const std::scoped_lock lock{ _mutex };
+    return _frame;
 }
 
 void InlinePages::_update()
 {
-    if (_closed)
-    {
-        return;
-    }
-    const auto layer = _layer.get();
-    if (!layer)
-    {
-        return;
-    }
-    if (!_root)
-    {
-        _compositor = ElementCompositionPreview::GetElementVisual(layer).Compositor();
-        _root = _compositor.CreateContainerVisual();
-        ElementCompositionPreview::SetElementChildVisual(layer, _root);
-    }
-
-    std::vector<std::pair<std::shared_ptr<Page>, til::size>> created;
-    std::vector<std::shared_ptr<Page>> gone;
+    PageFrame frame;
     {
         const std::scoped_lock lock{ _mutex };
         _updating = false;
-        const auto back = 1.0f / _frame.scale;
-        _root.Scale({ back, back, 1.0f });
-
-        std::erase_if(_pages, [&](const auto& page) {
-            const auto shown = std::ranges::find(_frame.pages, page->serial, &RichPlacement::Shown::serial);
-            const auto keep = shown != _frame.pages.end() && shown->content == page->content;
-            if (!keep)
-            {
-                gone.push_back(page);
-            }
-            return !keep;
-        });
-        for (const auto& shown : _frame.pages)
-        {
-            if (std::ranges::find(_pages, shown.serial, [](const auto& page) { return page->serial; }) != _pages.end())
-            {
-                continue;
-            }
-            const auto page = std::make_shared<Page>();
-            page->serial = shown.serial;
-            page->content = shown.content;
-            page->window = _compositor.CreateContainerVisual();
-            page->window.Clip(_compositor.CreateInsetClip());
-            page->whole = _compositor.CreateContainerVisual();
-            page->window.Children().InsertAtTop(page->whole);
-            _place(*page, shown, _frame.cell);
-            _root.Children().InsertAtTop(page->window);
-            _pages.push_back(page);
-            created.emplace_back(page, til::size{ shown.columns * _frame.cell.width, shown.rows * _frame.cell.height });
-        }
+        frame = _frame;
     }
-
-    for (const auto& page : gone)
-    {
-        _root.Children().Remove(page->window);
-        if (page->controller)
-        {
-            LOG_IF_FAILED(page->controller->Close());
-        }
-    }
-    for (const auto& [page, size] : created)
-    {
-        _create(page, size);
-    }
-}
-
-void InlinePages::_create(const std::shared_ptr<Page>& page, const til::size size)
-{
-    if (_environment)
-    {
-        _createController(page, size);
-        return;
-    }
-    const auto onEnvironment = make_callback<EnvironmentCompleted>([weak = weak_from_this(), page, size](HRESULT hr, ICoreWebView2Environment* environment) {
-        const auto self = weak.lock();
-        if (!self || self->_closed || FAILED_LOG(hr) || !environment)
-        {
-            return;
-        }
-        self->_environment.copy_from(environment);
-        self->_createController(page, size);
-    });
-    LOG_IF_FAILED(HyperlinkHtmlHost::CreateEnvironment(onEnvironment.get()));
-}
-
-void InlinePages::_createController(const std::shared_ptr<Page>& page, const til::size size)
-{
-    const auto onComposition = make_callback<CompositionCompleted>([weak = weak_from_this(), page, size](HRESULT hr, ICoreWebView2CompositionController* composition) {
-        if (FAILED_LOG(hr) || !composition)
-        {
-            return;
-        }
-        page->composition.copy_from(composition);
-        page->controller = page->composition.as<ICoreWebView2Controller>();
-        const auto self = weak.lock();
-        if (!self || self->_closed || FAILED_LOG(self->_configure(page, size)))
-        {
-            LOG_IF_FAILED(page->controller->Close());
-        }
-    });
-
-    const auto environment10 = _environment.try_as<ICoreWebView2Environment10>();
-    winrt::com_ptr<ICoreWebView2ControllerOptions> options;
-    if (!environment10 || FAILED_LOG(environment10->CreateCoreWebView2ControllerOptions(options.put())))
+    const auto layer = _layer.get();
+    if (_closed || !layer)
     {
         return;
     }
-    LOG_IF_FAILED(options->put_ProfileName(L"Viewers"));
-    LOG_IF_FAILED(options->put_IsInPrivateModeEnabled(TRUE));
-    LOG_IF_FAILED(environment10->CreateCoreWebView2CompositionControllerWithOptions(_window, options.get(), onComposition.get()));
-}
 
-HRESULT InlinePages::_configure(const std::shared_ptr<Page>& page, const til::size size)
-{
-    RETURN_IF_FAILED(page->controller->get_CoreWebView2(page->webView.put()));
-    if (const auto controller3 = page->controller.try_as<ICoreWebView2Controller3>())
+    // What is no longer there may be back in a moment.
+    const auto now = GetTickCount64();
+    std::erase_if(_pages, [&](const auto& page) {
+        if (std::ranges::find(frame.pages, page->serial, &Shown::serial) != frame.pages.end())
+        {
+            return false;
+        }
+        page->gone = now;
+        if (page->view)
+        {
+            page->view->Visible(false);
+        }
+        _kept.push_back(page);
+        return true;
+    });
+
+    for (const auto& shown : frame.pages)
     {
-        LOG_IF_FAILED(controller3->put_BoundsMode(COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS));
-        LOG_IF_FAILED(controller3->put_ShouldDetectMonitorScaleChanges(FALSE));
+        auto it = std::ranges::find_if(_pages, [&](const auto& page) { return page->serial == shown.serial; });
+        if (it == _pages.end())
+        {
+            const auto kept = std::ranges::find_if(_kept, [&](const auto& page) { return page->content->id == shown.content->id && page->number == shown.number; });
+            if (kept == _kept.end())
+            {
+                _pages.push_back(_make(shown));
+            }
+            else
+            {
+                (*kept)->serial = (*kept)->place.serial = shown.serial;
+                // The terminal has a new placement, and doesn't know what it shows.
+                (*kept)->showing = Showing::Wait;
+                _pages.push_back(*kept);
+                _kept.erase(kept);
+            }
+            it = _pages.end() - 1;
+        }
+        _reconcile(*it, shown, frame);
+    }
+
+    {
         const std::scoped_lock lock{ _mutex };
-        LOG_IF_FAILED(controller3->put_RasterizationScale(_frame.scale));
+        _places.clear();
+        for (const auto& page : _pages)
+        {
+            _places.push_back(page->place);
+        }
+        for (const auto& page : _kept)
+        {
+            _move(page->place, nullptr, _frame);
+        }
+        // It may have moved on since.
+        for (const auto& place : _places)
+        {
+            const auto shown = std::ranges::find(_frame.pages, place.serial, &Shown::serial);
+            _move(place, shown == _frame.pages.end() ? nullptr : &*shown, _frame);
+        }
     }
-    RETURN_IF_FAILED(page->composition->put_RootVisualTarget(static_cast<::IUnknown*>(winrt::get_unknown(page->whole))));
-    RETURN_IF_FAILED(page->controller->put_Bounds({ 0, 0, size.width, size.height }));
-    RETURN_IF_FAILED(page->controller->put_IsVisible(TRUE));
-    RETURN_IF_FAILED(page->webView->NavigateToString(til::u8u16(page->content->body).c_str()));
-    return S_OK;
+    _ask(frame);
+    _hover(nullptr);
+    _wait();
 }
+
+std::shared_ptr<InlinePages::Page> InlinePages::_make(const Shown& shown)
+{
+    const auto page = std::make_shared<Page>();
+    page->serial = shown.serial;
+    page->number = shown.number;
+    page->content = shown.content;
+
+    page->text = WUXC::TextBlock{};
+    page->text.Margin({ 8, 6, 8, 6 });
+    page->text.TextWrapping(TextWrapping::Wrap);
+    page->text.TextTrimming(TextTrimming::CharacterEllipsis);
+    page->picture = WUXC::Image{};
+    page->picture.Stretch(WUXM::Stretch::Uniform);
+    page->inside = WUXC::Grid{};
+    page->inside.Children().Append(page->picture);
+    page->inside.Children().Append(page->text);
+    page->frame = WUXC::Border{};
+    page->frame.BorderThickness({ 1, 1, 1, 1 });
+    page->frame.Child(page->inside);
+    _layer.get().Children().Append(page->frame);
+
+    // From here on the compositor is told where it is, and not XAML.
+    ElementCompositionPreview::SetIsTranslationEnabled(page->frame, true);
+    const auto visual = ElementCompositionPreview::GetElementVisual(page->frame);
+    page->place = { page->serial, visual, visual.Compositor().CreateInsetClip() };
+    visual.Clip(page->place.clip);
+    return page;
+}
+
+void InlinePages::_reconcile(const std::shared_ptr<Page>& page, const Shown& shown, const PageFrame& frame)
+{
+    if (page->content != shown.content)
+    {
+        // The same registration with something else in it.
+        const auto network = NetworkFor(page->content->meta, _self);
+        const auto sameBrowser = page->content->meta.type == shown.content->meta.type && page->content->meta.host == shown.content->meta.host && network == NetworkFor(shown.content->meta, _self);
+        page->content = shown.content;
+        page->picture.Source(nullptr);
+        if (page->view)
+        {
+            if (sameBrowser && _answers->For(*page->content) == PageAnswer::Yes)
+            {
+                page->view->Show(page->content);
+            }
+            else
+            {
+                _stopView(*page);
+            }
+        }
+    }
+
+    page->frame.Width(shown.columns * frame.cell.width / frame.scale);
+    page->frame.Height(shown.rows * frame.cell.height / frame.scale);
+    WUXC::Canvas::SetZIndex(page->frame, gsl::narrow_cast<int32_t>(std::ranges::count_if(frame.pages, [&](const auto& other) { return other.order < shown.order; })));
+
+    const auto inView = _visible && shown.part;
+    if (inView)
+    {
+        page->seen = GetTickCount64();
+    }
+    switch (_answers->For(*page->content))
+    {
+    case PageAnswer::Yes:
+        // Not before somebody can see it.
+        if (!page->view && inView)
+        {
+            _startView(page);
+        }
+        else if (page->view && inView)
+        {
+            page->view->Visible(true);
+        }
+        break;
+    case PageAnswer::No:
+        _stopView(*page);
+        break;
+    default:
+        break;
+    }
+    _show(*page, shown);
+}
+
+void InlinePages::_startView(const std::shared_ptr<Page>& page)
+{
+    const auto weak = weak_from_this();
+    const std::weak_ptr<Page> weakPage = page;
+    InlinePage::Owner owner;
+    owner.Changed = [weak, weakPage]() {
+        const auto self = weak.lock();
+        const auto page = weakPage.lock();
+        if (self && page && !self->_closed)
+        {
+            const auto frame = self->_now();
+            if (const auto shown = std::ranges::find(frame.pages, page->serial, &Shown::serial); shown != frame.pages.end())
+            {
+                self->_show(*page, *shown);
+            }
+        }
+    };
+    owner.Pressed = [weak]() {
+        if (const auto self = weak.lock())
+        {
+            self->_owner.Pressed();
+        }
+    };
+    owner.OpenLink = [weak](const std::wstring& address) {
+        if (const auto self = weak.lock())
+        {
+            self->_owner.OpenLink(address);
+        }
+    };
+    owner.KeyPressed = [weak](const UINT vkey, const UINT scanCode) {
+        const auto self = weak.lock();
+        return self && self->_owner.KeyPressed(vkey, scanCode);
+    };
+    page->view = std::make_shared<InlinePage>(_environments, page->content, NetworkFor(page->content->meta, _self), page->inside, _window, _layer.get(), std::move(owner));
+    page->view->Start(_dark);
+}
+
+void InlinePages::_stopView(Page& page)
+{
+    if (const auto view = std::exchange(page.view, nullptr))
+    {
+        view->Close();
+    }
+}
+
+// What is in the rectangle: the page, its picture, its text when nothing was printed there,
+// or what was.
+void InlinePages::_show(Page& page, const Shown& shown)
+{
+    const auto live = page.view && page.view->Current() == InlinePage::State::Live;
+    const auto stopped = page.view && page.view->Current() == InlinePage::State::Stopped;
+    const auto picture = !live && !page.content->png.empty();
+    const auto text = !live && !picture && shown.blank;
+    const auto refused = _answers->For(*page.content) == PageAnswer::No;
+
+    if (picture && !page.picture.Source())
+    {
+        setPicture(page.picture, page.content);
+    }
+    if (text)
+    {
+        page.text.Text(page.content->meta.text);
+    }
+    page.picture.Visibility(picture ? Visibility::Visible : Visibility::Collapsed);
+    page.text.Visibility(text ? Visibility::Visible : Visibility::Collapsed);
+    // So that nobody takes a page for text, or text for a page.
+    page.frame.BorderBrush(live || picture || text ? brush(L"SystemControlForegroundBaseLowBrush") : nullptr);
+    page.frame.RequestedTheme(_dark ? ElementTheme::Dark : ElementTheme::Light);
+
+    const auto showing = live                   ? Showing::Live :
+                         !refused && !stopped ? Showing::Wait :
+                         picture                ? Showing::Png :
+                                                  Showing::Text;
+    if (std::exchange(page.showing, showing) != showing)
+    {
+        _owner.Showing(page.serial, showing);
+    }
+}
+
+void InlinePages::_drop(const std::shared_ptr<Page>& page)
+{
+    _stopView(*page);
+    if (const auto layer = _layer.get())
+    {
+        uint32_t index = 0;
+        if (layer.Children().IndexOf(page->frame, index))
+        {
+            layer.Children().RemoveAt(index);
+        }
+    }
+}
+
+// One question at a time, about the first page in view that nobody was asked about.
+void InlinePages::_ask(const PageFrame& frame)
+{
+    std::shared_ptr<const Content> next;
+    for (const auto& shown : frame.pages)
+    {
+        if (shown.part && _answers->For(*shown.content) == PageAnswer::None)
+        {
+            // The one that is being read stays.
+            if (!next || shown.content == _asking)
+            {
+                next = shown.content;
+            }
+        }
+    }
+    if (std::exchange(_asking, next) != next)
+    {
+        _owner.Ask(next);
+    }
+}
+
+void InlinePages::Answered()
+{
+    _asking = nullptr;
+    _update();
+}
+
+void InlinePages::Dark(const bool dark)
+{
+    if (std::exchange(_dark, dark) != dark)
+    {
+        for (const auto& page : _pages)
+        {
+            page->frame.RequestedTheme(dark ? ElementTheme::Dark : ElementTheme::Light);
+            if (page->view)
+            {
+                page->view->Dark(dark);
+            }
+        }
+    }
+}
+
+void InlinePages::Visible(const bool visible)
+{
+    if (std::exchange(_visible, visible) == visible)
+    {
+        return;
+    }
+    if (!visible)
+    {
+        for (const auto& page : _pages)
+        {
+            if (page->view)
+            {
+                page->view->Visible(false);
+            }
+        }
+        _hover(nullptr);
+    }
+    else if (!_pages.empty())
+    {
+        _update();
+    }
+}
+
+void InlinePages::WindowMoved()
+{
+    for (const auto& page : _pages)
+    {
+        if (page->view)
+        {
+            page->view->Surface().WindowMoved();
+        }
+    }
+}
+
+#pragma endregion
+
+#pragma region When it is quiet
+
+// Starts looking again in a moment, as long as there is something to look for.
+void InlinePages::_wait()
+{
+    const auto needed = !_pages.empty() || !_kept.empty();
+    {
+        const std::scoped_lock lock{ _mutex };
+        _ticking = needed;
+    }
+    if (needed && !_timer.IsEnabled())
+    {
+        _timer.Interval(TickTime);
+        _timer.Tick([weak = weak_from_this()](auto&&, auto&&) {
+            if (const auto self = weak.lock())
+            {
+                self->_tick();
+            }
+        });
+        _timer.Start();
+    }
+}
+
+void InlinePages::_tick()
+{
+    const auto now = GetTickCount64();
+    std::erase_if(_kept, [&](const auto& page) {
+        const auto over = now - page->gone > KeepFor;
+        if (over)
+        {
+            _drop(page);
+        }
+        return over;
+    });
+
+    const auto frame = _now();
+    auto resting = true;
+    for (const auto& page : _pages)
+    {
+        const auto shown = std::ranges::find(frame.pages, page->serial, &Shown::serial);
+        if (shown != frame.pages.end() && shown->part && _visible)
+        {
+            page->seen = now;
+        }
+        else if (page->view)
+        {
+            if (now - page->seen > RestAfter)
+            {
+                page->view->Visible(false);
+            }
+            else
+            {
+                resting = false;
+            }
+        }
+    }
+
+    // The text stands still, so its menus and the input method may know where a page is.
+    if (frame == _settled)
+    {
+        _setBounds(frame);
+        if (resting && _kept.empty())
+        {
+            _timer.Stop();
+            const std::scoped_lock lock{ _mutex };
+            _ticking = false;
+        }
+    }
+    else
+    {
+        _settled = frame;
+        _hover(nullptr);
+    }
+}
+
+void InlinePages::_setBounds(const PageFrame& frame)
+{
+    for (const auto& page : _pages)
+    {
+        const auto shown = std::ranges::find(frame.pages, page->serial, &Shown::serial);
+        if (page->view && shown != frame.pages.end() && shown->part)
+        {
+            page->view->Surface().MoveTo({ (shown->left - shown->part->left) * frame.cell.width / frame.scale + 1,
+                                           (std::max(shown->top, 0) - shown->part->top) * frame.cell.height / frame.scale + 1 });
+        }
+    }
+}
+
+#pragma endregion
+
+#pragma region Pointer and keyboard
+
+std::optional<WF::Rect> InlinePages::_rectOf(const Page& page)
+{
+    const auto frame = _now();
+    const auto shown = std::ranges::find(frame.pages, page.serial, &Shown::serial);
+    if (shown == frame.pages.end() || !shown->part)
+    {
+        return std::nullopt;
+    }
+    return WF::Rect{ shown->left * frame.cell.width / frame.scale,
+                     std::max(shown->top, 0) * frame.cell.height / frame.scale,
+                     shown->part->columns * frame.cell.width / frame.scale,
+                     shown->part->rows * frame.cell.height / frame.scale };
+}
+
+// The page on top there, if it is one that can be used.
+std::shared_ptr<InlinePages::Page> InlinePages::_at(const WF::Point point)
+{
+    std::shared_ptr<Page> found;
+    for (const auto& page : _pages)
+    {
+        if (page->view && page->view->Current() == InlinePage::State::Live && (!found || WUXC::Canvas::GetZIndex(page->frame) > WUXC::Canvas::GetZIndex(found->frame)))
+        {
+            if (const auto rect = _rectOf(*page); rect && RectHelper::Contains(*rect, point))
+            {
+                found = page;
+            }
+        }
+    }
+    return found;
+}
+
+void InlinePages::_hover(const std::shared_ptr<Page>& page)
+{
+    if (!page && _under.expired())
+    {
+        return;
+    }
+    const auto rect = page ? _rectOf(*page) : std::nullopt;
+    if (_under.lock() != page || !rect)
+    {
+        _under = rect ? page : nullptr;
+        _owner.Hover(rect ? std::optional{ Hovered{ page->content, *rect } } : std::nullopt);
+    }
+}
+
+void InlinePages::_leave(const WUXI::PointerRoutedEventArgs& args)
+{
+    if (const auto under = _under.lock(); under && under->view)
+    {
+        under->view->Surface().PointerLeft(args);
+    }
+    _hover(nullptr);
+}
+
+bool InlinePages::PointerMoved(const WUXI::PointerRoutedEventArgs& args)
+{
+    if (const auto pressed = _pressed.lock(); pressed && pressed->view)
+    {
+        pressed->view->Surface().PointerMoved(args);
+        return true;
+    }
+    const auto layer = _layer.get();
+    if (_pages.empty() || _terminalPressed || !layer)
+    {
+        return false;
+    }
+    const auto page = _at(args.GetCurrentPoint(layer).Position());
+    if (page != _under.lock())
+    {
+        _leave(args);
+    }
+    if (!page)
+    {
+        return false;
+    }
+    _setBounds(_now());
+    page->view->Surface().PointerMoved(args);
+    _hover(page);
+    return true;
+}
+
+bool InlinePages::PointerPressed(const WUXI::PointerRoutedEventArgs& args)
+{
+    const auto layer = _layer.get();
+    const auto page = _pages.empty() || !layer ? nullptr : _at(args.GetCurrentPoint(layer).Position());
+    if (!page)
+    {
+        _terminalPressed = true;
+        ReturnFocus();
+        return false;
+    }
+    _pressed = page;
+    _setBounds(_now());
+    page->view->Surface().PointerPressed(args);
+    return true;
+}
+
+bool InlinePages::PointerReleased(const WUXI::PointerRoutedEventArgs& args)
+{
+    _terminalPressed = false;
+    const auto pressed = _pressed.lock();
+    _pressed.reset();
+    if (!pressed || !pressed->view)
+    {
+        return false;
+    }
+    pressed->view->Surface().PointerReleased(args);
+    return true;
+}
+
+// Scrolling goes on through a page that comes under the pointer. Once somebody clicked in
+// it, the wheel is the page's.
+bool InlinePages::PointerWheel(const WUXI::PointerRoutedEventArgs& args)
+{
+    const auto layer = _layer.get();
+    const auto page = _pages.empty() || !layer ? nullptr : _at(args.GetCurrentPoint(layer).Position());
+    if (!page || !page->view->HasFocus())
+    {
+        return false;
+    }
+    page->view->Surface().PointerWheel(args);
+    return true;
+}
+
+void InlinePages::PointerLeft(const WUXI::PointerRoutedEventArgs& args)
+{
+    if (!_pages.empty() && _pressed.expired())
+    {
+        _leave(args);
+    }
+}
+
+bool InlinePages::TakeFocus()
+{
+    std::shared_ptr<Page> first;
+    auto top = 0.0f;
+    for (const auto& page : _pages)
+    {
+        if (const auto rect = page->view && page->view->Current() == InlinePage::State::Live ? _rectOf(*page) : std::nullopt; rect && (!first || rect->Y < top))
+        {
+            first = page;
+            top = rect->Y;
+        }
+    }
+    if (first)
+    {
+        first->view->TakeFocus();
+    }
+    return first != nullptr;
+}
+
+bool InlinePages::ReturnFocus()
+{
+    for (const auto& page : _pages)
+    {
+        if (page->view && page->view->HasFocus())
+        {
+            page->view->ReturnFocus();
+            return true;
+        }
+    }
+    return false;
+}
+
+#pragma endregion

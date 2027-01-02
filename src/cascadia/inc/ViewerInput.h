@@ -199,6 +199,22 @@ namespace Microsoft::Terminal::ViewerInput
         return L"open" + std::wstring{ file.substr(std::min(file.rfind(L'.'), file.size())) };
     }
 
+    // A name for content that comes without one, by its media type. Empty without a viewer.
+    inline std::wstring_view NameForType(const std::wstring_view type) noexcept
+    {
+        static constexpr std::array<std::pair<std::wstring_view, std::wstring_view>, 7> names{ {
+            { L"application/pdf", L"open.pdf" },
+            { L"image/svg+xml", L"open.svg" },
+            { L"video/mp4", L"open.mp4" },
+            { L"video/webm", L"open.webm" },
+            { L"model/gltf-binary", L"open.glb" },
+            { L"model/obj", L"open.obj" },
+            { L"model/stl", L"open.stl" },
+        } };
+        const auto found = std::find_if(names.begin(), names.end(), [&](const auto& name) { return name.first == type; });
+        return found == names.end() ? std::wstring_view{} : found->second;
+    }
+
     // The page for this file, which then asks for the file. Empty without a viewer.
     inline std::wstring PageAddress(const std::wstring_view file, const bool dark)
     {

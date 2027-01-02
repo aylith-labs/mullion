@@ -172,6 +172,7 @@ namespace Microsoft.Terminal.Settings.Editor
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, AllowOscNotifications);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, NotifyWhenFocused);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, ShowProgramStatus);
+        OBSERVABLE_PROJECTED_PROFILE_SETTING(Boolean, ShowPagesInOutput);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishNotification, NotifyOnCommandFinish);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Int32, NotifyOnCommandFinishAfter);
         OBSERVABLE_PROJECTED_PROFILE_SETTING(Microsoft.Terminal.Settings.Model.CommandFinishAction, NotifyOnCommandFinishAction);

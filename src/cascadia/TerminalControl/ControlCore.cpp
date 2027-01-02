@@ -195,7 +195,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderer->SetBackgroundColorChangedCallback([this]() { _rendererBackgroundColorChanged(); });
             _renderer->SetFrameColorChangedCallback([this]() { _rendererTabColorChanged(); });
             _renderer->SetRendererEnteredErrorStateCallback([this]() { _rendererEnteredErrorState(); });
-            _terminal->SetPlacementTypesCallback([]() { return std::vector<std::wstring>{ L"text/html" }; });
             _renderer->SetFrameCallbacks([this]() { _framePainted(); }, [this]() { _framePresenting(); });
         }
 
@@ -1460,6 +1459,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             // Update the terminal core with its new Core settings
             _terminal->UpdateSettings(_settings);
+            _updatePageTypesUnderLock();
             _updateWatchedTextUnderLock();
             _updateViModeUnderLock();
             _updateHiddenPatternsUnderLock();

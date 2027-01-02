@@ -141,6 +141,19 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  Show Pages And Files Between The Lines  -->
+            <local:SettingsCard x:Name="ShowPagesInOutput"
+                                x:Uid="Profile_ShowPagesInOutput"
+                                IsForkFeature="True">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.ShowPagesInOutput, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="ShowPagesInOutput"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  Answerback Message  -->
             <local:SettingsCard x:Name="AnswerbackMessage"
                                 x:Uid="Profile_AnswerbackMessage">

@@ -1319,7 +1319,7 @@
                                 CompositionScaleChanged="_SwapChainScaleChanged"
                                 DragStarting="_ImageDragStarting"
                                 SizeChanged="_SwapChainSizeChanged">
-                    <!--  Live pages and files over the output: InlinePages.h. They are visuals, and no elements.  -->
+                    <!--  Live pages and files over the output: InlinePages.h. Where they are is up to the compositor.  -->
                     <Canvas x:Name="PagesCanvas"
                             AutomationProperties.AccessibilityView="Raw"
                             IsHitTestVisible="False" />
@@ -1347,6 +1347,43 @@
                             </StackPanel>
                         </Border>
 
+                        <!--  What the page under the pointer is, and a way to close it: TermControl.InlinePages.cpp  -->
+                        <Border x:Name="PageChip"
+                                Height="24"
+                                Padding="8,0,2,0"
+                                x:Load="False"
+                                Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                                BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                PointerMoved="_PagePartPointer"
+                                PointerPressed="_PagePartPointer"
+                                PointerReleased="_PagePartPointer"
+                                SizeChanged="_PageChipSizeChanged">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="4">
+                                <TextBlock x:Name="PageChipName"
+                                           MaxWidth="280"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Button x:Name="PageChipClose"
+                                        x:Uid="PageChipClose"
+                                        Width="20"
+                                        Height="20"
+                                        Padding="0"
+                                        AllowFocusOnInteraction="False"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="_PageChipCloseClick"
+                                        IsTabStop="False">
+                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                              FontSize="10"
+                                              Glyph="&#xE711;" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
                         <Button x:Name="QuickFixButton"
                                 x:Uid="QuickFixButton"
                                 Width="{x:Bind QuickFixButtonWidth, Mode=OneWay}"
@@ -1404,6 +1441,72 @@
                                         Closed="_CloseSearchBoxControl"
                                         Search="_Search"
                                         SearchChanged="_SearchChanged" />
+
+                <!--
+                    Asks before a page or a file that a program sent is shown. It lies over the
+                    grid, so nothing that is printed can look like it: TermControl.InlinePages.cpp
+                -->
+                <Border x:Name="PageQuestion"
+                        MaxWidth="560"
+                        Margin="12"
+                        Padding="16,12,16,14"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Bottom"
+                        x:Load="False"
+                        Background="{ThemeResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}"
+                        GotFocus="_PageQuestionGotFocus"
+                        KeyDown="_PageQuestionKeyDown"
+                        LostFocus="_PageQuestionLostFocus"
+                        PointerMoved="_PagePartPointer"
+                        PointerPressed="_PagePartPointer"
+                        PointerReleased="_PagePartPointer"
+                        PointerWheelChanged="_PagePartPointer"
+                        SizeChanged="_PageQuestionSizeChanged"
+                        TabFocusNavigation="Cycle">
+                    <StackPanel Spacing="2">
+                        <TextBlock x:Name="PageQuestionTitle"
+                                   AutomationProperties.LiveSetting="Assertive"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                   TextWrapping="Wrap" />
+                        <ScrollViewer x:Name="PageQuestionWhatScroller"
+                                      MaxHeight="84"
+                                      IsTabStop="False"
+                                      VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="PageQuestionWhat"
+                                       Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="PageQuestionFrom"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumHighBrush}"
+                                   TextWrapping="Wrap" />
+                        <StackPanel x:Name="PageQuestionButtons"
+                                    Margin="0,10,0,0"
+                                    Orientation="Horizontal"
+                                    Spacing="8">
+                            <Button x:Name="PageQuestionShow"
+                                    x:Uid="PageQuestionShow"
+                                    AllowFocusOnInteraction="False"
+                                    Click="_PageQuestionShowClick" />
+                            <Button x:Name="PageQuestionShowAll"
+                                    x:Uid="PageQuestionShowAll"
+                                    AllowFocusOnInteraction="False"
+                                    Click="_PageQuestionShowAllClick" />
+                            <Button x:Name="PageQuestionRefuse"
+                                    x:Uid="PageQuestionRefuse"
+                                    AllowFocusOnInteraction="False"
+                                    Click="_PageQuestionRefuseClick" />
+                            <Button x:Name="PageQuestionRefuseAll"
+                                    x:Uid="PageQuestionRefuseAll"
+                                    AllowFocusOnInteraction="False"
+                                    Click="_PageQuestionRefuseAllClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
                 <!--  Streamer mode: the keys that were pressed last  -->
                 <Border x:Name="PressedKeys"

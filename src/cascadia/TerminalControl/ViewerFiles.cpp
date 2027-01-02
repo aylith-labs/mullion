@@ -16,8 +16,9 @@ using namespace ::Microsoft::Terminal::WebViews;
 
 namespace
 {
-    // A piece of a file as a stream. WebView2 reads it from a thread of its own, and only
-    // as far as the page gets: a film of many gigabytes is never in memory.
+    // A piece of a file, or of what a program sent, as a stream. WebView2 reads it from a
+    // thread of its own, and only as far as the page gets: a film of many gigabytes is never
+    // in memory.
     class FilePiece final : public ::Microsoft::WRL::RuntimeClass<::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::ClassicCom>,
                                                                   ::Microsoft::WRL::ChainInterfaces<IStream, ISequentialStream>,
                                                                   ::Microsoft::WRL::FtmBase>
@@ -30,13 +31,26 @@ namespace
         {
         }
 
+        FilePiece(std::shared_ptr<const std::string> sent, const uint64_t first, const uint64_t size) :
+            _sent{ std::move(sent) },
+            _first{ first },
+            _size{ size }
+        {
+        }
+
         STDMETHODIMP Read(void* buffer, const ULONG count, ULONG* read) noexcept override
         {
             RETURN_HR_IF_NULL(STG_E_INVALIDPOINTER, buffer);
             const std::scoped_lock lock{ _mutex };
             const auto wanted = static_cast<DWORD>(std::min<uint64_t>(count, _size - _position));
             DWORD got = 0;
-            if (wanted)
+            if (wanted && _sent)
+            {
+                memcpy(buffer, _sent->data() + _first + _position, wanted);
+                got = wanted;
+                _position += got;
+            }
+            else if (wanted)
             {
                 const auto from = _first + _position;
                 OVERLAPPED at{};
@@ -95,6 +109,7 @@ namespace
     private:
         std::mutex _mutex;
         wil::unique_hfile _file;
+        std::shared_ptr<const std::string> _sent;
         uint64_t _first;
         uint64_t _size;
         uint64_t _position{ 0 };
@@ -121,7 +136,7 @@ namespace
         return folder;
     }
 
-    Answer answer(const Asked& asked, const std::wstring& file)
+    Answer answer(const Asked& asked, const Viewed& viewed)
     {
         const auto get = asked.method == L"GET";
         if (!get && asked.method != L"HEAD")
@@ -129,13 +144,23 @@ namespace
             return { 405, L"Method Not Allowed" };
         }
 
-        auto wanted = ViewerInput::Find(asked.address, file);
+        auto wanted = ViewerInput::Find(asked.address, viewed.file);
+        const auto sent = viewed.sent && wanted.from == ViewerInput::Wanted::From::File;
         switch (wanted.from)
         {
         case ViewerInput::Wanted::From::Viewers:
             wanted.path = (viewersFolder() / wanted.path).wstring();
             break;
         case ViewerInput::Wanted::From::File:
+            if (sent)
+            {
+                // Its name leads nowhere. The parts of a model that would lie beside it don't exist.
+                if (wanted.path != viewed.file)
+                {
+                    return {};
+                }
+                break;
+            }
             // Also through a link in the file system, which only the disk knows of.
             if (::Microsoft::Console::Utils::LeadsToRemotePath(wanted.path))
             {
@@ -146,8 +171,13 @@ namespace
             return { 403, L"Forbidden" };
         }
 
-        wil::unique_hfile handle{ ::CreateFileW(wanted.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
-        if (!handle)
+        wil::unique_hfile handle;
+        LARGE_INTEGER size{};
+        if (sent)
+        {
+            size.QuadPart = viewed.sent->size();
+        }
+        else if (handle.reset(::CreateFileW(wanted.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)); !handle)
         {
             const auto error = ::GetLastError();
             LOG_WIN32(error);
@@ -155,8 +185,7 @@ namespace
                        Answer{} :
                        Answer{ 403, L"Forbidden" };
         }
-        LARGE_INTEGER size{};
-        if (::GetFileType(handle.get()) != FILE_TYPE_DISK || !::GetFileSizeEx(handle.get(), &size))
+        else if (::GetFileType(handle.get()) != FILE_TYPE_DISK || !::GetFileSizeEx(handle.get(), &size))
         {
             return { 403, L"Forbidden" };
         }
@@ -184,7 +213,7 @@ namespace
         out.headers += fmt::format(FMT_COMPILE(L"Content-Length: {}\r\nContent-Type: {}"), range.size, ViewerInput::TypeOf(wanted.path));
         if (get && range.size)
         {
-            const auto piece = ::Microsoft::WRL::Make<FilePiece>(std::move(handle), range.first, range.size);
+            const auto piece = sent ? ::Microsoft::WRL::Make<FilePiece>(viewed.sent, range.first, range.size) : ::Microsoft::WRL::Make<FilePiece>(std::move(handle), range.first, range.size);
             THROW_IF_NULL_ALLOC(piece);
             out.content.copy_from(piece.Get());
         }
@@ -205,7 +234,7 @@ HRESULT Microsoft::Terminal::WebViews::WatchViewerRequests(ICoreWebView2* webVie
 
 safe_void_coroutine Microsoft::Terminal::WebViews::AnswerViewer(winrt::com_ptr<ICoreWebView2Environment> environment,
                                                                 winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> args,
-                                                                std::wstring file,
+                                                                Viewed viewed,
                                                                 winrt::Windows::UI::Core::CoreDispatcher dispatcher)
 {
     winrt::com_ptr<ICoreWebView2Deferral> deferral;
@@ -231,7 +260,7 @@ safe_void_coroutine Microsoft::Terminal::WebViews::AnswerViewer(winrt::com_ptr<I
     Answer found;
     try
     {
-        found = answer(asked, file);
+        found = answer(asked, viewed);
     }
     catch (...)
     {
@@ -246,4 +275,27 @@ safe_void_coroutine Microsoft::Terminal::WebViews::AnswerViewer(winrt::com_ptr<I
         LOG_IF_FAILED(args->put_Response(response.get()));
     }
     LOG_IF_FAILED(deferral->Complete());
+}
+
+void Microsoft::Terminal::WebViews::AnswerPage(ICoreWebView2Environment* environment, ICoreWebView2WebResourceRequestedEventArgs* args, const std::wstring_view address, const std::shared_ptr<const std::string>& page)
+{
+    winrt::com_ptr<ICoreWebView2WebResourceRequest> request;
+    wil::unique_cotaskmem_string asked;
+    const auto found = SUCCEEDED_LOG(args->get_Request(request.put())) && SUCCEEDED_LOG(request->get_Uri(&asked)) && std::wstring_view{ asked.get() }.substr(0, std::wstring_view{ asked.get() }.find(L'#')) == address;
+
+    // Its scripts run, and have nobody to talk to. The browser it is in has no network
+    // either, so this is the second of two locks.
+    std::wstring headers{ L"Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
+                          L"Content-Security-Policy: default-src data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src data: blob:; form-action 'none'; base-uri 'none'\r\n" };
+    winrt::com_ptr<IStream> content;
+    if (found)
+    {
+        headers += L"Content-Type: text/html; charset=utf-8";
+        const auto piece = ::Microsoft::WRL::Make<FilePiece>(page, 0, page->size());
+        THROW_IF_NULL_ALLOC(piece);
+        content.copy_from(piece.Get());
+    }
+    winrt::com_ptr<ICoreWebView2WebResourceResponse> response;
+    THROW_IF_FAILED(environment->CreateWebResourceResponse(content.get(), found ? 200 : 404, found ? L"OK" : L"Not Found", headers.c_str(), response.put()));
+    THROW_IF_FAILED(args->put_Response(response.get()));
 }

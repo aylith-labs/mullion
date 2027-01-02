@@ -59,6 +59,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // for everything the Terminal hosts, so cookies and storage are shared. Fails
         // with E_NOT_VALID_STATE when IsAvailable() is false.
         static HRESULT CreateEnvironment(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler) noexcept;
+        // A browser of its own, in a folder beside that one, with these arguments. Every
+        // environment in one folder needs the same ones.
+        static HRESULT CreateEnvironment(const std::wstring& folder, const std::wstring& arguments, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler) noexcept;
 
         // ownerClientRect is in *physical pixels*, relative to the client area of the
         // owning top-level window -- that is what a WebView2 controller's bounds mean,

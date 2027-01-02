@@ -53,32 +53,6 @@ namespace
         return ::GetKeyState(vkey) < 0 || ::GetAsyncKeyState(vkey) < 0;
     }
 
-    // A browser's menu over a file has a dozen entries that are about a web page. These
-    // are about what is selected.
-    void keepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args)
-    {
-        static constexpr std::array<std::wstring_view, 8> kept{ L"undo", L"redo", L"cut", L"copy", L"paste", L"selectAll", L"copyImage", L"copyLinkLocation" };
-        winrt::com_ptr<ICoreWebView2ContextMenuItemCollection> items;
-        THROW_IF_FAILED(args->get_MenuItems(items.put()));
-        UINT32 count = 0;
-        THROW_IF_FAILED(items->get_Count(&count));
-        for (auto i = count; i-- > 0;)
-        {
-            winrt::com_ptr<ICoreWebView2ContextMenuItem> item;
-            wil::unique_cotaskmem_string name;
-            THROW_IF_FAILED(items->GetValueAtIndex(i, item.put()));
-            THROW_IF_FAILED(item->get_Name(&name));
-            if (std::find(kept.begin(), kept.end(), std::wstring_view{ name.get() }) == kept.end())
-            {
-                THROW_IF_FAILED(items->RemoveValueAtIndex(i));
-                --count;
-            }
-        }
-        if (count == 0)
-        {
-            THROW_IF_FAILED(args->put_Handled(TRUE));
-        }
-    }
 }
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -377,7 +351,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                                 }
                                                                 winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> kept;
                                                                 kept.copy_from(args);
-                                                                AnswerViewer(_environment, std::move(kept), std::wstring{ _file }, _dispatcher);
+                                                                AnswerViewer(_environment, std::move(kept), { std::wstring{ _file } }, _dispatcher);
                                                             }).get(),
                                                             &token));
         RETURN_IF_FAILED(WatchViewerRequests(_webView.get()));
@@ -399,7 +373,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                              LOG_IF_FAILED(args->put_Handled(TRUE));
                                                          }).get(),
                                                          &token));
-        RETURN_IF_FAILED(webView11->add_ContextMenuRequested(make_callback<ContextMenuRequested>(&keepEditingItems).get(), &token));
+        RETURN_IF_FAILED(webView11->add_ContextMenuRequested(make_callback<ContextMenuRequested>(&KeepEditingItems).get(), &token));
         return S_OK;
     }
 

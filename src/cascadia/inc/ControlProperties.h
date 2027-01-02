@@ -87,6 +87,7 @@
     X(bool, AllowVtCursorBlinking, true)                                                                          \
     X(bool, AllowVtClipboardWrite, true)                                                                          \
     X(bool, AllowOscNotifications, false)                                                                         \
+    X(bool, ShowPagesInOutput, true)                                                                                 \
     X(bool, ShowProgramStatus, true)
 
 // --------------------------- Control Settings ---------------------------

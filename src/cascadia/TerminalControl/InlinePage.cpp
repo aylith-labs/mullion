@@ -1,0 +1,643 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+#include "pch.h"
+#include "InlinePage.h"
+#include "HyperlinkHtmlHost.h"
+#include "ViewerFiles.h"
+
+#include <BrowserInput.h>
+#include <PublicProxy.h>
+#include <ViewerInput.h>
+#include <til/hash.h>
+
+#include <winrt/Windows.Data.Json.h>
+
+using namespace ::Microsoft::Terminal::WebViews;
+namespace RichPlacement = ::Microsoft::Terminal::RichPlacement;
+namespace BrowserInput = ::Microsoft::Terminal::BrowserInput;
+namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
+namespace PublicProxy = ::Microsoft::Terminal::PublicProxy;
+using winrt::Microsoft::Terminal::Control::implementation::HyperlinkHtmlHost;
+
+namespace
+{
+    using AuthenticationRequested = Event<ICoreWebView2BasicAuthenticationRequestedEventHandler, ICoreWebView2, ICoreWebView2BasicAuthenticationRequestedEventArgs>;
+    using CertificateRequested = Event<ICoreWebView2ClientCertificateRequestedEventHandler, ICoreWebView2, ICoreWebView2ClientCertificateRequestedEventArgs>;
+    using ContextMenuRequested = Event<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2, ICoreWebView2ContextMenuRequestedEventArgs>;
+    using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
+    using FocusChanged = Event<ICoreWebView2FocusChangedEventHandler, ICoreWebView2Controller, IUnknown>;
+    using MessageReceived = Event<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2, ICoreWebView2WebMessageReceivedEventArgs>;
+    using MoveFocusRequested = Event<ICoreWebView2MoveFocusRequestedEventHandler, ICoreWebView2Controller, ICoreWebView2MoveFocusRequestedEventArgs>;
+    using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
+    using ProcessFailed = Event<ICoreWebView2ProcessFailedEventHandler, ICoreWebView2, ICoreWebView2ProcessFailedEventArgs>;
+    using ProgramStarting = Event<ICoreWebView2LaunchingExternalUriSchemeEventHandler, ICoreWebView2, ICoreWebView2LaunchingExternalUriSchemeEventArgs>;
+    using ResourceRequested = Event<ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2, ICoreWebView2WebResourceRequestedEventArgs>;
+
+    // A page that gets the keyboard later than this after a click took it by itself.
+    constexpr ULONGLONG FocusTime = 3000;
+
+    // No name leads anywhere, no connection gets further than a port that nobody listens on,
+    // and calls between browsers have to take that way as well. What a page does ask for is
+    // answered before any of this: ViewerFiles.cpp.
+    constexpr auto noNetwork = L"--host-resolver-rules=\"MAP * ~NOTFOUND\" --proxy-server=\"http://127.0.0.1:9\" --proxy-bypass-list=\"<-loopback>\" "
+                               L"--force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --disable-background-networking --no-pings";
+
+    std::wstring publicOnly(const uint16_t port)
+    {
+        return fmt::format(FMT_COMPILE(L"--proxy-server=\"http://127.0.0.1:{}\" --proxy-bypass-list=\"<-loopback>\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic"), port);
+    }
+
+    // The machine's own cookies, for as long as a page of it is open. Only some characters
+    // may be in the name of a profile.
+    std::wstring profileOf(const PageNetwork network, const std::wstring_view host)
+    {
+        switch (network)
+        {
+        case PageNetwork::None:
+            return L"Inline";
+        case PageNetwork::Here:
+            return L"InlineHere";
+        default:
+            return fmt::format(FMT_COMPILE(L"Inline{:016x}"), til::hash(host));
+        }
+    }
+
+    // An origin that no other page has, or they would share what they store.
+    std::wstring ownAddress()
+    {
+        GUID id{};
+        THROW_IF_FAILED(CoCreateGuid(&id));
+        return fmt::format(FMT_COMPILE(L"https://{:08x}{:04x}{:04x}.mullion-page.invalid/"), id.Data1, id.Data2, id.Data3);
+    }
+}
+
+PageNetwork Microsoft::Terminal::WebViews::NetworkFor(const RichPlacement::Metadata& meta, const std::wstring_view self)
+{
+    return !meta.IsUrl()      ? PageNetwork::None :
+           meta.host == self ? PageNetwork::Here :
+                               PageNetwork::Public;
+}
+
+#pragma region PageEnvironments
+
+void PageEnvironments::Get(const PageNetwork which, Then then)
+{
+    auto& entry = _entries.at(static_cast<size_t>(which));
+    if (entry.environment)
+    {
+        then(entry.environment.get());
+        return;
+    }
+    entry.waiting.push_back(std::move(then));
+    if (entry.waiting.size() > 1)
+    {
+        return;
+    }
+
+    const auto done = [weak = weak_from_this(), which](const HRESULT hr, ICoreWebView2Environment* environment) {
+        LOG_IF_FAILED(hr);
+        if (const auto self = weak.lock())
+        {
+            auto& entry = self->_entries.at(static_cast<size_t>(which));
+            entry.environment.copy_from(SUCCEEDED(hr) ? environment : nullptr);
+            for (const auto& waiting : std::exchange(entry.waiting, {}))
+            {
+                waiting(entry.environment.get());
+            }
+        }
+    };
+    const auto handler = make_callback<EnvironmentCompleted>(done);
+    auto hr = E_UNEXPECTED;
+    switch (which)
+    {
+    case PageNetwork::None:
+        hr = HyperlinkHtmlHost::CreateEnvironment(L"NoNetwork", noNetwork, handler.get());
+        break;
+    case PageNetwork::Here:
+        hr = HyperlinkHtmlHost::CreateEnvironment(handler.get());
+        break;
+    case PageNetwork::Public:
+        if (const auto port = PublicProxy::Port())
+        {
+            hr = HyperlinkHtmlHost::CreateEnvironment(L"Public", publicOnly(port), handler.get());
+        }
+        break;
+    }
+    if (FAILED(hr))
+    {
+        done(hr, nullptr);
+    }
+}
+
+void PageEnvironments::Forget(const PageNetwork which)
+{
+    _entries.at(static_cast<size_t>(which)).environment = nullptr;
+}
+
+#pragma endregion
+
+InlinePage::InlinePage(std::shared_ptr<PageEnvironments> environments,
+                       std::shared_ptr<const RichPlacement::Content> content,
+                       const PageNetwork network,
+                       const winrt::Windows::UI::Xaml::FrameworkElement& host,
+                       const HWND window,
+                       const winrt::Windows::UI::Xaml::FrameworkElement& around,
+                       Owner owner) :
+    _environments{ std::move(environments) },
+    _content{ std::move(content) },
+    _network{ network },
+    _owner{ std::move(owner) },
+    _surface{ std::make_unique<WebViewSurface>(host, window, around) },
+    _dispatcher{ host.Dispatcher() }
+{
+    _surface->Pressed = [this]() {
+        _focusGiven = GetTickCount64();
+        if (!std::exchange(_heard, true))
+        {
+            // They start without a sound. Whoever clicks in one wants to hear it.
+            if (const auto webView8 = _webView.try_as<ICoreWebView2_8>())
+            {
+                LOG_IF_FAILED(webView8->put_IsMuted(FALSE));
+            }
+        }
+        _owner.Pressed();
+    };
+}
+
+InlinePage::~InlinePage()
+{
+    Close();
+}
+
+void InlinePage::Close() noexcept
+{
+    if (std::exchange(*_alive, false))
+    {
+        ReturnFocus();
+        _webView = nullptr;
+        _environment = nullptr;
+        _surface->Close();
+    }
+}
+
+void InlinePage::_setState(const State state)
+{
+    if (std::exchange(_state, state) != state)
+    {
+        _owner.Changed();
+    }
+}
+
+void InlinePage::Start(const bool dark)
+{
+    _dark = dark;
+    if (_creating || _webView)
+    {
+        return;
+    }
+    _creating = true;
+    _setState(State::Starting);
+    _environments->Get(_network, [weak = weak_from_this()](ICoreWebView2Environment* environment) {
+        const auto self = weak.lock();
+        if (!self || !*self->_alive)
+        {
+            return;
+        }
+        if (!environment)
+        {
+            self->_creating = false;
+            self->_setState(State::Stopped);
+            return;
+        }
+        self->_environment.copy_from(environment);
+        self->_createController();
+    });
+}
+
+void InlinePage::_createController()
+{
+    const auto onComposition = make_callback<CompositionCompleted>([weak = weak_from_this()](HRESULT hr, ICoreWebView2CompositionController* composition) {
+        const auto self = weak.lock();
+        if (!self || !*self->_alive)
+        {
+            winrt::com_ptr<ICoreWebView2Controller> controller;
+            if (composition && SUCCEEDED_LOG(composition->QueryInterface(controller.put())))
+            {
+                LOG_IF_FAILED(controller->Close());
+            }
+            return;
+        }
+        self->_creating = false;
+        if (SUCCEEDED(hr))
+        {
+            hr = composition ? S_OK : E_POINTER;
+        }
+        if (SUCCEEDED(hr))
+        {
+            self->_surface->Attach(composition);
+            hr = self->_configure();
+        }
+        if (FAILED_LOG(hr))
+        {
+            // Without one of its locks there is no page.
+            self->_webView = nullptr;
+            self->_surface->Detach();
+            self->_setState(State::Stopped);
+        }
+    });
+
+    const auto hr = [&]() -> HRESULT {
+        const auto environment10 = _environment.try_as<ICoreWebView2Environment10>();
+        RETURN_HR_IF_NULL(E_NOINTERFACE, environment10);
+        winrt::com_ptr<ICoreWebView2ControllerOptions> options;
+        RETURN_IF_FAILED(environment10->CreateCoreWebView2ControllerOptions(options.put()));
+        RETURN_IF_FAILED(options->put_ProfileName(profileOf(_network, _content->meta.host).c_str()));
+        RETURN_IF_FAILED(options->put_IsInPrivateModeEnabled(TRUE));
+        return environment10->CreateCoreWebView2CompositionControllerWithOptions(_surface->Parent(), options.get(), onComposition.get());
+    }();
+    if (FAILED_LOG(hr))
+    {
+        _creating = false;
+        _setState(State::Stopped);
+    }
+}
+
+HRESULT InlinePage::_configure()
+{
+    const auto controller = _surface->Controller();
+    RETURN_IF_FAILED(controller->get_CoreWebView2(_webView.put()));
+    RETURN_HR_IF_NULL(E_POINTER, _webView);
+    RETURN_IF_FAILED(_lockDown());
+    RETURN_IF_FAILED(_listen());
+    Dark(_dark);
+    LOG_IF_FAILED(controller->put_IsVisible(_visible));
+    _navigate();
+    return S_OK;
+}
+
+// What a page may not do. Every one of these has to work, or there is none.
+HRESULT InlinePage::_lockDown()
+{
+    winrt::com_ptr<ICoreWebView2Settings> settings;
+    RETURN_IF_FAILED(_webView->get_Settings(settings.put()));
+    RETURN_IF_FAILED(settings->put_AreHostObjectsAllowed(FALSE));
+    RETURN_IF_FAILED(settings->put_AreDevToolsEnabled(FALSE));
+    RETURN_IF_FAILED(settings->put_AreDefaultScriptDialogsEnabled(FALSE));
+    RETURN_IF_FAILED(settings->put_IsZoomControlEnabled(_network != PageNetwork::None));
+    const auto settings3 = settings.try_as<ICoreWebView2Settings3>();
+    RETURN_HR_IF_NULL(E_NOINTERFACE, settings3);
+    RETURN_IF_FAILED(settings3->put_AreBrowserAcceleratorKeysEnabled(FALSE));
+    if (const auto settings4 = settings.try_as<ICoreWebView2Settings4>())
+    {
+        LOG_IF_FAILED(settings4->put_IsGeneralAutofillEnabled(FALSE));
+        LOG_IF_FAILED(settings4->put_IsPasswordAutosaveEnabled(FALSE));
+    }
+    if (const auto settings8 = settings.try_as<ICoreWebView2Settings8>(); settings8 && _network == PageNetwork::None)
+    {
+        // Nobody else has heard of these addresses.
+        LOG_IF_FAILED(settings8->put_IsReputationCheckingRequired(FALSE));
+    }
+
+    const auto webView18 = _webView.try_as<ICoreWebView2_18>();
+    RETURN_HR_IF_NULL(E_NOINTERFACE, webView18);
+    RETURN_IF_FAILED(webView18->put_IsMuted(TRUE));
+
+    EventRegistrationToken token{};
+    RETURN_IF_FAILED(webView18->add_PermissionRequested(make_callback<PermissionRequested>([](ICoreWebView2PermissionRequestedEventArgs* args) {
+                                                            LOG_IF_FAILED(args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY));
+                                                        }).get(),
+                                                        &token));
+    RETURN_IF_FAILED(webView18->add_DownloadStarting(make_callback<DownloadStarting>([](ICoreWebView2DownloadStartingEventArgs* args) {
+                                                         LOG_IF_FAILED(args->put_Cancel(TRUE));
+                                                         LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                     }).get(),
+                                                     &token));
+    RETURN_IF_FAILED(webView18->add_BasicAuthenticationRequested(make_callback<AuthenticationRequested>([](ICoreWebView2BasicAuthenticationRequestedEventArgs* args) {
+                                                                     LOG_IF_FAILED(args->put_Cancel(TRUE));
+                                                                 }).get(),
+                                                                 &token));
+    RETURN_IF_FAILED(webView18->add_ClientCertificateRequested(make_callback<CertificateRequested>([](ICoreWebView2ClientCertificateRequestedEventArgs* args) {
+                                                                   LOG_IF_FAILED(args->put_Cancel(TRUE));
+                                                               }).get(),
+                                                               &token));
+    RETURN_IF_FAILED(webView18->add_LaunchingExternalUriScheme(make_callback<ProgramStarting>([](ICoreWebView2LaunchingExternalUriSchemeEventArgs* args) {
+                                                                   LOG_IF_FAILED(args->put_Cancel(TRUE));
+                                                               }).get(),
+                                                               &token));
+    RETURN_IF_FAILED(webView18->add_ContextMenuRequested(make_callback<ContextMenuRequested>(&KeepEditingItems).get(), &token));
+    RETURN_IF_FAILED(webView18->add_NewWindowRequested(make_callback<NewWindowRequested>([alive = _alive, this](ICoreWebView2NewWindowRequestedEventArgs* args) {
+                                                           LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                           wil::unique_cotaskmem_string target;
+                                                           BOOL clicked = FALSE;
+                                                           if (*alive && SUCCEEDED_LOG(args->get_IsUserInitiated(&clicked)) && clicked && SUCCEEDED_LOG(args->get_Uri(&target)))
+                                                           {
+                                                               _openLink(target.get());
+                                                           }
+                                                       }).get(),
+                                                       &token));
+    RETURN_IF_FAILED(webView18->add_NavigationStarting(make_callback<NavigationStarting>([alive = _alive, this](ICoreWebView2NavigationStartingEventArgs* args) {
+                                                           if (*alive)
+                                                           {
+                                                               _navigationStarting(args, false);
+                                                           }
+                                                       }).get(),
+                                                       &token));
+    RETURN_IF_FAILED(webView18->add_FrameNavigationStarting(make_callback<NavigationStarting>([alive = _alive, this](ICoreWebView2NavigationStartingEventArgs* args) {
+                                                                if (*alive)
+                                                                {
+                                                                    _navigationStarting(args, true);
+                                                                }
+                                                            }).get(),
+                                                            &token));
+
+    const auto& type = _content->meta.type;
+    const auto viewer = _network == PageNetwork::None && type != L"text/html";
+    RETURN_IF_FAILED(settings->put_IsWebMessageEnabled(viewer));
+    if (_network != PageNetwork::None)
+    {
+        return S_OK;
+    }
+    if (viewer)
+    {
+        _file = ViewerInput::NameForType(type);
+        RETURN_HR_IF(E_INVALIDARG, _file.empty());
+        RETURN_IF_FAILED(webView18->add_WebMessageReceived(make_callback<MessageReceived>([alive = _alive, this](ICoreWebView2WebMessageReceivedEventArgs* args) {
+                                                               if (*alive)
+                                                               {
+                                                                   _messageReceived(args);
+                                                               }
+                                                           }).get(),
+                                                           &token));
+    }
+    else
+    {
+        _address = ownAddress();
+    }
+    RETURN_IF_FAILED(webView18->add_WebResourceRequested(make_callback<ResourceRequested>([alive = _alive, this](ICoreWebView2WebResourceRequestedEventArgs* args) {
+                                                             if (!*alive)
+                                                             {
+                                                                 return;
+                                                             }
+                                                             // Part of the content, which stays as long as somebody reads it.
+                                                             const std::shared_ptr<const std::string> body{ _content, &_content->body };
+                                                             if (_file.empty())
+                                                             {
+                                                                 AnswerPage(_environment.get(), args, _address, body);
+                                                                 return;
+                                                             }
+                                                             winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> kept;
+                                                             kept.copy_from(args);
+                                                             AnswerViewer(_environment, std::move(kept), { _file, body }, _dispatcher);
+                                                         }).get(),
+                                                         &token));
+    return WatchViewerRequests(_webView.get());
+}
+
+HRESULT InlinePage::_listen()
+{
+    const auto controller = _surface->Controller();
+    EventRegistrationToken token{};
+    RETURN_IF_FAILED(_webView->add_ContentLoading(make_callback<ContentLoading>([alive = _alive, this](ICoreWebView2ContentLoadingEventArgs*) {
+                                                      if (*alive)
+                                                      {
+                                                          _background();
+                                                          _setState(State::Live);
+                                                      }
+                                                  }).get(),
+                                                  &token));
+    RETURN_IF_FAILED(_webView->add_ProcessFailed(make_callback<ProcessFailed>([alive = _alive, this](ICoreWebView2ProcessFailedEventArgs* args) {
+                                                     if (*alive)
+                                                     {
+                                                         _processFailed(args);
+                                                     }
+                                                 }).get(),
+                                                 &token));
+    RETURN_IF_FAILED(controller->add_GotFocus(make_callback<FocusChanged>([alive = _alive, this](IUnknown*) {
+                                                  if (!*alive)
+                                                  {
+                                                      return;
+                                                  }
+                                                  _hasFocus = true;
+                                                  if (GetTickCount64() - _focusGiven > FocusTime)
+                                                  {
+                                                      // It took it. Somebody is typing.
+                                                      ReturnFocus();
+                                                  }
+                                              }).get(),
+                                              &token));
+    RETURN_IF_FAILED(controller->add_LostFocus(make_callback<FocusChanged>([alive = _alive, this](IUnknown*) {
+                                                   if (*alive)
+                                                   {
+                                                       _hasFocus = false;
+                                                   }
+                                               }).get(),
+                                               &token));
+    RETURN_IF_FAILED(controller->add_MoveFocusRequested(make_callback<MoveFocusRequested>([alive = _alive, this](ICoreWebView2MoveFocusRequestedEventArgs* args) {
+                                                            if (*alive)
+                                                            {
+                                                                // Tab, past the last thing in the page.
+                                                                LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                                ReturnFocus();
+                                                            }
+                                                        }).get(),
+                                                        &token));
+    RETURN_IF_FAILED(controller->add_AcceleratorKeyPressed(make_callback<AcceleratorKey>([alive = _alive, this](ICoreWebView2AcceleratorKeyPressedEventArgs* args) {
+                                                               COREWEBVIEW2_KEY_EVENT_KIND kind{};
+                                                               UINT key{};
+                                                               COREWEBVIEW2_PHYSICAL_KEY_STATUS status{};
+                                                               if (!*alive || FAILED_LOG(args->get_KeyEventKind(&kind)) || FAILED_LOG(args->get_VirtualKey(&key)) || FAILED_LOG(args->get_PhysicalKeyStatus(&status)) ||
+                                                                   (kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN))
+                                                               {
+                                                                   return;
+                                                               }
+                                                               if (_owner.KeyPressed(key, status.ScanCode))
+                                                               {
+                                                                   LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                               }
+                                                           }).get(),
+                                                           &token));
+    return S_OK;
+}
+
+void InlinePage::_navigate()
+{
+    const auto address = !_file.empty()                     ? ViewerInput::PageAddress(_file, _dark) :
+                         _network == PageNetwork::None ? _address :
+                                                         _content->meta.url;
+    if (FAILED_LOG(_webView->Navigate(address.c_str())))
+    {
+        _setState(State::Stopped);
+    }
+}
+
+void InlinePage::Show(std::shared_ptr<const RichPlacement::Content> content)
+{
+    _content = std::move(content);
+    if (_webView)
+    {
+        _navigate();
+    }
+}
+
+void InlinePage::_navigationStarting(ICoreWebView2NavigationStartingEventArgs* args, const bool inFrame)
+{
+    wil::unique_cotaskmem_string target;
+    if (FAILED_LOG(args->get_Uri(&target)))
+    {
+        LOG_IF_FAILED(args->put_Cancel(TRUE));
+        return;
+    }
+    const std::wstring_view uri{ target.get() };
+    const auto leads = BrowserInput::LeadsTo(uri);
+
+    auto stays = false;
+    if (_network == PageNetwork::None)
+    {
+        const auto whole = uri.substr(0, uri.find(L'#'));
+        const auto page = _file.empty() ? _address : ViewerInput::PageAddress(_file, _dark);
+        // The last part of a viewer's address is the theme, which changes.
+        stays = inFrame          ? _file.empty() && leads == BrowserInput::Leads::InThePage :
+                _file.empty() ? whole == page :
+                                whole.substr(0, whole.rfind(L'&')) == std::wstring_view{ page }.substr(0, page.rfind(L'&'));
+    }
+    else
+    {
+        stays = leads == BrowserInput::Leads::InThePage ||
+                (leads == BrowserInput::Leads::OnTheWeb && (_network == PageNetwork::Here || !RichPlacement::IsLocalHost(RichPlacement::HostOf(uri))));
+    }
+    if (stays)
+    {
+        return;
+    }
+    LOG_IF_FAILED(args->put_Cancel(TRUE));
+    BOOL clicked = FALSE;
+    if (_network == PageNetwork::None && !inFrame && SUCCEEDED_LOG(args->get_IsUserInitiated(&clicked)) && clicked)
+    {
+        _openLink(uri);
+    }
+}
+
+void InlinePage::_openLink(const std::wstring_view address)
+{
+    if (BrowserInput::LeadsTo(address) == BrowserInput::Leads::OnTheWeb && !ViewerInput::IsViewerAddress(address) && (_address.empty() || !address.starts_with(_address)))
+    {
+        _owner.OpenLink(std::wstring{ address });
+    }
+}
+
+// From one of our own viewers.
+void InlinePage::_messageReceived(ICoreWebView2WebMessageReceivedEventArgs* args)
+{
+    using namespace winrt::Windows::Data::Json;
+    wil::unique_cotaskmem_string source, text;
+    THROW_IF_FAILED(args->get_Source(&source));
+    THROW_IF_FAILED(args->get_WebMessageAsJson(&text));
+    JsonObject message{ nullptr };
+    if (!ViewerInput::IsViewerAddress(source.get()) || !JsonObject::TryParse(text.get(), message))
+    {
+        return;
+    }
+    const auto type = message.GetNamedString(L"type", L"");
+    if (type == L"ready")
+    {
+        _tellTheme();
+    }
+    else if (type == L"open")
+    {
+        _openLink(message.GetNamedString(L"url", L""));
+    }
+}
+
+void InlinePage::_background()
+{
+    winrt::com_ptr<ICoreWebView2Controller2> controller2;
+    if (const auto controller = _surface->Controller(); controller && _file.empty() && SUCCEEDED_LOG(controller->QueryInterface(controller2.put())))
+    {
+        // What a browser has behind a page that brings no colour.
+        LOG_IF_FAILED(controller2->put_DefaultBackgroundColor({ 255, 255, 255, 255 }));
+    }
+}
+
+void InlinePage::_tellTheme()
+{
+    if (_webView && !_file.empty())
+    {
+        LOG_IF_FAILED(_webView->PostWebMessageAsJson(_dark ? LR"({"type":"theme","value":"dark"})" : LR"({"type":"theme","value":"light"})"));
+    }
+}
+
+void InlinePage::Dark(const bool dark)
+{
+    _dark = dark;
+    winrt::com_ptr<ICoreWebView2Profile> profile;
+    if (const auto webView13 = _webView.try_as<ICoreWebView2_13>(); webView13 && SUCCEEDED_LOG(webView13->get_Profile(profile.put())))
+    {
+        LOG_IF_FAILED(profile->put_PreferredColorScheme(dark ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT));
+    }
+    _tellTheme();
+}
+
+void InlinePage::Visible(const bool visible)
+{
+    if (std::exchange(_visible, visible) == visible)
+    {
+        return;
+    }
+    const auto controller = _surface->Controller();
+    if (!controller || !_webView)
+    {
+        return;
+    }
+    LOG_IF_FAILED(controller->put_IsVisible(visible));
+    if (const auto webView19 = _webView.try_as<ICoreWebView2_19>())
+    {
+        LOG_IF_FAILED(webView19->put_MemoryUsageTargetLevel(visible ? COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL : COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW));
+    }
+    if (visible)
+    {
+        _surface->ApplyBounds();
+    }
+}
+
+void InlinePage::TakeFocus()
+{
+    // While somebody is in another window this would bring ours to the front.
+    if (const auto controller = _webView ? _surface->Controller() : nullptr; controller && ::GetActiveWindow() == _surface->Parent())
+    {
+        _focusGiven = GetTickCount64();
+        _hasFocus = SUCCEEDED_LOG(controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC));
+    }
+}
+
+void InlinePage::ReturnFocus()
+{
+    _focusGiven = 0;
+    const auto parent = _surface->Parent();
+    if (parent && std::exchange(_hasFocus, false) && ::GetActiveWindow() == parent)
+    {
+        ::SetFocus(parent);
+    }
+}
+
+void InlinePage::_processFailed(ICoreWebView2ProcessFailedEventArgs* args)
+{
+    COREWEBVIEW2_PROCESS_FAILED_KIND kind{};
+    LOG_IF_FAILED(args->get_ProcessFailedKind(&kind));
+    switch (kind)
+    {
+    case COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED:
+        _environments->Forget(_network);
+        break;
+    case COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED:
+        break;
+    default:
+        // A frame, a helper, or a page that takes its time.
+        return;
+    }
+    ReturnFocus();
+    _webView = nullptr;
+    _environment = nullptr;
+    _surface->Detach();
+    _setState(State::Stopped);
+}

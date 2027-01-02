@@ -1020,6 +1020,14 @@
     <value>Shows whether a program is working, has finished or is waiting for you. Works with programs that report it (OSC 7501), such as Claude Code.</value>
     <comment>{Locked="OSC 7501"}{Locked="Claude Code"}Help text for the toggle that shows program status on tabs.</comment>
   </data>
+  <data name="Profile_ShowPagesInOutput.Header" xml:space="preserve">
+    <value>Show pages and files in the output</value>
+    <comment>Header for a control to toggle whether a program can show a web page or a file, such as a PDF, between the lines of its text.</comment>
+  </data>
+  <data name="Profile_ShowPagesInOutput.Description" xml:space="preserve">
+    <value>A program can show a web page, a PDF, a video or a 3D model between its lines of text. You are asked first.</value>
+    <comment>Help text for the toggle that lets programs show pages and files in the output.</comment>
+  </data>
   <data name="Globals_AllowHeadless.Header" xml:space="preserve">
     <value>Allow Windows Terminal to run in the background</value>
     <comment>Header for a control to toggle support for Windows Terminal to run in the background.</comment>

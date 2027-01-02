@@ -117,6 +117,19 @@ void Terminal::SetPlacementTypesCallback(std::function<std::vector<std::wstring>
     _pfnPlacementTypes = std::move(pfn);
 }
 
+std::wstring Terminal::ThisMachine()
+{
+    std::wstring name(MAX_COMPUTERNAME_LENGTH + 1, L'\0');
+    auto size = gsl::narrow_cast<DWORD>(name.size());
+    if (!GetComputerNameExW(ComputerNameDnsHostname, name.data(), &size) && GetLastError() == ERROR_MORE_DATA)
+    {
+        name.resize(size);
+        LOG_IF_WIN32_BOOL_FALSE(GetComputerNameExW(ComputerNameDnsHostname, name.data(), &size));
+    }
+    name.resize(size);
+    return RichPlacement::details::lower(name);
+}
+
 void Terminal::ReceivePlacement(const std::wstring_view message)
 {
     _assertLocked();
@@ -124,16 +137,7 @@ void Terminal::ReceivePlacement(const std::wstring_view message)
     if (const auto types = std::exchange(_pfnPlacementTypes, nullptr))
     {
         _placements.settings.types = types();
-
-        std::wstring name(MAX_COMPUTERNAME_LENGTH + 1, L'\0');
-        auto size = gsl::narrow_cast<DWORD>(name.size());
-        if (!GetComputerNameExW(ComputerNameDnsHostname, name.data(), &size) && GetLastError() == ERROR_MORE_DATA)
-        {
-            name.resize(size);
-            LOG_IF_WIN32_BOOL_FALSE(GetComputerNameExW(ComputerNameDnsHostname, name.data(), &size));
-        }
-        name.resize(size);
-        _placements.settings.self = RichPlacement::details::lower(name);
+        _placements.settings.self = ThisMachine();
     }
 
     // In milliseconds, and without the time that the computer slept.

@@ -66,6 +66,7 @@
     <ClCompile Include="MullionLinkTests.cpp" />
     <ClCompile Include="BrowserInputTests.cpp" />
     <ClCompile Include="ViewerInputTests.cpp" />
+    <ClCompile Include="PublicProxyTests.cpp" />
     <ClCompile Include="RichPlacementTests.cpp" />
     <ClCompile Include="RichPlacementTerminalTests.cpp" />
     <ClCompile Include="ShellIntegrationTests.cpp" />

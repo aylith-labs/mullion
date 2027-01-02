@@ -14,9 +14,19 @@ namespace Microsoft::Terminal::WebViews
     // Every request of this page comes here from now on, those of its workers included.
     HRESULT WatchViewerRequests(ICoreWebView2* webView);
 
+    // What was opened: a file, or something that a program sent, which goes by a name only.
+    struct Viewed
+    {
+        std::wstring file;
+        std::shared_ptr<const std::string> sent;
+    };
+
     // Reads the file away from the UI thread, which is the one this is called on.
     safe_void_coroutine AnswerViewer(winrt::com_ptr<ICoreWebView2Environment> environment,
                                      winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> args,
-                                     std::wstring file,
+                                     Viewed viewed,
                                      winrt::Windows::UI::Core::CoreDispatcher dispatcher);
+
+    // The same for a page that a program sent. It is the only thing that it can ask for.
+    void AnswerPage(ICoreWebView2Environment* environment, ICoreWebView2WebResourceRequestedEventArgs* args, std::wstring_view address, const std::shared_ptr<const std::string>& page);
 }
