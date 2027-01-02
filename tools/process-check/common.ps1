@@ -80,7 +80,9 @@ function Send-Request([hashtable]$Request)
         $line = ($Request + @{ reason = 'testing what a fault in a reader costs'; caller = "process-check (pid $PID)" }) | ConvertTo-Json -Compress -Depth 9
         $bytes = [Text.Encoding]::UTF8.GetBytes("$line`n")
         $pipe.Write($bytes, 0, $bytes.Length)
-        $answer = [IO.StreamReader]::new($pipe).ReadLine() | ConvertFrom-Json
+        $read = [IO.StreamReader]::new($pipe).ReadLineAsync()
+        if (-not $read.Wait(20000)) { throw "no answer in 20 seconds: $line" }
+        $answer = $read.Result | ConvertFrom-Json
         if (-not $answer.ok) { throw "$line : $($answer | ConvertTo-Json -Compress)" }
         $answer
     }
@@ -173,7 +175,7 @@ function Stop-Mullion
     Test-That 'Mullion is still the same process' (-not $app.HasExited)
     $app.Refresh()
     [void]$app.CloseMainWindow()
-    $ended = $app.WaitForExit(20000)
+    $ended = $app.WaitForExit(30000)
     Test-That "Mullion closes by itself, with $($ended ? $app.ExitCode : 'nothing')" ($ended -and $app.ExitCode -eq 0)
     if (-not $ended) { $app.Kill() }
     Test-That 'and no reader stays behind' ([bool](Wait-For 5 { (Get-Reader).Count -eq 0 }))

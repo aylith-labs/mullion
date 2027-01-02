@@ -1,6 +1,6 @@
 # Runs in a tab of the test: writes pictures into the terminal, and says when each is done. The
 # terminal reads it in order, so what comes after a picture is there only once the picture is done.
-param([string]$Folder, [string[]]$Names, [int]$Times = 1, [string]$Say = 'after', [switch]$Kitty)
+param([string]$Folder, [string[]]$Names, [int]$Times = 1, [string]$Say = 'after', [switch]$Kitty, [switch]$Measure)
 
 $out = [Console]::OpenStandardOutput()
 function Write-Raw([string]$Text)
@@ -8,6 +8,36 @@ function Write-Raw([string]$Text)
     $bytes = [Text.Encoding]::ASCII.GetBytes($Text)
     $out.Write($bytes, 0, $bytes.Length)
 }
+function Write-Picture([string]$Base64) { Write-Raw "`e]1337;File=inline=1;width=10;height=3;preserveAspectRatio=0:$Base64`a`r`n" }
+
+# Milliseconds until the terminal is through with what this writes: it is asked something after that,
+# and answers in order.
+function Measure-Terminal([scriptblock]$Write)
+{
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    & $Write
+    Write-Raw "`e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA`e\"
+    $answer = ''
+    while (-not $answer.EndsWith("`e\"))
+    {
+        if ($clock.Elapsed.TotalSeconds -gt 60) { throw "no answer: $answer" }
+        if ([Console]::KeyAvailable) { $answer += [Console]::ReadKey($true).KeyChar }
+    }
+    $clock.Elapsed.TotalMilliseconds
+}
+if ($Measure)
+{
+    $picture = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$Folder\$($Names[0])"))
+    $middle = { @($input | Sort-Object)[10] }
+    $nothing = 1..21 | ForEach-Object { Measure-Terminal { } } | & $middle
+    $first = Measure-Terminal { Write-Picture $picture }
+    $next = 1..21 | ForEach-Object { Measure-Terminal { Write-Picture $picture } } | & $middle
+    $hundred = Measure-Terminal { for ($i = 0; $i -lt 100; $i++) { Write-Picture $picture } }
+    Write-Raw (@('times', $nothing, $first, $next, $hundred | ForEach-Object { $_ -is [double] ? $_.ToString('f1', [cultureinfo]::InvariantCulture) : $_ }) -join ' ')
+    Write-Raw "`r`n"
+    return
+}
+
 Write-Raw "$Say starts`r`n"
 foreach ($name in $Names)
 {
@@ -25,7 +55,7 @@ foreach ($name in $Names)
         }
         else
         {
-            Write-Raw "`e]1337;File=inline=1;width=10;height=3;preserveAspectRatio=0:$base64`a`r`n"
+            Write-Picture $base64
         }
     }
     Write-Raw "$Say $name`r`n"

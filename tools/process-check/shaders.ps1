@@ -69,7 +69,7 @@ foreach ($i in 1..8)
 {
     Start-Sleep 5
     $wait = [Diagnostics.Stopwatch]::StartNew()
-    $text = Get-Text $session
+    $text = try { Get-Text $session } catch { "nothing: $_" }
     Say "after $($clock.Elapsed.TotalSeconds.ToString('f0')) s the window answers in $($wait.ElapsedMilliseconds) ms, prompt: $($text -match 'ready>')"
 }
 Save-Screen 'too-slow'

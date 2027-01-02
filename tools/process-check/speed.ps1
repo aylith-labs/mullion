@@ -40,11 +40,12 @@ $measured = foreach ($round in 0..$Rounds)
         Start-Sleep 3
         $app.Refresh()
         $memory = [int]($app.PrivateMemorySize64 / 1MB)
+        $workingSet = [int]($app.WorkingSet64 / 1MB)
         $text = Measure-Line $session "cmd /c type $files\lines.txt; cls; 'text' + ' ends'" '(?m)^text ends'
-        # The script itself has to start as well. So once without anything, for comparison.
-        $none = Measure-Line $session "cls; & '$PSScriptRoot\show.ps1' $files photo.png -Times 0 -Say none" '(?m)^none ends'
-        $one = (Measure-Line $session "cls; & '$PSScriptRoot\show.ps1' $files photo.png -Say one" '(?m)^one ends') - $none
-        $hundred = (Measure-Line $session "cls; & '$PSScriptRoot\show.ps1' $files photo.png -Times 100 -Say many" '(?m)^many ends') - $none
+        # The script measures, since only the terminal knows when it is done.
+        Send-Line $session "cls; & '$PSScriptRoot\show.ps1' $files photo.png -Measure"
+        $times = Wait-For 90 { if ((Get-Text $session) -match '(?m)^times (\S+) (\S+) (\S+) (\S+)') { , ([double[]]$Matches[1..4]) } }
+        if (-not $times) { Save-Screen 'no-times'; throw 'The pictures were not measured.' }
         $reader = Get-Reader | ForEach-Object { Get-Process -Id $_.ProcessId } | Sort-Object PrivateMemorySize64 | Select-Object -Last 1
         [void]$app.CloseMainWindow()
         if (-not $app.WaitForExit(20000)) { $app.Kill() }
@@ -54,9 +55,12 @@ $measured = foreach ($round in 0..$Rounds)
             which = $which
             start = [int]$start
             memoryMB = $memory
+            workingSetMB = $workingSet
             text = [int]$text
-            onePicture = [int]$one
-            hundredPictures = [int]$hundred
+            noPicture = $times[0]
+            firstPicture = $times[1]
+            nextPicture = $times[2]
+            hundredPictures = $times[3]
             readerPrivateMB = $reader ? [Math]::Round($reader.PrivateMemorySize64 / 1MB, 1) : 0
             readerWorkingSetMB = $reader ? [Math]::Round($reader.WorkingSet64 / 1MB, 1) : 0
         }
@@ -64,7 +68,7 @@ $measured = foreach ($round in 0..$Rounds)
 }
 $measured | Format-Table -AutoSize | Out-String -Width 200 | Out-Host
 function Get-Middle($Numbers) { $sorted = @($Numbers | Sort-Object); $sorted[[int][Math]::Floor($sorted.Count / 2)] }
-foreach ($what in 'start', 'memoryMB', 'text', 'onePicture', 'hundredPictures', 'readerPrivateMB', 'readerWorkingSetMB')
+foreach ($what in 'start', 'memoryMB', 'workingSetMB', 'text', 'noPicture', 'firstPicture', 'nextPicture', 'hundredPictures', 'readerPrivateMB', 'readerWorkingSetMB')
 {
     $b = Get-Middle ($measured | Where-Object which -eq 'before').$what
     $a = Get-Middle ($measured | Where-Object which -eq 'after').$what
