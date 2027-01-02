@@ -1,0 +1,49 @@
+# What is left after a crash, for real: Mullion is made to crash on a desktop that nobody is at, and
+# started again. By hand, after a change to what a crash costs:
+#
+#   gh workflow run crash-recovery.yml --repo aylith-labs/mullion [-f build=<id of a Build run>]
+name: Crash recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'The Build run to test. Empty for the newest good one on main'
+        required: false
+  push:
+    branches: [contain-crashes]
+    paths: ['tools/crash-recovery/**', '.github/workflows/crash-recovery.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          $build = $env:BUILD ? $env:BUILD : (gh run list --repo $env:REPO --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download $build --repo $env:REPO --name dev-payload --dir C:\payload
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Test
+        shell: pwsh
+        run: ./tools/crash-recovery/probe.ps1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results
+          path: C:\results
