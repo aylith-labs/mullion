@@ -33,6 +33,7 @@ public static class TestInput
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll", EntryPoint = "GetShellWindow")] public static extern IntPtr Desktop();
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferCreateLevel(uint scope, uint level, uint open, out IntPtr handle, IntPtr reserved);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferComputeTokenFromLevel(IntPtr level, IntPtr from, out IntPtr token, uint flags, IntPtr reserved);
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSid(string text, out IntPtr sid);
@@ -43,7 +44,7 @@ public static class TestInput
     static void Key(int key, bool up)
     {
         var input = new Input { Type = 1 };
-        input.Key = new KeyData { Vk = (ushort)key, Scan = (ushort)MapVirtualKey((uint)key, 0), Flags = up ? 2u : 0u };
+        input.Key = new KeyData { Vk = (ushort)key, Scan = (ushort)MapVirtualKey((uint)key, 0), Flags = (up ? 2u : 0u) | (key == 0xA5 ? 1u : 0u) };
         SendInput(1, new[] { input }, Marshal.SizeOf<Input>());
         Thread.Sleep(20);
     }
@@ -74,6 +75,9 @@ public static class TestInput
 
     // 1 is the button for back, 2 the one for forward.
     public static void SideButton(uint which) { Mouse(0x80, which); Mouse(0x100, which); }
+
+    // Notches, and down is negative.
+    public static void Wheel(int notches) { for (var i = 0; i < Math.Abs(notches); i++) { Mouse(0x800, unchecked((uint)(Math.Sign(notches) * 120))); } }
 
     public static void Drag(int x, int y, int toX, int toY)
     {

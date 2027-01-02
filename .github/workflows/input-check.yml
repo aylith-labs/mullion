@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [page, input-method, settings]
+        test: [page, input-method, settings, inline]
 
     steps:
       - uses: actions/checkout@v7
