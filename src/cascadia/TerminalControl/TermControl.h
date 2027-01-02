@@ -70,6 +70,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                             TerminalConnection::ITerminalConnection connection);
 
         static Control::TermControl NewControlByAttachingContent(const IContentHandle& content);
+        static void ShaderTrialsFolder(const winrt::hstring& path);
 
         TermControl(winrt::com_ptr<ControlInteractivity> interactivity);
         TermControl(const IContentHandle& content);
@@ -104,7 +105,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void PersistToPath(const winrt::hstring& path, bool elevated);
         safe_void_coroutine PersistToPathInBackground(winrt::hstring path, bool elevated);
         static int64_t TakePersistMicroseconds() noexcept;
-        static void ShaderTrialsFolder(const winrt::hstring& path);
         void OpenCWD();
         void Close();
         Windows::Foundation::Size CharacterDimensions() const;
