@@ -6,6 +6,7 @@
 #include "ProbeGate.h"
 #include <AgentSessionChoice.h>
 #include "../../inc/ProcessCaptureImpl.h"
+#include "../inc/PaneShell.h"
 
 #include <TlHelp32.h>
 #include <shellapi.h>
@@ -683,7 +684,8 @@ namespace TerminalApp::SessionResume
 
         // Reports every process carrying a WT_SESSION: its pid, parent, process
         // group, the foreground group of its terminal, cwd, the agent session
-        // directory it holds open, and argv. The caller matches WT_SESSION back
+        // directory it holds open, argv, and the leader of its session (the
+        // shell, for everything in a pane). The caller matches WT_SESSION back
         // to a pane and picks the foreground process out of the group.
         //
         // Two filters carry all the weight, and without them the answer is
@@ -746,7 +748,7 @@ for d in /proc/[0-9]*; do
   if [ -r "$HOME/.claude/sessions/$p.json" ]; then
     b=$(grep -o '"status":"[a-z]*"' "$HOME/.claude/sessions/$p.json" | head -1 | cut -d'"' -f4)
   fi
-  printf '%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\n' "$w" "$p" "$2" "$3" "$6" "$c" "$g" "$a" "$b"
+  printf '%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\036%s\n' "$w" "$p" "$2" "$3" "$6" "$c" "$g" "$a" "$b" "$4"
 done
 exit 0
 )SH";
@@ -847,6 +849,7 @@ exit 0
             long ParentPid{};
             long Pgrp{};
             long Tpgid{};
+            long SessionLeader{};
             std::wstring Cwd;
             std::wstring AgentSessionId;
             std::vector<std::wstring> Argv;
@@ -893,6 +896,7 @@ exit 0
                 record.Cwd = fields[5];
                 record.AgentSessionId = fields[6];
                 record.Working = fields.size() > 8 && !fields[8].empty() && fields[8] != L"idle";
+                record.SessionLeader = fields.size() > 9 ? ToLong(fields[9]) : 0;
                 for (auto& arg : SplitOn(fields[7], ArgSep))
                 {
                     if (!arg.empty())
@@ -1371,17 +1375,7 @@ exit 0
                 continue;
             }
 
-            // The shell is the one process in the set whose parent isn't also
-            // in it -- every descendant inherited the same WT_SESSION.
-            const WslRecord* shell = nullptr;
-            for (const auto* record : mine)
-            {
-                const auto parentInSet = std::any_of(mine.begin(), mine.end(), [&](const auto* other) { return other->Pid == record->ParentPid; });
-                if (!parentInSet && (!shell || record->Pid < shell->Pid))
-                {
-                    shell = record;
-                }
-            }
+            const auto shell = Mullion::FindPaneShell(mine);
             if (shell)
             {
                 out.ShellCwds.emplace(pane.SessionId, shell->Cwd);

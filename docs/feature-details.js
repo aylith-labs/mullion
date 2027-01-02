@@ -67,7 +67,7 @@ window.FEATURE_DETAILS = {
     how:
       "A pane can hold a web page as it can hold a shell. It has an address box, back, forward, reload and find, and it is a browser for real work: it keeps you signed in, downloads, plays sound and takes an input method. The page is part of the window, so menus and the command palette are drawn over it, and it splits, moves, zooms and closes like every pane. Mullion’s shortcuts work in a page too. Those about text, such as <code>Ctrl+C</code>, go to the page. Links that you open from a terminal tab share one browser pane in that tab. A page in a tab you aren’t looking at stays loaded and stops drawing, so going back to it shows it at once.",
     steps: [
-      "Open the command palette with <code>Ctrl+Shift+P</code> and choose <strong>Open browser pane</strong>.",
+      "Choose <strong>Browser</strong> in the menu of the new tab button. For a pane beside the shell, open the command palette with <code>Ctrl+Shift+P</code> and choose <strong>Open browser pane</strong>.",
       "Type an address, or words to search for. <code>localhost:3000</code> works too.",
       "Press <code>F6</code> to go back to the terminal, and use your shortcut for the next pane to return to the page.",
       "Print a link in the terminal, point at it, and choose <strong>Open in browser pane</strong> in the … menu.",

@@ -2472,6 +2472,10 @@ For all available options, run 'wt new-tab --help'.</value>
     <value>tmux wants to show its windows as tabs. To let it, turn on "Show tmux windows as tabs" in the settings of this profile. Press Enter here to leave.</value>
     <comment>Shown in the terminal that "tmux -CC" was started in. {Locked="tmux"} The text in quotes is Profile_AllowTmuxControl.Header of the settings.</comment>
   </data>
+  <data name="BrowserMenuItem" xml:space="preserve">
+    <value>Browser</value>
+    <comment>An item of the new tab menu, below the profiles. Opens a tab with a web page in it.</comment>
+  </data>
   <data name="NewTmuxWindowMenuItem" xml:space="preserve">
     <value>New tmux window</value>
     <comment>An item of the new tab menu, while tmux is attached to. {Locked="tmux"}</comment>

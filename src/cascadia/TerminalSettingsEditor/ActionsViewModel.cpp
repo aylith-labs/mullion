@@ -1256,7 +1256,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const auto shortcutArgs = _actionAndArgs.Args().as<Model::IActionArgsDescriptorAccess>();
         if (shortcutArgs)
         {
-            const auto shortcutArgsDescriptors = shortcutArgs.GetArgDescriptors();
+            auto shortcutArgsDescriptors = shortcutArgs.GetArgDescriptors();
+            if (!shortcutArgsDescriptors)
+            {
+                // Every action is set up when the settings open, so one without a list must not
+                // be what ends the app.
+                shortcutArgsDescriptors = winrt::single_threaded_vector<Model::ArgDescriptor>().GetView();
+            }
             std::vector<Editor::ArgWrapper> argValues;
             uint32_t i = 0;
             for (const auto argDescription : shortcutArgsDescriptors)

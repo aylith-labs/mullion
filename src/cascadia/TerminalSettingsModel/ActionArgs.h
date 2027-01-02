@@ -718,7 +718,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                     return contentArgs.GetArgDescriptors();
                 }
             }
-            return {};
+            // Content that isn't a terminal, such as a browser, describes no arguments. An empty
+            // list, never null: the settings go through it for every action.
+            return winrt::single_threaded_vector<ArgDescriptor>().GetView();
         }
         IInspectable GetArgAt(uint32_t index) const
         {
@@ -940,15 +942,26 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         }
         winrt::Windows::Foundation::Collections::IVectorView<Model::ArgDescriptor> GetArgDescriptors()
         {
-            return _ContentArgs.as<IActionArgsDescriptorAccess>().GetArgDescriptors();
+            if (const auto contentArgs = _ContentArgs ? _ContentArgs.try_as<IActionArgsDescriptorAccess>() : nullptr)
+            {
+                return contentArgs.GetArgDescriptors();
+            }
+            return winrt::single_threaded_vector<Model::ArgDescriptor>().GetView();
         }
         IInspectable GetArgAt(uint32_t index) const
         {
-            return _ContentArgs.as<IActionArgsDescriptorAccess>().GetArgAt(index);
+            if (const auto contentArgs = _ContentArgs ? _ContentArgs.try_as<IActionArgsDescriptorAccess>() : nullptr)
+            {
+                return contentArgs.GetArgAt(index);
+            }
+            return nullptr;
         }
         void SetArgAt(uint32_t index, IInspectable value)
         {
-            _ContentArgs.as<IActionArgsDescriptorAccess>().SetArgAt(index, value);
+            if (const auto contentArgs = _ContentArgs ? _ContentArgs.try_as<IActionArgsDescriptorAccess>() : nullptr)
+            {
+                contentArgs.SetArgAt(index, value);
+            }
         }
     };
 
@@ -1102,7 +1115,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         }
         winrt::Windows::Foundation::Collections::IVectorView<Model::ArgDescriptor> GetArgDescriptors()
         {
-            return {};
+            return winrt::single_threaded_vector<Model::ArgDescriptor>().GetView();
         }
         IInspectable GetArgAt(uint32_t /*index*/) const
         {
