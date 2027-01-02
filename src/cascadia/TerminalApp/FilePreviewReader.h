@@ -119,17 +119,16 @@ namespace Microsoft::Terminal::FilePreview
         return it == node.attributes.end() ? std::wstring{} : it->second;
     }
 
-    inline std::vector<std::pair<std::wstring, std::wstring>> ReadOfficeSections(const std::wstring& path, const std::wstring& extension)
+    // Mullion doesn't call this itself: mullion-reader.exe does, see Reader/ReaderProtocol.h.
+    inline std::vector<std::pair<std::wstring, std::wstring>> ReadOfficeSections(IStream* const input, const std::wstring& extension)
     {
         com_ptr<IOpcFactory> factory;
         check_hresult(CoCreateInstance(__uuidof(OpcFactory), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IOpcFactory), factory.put_void()));
-        com_ptr<IStream> input;
-        check_hresult(factory->CreateStreamOnFile(path.c_str(), OPC_STREAM_IO_READ, nullptr, FILE_ATTRIBUTE_NORMAL, input.put()));
         STATSTG inputStat{};
         check_hresult(input->Stat(&inputStat, STATFLAG_NONAME));
         if (inputStat.cbSize.QuadPart > 50 * 1024 * 1024) throw hresult_error(E_FAIL, L"File exceeds the 50 MiB preview limit.");
         com_ptr<IOpcPackage> package;
-        check_hresult(factory->ReadPackageFromStream(input.get(), OPC_READ_DEFAULT, package.put()));
+        check_hresult(factory->ReadPackageFromStream(input, OPC_READ_DEFAULT, package.put()));
         com_ptr<IOpcPartSet> parts;
         check_hresult(package->GetPartSet(parts.put()));
         size_t remaining = PackageLimit;
@@ -254,6 +253,15 @@ namespace Microsoft::Terminal::FilePreview
             });
         }
         return sections;
+    }
+
+    inline std::vector<std::pair<std::wstring, std::wstring>> ReadOfficeSections(const std::wstring& path, const std::wstring& extension)
+    {
+        com_ptr<IOpcFactory> factory;
+        check_hresult(CoCreateInstance(__uuidof(OpcFactory), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IOpcFactory), factory.put_void()));
+        com_ptr<IStream> input;
+        check_hresult(factory->CreateStreamOnFile(path.c_str(), OPC_STREAM_IO_READ, nullptr, FILE_ATTRIBUTE_NORMAL, input.put()));
+        return ReadOfficeSections(input.get(), extension);
     }
     // Decode a bounded file prefix. Trim only an incomplete trailing code point.
     inline std::optional<std::wstring> DecodeText(std::string bytes, bool truncated)

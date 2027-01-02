@@ -34,6 +34,7 @@
     <ClCompile Include="ReadAloudTests.cpp" />
     <ClCompile Include="SecretsTests.cpp" />
     <ClCompile Include="GradientTests.cpp" />
+    <ClCompile Include="ReaderTests.cpp" />
     <ClCompile Include="KnownAgentsTests.cpp" />
     <ClCompile Include="PaneShellTests.cpp" />
     <ClCompile Include="PromptBoxTests.cpp" />

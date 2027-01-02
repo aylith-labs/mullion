@@ -6,6 +6,7 @@
       "src\\buffer\\out\\lib\\bufferout.vcxproj",
       "src\\buffer\\out\\ut_textbuffer\\TextBuffer.Unit.Tests.vcxproj",
       "src\\cascadia\\ElevateShim\\elevate-shim.vcxproj",
+      "src\\cascadia\\Reader\\mullion-reader.vcxproj",
       "src\\cascadia\\SessionKeeper\\mullion-keeper.vcxproj",
       "src\\cascadia\\ShellExtension\\WindowsTerminalShellExt.vcxproj",
       "src\\cascadia\\TerminalApp\\dll\\TerminalApp.vcxproj",

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{38f6f679-c81d-4d99-a6b7-e85c0abd8a09}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>mullion-reader</RootNamespace>
+    <ProjectName>mullion-reader</ProjectName>
+    <TargetName>mullion-reader</TargetName>
+    <ConfigurationType>Application</ConfigurationType>
+    <VersionInfoFileDescription>Mullion file reader</VersionInfoFileDescription>
+  </PropertyGroup>
+
+  <Import Project="..\..\..\common.openconsole.props" Condition="'$(OpenConsoleDir)'==''" />
+  <Import Project="$(OpenConsoleDir)src\common.build.pre.props" />
+  <Import Project="$(OpenConsoleDir)src\common.nugetversions.props" />
+
+  <!-- Source Files. tools\Run-FastTests.ps1 has the same list. -->
+  <ItemGroup>
+    <ClCompile Include="mullion-reader.cpp" />
+    <ClCompile Include="ReadPicture.cpp" />
+    <ClCompile Include="ReadText.cpp" />
+    <ClCompile Include="..\TerminalControl\GlslShader.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="Items.h" />
+    <ClInclude Include="ReaderClient.h" />
+    <ClInclude Include="ReaderProtocol.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ResourceCompile Include="mullion-reader.rc" />
+  </ItemGroup>
+
+  <Import Project="$(OpenConsoleDir)src\common.build.post.props" />
+  <Import Project="$(OpenConsoleDir)src\common.nugetversions.targets" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>WindowsApp.lib;ole32.lib;oleaut32.lib;user32.lib;shlwapi.lib;shcore.lib;windowscodecs.lib;d3dcompiler.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <!-- Most items need none of them, and starting should be quick. -->
+      <DelayLoadDLLs>d3dcompiler_47.dll;urlmon.dll;xmllite.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

@@ -5,7 +5,8 @@
 # whole solution has compiled. Every file here is also part of
 # Control.Unit.Tests, which still gates the full build.
 #
-# Three binaries, compiled side by side:
+# Four binaries, compiled side by side:
+#   mullion-reader.exe       the program itself, which ReaderTests.cpp starts
 #   FilePreviewTests.exe     standalone (FILE_PREVIEW_STANDALONE)
 #   ProcessCaptureTests.exe  standalone (PROCESS_CAPTURE_STANDALONE)
 #   Fast.Unit.Tests.dll      TAEF, from $TaefSources, unchanged test files
@@ -49,6 +50,7 @@ $TaefSources = @(
     "$Tests\ReadAloudTests.cpp"
     "$Tests\SecretsTests.cpp"
     "$Tests\GradientTests.cpp"
+    "$Tests\ReaderTests.cpp"
     "$Tests\KnownAgentsTests.cpp"
     "$Tests\PaneShellTests.cpp"
 )
@@ -97,6 +99,9 @@ $libs = 'WindowsApp.lib', 'ole32.lib', 'oleaut32.lib', 'advapi32.lib'
 $previewExe = Join-Path $WorkDir 'FilePreviewTests.exe'
 $captureExe = Join-Path $WorkDir 'ProcessCaptureTests.exe'
 $fastDll = Join-Path $WorkDir 'Fast.Unit.Tests.dll'
+$readerExe = Join-Path $WorkDir 'mullion-reader.exe'
+$reader = "$Root\src\cascadia\Reader"
+$readerLibs = 'shlwapi.lib', 'shcore.lib', 'windowscodecs.lib', 'd3dcompiler.lib', 'user32.lib', 'delayimp.lib'
 
 # The defines and /Zc switches are common.build.pre.props' and
 # common.build.tests.props'; /MT matches the static vcpkg triplet.
@@ -111,6 +116,11 @@ $timer = [System.Diagnostics.Stopwatch]::StartNew()
 $compiles = @(
     Start-Compile 'FilePreviewTests' (@('/DFILE_PREVIEW_STANDALONE', "$Tests\FilePreviewTests.cpp", "/Fe:$previewExe", '/link') + $libs)
     Start-Compile 'ProcessCaptureTests' (@('/DPROCESS_CAPTURE_STANDALONE', "$Tests\ProcessCaptureTests.cpp", "/Fe:$captureExe", '/link') + $libs)
+    Start-Compile 'mullion-reader' (@(
+            '/MP', '/MT', '/O2', '/utf-8', '/permissive-', '/Zc:preprocessor', '/Zc:__cplusplus', '/DNDEBUG', '/D_WINDOWS',
+            "$reader\mullion-reader.cpp", "$reader\ReadPicture.cpp", "$reader\ReadText.cpp", "$Root\src\cascadia\TerminalControl\GlslShader.cpp",
+            "/Fe:$readerExe", '/link', '/SUBSYSTEM:WINDOWS', '/DELAYLOAD:d3dcompiler_47.dll', '/DELAYLOAD:urlmon.dll', '/DELAYLOAD:xmllite.dll'
+        ) + @(Get-ChildItem "$vcpkgTriplet\lib" -Filter *.lib | Where-Object Name -match '^(glslang|SPIRV|spirv|OSDependent|GenericCodeGen|MachineIndependent)' | ForEach-Object FullName) + $readerLibs + $libs)
     Start-Compile 'Fast.Unit.Tests' (@(
             '/MP', '/LD', '/MT', '/utf-8', '/permissive-', '/Zc:preprocessor', '/Zc:__cplusplus',
             '/DFAST_TESTS', '/DNDEBUG', '/D_WINDOWS', '/DEXTERNAL_BUILD', '/DINLINE_TEST_METHOD_MARKUP', '/DUNIT_TESTING',
@@ -125,7 +135,7 @@ $broken = @($compiles | Where-Object { $_.Process.ExitCode -ne 0 } | ForEach-Obj
 if ($broken) { throw "did not compile: $($broken -join ', ')" }
 Write-Host ("compiled in {0:N0}s" -f $timer.Elapsed.TotalSeconds)
 
-# Run all three before failing, so one run names everything that broke.
+# Run all of them before failing, so one run names everything that broke.
 $failed = @()
 foreach ($exe in $previewExe, $captureExe) {
     Write-Host "== $(Split-Path -Leaf $exe) ==" -ForegroundColor Cyan
