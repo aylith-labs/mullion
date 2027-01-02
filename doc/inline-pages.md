@@ -57,6 +57,31 @@ click in one. An administrator window shows none, and says so to programs that a
 
 The name of the other machine is what the program says. Nobody can check it, and the question says so.
 
+## Programs written for orzma
+
+[orzma](https://github.com/not-elm/orzma) is a terminal whose programs show pages over their own text:
+a Markdown viewer, a browser, and what people build with its library `ratatui_orzma`. They run in
+Mullion as they are.
+
+- Mullion asks once about each program, with its path, and remembers the yes until it closes. Such a
+  program runs on this computer and can do more than its pages, so its pages can use the network.
+- Every pane has `ORZMA_SOCK` and `ORZMA_TOKEN` in its environment. Behind the first is the control
+  socket of orzma 0.6.1. The token says which pane a program is in. A program can only place, move and
+  close its own pages.
+- A page is there as long as its program is connected. Its logins are private and end with the pane.
+- The page gets the wheel without a click, because the program doesn't print below it. F6 leads back
+  here too, and keys that the program asked for go to the program.
+- `showPagesInOutput` turns this off too, for new tabs. An administrator window doesn't have it.
+
+What is different from orzma:
+
+| | Here |
+|---|---|
+| Placing a page with an escape sequence (`Omount`) | Not read. The console layer of Windows drops it, so orzma's own library uses the socket on Windows |
+| Programs in WSL or on another machine | Can't connect: a socket of Windows is not one there |
+| A program in a shell that kept running while Mullion restarted | Has the address of the old one. A new tab has the right one |
+| Keys that a program asks for | Compared by the letter on the key, not by its place |
+
 ## How it works
 
 `inc/RichPlacement.h` reads the messages (OSC 6473) and keeps what was sent and where it goes. It has

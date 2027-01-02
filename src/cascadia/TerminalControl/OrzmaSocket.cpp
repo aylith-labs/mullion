@@ -156,6 +156,7 @@ namespace
     }
 
     void serve(const wil::unique_socket client)
+    try
     {
         // A read that is waiting while the other end closes can miss it, and then it waits forever.
         const DWORD again = 500;
@@ -187,6 +188,7 @@ namespace
         writer->Close();
         writing.join();
     }
+    CATCH_LOG()
 
     // Short, because the whole path may have 107 bytes. What is in AppData isn't there for
     // others when a packaged app writes it, except in the folders of the package.

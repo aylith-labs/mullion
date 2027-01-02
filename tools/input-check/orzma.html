@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+    body { margin: 0; height: 3000px; background: linear-gradient(#264f78, #3a1d5c); color: #fff; font: 16px "Segoe UI" }
+    input { position: fixed; left: 20px; top: 60px; width: 200px }
+</style>
+<p>A page of a program</p>
+<input id="text">
+<script>
+    const say = (event, more) => orzma.emit(event, { ...more, text: document.getElementById('text').value });
+    addEventListener('mousedown', e => say('mouse', { x: e.clientX, y: e.clientY, dpr: devicePixelRatio }));
+    addEventListener('keydown', e => say('keydown', { key: e.key, ctrl: e.ctrlKey }));
+    addEventListener('input', () => say('input'));
+    addEventListener('scroll', () => say('scroll', { y: scrollY }));
+    orzma.call('echo', { text: 'Hello' }).then(value => say('answered', { value }));
+</script>
