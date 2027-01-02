@@ -79,6 +79,10 @@ function Send-Text([int]$To, [string]$Session, [string[]]$Text)
     $pane = Get-Pane $To | Where-Object session -eq $Session
     foreach ($part in $Text) { [void](Send-Request $To @{ op = 'send-input'; pane = $pane.id; text = $part }); Start-Sleep -Milliseconds 200 }
 }
+function Invoke-Action([int]$To, [string]$Session, [string]$Contains, $Action)
+{
+    [void](Send-Request $To @{ op = 'run-action'; session = $Session; requireContains = $Contains; action = $Action })
+}
 function Test-Running([int]$Id) { $null -ne (Get-Process -Id $Id -ErrorAction SilentlyContinue) }
 function Get-Record
 {
@@ -101,6 +105,25 @@ foreach (`$window in [Windows.Automation.AutomationElement]::RootElement.FindAll
 "@
     @(powershell.exe -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))) 2>$null | Where-Object { $_ })
 }
+
+# How long after its start a process had something with this name in a window, in seconds.
+function Measure-Start([int]$Of, [string]$Name)
+{
+    $script = @"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+`$of = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $Of
+`$name = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), '$Name'
+`$process = Get-Process -Id $Of
+for (`$i = 0; `$i -lt 300; `$i++) {
+  `$window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', `$of)
+  if (`$window -and `$window.FindFirst('Descendants', `$name)) { [int]((Get-Date) - `$process.StartTime).TotalMilliseconds; break }
+  Start-Sleep -Milliseconds 50
+}
+"@
+    [int](powershell.exe -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))) 2>$null) / 1000
+}
+
+function Get-Megabytes([int]$Of) { [int]((Get-Process -Id $Of).PrivateMemorySize64 / 1MB) }
 
 function Invoke-Crash([int]$Id)
 {
@@ -248,11 +271,12 @@ try
 
     '--- the Settings'
     Start-Sleep 60
-    $pane = Get-Pane $third | Where-Object session -eq $of.cmd.session
-    [void](Send-Request $third @{ op = 'run-action'; pane = $pane.id; action = @{ action = 'openSettings'; target = 'settingsUI' } })
+    $memory = Get-Megabytes $third
+    Invoke-Action $third $of.cmd.session 'after-the-crash' @{ action = 'openSettings'; target = 'settingsUI' }
     Test-That 'they open in a tab' ($null -ne (Wait-For 30 { (Get-Names $third) -contains 'Startup' }))
     Start-Sleep 6
     Save-Screen '4-settings-tab'
+    "     in a tab they take $((Get-Megabytes $third) - $memory) MB more"
     Test-That 'the record says that they are in front' ((Get-Record).settings -eq '1')
     Invoke-Crash $third
     $fourth = Wait-Again $third
@@ -263,12 +287,13 @@ try
     Save-Screen '5-after-settings'
     $names = Get-Names $fourth
     Test-That 'without the Settings, and the note says so' ($names -notcontains 'Startup' -and @($names -match 'Settings caused it').Count -gt 0)
-    $pane = Get-Pane $fourth | Where-Object session -eq $of.cmd.session
-    [void](Send-Request $fourth @{ op = 'run-action'; pane = $pane.id; action = @{ action = 'openSettings'; target = 'settingsUI' } })
+    Invoke-Action $fourth $of.cmd.session 'after-the-crash' @{ action = 'openSettings'; target = 'settingsUI' }
     $apart = Wait-For 20 { Get-Mullion | Where-Object CommandLine -like '*--settings-only*' }
     Test-That 'now they open in a process of their own' ($null -ne $apart)
-    Test-That 'which shows them' ($null -ne (Wait-For 30 { (Get-Names $apart.ProcessId) -contains 'Startup' }))
-    Start-Sleep 3
+    $seconds = Measure-Start $apart.ProcessId 'Startup'
+    Test-That 'which shows them' ($seconds -gt 0)
+    Start-Sleep 5
+    "     it shows them after $seconds s, and takes $(Get-Megabytes $apart.ProcessId) MB"
     Save-Screen '6-settings-apart'
     $state = Get-Content "$settings\state.json" -Raw | ConvertFrom-Json
     Test-That 'and leaves the saved windows alone' (@($state.persistedWindowLayouts.tabLayout).Count -ge 4)
@@ -278,8 +303,7 @@ try
     Test-That 'and is in the activity log' ($null -ne (Wait-For 10 { Get-Content "$settings\activity.jsonl" | ConvertFrom-Json | Where-Object { $_.kind -eq 'appCrash' -and $_.pid -eq $apart.ProcessId } }))
 
     '--- closing'
-    $pane = Get-Pane $fourth | Where-Object session -eq $of.ticks.session
-    [void](Send-Request $fourth @{ op = 'run-action'; pane = $pane.id; action = 'closePane' })
+    Invoke-Action $fourth $of.ticks.session 'tick' 'closePane'
     Test-That 'a closed pane ends its program' ($null -ne (Wait-For 15 { -not (Test-Running $of.ticks.pid) }))
     $process = Get-Process -Id $fourth
     [void]$process.Handle

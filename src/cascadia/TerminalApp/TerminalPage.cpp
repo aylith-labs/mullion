@@ -7832,13 +7832,6 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    // Method Description:
-    // - Persists the user's choice not to show information bar guiding to configure termination behavior.
-    // Then hides this information buffer.
-    // Arguments:
-    // - <none>
-    // Return Value:
-    // - <none>
     // After a crash, "Details". The log has it at the top.
     void TerminalPage::_CrashDetailsClick(const IInspectable& /*sender*/, const WUX::RoutedEventArgs& /*args*/)
     {
@@ -7849,6 +7842,13 @@ namespace winrt::TerminalApp::implementation
         LOG_IF_FAILED(_OpenNewTab(BaseContentArgs{ L"activity" }));
     }
 
+    // Method Description:
+    // - Persists the user's choice not to show information bar guiding to configure termination behavior.
+    // Then hides this information buffer.
+    // Arguments:
+    // - <none>
+    // Return Value:
+    // - <none>
     void TerminalPage::_CloseOnExitInfoDismissHandler(const IInspectable& /*sender*/, const IInspectable& /*args*/) const
     {
         _DismissMessage(InfoBarMessage::CloseOnExitInfo);
