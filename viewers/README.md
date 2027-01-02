@@ -2,13 +2,13 @@
 
 The pages that show a PDF, a 3D model, a video or an SVG in a Mullion pane. They are plain
 HTML, CSS and JavaScript without a build step, and the same folder is used on Windows
-(WebView2) and on the Mac (WKWebView).
+(WebView2), on the Mac (WKWebView) and on Linux (WebKit).
 
 | Folder | Shows | With |
 |---|---|---|
 | `pdf/` | PDF: select, find, links, passwords | pdf.js |
 | `3d/` | glTF and GLB, OBJ, STL | three.js |
-| `video/` | what the web view itself plays | nothing |
+| `video/` | what the web view itself plays; on Linux up to 500 MB, because it is read whole there | nothing |
 | `svg/` | SVG with its animations | nothing |
 
 ## What the app does

@@ -163,6 +163,7 @@ const ffmpeg = (...rest) => spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f
 const hasVideo = ffmpeg('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'clip.mp4').status === 0;
 if (hasVideo) {
     ffmpeg('-c:v', 'libvpx-vp9', '-b:v', '1M', '-c:a', 'libopus', 'clip.webm');
+    write('unplayed.mp4', readFileSync(join(files, 'clip.mp4')));
 }
 
 // ---------------------------------------------------------------- what the app does
@@ -176,6 +177,11 @@ const server = createServer((request, response) => {
     const file = base && normalize(join(base, rest));
     if (!file?.startsWith(base) || !existsSync(file) || !statSync(file).isFile()) {
         response.writeHead(404).end();
+        return;
+    }
+    // WebKit on Linux: a page can read what the app serves, and a video can't.
+    if (rest.startsWith('unplayed') && request.headers['sec-fetch-dest'] === 'video') {
+        response.writeHead(415).end();
         return;
     }
     const { size } = statSync(file);
@@ -229,7 +235,7 @@ const send = (method, params = {}, sessionId) => new Promise((done, failed) => {
 });
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
-async function openPage(url, size = [900, 640]) {
+async function openPage(url, size = [900, 640], { webkit = true, userAgent } = {}) {
     const { browserContextId } = await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: size[0], height: size[1] });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -249,7 +255,10 @@ async function openPage(url, size = [900, 640]) {
     });
     await Promise.all(['Page', 'Runtime', 'Log', 'Network'].map(domain => call(`${domain}.enable`)));
     await call('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
-    await call('Page.addScriptToEvaluateOnNewDocument', { source: 'window.told=[];window.webkit={messageHandlers:{host:{postMessage:m=>told.push(m)}}}' });
+    if (userAgent) {
+        await call('Emulation.setUserAgentOverride', { userAgent });
+    }
+    await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.told=[];const host={postMessage:m=>told.push(m)};${webkit ? 'window.webkit={messageHandlers:{host}}' : 'chrome.webview={...host,addEventListener(){}}'}` });
     await call('Page.navigate', { url });
     const evaluate = async expression => {
         const { result, exceptionDetails } = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
@@ -457,6 +466,43 @@ await test('Slow pinch makes a PDF larger', async () => {
     }
     await page.close();
 });
+if (hasVideo) {
+    const paused = `document.querySelector('video').paused`;
+    for (const webkit of [true, false]) {
+        await test(`Space plays and pauses a video, ${webkit ? 'where the web view has no such key' : 'where the web view does it itself'}`, async () => {
+            const page = await openPage(address('video', 'clip.mp4'), undefined, { webkit });
+            await page.until(ready);
+            equal(await page.evaluate(`document.activeElement.localName`), 'video', 'focus');
+            for (const expected of [false, true]) {
+                await page.key(' ', { text: ' ' });
+                await sleep(300);
+                equal(await page.evaluate(paused), expected, 'paused');
+            }
+            clean(page);
+            await page.close();
+        });
+    }
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+    await test('A video is read whole where the app can’t serve one', async () => {
+        const page = await openPage(address('video', 'unplayed.mp4'), undefined, { userAgent });
+        await page.until(ready);
+        equal(await page.evaluate(`document.querySelector('video').src.split(':')[0]`), 'blob', 'address');
+        await page.key(' ', { text: ' ' });
+        await page.until(`document.querySelector('video').currentTime > 0.3`);
+        clean(page);
+        await page.close();
+    });
+    for (const [file, said] of [['broken.mp4', 'damaged'], ['gone.mp4', 'anymore']]) {
+        await test(`${file} says what is wrong there too`, async () => {
+            const page = await openPage(address('video', file), undefined, { userAgent });
+            const text = await page.until(error);
+            if (!text.includes(said)) {
+                throw new Error(text);
+            }
+            await page.close();
+        });
+    }
+}
 await test('Hostile SVG does nothing', async () => {
     const page = await openPage(address('svg', 'hostile.svg'));
     await page.until(ready);
