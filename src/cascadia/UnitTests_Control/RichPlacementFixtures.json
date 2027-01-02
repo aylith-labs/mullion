@@ -1,0 +1,395 @@
+{
+  "version": 0,
+  "about": "Test vectors for SPEC.md, version 0. Every string under \"bytes\" and \"send\" is a byte string, one character per byte; a list joins its parts, and {\"repeat\": [s, n]} is s written n times. Key order never matters. SPEC.md section 15 says what each section holds.",
+  "gridSetup": "\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\",
+  "routeHost": {"self":"desk","routes":["build-box"]},
+  "parse": [
+    {"name":"query","tags":["valid"],"bytes":"\u001b]6473;0;q\u001b\\","messages":[{"verb":"q"}],"text":""},
+    {"name":"BEL ends a message too","tags":["valid"],"bytes":"\u001b]6473;0;q\u0007","messages":[{"verb":"q"}],"text":""},
+    {"name":"place, keys in any order","tags":["valid"],"bytes":"\u001b]6473;0;p;c=80;r=24;i=0b5e1d7a9c3f48266e1d90b7a4c2f853\u001b\\","messages":[{"verb":"p","keys":{"i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","r":"24","c":"80"}}],"text":""},
+    {"name":"a key nobody knows is kept and ignored later","tags":["valid"],"bytes":"\u001b]6473;0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;later=yes\u001b\\","messages":[{"verb":"d","keys":{"i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","later":"yes"}}],"text":""},
+    {"name":"text before, between and after","tags":["interleaved"],"bytes":"one \u001b]6473;0;q\u001b\\two \u001b[1mthree\u001b[0m \u001b]6473;0;d\u001b\\four","messages":[{"verb":"q"},{"verb":"d"}],"text":"one two three four"},
+    {"name":"other protocols beside it are left alone","tags":["interleaved"],"bytes":"\u001b_Ga=q,i=31;AAAA\u001b\\\u001b]1533;mq;h=x\u001b\\\u001b]0;title\u0007\u001b]6473;0;q\u001b\\\u001b_Omount;n=0b5e1d7a9c3f48266e1d90b7a4c2f853,r=2,c=2\u001b\\.","messages":[{"verb":"q"}],"text":"."},
+    {"name":"a cursor report request cuts a chunk in two","tags":["cut"],"note":"A console layer did this during a resize: it wrote ESC [ 6 n into the middle. The message is cancelled, and its tail is text.","bytes":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1:QUJD\u001b[6nQUJD\u001b\\after","messages":[],"text":"QUJDafter"},
+    {"name":"CAN cancels","tags":["cut"],"bytes":"\u001b]6473;0;q\u0018x\u001b]6473;0;d\u001b\\","messages":[{"verb":"d"}],"text":"x"},
+    {"name":"the longest message: 4096 bytes in all","tags":["limit"],"bytes":["\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=10;s=body:",{"repeat":["Q",4036]},"\u001b\\"],"messages":[{"verb":"r","keys":{"i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","n":"10","s":"body"},"dataLength":4036}],"text":""},
+    {"name":"one byte more: ignored whole","tags":["limit"],"bytes":["\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=100;s=body:",{"repeat":["Q",4036]},"\u001b\\","after"],"messages":[],"text":"after"},
+    {"name":"a very long message is swallowed to its end","tags":["limit"],"bytes":["\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=body:",{"repeat":["Q",100000]},"\u001b\\","after"],"messages":[],"text":"after"},
+    {"name":"another version: ignored","tags":["version"],"bytes":"\u001b]6473;7;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;a=1\u001b\\x","messages":[],"text":"x"},
+    {"name":"another version may still ask","tags":["version"],"bytes":"\u001b]6473;7;q;new=1\u001b\\","messages":[{"version":7,"verb":"q","keys":{"new":"1"}}],"text":""},
+    {"name":"malformed: no version","tags":["malformed"],"bytes":"\u001b]6473;q\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: leading zero in the version","tags":["malformed"],"bytes":"\u001b]6473;00;q\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a key given twice","tags":["malformed"],"bytes":"\u001b]6473;0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;i=7740c9e2b15d4fa38c06d2e97b3a1f64\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a key with no value","tags":["malformed"],"bytes":"\u001b]6473;0;p;r=\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a key with no equals sign","tags":["malformed"],"bytes":"\u001b]6473;0;q;a\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: capital letter in a key","tags":["malformed"],"bytes":"\u001b]6473;0;q;A=1\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a verb of two letters","tags":["malformed"],"bytes":"\u001b]6473;0;qq\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: no verb","tags":["malformed"],"bytes":"\u001b]6473;0;\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a trailing semicolon","tags":["malformed"],"bytes":"\u001b]6473;0;q;\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a space in a value","tags":["malformed"],"bytes":"\u001b]6473;0;q;k=a b\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: base64 that does not divide by four","tags":["malformed"],"bytes":"\u001b]6473;0;r:QUJ\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: base64url letters","tags":["malformed"],"bytes":"\u001b]6473;0;r:QU-_\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a second colon","tags":["malformed"],"bytes":"\u001b]6473;0;r:QUJD:QUJD\u001b\\.","messages":[],"text":"."},
+    {"name":"malformed: a byte above 7E","tags":["malformed"],"bytes":"\u001b]6473;0;q;k=\u00e9\u001b\\.","messages":[],"text":"."}
+  ],
+  "metadata": [
+    {"name":"a page","valid":true,"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"Dev server"}},
+    {"name":"a PDF with a picture","valid":true,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29,"png":2048,"title":"report.pdf"}},
+    {"name":"members nobody knows","valid":true,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29,"colour":"red"}},
+    {"name":"https with a port, a path and an IPv6 address","valid":true,"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"https://[2001:db8::1]:8443/a?b=c#d","title":"Dev server"}},
+    {"name":"1024 characters of text outside the basic plane","valid":true,"value":{"type":"application/pdf","text":"\ud83d\udc27\ud83d\udc27\ud83d\udc27\ud83d\udc27\ud83d\udc27\ud83d\udc27\ud83d\udc27\ud83d\udc27........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................","host":"build-box","size":29}},
+    {"name":"no text","valid":false,"value":{"type":"application/pdf","host":"build-box","size":29}},
+    {"name":"empty text","valid":false,"value":{"type":"application/pdf","text":"","host":"build-box","size":29}},
+    {"name":"1025 characters of text","valid":false,"value":{"type":"application/pdf","text":".................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................","host":"build-box","size":29}},
+    {"name":"no host","valid":false,"value":{"type":"application/pdf","text":"x","size":29}},
+    {"name":"host in capitals","valid":false,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"Build-Box","size":29}},
+    {"name":"host with a space","valid":false,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build box","size":29}},
+    {"name":"a page without an address","valid":false,"value":{"type":"url","text":"x","host":"desk"}},
+    {"name":"a page with a body","valid":false,"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"Dev server","size":3}},
+    {"name":"a document with an address","valid":false,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29,"url":"https://example.com/"}},
+    {"name":"a document without a size","valid":false,"value":{"type":"text/html","text":"x","host":"desk"}},
+    {"name":"a size of zero","valid":false,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":0}},
+    {"name":"a size that is not whole","valid":false,"value":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":1.5}},
+    {"name":"file address","valid":false,"tags":["hostile"],"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"file:///etc/passwd","title":"Dev server"}},
+    {"name":"javascript address","valid":false,"tags":["hostile"],"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"javascript:alert(1)","title":"Dev server"}},
+    {"name":"user name that looks like a site","valid":false,"tags":["hostile"],"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"https://bank.example@evil.example/","title":"Dev server"}},
+    {"name":"letters from another alphabet in the host name","valid":false,"tags":["hostile"],"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"https://b\u0430nk.example/","title":"Dev server"}},
+    {"name":"a line end in the address","valid":false,"tags":["hostile"],"value":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"https://example.com/\nhttps://evil.example/","title":"Dev server"}},
+    {"name":"media type with parameters","valid":false,"value":{"type":"text/html; charset=utf-8","text":"report.pdf, 12 pages","host":"build-box","size":29}},
+    {"name":"a list, not an object","valid":false,"value":[]}
+  ],
+  "clean": [
+    {"name":"plain","in":"Dev server","max":128,"out":"Dev server"},
+    {"name":"an escape sequence that renames the window","tags":["hostile"],"in":"ok\u001b]0;evil\u0007 done","max":128,"out":"ok]0;evil done"},
+    {"name":"eight-bit control characters","tags":["hostile"],"in":"a\u009b31mb\u0090c","max":128,"out":"a31mbc"},
+    {"name":"line ends become one space","tags":["hostile"],"in":"  first\r\n\n\tsecond\u2028third  ","max":128,"out":"first second third"},
+    {"name":"text that turns direction","tags":["hostile"],"in":"invoice\u202efdp.exe\u2066\u200f","max":128,"out":"invoicefdp.exe"},
+    {"name":"invisible characters","tags":["hostile"],"in":"pay\u200bpal\udb40\udc41\ufeff","max":128,"out":"paypal"},
+    {"name":"cut by characters, not bytes","in":"\ud83d\udc27\ud83d\udc27\ud83d\udc27","max":2,"out":"\ud83d\udc27\ud83d\udc27"},
+    {"name":"nothing left","tags":["hostile"],"in":"\u202e\u0000","max":128,"out":""}
+  ],
+  "session": [
+    {"name":"the query is answered","tags":["valid"],
+      "steps": [
+        {"send":"\u001b]6473;0;q\u001b\\","replies":[{"verb":"q","v":"0","t":"url,text/html,application/pdf","b":"4194304"}]}
+      ]},
+    {"name":"the query is answered whatever its version","tags":["version"],
+      "steps": [
+        {"send":"\u001b]6473;7;q\u001b\\","replies":[{"verb":"q","v":"0","t":"url,text/html,application/pdf","b":"4194304"}]},
+        {"send":"\u001b]6473;7;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;a=1\u001b\\","replies":[]}
+      ]},
+    {"name":"a host that will show nothing offers no types","host":{"types":[]},"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;q\u001b\\","replies":[{"verb":"q","v":"0","b":"4194304"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ENOTSUP"}]}
+      ]},
+    {"name":"register a page and place it","tags":["valid"],"registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"Dev server"}},"placements":[{"p":1,"top":0,"left":0,"shown":[0,0,10,40]}],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=10;c=40;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"ok","s":"wait"}]}
+      ]},
+    {"name":"without a=1 nothing is ever answered","tags":["valid"],"placements":[{"p":1,"top":0,"left":0,"shown":[0,0,2,2]}],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;p;i=7740c9e2b15d4fa38c06d2e97b3a1f64;r=2;c=2\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;d;i=7740c9e2b15d4fa38c06d2e97b3a1f64\u001b\\","replies":[]}
+      ]},
+    {"name":"a PDF in three chunks","tags":["valid"],"registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;a=1:b3QgYSByZWFsIGRvY3VtZW50Cg==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"two registrations at once, with text between the chunks","tags":["interleaved"],"text":"building ... done","registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29},"7740c9e2b15d4fa38c06d2e97b3a1f64":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"Dev server"}},"placements":[{"p":2,"top":3,"left":6,"shown":[0,0,3,5]}],
+      "steps": [
+        {"send":"building \u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=7740c9e2b15d4fa38c06d2e97b3a1f64;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\... ","replies":[{"verb":"r","i":"7740c9e2b15d4fa38c06d2e97b3a1f64","e":"ok"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\\u001b]6473;0;p;i=7740c9e2b15d4fa38c06d2e97b3a1f64;p=2;r=3;c=5;y=4;x=7;a=1\u001b\\done","replies":[{"verb":"p","i":"7740c9e2b15d4fa38c06d2e97b3a1f64","p":"2","e":"ok","s":"wait"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;a=1:b3QgYSByZWFsIGRvY3VtZW50Cg==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"a chunk cut by a resize is asked for again","tags":["cut"],"note":"Chunk 1 is cancelled half way, chunk 2 and 3 arrive, the host asks once, the program goes back to chunk 1.","registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29}},"text":"Ri0x",
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBE\u001b[6nRi0x\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;m=1;a=1:b3QgYSByZWFsIA==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ELOST","n":"1"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=3;s=body;a=1:ZG9jdW1lbnQK\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;m=1;a=1:b3QgYSByZWFsIA==\u001b\\","replies":[]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=3;s=body;a=1:ZG9jdW1lbnQK\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"the last chunk is cut: the query after it shows that","tags":["cut"],"registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;a=1:JVBE\u001b[6n\u001b]6473;0;q\u001b\\","replies":[{"verb":"q","v":"0","t":"url,text/html,application/pdf","b":"4194304"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;a=1:JVBERi0xLjcKbm90IGEgcmVhbCBkb2N1bWVudAo=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"the first chunk is lost","tags":["cut"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;a=1:b3QgYSByZWFsIGRvY3VtZW50Cg==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ELOST","n":"0"}]}
+      ]},
+    {"name":"a chunk sent twice counts once","registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"application/pdf","text":"report.pdf, 12 pages","host":"build-box","size":29}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;a=1:b3QgYSByZWFsIGRvY3VtZW50Cg==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"chunk 0 starts again","registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"text/html","text":"A page that says hello","host":"desk","size":43}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:anVuaw==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoidGV4dC9odG1sIiwidGV4dCI6IkEgcGFnZSB0aGF0IHNheXMgaGVsbG8iLCJob3N0IjoiZGVzayIsInNpemUiOjQzfQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;a=1:PCFkb2N0eXBlIGh0bWw+PHRpdGxlPng8L3RpdGxlPjxwPmhlbGxvPC9wPg==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"registering again updates the content and keeps the placement","tags":["valid"],"registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"text/html","text":"A page that says hello","host":"desk","size":43}},"placements":[{"p":1,"top":1,"left":1,"shown":[0,0,5,20]}],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=5;c=20;y=2;x=2;a=1\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"},{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"ok","s":"wait"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoidGV4dC9odG1sIiwidGV4dCI6IkEgcGFnZSB0aGF0IHNheXMgaGVsbG8iLCJob3N0IjoiZGVzayIsInNpemUiOjQzfQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;a=1:PCFkb2N0eXBlIGh0bWw+PHRpdGxlPng8L3RpdGxlPjxwPmhlbGxvPC9wPg==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"an update that fails leaves the old content","registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"Dev server"}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"hostile title and text are cleaned, not refused","tags":["hostile"],"registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"url","text":"see [2Jhttp://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"ok]0;evil"}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6InNlZeKAriBcdTAwMWJbMkpodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJva1x1MDAxYl0wO2V2aWxcdTAwMDcifQ==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]}
+      ]},
+    {"name":"text with nothing to read in it","tags":["hostile"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IuKAruKAiyIsImhvc3QiOiJkZXNrIiwidXJsIjoiaHR0cDovL2xvY2FsaG9zdDozMDAwLyIsInRpdGxlIjoiRGV2IHNlcnZlciJ9\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"metadata that is not JSON","tags":["malformed"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:e3R5cGU6dXJsfQ==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"metadata that is not UTF-8","tags":["malformed"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJjYWbpIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"the body comes before the metadata","tags":["malformed"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=body;m=1;a=1:QUJD\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;a=1:QUJD\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"fewer bytes than promised","tags":["malformed"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;a=1:QUJD\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"more bytes than promised, then silence for the rest","tags":["malformed"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjJ9\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:QUJD\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=body;a=1:QUJD\u001b\\","replies":[]}
+      ]},
+    {"name":"metadata again after the body","tags":["malformed"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:JVBERi0xLjcKbg==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=meta;m=1;a=1:IA==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"EINVAL"}]}
+      ]},
+    {"name":"a bad id is not echoed","tags":["malformed"],
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=rm-rf;r=2;c=2;a=1\u001b\\","replies":[{"verb":"p","p":"1","e":"EINVAL"}]}
+      ]},
+    {"name":"a type the host did not offer","registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoibW9kZWwvc3RsIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjI5fQ==\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:QUJD\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ENOTSUP"}]}
+      ]},
+    {"name":"an unknown verb",
+      "steps": [
+        {"send":"\u001b]6473;0;k;a=1\u001b\\","replies":[{"verb":"k","e":"ENOTSUP"}]}
+      ]},
+    {"name":"a body over the limit is refused before it is sent","tags":["limit"],"registered":{},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:eyJ0eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidGV4dCI6InJlcG9ydC5wZGYsIDEyIHBhZ2VzIiwiaG9zdCI6ImJ1aWxkLWJveCIsInNpemUiOjQxOTQzMDV9\u001b\\\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=body;m=1;a=1:QUJD\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ETOOBIG"}]}
+      ]},
+    {"name":"metadata over 8192 bytes","tags":["limit"],"registered":{},
+      "steps": [
+        {"send":["\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;m=1;a=1:",{"repeat":["ICAg",1000]},"\u001b\\","\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=1;s=meta;m=1;a=1:",{"repeat":["ICAg",1000]},"\u001b\\","\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=2;s=meta;m=1;a=1:",{"repeat":["ICAg",1000]},"\u001b\\"],"replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ETOOBIG"}]}
+      ]},
+    {"name":"a fifth unfinished registration","tags":["limit"],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=11111111111111111111111111111111;n=0;s=meta;m=1;a=1:eyJh\u001b\\\u001b]6473;0;r;i=22222222222222222222222222222222;n=0;s=meta;m=1;a=1:eyJh\u001b\\\u001b]6473;0;r;i=33333333333333333333333333333333;n=0;s=meta;m=1;a=1:eyJh\u001b\\\u001b]6473;0;r;i=44444444444444444444444444444444;n=0;s=meta;m=1;a=1:eyJh\u001b\\\u001b]6473;0;r;i=55555555555555555555555555555555;n=0;s=meta;m=1;a=1:eyJh\u001b\\","replies":[{"verb":"r","i":"55555555555555555555555555555555","e":"ELIMIT"}]}
+      ]},
+    {"name":"a thirteenth placement; moving an old one still works","tags":["limit"],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=1;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=3;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=4;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=5;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=6;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=7;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=8;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=9;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=10;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=11;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=12;r=1;c=1\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=13;r=1;c=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"13","e":"ELIMIT"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=12;r=2;c=2;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"12","e":"ok","s":"wait"}]}
+      ]},
+    {"name":"leaving the alternate screen gives its places back","tags":["limit"],"placements":[{"p":13,"top":0,"left":0,"shown":[0,0,1,1]}],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\\u001b[?1049h\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=1;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=3;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=4;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=5;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=6;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=7;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=8;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=9;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=10;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=11;r=1;c=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=12;r=1;c=1\u001b\\\u001b[?1049l","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=13;r=1;c=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"13","e":"ok","s":"wait"}]}
+      ]},
+    {"name":"sizes outside 1 to 200 rows and 1 to 400 columns","tags":["limit"],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=0;c=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=201;c=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=1;c=401;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=024;c=80;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=200;c=400;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"ok","s":"wait"}]}
+      ]},
+    {"name":"a start outside the grid, or half of one","tags":["malformed"],"placements":[],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;y=25;x=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;y=1;x=81;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;y=0;x=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;y=1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;w=0,0,3,1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;w=0,0,1;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EINVAL"}]}
+      ]},
+    {"name":"placing what was never registered",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=7740c9e2b15d4fa38c06d2e97b3a1f64;r=2;c=2;a=1\u001b\\","replies":[{"verb":"p","i":"7740c9e2b15d4fa38c06d2e97b3a1f64","p":"1","e":"ENOENT"}]}
+      ]},
+    {"name":"remove one placement, then the registration","tags":["valid"],"registered":{},"placements":[],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;r=2;c=2\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;a=1\u001b\\","replies":[{"verb":"d","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;a=1\u001b\\","replies":[{"verb":"d","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ENOENT"}]},
+        {"send":"\u001b]6473;0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;a=1\u001b\\","replies":[{"verb":"d","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;a=1\u001b\\","replies":[{"verb":"d","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ENOENT"}]}
+      ]},
+    {"name":"remove everything","registered":{},"placements":[],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\\u001b]6473;0;r;i=7740c9e2b15d4fa38c06d2e97b3a1f64;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"},{"verb":"r","i":"7740c9e2b15d4fa38c06d2e97b3a1f64","e":"ok"}]},
+        {"send":"\u001b]6473;0;d;a=1\u001b\\","replies":[{"verb":"d","e":"ok"}]}
+      ]},
+    {"name":"localhost of a machine with no route","role":"terminal","tags":["hostile"],"placements":[],
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImJ1aWxkLWJveCIsInVybCI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzAwMC8iLCJ0aXRsZSI6IkRldiBzZXJ2ZXIifQ==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"EROUTE"}]}
+      ]},
+    {"name":"the same with a route","role":"terminal","host":{"routes":["build-box"]},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImJ1aWxkLWJveCIsInVybCI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzAwMC8iLCJ0aXRsZSI6IkRldiBzZXJ2ZXIifQ==\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=2;a=1\u001b\\","replies":[{"verb":"p","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","p":"1","e":"ok","s":"wait"}]}
+      ]},
+    {"name":"an echoed reply does nothing","tags":["hostile"],"registered":{"0b5e1d7a9c3f48266e1d90b7a4c2f853":{"type":"url","text":"Dev server on build-box: http://localhost:3000/","host":"desk","url":"http://localhost:3000/","title":"Dev server"}},
+      "steps": [
+        {"send":"\u001b]6473;0;r;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;n=0;s=meta;a=1:eyJ0eXBlIjoidXJsIiwidGV4dCI6IkRldiBzZXJ2ZXIgb24gYnVpbGQtYm94OiBodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwiaG9zdCI6ImRlc2siLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjMwMDAvIiwidGl0bGUiOiJEZXYgc2VydmVyIn0=\u001b\\","replies":[{"verb":"r","i":"0b5e1d7a9c3f48266e1d90b7a4c2f853","e":"ok"}]},
+        {"send":"\u001bP6473z0;d;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;e=ok\u001b\\","replies":[]}
+      ]}
+  ],
+  "grid": [
+    {"name":"placing moves neither the cursor nor a cell",
+      "steps": [
+        {"send":"ab\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=5\u001b\\","placements":[{"p":1,"top":0,"left":2,"shown":[0,0,2,5]}],"cursor":[0,2],"fallback":"text"}
+      ]},
+    {"name":"y and x win over the cursor",
+      "steps": [
+        {"send":"ab\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=5;y=3;x=4\u001b\\","placements":[{"p":1,"top":2,"left":3,"shown":[0,0,2,5]}],"cursor":[0,2]}
+      ]},
+    {"name":"printed text under the rectangle is the fallback",
+      "steps": [
+        {"send":"report.pdf\r\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=20\u001b\\","placements":[{"p":1,"top":0,"left":0,"shown":[0,0,3,20]}],"fallback":"cells"}
+      ]},
+    {"name":"cut at the right and bottom edges, never shrunk",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=10;c=30;y=4;x=11\u001b\\","placements":[{"p":1,"top":3,"left":10,"shown":[0,0,3,10]}]}
+      ]},
+    {"name":"scrolls with its line, and keeps showing the part that is left","note":"The scrollback holds three lines, so the fourth scrolled line takes the placement with it.",
+      "steps": [
+        {"send":"\u001b[1;1Htext\r\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=4;c=10\u001b\\\u001b[6;1H\n\n","placements":[{"p":1,"top":-2,"left":0,"shown":[2,0,2,10]}]},
+        {"send":"\n\n","placements":[]}
+      ]},
+    {"name":"a line that wraps at the bottom scrolls it too",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=10\u001b\\\u001b[6;1Hxxxxxxxxxxxxxxxxxxxxx","placements":[{"p":1,"top":-1,"left":0,"shown":[1,0,1,10]}]}
+      ]},
+    {"name":"in the scrollback it is still there",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=10\u001b\\\u001b[6;1H\n\n\n","placements":[{"p":1,"top":-3,"left":0,"shown":null}]}
+      ]},
+    {"name":"the same id and number move it",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=5\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=6;y=4;x=2\u001b\\","placements":[{"p":1,"top":3,"left":1,"shown":[0,0,3,6]}]}
+      ]},
+    {"name":"a window shows part of it",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=10;c=12;y=1;x=3;w=6,2,4,10\u001b\\","placements":[{"p":1,"top":0,"left":2,"shown":[6,2,4,10]}]}
+      ]},
+    {"name":"hidden, kept through an erase, shown again",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5;w=0,0,0,0\u001b\\\u001b[2J","placements":[{"p":1,"hidden":true}]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5;y=2;x=1\u001b\\","placements":[{"p":1,"top":1,"left":0,"shown":[0,0,3,5]}]}
+      ]},
+    {"name":"erasing the display removes it, the registration stays",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5;y=2;x=2\u001b\\\u001b[2J","placements":[],"registrations":1}
+      ]},
+    {"name":"erasing below spares what starts above",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5;y=2;x=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;r=1;c=5;y=5;x=1\u001b\\\u001b[3;1H\u001b[J","placements":[{"p":1,"top":1,"left":0,"shown":[0,0,3,5]}]}
+      ]},
+    {"name":"erasing above removes what starts there",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5;y=2;x=1\u001b\\\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;r=1;c=5;y=5;x=1\u001b\\\u001b[3;1H\u001b[1J","placements":[{"p":2,"top":4,"left":0,"shown":[0,0,1,5]}]}
+      ]},
+    {"name":"erasing a line, or printing over it, changes nothing",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=3;c=5\u001b\\\u001b[1;1H\u001b[2Kxyz","placements":[{"p":1,"top":0,"left":0,"shown":[0,0,3,5]}]}
+      ]},
+    {"name":"erasing the scrollback removes what is anchored in it",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=4;c=5\u001b\\\u001b[6;1H\n\u001b[3J","placements":[],"registrations":1}
+      ]},
+    {"name":"the alternate screen has its own",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=5\u001b\\\u001b[?1049h","placements":[]},
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;p=2;r=3;c=5;y=1;x=1\u001b\\","placements":[{"p":2,"top":0,"left":0,"shown":[0,0,3,5]}]},
+        {"send":"\u001b[?1049l","placements":[{"p":1,"top":0,"left":0,"shown":[0,0,2,5]}],"registrations":1}
+      ]},
+    {"name":"a narrower window cuts it, a wider one gives it back",
+      "steps": [
+        {"send":"x\r\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=15;y=1;x=3\u001b\\"},
+        {"resize":[6,10],"placements":[{"p":1,"top":0,"left":2,"shown":[0,0,2,8]}]},
+        {"resize":[6,20],"placements":[{"p":1,"top":0,"left":2,"shown":[0,0,2,15]}]}
+      ]},
+    {"name":"so narrow that its first column is gone: kept, not shown",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=4;y=1;x=15\u001b\\"},
+        {"resize":[6,10],"placements":[{"p":1,"top":0,"left":14,"shown":null}]}
+      ]},
+    {"name":"a full reset removes registrations too",
+      "steps": [
+        {"send":"\u001b]6473;0;p;i=0b5e1d7a9c3f48266e1d90b7a4c2f853;r=2;c=5\u001b\\\u001bc","placements":[],"registrations":0}
+      ]}
+  ],
+  "detect": [
+    {"name":"the answer comes first","tags":["valid"],"events":[{"at":80,"bytes":"\u001bP6473z0;q;v=0;t=url;b=4194304\u001b\\\u001b[?62;22c"}],"verdict":{"supported":true,"at":80}},
+    {"name":"only the second query is answered","tags":["valid"],"events":[{"at":80,"bytes":"\u001b[?62;22c"}],"verdict":{"supported":false,"at":330}},
+    {"name":"a console layer answers the second query itself, before the terminal can answer the first","events":[{"at":80,"bytes":"\u001b[?62;22c"},{"at":95,"bytes":"\u001bP6473z0;q;v=0;t=url;b=4194304\u001b\\"}],"verdict":{"supported":true,"at":95}},
+    {"name":"typing in between","tags":["interleaved"],"events":[{"at":80,"bytes":"ls\u001b[?62;22cx"},{"at":95,"bytes":"\r\u001bP6473z0;q;v=0;t=url;b=4194304\u001b\\"}],"verdict":{"supported":true,"at":95}},
+    {"name":"nothing answers at all","events":[],"verdict":{"supported":false,"at":2000}},
+    {"name":"too late to count","events":[{"at":80,"bytes":"\u001b[?62;22c"},{"at":900,"bytes":"\u001bP6473z0;q;v=0;t=url;b=4194304\u001b\\"}],"verdict":{"supported":false,"at":330}},
+    {"name":"only versions this program does not speak","tags":["version"],"events":[{"at":80,"bytes":"\u001bP6473z0;q;v=1,2;t=url;b=4194304\u001b\\"}],"verdict":{"supported":false,"at":80}},
+    {"name":"supported, but nothing would be shown","events":[{"at":80,"bytes":"\u001bP6473z0;q;v=0;b=4194304\u001b\\"}],"verdict":{"supported":false,"at":80}}
+  ],
+  "route": [
+    {"name":"the terminal's own machine","host":"desk","url":"http://localhost:3000/","route":"own"},
+    {"name":"a machine with a route","host":"build-box","url":"http://localhost:3000/","route":"route"},
+    {"name":"localhost of an unknown machine","tags":["hostile"],"host":"other","url":"http://localhost:3000/","route":"EROUTE"},
+    {"name":"a name under localhost","tags":["hostile"],"host":"other","url":"http://app.localhost/","route":"EROUTE"},
+    {"name":"loopback written as one number","tags":["hostile"],"host":"other","url":"http://2130706433/","route":"EROUTE"},
+    {"name":"loopback written in hexadecimal","tags":["hostile"],"host":"other","url":"http://0x7f.1/","route":"EROUTE"},
+    {"name":"IPv6 loopback","tags":["hostile"],"host":"other","url":"http://[::1]:8080/","route":"EROUTE"},
+    {"name":"IPv4 loopback inside IPv6","tags":["hostile"],"host":"other","url":"http://[::ffff:127.0.0.1]/","route":"EROUTE"},
+    {"name":"a router at home","tags":["hostile"],"host":"other","url":"http://192.168.1.1/","route":"EROUTE"},
+    {"name":"a private network, upper end","tags":["hostile"],"host":"other","url":"http://172.31.255.1/","route":"EROUTE"},
+    {"name":"just outside that private network","host":"other","url":"http://172.32.0.1/","route":"direct"},
+    {"name":"a cloud machine's metadata address","tags":["hostile"],"host":"other","url":"http://169.254.169.254/latest/","route":"EROUTE"},
+    {"name":"a unique local IPv6 address","tags":["hostile"],"host":"other","url":"http://[fd00::1]/","route":"EROUTE"},
+    {"name":"a name without a dot","tags":["hostile"],"host":"other","url":"http://intranet/","route":"EROUTE"},
+    {"name":"a public address","host":"other","url":"https://example.com/","route":"direct"}
+  ],
+  "clip": [
+    {"name":"all of it","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":1,"left":2,"r":5,"c":20},"sends":{"r":"5","c":"20","y":"4","x":"43","w":"0,0,5,20"}},
+    {"name":"half scrolled off the top","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":-3,"left":0,"r":8,"c":30},"sends":{"r":"8","c":"30","y":"3","x":"41","w":"3,0,5,30"}},
+    {"name":"past the bottom and the right edge","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":7,"left":25,"r":8,"c":30},"sends":{"r":"8","c":"30","y":"10","x":"66","w":"0,0,3,5"}},
+    {"name":"taller than the pane on both sides","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":-20,"left":0,"r":60,"c":30},"sends":{"r":"60","c":"30","y":"3","x":"41","w":"20,0,10,30"}},
+    {"name":"a pane scrolled sideways","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":0,"left":-4,"r":3,"c":20},"sends":{"r":"3","c":"20","y":"3","x":"41","w":"0,4,3,16"}},
+    {"name":"scrolled away: hidden, not removed","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":-8,"left":0,"r":8,"c":30},"sends":{"r":"8","c":"30","w":"0,0,0,0"}},
+    {"name":"below the pane: hidden","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":10,"left":0,"r":8,"c":30},"sends":{"r":"8","c":"30","w":"0,0,0,0"}},
+    {"name":"the program already shows only a part","view":{"top":2,"left":40,"rows":10,"cols":30},"placement":{"top":-1,"left":5,"r":40,"c":20,"w":[10,4,6,12]},"sends":{"r":"40","c":"20","y":"3","x":"46","w":"11,4,5,12"}},
+    {"name":"a pane with no size","view":{"top":0,"left":0,"rows":0,"cols":0},"placement":{"top":0,"left":0,"r":2,"c":2},"sends":{"r":"2","c":"2","w":"0,0,0,0"}}
+  ],
+  "attach": [
+    {"name":"the same terminal pane as before still has the content","answersQuery":true,"place":"ok","sends":["q","p"]},
+    {"name":"another terminal: registered again under the same outer id","answersQuery":true,"place":"ENOENT","sends":["q","p","r","p"]},
+    {"name":"a terminal without the protocol","answersQuery":false,"place":"ENOENT","sends":["q"]}
+  ]
+}
