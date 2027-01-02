@@ -405,6 +405,21 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return *state;
     }
 
+    // A value of the wrong kind counts as one that isn't there. Nothing may get out of
+    // FromJson: it runs before there is a window, and the same file is read again at the
+    // next start, so Mullion could not be opened any more until somebody deletes it.
+    template<typename T>
+    static std::optional<T> _readField(const Json::Value& root, std::string_view key) noexcept
+    try
+    {
+        return JsonUtils::GetValueForKey<std::optional<T>>(root, key);
+    }
+    catch (...)
+    {
+        LOG_CAUGHT_EXCEPTION();
+        return std::nullopt;
+    }
+
 // Need the COMMA macro hack for IMap template arguments in the macros
 #define COMMA ,
 
@@ -415,6 +430,13 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // - READ: there's no layering for app state.
     void ApplicationState::FromJson(const Json::Value& root, FileSource parseSource) const noexcept
     {
+        // A state.json that parses to something other than an object is unusable, and
+        // looking a key up in it throws (GH#21137).
+        if (!root.isObject())
+        {
+            return;
+        }
+
         auto state = _state.lock();
         // GetValueForKey() comes in two variants:
         // * take a std::optional<T> reference
@@ -427,7 +449,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // property, just skip it.
 #define MTSM_APPLICATION_STATE_GEN(source, type, name, key, ...) \
     if (WI_IsFlagSet(parseSource, source))                       \
-        state->name = JsonUtils::GetValueForKey<std::optional<type>>(root, key);
+        state->name = _readField<type>(root, key);
 
         MTSM_APPLICATION_STATE_FIELDS(MTSM_APPLICATION_STATE_GEN)
 #undef MTSM_APPLICATION_STATE_GEN

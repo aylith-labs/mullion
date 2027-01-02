@@ -30,6 +30,8 @@ namespace SettingsModelUnitTests
         TEST_METHOD(TakeWorkspaceRemovesAndReturns);
         TEST_METHOD(TakeWorkspaceReturnsNullWhenMissing);
         TEST_METHOD(IgnoreUnknownDismissedMessages);
+        TEST_METHOD(NonObjectValueRootDoesntTerminate);
+        TEST_METHOD(FieldOfTheWrongKindDoesntTerminate);
 
         TEST_METHOD(RecentlyClosedWindowsAreNewestFirst);
         TEST_METHOD(RecentlyClosedWindowsAreCapped);
@@ -338,6 +340,32 @@ namespace SettingsModelUnitTests
         // Unlike TakeWorkspace, a lookup must not consume the entry — the same
         // geometry is reused every time a window opens under that name.
         VERIFY_IS_NOT_NULL(state->LookupWindowGeometry(L""));
+    }
+
+    void ApplicationStateTests::NonObjectValueRootDoesntTerminate()
+    {
+        Log::Comment(L"GH #21137 - State that parses to a non-object must not terminate startup");
+
+        auto state = _make();
+        const Json::Value root{ 123 };
+
+        // Must not terminate, should be ignored
+        state->FromJson(root, implementation::FileSource::Shared | implementation::FileSource::Local);
+        VERIFY_IS_TRUE(state->GeneratedProfiles().empty());
+    }
+
+    void ApplicationStateTests::FieldOfTheWrongKindDoesntTerminate()
+    {
+        auto state = _make();
+        Json::Value root{ Json::objectValue };
+        root["persistedWindowLayouts"] = 5;
+        root["generatedProfiles"] = "x";
+        root["settingsDialogWidth"] = 640;
+
+        // Only what can't be read is left out.
+        state->FromJson(root, implementation::FileSource::Shared | implementation::FileSource::Local);
+        VERIFY_IS_TRUE(state->GeneratedProfiles().empty());
+        VERIFY_ARE_EQUAL(640, state->SettingsDialogWidth());
     }
 
     void ApplicationStateTests::LookupWindowGeometryReturnsNullWhenMissing()
