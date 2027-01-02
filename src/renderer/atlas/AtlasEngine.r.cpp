@@ -32,6 +32,11 @@ using namespace Microsoft::Console::Render::Atlas;
 [[nodiscard]] HRESULT AtlasEngine::Present(HANDLE shutdownEvent) noexcept
 try
 {
+    if (_deviceLosses.Refuse()) [[unlikely]]
+    {
+        return DXGI_ERROR_DEVICE_REMOVED;
+    }
+
     if (!_p.dxgi.adapter)
     {
         _recreateAdapter();
@@ -67,7 +72,7 @@ catch (const wil::ResultException& exception)
     if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET || hr == D2DERR_RECREATE_TARGET)
     {
         _p.dxgi = {};
-        return E_PENDING;
+        return _deviceLosses.Lost(GetTickCount64()) ? E_PENDING : hr;
     }
 
     if constexpr (Feature_AtlasEngineLoudErrors::IsEnabled())
