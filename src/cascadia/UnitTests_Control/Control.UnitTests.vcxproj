@@ -24,6 +24,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="MockControlSettings.h" />
     <ClInclude Include="MockConnection.h" />
+    <ClInclude Include="RichPlacementFixtures.h" />
   </ItemGroup>
 
   <!-- ========================= Cpp Files ======================== -->
@@ -65,6 +66,7 @@
     <ClCompile Include="MullionLinkTests.cpp" />
     <ClCompile Include="BrowserInputTests.cpp" />
     <ClCompile Include="ViewerInputTests.cpp" />
+    <ClCompile Include="RichPlacementTests.cpp" />
     <ClCompile Include="ShellIntegrationTests.cpp" />
     <ClCompile Include="ResourceLogTests.cpp" />
     <!-- Shared with the standalone preflight, like FilePreviewTests. -->
