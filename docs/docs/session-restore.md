@@ -95,6 +95,7 @@ and in the profile's part of `settings.json`:
 ```
 
 - It applies to tabs you open after turning it on.
+- It covers a crash of Mullion too. See [After a crash](#after-a-crash).
 - Closing the *tab* ends the program, like always. Closing the *window* does not.
 - A program that finished on its own shows how it ended when you come back.
 - Of what is printed without a window, the last 32 MB are kept.
@@ -106,8 +107,24 @@ and in the profile's part of `settings.json`:
 like this. **Open** shows one in a tab and **End** ends it. If nothing is restored when Terminal
 starts, this is the way to get back to them.
 
-A small program, `mullion-keeper.exe`, holds on to them. It starts when it is needed, uses no
-processor time while the programs are quiet, and ends with the last one.
+A small program, `mullion-keeper.exe`, holds on to them. It starts with Mullion, uses no
+processor time while the programs are quiet, and ends when neither Mullion nor one of them runs.
+
+## After a crash
+
+If Mullion crashes, it starts again by itself, with your windows and tabs. Programs with **Keep
+running when the window is closed** have gone on all the time and are in their panes again. Other
+programs end with the crash. Their tabs are back with the text from the last save, and *Resume
+programs* starts again what it covers.
+
+- A note says that Mullion crashed. **Details** opens the [activity log](activity-log.md), which has
+  the error, the build and where the crash dump is.
+- After two crashes within a minute Mullion does not start by itself. The programs go on, and are
+  back when you start it.
+- If the Settings were open during the crash, they open in a process of their own until the next
+  update. If that one crashes, your tabs are not affected.
+- Open windows and tabs are saved a few seconds after each change, so a crash does not lose them.
+- Windows opened as administrator don't start again by themselves.
 
 ## Let your agent set this up
 

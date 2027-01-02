@@ -41,7 +41,10 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: ./tools/crash-recovery/probe.ps1
+        run: |
+          ./tools/New-PortableTestCopy.ps1 -From C:\payload\test-staged -To C:\MullionTest
+          ./tools/crash-recovery/test.ps1
+          exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v7
         if: always()
