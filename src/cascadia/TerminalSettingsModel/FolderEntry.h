@@ -53,7 +53,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(winrt::hstring, Name);
         WINRT_PROPERTY(FolderEntryInlining, Inlining, FolderEntryInlining::Never);
         WINRT_PROPERTY(bool, AllowEmpty, false);
-        WINRT_PROPERTY(winrt::Windows::Foundation::Collections::IVector<Model::NewTabMenuEntry>, RawEntries);
+        // Never null: a folder in settings.json may leave out "entries", and not every loop over them checks.
+        WINRT_PROPERTY(winrt::Windows::Foundation::Collections::IVector<Model::NewTabMenuEntry>, RawEntries, winrt::single_threaded_vector<Model::NewTabMenuEntry>());
 
     private:
         IMediaResource _icon;
