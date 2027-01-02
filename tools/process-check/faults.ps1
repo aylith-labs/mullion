@@ -45,7 +45,7 @@ Send-Line $first "cls; & '$PSScriptRoot\show.ps1' $files hang.png,good.png -Say 
 [void](Wait-For 5 { (Get-Text $first) -match 'three starts' })
 Start-Sleep 1
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$second = Open-Tab $first '{11111111-1111-4111-8111-111111111111}'
+$second = Open-Tab $first '{11111111-1111-4111-8111-111111111111}' 'three starts'
 Test-That "another tab opens and works while the reader hangs ($($clock.ElapsedMilliseconds) ms)" ((Test-Works $second) -and (Get-Text $first) -notmatch 'three ends')
 $longest = Measure-Wait 20 { (Get-Text $first) -match 'three ends' }
 Test-That "the one that hangs is left out in the end, and the window answered within $longest ms all the time" ((Get-Text $first) -match 'three ends' -and $longest -lt 1000)
@@ -54,7 +54,7 @@ Send-Line $second "cls; & '$PSScriptRoot\show.ps1' $files hang.png -Say four; 'r
 [void](Wait-For 5 { (Get-Text $second) -match 'four starts' })
 Start-Sleep 1
 $clock = [Diagnostics.Stopwatch]::StartNew()
-[void](Send-Request @{ op = 'run-action'; session = $second; requireContains = 'four starts'; action = 'closePane' })
+[void](Invoke-Action $second 'closePane' 'four starts')
 $gone = Wait-For 15 { (Get-Pane).Count -eq 1 } 50
 Test-That "a tab closes while the reader hangs in it ($($clock.ElapsedMilliseconds) ms)" ($gone -and $clock.ElapsedMilliseconds -lt 5000)
 Test-That 'and the first one works' (Test-Works $first)

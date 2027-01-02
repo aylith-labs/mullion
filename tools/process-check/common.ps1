@@ -101,14 +101,15 @@ function Send-Line([string]$Session, [string]$Text)
     Start-Sleep -Milliseconds 150
     [void](Send-Request @{ op = 'send-input'; pane = $pane; text = "`r" })
 }
-function Invoke-Action([string]$Session, $Action)
+# $Shown is something that is on the screen of that tab, which the pipe wants to hear first.
+function Invoke-Action([string]$Session, $Action, [string]$Shown = 'ready>')
 {
-    Send-Request @{ op = 'run-action'; session = $Session; requireContains = 'ready>'; action = $Action }
+    Send-Request @{ op = 'run-action'; session = $Session; requireContains = $Shown; action = $Action }
 }
 # Gives the session of the new tab, once there is a prompt in it.
-function Open-Tab([string]$From, [string]$Profile)
+function Open-Tab([string]$From, [string]$Profile, [string]$Shown = 'ready>')
 {
-    $session = (Invoke-Action $From @{ action = 'newTab'; profile = $Profile }).opened.session
+    $session = (Invoke-Action $From @{ action = 'newTab'; profile = $Profile } $Shown).opened.session
     if (-not (Wait-For 30 { (Get-Text $session) -match 'ready>' })) { Say "no prompt in the tab of $Profile" }
     $session
 }
