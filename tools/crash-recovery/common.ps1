@@ -122,7 +122,15 @@ function Invoke-Crash([int]$Id)
     [void]$process.Handle
     [TestCrash]::Crash($Id)
     if (-not $process.WaitForExit(60000)) { throw "process $Id did not end" }
+    $script:lastCrash = Get-Date
     "     process $Id has crashed with $('{0:x8}' -f $process.ExitCode)" | Out-Host
+}
+
+# After two crashes within a minute it doesn't start again.
+function Wait-Minute
+{
+    $seconds = 63 - ((Get-Date) - $script:lastCrash).TotalSeconds
+    if ($seconds -gt 0) { Start-Sleep $seconds }
 }
 
 # The one that comes after process $Id, by itself.

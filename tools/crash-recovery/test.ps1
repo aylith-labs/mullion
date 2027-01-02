@@ -41,7 +41,7 @@ foreach ($name in $programs.Keys) { $number++; $guids[$name] = "{$("$number" * 8
 
 function Set-Settings([hashtable]$More)
 {
-    (@{
+    $all = @{
         defaultProfile = $guids.plain
         firstWindowPreference = 'persistedLayoutAndContent'
         bufferPersistIntervalSeconds = 5
@@ -54,7 +54,9 @@ function Set-Settings([hashtable]$More)
                     if ($_ -eq 'kept') { $profile.keepRunning = $true }
                     $profile
                 }) }
-    } + $More) | ConvertTo-Json -Depth 9 | Set-Content "$settings\settings.json" -Encoding utf8
+    }
+    foreach ($name in $More.Keys) { $all[$name] = $More[$name] }
+    $all | ConvertTo-Json -Depth 9 | Set-Content "$settings\settings.json" -Encoding utf8
 }
 Set-Settings @{}
 @{ persistedWindowLayouts = @(
@@ -172,7 +174,7 @@ try
     Test-That 'it has still counted without a gap' (Test-Count $text 'tick' $ticks)
 
     '--- the keeper ends'
-    Start-Sleep 62
+    Wait-Minute
     $keeper = [int](Get-Program mullion-keeper)[0].ProcessId
     Stop-Process -Id $keeper -Force
     $next = Wait-For 20 { Get-Program mullion-keeper | Where-Object ProcessId -ne $keeper }
@@ -245,7 +247,7 @@ try
     Start-Sleep 2
 
     # The terminals go, and the Settings stay.
-    Start-Sleep 30
+    Wait-Minute
     Invoke-Crash $fourth
     $fifth = Wait-Again $fourth
     Test-That 'Mullion crashes, and is back with everything' ($fifth -and (Wait-Programs $fifth))
@@ -269,7 +271,7 @@ try
     Save-Screen '9-settings-tab'
     "     in a tab they take $((Get-Megabytes $fifth) - $memory) MB more"
     Test-That 'the record says that they are in front' ((Get-Record).settings -eq '1')
-    Start-Sleep 20
+    Wait-Minute
     Invoke-Crash $fifth
     $sixth = Wait-Again $fifth
     Test-That 'a crash is not theirs alone there, but the programs stay' ($sixth -and (Wait-Programs $sixth))
@@ -315,6 +317,19 @@ try
     Save-Screen '12-after-closing'
     Test-That 'the next start has one new tab, as its setting says' ((Get-Pane $last).Count -eq 1)
     Test-That 'and nothing to say' ((Get-Names $last) -notcontains 'Mullion crashed')
+
+    '--- as administrator'
+    Set-Settings @{}
+    $high = (Start-Process $exe -PassThru).Id
+    $pane = Wait-For 60 { Get-Pane $high | Where-Object alive }
+    $apart = Wait-For 30 { Get-SettingsProcess | Where-Object ParentProcessId -eq $high }
+    Test-That 'a window has Settings in a process of their own as well' ($pane -and $apart)
+    Start-Sleep 6
+    [void][TestInput]::SetForegroundWindow([IntPtr](Get-Window $high)[0].Handle)
+    Start-Sleep 1
+    Test-That 'which Ctrl+, shows' ([int][TestWatch]::OpenSettings(20000)[2] -eq $apart[0].ProcessId)
+    Invoke-Crash $high
+    Test-That 'but it does not start again by itself' ($null -eq (Wait-For 15 { Get-Mullion | Where-Object ProcessId -notin $last, $high }))
 }
 catch
 {
