@@ -1128,7 +1128,9 @@ void AppHost::ShowBeside(const HWND other)
         const auto height = std::min<LONG>(MulDiv(800, dpi, USER_DEFAULT_SCREEN_DPI), info.rcWork.bottom - info.rcWork.top);
         const auto left = (over.left + over.right - width) / 2;
         const auto top = (over.top + over.bottom - height) / 2;
-        const auto rect = IslandWindow::ClampRectToWorkArea({ left, top, left + width, top + height }, info.rcWork, _window->GetNonClientFrame(dpi).size());
+        // The borders that nobody sees are on the sides and below, and not above the title bar.
+        const til::size sides{ _window->GetNonClientFrame(dpi).size().width, 0 };
+        const auto rect = IslandWindow::ClampRectToWorkArea({ left, top, left + width, top + height }, info.rcWork, sides);
         LOG_IF_WIN32_BOOL_FALSE(SetWindowPos(hwnd, nullptr, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOZORDER));
         _window->RefreshCurrentDPI();
     }
