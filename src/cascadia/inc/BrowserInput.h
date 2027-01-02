@@ -254,11 +254,13 @@ namespace Microsoft::Terminal::BrowserInput
         Find,
         FindNext,
         FindPrevious,
+        Back,
+        Forward,
     };
 
     constexpr Key KeyOf(const int vkey, const bool ctrl, const bool alt, const bool shift, const bool win) noexcept
     {
-        constexpr auto F3 = 0x72, F6 = 0x75;
+        constexpr auto Left = 0x25, Right = 0x27, F3 = 0x72, F6 = 0x75;
         if (win)
         {
             return Key::None;
@@ -278,6 +280,10 @@ namespace Microsoft::Terminal::BrowserInput
         if ((vkey == F3 && !ctrl && !alt) || (vkey == L'G' && ctrl && !alt))
         {
             return shift ? Key::FindPrevious : Key::FindNext;
+        }
+        if ((vkey == Left || vkey == Right) && alt && !ctrl && !shift)
+        {
+            return vkey == Left ? Key::Back : Key::Forward;
         }
         return Key::None;
     }

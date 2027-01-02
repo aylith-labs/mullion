@@ -42,6 +42,9 @@ namespace winrt::TerminalApp::implementation
         // The page doesn't get the keyboard back while the rest of a shortcut made of
         // several keys is to come.
         void HoldFocus(bool hold);
+        // Alt+Left and Alt+Right also move between panes, and lead back and forward when
+        // there is no pane on that side.
+        void GoThroughHistory(const winrt::Microsoft::Terminal::Control::KeyChord& keys);
 
         winrt::hstring Address() const;
 

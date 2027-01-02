@@ -39,6 +39,7 @@ Files on this PC and in WSL open this way. Those on a server don't.
 | F6 | Back to the terminal |
 | Ctrl+L | To the address box |
 | Ctrl+F | Find in the page or the PDF |
+| Alt+Left, Alt+Right | To the pane on that side. Without one: back and forward |
 | F5 | Load the page or the file again |
 
 Your own shortcuts, such as those for a new tab or the next pane, work in a page as they do in a
@@ -47,7 +48,7 @@ terminal.
 ## What is safe about it
 
 - No program can open a page or a file this way. Only you can.
-- A page can't open a file, and a link to another program asks first.
+- A page can't open a file, and can't start another program unless you click a link to it.
 - A file has no network, and nothing in it runs.
 - **Clear browsing data** in the **…** menu of a page signs you out everywhere.
 - A window with administrator rights shows neither.

@@ -213,7 +213,7 @@ namespace winrt::TerminalApp::implementation
         const auto action{ match == Match::Action && command ? command.ActionAndArgs() : nullptr };
         const auto pressed{ _bindings->PressedKeys() };
         // An action may close the page, and that can't be done while it waits.
-        Dispatcher().RunAsync(CoreDispatcherPriority::Normal, [weak = get_weak(), content, match, action, pressed]() {
+        Dispatcher().RunAsync(CoreDispatcherPriority::Normal, [weak = get_weak(), content, match, action, pressed, keys]() {
             const auto page{ weak.get() };
             if (!page)
             {
@@ -224,7 +224,10 @@ namespace winrt::TerminalApp::implementation
             if (action)
             {
                 ::TerminalApp::ActivityCause::Scope scope{ { .cause = L"keybinding", .detail = std::wstring{ KeyChordSerialization::ToString(pressed) } } };
-                page->_actionDispatch->DoAction(action);
+                if (!page->_actionDispatch->DoAction(action))
+                {
+                    content->GoThroughHistory(keys);
+                }
             }
             if (match != Match::Waiting)
             {

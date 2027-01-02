@@ -159,6 +159,9 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(KeyOf(F3, false, false, false, false) == Key::FindNext);
         VERIFY_IS_TRUE(KeyOf(F3, false, false, true, false) == Key::FindPrevious);
         VERIFY_IS_TRUE(KeyOf('G', true, false, true, false) == Key::FindPrevious);
+        VERIFY_IS_TRUE(KeyOf(0x25, false, true, false, false) == Key::Back);
+        VERIFY_IS_TRUE(KeyOf(0x27, false, true, false, false) == Key::Forward);
+        VERIFY_IS_TRUE(KeyOf(0x25, false, true, true, false) == Key::None);
         VERIFY_IS_TRUE(KeyOf('L', true, false, false, true) == Key::None);
         VERIFY_IS_TRUE(KeyOf('A', false, false, false, false) == Key::None);
     }

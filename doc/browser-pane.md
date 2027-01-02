@@ -26,6 +26,7 @@ in `searchWebDefaultQueryUrl`.
 | F6 | Back to the terminal: the last one you used in this tab, or else the last tab with one |
 | Ctrl+L, Alt+D | To the address box |
 | Ctrl+F | Find in the page. Enter and Shift+Enter, or F3 and Shift+F3, go through the matches |
+| Alt+Left, Alt+Right | To the pane on that side. Without one: back and forward |
 | Esc | In the address box or the find bar: back to the page |
 
 Mullion's own shortcuts work in a page as they do in a terminal: a new tab, moving between panes,
@@ -36,7 +37,8 @@ selected there and Ctrl+Plus makes the page larger.
 
 - It sees `http` and `https` only. A file, or a page of the browser's own (`edge://`), does not open.
   For a PDF, a video, a 3D model or an SVG there are [viewers](viewers.md).
-- A link to another program (`mailto:`, `vscode:`) asks first, and only after you clicked it.
+- It can't start another program by itself. A link that you click (`vscode:`) asks first, except
+  for `mailto:`, which opens your mail program.
 - A window it opens becomes a new Mullion tab. One it opens by itself is refused.
 - All browser panes share one profile, which nothing else uses. The pages that link cards show have
   another one, which forgets everything.

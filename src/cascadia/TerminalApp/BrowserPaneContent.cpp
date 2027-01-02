@@ -470,6 +470,27 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void BrowserPaneContent::GoThroughHistory(const KeyChord& keys)
+    {
+        if (IsViewer())
+        {
+            return;
+        }
+        using winrt::Windows::System::VirtualKeyModifiers;
+        const auto has = [modifiers = keys.Modifiers()](const VirtualKeyModifiers modifier) { return (modifiers & modifier) == modifier; };
+        const auto key = BrowserInput::KeyOf(keys.Vkey(), has(VirtualKeyModifiers::Control), has(VirtualKeyModifiers::Menu), has(VirtualKeyModifiers::Shift), has(VirtualKeyModifiers::Windows));
+        if (key == BrowserInput::Key::Back && _view.CanGoBack())
+        {
+            _typing = false;
+            _view.GoBack();
+        }
+        else if (key == BrowserInput::Key::Forward && _view.CanGoForward())
+        {
+            _typing = false;
+            _view.GoForward();
+        }
+    }
+
     void BrowserPaneContent::_previewKeyDown(const winrt::IInspectable&, const WUX::Input::KeyRoutedEventArgs& e)
     {
         const auto isDown = [](const int key) { return ::GetKeyState(key) < 0; };
@@ -721,8 +742,14 @@ namespace winrt::TerminalApp::implementation
     INewContentArgs BrowserPaneContent::GetNewTerminalArgs(BuildStartupKind /*kind*/) const
     {
         BaseContentArgs args{ IsViewer() ? L"viewer" : L"browser" };
-        args.Url(Address());
-        args.Path(_file);
+        if (IsViewer())
+        {
+            args.Path(_file);
+        }
+        else
+        {
+            args.Url(Address());
+        }
         return args;
     }
 
