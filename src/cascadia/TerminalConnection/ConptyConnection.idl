@@ -14,6 +14,8 @@ namespace Microsoft.Terminal.TerminalConnection
         String Description; // As it was given to Keep.
         Int64 Since; // Unix seconds
         Boolean IsRunning;
+        Boolean HasPane; // ...that nobody has looked at yet
+        Boolean Stays; // False for one that has outlived a crash and nothing else
     };
 
     [default_interface] runtimeclass ConptyConnection : ITerminalConnection

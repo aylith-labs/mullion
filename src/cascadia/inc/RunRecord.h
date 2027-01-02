@@ -38,6 +38,24 @@ namespace Mullion::RunRecord
         bool leaving = false; // The user has closed it
         std::optional<uint32_t> exitCode;
         int64_t ended = 0;
+        // Programs that the keeper has ended since, because no window took them back: the names of
+        // the first few, in UTF-8, and how many there were.
+        std::vector<std::string> programsEnded;
+        uint32_t programsEndedCount = 0;
+
+        void AddEnded(const std::wstring_view name)
+        {
+            programsEndedCount++;
+            if (programsEnded.size() >= 3)
+            {
+                return;
+            }
+            const auto length = static_cast<int>(std::min<size_t>(name.size(), 60));
+            std::string text(static_cast<size_t>(length) * 3, '\0');
+            text.resize(static_cast<size_t>(length ? WideCharToMultiByte(CP_UTF8, 0, name.data(), length, text.data(), static_cast<int>(text.size()), nullptr, nullptr) : 0));
+            std::ranges::replace_if(text, [](const char ch) { return ch >= 0 && ch < ' '; }, ' ');
+            programsEnded.push_back(text.empty() ? std::string{ "?" } : std::move(text));
+        }
     };
 
     inline int64_t Now()
@@ -62,6 +80,14 @@ namespace Mullion::RunRecord
         {
             add("exitCode", std::to_string(*run.exitCode));
             add("ended", std::to_string(run.ended));
+        }
+        for (const auto& name : run.programsEnded)
+        {
+            add("programEnded", name);
+        }
+        if (run.programsEndedCount)
+        {
+            add("programsEnded", std::to_string(run.programsEndedCount));
         }
         return text;
     }
@@ -125,6 +151,14 @@ namespace Mullion::RunRecord
             else if (name == "ended")
             {
                 number(value, run.ended);
+            }
+            else if (name == "programEnded")
+            {
+                run.programsEnded.emplace_back(value);
+            }
+            else if (name == "programsEnded")
+            {
+                number(value, run.programsEndedCount);
             }
         }
         return run.processId ? std::optional{ std::move(run) } : std::nullopt;
@@ -232,6 +266,9 @@ namespace Mullion::RunRecord
         bool crashed = false;
         bool twice = false; // ...in a short time
         bool settingsToBlame = false;
+        // The keeper has its programs, and they need their windows back. That's so whatever is to
+        // be restored after a clean end, and also if somebody has killed it.
+        bool leftPrograms = false;
     };
 
     inline Verdict Judge(const Run& last, const std::optional<CrashEvent>& event)
@@ -244,6 +281,7 @@ namespace Mullion::RunRecord
             verdict.twice = last.crashBefore != 0 && last.ended - last.crashBefore < SecondsBetweenCrashes;
             verdict.settingsToBlame = last.settings || (event && event->module == L"Microsoft.Terminal.Settings.Editor.dll");
         }
+        verdict.leftPrograms = last.exitCode && *last.exitCode != 0 && !last.leaving;
         return verdict;
     }
 

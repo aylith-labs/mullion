@@ -32,6 +32,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         const Windows::Globalization::DateTimeFormatting::DateTimeFormatter formatter{ L"shortdate shorttime" };
         for (const auto& session : TerminalConnection::ConptyConnection::KeptSessions())
         {
+            if (session.HasPane)
+            {
+                continue;
+            }
             // See WindowEmperor::_keepProgramsRunning.
             const std::wstring_view description{ session.Description };
             const auto lineBreak = description.find(L'\n');

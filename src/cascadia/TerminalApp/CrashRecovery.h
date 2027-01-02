@@ -15,6 +15,10 @@ namespace TerminalApp::CrashRecovery
     // ...and this was all of it.
     void End() noexcept;
 
+    // Whether to restore the windows even if the settings say not to. Their programs still run.
+    bool RestoresWindows() noexcept;
+    // When it ended, in Unix seconds.
+    int64_t EndedAt() noexcept;
     // Whether to leave out the Settings when a window is restored.
     bool WithoutSettings() noexcept;
     void LeaveOutSettings(std::vector<winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs>& actions);

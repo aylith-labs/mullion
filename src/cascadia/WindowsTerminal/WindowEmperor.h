@@ -106,10 +106,12 @@ private:
     void _setupServices(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
     void _openSettingsOnly();
     void _persistSoon();
+    void _takeBackProgramsSoon();
+    void _takeBackPrograms();
     void _setupGlobalHotkeys();
     static bool _shouldPersistPeriodically(const winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings& settings);
     void _setupSessionPersistence(bool enabled);
-    void _persistState(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state) const;
+    void _persistState(const winrt::Microsoft::Terminal::Settings::Model::ApplicationState& state, bool leaving = false) const;
     void _finalizeSessionPersistence(bool signingOut = false) const;
     void _keepProgramsRunning(AppHost& host) const;
     void _rememberClosedWindow(AppHost& host);
@@ -166,6 +168,7 @@ private:
     bool _needsPersistenceCleanup = false;
     SafeDispatcherTimer _persistStateTimer;
     SafeDispatcherTimer _persistSoonTimer;
+    SafeDispatcherTimer _takeBackTimer;
     SafeDispatcherTimer _handoffTimeoutTimer;
     SafeDispatcherTimer _noWindowWatchdogTimer;
     std::optional<bool> _currentSystemThemeIsDark;

@@ -3,8 +3,8 @@
 //
 // What Mullion and its keeper say to each other. The keeper is a small program that holds on
 // to sessions while no window shows them: their handles, so that they keep running, and what
-// they print. It has copies of the handles before that already, for the case that Mullion
-// crashes. It can be older than the Mullion that talks to it, so nothing here may change
+// they print. It has copies of the handles of every other session as well, for the case that
+// Mullion crashes. It can be older than the Mullion that talks to it, so nothing here may change
 // without a new Version.
 
 #pragma once
@@ -27,15 +27,28 @@ namespace Mullion::Keeper
         Ok,
         Failed,
         Put, // Hold on to this session. Text and data are what Take gives back.
-        Take, // Give it back, with everything it printed since.
+        Take, // Give it back, with everything it printed since. If "count" is 1, this is a Hold
+              // as well, and so there is no moment in which nobody has it.
         List, // The answer has one message for every session. "count" says how many.
         End, // Close it, like closing its tab would.
         Hold, // Like Put, but only from the moment on that the sender crashes. Until then it may
-              // End it, which drops the handles, or Put it. "count" is 1 if the console host can
-              // print its screen again.
+              // End it, which drops the handles, or Put it. "running" is 1 if it has no limit
+              // then, see KeeperRules.h. For both, "count" is 1 if the console host can print its
+              // screen again.
         Watch, // Start the sender again if it crashes. The text has the file with its RunRecord,
                // a line break, and what to start.
+        Claim, // There's a pane for it, but nobody has looked at it yet. The keeper goes on with
+               // it until Take, and ends it together with the sender like those it holds.
+        Release, // ...and now there is none anymore, but it may go on.
     };
+
+    // "count" in the answers to Take, List and Claim.
+    namespace Flags
+    {
+        inline constexpr uint32_t Claimed{ 1 };
+        inline constexpr uint32_t Stays{ 2 };
+        inline constexpr uint32_t Held{ 4 };
+    }
 
     // A keeper that doesn't know Hold answers Failed, but never closes the handles it was given.
     // So there is another one for those that do, and the older one is only asked for what it has.

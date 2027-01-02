@@ -2,7 +2,11 @@
 // Licensed under the MIT license.
 //
 // Holds on to sessions while no window shows them, and starts Mullion again after a crash. See
-// KeeperProtocol.h.
+// KeeperProtocol.h and ../inc/KeeperRules.h.
+//
+// There is one for all panes, and not one for each. That's no single point of failure, because
+// both sides have all handles: if the keeper crashes, every window still has its programs, and
+// starts another keeper that gets the handles anew.
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -11,18 +15,23 @@
 #include <shellapi.h>
 
 #include <algorithm>
+#include <atomic>
 #include <list>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include <gsl/gsl>
 
 #include "KeeperProtocol.h"
+#include "../inc/KeeperRules.h"
 #include "../inc/KeptScreen.h"
 #include "../inc/RunRecord.h"
 
 using namespace Mullion::Keeper;
+namespace Rules = Mullion::KeeperRules;
 namespace KeptScreen = Mullion::KeptScreen;
 namespace RunRecord = Mullion::RunRecord;
 
@@ -36,6 +45,14 @@ namespace
     constexpr DWORD screenMilliseconds = 3'000;
     constexpr size_t maxOwners = MAXIMUM_WAIT_OBJECTS - 1;
 
+    // Seconds, without those in which the PC was asleep.
+    uint64_t now() noexcept
+    {
+        ULONGLONG time = 0;
+        QueryUnbiasedInterruptTime(&time);
+        return time / 10'000'000;
+    }
+
     class Session
     {
     public:
@@ -45,11 +62,12 @@ namespace
             Text{ std::move(text) },
             Since{ message.since },
             Owner{ owner },
+            Stays{ owner == 0 || message.running != 0 },
             _pipe{ reinterpret_cast<HANDLE>(message.handles.pipe) },
             _signal{ reinterpret_cast<HANDLE>(message.handles.signal) },
             _host{ reinterpret_cast<HANDLE>(message.handles.host) },
             _client{ reinterpret_cast<HANDLE>(message.handles.client) },
-            _describes{ owner != 0 && message.count != 0 },
+            _describes{ message.count != 0 },
             _output{ std::move(data) },
             // Dropping output must not drop this: it's how the screen looked.
             _fixed{ _output.size() }
@@ -70,30 +88,65 @@ namespace
             return WaitForSingleObject(_client.get(), 0) == WAIT_TIMEOUT;
         }
 
+        Rules::State State() const
+        {
+            return Owner == 0 ? Rules::State::Free : _reader.joinable() ? Rules::State::Claimed : Rules::State::Held;
+        }
+
+        uint32_t Flags() const
+        {
+            return (State() == Rules::State::Claimed ? Flags::Claimed : 0) | (Stays ? Flags::Stays : 0);
+        }
+
+        // Nobody has a window for it anymore.
+        void Free()
+        {
+            Owner = 0;
+            FreeSince = now();
+        }
+
         // Its owner has crashed. What was on its screen is gone with it, so the console host has to
         // print it again. That happens in the order of everything else it prints.
         void TakeOver()
         {
-            Owner = 0;
+            Free();
             Since = RunRecord::Now();
             _startReading();
             if (_describes)
             {
                 DWORD written;
-                _describes = WriteFile(_signal.get(), &KeptScreen::Signal, sizeof(KeptScreen::Signal), &written, nullptr) != FALSE;
+                _asked = WriteFile(_signal.get(), &KeptScreen::Signal, sizeof(KeptScreen::Signal), &written, nullptr) != FALSE;
             }
         }
 
         // From now on its output waits in the pipe.
         const std::string& Stop()
         {
-            if (_describes && _reader.joinable())
+            if (_asked)
             {
                 const HANDLE handles[]{ _described.get(), _reader.native_handle() };
                 WaitForMultipleObjects(2, &handles[0], FALSE, screenMilliseconds);
             }
             _stopReading();
             return _output;
+        }
+
+        // After Stop, if nobody got it.
+        void GoOn()
+        {
+            _stop.ResetEvent();
+            _startReading();
+        }
+
+        // After Stop. Somebody else reads it now, until that one crashes.
+        void HoldFor(const DWORD owner)
+        {
+            Owner = owner;
+            _output = {};
+            _fixed = 0;
+            _asked = false;
+            _described.ResetEvent();
+            _stop.ResetEvent();
         }
 
         Handles CopyTo(const HANDLE process) const
@@ -110,6 +163,8 @@ namespace
         const std::wstring Text;
         int64_t Since;
         DWORD Owner; // 0 once it's ours alone
+        bool Stays;
+        uint64_t FreeSince = now();
 
     private:
         void _startReading()
@@ -150,7 +205,7 @@ namespace
                 {
                     const auto before = _output.size();
                     _output.append(buffer->data(), read);
-                    if (_describes && !_described.is_signaled())
+                    if (_asked && !_described.is_signaled())
                     {
                         const auto end = _output.find(KeptScreen::End, before - std::min(before, KeptScreen::End.size()));
                         if (end != std::string::npos)
@@ -184,7 +239,8 @@ namespace
         wil::unique_handle _client;
         wil::unique_event _stop{ wil::EventOptions::ManualReset };
         wil::unique_event _described{ wil::EventOptions::ManualReset };
-        bool _describes;
+        bool _describes; // Its console host can print the screen
+        std::atomic<bool> _asked{ false }; // ...and was asked to
         std::string _output; // Only the reader touches it, while there is one.
         size_t _fixed;
         std::thread _reader;
@@ -227,32 +283,45 @@ namespace
         THROW_IF_WIN32_BOOL_FALSE(execute(&info));
     }
 
-    // It's gone. After a normal end its sessions go as well, like they would without a keeper: those
-    // that should go on were handed over before.
+    // For the next start of Mullion, which tells the user what was ended.
+    std::wstring recordPath;
+
+    // It's gone.
     void ownerEnded(const Owner& owner, Sessions& sessions)
     {
         DWORD exitCode = 0;
         LOG_IF_WIN32_BOOL_FALSE(GetExitCodeProcess(owner.process.get(), &exitCode));
+        auto run = owner.record.empty() ? std::nullopt : RunRecord::Read(owner.record);
+        if (run && run->processId != owner.processId)
+        {
+            run.reset();
+        }
+        const auto how = exitCode == 0 ? Rules::Exit::Cleanly : run && run->leaving ? Rules::Exit::Leaving : Rules::Exit::Crashed;
 
         std::erase_if(sessions, [&](const auto& session) {
             if (session->Owner != owner.processId)
             {
                 return false;
             }
-            if (exitCode == 0 || !session->IsRunning())
+            switch (Rules::OwnerEnded(session->State(), session->Stays, session->IsRunning(), how))
             {
+            case Rules::After::TakeOver:
+                session->TakeOver();
+                return false;
+            case Rules::After::Free:
+                session->Free();
+                return false;
+            default:
                 return true;
             }
-            session->TakeOver();
-            return false;
         });
 
-        if (owner.record.empty())
+        if (!run)
         {
             return;
         }
-        auto run = RunRecord::Read(owner.record);
-        if (run && run->processId == owner.processId && !run->exitCode)
+        recordPath = owner.record;
+        if (!run->exitCode)
         {
             run->exitCode = exitCode;
             run->ended = RunRecord::Now();
@@ -262,6 +331,44 @@ namespace
                 start(owner.program);
             }
         }
+    }
+
+    // Nobody has taken them back. Returns how long to wait until the next one is due.
+    DWORD endForgotten(Sessions& sessions)
+    {
+        const auto time = now();
+        uint64_t left = INFINITE / 1000;
+        std::vector<std::wstring> ended;
+        std::erase_if(sessions, [&](const auto& session) {
+            const auto end = Rules::EndsAt(session->State(), session->Stays, session->FreeSince);
+            if (!end)
+            {
+                return false;
+            }
+            if (*end > time)
+            {
+                left = std::min(left, *end - time);
+                return false;
+            }
+            if (session->IsRunning())
+            {
+                ended.push_back(session->Text.substr(session->Text.find(L'\n') + 1));
+            }
+            return true;
+        });
+        if (!ended.empty() && !recordPath.empty())
+        {
+            if (auto run = RunRecord::Read(recordPath))
+            {
+                for (const auto& name : ended)
+                {
+                    run->AddEnded(name);
+                }
+                RunRecord::Write(recordPath, *run);
+            }
+        }
+        // A PC that was asleep makes it later, and then this is asked once more.
+        return left < INFINITE / 1000 ? gsl::narrow_cast<DWORD>(left * 1000) + 1000 : INFINITE;
     }
 
     void checkOwners(Owners& owners, Sessions& sessions)
@@ -332,8 +439,9 @@ namespace
         // A Mullion that was started after a crash may be quicker than we noticed it.
         checkOwners(owners, sessions);
         const auto found = std::ranges::find_if(sessions, [&](const auto& session) { return IsEqualGUID(session->Id, request.session); });
-        const auto isHeld = found != sessions.end() && (*found)->Owner != 0;
-        const auto isTheirs = isHeld && (*found)->Owner == processId;
+        const auto state = found != sessions.end() ? (*found)->State() : Rules::State::Free;
+        const auto isTheirs = state != Rules::State::Free && (*found)->Owner == processId;
+        const auto mayTake = found != sessions.end() && Rules::MayTake(state, (*found)->Owner, processId);
 
         switch (request.op)
         {
@@ -371,32 +479,73 @@ namespace
             channel.Send({ .op = Op::Ok });
             return;
         }
+        case Op::Claim:
+        {
+            if (!mayTake)
+            {
+                break;
+            }
+            findOwner(owners, processId);
+            (*found)->Owner = processId;
+            channel.Send({ .op = Op::Ok, .running = (*found)->IsRunning(), .count = (*found)->Flags() });
+            return;
+        }
+        case Op::Release:
+            if (state != Rules::State::Claimed || !isTheirs)
+            {
+                break;
+            }
+            (*found)->Free();
+            channel.Send({ .op = Op::Ok });
+            return;
         case Op::Take:
         {
-            if (found == sessions.end() || isHeld)
+            if (!mayTake)
             {
                 break;
             }
             const wil::unique_handle client{ OpenProcess(PROCESS_DUP_HANDLE, FALSE, processId) };
             THROW_LAST_ERROR_IF(!client);
             auto& session = **found;
+            const auto isRunning = session.IsRunning();
+            const auto hold = request.count != 0 && isRunning;
+            if (hold)
+            {
+                findOwner(owners, processId);
+            }
+            const auto flags = session.Flags() | (hold ? Flags::Held : 0);
             const auto& output = session.Stop();
-            channel.Send({ .op = Op::Ok, .session = session.Id, .handles = session.CopyTo(client.get()), .since = session.Since, .running = session.IsRunning() }, session.Text, output);
-            sessions.erase(found);
+            try
+            {
+                channel.Send({ .op = Op::Ok, .session = session.Id, .handles = session.CopyTo(client.get()), .since = session.Since, .running = isRunning, .count = flags }, session.Text, output);
+            }
+            catch (...)
+            {
+                session.GoOn();
+                throw;
+            }
+            if (hold)
+            {
+                session.HoldFor(processId);
+            }
+            else
+            {
+                sessions.erase(found);
+            }
             return;
         }
         case Op::List:
-            channel.Send({ .op = Op::Ok, .count = gsl::narrow<uint32_t>(std::ranges::count_if(sessions, [](const auto& session) { return session->Owner == 0; })) });
+            channel.Send({ .op = Op::Ok, .count = gsl::narrow<uint32_t>(std::ranges::count_if(sessions, [](const auto& session) { return session->State() != Rules::State::Held; })) });
             for (const auto& session : sessions)
             {
-                if (session->Owner == 0)
+                if (session->State() != Rules::State::Held)
                 {
-                    channel.Send({ .op = Op::Ok, .session = session->Id, .since = session->Since, .running = session->IsRunning() }, session->Text);
+                    channel.Send({ .op = Op::Ok, .session = session->Id, .since = session->Since, .running = session->IsRunning(), .count = session->Flags() }, session->Text);
                 }
             }
             return;
         case Op::End:
-            if (found == sessions.end() || (isHeld && !isTheirs))
+            if (found == sessions.end() || (state != Rules::State::Free && !isTheirs))
             {
                 break;
             }
@@ -436,15 +585,20 @@ try
                     {
                         handles.push_back(owner.process.get());
                     }
+                    const auto wait = endForgotten(sessions);
                     const auto isIdle = sessions.empty() && owners.empty();
-                    const auto result = WaitForMultipleObjects(gsl::narrow<DWORD>(handles.size()), handles.data(), FALSE, isIdle ? idleMilliseconds : INFINITE);
+                    const auto result = WaitForMultipleObjects(gsl::narrow<DWORD>(handles.size()), handles.data(), FALSE, isIdle ? idleMilliseconds : wait);
                     if (result == WAIT_OBJECT_0)
                     {
                         break;
                     }
                     if (result == WAIT_TIMEOUT)
                     {
-                        return 0;
+                        if (isIdle)
+                        {
+                            return 0;
+                        }
+                        continue;
                     }
                     THROW_LAST_ERROR_IF(result == WAIT_FAILED);
                     checkOwners(owners, sessions);

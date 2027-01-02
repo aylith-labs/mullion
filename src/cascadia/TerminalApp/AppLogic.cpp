@@ -505,6 +505,16 @@ namespace winrt::TerminalApp::implementation
         ::TerminalApp::CrashRecovery::End();
     }
 
+    bool AppLogic::RestoresWindows() const noexcept
+    {
+        return ::TerminalApp::CrashRecovery::RestoresWindows();
+    }
+
+    int64_t AppLogic::LastRunEnded() const noexcept
+    {
+        return ::TerminalApp::CrashRecovery::EndedAt();
+    }
+
     void AppLogic::SettingsOnly()
     {
         // The state is that of the process with the terminals, and it writes all of it.

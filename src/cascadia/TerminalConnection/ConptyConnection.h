@@ -40,7 +40,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         static TerminalConnection::ConptyConnection FindKept(const winrt::guid& sessionId);
         static winrt::com_array<KeptSession> KeptSessions();
         static void EndKept(const winrt::guid& sessionId);
-        static safe_void_coroutine StartAgainAfterCrash(winrt::hstring record, winrt::hstring program);
+        static void StartAgainAfterCrash(const winrt::hstring& record, const winrt::hstring& program);
 
         winrt::hstring Commandline() const;
         winrt::hstring StartingTitle() const;
@@ -121,9 +121,16 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         bool _endedWhileKept{ false };
         std::string _keptOutput;
         std::atomic<DWORD> _replayThread{ 0 };
-        std::mutex _holdLock;
-        bool _held{ false }; // The keeper has copies of our handles
-        bool _mayHold{ false };
+
+        // The keeper has copies of our handles, in case we crash. Shared with what is on its queue,
+        // which may outlive this connection.
+        struct Hold
+        {
+            std::mutex lock;
+            bool allowed{ false };
+            bool held{ false }; // Only for the queue
+        };
+        std::shared_ptr<Hold> _holdState{ std::make_shared<Hold>() };
 
         struct StartupInfoFromDefTerm
         {
@@ -137,7 +144,8 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         DWORD _OutputThread();
         void _replayKeptOutput(til::u8state& u8State);
         bool _takeFromKeeper();
-        safe_void_coroutine _hold();
+        void _hold();
+        static void _holdEverythingAgain();
         void _endHold() noexcept;
     };
 }

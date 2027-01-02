@@ -23,6 +23,8 @@ namespace
     // All of this belongs to the UI thread.
     std::wstring s_path; // Empty before Start and after End
     RunRecord::Run s_run;
+    bool s_restoresWindows = false;
+    int64_t s_endedAt = 0;
     bool s_withoutSettings = false;
     bool s_settingsOnly = false;
     std::optional<winrt::hstring> s_note;
@@ -162,7 +164,7 @@ namespace
     }
     CATCH_LOG()
 
-    void describe(const RunRecord::Verdict& verdict)
+    void describe(const RunRecord::Run& last, const RunRecord::Verdict& verdict)
     {
         std::wstring note;
         const auto add = [&](const std::wstring_view sentence) {
@@ -174,7 +176,20 @@ namespace
         };
         const auto appLogic = winrt::TerminalApp::implementation::AppLogic::Current();
         const auto layouts = ApplicationState::SharedInstance().PersistedWindowLayouts();
-        if (appLogic && appLogic->Settings().GlobalSettings().ShouldUsePersistedLayout() && layouts && layouts.Size() > 0)
+        if (last.programsEndedCount)
+        {
+            std::wstring names;
+            for (const auto& name : last.programsEnded)
+            {
+                names.append(names.empty() ? L"" : L", ").append(til::u8u16(name));
+            }
+            add(last.programsEndedCount > last.programsEnded.size() ? RS_fmt(L"CrashNoteMoreProgramsEnded", names, last.programsEndedCount - last.programsEnded.size()) : RS_fmt(L"CrashNoteProgramsEnded", names));
+        }
+        else if (verdict.leftPrograms && layouts && layouts.Size() > 0)
+        {
+            add(RS_(L"CrashNoteProgramsRunning"));
+        }
+        else if (appLogic && appLogic->Settings().GlobalSettings().ShouldUsePersistedLayout() && layouts && layouts.Size() > 0)
         {
             add(RS_(L"CrashNoteRestored"));
         }
@@ -207,10 +222,17 @@ try
             last->ended = RunRecord::Now();
         }
         verdict = RunRecord::Judge(*last, event);
+        s_restoresWindows = verdict.leftPrograms;
+        s_endedAt = last->ended;
         if (verdict.crashed)
         {
-            record(last->processId, verdict.settingsToBlame ? L"Mullion crashed while the Settings were open" : L"Mullion crashed", last->exitCode, event, last->commit);
-            describe(verdict);
+            std::wstring reason{ verdict.settingsToBlame ? L"Mullion crashed while the Settings were open" : L"Mullion crashed" };
+            if (last->programsEndedCount)
+            {
+                fmt::format_to(std::back_inserter(reason), FMT_COMPILE(L", and {} of its programs were ended after a day without a window"), last->programsEndedCount);
+            }
+            record(last->processId, std::move(reason), last->exitCode, event, last->commit);
+            describe(*last, verdict);
         }
     }
 
@@ -245,6 +267,16 @@ try
     }
 }
 CATCH_LOG()
+
+bool TerminalApp::CrashRecovery::RestoresWindows() noexcept
+{
+    return s_restoresWindows;
+}
+
+int64_t TerminalApp::CrashRecovery::EndedAt() noexcept
+{
+    return s_endedAt;
+}
 
 bool TerminalApp::CrashRecovery::WithoutSettings() noexcept
 {

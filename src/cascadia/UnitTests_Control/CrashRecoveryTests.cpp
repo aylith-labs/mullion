@@ -3,6 +3,7 @@
 
 #include "pch.h"
 
+#include "../inc/KeeperRules.h"
 #include "../inc/KeptScreen.h"
 #include "../inc/LeaveOut.h"
 #include "../inc/RunRecord.h"
@@ -240,6 +241,81 @@ namespace ControlUnitTests
             const RunRecord::Run run{ .processId = 1, .started = 1000, .commit = "a" };
             VERIFY_IS_FALSE(RunRecord::Judge(run, std::nullopt).crashed);
             VERIFY_IS_TRUE(RunRecord::Judge(run, RunRecord::CrashEvent{}).crashed);
+        }
+
+        TEST_METHOD(WindowsComeBackWhileTheirProgramsRun)
+        {
+            RunRecord::Run run{ .processId = 1, .started = 1000, .commit = "a" };
+            // Nobody was there to keep them, like after a power cut.
+            VERIFY_IS_FALSE(RunRecord::Judge(run, RunRecord::CrashEvent{}).leftPrograms);
+            run.exitCode = 0xC0000005;
+            VERIFY_IS_TRUE(RunRecord::Judge(run, std::nullopt).leftPrograms);
+            // Killed, which is no crash.
+            run.exitCode = 1;
+            VERIFY_IS_TRUE(RunRecord::Judge(run, std::nullopt).leftPrograms);
+            VERIFY_IS_FALSE(RunRecord::Judge(run, std::nullopt).crashed);
+            run.leaving = true;
+            VERIFY_IS_FALSE(RunRecord::Judge(run, std::nullopt).leftPrograms);
+            run.leaving = false;
+            run.exitCode = 0;
+            VERIFY_IS_FALSE(RunRecord::Judge(run, std::nullopt).leftPrograms);
+        }
+
+        TEST_METHOD(ProgramsOutliveACrashAndNothingElse)
+        {
+            using KeeperRules::After;
+            using KeeperRules::Exit;
+            using KeeperRules::OwnerEnded;
+            using KeeperRules::State;
+
+            for (const auto stays : { false, true })
+            {
+                VERIFY_IS_TRUE(OwnerEnded(State::Held, stays, true, Exit::Crashed) == After::TakeOver);
+                VERIFY_IS_TRUE(OwnerEnded(State::Claimed, stays, true, Exit::Crashed) == After::Free);
+                // What stays was handed over before a clean end, so this is a tab that was closed.
+                VERIFY_IS_TRUE(OwnerEnded(State::Held, stays, true, Exit::Cleanly) == After::End);
+                VERIFY_IS_TRUE(OwnerEnded(State::Held, stays, false, Exit::Crashed) == After::End);
+
+                const auto expected = stays ? After::Free : After::End;
+                VERIFY_IS_TRUE(OwnerEnded(State::Claimed, stays, true, Exit::Cleanly) == expected);
+                VERIFY_IS_TRUE(OwnerEnded(State::Claimed, stays, true, Exit::Leaving) == expected);
+            }
+            // It crashed while it was closing, and may not have got to the handover.
+            VERIFY_IS_TRUE(OwnerEnded(State::Held, true, true, Exit::Leaving) == After::TakeOver);
+            VERIFY_IS_TRUE(OwnerEnded(State::Held, false, true, Exit::Leaving) == After::End);
+        }
+
+        TEST_METHOD(NothingWaitsForAWindowForever)
+        {
+            using KeeperRules::EndsAt;
+            using KeeperRules::MayTake;
+            using KeeperRules::State;
+
+            VERIFY_IS_TRUE(EndsAt(State::Free, false, 100) == 100 + KeeperRules::SecondsWithoutWindow);
+            VERIFY_IS_FALSE(EndsAt(State::Free, true, 100).has_value());
+            VERIFY_IS_FALSE(EndsAt(State::Held, false, 100).has_value());
+            VERIFY_IS_FALSE(EndsAt(State::Claimed, false, 100).has_value());
+
+            VERIFY_IS_TRUE(MayTake(State::Free, 0, 7));
+            VERIFY_IS_TRUE(MayTake(State::Claimed, 7, 7));
+            VERIFY_IS_FALSE(MayTake(State::Claimed, 8, 7));
+            VERIFY_IS_FALSE(MayTake(State::Held, 7, 7));
+        }
+
+        TEST_METHOD(SaysWhatWasEnded)
+        {
+            RunRecord::Run run{ .processId = 1, .started = 1000, .commit = "a", .exitCode = 0xC0000005, .ended = 2000 };
+            for (const auto name : { L"vim", L"a=b\nc", L"h\u00fctte", L"four" })
+            {
+                run.AddEnded(name);
+            }
+            const auto read = RunRecord::Parse(RunRecord::Serialize(run));
+            VERIFY_IS_TRUE(read.has_value());
+            VERIFY_ARE_EQUAL(4u, read->programsEndedCount);
+            const std::vector<std::string> expected{ "vim", "a=b c", "h\xc3\xbctte" };
+            VERIFY_IS_TRUE(read->programsEnded == expected);
+            // The next run has nothing to do with it.
+            VERIFY_ARE_EQUAL(0u, RunRecord::Next(read, RunRecord::Judge(*read, std::nullopt), 2, "a", 3000).programsEndedCount);
         }
     };
 }

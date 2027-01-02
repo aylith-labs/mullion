@@ -564,9 +564,10 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         if (!_pipe)
         {
             auto pipe = Utils::CreateOverlappedPipe(PIPE_ACCESS_DUPLEX, 128 * 1024);
-            // A session that may outlive us needs a console host that does, too.
-            const auto host = _keepRunning ? ::Mullion::Keeper::ConsoleHost() : std::wstring{};
-            _keepRunning = !host.empty();
+            // Every session may outlive us if we crash, and for that it needs a console host that
+            // doesn't run from where we are installed.
+            const auto host = ::Mullion::Keeper::ConsoleHost();
+            _keepRunning = _keepRunning && !host.empty();
             THROW_IF_FAILED(ConptyCreatePseudoConsoleWithHost(host.empty() ? nullptr : host.c_str(), til::unwrap_coord_size(dimensions), pipe.client.get(), pipe.client.get(), _flags, &_hPC));
             _pipe = std::move(pipe.server);
 
@@ -650,11 +651,11 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 
         _transitionToState(ConnectionState::Connected);
 
-        if (_keepRunning)
+        if (!_endedWhileKept)
         {
             {
-                const std::lock_guard guard{ _holdLock };
-                _mayHold = true;
+                const std::lock_guard guard{ _holdState->lock };
+                _holdState->allowed = true;
             }
             _hold();
         }
@@ -969,8 +970,13 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
     {
         if (_withKeeper)
         {
-            _leaveWithKeeper = true;
-            return true;
+            // It has outlived a crash, which doesn't mean that it outlives its window as well.
+            _leaveWithKeeper = _keepRunning;
+            if (_leaveWithKeeper)
+            {
+                ::Mullion::Keeper::Release(_sessionId);
+            }
+            return _leaveWithKeeper;
         }
         if (!_stoppedReading)
         {
@@ -984,67 +990,113 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         if (kept)
         {
             // It's the keeper's alone now, and closing this connection must not end it.
-            const std::lock_guard guard{ _holdLock };
-            _mayHold = false;
-            _held = false;
+            {
+                const std::lock_guard guard{ _holdState->lock };
+                _holdState->allowed = false;
+            }
+            ::Mullion::Keeper::Queue([state = _holdState]() { state->held = false; });
         }
         return kept;
     }
 
+    // All that are open, for a new keeper.
+    static std::mutex s_connectionsLock;
+    static std::vector<winrt::weak_ref<ConptyConnection>> s_connections;
+
     // Gives the keeper copies of our handles, so that the program survives if we crash. That takes
     // a moment, above all if there is no keeper yet, and nothing has to wait for it.
-    safe_void_coroutine ConptyConnection::_hold()
+    void ConptyConnection::_hold()
     {
-        const auto strong = get_strong();
-        co_await winrt::resume_background();
-
-        const std::lock_guard guard{ _holdLock };
-        if (!_mayHold || _held || !_hPC || !_piClient.hProcess)
         {
-            co_return;
+            const std::lock_guard guard{ s_connectionsLock };
+            std::erase_if(s_connections, [](const auto& weak) { return !weak.get(); });
+            s_connections.push_back(get_weak());
         }
-        HANDLE host = nullptr;
-        HANDLE signal = nullptr;
-        THROW_IF_FAILED(ConptyUnpackPseudoConsole(_hPC.get(), &host, &signal));
-        // For the list of programs that run without a window, like the one of _keepProgramsRunning.
-        const auto description = fmt::format(FMT_COMPILE(L"{}\n{}"), _profileGuid, _startingTitle.empty() ? std::wstring_view{ _clientName } : std::wstring_view{ _startingTitle });
-        _held = ::Mullion::Keeper::Hold(_sessionId, _pipe.get(), signal, host, _piClient.hProcess, description);
+
+        ::Mullion::Keeper::Queue([weak = get_weak(), state = _holdState]() {
+            ::Mullion::Keeper::Copies copies;
+            winrt::guid id;
+            std::wstring description;
+            auto stays = false;
+            {
+                const auto strong = weak.get();
+                const std::lock_guard guard{ state->lock };
+                if (!strong || !state->allowed || state->held || !strong->_hPC || !strong->_piClient.hProcess)
+                {
+                    return;
+                }
+                HANDLE host = nullptr;
+                HANDLE signal = nullptr;
+                THROW_IF_FAILED(ConptyUnpackPseudoConsole(strong->_hPC.get(), &host, &signal));
+                copies = { strong->_pipe.get(), signal, host, strong->_piClient.hProcess };
+                id = strong->_sessionId;
+                stays = strong->_keepRunning;
+                // For the list of programs that run without a window, like the one of
+                // WindowEmperor::_keepProgramsRunning.
+                description = fmt::format(FMT_COMPILE(L"{}\n{}"), strong->_profileGuid, strong->_startingTitle.empty() ? std::wstring_view{ strong->_clientName } : std::wstring_view{ strong->_startingTitle });
+            }
+            // If it's closed in the meantime, then that is next on the queue.
+            state->held = ::Mullion::Keeper::Hold(id, copies, description, stays);
+        });
     }
 
     // The console host closes its programs once nobody has the other end of its signal pipe, and so
-    // the keeper has to let go of it as well.
+    // the keeper has to let go of it as well. If we exit before this was done, it does so by itself.
     void ConptyConnection::_endHold() noexcept
+    try
     {
-        const std::lock_guard guard{ _holdLock };
-        _mayHold = false;
-        if (std::exchange(_held, false))
         {
-            ::Mullion::Keeper::End(_sessionId);
+            const std::lock_guard guard{ _holdState->lock };
+            _holdState->allowed = false;
+        }
+        ::Mullion::Keeper::Queue([state = _holdState, id = _sessionId]() {
+            if (std::exchange(state->held, false))
+            {
+                ::Mullion::Keeper::End(id);
+            }
+        });
+    }
+    CATCH_LOG()
+
+    // The keeper has crashed, and there's a new one.
+    void ConptyConnection::_holdEverythingAgain()
+    {
+        std::vector<winrt::weak_ref<ConptyConnection>> connections;
+        {
+            const std::lock_guard guard{ s_connectionsLock };
+            connections.swap(s_connections);
+        }
+        for (const auto& weak : connections)
+        {
+            if (const auto connection = weak.get())
+            {
+                ::Mullion::Keeper::Queue([state = connection->_holdState]() { state->held = false; });
+                connection->_hold();
+            }
         }
     }
 
-    safe_void_coroutine ConptyConnection::StartAgainAfterCrash(const winrt::hstring record, const winrt::hstring program)
+    void ConptyConnection::StartAgainAfterCrash(const winrt::hstring& record, const winrt::hstring& program)
     {
-        co_await winrt::resume_background();
-        ::Mullion::Keeper::Watch(std::wstring{ record }, std::wstring{ program });
+        ::Mullion::Keeper::Queue([record = std::wstring{ record }, program = std::wstring{ program }]() {
+            ::Mullion::Keeper::Watch(record, program, []() { _holdEverythingAgain(); });
+        });
     }
 
     TerminalConnection::ConptyConnection ConptyConnection::FindKept(const winrt::guid& sessionId)
     {
-        for (const auto& session : ::Mullion::Keeper::List())
+        const auto stays = ::Mullion::Keeper::Claim(sessionId);
+        if (!stays)
         {
-            if (session.id == sessionId)
-            {
-                // A pane that nobody has looked at yet isn't started. Until then its program is
-                // better off with the keeper: we don't read what it prints, and so it would wait.
-                auto connection = winrt::make_self<ConptyConnection>();
-                connection->_sessionId = sessionId;
-                connection->_keepRunning = true;
-                connection->_withKeeper = true;
-                return *connection;
-            }
+            return nullptr;
         }
-        return nullptr;
+        // A pane that nobody has looked at yet isn't started. Until then its program is better off
+        // with the keeper: we don't read what it prints, and so it would wait.
+        auto connection = winrt::make_self<ConptyConnection>();
+        connection->_sessionId = sessionId;
+        connection->_keepRunning = *stays;
+        connection->_withKeeper = true;
+        return *connection;
     }
 
     bool ConptyConnection::_takeFromKeeper()
@@ -1061,6 +1113,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         session->signal.release();
         _taken = true;
         _endedWhileKept = !session->running;
+        ::Mullion::Keeper::Queue([state = _holdState, held = session->held]() { state->held = held; });
         _keptOutput = std::move(session->output);
         _pipe = std::move(session->pipe);
         _piClient.hProcess = session->client.release();
@@ -1081,7 +1134,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         std::vector<KeptSession> sessions;
         for (const auto& session : ::Mullion::Keeper::List())
         {
-            sessions.push_back({ session.id, winrt::hstring{ session.text }, session.since, session.running });
+            sessions.push_back({ session.id, winrt::hstring{ session.text }, session.since, session.running, session.claimed, session.stays });
         }
         return winrt::com_array<KeptSession>{ std::move(sessions) };
     }
@@ -1133,7 +1186,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
         // The user closed a tab that was never opened. If it was the window, we were told before.
         if (_withKeeper && !_leaveWithKeeper)
         {
-            ::Mullion::Keeper::End(_sessionId);
+            ::Mullion::Keeper::Queue([id = _sessionId]() { ::Mullion::Keeper::End(id); });
         }
         _withKeeper = false;
         _endHold();

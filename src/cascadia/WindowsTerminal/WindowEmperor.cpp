@@ -1514,7 +1514,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         const auto cwd = wil::GetCurrentDirectoryW<std::wstring>();
         const auto showCmd = gsl::narrow_cast<uint32_t>(nCmdShow);
 
-        // For profiles with "keepRunning". See _keepProgramsRunning for why not when elevated.
+        // For every pane, in case of a crash. See _keepProgramsRunning for why not when elevated.
         // Before the first pane is restored: its program may be one that is still running.
         if (!Utils::IsRunningElevated())
         {
@@ -1559,9 +1559,11 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
         if (layouts && layouts.Size() > 0)
         {
             _needsPersistenceCleanup = true;
-
-            // With another "when Terminal starts" chosen since, nothing is restored.
-            const auto restoring = _app.Logic().Settings().GlobalSettings().ShouldUsePersistedLayout();
+        }
+        // They are also saved for those who start with one new tab, and then only used if the
+        // programs in them are still running.
+        if (layouts && (_app.Logic().Settings().GlobalSettings().ShouldUsePersistedLayout() || _app.Logic().RestoresWindows()))
+        {
             uint32_t startIdx = 0;
             for (const auto layout : layouts)
             {
@@ -1570,7 +1572,7 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
                 // named one in the middle of the other's first layout, where it has no
                 // size yet, and loses its splits. So it is opened right here. A name with
                 // nothing saved under it still goes the long way, for an empty window.
-                if (const auto name = restoring ? savedWorkspaceName(layout) : winrt::hstring{}; !name.empty())
+                if (const auto name = savedWorkspaceName(layout); !name.empty())
                 {
                     const auto saved = state.AllPersistedWorkspaces();
                     const auto open = GetWindowByName(name) != nullptr;
@@ -1614,6 +1616,8 @@ void WindowEmperor::HandleCommandlineArgs(int nCmdShow)
             // If we created no windows, e.g. because the args are "/?" we can just exit now.
             _postQuitMessageIfNeeded();
         }
+
+        _takeBackProgramsSoon();
     }
 
     // ALWAYS change the _real_ CWD of the Terminal to system32,
@@ -2417,6 +2421,7 @@ LRESULT WindowEmperor::_messageHandler(HWND window, UINT const message, WPARAM c
                         }
                         CATCH_LOG();
                         UpdateProgramsWaiting();
+                        _persistSoon();
                         break;
                     }
                 }
@@ -2706,7 +2711,7 @@ void WindowEmperor::_openSettingsOnly()
 // doesn't bring back those of a few minutes ago. The text in them can wait for the other timer.
 void WindowEmperor::_persistSoon()
 {
-    if (_app.Logic().Settings().GlobalSettings().FirstWindowPreference() == FirstWindowPreference::DefaultProfile)
+    if (_settingsOnly)
     {
         return;
     }
@@ -2732,7 +2737,50 @@ void WindowEmperor::_persistSoon()
     _persistSoonTimer.Start();
 }
 
-void WindowEmperor::_persistState(const ApplicationState& state) const
+// Programs that were opened in the last moments before a crash are in no saved window. They get
+// a tab each, once those windows are back.
+void WindowEmperor::_takeBackProgramsSoon()
+{
+    _takeBackTimer.Interval(500ms);
+    _takeBackTimer.Tick([this](auto&&, auto&&) {
+        for (const auto& w : _windows)
+        {
+            if (!w->Logic().GetWindowLayout())
+            {
+                return;
+            }
+        }
+        _takeBackTimer.Stop();
+        if (!_windows.empty())
+        {
+            _takeBackPrograms();
+        }
+    });
+    _takeBackTimer.Start();
+}
+
+void WindowEmperor::_takeBackPrograms()
+{
+    const auto logic = _app.Logic();
+    for (const auto& session : TerminalConnection::ConptyConnection::KeptSessions())
+    {
+        // Those that were running without a window before have their place in the settings.
+        const auto isFromCrash = !session.Stays || (logic.RestoresWindows() && session.Since + 5 >= logic.LastRunEnded());
+        if (session.HasPane || !session.IsRunning || !isFromCrash)
+        {
+            continue;
+        }
+        // See _keepProgramsRunning.
+        const std::wstring_view description{ session.Description };
+        const winrt::hstring profile{ description.substr(0, description.find(L'\n')) };
+        const auto id = winrt::hstring{ fmt::format(FMT_COMPILE(L"{}"), session.Id) };
+        winrt::hstring args[] = { L"wt", L"-w", L"0", L"new-tab", L"--sessionId", id, L"-p", profile };
+        const auto count = profile == winrt::to_hstring(winrt::guid{}) ? std::size(args) - 2 : std::size(args);
+        _dispatchCommandlineCommon({ &args[0], gsl::narrow_cast<uint32_t>(count) }, {}, {}, SW_SHOWNORMAL);
+    }
+}
+
+void WindowEmperor::_persistState(const ApplicationState& state, const bool leaving) const
 {
     // GH#12633: Window geometry is remembered independently of the layout, so
     // this runs whatever `firstWindowPreference` says. Each window checks its
@@ -2749,7 +2797,8 @@ void WindowEmperor::_persistState(const ApplicationState& state) const
         state.PersistedWindowLayouts(nullptr);
     }
 
-    if (_app.Logic().Settings().GlobalSettings().FirstWindowPreference() != FirstWindowPreference::DefaultProfile)
+    // While it runs this is for a crash as well, whatever the next normal start is to restore.
+    if (!leaving || _app.Logic().Settings().GlobalSettings().FirstWindowPreference() != FirstWindowPreference::DefaultProfile)
     {
         for (const auto& w : _windows)
         {
@@ -3197,7 +3246,7 @@ void WindowEmperor::_finalizeSessionPersistence(const bool signingOut) const
         }
     }
 
-    _persistState(state);
+    _persistState(state, true);
 
     if (wantsPersistence)
     {

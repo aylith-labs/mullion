@@ -35,6 +35,10 @@ namespace TerminalApp
         void StartRun();
         void LeaveRun();
         void EndRun();
+        // The run before this one left its programs behind, so the windows have to come back.
+        Boolean RestoresWindows { get; };
+        // When it ended, in Unix seconds.
+        Int64 LastRunEnded { get; };
         // This process only shows the Settings.
         void SettingsOnly();
         // A tab or a pane was opened or closed, in any window.

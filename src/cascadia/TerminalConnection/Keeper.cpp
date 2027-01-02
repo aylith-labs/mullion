@@ -147,7 +147,7 @@ static std::optional<Connection> _connect(const bool start, const Generation gen
             ULONG processId = 0;
             THROW_IF_WIN32_BOOL_FALSE(GetNamedPipeServerProcessId(pipe.get(), &processId));
             THROW_HR_IF(E_ACCESSDENIED, !IsTrusted(processId));
-            wil::unique_handle process{ OpenProcess(PROCESS_DUP_HANDLE, FALSE, processId) };
+            wil::unique_handle process{ OpenProcess(PROCESS_DUP_HANDLE | SYNCHRONIZE, FALSE, processId) };
             THROW_LAST_ERROR_IF(!process);
             return Connection{ std::move(pipe), std::move(process) };
         }
@@ -179,7 +179,24 @@ static std::optional<Connection> _connect(const bool start, const Generation gen
 // The keeper that was left by an earlier version still has the sessions it was given.
 static constexpr std::array generations{ Generation::WithHold, Generation::First };
 
-static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output)
+// The console host that we start can print its screen again. One that was started by an earlier
+// version may not, and ends if it's asked to. It comes from the copy, or from where we are
+// installed if Windows has started it for a program of its own.
+static bool _canPrintScreen(const HANDLE host) noexcept
+try
+{
+    const std::filesystem::path program{ wil::QueryFullProcessImageNameW<std::wstring>(host) };
+    const std::filesystem::path installed{ wil::GetModuleFileNameW<std::wstring>(wil::GetModuleInstanceHandle()) };
+    return til::equals_insensitive_ascii(program.native(), ConsoleHost()) ||
+           til::equals_insensitive_ascii(program.native(), installed.parent_path().append(consoleHostName).native());
+}
+catch (...)
+{
+    LOG_CAUGHT_EXCEPTION();
+    return false;
+}
+
+static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output, const bool stays)
 {
     const auto connection = _connect(true);
     if (!connection)
@@ -208,13 +225,8 @@ static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const H
     message.handles.host = copy(host);
     message.handles.client = copy(client);
     message.since = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    if (op == Op::Hold)
-    {
-        // The console host that we start can print its screen again. One that was started by an
-        // earlier version may not, and ends if it's asked to.
-        const auto version = [](const std::filesystem::path& program) { return program.parent_path().filename(); };
-        message.count = version(wil::QueryFullProcessImageNameW<std::wstring>(host)) == version(ConsoleHost()) ? 1 : 0;
-    }
+    message.running = stays;
+    message.count = _canPrintScreen(host);
 
     Channel channel{ connection->pipe.get() };
     channel.Send(message, text.substr(0, MaxText), output);
@@ -227,7 +239,7 @@ static bool _give(const Op op, const winrt::guid& id, const HANDLE pipe, const H
 bool Mullion::Keeper::Put(const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text, const std::string_view output) noexcept
 try
 {
-    return _give(Op::Put, id, pipe, signal, host, client, text, output);
+    return _give(Op::Put, id, pipe, signal, host, client, text, output, true);
 }
 catch (...)
 {
@@ -235,10 +247,63 @@ catch (...)
     return false;
 }
 
-bool Mullion::Keeper::Hold(const winrt::guid& id, const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client, const std::wstring_view text) noexcept
+Copies::Copies(const HANDLE pipe, const HANDLE signal, const HANDLE host, const HANDLE client)
+{
+    const auto process = GetCurrentProcess();
+    THROW_IF_WIN32_BOOL_FALSE(DuplicateHandle(process, pipe, process, this->pipe.addressof(), 0, FALSE, DUPLICATE_SAME_ACCESS));
+    THROW_IF_WIN32_BOOL_FALSE(DuplicateHandle(process, signal, process, this->signal.addressof(), 0, FALSE, DUPLICATE_SAME_ACCESS));
+    THROW_IF_WIN32_BOOL_FALSE(DuplicateHandle(process, host, process, this->host.addressof(), 0, FALSE, DUPLICATE_SAME_ACCESS));
+    THROW_IF_WIN32_BOOL_FALSE(DuplicateHandle(process, client, process, this->client.addressof(), 0, FALSE, DUPLICATE_SAME_ACCESS));
+}
+
+void Mullion::Keeper::Queue(std::function<void()> work)
+{
+    struct State
+    {
+        std::mutex lock;
+        std::deque<std::function<void()>> work;
+        bool running = false;
+    };
+    // Never destroyed, because a thread may still be at it when we exit.
+    static auto& state = *new State{};
+
+    const std::lock_guard guard{ state.lock };
+    state.work.push_back(std::move(work));
+    if (state.running)
+    {
+        return;
+    }
+    state.running = TrySubmitThreadpoolCallback(
+                        [](PTP_CALLBACK_INSTANCE instance, void*) noexcept {
+                            CallbackMayRunLong(instance);
+                            for (;;)
+                            {
+                                std::function<void()> next;
+                                {
+                                    const std::lock_guard guard{ state.lock };
+                                    if (state.work.empty())
+                                    {
+                                        state.running = false;
+                                        return;
+                                    }
+                                    next = std::move(state.work.front());
+                                    state.work.pop_front();
+                                }
+                                try
+                                {
+                                    next();
+                                }
+                                CATCH_LOG()
+                            }
+                        },
+                        nullptr,
+                        nullptr) != FALSE;
+}
+
+bool Mullion::Keeper::Hold(const winrt::guid& id, const Copies& copies, const std::wstring_view text, const bool stays) noexcept
 try
 {
-    return _give(Op::Hold, id, pipe, signal, host, client, text, {});
+    return _give(Op::Hold, id, copies.pipe.get(), copies.signal.get(), copies.host.get(), copies.client.get(), text, {}, stays);
 }
 catch (...)
 {
@@ -246,26 +311,126 @@ catch (...)
     return false;
 }
 
-bool Mullion::Keeper::Watch(const std::wstring& record, const std::wstring& program) noexcept
+void Mullion::Keeper::Watch(const std::wstring& record, const std::wstring& program, std::function<void()> again) noexcept
 try
 {
-    const auto connection = _connect(true);
+    auto connection = _connect(true);
     if (!connection)
     {
-        return false;
+        return;
     }
 
     Channel channel{ connection->pipe.get() };
     channel.Send({ .op = Op::Watch }, record + L"\n" + program);
     std::wstring text;
     std::string data;
-    return channel.Receive(text, data).op == Op::Ok;
+    THROW_HR_IF(E_FAIL, channel.Receive(text, data).op != Op::Ok);
+
+    // Only used on the queue, and never destroyed for the same reason as that one.
+    struct Watched
+    {
+        wil::unique_handle process;
+        wil::unique_threadpool_wait wait;
+        uint64_t since = 0;
+        std::function<void()> ended;
+    };
+    static auto& watched = *new Watched{};
+    watched.process = std::move(connection->process);
+    watched.since = GetTickCount64();
+    watched.ended = [record, program, again = std::move(again)]() {
+        // One that can't stay alive isn't worth the trouble. The next pane tries it once more.
+        if (GetTickCount64() - watched.since > 60'000)
+        {
+            Watch(record, program, again);
+            again();
+        }
+    };
+    watched.wait.reset(CreateThreadpoolWait([](PTP_CALLBACK_INSTANCE, void*, PTP_WAIT, TP_WAIT_RESULT) noexcept {
+        try
+        {
+            // A copy, because this is replaced while it runs.
+            Queue([]() { const auto ended = watched.ended; ended(); });
+        }
+        CATCH_LOG()
+    },
+                                            nullptr,
+                                            nullptr));
+    THROW_LAST_ERROR_IF(!watched.wait);
+    SetThreadpoolWait(watched.wait.get(), watched.process.get(), nullptr);
+}
+CATCH_LOG()
+
+// Sends this to every keeper until one of them has the session.
+static std::optional<Message> _ask(const Op op, const winrt::guid& id)
+{
+    for (const auto generation : generations)
+    {
+        // The older one knows nothing of these.
+        if (generation == Generation::First && (op == Op::Claim || op == Op::Release))
+        {
+            continue;
+        }
+        if (const auto connection = _connect(false, generation))
+        {
+            Channel channel{ connection->pipe.get() };
+            channel.Send({ .op = op, .session = id });
+            std::wstring text;
+            std::string data;
+            if (const auto answer = channel.Receive(text, data); answer.op == Op::Ok)
+            {
+                return answer;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+static void _list(const Generation generation, std::vector<Description>& sessions)
+{
+    const auto connection = _connect(false, generation);
+    if (!connection)
+    {
+        return;
+    }
+
+    Channel channel{ connection->pipe.get() };
+    channel.Send({ .op = Op::List });
+    std::wstring text;
+    std::string data;
+    const auto count = channel.Receive(text, data).count;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const auto message = channel.Receive(text, data);
+        // The older one has only those that stay, and says nothing about it.
+        const auto isOld = generation == Generation::First;
+        sessions.push_back({ message.session, text, message.since, message.running != 0, WI_IsFlagSet(message.count, Flags::Claimed), isOld || WI_IsFlagSet(message.count, Flags::Stays) });
+    }
+}
+
+std::optional<bool> Mullion::Keeper::Claim(const winrt::guid& id) noexcept
+try
+{
+    if (const auto answer = _ask(Op::Claim, id))
+    {
+        return WI_IsFlagSet(answer->count, Flags::Stays);
+    }
+    std::vector<Description> sessions;
+    _list(Generation::First, sessions);
+    const auto found = std::ranges::find(sessions, id, &Description::id);
+    return found == sessions.end() ? std::nullopt : std::optional{ true };
 }
 catch (...)
 {
     LOG_CAUGHT_EXCEPTION();
-    return false;
+    return std::nullopt;
 }
+
+void Mullion::Keeper::Release(const winrt::guid& id) noexcept
+try
+{
+    _ask(Op::Release, id);
+}
+CATCH_LOG()
 
 std::optional<Session> Mullion::Keeper::Take(const winrt::guid& id) noexcept
 try
@@ -279,7 +444,7 @@ try
         }
 
         Channel channel{ connection->pipe.get() };
-        channel.Send({ .op = Op::Take, .session = id });
+        channel.Send({ .op = Op::Take, .session = id, .count = 1 });
         Session session;
         std::wstring text;
         const auto message = channel.Receive(text, session.output);
@@ -292,6 +457,7 @@ try
         session.host.reset(reinterpret_cast<HANDLE>(message.handles.host));
         session.client.reset(reinterpret_cast<HANDLE>(message.handles.client));
         session.running = message.running != 0;
+        session.held = WI_IsFlagSet(message.count, Flags::Held);
         return session;
     }
     return std::nullopt;
@@ -308,22 +474,7 @@ try
     std::vector<Description> sessions;
     for (const auto generation : generations)
     {
-        const auto connection = _connect(false, generation);
-        if (!connection)
-        {
-            continue;
-        }
-
-        Channel channel{ connection->pipe.get() };
-        channel.Send({ .op = Op::List });
-        std::wstring text;
-        std::string data;
-        const auto count = channel.Receive(text, data).count;
-        for (uint32_t i = 0; i < count; ++i)
-        {
-            const auto message = channel.Receive(text, data);
-            sessions.push_back({ message.session, text, message.since, message.running != 0 });
-        }
+        _list(generation, sessions);
     }
     return sessions;
 }
@@ -336,19 +487,6 @@ catch (...)
 void Mullion::Keeper::End(const winrt::guid& id) noexcept
 try
 {
-    for (const auto generation : generations)
-    {
-        if (const auto connection = _connect(false, generation))
-        {
-            Channel channel{ connection->pipe.get() };
-            channel.Send({ .op = Op::End, .session = id });
-            std::wstring text;
-            std::string data;
-            if (channel.Receive(text, data).op == Op::Ok)
-            {
-                return;
-            }
-        }
-    }
+    _ask(Op::End, id);
 }
 CATCH_LOG()

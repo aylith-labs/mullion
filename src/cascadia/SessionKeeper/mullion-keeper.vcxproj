@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ClInclude Include="KeeperProtocol.h" />
+    <ClInclude Include="..\inc\KeeperRules.h" />
     <ClInclude Include="..\inc\KeptScreen.h" />
     <ClInclude Include="..\inc\RunRecord.h" />
   </ItemGroup>

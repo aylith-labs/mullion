@@ -41,6 +41,8 @@ namespace winrt::TerminalApp::implementation
         void StartRun();
         void LeaveRun();
         void EndRun();
+        bool RestoresWindows() const noexcept;
+        int64_t LastRunEnded() const noexcept;
         void SettingsOnly();
         void NotifyRootInitialized();
 

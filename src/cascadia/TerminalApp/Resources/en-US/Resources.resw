@@ -658,6 +658,18 @@
     <value>Your windows are back.</value>
     <comment>Part of the notice after a crash: windows and tabs were restored.</comment>
   </data>
+  <data name="CrashNoteProgramsRunning" xml:space="preserve">
+    <value>Your windows are back, and the programs in them kept running.</value>
+    <comment>Part of the notice after a crash: windows and tabs were restored, with the same programs still running in them.</comment>
+  </data>
+  <data name="CrashNoteProgramsEnded" xml:space="preserve">
+    <value>These programs were ended after a day without a window: {0}.</value>
+    <comment>Part of the notice after a crash. {0} is a list of up to three names, like "htop, build.cmd".</comment>
+  </data>
+  <data name="CrashNoteMoreProgramsEnded" xml:space="preserve">
+    <value>These programs were ended after a day without a window: {0} and {1} more.</value>
+    <comment>Part of the notice after a crash. {0} is a list of three names, like "htop, build.cmd, vim". {1} is the number of others.</comment>
+  </data>
   <data name="CrashNoteSettings" xml:space="preserve">
     <value>Settings caused it, and open in their own window until the next update.</value>
     <comment>Part of the notice after a crash: the Settings page was open when it happened.</comment>
