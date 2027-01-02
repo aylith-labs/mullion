@@ -95,7 +95,7 @@ and in the profile's part of `settings.json`:
 ```
 
 - It applies to tabs you open after turning it on.
-- It covers a crash of Mullion too. See [After a crash](#after-a-crash).
+- A crash of Mullion ends no program in any profile. See [After a crash](#after-a-crash).
 - Closing the *tab* ends the program, like always. Closing the *window* does not.
 - A program that finished on its own shows how it ended when you come back.
 - Of what is printed without a window, the last 32 MB are kept.
@@ -112,19 +112,25 @@ processor time while the programs are quiet, and ends when neither Mullion nor o
 
 ## After a crash
 
-If Mullion crashes, it starts again by itself, with your windows and tabs. Programs with **Keep
-running when the window is closed** have gone on all the time and are in their panes again. Other
-programs end with the crash. Their tabs are back with the text from the last save, and *Resume
-programs* starts again what it covers.
+If Mullion crashes, your programs don't. It starts again by itself after a few seconds, with the
+same windows, tabs and panes, and everything that ran in them has gone on all the time. That is so
+in every profile, and whatever you chose for *When Terminal starts*.
 
 - A note says that Mullion crashed. **Details** opens the [activity log](activity-log.md), which has
   the error, the build and where the crash dump is.
 - After two crashes within a minute Mullion does not start by itself. The programs go on, and are
   back when you start it.
-- If the Settings were open during the crash, they open in a process of their own until the next
-  update. If that one crashes, your tabs are not affected.
-- Open windows and tabs are saved a few seconds after each change, so a crash does not lose them.
-- Windows opened as administrator don't start again by themselves.
+- A program that no window has taken back after 24 hours is ended, and the next start says so.
+- Closing Mullion is no crash: a tab or window that you close ends its programs, unless the profile
+  has **Keep running when the window is closed**.
+- Text that scrolled off the screen shortly before the crash can be missing. What was on the screen
+  is there.
+- Windows opened as administrator don't start again by themselves, and their programs end.
+
+The settings run in a process of their own. If they crash, your terminals don't notice. A note in
+the window you opened them from has a button to open them again. With **Open settings in** set to a
+tab or a dialog they run inside Mullion. If they have crashed it from there, they open in their own
+process until the next update.
 
 ## Let your agent set this up
 

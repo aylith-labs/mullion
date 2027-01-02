@@ -30,7 +30,7 @@ the control pipe to.
 | `processExit` | The process a pane hosts ends | Its exit code, and whether the Terminal closed its console first |
 | `layoutRestore` | A window starts from a saved layout: the previous session's, or a closed window opened again | Which saved layout, and how many tabs |
 | `appStart`, `appExit` | The Terminal process starts, and ends | The sessions still open when it ended |
-| `appCrash` | The first start after a crash | The error, the module it was in, the build, and the path of the crash dump if there is one |
+| `appCrash` | The first start after a crash, or the settings crashed | The error, the module it was in, the build, and the path of the crash dump if there is one |
 | `settingsLeftOut` | The Settings could not show something | What was left out, and the error |
 
 Each of these carries a `cause`, one word saying which path started it:
