@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [faults, packaged, shaders, speed]
+        test: [faults, frozen, packaged, shaders, speed]
 
     steps:
       - uses: actions/checkout@v7

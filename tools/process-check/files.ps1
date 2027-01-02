@@ -76,6 +76,31 @@ Set-Content "$Folder\good.glsl" 'void mainImage(out vec4 c, in vec2 p) { c = vec
 # The terminal as it is, with a green edge.
 Set-Content "$Folder\edge.glsl" 'void mainImage(out vec4 c, in vec2 p) { vec2 uv = p / iResolution.xy; c = uv.x > 0.8 ? vec4(0.0, 1.0, 0.0, 1.0) : texture(iChannel0, uv); }'
 
+# A RetroArch preset with the same edge.
+Set-Content "$Folder\edge.slang" @'
+#version 450
+layout(std140, set = 0, binding = 0) uniform UBO { mat4 MVP; } global;
+#pragma stage vertex
+layout(location = 0) in vec4 Position;
+layout(location = 1) in vec2 TexCoord;
+layout(location = 0) out vec2 vTexCoord;
+void main() { gl_Position = global.MVP * Position; vTexCoord = TexCoord; }
+#pragma stage fragment
+layout(location = 0) in vec2 vTexCoord;
+layout(location = 0) out vec4 FragColor;
+layout(set = 0, binding = 2) uniform sampler2D Source;
+void main() { FragColor = vTexCoord.x > 0.8 ? vec4(0.0, 1.0, 0.0, 1.0) : texture(Source, vTexCoord); }
+'@
+Set-Content "$Folder\edge.slangp" "shaders = 1`nshader0 = edge.slang"
+
+# Red all over, 400x300, 256x256 and 64x64. Nothing here can write them.
+$red = @{
+    webp = 'UklGRiYAAABXRUJQVlA4TBoAAAAvj8FKAAcQ9Y/+BwQkSf//kxH9z/jPf/6fKQ=='
+    avif = 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAmAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAEAAAABAAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAubWRhdAoHGB3//9sAgDIbEgAAABQAABABxXim/2135N2g8jYoOkd3ziaM'
+    heic = 'AAAAIGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZk1pSEIAAAF6bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAADhpaW5mAAAAAAACAAAAFWluZmUCAAAAAAEAAGh2YzEAAAAAFWluZmUCAAABAAIAAEV4aWYAAAAALGlsb2MAAAAARAAAAgABAAAAAQAAAeIAAAAiAAIAAAABAAACBAAAAEYAAADBaXBycAAAAKNpcGNvAAAAFGlzcGUAAAAAAAAAQAAAAEAAAAB3aHZjQwEBQAAAALAAAAAAAAPwAPz9+PgBAAsDoAABABhAAQwB//8BQAAAAwCwAAADAAADAAMqAkChAAEAKkIBAQFAAAADALAAAAMAAAMAA6AggQXKk7cuTcBDQIEAAAMAZAAAAwBkCKIAAQAHRAHAcYCbIAAAABBwaXhpAAAAAAMICAgAAAAWaXBtYQAAAAAAAAABAAEDAYIDAAAAGmlyZWYAAAAAAAAADmNkc2MAAgABAAEAAABAZnJlZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcG1kYXQAAAAeKAGvC8Aapj/zif/+ofZe2v3Ow6weLXb0Re7BYAHNAAAAAElJKgAIAAAAAwAaAQUAAQAAADIAAAAbAQUAAQAAADoAAAAoAQMAAQAAAAIAAAAAAAAAYAAAAAEAAABgAAAAAQAAAA=='
+}
+foreach ($kind in $red.Keys) { [IO.File]::WriteAllBytes("$Folder\red.$kind", [Convert]::FromBase64String($red[$kind])) }
+
 # Two pictures in turn, blue and red.
 $encoder = [Windows.Media.Imaging.GifBitmapEncoder]::new()
 foreach ($color in ([Drawing.Color]::Red), ([Drawing.Color]::Blue))

@@ -21,7 +21,8 @@ The code is in `src/cascadia/Reader`. `ReaderProtocol.h` says what goes over the
 
 **One item at a time.** Mullion sends a request of a fixed size and a handle: a file, or a block of
 shared memory with the bytes. The reader answers with sizes first. Mullion checks them against what it
-asked for (`IsSensible`), makes a block of memory of exactly that size itself, and the reader fills it.
+asked for (`IsSensible`: pixels have to be as many as the picture has, and anything else has a limit of 1 to
+64 MB), makes a block of memory of exactly that size itself, and the reader fills it.
 Nothing in an answer is a pointer, an offset or a length that is used before it was checked.
 
 **What can go wrong, and what then happens:**
@@ -30,15 +31,28 @@ Nothing in an answer is a pointer, an offset or a length that is used before it 
 |---|---|
 | says that it can't read this | shows its usual "can't show this" |
 | crashes, by an exception or a fail-fast | the same, and the next item gets a new reader |
-| hangs | ends it after 10 seconds (20 for a PDF page, an Office file, a shader; 3 for the translation of a shader, which the window waits for) |
+| hangs | ends it after 10 seconds (20 for a PDF page, an Office file, a shader; 3 for the translation of a shader), or as soon as nobody wants the item any more: the tab is closed or moved, its connection is restarted |
 | wants more than 1.25 GB of memory | doesn't get it, and the item is too large |
 | answers with nonsense | ends it |
-| can't be started | the same as for an item that can't be read. Nothing is read in Mullion instead, but a background picture is shown unchecked, as before |
+| can't be started | the same as for an item that can't be read. Nothing is read in Mullion instead, but a background picture is shown unchecked, as before. After three tries in a row nobody tries for a minute |
+
+**No window waits for it.** The thread that reads the output of a tab waits for its pictures, and the thread
+that draws a tab for its shaders. Whoever needs one of those threads to end (`PictureStop`,
+`RenderingPayload::shutdownEvent`) takes the item back first. Everything else is done in the background, also
+the translation of a shader: a tab is drawn without it until it is there.
+
+While a picture is read, the terminal's lock is free, in the middle of a control sequence. That is enough for
+everybody who only looks, or changes the size, the font or the selection. Whoever writes to the terminal or
+resets it takes `ControlCore::_lockBetweenWrites`, which waits for the end of the sequence.
+
+**Who gets one.** There are up to three in a DLL. One of them is kept for the pictures in terminals, where
+text is waiting behind the picture, and cards and shaders share the other two.
 
 **What it may do.** It has a token without privileges, at low integrity, with Administrators for deny
 only: it can't write to the user's files or registry. It is in a job of its own that ends it
 together with Mullion, limits its memory and lets it start no other program. No input method and no hook
-gets into it. It is given the handles it needs and no others.
+gets into it. It is given the handles it needs and no others. Should Windows refuse to start it like that, it is
+started as an ordinary program, in the same job, and the activity log says so.
 
 It is *not* an AppContainer. That would also stop it from reading the user's files and from using the
 network. But an AppContainer can only start from a folder that lets app packages read it, which
@@ -73,13 +87,17 @@ the reader can read what the user can read.
 | The title, description and picture addresses of a web page | Our own code | The end of everything | no | the same |
 | Pictures of web pages and services, avatars, page icons | WIC, and Direct2D for SVG | The end of everything | no | the same |
 | Pictures in Markdown documents | the same | The end of everything | no | the same |
+| The picture in place of a page between the lines | Any PNG that a program sends. WIC, in XAML | The end of everything | no | the same |
 | Icons for profiles and buttons that come from the web | WIC. Read once by the reader before they are kept on the disk. XAML reads them again in Mullion | The end of everything, at each start | no | none: it happens after the download |
 | Background pictures | the same, once for each version of a file | The end of everything, at each start | no | until the reader is through with it, before the picture appears. The tab doesn't wait |
 | GLSL shaders | glslang and SPIRV-Cross | The end of everything, at each start | no | the same |
 | HLSL shaders, and the picture for one | FXC (`d3dcompiler_47.dll`), WIC | The end of everything, at each start | no | the same |
 
 An animation is the exception: the reader decodes all of its frames once, and if it gets through them in 4
-seconds, XAML plays the file in Mullion. Otherwise the first frame is shown.
+seconds, XAML plays the file in Mullion. Otherwise only the first frame is shown, as the reader has drawn it.
+
+WebP, AVIF and HEIC are decoded by packages from the Store, if they are installed. They work in the reader, with
+its few rights, as they did in Mullion.
 
 ### Checked, and it stays
 
@@ -87,7 +105,7 @@ seconds, XAML plays the file in Mullion. Otherwise the first frame is shown.
 |---|---|
 | Sixel, raw kitty pixels, the parser for control sequences | Our own code with checks for every index, and fuzzed upstream. They are part of the stream of text: each would wait for another process. Upstream's crashes in sixel (#17947, #20149, #20548) are fixed here |
 | Typing, scrolling, laying out text (DirectWrite) | A delay would be noticed. Font files are chosen by the user |
-| RetroArch presets (librashader) | It compiles a preset on a thread of its own with the graphics device that draws, for seconds, so a trial in the reader would double that. A preset that is wrong gives an error. One that crashes librashader ends Mullion. Only the user can choose one, and there has been no such crash |
+| RetroArch presets (librashader) | It compiles a preset on a thread of its own with the graphics device that draws, for seconds, so a trial in the reader would double that. A preset that is wrong gives an error. One that crashes librashader ends Mullion, once: see "A shader that ends Mullion". Only the user can choose one, and there has been no such crash |
 | Icons from files and programs (`SHDefExtractIcon`, WIC) | They come from programs that are installed, and are needed before the first window is drawn |
 | Fetching pages (WinHTTP) | Part of Windows, and used by everything in it. The address rules are ours and tested. What arrives is parsed in the reader |
 | Answers of services (Windows.Data.Json), what the integrations say about them | They come from servers the user has set up. The parser throws for what it can't read, and every caller has a handler for that |
@@ -100,8 +118,6 @@ seconds, XAML plays the file in Mullion. Otherwise the first frame is shown.
 
 ### Not solved
 
-- **The picture in place of a page between the lines.** A program sends this PNG, and XAML still decodes it in
-  Mullion (`InlinePages::_drawPictures`). `Mullion::Reader::Fill` does the same with the reader.
 - **File dialogs** load the shell extensions of other programs into Mullion. Only a process of its own
   for the dialog would help, and it would be one for a dialog that is opened a few times a year.
 - **Input methods, screen readers and overlays** put DLLs into every process with a window. So they are
@@ -134,13 +150,28 @@ What is there for everything short of that:
 - **The device is lost** (a driver update, a reset after a hang, a remote session): `AtlasEngine::Present`
   makes a new one and draws again.
 - **A shader that hangs the card loses each new device as well.** Nothing ended
-  that, and Windows waits two seconds each time before it resets the card. Now, after three losses in a minute,
-  painting fails for good (`DeviceLosses.h`), and `ControlCore` does what it does then: Direct2D with the
-  processor (WARP), without shaders.
+  that, and Windows waits two seconds each time before it resets the card. Now a shader is left out, with a
+  message, when the device was lost three times in a minute after it had drawn (`DeviceLosses.h`). All panes are
+  counted together, and ten panes that lose their devices in the same reset are one loss. A device that is
+  lost without a shader doesn't count, nor does one that is gone again within a second, as it is while a driver
+  starts.
 - **A shader that doesn't compile** is left out, with a message. One that takes the compiler down is
-  remembered, so the other panes don't wait for it again.
-- **Anything else that fails** six times in a row also leads to Direct2D with the processor, and if that
-  fails, to a message with a button (#19636).
+  remembered for as long as Mullion runs, and one that takes too long for ten minutes, so the other panes don't
+  wait for it again.
+- **Anything else that fails** six times in a row leads to Direct2D with the processor, and if that
+  fails, to a message with a button (#19636). The graphics card is tried again after a minute, ten minutes
+  and an hour, and whenever the settings are loaded.
+
+### A shader that ends Mullion
+
+A shader and a preset are settings. So one that ends Mullion, in librashader or in the driver, would do it at
+each start. While one is tried, there is a note about it in the folder `ShaderTrials` beside the settings
+(`ShaderTrials.h`): which file, as it was then, and which build. The note goes away once the shader has drawn for
+three seconds, and when its tab is closed. If it is still there at the next start, that shader is left out, and
+the message says why. It is tried again when the file changes, with another build, and when somebody turns
+the effects off and on again ("Toggle terminal visual effects").
+
+It covers every kind of shader, but no pictures: the reader has read each of them before Mullion does.
 
 ### What a process of its own for drawing would take
 
@@ -178,9 +209,16 @@ crash of a test copy on record, the restart after a crash is the better answer f
   the terminal, cards, backgrounds, shaders, the browser behind a page, a graphics device that is lost, and some
   of it again in an installed package. It also measures this build against the newest one of `main`, where the
   same tests fail: there the pictures and pages that should take the reader down are simply shown.
-- `DeviceLossesTests.cpp` has the rule for shaders that hang the card. Windows can't take the device away on a
-  PC without a card (`D3DKMTEscape` says that it isn't supported), so in the whole app the test asks for it:
-  `MULLION_SHADER_TEST` is how often a shader has lost the device. With a card, `dxcap -forcetdr` does it for real.
+- `tools/process-check/frozen.ps1` asks the window again and again for an answer while a picture or a shader hangs:
+  a tab opens, closes and moves, Settings open, a connection is restarted, a window closes whose programs go on.
+  The answer may take half a second longer than with a reader that doesn't hang. The restart is also done with each
+  piece of memory on a page of its own (page heap), so that using one that was freed ends Mullion every time.
+- `DeviceLossesTests.cpp` has the rule for shaders that hang the card, and `ShaderTrialsTests.cpp` the one for the
+  notes. Windows can't take the device away on a PC without a card (`D3DKMTEscape` says that it isn't supported), so
+  in the whole app the test asks for it: `MULLION_SHADER_TEST` is how often a shader has lost the device, or `end`
+  for one that ends Mullion. With a card, `dxcap -forcetdr` does the first for real.
+- Windows Server has none of the packages for WebP, AVIF and HEIC. `ReaderTests.cpp` reads one of each where they are
+  there, and says so where they aren't.
 
 ## What it costs
 

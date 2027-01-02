@@ -32,6 +32,26 @@ $profiles = @(
     @{ guid = '{11111111-1111-4111-8111-000000000002}'; name = 'Background that hangs'; commandline = $shell; backgroundImage = "$files\hang.png"; backgroundImageOpacity = 1.0 }
     @{ guid = '{11111111-1111-4111-8111-000000000003}'; name = 'Background'; commandline = $shell; backgroundImage = "$files\good.png"; backgroundImageOpacity = 1.0 }
 )
+
+# Whether Windows itself can read a picture.
+function Test-Codec([string]$File)
+{
+    try { [Windows.Media.Imaging.BitmapDecoder]::Create([IO.MemoryStream]::new([IO.File]::ReadAllBytes($File)), 'None', 'OnLoad').Frames.Count -gt 0 } catch { $false }
+}
+# A server comes without these. What can be had without an account is fetched, if the Store is there.
+$kinds = 'webp', 'avif', 'heic'
+foreach ($id in '9PG2DK419DRG', '9PMMSR1CGPWG', '9MVZQVXJBQ9V')
+{
+    try
+    {
+        $install = Start-Process winget "install --id $id --source msstore --accept-source-agreements --accept-package-agreements --disable-interactivity" -PassThru -WindowStyle Hidden -RedirectStandardOutput "C:\results\winget-$id.txt"
+        if (-not $install.WaitForExit(90000)) { $install.Kill() }
+    }
+    catch { Say "winget: $_" }
+}
+Say "Windows reads: $(($kinds | Where-Object { Test-Codec "$files\red.$_" }) -join ', ')"
+$profiles += foreach ($kind in $kinds) { @{ guid = "{11111111-1111-4111-8111-00000000001$($kinds.IndexOf($kind))}"; name = $kind; commandline = $shell; backgroundImage = "$files\red.$kind"; backgroundImageOpacity = 1.0 } }
+
 Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
 $first = Start-Mullion
 Test-That 'there is no reader before there is something to read' ((Get-Reader).Count -eq 0)
@@ -176,6 +196,44 @@ Test-That 'a good background picture is there' ([bool](Wait-For 10 { (Measure-Co
 Save-Screen 'background'
 Test-That 'and its tab works' (Test-Works $tab)
 
+'--- Background pictures of kinds that Windows reads with packages from the Store'
+foreach ($kind in $kinds)
+{
+    if (-not (Test-Codec "$files\red.$kind")) { Say "Windows can't read $kind here"; continue }
+    [void](Invoke-Action $first @{ action = 'switchToTab'; index = 0 })
+    Start-Sleep 1
+    $tab = Open-Tab $first ($profiles | Where-Object name -eq $kind).guid
+    Test-That "one that is $kind is there" ([bool](Wait-For 10 { (Measure-Color 255 0 0) -gt 100000 }))
+    Save-Screen "background-$kind"
+}
+
+Stop-Mullion
+
+'--- The picture of a page between the lines'
+# It is there while the page waits for an answer to whether it may be opened.
+Write-Settings
+$first = Start-Mullion
+# Leaves a line of its own at the end, so that one knows that the page's place was made.
+function Show-Page([string]$Name, [string]$Say)
+{
+    Send-Line $first "cls; node '$PSScriptRoot\..\place.mjs' http://127.0.0.1:$port/good --rows 8 --cols 40 --png $files\$Name.png; '$Say ' + (40 + 2)"
+    [bool](Wait-For 20 { (Get-Text $first) -match "$Say 42" })
+}
+Test-That 'a good one is shown' ((Show-Page 'good' 'first') -and [bool](Wait-For 15 { (Measure-Color 255 0 0) -gt 10000 }))
+Save-Screen 'page-good'
+$rows = (Get-Text $first).Split("`n").TrimEnd().IndexOf('first 42')
+foreach ($what in 'crash', 'hang')
+{
+    Test-That "one that makes the reader $what is not, and the text after it comes" (Show-Page $what "then$what")
+    $longest = Measure-Wait 12 { $false }
+    Test-That "the window answered within $longest ms all the time" ($longest -lt 1000)
+    Test-That 'there is no picture' ((Measure-Color 255 0 0) -lt 2000)
+    Test-That 'its place is as large' ((Get-Text $first).Split("`n").TrimEnd().IndexOf("then$what 42") -eq $rows)
+    Save-Screen "page-$what"
+    Test-That 'the shell works' (Test-Works $first)
+}
+Test-That 'the next one is shown' ((Show-Page 'good' 'last') -and [bool](Wait-For 15 { (Measure-Color 255 0 0) -gt 10000 }))
+Save-Screen 'page-next'
 Stop-Mullion
 
 '--- Icons from the web'
