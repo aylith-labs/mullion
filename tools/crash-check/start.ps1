@@ -1,7 +1,7 @@
 # Starting: with what was open last time, and with files that are broken. And ending by itself.
 . "$PSScriptRoot\common.ps1"
 
-$layout = @{ firstWindowPreference = 'persistedLayoutAndContent' }
+$layout = @{ firstWindowPreference = 'persistedLayoutAndContent'; settingsUIHost = 'tab' }
 
 # ---- What was open last time ----
 

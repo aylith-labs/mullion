@@ -59,6 +59,41 @@ jobs:
           name: results
           path: C:\results
 
+  # That tools/crash-check sees what Mullion got over. Otherwise every build would look fine.
+  seen:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          $build = $env:BUILD ? $env:BUILD : (gh run list --repo $env:REPO --workflow build.yml --branch $env:BRANCH --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download $build --repo $env:REPO --name dev-payload --dir C:\payload
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Test
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          ./tools/New-PortableTestCopy.ps1 -From C:\payload\test-staged -To C:\MullionCheck
+          ./tools/crash-recovery/seen.ps1
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: seen
+          path: C:\results
+
   # What it costs while nothing crashes, next to the newest build of main.
   measure:
     runs-on: windows-latest

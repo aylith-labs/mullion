@@ -21,7 +21,9 @@ $step = 'none'
 $app = $null
 # The window to press keys in, if it isn't the one of $app.
 $front = [IntPtr]::Zero
-# How much of the activity log was looked at.
+# The activity log isn't beside the settings of a portable copy, but where every copy that isn't a
+# package has it. And how much of it was looked at.
+$activityLog = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\activity.jsonl"
 $logRead = 0
 $failures = [Collections.Generic.List[object]]::new()
 $counts = [ordered]@{}
@@ -203,9 +205,8 @@ function Get-Dumps
 # missing then, and that is as much a mistake as a crash, only a quiet one.
 function Get-Hidden
 {
-    $log = "$Copy\settings\activity.jsonl"
-    if (-not (Test-Path $log)) { return }
-    $stream = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite, Delete')
+    if (-not (Test-Path $activityLog)) { return }
+    $stream = [IO.File]::Open($activityLog, 'Open', 'Read', 'ReadWrite, Delete')
     try
     {
         if ($stream.Length -lt $script:logRead) { $script:logRead = 0 }
@@ -254,7 +255,7 @@ function Add-Failure($Trouble, [string]$Why)
     if ($Trouble -is [string]) { $Trouble = [pscustomobject]@{ Kind = $Trouble; Name = 'mullion.exe'; Id = 0; Code = '' } }
     $failure = [ordered]@{ suite = $suite; part = $part; step = $step; before = $lastStep; process = $Trouble.Name; kind = $Trouble.Kind; why = $Why; exitCode = $Trouble.Code; dump = ''; screen = "$suite-failure-$number.png" }
     Save-Screen "$suite-failure-$number"
-    Copy-Item "$Copy\settings\activity.jsonl" "$Results\$suite-failure-$number-activity.jsonl" -ErrorAction Ignore
+    Copy-Item $activityLog "$Results\$suite-failure-$number-activity.jsonl" -ErrorAction Ignore
     if ($Trouble.Kind -eq 'hangs')
     {
         $failure.dump = "hang-$number.dmp"

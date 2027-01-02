@@ -114,7 +114,7 @@ function Show-Settings
 }
 
 $edges = 'left', 'bottom', 'right', 'top'
-Part 'Edges' (Get-BaseSettings) {
+Part 'Edges' (Get-BaseSettings @{ settingsUIHost = 'tab' }) {
     Step 'open tabs and panes' {
         foreach ($action in @(
                 @{ action = 'splitPane'; split = 'right' }, @{ action = 'splitPane'; split = 'down'; type = 'snippets' }, @{ action = 'newTab'; type = 'scratchpad' }, @{ action = 'newTab'; type = 'activity' }
@@ -129,7 +129,7 @@ Part 'Edges' (Get-BaseSettings) {
         # It follows the theme from corner to corner, and a shell doesn't.
         Step "tabs: $edge, go to the Settings" { [void](Invoke-Action @{ action = 'openSettings'; target = 'settingsUI' }) }
         Step "tabs: $edge" {
-            Write-File 'settings.json' (Get-BaseSettings @{ tabPosition = $edge })
+            Write-File 'settings.json' (Get-BaseSettings @{ tabPosition = $edge; settingsUIHost = 'tab' })
             [void](Wait-For "the tabs: $edge" { Test-Edge $edge })
         }
         foreach ($light in $false, $true)

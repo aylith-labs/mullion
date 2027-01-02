@@ -44,7 +44,7 @@ function Get-Commands($List, $With)
 }
 
 # The palette does this without asking, and the pipe does not take some of these from outside. Inside a list it does.
-$wrapped = 'newWindow', 'popOutPane', 'paste', 'openOutsideControl', 'globalSummon', 'quakeMode', 'restoreLastClosed', 'moveTab new', 'movePane new', 'moveTabGroup new'
+$wrapped = 'newWindow', 'popOutPane', 'paste', 'openOutsideControl', 'globalSummon', 'quakeMode', 'restoreLastClosed', 'moveTab new', 'movePane new', 'moveTabGroup new', 'openSettings settingsUI'
 
 $two = @{ profiles = @{ list = @(@{ guid = $shell; name = 'Check shell'; commandline = 'cmd.exe /d /k prompt ready$G' }, @{ guid = '{22222222-2222-4222-8222-222222222222}'; name = 'Other shell'; commandline = 'cmd.exe /d /k prompt ready$G' }) } }
 

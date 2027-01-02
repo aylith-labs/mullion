@@ -5,7 +5,8 @@ $seen = [Collections.Generic.HashSet[string]]::new()
 
 function Open-Settings
 {
-    $answer = Invoke-Action @{ action = 'openSettings'; target = 'settingsUI' }
+    # They open in a window of their own, and the pipe takes that inside a list only.
+    $answer = Invoke-Action @{ action = 'multipleActions'; actions = @(@{ action = 'openSettings'; target = 'settingsUI' }) }
     if (-not $answer.handled) { throw "openSettings was answered with $($answer | ConvertTo-Json -Compress)" }
     $settings = Wait-For 'the Settings' { Find-Settings } 30
     Write-Log "      they are in $($settings.Process)"
