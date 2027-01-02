@@ -52,7 +52,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             const auto& image = state->image;
             const auto scroll = state->scroll.get();
-            if (!image || !scroll || state->compact || state->width <= 0 || state->height <= 0) return;
+            if (!image || !scroll || state->width <= 0 || state->height <= 0) return;
+            if (state->compact)
+            {
+                // It takes the width of the card. A small one is not blown up to that.
+                image.MaxWidth(state->width);
+                return;
+            }
             double scale = 1;
             if (state->fit)
             {
@@ -82,7 +88,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 const auto size = page.Size();
                 if (size.Width <= 0 || size.Height <= 0 || size.Height / size.Width > 16)
                     throw hresult_error(E_FAIL, L"Page dimensions exceed the preview limit.");
-                const auto width = std::min(state->compact ? 640u : 1600u, static_cast<uint32_t>(std::sqrt(16000000.0 * size.Width / size.Height)));
+                const auto width = std::min(state->compact ? 1280u : 1600u, static_cast<uint32_t>(std::sqrt(16000000.0 * size.Width / size.Height)));
                 options.DestinationWidth(std::max(1u, width));
                 co_await page.RenderToStreamAsync(stream, options);
                 page.Close();
@@ -252,7 +258,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             Automation::AutomationProperties::SetName(image, preview.Title());
             state->image = image;
             scroll.Content(image);
-            if (!compact)
+            if (compact)
+            {
+                // Without this it is as wide as it was drawn, and the card cuts it off.
+                scroll.HorizontalScrollMode(Controls::ScrollMode::Disabled);
+                scroll.HorizontalScrollBarVisibility(Controls::ScrollBarVisibility::Disabled);
+            }
+            else
             {
                 scroll.ZoomMode(Controls::ZoomMode::Enabled);
                 scroll.MinZoomFactor(0.25f);
