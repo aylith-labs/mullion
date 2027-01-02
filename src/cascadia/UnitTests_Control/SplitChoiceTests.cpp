@@ -18,6 +18,7 @@ namespace ControlUnitTests
 
         TEST_METHOD(SplitsWithoutASize);
         TEST_METHOD(AsksWhenThereIsASize);
+        TEST_METHOD(DoesNotAskAboutOneThatComesBack);
 
         enum class Direction
         {
@@ -26,9 +27,9 @@ namespace ControlUnitTests
             Down
         };
 
-        static std::optional<Direction> _choose(const Direction wanted, const float width, const float height, const std::optional<Direction> fits, int& asked)
+        static std::optional<Direction> _choose(const Direction wanted, const float width, const float height, const std::optional<Direction> fits, int& asked, const bool comesBack = false)
         {
-            return ::TerminalApp::SplitChoice::Choose(wanted, Direction::Automatic, Direction::Right, width, height, [&]() {
+            return ::TerminalApp::SplitChoice::Choose(wanted, Direction::Automatic, Direction::Right, width, height, comesBack, [&]() {
                 ++asked;
                 return fits;
             });
@@ -54,5 +55,14 @@ namespace ControlUnitTests
         VERIFY_IS_TRUE(_choose(Direction::Automatic, 800, 600, Direction::Down, asked) == Direction::Down);
         VERIFY_IS_FALSE(_choose(Direction::Right, 20, 20, std::nullopt, asked).has_value());
         VERIFY_ARE_EQUAL(2, asked);
+    }
+
+    // After a crash its program still runs, and would end with the pane that there is no room for.
+    void SplitChoiceTests::DoesNotAskAboutOneThatComesBack()
+    {
+        auto asked = 0;
+        VERIFY_IS_TRUE(_choose(Direction::Down, 800, 20, std::nullopt, asked, true) == Direction::Down);
+        VERIFY_IS_TRUE(_choose(Direction::Right, 20, 600, std::nullopt, asked, true) == Direction::Right);
+        VERIFY_ARE_EQUAL(0, asked);
     }
 }

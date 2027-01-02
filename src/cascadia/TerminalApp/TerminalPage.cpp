@@ -3837,9 +3837,10 @@ namespace winrt::TerminalApp::implementation
 
         layout.LaunchMode({ mode });
 
-        // Only save the content size because the tab size will be added on load.
+        // Only save the content size because the tab size will be added on load. A note above the
+        // content goes away again. Without its height the window would come back smaller each time.
         const auto contentWidth = static_cast<float>(_tabContent.ActualWidth());
-        const auto contentHeight = static_cast<float>(_tabContent.ActualHeight());
+        const auto contentHeight = static_cast<float>(_tabContent.ActualHeight() + InfoBarPanel().ActualHeight());
         const winrt::Windows::Foundation::Size windowSize{ contentWidth, contentHeight };
 
         layout.InitialSize(windowSize);
@@ -4496,7 +4497,8 @@ namespace winrt::TerminalApp::implementation
         const winrt::Windows::Foundation::Size availableSpace{ contentWidth, contentHeight };
 
         // A window that is being restored may split before it has a size.
-        const auto realSplitType = ::TerminalApp::SplitChoice::Choose(splitDirection, SplitDirection::Automatic, SplitDirection::Right, contentWidth, contentHeight, [&]() {
+        const auto comesBack = ::TerminalApp::ActivityCause::Current().cause == L"restore";
+        const auto realSplitType = ::TerminalApp::SplitChoice::Choose(splitDirection, SplitDirection::Automatic, SplitDirection::Right, contentWidth, contentHeight, comesBack, [&]() {
             return activeTab->PreCalculateCanSplit(splitDirection, splitSize, availableSpace);
         });
         if (!realSplitType)

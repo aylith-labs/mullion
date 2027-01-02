@@ -30,8 +30,8 @@ $guid = '{11111111-1111-4111-8111-111111111111}'
     profiles = @{ list = @(@{ guid = $guid; name = 'Prompt'; commandline = 'cmd.exe /k prompt $G' }) }
 } | ConvertTo-Json -Depth 9 | Set-Content "$settings\settings.json" -Encoding utf8
 
-# The keeper runs from a copy beside the settings.
-function Get-Keeper { @(Get-CimInstance Win32_Process -Filter "Name='mullion-keeper.exe'") }
+# The keeper runs from a copy beside the settings. test.ps1 can have left one of its own.
+function Get-Keeper { @(Get-CimInstance Win32_Process -Filter "Name='mullion-keeper.exe'" | Where-Object { $_.ExecutablePath -like "$settings\*" }) }
 
 try
 {
@@ -59,7 +59,7 @@ try
     $second = Wait-Again $first
     Test-That 'Mullion starts again by itself' ($second -ne 0)
     if (-not $second) { throw 'nothing to look at' }
-    "     as package '$([Test.Package]::Of((Get-Process -Id $second).Handle))'"
+    Test-That 'as the same package' ([Test.Package]::Of((Get-Process -Id $second).Handle) -eq $Package)
     Test-That 'with the program from before' ($null -ne (Wait-For 30 { (Get-Pane $second).pid -contains $pane.pid }))
     Start-Sleep 3
     Save-Screen 'packaged-2'

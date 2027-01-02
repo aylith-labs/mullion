@@ -10,6 +10,9 @@
 // came back without its splits, and its next save made that permanent. Without a size
 // the split is made. The panes share out whatever the page gets.
 //
+// A pane that comes back isn't asked about at all. It had its place before, a note above it may
+// take the room only for now, and the program in it may still run: without a pane it would end.
+//
 // Pure std, header-only: Control.Unit.Tests includes it directly.
 
 #pragma once
@@ -22,9 +25,9 @@ namespace TerminalApp::SplitChoice
     // never `automatic`, or nothing when there is no room for two panes. `fallback` is what
     // `automatic` becomes without a size.
     template<typename Direction, typename Fits>
-    std::optional<Direction> Choose(const Direction wanted, const Direction automatic, const Direction fallback, const float width, const float height, Fits&& fits)
+    std::optional<Direction> Choose(const Direction wanted, const Direction automatic, const Direction fallback, const float width, const float height, const bool comesBack, Fits&& fits)
     {
-        if (width > 0 && height > 0)
+        if (width > 0 && height > 0 && !comesBack)
         {
             return fits();
         }

@@ -677,7 +677,9 @@ bool AppHost::_applyRememberedGeometry(const HWND hwnd, LaunchMode& launchMode)
         _avoidPoppedOutWindows(*_windowManager, proposed, monitorInfo.rcWork);
     }
 
-    proposed = IslandWindow::ClampRectToWorkArea(proposed, monitorInfo.rcWork, _window->GetTotalNonClientExclusiveSize(dpix));
+    // Only the borders that nobody sees may be outside. The other size has the title bar in it, once
+    // there is one.
+    proposed = IslandWindow::ClampRectToWorkArea(proposed, monitorInfo.rcWork, _window->GetNonClientFrame(dpix).size());
 
     LOG_LAST_ERROR_IF(!SetWindowPos(hwnd,
                                     nullptr,
@@ -1126,7 +1128,7 @@ void AppHost::ShowBeside(const HWND other)
         const auto height = std::min<LONG>(MulDiv(800, dpi, USER_DEFAULT_SCREEN_DPI), info.rcWork.bottom - info.rcWork.top);
         const auto left = (over.left + over.right - width) / 2;
         const auto top = (over.top + over.bottom - height) / 2;
-        const auto rect = IslandWindow::ClampRectToWorkArea({ left, top, left + width, top + height }, info.rcWork, _window->GetTotalNonClientExclusiveSize(dpi));
+        const auto rect = IslandWindow::ClampRectToWorkArea({ left, top, left + width, top + height }, info.rcWork, _window->GetNonClientFrame(dpi).size());
         LOG_IF_WIN32_BOOL_FALSE(SetWindowPos(hwnd, nullptr, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOZORDER));
         _window->RefreshCurrentDPI();
     }

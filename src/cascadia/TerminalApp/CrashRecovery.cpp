@@ -10,6 +10,7 @@
 
 #include <ActivityLog.h>
 #include <LibraryResources.h>
+#include <WtExeUtils.h>
 
 #include <appmodel.h>
 #include <winevt.h>
@@ -63,9 +64,15 @@ namespace
         return wil::GetModuleFileNameW<std::wstring>(nullptr);
     }
 
-    // What the keeper has to start. A package can't be started by the path of its program.
+    // What the keeper has to start. A package can't be started by the path of its program. Its alias
+    // is started like any program, with the rights that the keeper has. The user can turn that off,
+    // and then the shell starts the package.
     std::wstring whatToStart()
     {
+        if (IsPackaged() && GetFileAttributesW(GetWtExePath().c_str()) != INVALID_FILE_ATTRIBUTES)
+        {
+            return GetWtExePath();
+        }
         wchar_t id[APPLICATION_USER_MODEL_ID_MAX_LENGTH]{};
         auto length = gsl::narrow_cast<UINT32>(std::size(id));
         if (GetCurrentApplicationUserModelId(&length, &id[0]) == ERROR_SUCCESS)

@@ -10,9 +10,6 @@ on:
       build:
         description: 'The Build run to test. Empty for the newest good one on this branch'
         required: false
-  push:
-    branches: [contain-crashes]
-    paths: ['tools/crash-recovery/**', '.github/workflows/crash-recovery.yml']
 
 permissions:
   contents: read

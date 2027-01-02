@@ -231,7 +231,10 @@ try
     Start-Sleep 1
     $clicked = (Invoke-Click $fourth 'Control pipe activity' 'Button') -and (Invoke-Click $fourth 'Show all in Activity')
     Save-Screen '6-page'
-    Test-That 'a button in a terminal window shows its page there' ($clicked -and $null -ne (Wait-For 10 { [TestWatch]::InFront() -eq $shown -and (Get-Names $shown) -match 'Control pipe' }))
+    Test-That 'a button in a terminal window shows its page there' ($clicked -and $null -ne (Wait-For 10 { [TestWatch]::InFront() -eq $shown -and (Get-Names $shown) -match '^Refused \d' }))
+    $place = (Get-Window $shown)[0]
+    "     they are at $($place.Place)"
+    Test-That 'with the title bar on the screen' ($place.Rect.Top -ge 0)
 
     # A change, which is not saved at first.
     Test-That 'another page' ((Invoke-Click $shown 'Interaction' 'ListItem'))
@@ -276,6 +279,9 @@ try
     $sixth = Wait-Again $fifth
     Test-That 'a crash is not theirs alone there, but the programs stay' ($sixth -and (Wait-Programs $sixth))
     Start-Sleep 3
+    $now = @(Get-Window $sixth | ForEach-Object Place | Sort-Object)
+    "     windows at $($now -join ' and ')"
+    Test-That 'the windows are as large as before the first crash' (($now -join ' ') -eq ($places -join ' '))
     Save-Screen '10-after-settings'
     $names = Get-Names $sixth
     Test-That 'they are left out, and the note says so' ($names -notcontains 'Startup' -and @($names -match 'Settings caused it').Count -gt 0)

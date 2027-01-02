@@ -25,6 +25,12 @@ public static class TestWatch
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window, IntPtr dc);
     [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc, int x, int y);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int width, int height);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr what);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr what);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, uint how);
 
     // Those that have terminals or Settings in them, and can be seen.
     public static List<Window> Windows()
@@ -80,12 +86,20 @@ public static class TestWatch
 
     static int Colours(Rect rect)
     {
+        // All at once: one pixel of the screen takes as long as all of them, a frame.
         var seen = new HashSet<uint>();
         var screen = GetDC(IntPtr.Zero);
-        for (var y = rect.Top + 60; y < Math.Min(rect.Bottom, rect.Top + 260); y += 9)
+        var copy = CreateCompatibleDC(screen);
+        var picture = CreateCompatibleBitmap(screen, 120, 200);
+        var before = SelectObject(copy, picture);
+        BitBlt(copy, 0, 0, 120, 200, screen, rect.Left + 20, rect.Top + 60, 0x00CC0020);
+        for (var y = 0; y < 200; y += 9)
         {
-            for (var x = rect.Left + 20; x < rect.Left + 140; x += 5) { seen.Add(GetPixel(screen, x, y)); }
+            for (var x = 0; x < 120; x += 5) { seen.Add(GetPixel(copy, x, y)); }
         }
+        SelectObject(copy, before);
+        DeleteObject(picture);
+        DeleteDC(copy);
         ReleaseDC(IntPtr.Zero, screen);
         return seen.Count;
     }

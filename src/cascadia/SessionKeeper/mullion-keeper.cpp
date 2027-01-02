@@ -263,7 +263,11 @@ namespace
     {
         if (!program.starts_with(L"shell:"))
         {
-            const auto directory = program.substr(0, program.find_last_of(L'\\'));
+            // The alias of a package is in a folder where nobody works.
+            const auto isAlias = program.find(L"\\Microsoft\\WindowsApps\\") != std::wstring::npos;
+            wchar_t home[MAX_PATH]{};
+            const auto length = isAlias ? GetEnvironmentVariableW(L"USERPROFILE", &home[0], MAX_PATH) : 0;
+            const auto directory = length && length < MAX_PATH ? std::wstring{ &home[0] } : program.substr(0, program.find_last_of(L'\\'));
             auto commandline = L"\"" + program + L"\"";
             STARTUPINFOW startup{ .cb = sizeof(startup) };
             wil::unique_process_information process;
@@ -271,7 +275,7 @@ namespace
             return;
         }
 
-        // A package can only be started by its name. Nothing else here needs the shell.
+        // A package without an alias can only be started by its name. Nothing else here needs the shell.
         const wil::unique_hmodule shell{ LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32) };
         THROW_LAST_ERROR_IF(!shell);
         const auto execute = reinterpret_cast<decltype(&ShellExecuteExW)>(GetProcAddress(shell.get(), "ShellExecuteExW"));
