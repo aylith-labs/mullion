@@ -25,6 +25,7 @@ namespace ControlUnitTests
         TEST_METHOD(RepliesSayWhatHappened);
         TEST_METHOD(AnswersOutliveTheProcess);
         TEST_METHOD(TwoMullionsShareAFile);
+        TEST_METHOD(TheSettingsAreAnotherProcess);
         TEST_METHOD(ABrokenFileAsksForEverythingAndStaysSo);
         TEST_METHOD(ADeletedFileUnblocksNobody);
         TEST_METHOD(AFileInUseIsNotWrittenOver);
@@ -208,6 +209,58 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(Time{ 0 }, service->Look([](const Gate& gate) { return gate.AllowAllUntil(); }));
         VERIFY_IS_TRUE(service->Forget(service->Look([](const Gate& gate) { return gate.Programs().at(0).id; })));
         VERIFY_IS_FALSE(fixture.Make()->Submit(_deck(), _type())->IsDecided());
+    }
+
+    void OutsideControlServiceTests::TheSettingsAreAnotherProcess()
+    {
+        Fixture fixture;
+        const auto terminals = fixture.Make();
+        const auto settings = fixture.Make();
+        const auto ticket = terminals->Submit(_deck(), _type());
+        VERIFY_IS_TRUE(_answer(fixture, *terminals, Answer::AlwaysInThisTab).done);
+        terminals->Completed(*ticket, true, L"ok");
+        terminals->AllowAll(60);
+
+        // None of this is in the file.
+        const auto shared = ReadShared(WriteShared(terminals->Share()));
+        VERIFY_IS_TRUE(shared.has_value());
+        settings->Show(*shared);
+        const auto here = terminals->Look([](const Gate& gate) { return gate.Programs(); });
+        const auto there = settings->Look([](const Gate& gate) { return gate.Programs(); });
+        VERIFY_ARE_EQUAL(size_t{ 1 }, here.size());
+        VERIFY_ARE_EQUAL(size_t{ 1 }, there.size());
+        VERIFY_IS_TRUE(there[0].temporary && there[0].id == here[0].id && there[0].tie == here[0].tie && there[0].path == here[0].path);
+        VERIFY_IS_TRUE(there[0].grants == here[0].grants && there[0].kinds == here[0].kinds && there[0].until == here[0].until);
+        VERIFY_ARE_EQUAL(fixture.time.load() + Hour, settings->Look([](const Gate& gate) { return gate.AllowAllUntil(); }));
+        VERIFY_ARE_EQUAL(size_t{ 1 }, settings->Look([](const Gate& gate) { return gate.Activity().size(); }));
+        VERIFY_IS_TRUE(settings->Look([](const Gate& gate) { return gate.Activity().front().client.IsOwnProgram(); }));
+
+        // What is pressed there has to end it here.
+        const auto like = settings->Look([&](const Gate& gate) { return gate.TemporaryLike(there[0].id); });
+        VERIFY_ARE_EQUAL(size_t{ 1 }, like.size());
+        Wish forget;
+        forget.what = Wish::What::Forget;
+        forget.program = like[0];
+        terminals->Fulfil(*ReadWish(WriteWish(forget)));
+        Wish stop;
+        stop.what = Wish::What::StopAllowAll;
+        terminals->Fulfil(*ReadWish(WriteWish(stop)));
+        VERIFY_IS_TRUE(terminals->Look([](const Gate& gate) { return gate.Programs().empty(); }));
+        VERIFY_IS_FALSE(terminals->Submit(_deck(), _type())->IsDecided());
+
+        // The rest is, and only has to be read. Nothing is told that isn't new, or the two would
+        // never stop.
+        settings->SetKind(Kind::Type, Rule::Block);
+        terminals->Fulfil(*ReadWish("{}"));
+        VERIFY_IS_TRUE(terminals->Look([](const Gate& gate) { return gate.GetSettings().kinds[Gate::Index(Kind::Type)] == Rule::Block; }));
+        fixture.changes = 0;
+        terminals->Fulfil(*ReadWish("{}"));
+        VERIFY_ARE_EQUAL(0u, fixture.changes.load());
+
+        VERIFY_IS_FALSE(ReadShared("{}").has_value());
+        VERIFY_IS_FALSE(ReadShared("").has_value());
+        VERIFY_IS_FALSE(ReadWish("[]").has_value());
+        VERIFY_IS_FALSE(ReadWish("{\"what\":9}").has_value());
     }
 
     void OutsideControlServiceTests::TwoMullionsShareAFile()

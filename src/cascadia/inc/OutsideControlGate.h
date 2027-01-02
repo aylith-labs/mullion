@@ -1351,6 +1351,41 @@ namespace OutsideGate
 
         Time AllowAllUntil() const noexcept { return _allowAllUntil; }
 
+        // ---- the Settings, in a process of their own -------------------------
+
+        // What the process with the terminals has besides the file
+        // (OutsideControlShare.h). That one decides, and this one shows it.
+        void Show(Time allowAllUntil, std::vector<Program> temporary, std::vector<Entry> asked)
+        {
+            _allowAllUntil = allowAllUntil;
+            std::erase_if(_programs, [](const Program& program) { return program.temporary; });
+            for (auto& program : temporary)
+            {
+                program.temporary = true;
+                _programs.push_back(std::move(program));
+            }
+            _activity.assign(std::make_move_iterator(asked.begin()), std::make_move_iterator(asked.end()));
+            _changes |= ChangedAllowAll | ChangedPrograms | ChangedActivity;
+        }
+
+        // Those of them that Forget would take away with this one.
+        std::vector<uint64_t> TemporaryLike(uint64_t id) const
+        {
+            std::vector<uint64_t> out;
+            const auto found = std::find_if(_programs.begin(), _programs.end(), [&](const Program& program) { return program.id == id; });
+            if (found != _programs.end())
+            {
+                for (const auto& other : _programs)
+                {
+                    if (other.temporary && (other.id == id || (found->tie == Tie::Key && other.tie == Tie::Key && SameHash(other.keyHash, found->keyHash))))
+                    {
+                        out.push_back(other.id);
+                    }
+                }
+            }
+            return out;
+        }
+
         // ---- programs --------------------------------------------------------
 
         const std::vector<Program>& Programs() const noexcept { return _programs; }

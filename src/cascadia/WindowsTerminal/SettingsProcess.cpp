@@ -123,6 +123,11 @@ void SettingsProcess::Tell(const Protocol::Message& message) const
     }
 }
 
+bool SettingsProcess::IsVisible() const noexcept
+{
+    return _visible;
+}
+
 std::optional<SettingsProcess::Ended> SettingsProcess::OnEnded()
 {
     DWORD exitCode = 0;

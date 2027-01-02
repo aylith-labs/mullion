@@ -444,9 +444,19 @@ namespace Microsoft.Terminal.Settings.Model
         Windows.Foundation.Collections.IVectorView<String> Actions { get; };
     }
 
+    delegate void OutsideWishHandler(String wish);
+
     [default_interface] runtimeclass OutsideControl
     {
         static OutsideControl SharedInstance();
+
+        // For the process with the terminals and the one with the Settings, see
+        // OutsideControlShare.h. What the first has and the file doesn't...
+        String Share();
+        void Fulfil(String wish);
+        // ...is shown by the second, which then only wishes for what it changes.
+        void Show(String shared);
+        void Wishes(OutsideWishHandler handler);
 
         // On whichever thread changed something. What is read afterwards is a
         // copy that doesn't change under its reader.

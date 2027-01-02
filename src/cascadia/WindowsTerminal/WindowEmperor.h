@@ -143,6 +143,7 @@ private:
     bool _focusWaitingProgram() const;
     void _setupAumid(const std::wstring& aumid);
     void _followOutsideControl();
+    void _shareOutsideControl() const;
     struct InFront
     {
         uint64_t pane{ 0 };

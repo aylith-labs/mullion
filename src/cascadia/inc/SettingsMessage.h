@@ -34,6 +34,7 @@ namespace Mullion::SettingsProcess
         OutsideTest,
         // Both ways
         StreamerMode, // "on"
+        OutsideControl, // "argument" as in OutsideControlShare.h: to the Settings what holds, and from them what to do
     };
 
     struct Message
@@ -77,7 +78,7 @@ namespace Mullion::SettingsProcess
             text.remove_prefix(length + 1);
         }
         const auto kind = std::wcstoul(fields[0].c_str(), nullptr, 10);
-        if (fields[0].empty() || kind > static_cast<uint32_t>(Kind::StreamerMode))
+        if (fields[0].empty() || kind > static_cast<uint32_t>(Kind::OutsideControl))
         {
             return std::nullopt;
         }

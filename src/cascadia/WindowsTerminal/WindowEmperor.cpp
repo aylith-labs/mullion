@@ -619,6 +619,14 @@ void WindowEmperor::_followOutsideControl()
     // Before anything is read: what changes from here on posts again.
     _outsidePosted->store(false);
 
+    if (_settingsOnly)
+    {
+        // Something was changed here and saved, or this is the echo of what the terminals said.
+        // They ask nobody and raise nothing if the file is the one they know.
+        SettingsProcess::SendSoon(_findTerminals(), _window.get(), { .kind = ::Mullion::SettingsProcess::Kind::OutsideControl, .argument = L"{}" });
+        return;
+    }
+
     const auto& control = _controlPipeAsking->Control();
     if (!control)
     {
@@ -641,6 +649,7 @@ void WindowEmperor::_followOutsideControl()
         _outsideTimer.Interval(std::chrono::milliseconds{ std::clamp<int64_t>(next, 20, 60'000) });
         _outsideTimer.Start();
     }
+    _shareOutsideControl();
 
     // Somebody goes to that tab by a click, a key, the taskbar or another
     // program's window closing. Looking a few times a second, for as long as it
@@ -2772,6 +2781,15 @@ void WindowEmperor::_setupServices(const CascadiaSettings& settings)
     _settingsProcess->KeepReady(settings.WindowSettingsDefaults().SettingsUIHost() == SettingsUIHost::Window);
 }
 
+// The page in the process of the Settings shows more than what is in the file.
+void WindowEmperor::_shareOutsideControl() const
+{
+    if (const auto& control = _controlPipeAsking->Control(); control && _settingsProcess && _settingsProcess->IsVisible())
+    {
+        _settingsProcess->Tell({ .kind = ::Mullion::SettingsProcess::Kind::OutsideControl, .argument = std::wstring{ control.Share() } });
+    }
+}
+
 void WindowEmperor::_fromSettings(const HWND sender, const ::Mullion::SettingsProcess::Message& message)
 {
     using Kind = ::Mullion::SettingsProcess::Kind;
@@ -2779,6 +2797,13 @@ void WindowEmperor::_fromSettings(const HWND sender, const ::Mullion::SettingsPr
     {
     case Kind::Ready:
         _settingsProcess->Receive(sender, message);
+        _shareOutsideControl();
+        break;
+    case Kind::OutsideControl:
+        if (const auto& control = _controlPipeAsking->Control())
+        {
+            control.Fulfil(winrt::hstring{ message.argument });
+        }
         break;
     case Kind::State:
         ApplicationState::SharedInstance().MergeSettingsState(winrt::hstring{ message.argument });
@@ -2902,6 +2927,9 @@ void WindowEmperor::_fromTerminals(const ::Mullion::SettingsProcess::Message& me
     case Kind::StreamerMode:
         winrt::Microsoft::Terminal::Control::StreamerMode::On(message.on);
         break;
+    case Kind::OutsideControl:
+        winrt::Microsoft::Terminal::Settings::Model::OutsideControl::SharedInstance().Show(winrt::hstring{ message.argument });
+        break;
     default:
         break;
     }
@@ -2939,6 +2967,13 @@ void WindowEmperor::_openSettingsOnly()
     _followTerminals();
     _app.Logic().OutsideTestRequested([this](auto&&, auto&&) {
         SettingsProcess::SendSoon(_findTerminals(), _window.get(), { .kind = ::Mullion::SettingsProcess::Kind::OutsideTest });
+    });
+    const auto outside = winrt::Microsoft::Terminal::Settings::Model::OutsideControl::SharedInstance();
+    outside.Wishes([this](const winrt::hstring& wish) {
+        SettingsProcess::SendSoon(_findTerminals(), _window.get(), { .kind = ::Mullion::SettingsProcess::Kind::OutsideControl, .argument = std::wstring{ wish } });
+    });
+    _outsideChanged = outside.Changed(winrt::auto_revoke, [this](auto&&, auto&&) {
+        FollowOutsideControl();
     });
 
     // SettingsUITab, and not SettingsUI, which can ask for another window.

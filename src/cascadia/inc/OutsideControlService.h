@@ -10,6 +10,7 @@
 #pragma once
 
 #include "OutsideControlIdentity.h"
+#include "OutsideControlShare.h"
 #include "OutsideControlStore.h"
 
 #include <map>
@@ -366,6 +367,74 @@ namespace OutsideGate
         void StopAllowAll()
         {
             _do([&]() { _gate.StopAllowAll(); });
+        }
+
+        // ---- the Settings, in a process of their own ---------------------------
+
+        // In the one with the terminals: what isn't in the file.
+        Shared Share()
+        {
+            const std::scoped_lock lock{ _lock };
+            Shared out;
+            out.allowAllUntil = _gate.AllowAllUntil();
+            for (const auto& program : _gate.Programs())
+            {
+                if (program.temporary)
+                {
+                    out.temporary.push_back(program);
+                }
+            }
+            for (const auto& entry : _gate.Activity())
+            {
+                const auto& client = entry.client;
+                if (out.asked.size() == MaxShared)
+                {
+                    break;
+                }
+                if (client.IsOwnProgram() && std::none_of(out.asked.begin(), out.asked.end(), [&](const Entry& other) { return other.client.path == client.path; }))
+                {
+                    Entry asked;
+                    asked.when = entry.when;
+                    asked.name = entry.name;
+                    asked.client.host = client.host;
+                    asked.client.path = client.path;
+                    asked.client.publisher = client.publisher;
+                    asked.client.hash = client.hash;
+                    out.asked.push_back(std::move(asked));
+                }
+            }
+            return out;
+        }
+
+        void Fulfil(const Wish& wish)
+        {
+            switch (wish.what)
+            {
+            case Wish::What::AllowAll:
+                AllowAll(wish.minutes);
+                break;
+            case Wish::What::StopAllowAll:
+                StopAllowAll();
+                break;
+            case Wish::What::Forget:
+                Forget(wish.program);
+                break;
+            case Wish::What::SetRule:
+                SetProgramKind(wish.program, wish.kind, wish.rule);
+                break;
+            default:
+                _do([&]() { _locked([&]() { _sync(); }); });
+                break;
+            }
+        }
+
+        // In the one with the Settings.
+        void Show(Shared shared)
+        {
+            _do([&]() {
+                _locked([&]() { _sync(); });
+                _gate.Show(shared.allowAllUntil, std::move(shared.temporary), std::move(shared.asked));
+            });
         }
 
         void SetKind(Kind kind, Rule rule)

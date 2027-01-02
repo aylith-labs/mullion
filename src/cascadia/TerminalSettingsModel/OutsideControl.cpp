@@ -391,11 +391,47 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     void OutsideControl::AllowAll(uint32_t minutes)
     {
         _service->AllowAll(minutes);
+        _wish({ .what = Gate::Wish::What::AllowAll, .minutes = minutes });
     }
 
     void OutsideControl::StopAllowAll()
     {
         _service->StopAllowAll();
+        _wish({ .what = Gate::Wish::What::StopAllowAll });
+    }
+
+    hstring OutsideControl::Share()
+    {
+        return winrt::to_hstring(Gate::WriteShared(_service->Share()));
+    }
+
+    void OutsideControl::Fulfil(const hstring& wish)
+    {
+        if (const auto read = Gate::ReadWish(winrt::to_string(wish)))
+        {
+            _service->Fulfil(*read);
+        }
+    }
+
+    void OutsideControl::Show(const hstring& shared)
+    {
+        if (auto read = Gate::ReadShared(winrt::to_string(shared)))
+        {
+            _service->Show(std::move(*read));
+        }
+    }
+
+    void OutsideControl::Wishes(const Model::OutsideWishHandler& handler)
+    {
+        _wishes = handler;
+    }
+
+    void OutsideControl::_wish(const Gate::Wish& wish) const
+    {
+        if (_wishes)
+        {
+            _wishes(winrt::to_hstring(Gate::WriteWish(wish)));
+        }
     }
 
     uint32_t OutsideControl::SaveError()
@@ -459,12 +495,24 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         {
             throw winrt::hresult_invalid_argument{};
         }
-        return _service->SetProgramKind(program, _kind(kind), static_cast<Gate::Rule>(rule));
+        const auto like = _service->Look([&](const Gate::Gate& gate) { return gate.TemporaryLike(program); });
+        const auto done = _service->SetProgramKind(program, _kind(kind), static_cast<Gate::Rule>(rule));
+        if (done && std::find(like.begin(), like.end(), program) != like.end())
+        {
+            _wish({ .what = Gate::Wish::What::SetRule, .program = program, .kind = _kind(kind), .rule = static_cast<Gate::Rule>(rule) });
+        }
+        return done;
     }
 
     bool OutsideControl::Forget(uint64_t program)
     {
-        return _service->Forget(program);
+        const auto like = _service->Look([&](const Gate::Gate& gate) { return gate.TemporaryLike(program); });
+        const auto done = _service->Forget(program);
+        for (const auto temporary : like)
+        {
+            _wish({ .what = Gate::Wish::What::Forget, .program = temporary });
+        }
+        return done;
     }
 
     uint64_t OutsideControl::AddProgram(const hstring& path)

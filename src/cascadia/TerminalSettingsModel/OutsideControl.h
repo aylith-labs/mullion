@@ -307,6 +307,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         bool TakeBack(uint64_t undo);
         Model::OutsideTicket AskTest(uint64_t tab, const hstring& session, const hstring& tabTitle, const hstring& text, const hstring& reason, const hstring& where);
 
+        hstring Share();
+        void Fulfil(const hstring& wish);
+        void Show(const hstring& shared);
+        void Wishes(const Model::OutsideWishHandler& handler);
+
         int64_t AllowAllUntil();
         void AllowAll(uint32_t minutes);
         void StopAllowAll();
@@ -347,11 +352,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
     private:
         void _raise(uint32_t changes);
+        void _wish(const ::OutsideGate::Wish& wish) const;
 
         // Not til::typed_event: this is raised on the pipe's threads while
         // windows come and go on theirs.
         winrt::event<Windows::Foundation::TypedEventHandler<Model::OutsideControl, Model::OutsideChange>> _changed;
         std::shared_ptr<::OutsideGate::Service> _service;
+        // Only in the process of the Settings, and set before anything else.
+        Model::OutsideWishHandler _wishes{ nullptr };
     };
 }
 

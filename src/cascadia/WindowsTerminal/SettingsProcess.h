@@ -25,6 +25,7 @@ public:
     bool Show(::Mullion::SettingsProcess::Message request);
     void Receive(HWND sender, const ::Mullion::SettingsProcess::Message& message);
     void Tell(const ::Mullion::SettingsProcess::Message& message) const;
+    bool IsVisible() const noexcept;
 
     struct Ended
     {
