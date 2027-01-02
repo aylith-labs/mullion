@@ -7,6 +7,7 @@
 
 #include "SearchBoxControl.h"
 #include "LinkCard.h"
+#include "PageLayer.h"
 #include "RestoredLine.h"
 #include "TermControl.g.h"
 #include "../../buffer/out/search.h"

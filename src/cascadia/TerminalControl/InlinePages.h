@@ -137,6 +137,6 @@ namespace Microsoft::Terminal::WebViews
         std::shared_ptr<Page> _at(winrt::Windows::Foundation::Point point);
         std::optional<winrt::Windows::Foundation::Rect> _rectOf(const Page& page);
         void _hover(const std::shared_ptr<Page>& page);
-        void _leave(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+        void _pointerGone(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
     };
 }

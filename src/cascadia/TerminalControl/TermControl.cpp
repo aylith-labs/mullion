@@ -18,6 +18,7 @@
 #include "../../tsf/Handle.h"
 #include "LinkLabels.h"
 #include "LinkCard.h"
+#include "InlinePages.h"
 #include "StreamerMode.h"
 
 #include "TermControl.g.cpp"

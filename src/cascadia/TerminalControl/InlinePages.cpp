@@ -646,7 +646,7 @@ void InlinePages::_hover(const std::shared_ptr<Page>& page)
     }
 }
 
-void InlinePages::_leave(const WUXI::PointerRoutedEventArgs& args)
+void InlinePages::_pointerGone(const WUXI::PointerRoutedEventArgs& args)
 {
     if (const auto under = _under.lock(); under && under->view)
     {
@@ -670,7 +670,7 @@ bool InlinePages::PointerMoved(const WUXI::PointerRoutedEventArgs& args)
     const auto page = _at(args.GetCurrentPoint(layer).Position());
     if (page != _under.lock())
     {
-        _leave(args);
+        _pointerGone(args);
     }
     if (!page)
     {
@@ -729,7 +729,7 @@ void InlinePages::PointerLeft(const WUXI::PointerRoutedEventArgs& args)
 {
     if (!_pages.empty() && _pressed.expired())
     {
-        _leave(args);
+        _pointerGone(args);
     }
 }
 

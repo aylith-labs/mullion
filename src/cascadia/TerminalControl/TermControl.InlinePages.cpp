@@ -57,7 +57,7 @@ namespace
         if (!meta.IsUrl())
         {
             from += L' ';
-            from += RS_(L"PageQuestionNoNetwork");
+            from += std::wstring_view{ RS_(L"PageQuestionNoNetwork") };
         }
         return from;
     }
