@@ -198,7 +198,7 @@ namespace ControlUnitTests
         TEST_METHOD(OneBadItemIsLeftOut)
         {
             std::vector<int> made;
-            Mullion::LeaveOut::Names names;
+            LeaveOut::Names names;
             for (const auto item : { 1, 2, 3, 2, 4 })
             {
                 const auto make = [&]() {
@@ -216,12 +216,15 @@ namespace ControlUnitTests
                     }
                     return std::to_wstring(item);
                 };
-                VERIFY_ARE_EQUAL(item % 2 != 0, Mullion::LeaveOut::Try(make, name, [&](std::wstring text) {
-                                     VERIFY_IS_TRUE(std::current_exception() != nullptr);
-                                     names.Add(std::move(text));
-                                 }));
+                const auto failed = [&](std::wstring text) {
+                    VERIFY_IS_TRUE(std::current_exception() != nullptr);
+                    names.Add(std::move(text));
+                };
+                const auto worked = LeaveOut::Try(make, name, failed);
+                VERIFY_ARE_EQUAL(item % 2 != 0, worked);
             }
-            VERIFY_IS_TRUE(made == std::vector{ 1, 3 });
+            const std::vector<int> expected{ 1, 3 };
+            VERIFY_IS_TRUE(made == expected);
             VERIFY_IS_TRUE(names.Take() == L"2, ?");
             VERIFY_IS_TRUE(names.Take().empty());
 
