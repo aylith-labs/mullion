@@ -23,11 +23,6 @@ namespace
     // A program that clears the screen and draws it again gets its page back as it was.
     constexpr ULONGLONG KeepFor = 10'000;
 
-    WUXM::Brush brush(const wchar_t* name)
-    {
-        return Application::Current().Resources().Lookup(winrt::box_value(name)).try_as<WUXM::Brush>();
-    }
-
     safe_void_coroutine setPicture(WUXC::Image image, std::shared_ptr<const RichPlacement::Content> content)
     {
         namespace WSS = winrt::Windows::Storage::Streams;
@@ -377,7 +372,15 @@ void InlinePages::_show(Page& page, const Shown& shown)
     page.picture.Visibility(picture ? Visibility::Visible : Visibility::Collapsed);
     page.text.Visibility(text ? Visibility::Visible : Visibility::Collapsed);
     // So that nobody takes a page for text, or text for a page.
-    page.frame.BorderBrush(live || picture || text ? brush(L"SystemControlForegroundBaseLowBrush") : nullptr);
+    if (live || picture || text)
+    {
+        const uint8_t line = _dark ? 255 : 0;
+        page.frame.BorderBrush(WUXM::SolidColorBrush{ { 64, line, line, line } });
+    }
+    else
+    {
+        page.frame.BorderBrush(nullptr);
+    }
     page.frame.RequestedTheme(_dark ? ElementTheme::Dark : ElementTheme::Light);
 
     const auto showing = live                   ? Showing::Live :
@@ -436,11 +439,14 @@ void InlinePages::Dark(const bool dark)
     {
         for (const auto& page : _pages)
         {
-            page->frame.RequestedTheme(dark ? ElementTheme::Dark : ElementTheme::Light);
             if (page->view)
             {
                 page->view->Dark(dark);
             }
+        }
+        if (!_pages.empty())
+        {
+            _update();
         }
     }
 }

@@ -1482,7 +1482,7 @@
                         </ScrollViewer>
                         <TextBlock x:Name="PageQuestionFrom"
                                    FontSize="12"
-                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumHighBrush}"
+                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
                                    TextWrapping="Wrap" />
                         <StackPanel x:Name="PageQuestionButtons"
                                     Margin="0,10,0,0"
