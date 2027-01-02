@@ -40,6 +40,7 @@ namespace Microsoft::Terminal::LinkCard
         Number,
         Terminal,
         Follow,
+        View,
     };
 
     struct GlyphPaths
@@ -105,5 +106,7 @@ namespace Microsoft::Terminal::LinkCard
         GlyphPaths{ L"M 4.5 4 h 11 a 1.5 1.5 0 0 1 1.5 1.5 v 9 a 1.5 1.5 0 0 1 -1.5 1.5 h -11 a 1.5 1.5 0 0 1 -1.5 -1.5 v -9 a 1.5 1.5 0 0 1 1.5 -1.5 z M 6 8 l 2.5 2 L 6 12 M 10 12.5 h 4", L"" },
         // Follow
         GlyphPaths{ L"M 4 4 l 12 4.6 -5.2 2.2 -2.2 5.2 z M 11 11 l 5 5", L"" },
+        // View
+        GlyphPaths{ L"M 2.5 10 C 4.3 6.6 6.9 5 10 5 s 5.7 1.6 7.5 5 C 15.7 13.4 13.1 15 10 15 s -5.7 -1.6 -7.5 -5 z M 7.7 10 a 2.3 2.3 0 1 0 4.6 0 a 2.3 2.3 0 1 0 -4.6 0 z", L"" },
     };
 }

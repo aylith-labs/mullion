@@ -1,0 +1,249 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+#include "pch.h"
+#include "ViewerFiles.h"
+
+#include <wrl/ftm.h>
+#include <wrl/implements.h>
+
+#include <ViewerInput.h>
+
+#include "../../types/inc/utils.hpp"
+
+namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
+using namespace ::Microsoft::Terminal::WebViews;
+
+namespace
+{
+    // A piece of a file as a stream. WebView2 reads it from a thread of its own, and only
+    // as far as the page gets: a film of many gigabytes is never in memory.
+    class FilePiece final : public ::Microsoft::WRL::RuntimeClass<::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::ClassicCom>,
+                                                                  ::Microsoft::WRL::ChainInterfaces<IStream, ISequentialStream>,
+                                                                  ::Microsoft::WRL::FtmBase>
+    {
+    public:
+        FilePiece(wil::unique_hfile file, const uint64_t first, const uint64_t size) :
+            _file{ std::move(file) },
+            _first{ first },
+            _size{ size }
+        {
+        }
+
+        STDMETHODIMP Read(void* buffer, const ULONG count, ULONG* read) noexcept override
+        {
+            RETURN_HR_IF_NULL(STG_E_INVALIDPOINTER, buffer);
+            const std::scoped_lock lock{ _mutex };
+            const auto wanted = static_cast<DWORD>(std::min<uint64_t>(count, _size - _position));
+            DWORD got = 0;
+            if (wanted)
+            {
+                const auto from = _first + _position;
+                OVERLAPPED at{};
+                at.Offset = static_cast<DWORD>(from);
+                at.OffsetHigh = static_cast<DWORD>(from >> 32);
+                if (!::ReadFile(_file.get(), buffer, wanted, &got, &at))
+                {
+                    const auto error = ::GetLastError();
+                    // Somebody made the file shorter.
+                    RETURN_HR_IF(HRESULT_FROM_WIN32(error), error != ERROR_HANDLE_EOF);
+                }
+                _position += got;
+            }
+            if (read)
+            {
+                *read = got;
+            }
+            // Nothing read is the end, and WebView2 takes S_FALSE for a failure.
+            return S_OK;
+        }
+
+        STDMETHODIMP Seek(const LARGE_INTEGER move, const DWORD origin, ULARGE_INTEGER* position) noexcept override
+        {
+            const std::scoped_lock lock{ _mutex };
+            const auto base = origin == STREAM_SEEK_SET ? 0 :
+                              origin == STREAM_SEEK_CUR ? static_cast<int64_t>(_position) :
+                                                          static_cast<int64_t>(_size);
+            const auto to = base + move.QuadPart;
+            RETURN_HR_IF(STG_E_INVALIDFUNCTION, origin > STREAM_SEEK_END || to < 0);
+            _position = std::min(static_cast<uint64_t>(to), _size);
+            if (position)
+            {
+                position->QuadPart = _position;
+            }
+            return S_OK;
+        }
+
+        STDMETHODIMP Stat(STATSTG* stat, DWORD) noexcept override
+        {
+            RETURN_HR_IF_NULL(STG_E_INVALIDPOINTER, stat);
+            *stat = {};
+            stat->type = STGTY_STREAM;
+            stat->cbSize.QuadPart = _size;
+            return S_OK;
+        }
+
+        STDMETHODIMP CopyTo(IStream*, ULARGE_INTEGER, ULARGE_INTEGER*, ULARGE_INTEGER*) noexcept override { return E_NOTIMPL; }
+        STDMETHODIMP Write(const void*, ULONG, ULONG*) noexcept override { return STG_E_ACCESSDENIED; }
+        STDMETHODIMP SetSize(ULARGE_INTEGER) noexcept override { return STG_E_ACCESSDENIED; }
+        STDMETHODIMP Commit(DWORD) noexcept override { return S_OK; }
+        STDMETHODIMP Revert() noexcept override { return S_OK; }
+        STDMETHODIMP LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) noexcept override { return STG_E_INVALIDFUNCTION; }
+        STDMETHODIMP UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) noexcept override { return STG_E_INVALIDFUNCTION; }
+        STDMETHODIMP Clone(IStream**) noexcept override { return E_NOTIMPL; }
+
+    private:
+        std::mutex _mutex;
+        wil::unique_hfile _file;
+        uint64_t _first;
+        uint64_t _size;
+        uint64_t _position{ 0 };
+    };
+
+    struct Asked
+    {
+        std::wstring address;
+        std::wstring method;
+        std::wstring range;
+    };
+
+    struct Answer
+    {
+        int status{ 404 };
+        std::wstring reason{ L"Not Found" };
+        std::wstring headers;
+        winrt::com_ptr<IStream> content;
+    };
+
+    const std::filesystem::path& viewersFolder()
+    {
+        static const auto folder = std::filesystem::path{ wil::GetModuleFileNameW<std::wstring>(wil::GetModuleInstanceHandle()) }.parent_path() / L"Viewers";
+        return folder;
+    }
+
+    Answer answer(const Asked& asked, const std::wstring& file)
+    {
+        const auto get = asked.method == L"GET";
+        if (!get && asked.method != L"HEAD")
+        {
+            return { 405, L"Method Not Allowed" };
+        }
+
+        auto wanted = ViewerInput::Find(asked.address, file);
+        switch (wanted.from)
+        {
+        case ViewerInput::Wanted::From::Viewers:
+            wanted.path = (viewersFolder() / wanted.path).wstring();
+            break;
+        case ViewerInput::Wanted::From::File:
+            // Also through a link in the file system, which only the disk knows of.
+            if (::Microsoft::Console::Utils::LeadsToRemotePath(wanted.path))
+            {
+                return { 403, L"Forbidden" };
+            }
+            break;
+        default:
+            return { 403, L"Forbidden" };
+        }
+
+        wil::unique_hfile handle{ ::CreateFileW(wanted.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
+        if (!handle)
+        {
+            const auto error = ::GetLastError();
+            LOG_WIN32(error);
+            return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND || error == ERROR_BAD_NETPATH || error == ERROR_BAD_NET_NAME ?
+                       Answer{} :
+                       Answer{ 403, L"Forbidden" };
+        }
+        LARGE_INTEGER size{};
+        if (::GetFileType(handle.get()) != FILE_TYPE_DISK || !::GetFileSizeEx(handle.get(), &size))
+        {
+            return { 403, L"Forbidden" };
+        }
+
+        const auto total = static_cast<uint64_t>(size.QuadPart);
+        const auto range = ViewerInput::ReadRange(asked.range, total);
+        Answer out{ 200, L"OK" };
+        // A file that is opened again may have changed.
+        out.headers = L"Accept-Ranges: bytes\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n";
+        switch (range.kind)
+        {
+        case ViewerInput::Range::Kind::Outside:
+            out.status = 416;
+            out.reason = L"Range Not Satisfiable";
+            out.headers += fmt::format(FMT_COMPILE(L"Content-Range: bytes */{}"), total);
+            return out;
+        case ViewerInput::Range::Kind::Part:
+            out.status = 206;
+            out.reason = L"Partial Content";
+            out.headers += fmt::format(FMT_COMPILE(L"Content-Range: bytes {}-{}/{}\r\n"), range.first, range.first + range.size - 1, total);
+            break;
+        default:
+            break;
+        }
+        out.headers += fmt::format(FMT_COMPILE(L"Content-Length: {}\r\nContent-Type: {}"), range.size, ViewerInput::TypeOf(wanted.path));
+        if (get && range.size)
+        {
+            const auto piece = ::Microsoft::WRL::Make<FilePiece>(std::move(handle), range.first, range.size);
+            THROW_IF_NULL_ALLOC(piece);
+            out.content.copy_from(piece.Get());
+        }
+        return out;
+    }
+}
+
+HRESULT Microsoft::Terminal::WebViews::WatchViewerRequests(ICoreWebView2* webView)
+{
+    winrt::com_ptr<ICoreWebView2_22> webView22;
+    if (SUCCEEDED(webView->QueryInterface(webView22.put())))
+    {
+        return webView22->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
+    }
+#pragma warning(suppress : 4996) // An older WebView2 has only this one.
+    return webView->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+}
+
+safe_void_coroutine Microsoft::Terminal::WebViews::AnswerViewer(winrt::com_ptr<ICoreWebView2Environment> environment,
+                                                                winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> args,
+                                                                std::wstring file,
+                                                                winrt::Windows::UI::Core::CoreDispatcher dispatcher)
+{
+    winrt::com_ptr<ICoreWebView2Deferral> deferral;
+    THROW_IF_FAILED(args->GetDeferral(deferral.put()));
+
+    Asked asked;
+    {
+        winrt::com_ptr<ICoreWebView2WebResourceRequest> request;
+        winrt::com_ptr<ICoreWebView2HttpRequestHeaders> headers;
+        wil::unique_cotaskmem_string address, method, range;
+        if (SUCCEEDED_LOG(args->get_Request(request.put())) && SUCCEEDED_LOG(request->get_Uri(&address)) && SUCCEEDED_LOG(request->get_Method(&method)))
+        {
+            asked.address = address.get();
+            asked.method = method.get();
+            if (SUCCEEDED_LOG(request->get_Headers(headers.put())) && SUCCEEDED(headers->GetHeader(L"Range", &range)))
+            {
+                asked.range = range.get();
+            }
+        }
+    }
+
+    co_await winrt::resume_background();
+    Answer found;
+    try
+    {
+        found = answer(asked, file);
+    }
+    catch (...)
+    {
+        LOG_CAUGHT_EXCEPTION();
+        found = { 500, L"Internal Server Error" };
+    }
+
+    co_await wil::resume_foreground(dispatcher);
+    winrt::com_ptr<ICoreWebView2WebResourceResponse> response;
+    if (SUCCEEDED_LOG(environment->CreateWebResourceResponse(found.content.get(), found.status, found.reason.c_str(), found.headers.c_str(), response.put())))
+    {
+        LOG_IF_FAILED(args->put_Response(response.get()));
+    }
+    LOG_IF_FAILED(deferral->Complete());
+}

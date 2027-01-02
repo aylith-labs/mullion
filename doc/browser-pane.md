@@ -9,7 +9,7 @@ signed in, it downloads and plays sound, and it is there again after a restart.
 |---|---|
 | The command palette | **Open browser pane** or **Open browser tab** |
 | A link in the terminal | Hover it, then **…** > **Open in browser pane** |
-| Every click on a link | Settings > Link tooltip, and choose **Open in browser pane** for the click |
+| Every click on a link | Settings > Link tooltip, and choose **Open in browser pane or viewer** for the click |
 | A key of your own | `{ "command": { "action": "splitPane", "type": "browser", "url": "https://example.com" }, "keys": "ctrl+shift+b" }`, or `newTab` for a tab |
 
 There is no key for it by default. A tab shows the links you open from it in one browser pane, and
@@ -35,6 +35,7 @@ selected there and Ctrl+Plus makes the page larger.
 ## What a page may do
 
 - It sees `http` and `https` only. A file, or a page of the browser's own (`edge://`), does not open.
+  For a PDF, a video, a 3D model or an SVG there are [viewers](viewers.md).
 - A link to another program (`mailto:`, `vscode:`) asks first, and only after you clicked it.
 - A window it opens becomes a new Mullion tab. One it opens by itself is refused.
 - All browser panes share one profile, which nothing else uses. The pages that link cards show have

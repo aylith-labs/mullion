@@ -14,6 +14,8 @@
 #include "HyperlinkPreview.h"
 #include "LinkCard.h"
 #include "RestoredLine.h"
+#include "../inc/ViewerInput.h"
+#include "../inc/WebAddress.h"
 #include "../../inc/LintelHomes.h"
 #include "../../inc/LintelPaths.h"
 #include "../../types/inc/utils.hpp"
@@ -379,8 +381,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         if (actionId == L"browserPane")
         {
-            // TerminalPage has the panes. It takes web addresses only.
-            HyperlinkTooltipActionInvoked.raise(*this, winrt::make<HyperlinkTooltipActionInvokedEventArgs>(actionId, _linkTarget(link)));
+            // TerminalPage has the panes. What can't be shown in one opens as it always does.
+            const auto target = _linkTarget(link);
+            if (!file.empty() && !::Microsoft::Console::Utils::SplitRemoteFileUri(file) && !::Microsoft::Console::Utils::IsRemoteUncPath(file) &&
+                ::Microsoft::Terminal::ViewerInput::KindOf(file) != ::Microsoft::Terminal::ViewerInput::Kind::None)
+            {
+                HyperlinkTooltipActionInvoked.raise(*this, winrt::make<HyperlinkTooltipActionInvokedEventArgs>(L"viewer", winrt::hstring{ file }));
+            }
+            else if (file.empty() && ::Microsoft::Terminal::WebLinks::Parse(target))
+            {
+                HyperlinkTooltipActionInvoked.raise(*this, winrt::make<HyperlinkTooltipActionInvokedEventArgs>(actionId, target));
+            }
+            else
+            {
+                _invokeHyperlinkActionById(link, L"open");
+            }
             return;
         }
 

@@ -73,10 +73,10 @@ namespace
     }
 
     // A page in a browser pane may be one where the user is signed in. Only they open
-    // one.
+    // one, and only they open a file in a viewer.
     bool OpensPage(const MTSM::INewContentArgs& content)
     {
-        return content && content.Type() == L"browser";
+        return content && (content.Type() == L"browser" || content.Type() == L"viewer");
     }
 
     // Who started a request, for what the activity log says it caused.

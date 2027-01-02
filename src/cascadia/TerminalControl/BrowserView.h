@@ -66,6 +66,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         static bool IsAvailable() noexcept;
 
         void Load(const winrt::hstring& address);
+        void OpenFile(const winrt::hstring& path);
         void Adopt(const Control::BrowserNewPage& page);
         void GoBack();
         void GoForward();
@@ -79,6 +80,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void Find(const winrt::hstring& text);
         void FindNext(bool forward);
         void StopFinding();
+        void OpenViewerFind();
         bool CanFind() const noexcept;
         int32_t FoundCount() const noexcept { return _foundCount; }
         int32_t FoundIndex() const noexcept { return _foundIndex; }
@@ -91,6 +93,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void Visible(bool visible);
         Control::BrowserState State() const noexcept { return _state; }
         winrt::hstring Address() const noexcept { return _address; }
+        winrt::hstring File() const noexcept { return _file; }
         winrt::hstring Title() const noexcept { return _title; }
         bool CanGoBack() const noexcept { return _canGoBack; }
         bool CanGoForward() const noexcept { return _canGoForward; }
@@ -102,12 +105,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<Control::BrowserView, winrt::Windows::Foundation::IInspectable> FoundChanged;
         til::typed_event<Control::BrowserView, Control::BrowserKeyEventArgs> KeyPressed;
         til::typed_event<Control::BrowserView, Control::BrowserNewPage> NewPageRequested;
+        til::typed_event<Control::BrowserView, winrt::hstring> LinkRequested;
         til::typed_event<Control::BrowserView, winrt::Windows::Foundation::IInspectable> Pressed;
         til::typed_event<Control::BrowserView, winrt::Windows::Foundation::IInspectable> TabbedOut;
         til::typed_event<Control::BrowserView, winrt::Windows::Foundation::IInspectable> CloseRequested;
 
     private:
         std::unique_ptr<::Microsoft::Terminal::WebViews::WebViewSurface> _surface;
+        winrt::Windows::UI::Core::CoreDispatcher _dispatcher;
         winrt::com_ptr<ICoreWebView2Environment> _environment;
         winrt::com_ptr<ICoreWebView2> _webView;
         winrt::com_ptr<ICoreWebView2Find> _find;
@@ -131,17 +136,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         int32_t _foundIndex{ 0 };
         Control::BrowserState _state{ Control::BrowserState::Empty };
         winrt::hstring _address;
+        winrt::hstring _file;
         winrt::hstring _title;
 
+        bool _isViewer() const noexcept { return !_file.empty(); }
         void _create();
         void _createController();
         HRESULT _configure();
+        HRESULT _configureViewer(ICoreWebView2Settings* settings);
+        void _tellTheme();
         HRESULT _listen();
         void _failed(HRESULT hr);
         void _drop();
         void _navigate();
         void _background(bool page);
         void _navigationStarting(ICoreWebView2NavigationStartingEventArgs* args, bool inFrame);
+        void _messageReceived(ICoreWebView2WebMessageReceivedEventArgs* args);
         void _newWindowRequested(ICoreWebView2NewWindowRequestedEventArgs* args);
         void _acceleratorKeyPressed(ICoreWebView2AcceleratorKeyPressedEventArgs* args);
         void _processFailed(ICoreWebView2ProcessFailedEventArgs* args);

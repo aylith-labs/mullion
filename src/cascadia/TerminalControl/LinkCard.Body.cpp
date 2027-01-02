@@ -1864,7 +1864,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     _addItem(menu, L'\uE8C8', RS_(L"LinkCard_CopyAsShown"), [link](LinkCard& self) { self._copyText(link); });
                 }
             }
-            if (!_inPane && !refused && (!settings.showInPane || !_open))
+            const auto viewer = _hasViewer();
+            if (viewer && (_inPane || !_open))
+            {
+                _addItem(menu, L'\uE7B3', RS_(L"LinkCard_OpenInViewer"), [](LinkCard& self) {
+                    self._host.act(self._link, L"browserPane");
+                    if (!self._inPane)
+                    {
+                        self._requestClose(false);
+                    }
+                });
+            }
+            if (!_inPane && !refused && (viewer || !settings.showInPane || !_open))
             {
                 _addItem(menu, L'\uE90D', RS_(L"LinkCard_ShowInPane"), [](LinkCard& self) {
                     self._host.act(self._link, L"showInPane");

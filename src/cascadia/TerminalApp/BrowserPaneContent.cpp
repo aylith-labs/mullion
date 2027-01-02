@@ -7,10 +7,12 @@
 #include "Utils.h"
 
 #include <BrowserInput.h>
+#include <ViewerInput.h>
 
 using namespace winrt::Microsoft::Terminal::Control;
 using namespace winrt::Microsoft::Terminal::Settings::Model;
 namespace BrowserInput = ::Microsoft::Terminal::BrowserInput;
+namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
 
 namespace winrt
 {
@@ -64,6 +66,12 @@ namespace winrt::TerminalApp::implementation
             if (const auto self = weak.get())
             {
                 self->NewPageRequested.raise(*self, page);
+            }
+        });
+        _view.LinkRequested([weak](auto&&, const winrt::hstring& address) {
+            if (const auto self = weak.get())
+            {
+                self->LinkRequested.raise(*self, address);
             }
         });
         _view.Pressed([weak](auto&&, auto&&) {
@@ -154,6 +162,18 @@ namespace winrt::TerminalApp::implementation
         _view.Load(winrt::hstring{ typed.text });
     }
 
+    void BrowserPaneContent::OpenFile(const winrt::hstring& path)
+    {
+        _file = path;
+        WUX::Automation::AutomationProperties::SetName(PageArea(), winrt::hstring{ ViewerInput::NameOf(path) });
+        MessageButton().Content(winrt::box_value(RS_(L"ViewerPane_Reload")));
+        if (!_elevated)
+        {
+            _view.OpenFile(path);
+        }
+        _update();
+    }
+
     void BrowserPaneContent::Adopt(const BrowserNewPage& page)
     {
         _view.Adopt(page);
@@ -200,7 +220,7 @@ namespace winrt::TerminalApp::implementation
         }
 
         // A video that fills the page has no use for what is around it.
-        Toolbar().Visibility(_view.IsFullScreen() ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
+        Toolbar().Visibility(IsViewer() || _view.IsFullScreen() ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
 
         _showAddress();
         _updateMessage();
@@ -218,7 +238,7 @@ namespace winrt::TerminalApp::implementation
     // The tab says what the page calls itself, and until then where it is.
     void BrowserPaneContent::_updateTitle()
     {
-        auto title = winrt::hstring{ BrowserInput::Clean(_view.Title()) };
+        auto title = winrt::hstring{ BrowserInput::Clean(IsViewer() ? ViewerInput::NameOf(_file) : std::wstring_view{ _view.Title() }) };
         if (title.empty())
         {
             title = winrt::hstring{ BrowserInput::NameOf(_view.Address()) };
@@ -240,19 +260,19 @@ namespace winrt::TerminalApp::implementation
         auto again = false;
         if (_elevated)
         {
-            text = RS_(L"BrowserPane_Elevated");
+            text = IsViewer() ? RS_(L"ViewerPane_Elevated") : RS_(L"BrowserPane_Elevated");
         }
         else if (_view.State() == BrowserState::Unavailable)
         {
-            text = RS_(L"BrowserPane_Unavailable");
+            text = IsViewer() ? RS_(L"ViewerPane_Unavailable") : RS_(L"BrowserPane_Unavailable");
             again = true;
         }
         else if (_view.State() == BrowserState::Stopped)
         {
-            text = RS_(L"BrowserPane_Stopped");
+            text = IsViewer() ? RS_(L"ViewerPane_Stopped") : RS_(L"BrowserPane_Stopped");
             again = true;
         }
-        else if (_view.State() == BrowserState::Empty && _view.Address().empty() && !_view.IsLoading())
+        else if (!IsViewer() && _view.State() == BrowserState::Empty && _view.Address().empty() && !_view.IsLoading())
         {
             text = RS_(L"BrowserPane_Empty");
         }
@@ -317,6 +337,12 @@ namespace winrt::TerminalApp::implementation
     void BrowserPaneContent::FocusAddress()
     {
         ReturnFocus();
+        if (IsViewer())
+        {
+            // It has none. The pane keeps the focus, and its page doesn't get it.
+            PageArea().Focus(WUX::FocusState::Programmatic);
+            return;
+        }
         AddressBox().Focus(WUX::FocusState::Keyboard);
         AddressBox().SelectAll();
     }
@@ -354,6 +380,11 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void BrowserPaneContent::_reload()
+    {
+        _view.Reload();
+    }
+
     void BrowserPaneContent::_leave()
     {
         LeaveRequested.raise(*this, nullptr);
@@ -371,7 +402,21 @@ namespace winrt::TerminalApp::implementation
 
     bool BrowserPaneContent::_ownKey(const int vkey, const bool ctrl, const bool alt, const bool shift, const bool win)
     {
-        switch (BrowserInput::KeyOf(vkey, ctrl, alt, shift, win))
+        const auto key = BrowserInput::KeyOf(vkey, ctrl, alt, shift, win);
+        if (IsViewer())
+        {
+            if (!win && !alt && !shift && ((vkey == VK_F5 && !ctrl) || (vkey == 'R' && ctrl)))
+            {
+                // The file may have changed.
+                _later(&BrowserPaneContent::_reload);
+                return true;
+            }
+            if (key != BrowserInput::Key::LeavePage)
+            {
+                return false;
+            }
+        }
+        switch (key)
         {
         case BrowserInput::Key::LeavePage:
             _later(&BrowserPaneContent::_leave);
@@ -522,6 +567,12 @@ namespace winrt::TerminalApp::implementation
 
     void BrowserPaneContent::OpenFind()
     {
+        if (IsViewer())
+        {
+            _view.OpenViewerFind();
+            _focusPage();
+            return;
+        }
         if (!_view.CanFind())
         {
             return;
@@ -626,7 +677,7 @@ namespace winrt::TerminalApp::implementation
             // The pane is being made, or its tab is being selected.
             _focusWhenLoaded = reason;
         }
-        else if (Message().Visibility() == WUX::Visibility::Visible && !_elevated)
+        else if (Message().Visibility() == WUX::Visibility::Visible && !_elevated && !IsViewer())
         {
             AddressBox().Focus(reason);
         }
@@ -644,15 +695,27 @@ namespace winrt::TerminalApp::implementation
 
     INewContentArgs BrowserPaneContent::GetNewTerminalArgs(BuildStartupKind /*kind*/) const
     {
-        BaseContentArgs args{ L"browser" };
+        BaseContentArgs args{ IsViewer() ? L"viewer" : L"browser" };
         args.Url(Address());
+        args.Path(_file);
         return args;
     }
 
     winrt::hstring BrowserPaneContent::Icon() const
     {
-        static constexpr std::wstring_view glyph{ L"\xE774" }; // Globe
-        return winrt::hstring{ glyph };
+        switch (ViewerInput::KindOf(_file))
+        {
+        case ViewerInput::Kind::Pdf:
+            return L"\xEA90"; // PDF
+        case ViewerInput::Kind::Model:
+            return L"\xF158"; // a cube
+        case ViewerInput::Kind::Video:
+            return L"\xE714"; // Video
+        case ViewerInput::Kind::Svg:
+            return L"\xEB9F"; // Photo2
+        default:
+            return L"\xE774"; // Globe
+        }
     }
 
     winrt::WUX::Media::Brush BrowserPaneContent::BackgroundBrush()

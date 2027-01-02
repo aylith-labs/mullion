@@ -4,7 +4,9 @@
 // What a browser pane needs of its window: who opens one, which keys are the window's
 // while a page has the keyboard, and the way back to the terminal.
 //
-// Pages open because a person asked for one: a command, a shortcut, a link's menu, or
+// A viewer is the same pane with a page of Mullion's own in it, which shows a file.
+//
+// Both open because a person asked for one: a command, a shortcut, a link's menu, or
 // the last window. Nothing that runs in a terminal can open one, and the control pipe
 // and programs outside are refused (TerminalPage.ControlPipe.cpp,
 // inc/OutsideControlActionTable.h).
@@ -15,13 +17,16 @@
 #include "BrowserPaneContent.h"
 #include "Tab.h"
 #include "../TerminalSettingsModel/AllShortcutActions.h"
+#include "../../types/inc/utils.hpp"
 
 #include <BrowserInput.h>
+#include <ViewerInput.h>
 
 using namespace winrt::Microsoft::Terminal::Control;
 using namespace winrt::Microsoft::Terminal::Settings::Model;
 using winrt::Windows::UI::Core::CoreDispatcherPriority;
 namespace BrowserInput = ::Microsoft::Terminal::BrowserInput;
+namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
 
 namespace winrt::TerminalApp::implementation
 {
@@ -73,14 +78,36 @@ namespace winrt::TerminalApp::implementation
     // in one browser pane, where Back leads to the one before.
     void TerminalPage::_OpenInBrowserPane(const IInspectable& sender, const winrt::hstring& address)
     {
-        if (BrowserInput::LeadsTo(address) != BrowserInput::Leads::OnTheWeb)
+        if (BrowserInput::LeadsTo(address) == BrowserInput::Leads::OnTheWeb)
         {
-            return;
+            _ShowPage(sender, false, [&](auto& content) { content.Open(address); });
         }
+    }
+
+    // A file on this machine, or in WSL, of a kind that there is a viewer for.
+    bool TerminalPage::_CanView(const winrt::hstring& path)
+    {
+        return ViewerInput::KindOf(path) != ViewerInput::Kind::None &&
+               std::filesystem::path{ std::wstring_view{ path } }.is_absolute() &&
+               !::Microsoft::Console::Utils::IsRemoteUncPath(path);
+    }
+
+    // Opens a file that somebody chose to see here. A tab has one viewer as well.
+    void TerminalPage::_OpenInViewer(const IInspectable& sender, const winrt::hstring& path)
+    {
+        if (_CanView(path))
+        {
+            _ShowPage(sender, true, [&](auto& content) { content.OpenFile(path); });
+        }
+    }
+
+    // In the pane that this tab has for it, or else in a new one.
+    void TerminalPage::_ShowPage(const IInspectable& sender, const bool viewer, const std::function<void(BrowserPaneContent&)>& show)
+    {
         if (const auto home{ _HomeOfPoppedOut() })
         {
             // A small window is for the one pane it was made for.
-            home->_OpenInBrowserPane(nullptr, address);
+            home->_ShowPage(nullptr, viewer, show);
             home->SummonWindowRequested.raise(*home, nullptr);
             return;
         }
@@ -91,7 +118,8 @@ namespace winrt::TerminalApp::implementation
             std::shared_ptr<Pane> found;
             root->WalkTree([&](const auto& pane) {
                 const auto content{ pane->GetContent() };
-                if (content && content.try_as<TerminalApp::BrowserPaneContent>())
+                const auto browser{ content ? content.try_as<TerminalApp::BrowserPaneContent>() : nullptr };
+                if (browser && winrt::get_self<BrowserPaneContent>(browser)->IsViewer() == viewer)
                 {
                     found = pane;
                 }
@@ -99,7 +127,7 @@ namespace winrt::TerminalApp::implementation
             });
             if (found)
             {
-                winrt::get_self<BrowserPaneContent>(found->GetContent().as<TerminalApp::BrowserPaneContent>())->Open(address);
+                show(*winrt::get_self<BrowserPaneContent>(found->GetContent().as<TerminalApp::BrowserPaneContent>()));
                 if (const auto id{ found->Id() })
                 {
                     _UnZoomIfNeeded();
@@ -110,7 +138,7 @@ namespace winrt::TerminalApp::implementation
         }
 
         const auto content{ _MakeBrowserContent() };
-        content->Open(address);
+        show(*content);
         _SplitPane(tab, SplitDirection::Automatic, 0.5f, std::make_shared<Pane>(*content));
     }
 

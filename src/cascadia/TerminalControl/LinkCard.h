@@ -269,6 +269,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool _startsWithPage() const;
         bool _isSlack() const;
         bool _refused() const;
+        bool _hasViewer() const;
         bool _isLine() const { return !_open; }
         // A pane has room for what is one line in a card.
         bool _unfolds() const { return _inPane || !_isLink(); }

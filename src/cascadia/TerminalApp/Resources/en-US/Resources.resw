@@ -1669,6 +1669,18 @@ Applying on next launch closes nothing now: the swap happens once you have close
   <data name="BrowserPane_Elevated" xml:space="preserve">
     <value>Web pages don’t open in an administrator window. Use a window without administrator rights.</value>
   </data>
+  <data name="ViewerPane_Elevated" xml:space="preserve">
+    <value>Files don’t open here in an administrator window. Use a window without administrator rights.</value>
+  </data>
+  <data name="ViewerPane_Unavailable" xml:space="preserve">
+    <value>The file didn’t open. Check that the Microsoft Edge WebView2 Runtime is installed, then reload.</value>
+  </data>
+  <data name="ViewerPane_Stopped" xml:space="preserve">
+    <value>The viewer stopped working.</value>
+  </data>
+  <data name="ViewerPane_Reload" xml:space="preserve">
+    <value>Reload file</value>
+  </data>
   <data name="BrowserPane_NotAFile" xml:space="preserve">
     <value>Files don’t open here. Enter a web address.</value>
   </data>

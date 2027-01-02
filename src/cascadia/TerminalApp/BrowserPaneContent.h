@@ -5,6 +5,9 @@
 // Control::BrowserView; this is what is around it, and what TerminalPage has to know:
 // its title, its address for the next start, and which keys are not the page's.
 //
+// Or a viewer: a page of Mullion's own that shows a file and brings its own buttons.
+// What is around it is not shown then.
+//
 // The keyboard is in one of two places. XAML has it while the address box or a button
 // does. Once PageArea is focused, the page has it, which XAML never notices: a key
 // then arrives as the view's KeyPressed.
@@ -25,6 +28,9 @@ namespace winrt::TerminalApp::implementation
         void Initialize(uint64_t parentWindow, bool elevated);
         // What a person typed or clicked, or what the last window had open.
         void Open(const winrt::hstring& address);
+        // From here on this is a viewer. Which files have one is up to the caller.
+        void OpenFile(const winrt::hstring& path);
+        bool IsViewer() const noexcept { return !_file.empty(); }
         void Adopt(const winrt::Microsoft::Terminal::Control::BrowserNewPage& page);
         void OpenFind();
         void FocusAddress();
@@ -60,7 +66,7 @@ namespace winrt::TerminalApp::implementation
         // Back to the terminal.
         til::typed_event<winrt::TerminalApp::BrowserPaneContent, winrt::Windows::Foundation::IInspectable> LeaveRequested;
         til::typed_event<winrt::TerminalApp::BrowserPaneContent, winrt::Microsoft::Terminal::Control::BrowserNewPage> NewPageRequested;
-        // This page, in the browser that Windows has for it.
+        // This page, or a link in a file, in the browser that Windows has for it.
         til::typed_event<winrt::TerminalApp::BrowserPaneContent, winrt::hstring> LinkRequested;
 
     private:
@@ -70,6 +76,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings _settings{ nullptr };
         winrt::Microsoft::Terminal::Settings::Model::WindowSettings _windowSettings{ nullptr };
         winrt::hstring _title;
+        winrt::hstring _file;
         winrt::hstring _shownAddress;
         bool _elevated{ false };
         bool _holdFocus{ false };
@@ -89,6 +96,7 @@ namespace winrt::TerminalApp::implementation
         void _focusPage(winrt::Windows::UI::Xaml::FocusState reason = winrt::Windows::UI::Xaml::FocusState::Programmatic);
         void _closeFind();
         void _later(void (BrowserPaneContent::*what)());
+        void _reload();
         void _enterPage();
         void _leftPage();
         void _leave();

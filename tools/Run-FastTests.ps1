@@ -42,6 +42,7 @@ $TaefSources = @(
     "$Tests\WebPageFetcherTests.cpp"
     "$Tests\MullionLinkTests.cpp"
     "$Tests\BrowserInputTests.cpp"
+    "$Tests\ViewerInputTests.cpp"
     "$Tests\ShellIntegrationTests.cpp"
     "$Tests\ViModeTests.cpp"
     "$Tests\FontRangesTests.cpp"

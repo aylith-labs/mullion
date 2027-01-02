@@ -171,6 +171,8 @@ namespace Microsoft.Terminal.Settings.Model
 
         // The page a "browser" pane shows.
         String Url;
+        // The file a "viewer" pane shows.
+        String Path;
     };
 
     runtimeclass NewTerminalArgs : INewContentArgs, IActionArgsDescriptorAccess {

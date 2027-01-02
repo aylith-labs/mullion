@@ -65,6 +65,7 @@
     <ClInclude Include="HyperlinkHtmlHost.h" />
     <ClInclude Include="WebViewCallbacks.h" />
     <ClInclude Include="WebViewSurface.h" />
+    <ClInclude Include="ViewerFiles.h" />
     <ClInclude Include="WebEmbedHost.h">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
     </ClInclude>
@@ -115,6 +116,7 @@
     <ClCompile Include="LinkCard.Pane.cpp" />
     <ClCompile Include="LinkCard.View.cpp" />
     <ClCompile Include="WebViewSurface.cpp" />
+    <ClCompile Include="ViewerFiles.cpp" />
     <ClCompile Include="WebEmbedHost.cpp">
       <DependentUpon>WebEmbedHost.idl</DependentUpon>
     </ClCompile>

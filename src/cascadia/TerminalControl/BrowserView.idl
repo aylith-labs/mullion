@@ -41,6 +41,10 @@ namespace Microsoft.Terminal.Control
     //
     // It shows http and https only. A link to another program, when somebody clicked it,
     // makes WebView2 ask first. Anything else goes nowhere.
+    //
+    // Or, from OpenFile on, it is a viewer for a file: a page of Mullion's own that gets
+    // that file and nothing else, has no network, and leaves nothing behind. One that was
+    // the one is never the other.
     [default_interface] runtimeclass BrowserView
     {
         // host: the element the page fills. parentWindow: the top-level window.
@@ -50,6 +54,8 @@ namespace Microsoft.Terminal.Control
 
         // A complete http or https address. Nothing is started before the page is visible.
         void Load(String address);
+        // A path on this machine that there is a viewer for, see inc/ViewerInput.h.
+        void OpenFile(String path);
         void Adopt(BrowserNewPage page);
         void GoBack();
         void GoForward();
@@ -67,6 +73,8 @@ namespace Microsoft.Terminal.Control
         void Find(String text);
         void FindNext(Boolean forward);
         void StopFinding();
+        // A viewer finds by itself, where there is something to find.
+        void OpenViewerFind();
         Boolean CanFind { get; };
         Int32 FoundCount { get; };
         // Counted from 1. 0 when there is none.
@@ -80,6 +88,8 @@ namespace Microsoft.Terminal.Control
         BrowserState State { get; };
         // Empty for a page that isn't on the web, such as about:blank.
         String Address { get; };
+        // What a viewer shows. Empty in a browser.
+        String File { get; };
         // As the page wrote it, which can be anything.
         String Title { get; };
         Boolean CanGoBack { get; };
@@ -93,6 +103,8 @@ namespace Microsoft.Terminal.Control
         event Windows.Foundation.TypedEventHandler<BrowserView, Object> FoundChanged;
         event Windows.Foundation.TypedEventHandler<BrowserView, BrowserKeyEventArgs> KeyPressed;
         event Windows.Foundation.TypedEventHandler<BrowserView, BrowserNewPage> NewPageRequested;
+        // A link in a file was clicked.
+        event Windows.Foundation.TypedEventHandler<BrowserView, String> LinkRequested;
         // The element was clicked, and the page is about to get the keyboard.
         event Windows.Foundation.TypedEventHandler<BrowserView, Object> Pressed;
         // Tab went past the last element of the page, or the other way round.

@@ -4,8 +4,12 @@
 #include "pch.h"
 #include "BrowserView.h"
 #include "HyperlinkHtmlHost.h"
+#include "ViewerFiles.h"
 
 #include <BrowserInput.h>
+#include <ViewerInput.h>
+
+#include <winrt/Windows.Data.Json.h>
 
 #include "BrowserKeyEventArgs.g.cpp"
 #include "BrowserNewPage.g.cpp"
@@ -14,12 +18,15 @@
 using namespace winrt::Windows::UI::Xaml;
 using namespace ::Microsoft::Terminal::WebViews;
 namespace BrowserInput = ::Microsoft::Terminal::BrowserInput;
+namespace ViewerInput = ::Microsoft::Terminal::ViewerInput;
 
 namespace
 {
     // The pages a person opened keep to a profile of their own. Those of the link card
     // ("WebPages") and of the integrations (the default one) never see what it knows.
     constexpr auto profileName = L"Browser";
+    // What shows a file keeps nothing.
+    constexpr auto viewerProfileName = L"Viewers";
 
     using SourceChanged = Event<ICoreWebView2SourceChangedEventHandler, ICoreWebView2, ICoreWebView2SourceChangedEventArgs>;
     using HistoryChanged = Event<ICoreWebView2HistoryChangedEventHandler, ICoreWebView2, IUnknown>;
@@ -33,12 +40,44 @@ namespace
     using FindCountChanged = Event<ICoreWebView2FindMatchCountChangedEventHandler, ICoreWebView2Find, IUnknown>;
     using FindIndexChanged = Event<ICoreWebView2FindActiveMatchIndexChangedEventHandler, ICoreWebView2Find, IUnknown>;
     using DataCleared = Done<ICoreWebView2ClearBrowsingDataCompletedHandler>;
+    using ResourceRequested = Event<ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2, ICoreWebView2WebResourceRequestedEventArgs>;
+    using MessageReceived = Event<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2, ICoreWebView2WebMessageReceivedEventArgs>;
+    using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
+    using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
+    using ContextMenuRequested = Event<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2, ICoreWebView2ContextMenuRequestedEventArgs>;
 
     bool isDown(const int vkey) noexcept
     {
         // What the message said, and what the keyboard says: the key itself comes from
         // another process, and either of the two can be a moment behind.
         return ::GetKeyState(vkey) < 0 || ::GetAsyncKeyState(vkey) < 0;
+    }
+
+    // A browser's menu over a file has a dozen entries that are about a web page. These
+    // are about what is selected.
+    void keepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args)
+    {
+        static constexpr std::array<std::wstring_view, 8> kept{ L"undo", L"redo", L"cut", L"copy", L"paste", L"selectAll", L"copyImage", L"copyLinkLocation" };
+        winrt::com_ptr<ICoreWebView2ContextMenuItemCollection> items;
+        THROW_IF_FAILED(args->get_MenuItems(items.put()));
+        UINT32 count = 0;
+        THROW_IF_FAILED(items->get_Count(&count));
+        for (auto i = count; i-- > 0;)
+        {
+            winrt::com_ptr<ICoreWebView2ContextMenuItem> item;
+            wil::unique_cotaskmem_string name;
+            THROW_IF_FAILED(items->GetValueAtIndex(i, item.put()));
+            THROW_IF_FAILED(item->get_Name(&name));
+            if (std::find(kept.begin(), kept.end(), std::wstring_view{ name.get() }) == kept.end())
+            {
+                THROW_IF_FAILED(items->RemoveValueAtIndex(i));
+                --count;
+            }
+        }
+        if (count == 0)
+        {
+            THROW_IF_FAILED(args->put_Handled(TRUE));
+        }
     }
 }
 
@@ -78,7 +117,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 #pragma endregion
 
     BrowserView::BrowserView(const FrameworkElement& host, const uint64_t parentWindow) :
-        _surface{ std::make_unique<WebViewSurface>(host, reinterpret_cast<HWND>(parentWindow)) }
+        _surface{ std::make_unique<WebViewSurface>(host, reinterpret_cast<HWND>(parentWindow)) },
+        _dispatcher{ host.Dispatcher() }
     {
         _surface->Pressed = [this]() { Pressed.raise(*this, nullptr); };
     }
@@ -97,7 +137,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void BrowserView::Load(const winrt::hstring& address)
     {
-        if (_closed || BrowserInput::LeadsTo(address) != BrowserInput::Leads::OnTheWeb)
+        if (_closed || _isViewer() || BrowserInput::LeadsTo(address) != BrowserInput::Leads::OnTheWeb)
         {
             return;
         }
@@ -114,9 +154,28 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         Changed.raise(*this, nullptr);
     }
 
+    void BrowserView::OpenFile(const winrt::hstring& path)
+    {
+        if (_closed || (!_isViewer() && (_webView || _creating)) || ViewerInput::KindOf(path) == ViewerInput::Kind::None)
+        {
+            return;
+        }
+        _file = path;
+        _title = {};
+        if (_webView)
+        {
+            _navigate();
+        }
+        else
+        {
+            _create();
+        }
+        Changed.raise(*this, nullptr);
+    }
+
     void BrowserView::Adopt(const Control::BrowserNewPage& page)
     {
-        if (_closed || _webView || _creating || !page)
+        if (_closed || _isViewer() || _webView || _creating || !page)
         {
             return;
         }
@@ -158,7 +217,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void BrowserView::_create()
     {
-        if (_creating || _webView || !_visible || _address.empty())
+        if (_creating || _webView || !_visible || (_address.empty() && !_isViewer()))
         {
             return;
         }
@@ -222,7 +281,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RETURN_HR_IF_NULL(E_NOINTERFACE, environment10);
             winrt::com_ptr<ICoreWebView2ControllerOptions> options;
             RETURN_IF_FAILED(environment10->CreateCoreWebView2ControllerOptions(options.put()));
-            RETURN_IF_FAILED(options->put_ProfileName(profileName));
+            RETURN_IF_FAILED(options->put_ProfileName(_isViewer() ? viewerProfileName : profileName));
+            RETURN_IF_FAILED(options->put_IsInPrivateModeEnabled(_isViewer()));
             return environment10->CreateCoreWebView2CompositionControllerWithOptions(_surface->Parent(), options.get(), onComposition.get());
         }();
         if (FAILED(hr))
@@ -242,10 +302,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         RETURN_IF_FAILED(_webView->get_Settings(settings.put()));
         // Nothing of ours is there for a page to call.
         RETURN_IF_FAILED(settings->put_AreHostObjectsAllowed(FALSE));
-        RETURN_IF_FAILED(settings->put_IsWebMessageEnabled(FALSE));
+        RETURN_IF_FAILED(settings->put_IsWebMessageEnabled(_isViewer()));
         RETURN_IF_FAILED(_listen());
-
-        if (const auto webView28 = _webView.try_as<ICoreWebView2_28>())
+        if (_isViewer())
+        {
+            RETURN_IF_FAILED(_configureViewer(settings.get()));
+        }
+        else if (const auto webView28 = _webView.try_as<ICoreWebView2_28>())
         {
             LOG_IF_FAILED(webView28->get_Find(_find.put()));
         }
@@ -288,6 +351,53 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return S_OK;
     }
 
+    // The page is ours, and what it shows may have been made to break out of it.
+    HRESULT BrowserView::_configureViewer(ICoreWebView2Settings* settings)
+    {
+        RETURN_IF_FAILED(settings->put_AreDevToolsEnabled(FALSE));
+        // It makes its content larger, not itself.
+        RETURN_IF_FAILED(settings->put_IsZoomControlEnabled(FALSE));
+        winrt::com_ptr<ICoreWebView2Settings3> settings3;
+        if (SUCCEEDED_LOG(settings->QueryInterface(settings3.put())))
+        {
+            // Ctrl+F is the page's, and there is nothing to print or to go back to.
+            LOG_IF_FAILED(settings3->put_AreBrowserAcceleratorKeysEnabled(FALSE));
+        }
+
+        EventRegistrationToken token{};
+        RETURN_IF_FAILED(_webView->add_WebResourceRequested(make_callback<ResourceRequested>([alive = _alive, this](ICoreWebView2WebResourceRequestedEventArgs* args) {
+                                                                if (!*alive)
+                                                                {
+                                                                    return;
+                                                                }
+                                                                winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> kept;
+                                                                kept.copy_from(args);
+                                                                AnswerViewer(_environment, std::move(kept), std::wstring{ _file }, _dispatcher);
+                                                            }).get(),
+                                                            &token));
+        RETURN_IF_FAILED(WatchViewerRequests(_webView.get()));
+        RETURN_IF_FAILED(_webView->add_WebMessageReceived(make_callback<MessageReceived>([alive = _alive, this](ICoreWebView2WebMessageReceivedEventArgs* args) {
+                                                              if (*alive)
+                                                              {
+                                                                  _messageReceived(args);
+                                                              }
+                                                          }).get(),
+                                                          &token));
+        RETURN_IF_FAILED(_webView->add_PermissionRequested(make_callback<PermissionRequested>([](ICoreWebView2PermissionRequestedEventArgs* args) {
+                                                               LOG_IF_FAILED(args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY));
+                                                           }).get(),
+                                                           &token));
+        const auto webView11 = _webView.try_as<ICoreWebView2_11>();
+        RETURN_HR_IF_NULL(E_NOINTERFACE, webView11);
+        RETURN_IF_FAILED(webView11->add_DownloadStarting(make_callback<DownloadStarting>([](ICoreWebView2DownloadStartingEventArgs* args) {
+                                                             LOG_IF_FAILED(args->put_Cancel(TRUE));
+                                                             LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                         }).get(),
+                                                         &token));
+        RETURN_IF_FAILED(webView11->add_ContextMenuRequested(make_callback<ContextMenuRequested>(&keepEditingItems).get(), &token));
+        return S_OK;
+    }
+
     HRESULT BrowserView::_listen()
     {
         const auto controller = _surface->Controller();
@@ -317,7 +427,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         RETURN_IF_FAILED(_webView->add_ContentLoading(make_callback<ContentLoading>([alive = _alive, this](ICoreWebView2ContentLoadingEventArgs*) {
                                                           if (*alive)
                                                           {
-                                                              _background(true);
+                                                              _background(!_isViewer());
                                                           }
                                                       }).get(),
                                                       &token));
@@ -398,9 +508,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                                }).get(),
                                                                &token));
         RETURN_IF_FAILED(controller->add_MoveFocusRequested(make_callback<MoveFocusRequested>([alive = _alive, this](ICoreWebView2MoveFocusRequestedEventArgs* args) {
-                                                                if (*alive)
+                                                                if (!*alive)
                                                                 {
-                                                                    LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                                    return;
+                                                                }
+                                                                LOG_IF_FAILED(args->put_Handled(TRUE));
+                                                                COREWEBVIEW2_MOVE_FOCUS_REASON reason{};
+                                                                if (_isViewer() && SUCCEEDED_LOG(args->get_Reason(&reason)))
+                                                                {
+                                                                    // There is nothing around it, so it starts again at the other end.
+                                                                    LOG_IF_FAILED(_surface->Controller()->MoveFocus(reason));
+                                                                }
+                                                                else
+                                                                {
                                                                     TabbedOut.raise(*this, nullptr);
                                                                 }
                                                             }).get(),
@@ -470,10 +590,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void BrowserView::_navigate()
     {
-        if (!_address.empty())
+        const auto address = _isViewer() ? winrt::hstring{ ViewerInput::PageAddress(_file, _dark) } : _address;
+        if (!address.empty())
         {
             _loading = true;
-            if (FAILED_LOG(_webView->Navigate(_address.c_str())))
+            if (FAILED_LOG(_webView->Navigate(address.c_str())))
             {
                 _loading = false;
             }
@@ -505,7 +626,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (_webView)
         {
             _state = BrowserState::Ready;
-            LOG_IF_FAILED(_webView->Reload());
+            if (_isViewer())
+            {
+                // Its address says which theme it starts in, and that may be another one now.
+                _navigate();
+            }
+            else
+            {
+                LOG_IF_FAILED(_webView->Reload());
+            }
         }
         else
         {
@@ -552,6 +681,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const std::wstring_view uri{ target.get() };
+        if (_isViewer())
+        {
+            // From one file to the next, by us. A page of its own never goes anywhere.
+            const auto page = ViewerInput::PageAddress(_file, _dark);
+            if (inFrame || uri.substr(0, uri.rfind(L'&')) != std::wstring_view{ page }.substr(0, page.rfind(L'&')))
+            {
+                LOG_IF_FAILED(args->put_Cancel(TRUE));
+            }
+            return;
+        }
         const auto leads = BrowserInput::LeadsTo(uri);
         if (leads == BrowserInput::Leads::OnTheWeb || leads == BrowserInput::Leads::InThePage)
         {
@@ -574,8 +713,44 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         LOG_IF_FAILED(args->put_Cancel(TRUE));
     }
 
+    // What viewers/host.js sends. Only the link is of any use to us: a pane is called what
+    // its file is called, and the page shows its errors itself.
+    void BrowserView::_messageReceived(ICoreWebView2WebMessageReceivedEventArgs* args)
+    {
+        using namespace winrt::Windows::Data::Json;
+        wil::unique_cotaskmem_string source, text;
+        THROW_IF_FAILED(args->get_Source(&source));
+        THROW_IF_FAILED(args->get_WebMessageAsJson(&text));
+        JsonObject message{ nullptr };
+        if (!ViewerInput::IsViewerAddress(source.get()) || !JsonObject::TryParse(text.get(), message))
+        {
+            return;
+        }
+        const auto type = message.GetNamedString(L"type", L"");
+        if (type == L"ready")
+        {
+            // It may have changed while the page was on its way.
+            _tellTheme();
+        }
+        else if (type == L"open")
+        {
+            const auto url = message.GetNamedString(L"url", L"");
+            const auto leads = BrowserInput::LeadsTo(url);
+            if (!ViewerInput::IsViewerAddress(url) && (leads == BrowserInput::Leads::OnTheWeb || til::starts_with_insensitive_ascii(std::wstring_view{ url }, L"mailto:")))
+            {
+                LinkRequested.raise(*this, url);
+            }
+        }
+    }
+
     void BrowserView::_newWindowRequested(ICoreWebView2NewWindowRequestedEventArgs* args)
     {
+        if (_isViewer())
+        {
+            LOG_IF_FAILED(args->put_Handled(TRUE));
+            return;
+        }
+
         wil::unique_cotaskmem_string target;
         BOOL clicked = FALSE;
         LOG_IF_FAILED(args->get_Uri(&target));
@@ -744,6 +919,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         FoundChanged.raise(*this, nullptr);
     }
 
+    void BrowserView::OpenViewerFind()
+    {
+        if (_isViewer() && _webView)
+        {
+            LOG_IF_FAILED(_webView->ExecuteScript(L"dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true }))", nullptr));
+        }
+    }
+
     void BrowserView::_foundChanged()
     {
         INT32 count = 0;
@@ -766,6 +949,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (const auto webView13 = _webView.try_as<ICoreWebView2_13>(); webView13 && SUCCEEDED_LOG(webView13->get_Profile(profile.put())))
         {
             LOG_IF_FAILED(profile->put_PreferredColorScheme(dark ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT));
+        }
+        _tellTheme();
+    }
+
+    void BrowserView::_tellTheme()
+    {
+        if (_isViewer() && _webView)
+        {
+            LOG_IF_FAILED(_webView->PostWebMessageAsJson(_dark ? LR"({"type":"theme","value":"dark"})" : LR"({"type":"theme","value":"light"})"));
         }
     }
 

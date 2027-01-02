@@ -143,6 +143,22 @@ jobs:
             Write-Host "$packaged matches skills\mullion ($($want.Count) files)"
           }
 
+      # A viewer pane whose page isn't there stays empty.
+      - name: Packaged viewers match the source
+        shell: pwsh
+        run: |
+          $source = Resolve-Path .\viewers
+          $want = Get-ChildItem $source -Recurse -File
+          foreach ($payload in 'C:\TerminalSlots\dev-staged', 'C:\TerminalSlots\test-staged') {
+            $packaged = Join-Path $payload 'Viewers'
+            foreach ($file in $want) {
+              $copy = Join-Path $packaged $file.FullName.Substring($source.Path.Length + 1)
+              if (-not (Test-Path -LiteralPath $copy)) { throw "$copy is missing" }
+              if ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw "$copy differs from the source" }
+            }
+            Write-Host "$packaged matches viewers ($($want.Count) files)"
+          }
+
       # A shell whose integration script isn't there starts without it, and says
       # nothing about that.
       - name: Packaged shell integration matches the source

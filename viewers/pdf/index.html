@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width">
+<title>PDF</title>
+<link rel="stylesheet" href="pdfjs/web/pdf_viewer.css">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="pdf.css">
+<script type="module" src="pdf.js"></script>
+</head>
+<body>
+<div class="bar">
+    <input id="page" inputmode="numeric" autocomplete="off" aria-label="Page">
+    <span id="pages"></span>
+    <span class="space"></span>
+</div>
+<div class="content">
+    <div id="scroll" class="whole" tabindex="0"><div id="viewer" class="pdfViewer"></div></div>
+    <div id="find" role="search" hidden>
+        <input type="text" placeholder="Find in PDF" aria-label="Find in PDF" spellcheck="false" autocomplete="off">
+        <span class="value" role="status"></span>
+    </div>
+</div>
+<form id="password" hidden>
+    <label for="secret">This PDF is protected. Enter its password.</label>
+    <div><input id="secret" type="password" autocomplete="off"> <button class="strong" type="submit">Open PDF</button></div>
+</form>
+</body>
+</html>

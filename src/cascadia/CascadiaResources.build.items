@@ -61,6 +61,12 @@
       <DeploymentContent>true</DeploymentContent>
       <Link>Skills\mullion\%(RecursiveDir)%(FileName)%(Extension)</Link>
     </Content>
+    <!-- The pages that show a PDF, a 3D model, a video or an SVG in a pane (viewers\README.md).
+         ViewerFiles.cpp reads them from Viewers beside the binaries; build.yml checks them. -->
+    <Content Include="$(OpenConsoleDir)viewers\**\*">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>Viewers\%(RecursiveDir)%(FileName)%(Extension)</Link>
+    </Content>
     <!-- What a shell runs to tell the terminal about its prompts and commands. The
          connection looks for ShellIntegration beside the binaries, and starts the
          shell without it when it isn't there; build.yml checks that it is. -->

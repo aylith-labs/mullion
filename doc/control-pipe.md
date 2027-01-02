@@ -365,7 +365,7 @@ two.
 | `openSystemMenu` | `TrackPopupMenu` runs a nested modal message loop inside the pipe's `SendMessage`, so the pipe would re-enter itself under the menu. |
 | `paste` | Types what is on the clipboard at that moment. Any program can put something there, so nobody could say what they allow. `send-input` says what it types. |
 | `newTab`, `splitPane` with `resumeCommand`, `sessionId` or `__content`, and with `appendCommandLine` when it asks | They type a command into the new shell, or bring back something only Mullion knows of. |
-| `newTab`, `splitPane` with the type `browser`, or with `url` when it asks | Opens a web page, which may be one where the user is signed in. Only a person opens one. |
+| `newTab`, `splitPane` with the type `browser` or `viewer`, or with `url` or `path` when it asks | Opens a web page, which may be one where the user is signed in, or a file in a viewer. Only a person opens one. |
 | `newWindow`, `openWorkspace`, `popOutPane` | Open a new window. |
 | `quit` | Ends what runs in every window, and a request is about one pane. |
 | In `multipleActions` (when it asks): `sendInput`, `exportBuffer`, `restoreLastClosed`, and everything that closes or restarts a pane or moves tabs to shefrd | A question is about one text, or about what would end in one place. Send it as a request of its own. |

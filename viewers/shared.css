@@ -1,0 +1,202 @@
+:root {
+    color-scheme: dark;
+    --page: #1f1f1f;
+    --bar: #2b2b2b;
+    --edge: #ffffff1a;
+    --text: #ffffff;
+    --quiet: #ffffffb3;
+    --hover: #ffffff14;
+    --press: #ffffff0d;
+    --field: #ffffff0f;
+    --accent: #60cdff;
+    --shadow: 0 4px 12px #00000066;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --page: #f0f0f0;
+    --bar: #fbfbfb;
+    --edge: #0000001a;
+    --text: #000000e6;
+    --quiet: #0000009e;
+    --hover: #0000000d;
+    --press: #00000008;
+    --field: #ffffff;
+    --accent: #005fb8;
+    --shadow: 0 4px 12px #00000026;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--page);
+    color: var(--text);
+    font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+.bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    min-height: 40px;
+    padding: 4px;
+    border-bottom: 1px solid var(--edge);
+    background: var(--bar);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* A few buttons don't need a row of their own. */
+.bar.floats {
+    position: absolute;
+    z-index: 10;
+    top: 8px;
+    right: 8px;
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+}
+
+.bar.floats:empty {
+    display: none;
+}
+
+.bar .space {
+    flex: 1;
+}
+
+.bar .value {
+    min-width: 44px;
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+button:hover {
+    background: var(--hover);
+}
+
+button:active {
+    background: var(--press);
+    color: var(--quiet);
+}
+
+button:disabled {
+    background: none;
+    opacity: 0.4;
+}
+
+button.strong {
+    background: var(--accent);
+    color: var(--page);
+}
+
+button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.2;
+}
+
+input {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--field);
+    color: inherit;
+    font: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+/* A page starts with the focus on what it shows. A ring around all of that is for
+   somebody who is going from one thing to the next with the keyboard. */
+body:not(.tabbing) .whole:focus-visible {
+    outline: none;
+}
+
+[data-tip]::after {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    right: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--bar);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    content: attr(data-tip);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    white-space: nowrap;
+}
+
+[data-tip]:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    transition: opacity 0.1s 0.5s, visibility 0s 0.5s;
+    visibility: visible;
+}
+
+.content {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+.message {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 24px;
+    color: var(--quiet);
+    text-align: center;
+}
+
+.failed :is(.bar, .content) {
+    visibility: hidden;
+}

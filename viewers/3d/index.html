@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-MbnujMPhIP+5tmeuons8MlfQmjmsAUUh0e7lehNNoeQ='; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width">
+<title>3D model</title>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js"}}</script>
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="3d.css">
+<script type="module" src="3d.js"></script>
+</head>
+<body>
+<div class="content"><canvas class="whole" tabindex="0" role="img"></canvas></div>
+<div class="bar floats"></div>
+</body>
+</html>

@@ -980,6 +980,10 @@
   <data name="LinkCard_OpenInBrowserPane" xml:space="preserve">
     <value>Open in browser pane</value>
   </data>
+  <data name="LinkCard_OpenInViewer" xml:space="preserve">
+    <value>Open in viewer</value>
+    <comment>Shows a PDF, a video, a 3D model or a drawing in a pane next to the terminal.</comment>
+  </data>
   <data name="LinkCard_ShowPageDetails" xml:space="preserve">
     <value>Show page details</value>
   </data>

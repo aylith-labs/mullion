@@ -4981,6 +4981,11 @@ namespace winrt::TerminalApp::implementation
             _OpenInBrowserPane(sender, eventArgs.Uri());
             return;
         }
+        if (eventArgs.ActionId() == L"viewer")
+        {
+            _OpenInViewer(sender, eventArgs.Uri());
+            return;
+        }
 
         const auto action = _settings.ActionMap().GetActionByID(eventArgs.ActionId());
         if (!action)
@@ -6024,6 +6029,17 @@ namespace winrt::TerminalApp::implementation
             const auto& browserContent{ _MakeBrowserContent() };
             browserContent->Open(contentArgs.as<BaseContentArgs>().Url());
             content = *browserContent;
+        }
+        else if (paneType == L"viewer")
+        {
+            const auto path{ contentArgs.as<BaseContentArgs>().Path() };
+            if (!_CanView(path))
+            {
+                return nullptr;
+            }
+            const auto& viewerContent{ _MakeBrowserContent() };
+            viewerContent->OpenFile(path);
+            content = *viewerContent;
         }
         else if (paneType == L"x-link-preview")
         {

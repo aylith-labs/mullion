@@ -370,15 +370,17 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         ACTION_ARG(winrt::hstring, Type, L"");
         ACTION_ARG(winrt::hstring, Url, L"");
+        ACTION_ARG(winrt::hstring, Path, L"");
 
         static constexpr std::string_view TypeKey{ "type" };
         static constexpr std::string_view UrlKey{ "url" };
+        static constexpr std::string_view PathKey{ "path" };
 
     public:
         bool Equals(INewContentArgs other) const
         {
             const auto otherArgs{ other.try_as<Model::BaseContentArgs>() };
-            return otherArgs && otherArgs.Type() == Type() && otherArgs.Url() == Url();
+            return otherArgs && otherArgs.Type() == Type() && otherArgs.Url() == Url() && otherArgs.Path() == Path();
         }
         size_t Hash() const
         {
@@ -390,19 +392,29 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         {
             h.write(Type());
             h.write(Url());
+            h.write(Path());
         }
         INewContentArgs Copy() const
         {
             auto copy{ winrt::make_self<BaseContentArgs>() };
             copy->_Type = _Type;
             copy->_Url = _Url;
+            copy->_Path = _Path;
             return *copy;
         }
         winrt::hstring GenerateName() const { return GenerateName(GetLibraryResourceLoader().ResourceContext()); }
         winrt::hstring GenerateName(const winrt::Windows::ApplicationModel::Resources::Core::ResourceContext&) const
         {
-            const auto name{ winrt::hstring{ L"type: " } + Type() };
-            return Url().empty() ? name : name + L", url: " + Url();
+            auto name{ winrt::hstring{ L"type: " } + Type() };
+            if (!Url().empty())
+            {
+                name = name + L", url: " + Url();
+            }
+            if (!Path().empty())
+            {
+                name = name + L", path: " + Path();
+            }
+            return name;
         }
         static Json::Value ToJson(const Model::BaseContentArgs& val)
         {
@@ -414,6 +426,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             Json::Value json{ Json::ValueType::objectValue };
             JsonUtils::SetValueForKey(json, TypeKey, args->_Type);
             JsonUtils::SetValueForKey(json, UrlKey, args->_Url);
+            JsonUtils::SetValueForKey(json, PathKey, args->_Path);
             return json;
         }
     };
@@ -573,6 +586,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         if (JsonUtils::GetValueForKey(json, "url", url))
         {
             args->Url(url);
+        }
+        winrt::hstring path;
+        if (JsonUtils::GetValueForKey(json, "path", path))
+        {
+            args->Path(path);
         }
         return { *args, {} };
     }

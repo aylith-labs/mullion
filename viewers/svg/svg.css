@@ -1,0 +1,31 @@
+.content {
+    overflow: hidden;
+    touch-action: none;
+}
+
+.content.moves {
+    cursor: grab;
+}
+
+.content.moving {
+    cursor: grabbing;
+}
+
+/* The drawing was made for a light page or for a dark one, whatever the theme is. */
+.content[data-ground="light"] {
+    background: #ffffff;
+}
+
+.content[data-ground="dark"] {
+    background: #1b1b1b;
+}
+
+img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    -webkit-user-select: none;
+}

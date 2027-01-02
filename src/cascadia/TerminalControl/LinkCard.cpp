@@ -9,6 +9,7 @@
 #include "LinkCard.g.cpp"
 #include "HyperlinkPreview.h"
 #include "../inc/LintelFileTypes.g.h"
+#include "../inc/ViewerInput.h"
 #include "../../inc/LintelPaths.h"
 #include "../../types/inc/utils.hpp"
 #include <LibraryResources.h>
@@ -385,6 +386,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return !::Microsoft::Console::Utils::SplitRemoteFileUri(path) &&
                (kind == Lintel::PathKind::Windows || kind == Lintel::PathKind::Unc) &&
                ::Microsoft::Console::Utils::IsRemoteUncPath(path);
+    }
+
+    // A file that can be shown in a pane of its own.
+    bool LinkCard::_hasViewer() const
+    {
+        if (!_isPath() || _mode != Mode::Ready || _refused())
+        {
+            return false;
+        }
+        const auto path = _host.file(_link);
+        return ::Microsoft::Terminal::ViewerInput::KindOf(path) != ::Microsoft::Terminal::ViewerInput::Kind::None &&
+               !::Microsoft::Console::Utils::SplitRemoteFileUri(path);
     }
 
     void LinkCard::_cancel()

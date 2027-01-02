@@ -1,0 +1,25 @@
+/* A picture is judged against black, in both themes. */
+body {
+    background: #000000;
+}
+
+video {
+    width: 100%;
+    height: 100%;
+}
+
+.note {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: #2b2b2b;
+    color: #ffffff;
+    transform: translateX(-50%);
+}
+
+.message {
+    color: #ffffffb3;
+}

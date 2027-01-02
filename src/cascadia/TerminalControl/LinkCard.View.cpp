@@ -1168,7 +1168,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 LineHost().Content(_line.root);
                 return;
             }
-            if (_link.settings.actionsEnabled && _link.settings.showInPane && !refused)
+            if (_link.settings.actionsEnabled && _hasViewer())
+            {
+                // The whole file, where the other pane has its card. That one is in the menu.
+                _line.acts.Children().Append(_iconButton(L"viewer", Glyph::View, RS_(L"LinkCard_OpenInViewer"), RS_(L"LinkCard_OpenInViewer"), [](LinkCard& self) {
+                    self._host.act(self._link, L"browserPane");
+                    self._requestClose(false);
+                }));
+            }
+            else if (_link.settings.actionsEnabled && _link.settings.showInPane && !refused)
             {
                 _line.acts.Children().Append(_iconButton(L"pane", Glyph::Pane, RS_(L"LinkCard_ShowInPane"), RS_(L"LinkCard_ShowInPane"), [](LinkCard& self) {
                     self._host.act(self._link, L"showInPane");
