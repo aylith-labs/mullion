@@ -1587,6 +1587,67 @@ window.FEATURE_DETAILS = {
       "Asked for in #6372 in 2020, still open. No pull request for it was found.",
   },
 
+  "link-over-rows": {
+    problem:
+      "A terminal joins the rows that it wrapped itself. Programs with boxes and indents, which coding agents are full of, wrap their own text, so the terminal sees separate rows and a long link stops at the edge of the box. Pointing at it said that the file was not there, and a click opened half an address.",
+    how:
+      "When a link reaches the edge of its box or of the window, Mullion looks at the next row. That row belongs to the link when it has the same sides and indent, when the whole word would not have fitted in one row, and when it does not begin like a sentence, another link or the next file of a list. This goes on for as many rows as the link takes. Every row of it is then the same link: they are underlined together, the card shows what the whole of it leads to, and a click, a copy and a link label use all of it. The sides of the box and the blank space stay out of it.",
+    steps: [
+      "Make a window narrow and ask a coding agent for a long web address or the full path of a file.",
+      "Point at any row of it. All rows are underlined, and the card shows the whole link.",
+    ],
+    settings: [
+      { key: "experimental.detectURLs", def: "true", note: "Finding addresses and paths in the output at all. Off, no rows are joined either." },
+    ],
+    media: [
+      { base: "link-over-rows", caption: "An address that a program broke over two rows of its box. Both rows are underlined, and the line shows the page that the whole address leads to." },
+      {
+        kind: "evidence",
+        caption: "What each row of that address leads to.",
+        columns: ["Row pointed at", "Link"],
+        before: { label: "The build before", rows: [["First row of the address", "https://learn.microsoft.com/en-us/windows/console/cons"], ["Second row of the address", "no link"]], mark: [0, 1] },
+        after: { label: "Mullion", rows: [["First row of the address", "https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences"], ["Second row of the address", "https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences"]], mark: [] },
+      },
+    ],
+    notes: [
+      "It goes by how the text looks, so it can be wrong. In a test on 527 real texts wrapped at five widths, 99 of 100 joined links were right, and 2 of 100 broken ones were left as they were.",
+      "A link that the program marks itself (OSC 8) is never changed.",
+      "The rule is part of <a href=\"https://lintel.aylith.com\">Lintel</a>, so other terminals can use it.",
+    ],
+    upstream:
+      "Asked for in #20921, closed as not planned: rows that a program wrote one by one are separate data to Windows Terminal. It does follow an address over rows that it wrapped itself.",
+  },
+
+  "paste-images": {
+    problem:
+      "A browser copies a picture and nothing else: no text, and no file. Ctrl+V then had nothing to type. Windows Terminal sends an empty paste in that case, and some programs take that as a hint to look at the clipboard, but Claude Code on Windows ignores it, so nothing happened.",
+    how:
+      "When the clipboard has a picture and neither text nor files, Mullion saves it as a PNG file in your temporary folder and pastes the path of that file. Coding agents take the path of a picture for the picture. The path is written the way the programs in the pane know it: <code>/mnt/c/…</code> in WSL, and likewise for Cygwin and MSYS2. Transparency is kept when the program you copied from offers it. Files older than a week are deleted the next time you paste a picture.",
+    steps: [
+      "In a browser, open the menu of a picture and choose <em>Copy image</em>.",
+      "In Claude Code, press <code>Ctrl+V</code>. The picture is attached.",
+    ],
+    settings: [
+      { key: "pasteImagesAsFiles", def: "true", note: "Save a copied picture and paste the path of the file. Off, only an empty paste is sent, as in Windows Terminal." },
+    ],
+    media: [
+      {
+        kind: "evidence",
+        caption: "A picture copied in Chrome, pasted into Claude Code on Windows with Ctrl+V.",
+        columns: ["What the terminal sends", "What Claude Code does"],
+        before: { label: "Windows Terminal (upstream)", rows: [["An empty paste", "Nothing"]], mark: [0] },
+        after: { label: "Mullion", rows: [["The path of the saved picture", "Attaches the picture"]], mark: [0] },
+      },
+    ],
+    notes: [
+      "The switch is <em>Paste a picture as a file</em> in Settings, Interaction, under paste behavior.",
+      "Text wins. Copying cells from a spreadsheet offers both text and a picture, and the text is pasted.",
+      "In an SSH tab the path is of a file on this PC, which the other computer can't read.",
+    ],
+    upstream:
+      "Asked for in #19517, which is open. Windows Terminal sends an empty paste since #20037.",
+  },
+
   "link-labels": {
     problem:
       "Opening a link meant reaching for the mouse. Mark mode can step from one link to the next, but on a screen full of links that is a lot of steps to reach the one you want.",

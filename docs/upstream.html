@@ -114,7 +114,7 @@
 </footer>
 
 <script src="table.js?v=2026-10-25c"></script>
-<script src="features.js?v=2026-12-31c"></script>
+<script src="features.js?v=2027-01-02b"></script>
 <script>
 (function () {
   var GH = "https://github.com/microsoft/terminal/";
@@ -217,6 +217,8 @@
       note: "<code>split-pane -D</code> still copies the focused pane's profile and directory, and a command or <code>-d</code> given with it now wins." },
     { n: 17843, k: "feature", d: "2024-09-01", t: "Rows or columns to resize a pane by from the keyboard", f: "small-knobs",
       note: "<code>paneResizeStep</code> sets the step, and <code>resizePane</code> takes an <code>amount</code>, but both are percentages, not rows or columns." },
+    { n: 19517, k: "feature", d: "2025-11-02", t: "Accept image pastes from the clipboard for multi-modal LLMs to consume", f: "paste-images", full: true,
+      note: "A copied picture is saved as a file and its path is pasted, in the form the programs in the pane know. Over SSH the other computer can't read that file." },
     { n: 19621, k: "bug", d: "2025-12-05", t: "ConPTY DSR CPR on resize can interrupt in-flight (long-term) DCS (or APC or ...)", f: "kitty-graphics",
       note: "The cursor query waits until the program's sequence is finished. A program that moves the cursor through the console API during its own sequence still cuts it off." },
     { n: 19788, rel: [20531], k: "feature", d: "2026-01-26", t: "Feature Request: Focus Next Bell Tab - Navigate to tabs with bell indicators", f: "focus-bell-tab", full: true,
@@ -243,6 +245,8 @@
       note: "Closed upstream with \"turn the adjustment off\". Powerline separators and block elements now keep their exact color under any adjustment mode, while text around them is still adjusted." },
     { n: 19241, k: "feature", d: "2025-08-13", c: "2026-11-09", t: "Finite (but large) scrollback (not infinite)", f: "long-scrollback", full: true,
       note: "Closed when #18290 raised the limit, which Mullion took early. <code>historySize</code> takes any number up to about a billion." },
+    { n: 20921, k: "bug", d: "2026-11-15", c: "2026-11-16", t: "URL click behavior: line-wrap breaks detected links", f: "link-over-rows",
+      note: "Closed upstream because rows that a program breaks itself can't be told apart for certain. Mullion judges by their look: same sides and indent, and a word that would not have fitted. It can miss one." },
   ];
 
   // Upstream issues filed for the same ask as a row (rel): duplicates, and

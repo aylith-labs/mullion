@@ -130,6 +130,20 @@ window.FEATURES = [
     desc: "Press the mark mode shortcut and go through everything a pane has printed without touching the mouse: words, paragraphs, prompts and links, counts, line and block selection, and search. The keys are yours to change. Off by default. Asked for in #11868.",
   },
   {
+    id: "link-over-rows", title: "A link over several rows opens as one",
+    cat: "links", catLabel: "Links & integrations", kind: "improvement", after: "813679f",
+    dateAdded: "2027-01-02",
+    commits: ["870c65f7a","6c957b6c0"], files: 21, ins: 705, del: 11,
+    desc: "A program that wraps its own text, in a box or with an indent, breaks a long address or path into pieces, and each piece used to be a link to nowhere. Mullion sees that they belong together: every row is underlined, and the card, a click and Copy link take the whole of it.",
+  },
+  {
+    id: "paste-images", title: "Paste a copied picture into a coding agent",
+    cat: "ui", catLabel: "UI & theming", kind: "feature", after: "813679f",
+    dateAdded: "2027-01-02",
+    commits: ["870c65f7a"], files: 19, ins: 666, del: 10,
+    desc: "Copy a picture in a browser or with a capture tool and press Ctrl+V. Mullion saves it as a file and pastes the path, which Claude Code and other agents turn into the picture. In a WSL tab the path is one that Linux knows. Asked for in #19517.",
+  },
+  {
     id: "iterm-images", title: "Images from programs that use iTerm2's format",
     cat: "ui", catLabel: "UI & theming", kind: "feature",
     dateAdded: "2026-12-28",

@@ -15,6 +15,7 @@ Three different things, and you can enable them separately under *Which links re
 click*:
 
 - **Automatically detected URLs** — anything in the output that looks like a URL.
+  One that a program broke over several rows, in a box or with an indent, is still one link.
 - **Links the program marked as links** — a program can mark text as a hyperlink with an
   OSC 8 escape sequence, which is how `ls --hyperlink` and many build tools produce
   clickable output.

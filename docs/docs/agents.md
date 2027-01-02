@@ -32,6 +32,13 @@ of an agent from the list works too, to give it another icon. In `settings.json`
 For agents with **Reopens its conversation** beside them, a pane comes back with the same
 conversation when Mullion starts again. See [Session restore](session-restore.md).
 
+## Pasting a picture
+
+Copy a picture in a browser or with a capture tool and press `Ctrl+V`. Mullion saves it as a PNG file in
+your temporary folder and pastes the path, which agents turn into the picture. In a WSL tab the path
+is one that Linux knows. Files older than a week are deleted when you paste the next picture. To turn
+it off, use **Interaction → Paste behavior → Paste a picture as a file** (`pasteImagesAsFiles`).
+
 ## While an agent works
 
 **While an agent works** is either **Animated** or **Static**. Static is a mark that does not move:
