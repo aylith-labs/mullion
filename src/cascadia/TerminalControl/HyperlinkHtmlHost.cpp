@@ -5,6 +5,10 @@
 #include "HyperlinkHtmlHost.h"
 
 #include <wil/resource.h>
+#include <wrl/implements.h>
+#pragma warning(push, 3)
+#include <WebView2EnvironmentOptions.h>
+#pragma warning(pop)
 #include <winrt/Windows.Data.Json.h>
 
 using namespace winrt::Windows::Data::Json;
@@ -274,6 +278,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         const auto folder = webView2UserDataFolder();
         return loader.createEnvironmentWithOptions(nullptr, folder.c_str(), nullptr, handler);
+    }
+    CATCH_RETURN()
+
+    HRESULT HyperlinkHtmlHost::CreateEnvironment(const std::wstring& folder, const std::wstring& arguments, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler) noexcept
+    try
+    {
+        const auto& loader = webView2Loader();
+        if (!IsAvailable() || !loader.createEnvironmentWithOptions)
+        {
+            return E_NOT_VALID_STATE;
+        }
+        const auto options = ::Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+        RETURN_IF_NULL_ALLOC(options);
+        RETURN_IF_FAILED(options->put_AdditionalBrowserArguments(arguments.c_str()));
+        const auto path = webView2UserDataFolder() + L"-" + folder;
+        return loader.createEnvironmentWithOptions(nullptr, path.c_str(), options.Get(), handler);
     }
     CATCH_RETURN()
 

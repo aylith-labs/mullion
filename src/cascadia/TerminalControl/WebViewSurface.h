@@ -3,7 +3,7 @@
 //
 // A WebView2 drawn in a XAML element, with the pointer handed to it. What is shown,
 // and what it may do, is up to the owner: WebEmbedHost for a link card, BrowserView
-// for a browser pane.
+// for a browser pane, InlinePage for a page between the lines of a terminal.
 //
 // Why composition and not a child window: the Terminal's top-level window is
 // WS_EX_NOREDIRECTIONBITMAP and its XAML island does not clip siblings, so a WebView2
@@ -29,6 +29,9 @@ namespace Microsoft::Terminal::WebViews
     {
     public:
         WebViewSurface(const winrt::Windows::UI::Xaml::FrameworkElement& host, HWND parent);
+        // For an element that the compositor moves inside `around`, which XAML knows nothing
+        // of. So the owner says where it is, and hands on the pointer.
+        WebViewSurface(const winrt::Windows::UI::Xaml::FrameworkElement& host, HWND parent, const winrt::Windows::UI::Xaml::FrameworkElement& around);
         ~WebViewSurface();
         WebViewSurface(const WebViewSurface&) = delete;
         WebViewSurface& operator=(const WebViewSurface&) = delete;
@@ -49,6 +52,14 @@ namespace Microsoft::Terminal::WebViews
         // list of words, by that.
         void ApplyBounds();
         void WindowMoved();
+        // Where the element is in `around`.
+        void MoveTo(winrt::Windows::Foundation::Point corner);
+
+        void PointerMoved(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+        void PointerPressed(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+        void PointerReleased(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+        void PointerWheel(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+        void PointerLeft(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
 
         // The element was pressed, and the page is about to get that and the keyboard.
         std::function<void()> Pressed;
@@ -63,6 +74,8 @@ namespace Microsoft::Terminal::WebViews
         };
 
         winrt::weak_ref<winrt::Windows::UI::Xaml::FrameworkElement> _host;
+        winrt::weak_ref<winrt::Windows::UI::Xaml::FrameworkElement> _around;
+        winrt::Windows::Foundation::Point _corner{};
         HWND _parent{ nullptr };
         HWND _island{ nullptr };
         winrt::Windows::UI::Composition::ContainerVisual _visual{ nullptr };
@@ -79,17 +92,26 @@ namespace Microsoft::Terminal::WebViews
 
         winrt::Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker _sizeChanged;
         winrt::Windows::UI::Xaml::FrameworkElement::LayoutUpdated_revoker _layoutUpdated;
-        winrt::Windows::UI::Xaml::UIElement::PointerMoved_revoker _pointerMoved;
-        winrt::Windows::UI::Xaml::UIElement::PointerPressed_revoker _pointerPressed;
-        winrt::Windows::UI::Xaml::UIElement::PointerReleased_revoker _pointerReleased;
-        winrt::Windows::UI::Xaml::UIElement::PointerWheelChanged_revoker _pointerWheel;
-        winrt::Windows::UI::Xaml::UIElement::PointerExited_revoker _pointerExited;
+        winrt::Windows::UI::Xaml::UIElement::PointerMoved_revoker _pointerMovedRevoker;
+        winrt::Windows::UI::Xaml::UIElement::PointerPressed_revoker _pointerPressedRevoker;
+        winrt::Windows::UI::Xaml::UIElement::PointerReleased_revoker _pointerReleasedRevoker;
+        winrt::Windows::UI::Xaml::UIElement::PointerWheelChanged_revoker _pointerWheelRevoker;
+        winrt::Windows::UI::Xaml::UIElement::PointerExited_revoker _pointerExitedRevoker;
         winrt::Windows::UI::Xaml::UIElement::PointerCaptureLost_revoker _pointerCaptureLost;
 
         double _scale() const;
+        winrt::Windows::UI::Xaml::FrameworkElement _pointerSpace() const;
         void _pressedOrReleased(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args, bool pressed);
         void _forwardPointer(const winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs& args, COREWEBVIEW2_MOUSE_EVENT_KIND kind, uint32_t mouseData);
         void _letGo();
         void _send(const PointerInput& input);
     };
+
+    // What the message said, and what the keyboard says: a key that a page got comes from
+    // another process, and either of the two can be a moment behind.
+    bool IsDown(int vkey) noexcept;
+
+    // A browser's menu over something that is no website has a dozen entries that are about
+    // one. This leaves those that are about what is selected.
+    void KeepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args);
 }

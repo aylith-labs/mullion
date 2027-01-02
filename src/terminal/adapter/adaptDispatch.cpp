@@ -776,6 +776,11 @@ void AdaptDispatch::EraseInDisplay(const DispatchTypes::EraseType eraseType)
         return;
     }
 
+    if (eraseType != DispatchTypes::EraseType::Scrollback)
+    {
+        _api.ErasePlacements(eraseType);
+    }
+
     // First things first. If this is a "Scrollback" clear, then just do that.
     // Scrollback clears erase everything in the "scrollback" of a *nix terminal
     //      Everything that's scrolled off the screen so far.
@@ -3137,6 +3142,7 @@ void AdaptDispatch::HardReset(bool erase)
 
     if (erase)
     {
+        _api.ErasePlacements(std::nullopt);
         // Clears the screen - Needs to be done in two operations.
         EraseInDisplay(DispatchTypes::EraseType::All);
         EraseInDisplay(DispatchTypes::EraseType::Scrollback);
@@ -3998,6 +4004,14 @@ void AdaptDispatch::DoProgramStatusAction(const std::wstring_view string)
     {
         _api.ReportProgramStatus(*report);
     }
+}
+
+// Method Description:
+// - A program places a live page or a file over its output, or asks whether it can:
+//   doc/inline-pages.md. What the message means is up to the terminal, which also answers.
+void AdaptDispatch::DoRichPlacementAction(const std::wstring_view string)
+{
+    _api.ReceivePlacement(string);
 }
 
 void AdaptDispatch::DoUrxvtAction(const std::wstring_view string)

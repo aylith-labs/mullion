@@ -747,7 +747,7 @@
     <value>Show the card of a link by typing its label</value>
   </data>
   <data name="FocusLinkCardCommandKey" xml:space="preserve">
-    <value>Move into the link card</value>
+    <value>Move into the link card or the page in the output</value>
   </data>
   <data name="SelectOutputNextCommandKey" xml:space="preserve">
     <value>Select next command output</value>

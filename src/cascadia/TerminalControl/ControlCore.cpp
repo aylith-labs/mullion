@@ -196,6 +196,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderer->SetBackgroundColorChangedCallback([this]() { _rendererBackgroundColorChanged(); });
             _renderer->SetFrameColorChangedCallback([this]() { _rendererTabColorChanged(); });
             _renderer->SetRendererEnteredErrorStateCallback([this]() { _rendererEnteredErrorState(); });
+            _renderer->SetFrameCallbacks([this]() { _framePainted(); }, [this]() { _framePresenting(); });
         }
 
         UpdateSettings(settings, unfocusedAppearance);
@@ -373,6 +374,40 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         oldShared.outputIdle.reset();
         oldShared.findWatchedText.reset();
         oldShared.updateScrollBar.reset();
+    }
+
+    void ControlCore::PageLayer(std::shared_ptr<::Microsoft::Terminal::WebViews::IPageLayer> layer)
+    {
+        const auto lock = _terminal->LockForWriting();
+        _pageLayer = std::move(layer);
+        // A new one has to be told of what is there.
+        _pageFrame = {};
+        _renderer->NotifyPaintFrame();
+    }
+
+    // The renderer calls these two on its own thread, for every frame. Without a page
+    // there is nothing to do.
+    void ControlCore::_framePainted()
+    {
+        if (!_pageLayer || (_pageFrame.pages.empty() && _terminal->Placements().Empty()))
+        {
+            return;
+        }
+        ::Microsoft::Terminal::WebViews::PageFrame frame{ _terminal->VisiblePlacements(), _actualFont.GetCellSizeInPhysicalPx(), _compositionScale };
+        if (frame == _pageFrame)
+        {
+            return;
+        }
+        _pageFrame = std::move(frame);
+        _presentingPages = { _pageLayer, _pageFrame };
+    }
+
+    void ControlCore::_framePresenting()
+    {
+        if (const auto [layer, frame] = std::exchange(_presentingPages, {}); layer)
+        {
+            layer->Present(frame);
+        }
     }
 
     void ControlCore::AttachToNewControl()
@@ -1429,6 +1464,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             // Update the terminal core with its new Core settings
             _terminal->UpdateSettings(_settings);
+            _updatePageTypesUnderLock();
             _updateWatchedTextUnderLock();
             _updateViModeUnderLock();
             _updateHiddenPatternsUnderLock();

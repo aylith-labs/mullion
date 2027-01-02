@@ -218,6 +218,7 @@ Author(s):
     X(bool, AllowOscNotifications, "compatibility.allowOSC777", false)                                                                                         \
     X(bool, NotifyWhenFocused, "compatibility.notifyWhenFocused", false)                                                                                       \
     X(bool, ShowProgramStatus, "showProgramStatus", true)                                                                                                      \
+    X(bool, ShowPagesInOutput, "showPagesInOutput", true)                                                                                                      \
     X(CommandFinishNotification, NotifyOnCommandFinish, "notifyOnCommandFinish", CommandFinishNotification::Never)                                             \
     X(int32_t, NotifyOnCommandFinishAfter, "notifyOnCommandFinishAfter", 10)                                                                                   \
     X(CommandFinishAction, NotifyOnCommandFinishAction, "notifyOnCommandFinishAction", CommandFinishAction::All)                                               \

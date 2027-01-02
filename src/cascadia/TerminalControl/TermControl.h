@@ -7,6 +7,7 @@
 
 #include "SearchBoxControl.h"
 #include "LinkCard.h"
+#include "PageLayer.h"
 #include "RestoredLine.h"
 #include "TermControl.g.h"
 #include "../../buffer/out/search.h"
@@ -17,6 +18,12 @@
 namespace Microsoft::Console::VirtualTerminal
 {
     struct MouseButtonState;
+}
+
+namespace Microsoft::Terminal::WebViews
+{
+    class InlinePages;
+    struct PageKey;
 }
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -90,6 +97,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool ExpandSelectionToWord();
         void LabelLinks(const LinkLabelAction action, const winrt::hstring& letters);
         bool FocusLinkCard();
+        void WindowMoved();
         void RestoreFromPath(winrt::hstring path, bool showRestoredLine);
         void ContinueFromPath(winrt::hstring path);
         bool KeepRunning(const winrt::hstring& path, const winrt::hstring& description);
@@ -562,6 +570,31 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         struct GradientBackground;
         std::shared_ptr<GradientBackground> _gradient;
+
+        // Live pages and files over the output. See InlinePages.h.
+        std::shared_ptr<::Microsoft::Terminal::WebViews::InlinePages> _inlinePages;
+        // What the question on screen is about, and since when it is there.
+        std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content> _pageAsked;
+        // Or the address that a click in a page would open, which comes before that.
+        std::wstring _pageLinkAsked;
+        std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content> _pageHovered;
+        Windows::Foundation::Rect _pageHoveredAt{};
+        ULONGLONG _pageAskedAt{ 0 };
+        SafeDispatcherTimer _pageNoticeTimer;
+        bool _pageQuestionFocused{ false };
+        void _startPages();
+        void _stopPages();
+        void _updatePagesTheme();
+        bool _focusPages();
+        void _askAboutPage(const std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content>& content);
+        void _askAboutPageLink(const std::wstring& address);
+        void _answerPageLink(bool open);
+        void _showPageQuestion();
+        void _hidePageQuestion();
+        void _answerPageQuestion(const std::function<void(::Microsoft::Terminal::WebViews::PageAnswers&, const ::Microsoft::Terminal::RichPlacement::Content&)>& answer);
+        void _hoverPage(const std::shared_ptr<const ::Microsoft::Terminal::RichPlacement::Content>& content, std::wstring_view address, Windows::Foundation::Rect where);
+        void _placePageChip();
+        bool _pageKeyPressed(const ::Microsoft::Terminal::WebViews::PageKey& key);
         bool _windowVisible = true;
         void _setBackgroundGradient(const IControlAppearance& appearance);
         void _layoutGradient();
@@ -673,6 +706,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _SelectCommandHandler(const IInspectable& sender, const IInspectable& args);
         void _SelectOutputHandler(const IInspectable& sender, const IInspectable& args);
         void _ReadAloudClick(const IInspectable& sender, const IInspectable& args);
+        void _PagePartPointer(const IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& args);
+        void _PageQuestionGotFocus(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _PageQuestionLostFocus(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _PageQuestionKeyDown(const IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& args);
+        void _PageQuestionSizeChanged(const IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& args);
+        void _PageQuestionShowClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _PageQuestionShowAllClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _PageQuestionRefuseClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _PageQuestionRefuseAllClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _PageChipSizeChanged(const IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& args);
+        void _PageChipCloseClick(const IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
 
         struct Revokers
         {

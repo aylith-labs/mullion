@@ -963,6 +963,7 @@ void TextBuffer::ScrollRows(const til::CoordType firstRow, til::CoordType size, 
         // Graphics aren't erased by text operations, so they have to be
         // moved rather than copied, or the vacated rows would keep them.
         dst.GetMutableGraphics() = std::exchange(src.GetMutableGraphics(), {});
+        dst.GetMutablePageAnchors() = std::exchange(src.GetMutablePageAnchors(), nullptr);
     };
     const auto copyToIndex = [&](ROW& src, const til::CoordType dst) {
         if (src.GetScrollbarData().has_value())
@@ -1013,6 +1014,11 @@ void TextBuffer::ScrollRows(const til::CoordType firstRow, til::CoordType size, 
     }
 }
 
+static PageAnchors copyAnchors(const PageAnchors& anchors)
+{
+    return anchors ? std::make_unique<PageAnchors::element_type>(*anchors) : nullptr;
+}
+
 void TextBuffer::CopyRow(const til::CoordType srcRowIndex, const til::CoordType dstRowIndex, TextBuffer& dstBuffer) const
 {
     auto& dstRow = dstBuffer.GetMutableRowByOffset(dstRowIndex);
@@ -1020,6 +1026,7 @@ void TextBuffer::CopyRow(const til::CoordType srcRowIndex, const til::CoordType 
     dstRow.CopyFrom(srcRow);
     ImageSlice::CopyRow(srcRow, dstRow);
     dstRow.GetMutableGraphics() = srcRow.GetGraphics();
+    dstRow.GetMutablePageAnchors() = copyAnchors(srcRow.GetPageAnchors());
 }
 
 GraphicsStore& TextBuffer::GetGraphicsStore()
@@ -1036,6 +1043,7 @@ const GraphicsStore* TextBuffer::TryGetGraphicsStore() const noexcept
     return _graphicsStore.get();
 }
 
+// Takes the pictures off these rows, and the pages that start in them.
 bool TextBuffer::EraseGraphicsInRows(const til::CoordType rowBegin, const til::CoordType rowEnd)
 {
     auto erased = false;
@@ -1043,9 +1051,11 @@ bool TextBuffer::EraseGraphicsInRows(const til::CoordType rowBegin, const til::C
     {
         if (_isRowCommitted(y))
         {
-            auto& graphics = GetMutableRowByOffset(y).GetMutableGraphics();
-            erased |= !graphics.empty();
+            auto& row = GetMutableRowByOffset(y);
+            auto& graphics = row.GetMutableGraphics();
+            erased |= !graphics.empty() || row.GetPageAnchors();
             graphics.clear();
+            row.GetMutablePageAnchors().reset();
         }
     }
     return erased;
@@ -2937,6 +2947,7 @@ void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const View
     const auto oldHeight = std::max(lastRowWithText, oldCursorPos.y) + 1;
     const auto newHeight = newBuffer.GetSize().Height();
     const auto newWidthU16 = gsl::narrow_cast<uint16_t>(newWidth);
+    std::vector<std::pair<std::shared_ptr<PageAnchor>, int>> movedAnchors;
 
     // Copy oldBuffer into newBuffer until oldBuffer has been fully consumed.
     for (; oldY < oldHeight && newY < newYLimit; ++oldY)
@@ -2966,6 +2977,7 @@ void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const View
 
             newRow.CopyFrom(oldRow);
             newRow.SetWrapForced(false);
+            newRow.GetMutablePageAnchors() = copyAnchors(oldRow.GetPageAnchors());
 
             if (oldY == oldCursorPos.y)
             {
@@ -3054,6 +3066,26 @@ void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const View
             };
             newRow.CopyTextFrom(state);
 
+            // A page stays with the cell that it starts at. Past the end of the text there is
+            // no such cell, and it keeps its column.
+            if (const auto& anchors = oldRow.GetPageAnchors())
+            {
+                for (const auto& anchor : *anchors)
+                {
+                    const auto inText = anchor->column < oldRowLimit;
+                    if (inText ? anchor->column >= oldX && anchor->column < state.sourceColumnEnd : oldX == 0)
+                    {
+                        auto& moved = newRow.GetMutablePageAnchors();
+                        if (!moved)
+                        {
+                            moved = std::make_unique<PageAnchors::element_type>();
+                        }
+                        moved->push_back(anchor);
+                        movedAnchors.emplace_back(anchor, inText ? anchor->column - oldX + newX : anchor->column);
+                    }
+                }
+            }
+
             // If we're at the start of the old row, copy its image content.
             if (oldX == 0)
             {
@@ -3141,6 +3173,13 @@ void TextBuffer::Reflow(TextBuffer& oldBuffer, TextBuffer& newBuffer, const View
         newAttr = oldRow.Attributes();
         newAttr.resize_trailing_extent(newWidthU16);
         newRow.GetMutableGraphics() = oldRow.GetGraphics();
+        newRow.GetMutablePageAnchors() = copyAnchors(oldRow.GetPageAnchors());
+    }
+
+    // Both buffers have had the same anchors until here, and only the new one remains.
+    for (const auto& [anchor, column] : movedAnchors)
+    {
+        anchor->column = column;
     }
 
     // Since we didn't use IncrementCircularBuffer() we need to compute the proper

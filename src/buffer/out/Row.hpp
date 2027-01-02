@@ -11,6 +11,7 @@
 #include "OutputCell.hpp"
 #include "OutputCellIterator.hpp"
 #include "Marks.hpp"
+#include "PageAnchor.hpp"
 
 class ROW;
 class TextBuffer;
@@ -164,6 +165,8 @@ public:
     ImageSlice* GetMutableImageSlice() noexcept;
     const std::vector<GraphicsRowRef>& GetGraphics() const noexcept;
     std::vector<GraphicsRowRef>& GetMutableGraphics() noexcept;
+    const PageAnchors& GetPageAnchors() const noexcept;
+    PageAnchors& GetMutablePageAnchors() noexcept;
     uint16_t size() const noexcept;
     til::CoordType GetLastNonSpaceColumn() const noexcept;
     til::CoordType MeasureLeft() const noexcept;
@@ -324,6 +327,8 @@ private:
     ImageSlice::Pointer _imageSlice;
     // Stores the graphics placements covering the row.
     std::vector<GraphicsRowRef> _graphics;
+    // Where live pages and files start, if any do in this row.
+    PageAnchors _pageAnchors;
 };
 
 #ifdef UNIT_TESTING

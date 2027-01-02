@@ -234,6 +234,7 @@ void ROW::Reset(const TextAttribute& attr) noexcept
     *_attr.runs().unsafe_shrink_to_size(1) = til::rle_pair{ attr, _columnCount };
     _imageSlice = nullptr;
     _graphics.clear();
+    _pageAnchors.reset();
     _lineRendition = LineRendition::SingleWidth;
     _wrapForced = false;
     _doubleBytePadded = false;
@@ -997,6 +998,16 @@ const std::vector<GraphicsRowRef>& ROW::GetGraphics() const noexcept
 std::vector<GraphicsRowRef>& ROW::GetMutableGraphics() noexcept
 {
     return _graphics;
+}
+
+const PageAnchors& ROW::GetPageAnchors() const noexcept
+{
+    return _pageAnchors;
+}
+
+PageAnchors& ROW::GetMutablePageAnchors() noexcept
+{
+    return _pageAnchors;
 }
 
 ImageSlice* ROW::GetMutableImageSlice() noexcept

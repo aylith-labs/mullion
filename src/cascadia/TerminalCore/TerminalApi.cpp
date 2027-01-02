@@ -296,6 +296,7 @@ void Terminal::UseAlternateScreenBuffer(const TextAttribute& attrs)
                                               true,
                                               _mainBuffer->GetRenderer());
     _mainBuffer->SetAsActiveBuffer(false);
+    _placements.ClearAlternate();
 
     // Copy our cursor state to the new buffer's cursor
     {
@@ -344,6 +345,7 @@ void Terminal::UseMainScreenBuffer()
     ClearSelection();
 
     _mainBuffer->SetAsActiveBuffer(true);
+    _placements.ClearAlternate();
 
     if (_deferredResize.has_value())
     {

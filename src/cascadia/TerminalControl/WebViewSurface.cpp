@@ -11,7 +11,13 @@ namespace WUX = winrt::Windows::UI::Xaml;
 namespace Microsoft::Terminal::WebViews
 {
     WebViewSurface::WebViewSurface(const FrameworkElement& host, const HWND parent) :
+        WebViewSurface{ host, parent, nullptr }
+    {
+    }
+
+    WebViewSurface::WebViewSurface(const FrameworkElement& host, const HWND parent, const FrameworkElement& around) :
         _host{ host },
+        _around{ around },
         _parent{ parent }
     {
         // A pane has no window handle of its own to give. Whatever holds focus on this
@@ -36,44 +42,79 @@ namespace Microsoft::Terminal::WebViews
         ElementCompositionPreview::SetElementChildVisual(host, _visual);
 
         _sizeChanged = host.SizeChanged(winrt::auto_revoke, [this](auto&&, auto&&) { ApplyBounds(); });
+        if (around)
+        {
+            return;
+        }
+
         // The element can be moved without being resized: by another pane, by the tabs.
         _layoutUpdated = host.LayoutUpdated(winrt::auto_revoke, [this](auto&&, auto&&) { ApplyBounds(); });
 
         // XAML gets the pointer, not the page: every event goes across by hand.
-        _pointerMoved = host.PointerMoved(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
-            _forwardPointer(args, COREWEBVIEW2_MOUSE_EVENT_KIND_MOVE, 0);
-            if (_cursor)
-            {
-                ::SetCursor(_cursor);
-            }
-        });
-        _pointerPressed = host.PointerPressed(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
-            _pressedOrReleased(args, true);
-        });
-        _pointerReleased = host.PointerReleased(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
-            _pressedOrReleased(args, false);
-        });
-        _pointerWheel = host.PointerWheelChanged(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
-            const auto element = _host.get();
-            if (!element)
-            {
-                return;
-            }
-            const auto properties = args.GetCurrentPoint(element).Properties();
-            // The wheel delta travels as a signed WORD in an unsigned field, as it does
-            // in WM_MOUSEWHEEL.
-            const auto delta = static_cast<uint32_t>(static_cast<int32_t>(properties.MouseWheelDelta()));
-            _forwardPointer(args, properties.IsHorizontalMouseWheel() ? COREWEBVIEW2_MOUSE_EVENT_KIND_HORIZONTAL_WHEEL : COREWEBVIEW2_MOUSE_EVENT_KIND_WHEEL, delta);
-        });
-        _pointerExited = host.PointerExited(winrt::auto_revoke, [this](auto&&, const WUX::Input::PointerRoutedEventArgs& args) {
+        _pointerMovedRevoker = host.PointerMoved(winrt::auto_revoke, [this](auto&&, const auto& args) { PointerMoved(args); });
+        _pointerPressedRevoker = host.PointerPressed(winrt::auto_revoke, [this](auto&&, const auto& args) { PointerPressed(args); });
+        _pointerReleasedRevoker = host.PointerReleased(winrt::auto_revoke, [this](auto&&, const auto& args) { PointerReleased(args); });
+        _pointerWheelRevoker = host.PointerWheelChanged(winrt::auto_revoke, [this](auto&&, const auto& args) { PointerWheel(args); });
+        _pointerExitedRevoker = host.PointerExited(winrt::auto_revoke, [this](auto&&, const auto& args) {
             if (!_pointerCaptured)
             {
-                _forwardPointer(args, COREWEBVIEW2_MOUSE_EVENT_KIND_LEAVE, 0);
+                PointerLeft(args);
             }
         });
         _pointerCaptureLost = host.PointerCaptureLost(winrt::auto_revoke, [this](auto&&, auto&&) {
             _pointerCaptured = false;
         });
+    }
+
+    void WebViewSurface::PointerMoved(const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        _forwardPointer(args, COREWEBVIEW2_MOUSE_EVENT_KIND_MOVE, 0);
+        if (_cursor)
+        {
+            ::SetCursor(_cursor);
+        }
+    }
+
+    void WebViewSurface::PointerPressed(const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        _pressedOrReleased(args, true);
+    }
+
+    void WebViewSurface::PointerReleased(const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        _pressedOrReleased(args, false);
+    }
+
+    void WebViewSurface::PointerWheel(const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        const auto element = _pointerSpace();
+        if (!element)
+        {
+            return;
+        }
+        const auto properties = args.GetCurrentPoint(element).Properties();
+        // The wheel delta travels as a signed WORD in an unsigned field, as it does
+        // in WM_MOUSEWHEEL.
+        const auto delta = static_cast<uint32_t>(static_cast<int32_t>(properties.MouseWheelDelta()));
+        _forwardPointer(args, properties.IsHorizontalMouseWheel() ? COREWEBVIEW2_MOUSE_EVENT_KIND_HORIZONTAL_WHEEL : COREWEBVIEW2_MOUSE_EVENT_KIND_WHEEL, delta);
+    }
+
+    void WebViewSurface::PointerLeft(const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        _forwardPointer(args, COREWEBVIEW2_MOUSE_EVENT_KIND_LEAVE, 0);
+    }
+
+    // What the pointer's place is measured in.
+    FrameworkElement WebViewSurface::_pointerSpace() const
+    {
+        const auto around = _around.get();
+        return around ? around : _host.get();
+    }
+
+    void WebViewSurface::MoveTo(const winrt::Windows::Foundation::Point corner)
+    {
+        _corner = corner;
+        ApplyBounds();
     }
 
     WebViewSurface::~WebViewSurface()
@@ -142,11 +183,11 @@ namespace Microsoft::Terminal::WebViews
     {
         _sizeChanged.revoke();
         _layoutUpdated.revoke();
-        _pointerMoved.revoke();
-        _pointerPressed.revoke();
-        _pointerReleased.revoke();
-        _pointerWheel.revoke();
-        _pointerExited.revoke();
+        _pointerMovedRevoker.revoke();
+        _pointerPressedRevoker.revoke();
+        _pointerReleasedRevoker.revoke();
+        _pointerWheelRevoker.revoke();
+        _pointerExitedRevoker.revoke();
         _pointerCaptureLost.revoke();
         Detach();
         if (const auto host = _host.get())
@@ -193,7 +234,7 @@ namespace Microsoft::Terminal::WebViews
         {
             if (host.XamlRoot())
             {
-                const auto point = host.TransformToVisual(nullptr).TransformPoint({ 0, 0 });
+                const auto point = _pointerSpace().TransformToVisual(nullptr).TransformPoint(_corner);
                 corner = { std::lround(point.X * scale), std::lround(point.Y * scale) };
             }
         }
@@ -243,7 +284,7 @@ namespace Microsoft::Terminal::WebViews
 
     void WebViewSurface::_pressedOrReleased(const WUX::Input::PointerRoutedEventArgs& args, const bool pressed)
     {
-        const auto element = _host.get();
+        const auto element = _pointerSpace();
         if (!element)
         {
             return;
@@ -279,7 +320,7 @@ namespace Microsoft::Terminal::WebViews
         if (pressed)
         {
             // A drag that leaves the element still belongs to the page.
-            _pointerCaptured = element.CapturePointer(args.Pointer());
+            _pointerCaptured = !_around.get() && element.CapturePointer(args.Pointer());
             if (Pressed)
             {
                 Pressed();
@@ -311,19 +352,19 @@ namespace Microsoft::Terminal::WebViews
         // Ours either way: nothing under the page should also act on it.
         args.Handled(true);
 
-        const auto host = _host.get();
-        if (!host || !_composition)
+        const auto space = _pointerSpace();
+        if (!space || !_composition)
         {
             return;
         }
 
-        const auto point = args.GetCurrentPoint(host);
+        const auto point = args.GetCurrentPoint(space);
         const auto properties = point.Properties();
         const auto position = point.Position();
         const auto scale = _scale();
 
         // In the page's own pixels, wherever the page is in the window.
-        const POINT where{ std::lround(position.X * scale), std::lround(position.Y * scale) };
+        const POINT where{ std::lround((position.X - _corner.X) * scale), std::lround((position.Y - _corner.Y) * scale) };
 
         uint32_t keys = COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_NONE;
         WI_SetFlagIf(keys, COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_LEFT_BUTTON, properties.IsLeftButtonPressed());
@@ -362,6 +403,36 @@ namespace Microsoft::Terminal::WebViews
         if (_composition)
         {
             LOG_IF_FAILED(_composition->SendMouseInput(input.kind, input.keys, input.data, input.where));
+        }
+    }
+
+    bool IsDown(const int vkey) noexcept
+    {
+        return ::GetKeyState(vkey) < 0 || ::GetAsyncKeyState(vkey) < 0;
+    }
+
+    void KeepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args)
+    {
+        static constexpr std::array<std::wstring_view, 8> kept{ L"undo", L"redo", L"cut", L"copy", L"paste", L"selectAll", L"copyImage", L"copyLinkLocation" };
+        winrt::com_ptr<ICoreWebView2ContextMenuItemCollection> items;
+        THROW_IF_FAILED(args->get_MenuItems(items.put()));
+        UINT32 count = 0;
+        THROW_IF_FAILED(items->get_Count(&count));
+        for (auto i = count; i-- > 0;)
+        {
+            winrt::com_ptr<ICoreWebView2ContextMenuItem> item;
+            wil::unique_cotaskmem_string name;
+            THROW_IF_FAILED(items->GetValueAtIndex(i, item.put()));
+            THROW_IF_FAILED(item->get_Name(&name));
+            if (std::find(kept.begin(), kept.end(), std::wstring_view{ name.get() }) == kept.end())
+            {
+                THROW_IF_FAILED(items->RemoveValueAtIndex(i));
+                --count;
+            }
+        }
+        if (count == 0)
+        {
+            THROW_IF_FAILED(args->put_Handled(TRUE));
         }
     }
 }

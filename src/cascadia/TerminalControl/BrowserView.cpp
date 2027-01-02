@@ -45,40 +45,6 @@ namespace
     using PermissionRequested = Event<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs>;
     using DownloadStarting = Event<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2, ICoreWebView2DownloadStartingEventArgs>;
     using ContextMenuRequested = Event<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2, ICoreWebView2ContextMenuRequestedEventArgs>;
-
-    bool isDown(const int vkey) noexcept
-    {
-        // What the message said, and what the keyboard says: the key itself comes from
-        // another process, and either of the two can be a moment behind.
-        return ::GetKeyState(vkey) < 0 || ::GetAsyncKeyState(vkey) < 0;
-    }
-
-    // A browser's menu over a file has a dozen entries that are about a web page. These
-    // are about what is selected.
-    void keepEditingItems(ICoreWebView2ContextMenuRequestedEventArgs* args)
-    {
-        static constexpr std::array<std::wstring_view, 8> kept{ L"undo", L"redo", L"cut", L"copy", L"paste", L"selectAll", L"copyImage", L"copyLinkLocation" };
-        winrt::com_ptr<ICoreWebView2ContextMenuItemCollection> items;
-        THROW_IF_FAILED(args->get_MenuItems(items.put()));
-        UINT32 count = 0;
-        THROW_IF_FAILED(items->get_Count(&count));
-        for (auto i = count; i-- > 0;)
-        {
-            winrt::com_ptr<ICoreWebView2ContextMenuItem> item;
-            wil::unique_cotaskmem_string name;
-            THROW_IF_FAILED(items->GetValueAtIndex(i, item.put()));
-            THROW_IF_FAILED(item->get_Name(&name));
-            if (std::find(kept.begin(), kept.end(), std::wstring_view{ name.get() }) == kept.end())
-            {
-                THROW_IF_FAILED(items->RemoveValueAtIndex(i));
-                --count;
-            }
-        }
-        if (count == 0)
-        {
-            THROW_IF_FAILED(args->put_Handled(TRUE));
-        }
-    }
 }
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -377,7 +343,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                                 }
                                                                 winrt::com_ptr<ICoreWebView2WebResourceRequestedEventArgs> kept;
                                                                 kept.copy_from(args);
-                                                                AnswerViewer(_environment, std::move(kept), std::wstring{ _file }, _dispatcher);
+                                                                AnswerViewer(_environment, std::move(kept), { std::wstring{ _file } }, _dispatcher);
                                                             }).get(),
                                                             &token));
         RETURN_IF_FAILED(WatchViewerRequests(_webView.get()));
@@ -399,7 +365,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                              LOG_IF_FAILED(args->put_Handled(TRUE));
                                                          }).get(),
                                                          &token));
-        RETURN_IF_FAILED(webView11->add_ContextMenuRequested(make_callback<ContextMenuRequested>(&keepEditingItems).get(), &token));
+        RETURN_IF_FAILED(webView11->add_ContextMenuRequested(make_callback<ContextMenuRequested>(&KeepEditingItems).get(), &token));
         return S_OK;
     }
 
@@ -877,7 +843,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
-        const auto altGr = isDown(VK_RMENU) && isDown(VK_LCONTROL);
+        const auto altGr = IsDown(VK_RMENU) && IsDown(VK_LCONTROL);
         if (altGr || (key >= VK_SHIFT && key <= VK_MENU) || key == VK_LWIN || key == VK_RWIN)
         {
             // Half a shortcut, or a way to type a character.
@@ -887,10 +853,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         const auto pressed = winrt::make_self<BrowserKeyEventArgs>();
         pressed->virtualKey = gsl::narrow_cast<uint16_t>(key);
         pressed->scanCode = gsl::narrow_cast<uint16_t>(status.ScanCode);
-        pressed->ctrl = isDown(VK_CONTROL);
-        pressed->alt = status.IsMenuKeyDown || isDown(VK_MENU);
-        pressed->shift = isDown(VK_SHIFT);
-        pressed->win = isDown(VK_LWIN) || isDown(VK_RWIN);
+        pressed->ctrl = IsDown(VK_CONTROL);
+        pressed->alt = status.IsMenuKeyDown || IsDown(VK_MENU);
+        pressed->shift = IsDown(VK_SHIFT);
+        pressed->win = IsDown(VK_LWIN) || IsDown(VK_RWIN);
         KeyPressed.raise(*this, *pressed);
         if (pressed->Handled())
         {

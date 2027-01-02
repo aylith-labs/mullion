@@ -12,8 +12,9 @@ const script = () => {
         say({ event: 'rects', dpr: devicePixelRatio, w: innerWidth, h: innerHeight, of: Object.fromEntries([...document.querySelectorAll('[id]')].map(middle)) });
     });
     addEventListener('keydown', e => say({ event: 'key', key: e.key }));
-    addEventListener('mousedown', e => say({ event: 'mouse', button: e.button }));
+    addEventListener('mousedown', e => say({ event: 'mouse', button: e.button, x: e.clientX, y: e.clientY }));
     addEventListener('input', e => say({ event: 'input', value: e.target.value }));
+    addEventListener('scroll', () => say({ event: 'scroll', top: scrollY }));
     for (const event of ['focus', 'blur']) {
         addEventListener(event, () => say({ event }));
     }
@@ -28,6 +29,9 @@ const pages = {
     '/form': page('Form', `<p><a id="next" href="/second">Second page</a></p>
 <p><select id="list"><option>One<option>Two<option>Three</select></p><p><input id="text"></p>`),
     '/second': page('Second page', ''),
+    // It tries to take the keyboard, and is longer than it is shown.
+    '/inline': page('Inline', `<p><input id="text" autofocus></p><p><a id="out" href="/second" target="_blank">A link out</a></p><p style="height: 900px"></p>
+<script>setInterval(() => { if (!window.tried || tried < 5) { window.tried = (window.tried ?? 0) + 1; text.focus(); } }, 300)</script>`),
     '/typing': page('Typing', '<textarea rows="4" cols="40" autofocus></textarea>'),
 };
 
