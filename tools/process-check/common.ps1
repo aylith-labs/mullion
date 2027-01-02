@@ -113,6 +113,13 @@ function Open-Tab([string]$From, [string]$Profile, [string]$Shown = 'ready>')
     if (-not (Wait-For 30 { (Get-Text $session) -match 'ready>' })) { Say "no prompt in the tab of $Profile" }
     $session
 }
+# What Mullion says about a shader stays in front, and has the keyboard, until it's closed.
+function Close-Message
+{
+    [void][TestInput]::SetForegroundWindow($app.MainWindowHandle)
+    [TestInput]::Press(27)
+    Start-Sleep 1
+}
 # Types something, and says whether it came out.
 function Test-Works([string]$Session)
 {

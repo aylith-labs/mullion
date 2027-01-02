@@ -21,14 +21,6 @@ $profiles = foreach ($one in @(
 Set-Content "$files\plain.hlsl" 'Texture2D t : register(t0); SamplerState s : register(s0); float4 main(float4 p : SV_POSITION, float2 uv : TEXCOORD) : SV_TARGET { return t.Sample(s, uv); }'
 function Get-Guid([string]$Name) { ($profiles | Where-Object name -eq $Name).guid }
 
-# What is said stays in front until it's closed.
-function Close-Message
-{
-    [void][TestInput]::SetForegroundWindow($app.MainWindowHandle)
-    [TestInput]::Press(27)
-    Start-Sleep 1
-}
-
 Write-Settings @{ 'rendering.graphicsAPI' = 'direct3d11'; theme = 'dark' } $profiles
 $first = Start-Mullion
 

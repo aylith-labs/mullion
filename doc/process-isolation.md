@@ -218,7 +218,8 @@ crash of a test copy on record, the restart after a crash is the better answer f
   in the whole app the test asks for it: `MULLION_SHADER_TEST` is how often a shader has lost the device, or `end`
   for one that ends Mullion. With a card, `dxcap -forcetdr` does the first for real.
 - Windows Server has none of the packages for WebP, AVIF and HEIC. `ReaderTests.cpp` reads one of each where they are
-  there, and says so where they aren't.
+  there, and says so where they aren't. The process check fetches those for WebP and AVIF from the Store. The one for
+  HEIC costs something, so that was only read on a PC that has it.
 
 ## What it costs
 
