@@ -503,9 +503,8 @@ For Mullion this means:
 
 **Real keys, a real mouse or an input method** don't reach a desktop of its own. A GitHub
 runner has a desktop that nobody is at, and [`input-check.yml`](../.github/workflows/input-check.yml)
-uses it for the browser pane, and to open the Settings, which no other test does:
-`tools/input-check/` has the keys, the mouse, the screenshots and the page that says what it got.
-Three things to know there:
+uses it for the browser pane and for pages between the lines: `tools/input-check/` has the keys, the
+mouse, the screenshots and the page that says what it got. Three things to know there:
 
 - Everything is elevated, and Mullion opens no page in an elevated window. `StartPlain` in
   `Input.cs` takes the administrator rights away. A scheduled task with `RunLevel Limited` does not.
