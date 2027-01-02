@@ -120,7 +120,7 @@ Pages are in Edge's own processes. What is left is to notice when those end (`Pr
 |---|---|
 | Browser panes and viewers (`BrowserView.cpp`) | The pane says so and has a button to load it again. A viewer that hangs is stopped |
 | A page in a card, or an integration's page in the preview pane (`WebEmbedHost.cpp`) | The card says that it can't show the page; the preview pane goes back to what it knows about the link. The next page starts a new browser. Before, nothing noticed it, and the browser that had ended was asked for the next page as well |
-| A page between the lines (`InlinePage.cpp`) | It stops, and can be started again. If the browser ended, the next page gets a new one |
+| A page between the lines (`InlinePage.cpp`) | Its picture or its text is there instead. If the browser ended, the next page gets a new one |
 | `HyperlinkHtmlHost` | Nothing makes one. Only its way to find WebView2 is used |
 
 ## The graphics driver
@@ -196,6 +196,9 @@ each build in turn:
 | Each picture after that | 2.5 ms | 3.7 ms |
 | 100 pictures | 120 ms | 226 ms |
 | The reader, after those pictures | | 2 MB of its own, 10 MB in all |
+
+On a slower runner the first picture took 22 ms instead of 8 and the 100 took 312 ms instead of 173, and the
+start and the text again didn't change.
 
 From the fast tests, which start the reader without the rest of Mullion: a 3840 × 2160 picture takes 38 ms
 instead of 11 ms, the first page of a PDF 25 ms, and the next good item after a crash 12 to 14 ms. With a PDF
