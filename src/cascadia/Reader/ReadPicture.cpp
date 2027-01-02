@@ -5,6 +5,9 @@
 
 #include <windows.h>
 
+#include <d2d1_3.h>
+#include <d2d1_3helper.h>
+#include <d2d1svg.h>
 #include <shcore.h>
 #include <shlwapi.h>
 #include <wincodec.h>
@@ -119,11 +122,17 @@ namespace
 
     // What BitmapImage will play later. It reads the frames when it shows them, and by then
     // it is too late to find that one of them can't be read.
-    void readEveryFrame(IWICBitmapDecoder* const decoder, const UINT count)
+    // Returns false when that takes longer than anyone would wait: then it isn't played.
+    bool readEveryFrame(IWICBitmapDecoder* const decoder, const UINT count)
     {
+        const auto end = GetTickCount64() + 4000;
         std::vector<std::byte> row;
         for (UINT i = 0; i < count; ++i)
         {
+            if (GetTickCount64() > end)
+            {
+                return false;
+            }
             const auto frame = frameAt(decoder, i);
             UINT width = 0;
             UINT height = 0;
@@ -137,6 +146,7 @@ namespace
                 check_hresult(frame->CopyPixels(&rect, static_cast<UINT>(row.size()), static_cast<UINT>(row.size()), reinterpret_cast<BYTE*>(row.data())));
             }
         }
+        return true;
     }
 
     Result readPicture(const Request& request, IStream* const stream, const GUID* const format)
@@ -185,9 +195,9 @@ namespace
         // Only a GIF is played.
         result.reply.count = container == GUID_ContainerFormatGif ? count : 1;
 
-        if ((request.flags & Flags::EveryFrame) && result.reply.count > 1)
+        if ((request.flags & Flags::EveryFrame) && result.reply.count > 1 && !readEveryFrame(decoder.get(), count))
         {
-            readEveryFrame(decoder.get(), count);
+            result.reply.count = 1;
         }
 
         com_ptr<IWICBitmapSource> source;
@@ -221,6 +231,100 @@ namespace
         };
         return result;
     }
+
+    bool isSvg(const Input data) noexcept
+    {
+        std::string_view text{ reinterpret_cast<const char*>(data.data()), std::min<size_t>(data.size(), 4096) };
+        if (text.starts_with("\xef\xbb\xbf"))
+        {
+            text.remove_prefix(3);
+        }
+        const auto start = text.find_first_not_of(" \t\r\n");
+        return start != text.npos && text[start] == '<' && text.find("<svg") != text.npos;
+    }
+
+    // Drawn as high as it is wanted: it has no size of its own.
+    Result readSvg(const Request& request, IStream* const stream)
+    {
+        const auto wic = winrt::create_instance<IWICImagingFactory>(CLSID_WICImagingFactory);
+        com_ptr<ID2D1Factory> factory;
+        check_hresult(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, factory.put()));
+        const auto contextFor = [&](IWICBitmap* const bitmap) {
+            com_ptr<ID2D1RenderTarget> target;
+            const auto properties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
+            check_hresult(factory->CreateWicBitmapRenderTarget(bitmap, properties, target.put()));
+            return target.as<ID2D1DeviceContext5>();
+        };
+        const auto parse = [&](ID2D1DeviceContext5* const context, const D2D1_SIZE_F size) {
+            check_hresult(stream->Seek({}, STREAM_SEEK_SET, nullptr));
+            com_ptr<ID2D1SvgDocument> document;
+            check_hresult(context->CreateSvgDocument(stream, size, document.put()));
+            return document;
+        };
+
+        // Its shape, from what it says about itself.
+        D2D1_SVG_VIEWBOX box{};
+        {
+            com_ptr<IWICBitmap> none;
+            check_hresult(wic->CreateBitmap(1, 1, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, none.put()));
+            const auto document = parse(contextFor(none.get()).get(), { 1, 1 });
+            com_ptr<ID2D1SvgElement> root;
+            document->GetRoot(root.put());
+            winrt::check_pointer(root.get());
+            if (FAILED(root->GetAttributeValue(L"viewBox", D2D1_SVG_ATTRIBUTE_POD_TYPE_VIEWBOX, &box, sizeof(box))) || !(box.width > 0) || !(box.height > 0))
+            {
+                D2D1_SVG_LENGTH width{};
+                D2D1_SVG_LENGTH height{};
+                const auto known = SUCCEEDED(root->GetAttributeValue(L"width", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, &width, sizeof(width))) &&
+                                   SUCCEEDED(root->GetAttributeValue(L"height", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, &height, sizeof(height))) &&
+                                   width.units == D2D1_SVG_LENGTH_UNITS_NUMBER && height.units == D2D1_SVG_LENGTH_UNITS_NUMBER && width.value > 0 && height.value > 0;
+                box = { 0, 0, known ? width.value : 96, known ? height.value : 96 };
+            }
+        }
+
+        Result result;
+        const auto shape = static_cast<double>(box.width) / box.height;
+        auto height = request.maxHeight ? static_cast<double>(request.maxHeight) : static_cast<double>(box.height);
+        height = std::clamp(height, 1.0, 4096.0);
+        const auto widest = request.maxWidth ? static_cast<double>(request.maxWidth) : 4096.0;
+        if (height * shape > widest)
+        {
+            height = widest / shape;
+        }
+        const auto pixelWidth = static_cast<uint32_t>(std::clamp(height * shape, 1.0, widest));
+        const auto pixelHeight = static_cast<uint32_t>(std::max(height, 1.0));
+
+        com_ptr<IWICBitmap> bitmap;
+        check_hresult(wic->CreateBitmap(pixelWidth, pixelHeight, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, bitmap.put()));
+        const auto context = contextFor(bitmap.get());
+        const auto document = parse(context.get(), { static_cast<float>(pixelWidth), static_cast<float>(pixelHeight) });
+        com_ptr<ID2D1SvgElement> root;
+        document->GetRoot(root.put());
+        winrt::check_pointer(root.get());
+        static constexpr D2D1_SVG_LENGTH all{ 100, D2D1_SVG_LENGTH_UNITS_PERCENTAGE };
+        check_hresult(root->SetAttributeValue(L"viewBox", D2D1_SVG_ATTRIBUTE_POD_TYPE_VIEWBOX, &box, sizeof(box)));
+        check_hresult(root->SetAttributeValue(L"width", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, &all, sizeof(all)));
+        check_hresult(root->SetAttributeValue(L"height", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, &all, sizeof(all)));
+        context->BeginDraw();
+        context->Clear(D2D1::ColorF(0, 0));
+        context->DrawSvgDocument(document.get());
+        check_hresult(context->EndDraw());
+
+        result.reply.width = result.reply.fullWidth = pixelWidth;
+        result.reply.height = result.reply.fullHeight = pixelHeight;
+        result.reply.count = 1;
+        result.reply.bytes = uint64_t{ pixelWidth } * pixelHeight * 4;
+        com_ptr<IWICBitmapSource> source{ bitmap };
+        if (request.flags & Flags::Straight)
+        {
+            source = nullptr;
+            check_hresult(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGRA, bitmap.get(), source.put()));
+        }
+        result.write = [source, pixelWidth](const std::span<std::byte> to) {
+            copyPixels(source.get(), pixelWidth, to);
+        };
+        return result;
+    }
 }
 
 Result Mullion::Reader::ReadPicture(const Request& request, const Input input)
@@ -235,6 +339,10 @@ Result Mullion::Reader::ReadPicture(const Request& request, const Input input)
     com_ptr<IWICStream> stream;
     check_hresult(factory->CreateStream(stream.put()));
     check_hresult(stream->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<std::byte*>(input.data())), static_cast<DWORD>(input.size())));
+    if (!limited && isSvg(input))
+    {
+        return readSvg(request, stream.get());
+    }
     return readPicture(request, stream.get(), format);
 }
 

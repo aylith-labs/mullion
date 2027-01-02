@@ -41,9 +41,9 @@
       <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>WindowsApp.lib;ole32.lib;oleaut32.lib;user32.lib;shlwapi.lib;shcore.lib;windowscodecs.lib;d3dcompiler.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>WindowsApp.lib;ole32.lib;oleaut32.lib;user32.lib;shlwapi.lib;shcore.lib;windowscodecs.lib;d2d1.lib;d3dcompiler.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <!-- Most items need none of them, and starting should be quick. -->
-      <DelayLoadDLLs>d3dcompiler_47.dll;urlmon.dll;xmllite.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <DelayLoadDLLs>d2d1.dll;d3dcompiler_47.dll;urlmon.dll;xmllite.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
   </ItemDefinitionGroup>
 </Project>

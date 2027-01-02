@@ -49,6 +49,8 @@ namespace Mullion::Reader
         Nonsense,
         // None could be started, or all were busy for too long.
         NoReader,
+        // Nobody wants it any more.
+        Cancelled,
     };
 
     constexpr std::wstring_view ToString(const Outcome outcome) noexcept
@@ -67,6 +69,8 @@ namespace Mullion::Reader
             return L"timed out";
         case Outcome::Nonsense:
             return L"nonsense";
+        case Outcome::Cancelled:
+            return L"cancelled";
         default:
             return L"no reader";
         }
@@ -86,6 +90,8 @@ namespace Mullion::Reader
         uint32_t maxHeight{ 0 };
         uint32_t page{ 0 };
         std::chrono::milliseconds limit{ 10000 };
+        // An event that ends the wait.
+        HANDLE cancel{ nullptr };
         // Where reply.bytes bytes go. The reply was found sensible before this is called.
         std::function<std::byte*(const Reply& reply)> place;
     };
@@ -188,6 +194,7 @@ namespace Mullion::Reader
             Answer Ask(const Job& job)
             {
                 const auto deadline = Clock::now() + job.limit;
+                _cancel = job.cancel;
 
                 Request request;
                 request.op = job.op;
@@ -287,7 +294,8 @@ namespace Mullion::Reader
             {
                 Ok,
                 Ended,
-                Late
+                Late,
+                Cancelled
             };
 
             Process() = default;
@@ -440,9 +448,9 @@ namespace Mullion::Reader
                     {
                         return Io::Ended;
                     }
-                    const HANDLE handles[]{ _event.get(), _process.get() };
+                    const HANDLE handles[]{ _event.get(), _process.get(), _cancel };
                     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
-                    const auto wait = WaitForMultipleObjects(2, &handles[0], FALSE, static_cast<DWORD>(std::clamp<int64_t>(left, 0, 600000)));
+                    const auto wait = WaitForMultipleObjects(_cancel ? 3 : 2, &handles[0], FALSE, static_cast<DWORD>(std::clamp<int64_t>(left, 0, 600000)));
                     if (wait != WAIT_OBJECT_0)
                     {
                         // Windows still has our memory until this is over.
@@ -451,7 +459,9 @@ namespace Mullion::Reader
                     DWORD done = 0;
                     if (!GetOverlappedResult(_pipe.get(), &overlapped, &done, TRUE) || !done)
                     {
-                        return wait == WAIT_TIMEOUT ? Io::Late : Io::Ended;
+                        return wait == WAIT_TIMEOUT      ? Io::Late :
+                               wait == WAIT_OBJECT_0 + 2 ? Io::Cancelled :
+                                                           Io::Ended;
                     }
                     at += done;
                     size -= done;
@@ -461,9 +471,9 @@ namespace Mullion::Reader
 
             Answer _ended(const Io io)
             {
-                if (io == Io::Late)
+                if (io != Io::Ended)
                 {
-                    return { .outcome = Outcome::TimedOut };
+                    return { .outcome = io == Io::Late ? Outcome::TimedOut : Outcome::Cancelled };
                 }
                 Answer answer{ .outcome = Outcome::Crashed };
                 // It closes the pipe a moment before it is gone.
@@ -478,6 +488,7 @@ namespace Mullion::Reader
             wil::unique_event_nothrow _event;
             wil::unique_handle _job;
             wil::unique_handle _process;
+            HANDLE _cancel{ nullptr };
         };
     }
 
@@ -514,7 +525,7 @@ namespace Mullion::Reader
             }
             try
             {
-                if (report && answer.outcome > Outcome::TooLarge)
+                if (report && answer.outcome > Outcome::TooLarge && answer.outcome != Outcome::Cancelled)
                 {
                     report(job, answer);
                 }
@@ -540,10 +551,10 @@ namespace Mullion::Reader
     private:
         Answer _run(const Job& job)
         {
-            auto reader = _take(job.limit);
+            auto reader = _take(job);
             if (!reader)
             {
-                return { .outcome = Outcome::NoReader };
+                return { .outcome = _cancelled(job) ? Outcome::Cancelled : Outcome::NoReader };
             }
             auto gone = wil::scope_exit([&]() noexcept {
                 // First the process, so that there are never more of them than we say.
@@ -565,9 +576,14 @@ namespace Mullion::Reader
             return answer;
         }
 
-        std::unique_ptr<details::Process> _take(const std::chrono::milliseconds limit)
+        static bool _cancelled(const Job& job) noexcept
         {
-            const auto deadline = details::Clock::now() + limit;
+            return job.cancel && WaitForSingleObject(job.cancel, 0) == WAIT_OBJECT_0;
+        }
+
+        std::unique_ptr<details::Process> _take(const Job& job)
+        {
+            const auto deadline = details::Clock::now() + job.limit;
             {
                 std::unique_lock lock{ _mutex };
                 for (;;)
@@ -586,17 +602,19 @@ namespace Mullion::Reader
                     {
                         break;
                     }
-                    if (_freed.wait_until(lock, deadline) == std::cv_status::timeout && _resting.empty() && _running >= _most)
+                    const auto now = details::Clock::now();
+                    if (now >= deadline || _cancelled(job))
                     {
                         return nullptr;
                     }
+                    _freed.wait_until(lock, job.cancel ? std::min(deadline, now + std::chrono::milliseconds{ 50 }) : deadline);
                 }
                 ++_running;
             }
             auto failed = wil::scope_exit([&]() noexcept { _count(-1); });
             auto reader = details::Process::Start(_exe);
             // The time a PC needs to start a program isn't the item's.
-            if (!reader || reader->Ask({ .op = Op::Ping, .limit = std::chrono::seconds{ 15 } }).outcome != Outcome::Ok)
+            if (!reader || reader->Ask({ .op = Op::Ping, .limit = std::chrono::seconds{ 15 }, .cancel = job.cancel }).outcome != Outcome::Ok)
             {
                 return nullptr;
             }

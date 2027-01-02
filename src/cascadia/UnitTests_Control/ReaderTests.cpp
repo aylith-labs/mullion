@@ -188,6 +188,7 @@ namespace ControlUnitTests
 
         TEST_METHOD(Pictures);
         TEST_METHOD(PicturesOfManyKinds);
+        TEST_METHOD(Drawings);
         TEST_METHOD(PdfPages);
         TEST_METHOD(OfficeFiles);
         TEST_METHOD(WebPages);
@@ -197,6 +198,7 @@ namespace ControlUnitTests
 
         TEST_METHOD(ACrashEndsOnlyTheReader);
         TEST_METHOD(AHangEndsInTime);
+        TEST_METHOD(NobodyWaitsForWhatIsNotWanted);
         TEST_METHOD(NoMoreMemoryThanAllowed);
         TEST_METHOD(ManyAtOnceWithCrashesAmongThem);
         TEST_METHOD(AReaderMayDoLittle);
@@ -379,6 +381,34 @@ namespace ControlUnitTests
         }
     }
 
+    void ReaderTests::Drawings()
+    {
+        if (!thereIsAReader())
+        {
+            return;
+        }
+        Client client{ readerExe() };
+        const auto read = [&](const std::string_view svg, const uint32_t height) {
+            Pixels pixels;
+            const auto answer = ReadPixels(client, { .op = Op::Picture, .flags = Flags::Straight, .bytes = bytesOf(svg), .maxHeight = height }, pixels);
+            VERIFY_IS_TRUE(answer.outcome == Outcome::Ok, std::wstring{ answer.Message() }.c_str());
+            return pixels;
+        };
+        // Half of it is red, and the other half is nothing.
+        const auto half = read(R"(<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="10" height="10" fill="#ff0000"/></svg>)", 96);
+        VERIFY_ARE_EQUAL(192u, half.width);
+        VERIFY_ARE_EQUAL(96u, half.height);
+        const auto at = [&](const uint32_t x, const uint32_t y) { return reinterpret_cast<const uint32_t*>(half.bytes.data())[y * half.width + x]; };
+        VERIFY_ARE_EQUAL(0xffff0000u, at(40, 50));
+        VERIFY_ARE_EQUAL(0u, at(150, 50) >> 24);
+        // Without a box, and without any size.
+        VERIFY_ARE_EQUAL(48u, read(R"(<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="32"/></svg>)", 48).width);
+        VERIFY_ARE_EQUAL(96u, read(R"(<svg xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="32"/></svg>)", 0).width);
+
+        Pixels pixels;
+        VERIFY_IS_TRUE(ReadPixels(client, { .op = Op::Picture, .bytes = bytesOf("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect"), .maxHeight = 96 }, pixels).outcome == Outcome::Unreadable);
+    }
+
     void ReaderTests::PdfPages()
     {
         if (!thereIsAReader())
@@ -558,7 +588,34 @@ namespace ControlUnitTests
         }
         const auto start = std::chrono::steady_clock::now();
         ItemsThat("hang", Outcome::TimedOut, 500ms);
-        VERIFY_IS_LESS_THAN(milliseconds(start), 20000.0);
+        VERIFY_IS_TRUE(milliseconds(start) < 20000);
+    }
+
+    void ReaderTests::NobodyWaitsForWhatIsNotWanted()
+    {
+        if (!thereIsAReader())
+        {
+            return;
+        }
+        Client client{ readerExe() };
+        const auto stuck = picture(4, 4, "mullion-reader:hang");
+        const auto good = picture(3, 2);
+        const wil::unique_event closed{ CreateEventW(nullptr, TRUE, FALSE, nullptr) };
+        std::thread closing{ [&]() { Sleep(300); SetEvent(closed.get()); } };
+        const auto join = wil::scope_exit([&]() noexcept { closing.join(); });
+
+        Pixels pixels;
+        auto job = pictureJob(stuck);
+        job.limit = 60s;
+        job.cancel = closed.get();
+        const auto start = std::chrono::steady_clock::now();
+        VERIFY_IS_TRUE(ReadPixels(client, job, pixels).outcome == Outcome::Cancelled);
+        VERIFY_IS_TRUE(milliseconds(start) < 10000);
+        job = pictureJob(good);
+        VERIFY_IS_TRUE(ReadPixels(client, job, pixels).outcome == Outcome::Ok);
+        // Nothing is started for what was given up before.
+        job.cancel = closed.get();
+        VERIFY_IS_TRUE(ReadPixels(client, job, pixels).outcome == Outcome::Cancelled);
     }
 
     void ReaderTests::NoMoreMemoryThanAllowed()

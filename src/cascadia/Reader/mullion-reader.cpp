@@ -103,7 +103,8 @@ namespace
         {
             return;
         }
-        static constexpr std::string_view mark{ "mullion-reader:" };
+        // With something behind it that a file name can have as well.
+        static constexpr std::string_view mark{ "mullion-reader" };
         std::string narrow;
         for (const auto c : text)
         {
@@ -111,7 +112,7 @@ namespace
         }
         const auto find = [&](const std::string_view where) -> std::string {
             const auto at = where.find(mark);
-            return at == where.npos ? std::string{} : std::string{ where.substr(at + mark.size(), 9) };
+            return at == where.npos ? std::string{} : std::string{ where.substr(std::min(at + mark.size() + 1, where.size()), 9) };
         };
         auto what = find({ reinterpret_cast<const char*>(input.data()), input.size() });
         if (what.empty())

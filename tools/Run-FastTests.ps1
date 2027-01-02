@@ -51,6 +51,7 @@ $TaefSources = @(
     "$Tests\SecretsTests.cpp"
     "$Tests\GradientTests.cpp"
     "$Tests\ReaderTests.cpp"
+    "$Tests\DeviceLossesTests.cpp"
     "$Tests\KnownAgentsTests.cpp"
     "$Tests\PaneShellTests.cpp"
 )
@@ -101,7 +102,7 @@ $captureExe = Join-Path $WorkDir 'ProcessCaptureTests.exe'
 $fastDll = Join-Path $WorkDir 'Fast.Unit.Tests.dll'
 $readerExe = Join-Path $WorkDir 'mullion-reader.exe'
 $reader = "$Root\src\cascadia\Reader"
-$readerLibs = 'shlwapi.lib', 'shcore.lib', 'windowscodecs.lib', 'd3dcompiler.lib', 'user32.lib', 'delayimp.lib'
+$readerLibs = 'shlwapi.lib', 'shcore.lib', 'windowscodecs.lib', 'd2d1.lib', 'd3dcompiler.lib', 'user32.lib', 'delayimp.lib'
 
 # The defines and /Zc switches are common.build.pre.props' and
 # common.build.tests.props'; /MT matches the static vcpkg triplet.
@@ -119,7 +120,7 @@ $compiles = @(
     Start-Compile 'mullion-reader' (@(
             '/MP', '/MT', '/O2', '/utf-8', '/permissive-', '/Zc:preprocessor', '/Zc:__cplusplus', '/DNDEBUG', '/D_WINDOWS',
             "$reader\mullion-reader.cpp", "$reader\ReadPicture.cpp", "$reader\ReadText.cpp", "$Root\src\cascadia\TerminalControl\GlslShader.cpp",
-            "/Fe:$readerExe", '/link', '/SUBSYSTEM:WINDOWS', '/DELAYLOAD:d3dcompiler_47.dll', '/DELAYLOAD:urlmon.dll', '/DELAYLOAD:xmllite.dll'
+            "/Fe:$readerExe", '/link', '/SUBSYSTEM:WINDOWS', '/DELAYLOAD:d2d1.dll', '/DELAYLOAD:d3dcompiler_47.dll', '/DELAYLOAD:urlmon.dll', '/DELAYLOAD:xmllite.dll'
         ) + @(Get-ChildItem "$vcpkgTriplet\lib" -Filter *.lib | Where-Object Name -match '^(glslang|SPIRV|spirv|OSDependent|GenericCodeGen|MachineIndependent)' | ForEach-Object FullName) + $readerLibs + $libs)
     Start-Compile 'Fast.Unit.Tests' (@(
             '/MP', '/LD', '/MT', '/utf-8', '/permissive-', '/Zc:preprocessor', '/Zc:__cplusplus',
