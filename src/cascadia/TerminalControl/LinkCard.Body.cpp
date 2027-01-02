@@ -988,6 +988,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         scroll.VerticalScrollBarVisibility(Controls::ScrollBarVisibility::Disabled);
                     }
                 }
+                // A picture, or the page of a PDF, arrives when the card is already there, and
+                // the card has to grow for it.
+                view.SizeChanged(Guarded([weakThis = get_weak()](auto&&, const SizeChangedEventArgs& e) {
+                    if (const auto self = weakThis.get(); self && !self->_inPane && std::abs(e.NewSize().Height - e.PreviousSize().Height) >= 1)
+                    {
+                        self->_later([](LinkCard& card) { card._layout(); });
+                    }
+                }));
                 return view;
             }
             return _details();

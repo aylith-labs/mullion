@@ -1023,6 +1023,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             return _savedSize(_shape(), false).height;
         }
+        if (_link.preview && (_link.preview.FileKind() == L"image" || _link.preview.FileKind() == L"pdf"))
+        {
+            // Not known before it is read, and it fills what it gets.
+            return _savedSize(_shape(), false).height;
+        }
         const auto page = _link.preview ? _link.preview.WebPage() : nullptr;
         const auto mayUnfold = page && (page.State() == State::NotAsked || page.State() == State::Loading || page.State() == State::OnYourNetwork);
         return mayUnfold ? _savedSize(Shape::Page, false).height : 80;
