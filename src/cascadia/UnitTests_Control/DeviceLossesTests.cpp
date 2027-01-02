@@ -49,11 +49,11 @@ namespace ControlUnitTests
             DeviceLosses losses;
             LoseAt(losses, Shader, { 10'000, 13'000 });
             VERIFY_IS_FALSE(losses.LeaveOut(Shader));
-            LoseAt(losses, Shader, { 16'000 });
+            losses.Lost(Shader, 13'001, 16'000);
             VERIFY_IS_TRUE(losses.LeaveOut(Shader));
             VERIFY_IS_FALSE(losses.LeaveOut(Another));
             // For good, until somebody wants it back.
-            LoseAt(losses, Shader, { 10'000'000 });
+            losses.Lost(Shader, 16'001, 10'000'000);
             VERIFY_IS_TRUE(losses.LeaveOut(Shader));
             losses.Forget();
             VERIFY_IS_FALSE(losses.LeaveOut(Shader));
