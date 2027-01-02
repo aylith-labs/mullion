@@ -1007,7 +1007,7 @@ std::shared_ptr<GraphicsImage> KittyGraphics::_load(const Control& control, std:
     }
     else if (format == 100)
     {
-        if (!ImageDecoder::Decode(bytes, ImageDecoder::Formats::Png, dimensionsOnly, *image))
+        if (!ImageDecoder::Decode(_dispatcher._api, bytes, ImageDecoder::Formats::Png, dimensionsOnly, *image))
         {
             error = { L"EBADPNG", L"Failed to decode PNG data" };
             return nullptr;

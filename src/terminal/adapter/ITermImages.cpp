@@ -273,7 +273,7 @@ void ITermImages::_end()
     }
 
     const auto image = std::make_shared<GraphicsImage>();
-    if (!ImageDecoder::Decode(data, ImageDecoder::Formats::Common, isConPTY, *image))
+    if (!ImageDecoder::Decode(_dispatcher._api, data, ImageDecoder::Formats::Common, isConPTY, *image))
     {
         return;
     }

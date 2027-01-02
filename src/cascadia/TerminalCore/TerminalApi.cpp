@@ -272,6 +272,11 @@ void Terminal::PlayMidiNote(const int noteNumber, const int velocity, const std:
     _pfnPlayMidiNote(noteNumber, velocity, duration);
 }
 
+std::optional<bool> Terminal::ReadPicture(const std::span<const uint8_t> data, const bool onlyPng, GraphicsImage& image)
+{
+    return _pfnReadPicture ? std::optional{ _pfnReadPicture(data, onlyPng, image) } : std::nullopt;
+}
+
 void Terminal::UseAlternateScreenBuffer(const TextAttribute& attrs)
 {
     _assertLocked();

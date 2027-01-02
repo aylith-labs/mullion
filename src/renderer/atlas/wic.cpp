@@ -73,6 +73,34 @@ void WIC::LoadTextureFromFile(ID3D11Device* device, const wchar_t* fileName, ID3
     __assume(out_texture != nullptr);
     __assume(out_textureView != nullptr);
 
+    if (const auto read = customShaderHelpers.readPicture)
+    {
+        u32x2 size{};
+        const auto pixels = read(fileName, size);
+        const auto stride = uint64_t{ size.x } * sizeof(u32);
+        THROW_HR_IF(E_BOUNDS, pixels.empty() || pixels.size() != stride * size.y || pixels.size() > UINT32_MAX);
+        const D3D11_TEXTURE2D_DESC desc = {
+            .Width = size.x,
+            .Height = size.y,
+            .MipLevels = 1,
+            .ArraySize = 1,
+            .Format = DXGI_FORMAT_B8G8R8A8_UNORM,
+            .SampleDesc = { 1, 0 },
+            .Usage = D3D11_USAGE_IMMUTABLE,
+            .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+        };
+        const D3D11_SUBRESOURCE_DATA initData = {
+            .pSysMem = pixels.data(),
+            .SysMemPitch = gsl::narrow_cast<UINT>(stride),
+            .SysMemSlicePitch = gsl::narrow_cast<UINT>(pixels.size()),
+        };
+        wil::com_ptr<ID3D11Texture2D> texture;
+        THROW_IF_FAILED(device->CreateTexture2D(&desc, &initData, texture.addressof()));
+        THROW_IF_FAILED(device->CreateShaderResourceView(texture.get(), nullptr, out_textureView));
+        *out_texture = texture.detach();
+        return;
+    }
+
     const auto wicFactory = getWicFactory();
 
     wil::com_ptr<IWICBitmapDecoder> decoder;

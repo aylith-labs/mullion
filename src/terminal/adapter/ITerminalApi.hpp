@@ -23,6 +23,10 @@ Author(s):
 
 #include <deque>
 #include <memory>
+#include <optional>
+#include <span>
+
+struct GraphicsImage;
 
 namespace Microsoft::Console::VirtualTerminal
 {
@@ -108,5 +112,10 @@ namespace Microsoft::Console::VirtualTerminal
         virtual void ShowNotification(const std::wstring_view title, const std::wstring_view body) = 0;
 
         virtual std::function<bool(wchar_t)> EnterTmuxControl() = 0;
+
+        // Reads a picture file that a program sent in some other process, where a
+        // mistake in the decoder does no harm. Says whether it could be read, or
+        // nothing if there is no such place. The lock may be let go meanwhile.
+        virtual std::optional<bool> ReadPicture(const std::span<const uint8_t> /*data*/, const bool /*onlyPng*/, GraphicsImage& /*image*/) { return std::nullopt; }
     };
 }

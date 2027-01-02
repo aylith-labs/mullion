@@ -4,6 +4,7 @@
 #include "precomp.h"
 
 #include "ImageDecoder.hpp"
+#include "ITerminalApi.hpp"
 
 #include <wincodec.h>
 
@@ -179,6 +180,22 @@ bool ImageDecoder::Decode(const std::span<const uint8_t> data, const Formats for
         return readPngSize(data, image.size);
     }
     return decodeWithWic(data, *format, dimensionsOnly, image);
+}
+
+bool ImageDecoder::Decode(ITerminalApi& api, const std::span<const uint8_t> data, const Formats formats, const bool dimensionsOnly, GraphicsImage& image)
+{
+    if (!dimensionsOnly)
+    {
+        if (!formatOf(data, formats) || data.size() > MaxDataSize)
+        {
+            return false;
+        }
+        if (const auto read = api.ReadPicture(data, formats == Formats::Png, image))
+        {
+            return *read && image.size.width <= MaxDimension && image.size.height <= MaxDimension;
+        }
+    }
+    return Decode(data, formats, dimensionsOnly, image);
 }
 
 int ImageDecoder::Base64Value(const wchar_t ch) noexcept

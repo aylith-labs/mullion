@@ -1,22 +1,24 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 //
-// Reads the shaders of an appearance, and translates those that are GLSL.
+// Reads the shaders of an appearance, and has those that are GLSL translated.
 
 #include "pch.h"
 #include "ControlCore.h"
-#include "GlslShader.h"
 
 #include <d2derr.h>
+#include <d3dcompiler.h>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <unordered_map>
 
 #include "../../renderer/atlas/AtlasEngine.h"
+#include "../Reader/Reader.h"
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
+    namespace Reader = ::Mullion::Reader;
     using ::Microsoft::Console::Render::Atlas::CustomShader;
 
     struct LoadedShader
@@ -24,6 +26,22 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         CustomShader shader;
         std::wstring error;
     };
+
+    // The largest ones take seconds.
+    static constexpr std::chrono::seconds CompileTime{ 30 };
+
+    static std::wstring _noAnswer(const Reader::Answer& answer)
+    {
+        switch (answer.outcome)
+        {
+        case Reader::Outcome::TimedOut:
+            return L"The shader takes too long to compile.";
+        case Reader::Outcome::Crashed:
+            return L"The shader compiler stopped working on this shader.";
+        default:
+            return L"The shader could not be compiled.";
+        }
+    }
 
     static LoadedShader _readShader(const std::filesystem::path& path)
     {
@@ -52,13 +70,100 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return loaded;
         }
 
-        auto translation = ::GlslShader::ToHlsl(source);
-        loaded.shader.hlsl = std::move(translation.hlsl);
+        // Another process does the work, see Reader/ReaderProtocol.h.
+        std::vector<std::wstring> read;
+        const auto answer = Reader::ReadStrings(Reader::Shared(), { .op = Reader::Op::Glsl, .bytes = std::as_bytes(std::span{ source }), .limit = CompileTime }, read);
+        if (answer.outcome == Reader::Outcome::Ok && read.size() == 2)
+        {
+            loaded.shader.hlsl = til::u16u8(read[0]);
+        }
         if (loaded.shader.hlsl.empty())
         {
-            loaded.error = fmt::format(FMT_COMPILE(L"{}\n{}"), path.filename().native(), til::u8u16(translation.error));
+            loaded.error = fmt::format(FMT_COMPILE(L"{}\n{}"), path.filename().native(), read.size() == 2 ? read[1] : _noAnswer(answer));
         }
         return loaded;
+    }
+
+    // Gives what D3DCompile would, for the renderer.
+    static HRESULT _compileShader(const char* target, const CustomShader& shader, ID3DBlob** code, ID3DBlob** error)
+    try
+    {
+        // One that took the compiler down isn't tried again for each pane and each change of
+        // the settings, or all of them would wait for it again.
+        static std::mutex mutex;
+        static std::unordered_map<std::wstring, std::wstring> given;
+        auto key = fmt::format(FMT_COMPILE(L"{}\n{}"), shader.path, til::u8u16(shader.hlsl));
+        if (shader.hlsl.empty())
+        {
+            std::error_code ec;
+            key += std::to_wstring(std::filesystem::last_write_time(shader.path, ec).time_since_epoch().count());
+        }
+        const auto fail = [&](const std::wstring& message) {
+            const auto narrow = til::u16u8(message);
+            THROW_IF_FAILED(D3DCreateBlob(narrow.size(), error));
+            memcpy((*error)->GetBufferPointer(), narrow.data(), narrow.size());
+            return E_FAIL;
+        };
+        {
+            const std::lock_guard lock{ mutex };
+            if (const auto it = given.find(key); it != given.end())
+            {
+                return fail(it->second);
+            }
+        }
+
+        auto what = til::u8u16(std::string_view{ target });
+        if (shader.hlsl.empty())
+        {
+            what += L'\n';
+            what += shader.path;
+        }
+        std::vector<std::byte> bytes;
+        const auto answer = Reader::ReadBytes(Reader::Shared(), { .op = Reader::Op::Hlsl, .text = what, .bytes = std::as_bytes(std::span{ shader.hlsl }), .limit = CompileTime }, bytes);
+        HRESULT hr = E_FAIL;
+        if (answer.outcome != Reader::Outcome::Ok || bytes.size() < sizeof(hr))
+        {
+            const auto message = _noAnswer(answer);
+            if (answer.outcome == Reader::Outcome::Crashed || answer.outcome == Reader::Outcome::TimedOut)
+            {
+                const std::lock_guard lock{ mutex };
+                given.emplace(std::move(key), message);
+            }
+            return fail(message);
+        }
+
+        memcpy(&hr, bytes.data(), sizeof(hr));
+        const auto content = std::span{ bytes }.subspan(sizeof(hr));
+        if (content.empty())
+        {
+            return FAILED(hr) ? hr : E_UNEXPECTED;
+        }
+        static constexpr std::string_view magic{ "DXBC" };
+        if (SUCCEEDED(hr) && (content.size() < magic.size() || memcmp(content.data(), magic.data(), magic.size()) != 0))
+        {
+            return E_UNEXPECTED;
+        }
+        const auto blob = SUCCEEDED(hr) ? code : error;
+        RETURN_IF_FAILED(D3DCreateBlob(content.size(), blob));
+        memcpy((*blob)->GetBufferPointer(), content.data(), content.size());
+        return hr;
+    }
+    CATCH_RETURN()
+
+    static std::vector<std::byte> _readShaderPicture(const wchar_t* path, ::Microsoft::Console::Render::Atlas::u32x2& size)
+    {
+        const auto file = Reader::OpenForReading(path);
+        THROW_LAST_ERROR_IF(!file);
+        Reader::Pixels pixels;
+        const auto answer = Reader::ReadPixels(Reader::Shared(), { .op = Reader::Op::Picture, .file = file.get(), .maxWidth = Reader::MaxDimension, .maxHeight = Reader::MaxDimension, .limit = CompileTime }, pixels);
+        THROW_HR_IF(E_FAIL, answer.outcome != Reader::Outcome::Ok);
+        size = { pixels.width, pixels.height };
+        return std::move(pixels.bytes);
+    }
+
+    void ControlCore::_compileShadersElsewhere()
+    {
+        ::Microsoft::Console::Render::Atlas::customShaderHelpers = { .compile = &_compileShader, .readPicture = &_readShaderPicture };
     }
 
     // All panes of a profile have the same shaders, and get them again whenever the focus moves.

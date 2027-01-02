@@ -138,6 +138,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         auto pfnPlayMidiNote = [this](auto&& PH1, auto&& PH2, auto&& PH3) { _terminalPlayMidiNote(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2), std::forward<decltype(PH3)>(PH3)); };
         _terminal->SetPlayMidiNoteCallback(pfnPlayMidiNote);
+        _terminal->SetReadPictureCallback([this](const auto data, const auto onlyPng, auto& image) { return _readPicture(data, onlyPng, image); });
 
         auto pfnCompletionsChanged = [=](auto&& menuJson, auto&& replaceLength) { _terminalCompletionsChanged(menuJson, replaceLength); };
         _terminal->CompletionsChangedCallback(pfnCompletionsChanged);
@@ -334,8 +335,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // callback calls have completed. This solves the race-condition issue mentioned above.
         if (_connection)
         {
+            // One of them may be waiting for a picture.
+            _pictureCancel.SetEvent();
             _connection.Close();
             _connection = nullptr;
+            _pictureCancel.ResetEvent();
         }
     }
 
@@ -475,6 +479,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 return false;
             }
 
+            _compileShadersElsewhere();
             _renderEngine = std::make_unique<::Microsoft::Console::Render::AtlasEngine>();
             _renderer->AddRenderEngine(_renderEngine.get());
 
@@ -2649,7 +2654,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // The line break that may be the last one.
         std::wstring lineBreak;
         const auto isHistory = ::Microsoft::Terminal::HistoryFile::Read(file.get(), [&](std::wstring_view text) {
-            const auto lock = _terminal->LockForWriting();
+            const auto lock = _lockBetweenWrites();
             if (continues && !text.empty())
             {
                 _terminal->Write(lineBreak);
@@ -2665,7 +2670,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
-        const auto lock = _terminal->LockForWriting();
+        const auto lock = _lockBetweenWrites();
         if (continues)
         {
             _terminal->SetWatchedText(_watchedPatterns);
@@ -3042,7 +3047,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::ClearBuffer(Control::ClearBufferType clearType)
     {
         {
-            const auto lock = _terminal->LockForWriting();
+            const auto lock = _lockBetweenWrites();
             // In absolute buffer coordinates, including the scrollback (= Y is offset by the scrollback height).
             const auto viewport = _terminal->GetViewport();
             // The absolute cursor coordinate.

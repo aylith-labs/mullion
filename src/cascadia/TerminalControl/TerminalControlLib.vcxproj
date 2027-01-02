@@ -150,6 +150,7 @@
     <ClCompile Include="TermControl.Gradient.cpp" />
     <ClCompile Include="ControlCore.Persistence.cpp" />
     <ClCompile Include="ControlCore.Shaders.cpp" />
+    <ClCompile Include="ControlCore.Pictures.cpp" />
     <ClCompile Include="HistoryFile.cpp" />
     <!-- Apart from everything else, because of the headers of the libraries it uses. -->
     <ClCompile Include="GlslShader.cpp">

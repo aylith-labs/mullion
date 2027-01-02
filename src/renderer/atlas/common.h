@@ -426,6 +426,17 @@ namespace Microsoft::Console::Render::Atlas
         bool operator==(const CustomShader&) const = default;
     };
 
+    // What a program wants done by another process, as the code of strangers goes into it.
+    // Without these it happens in this one.
+    struct CustomShaderHelpers
+    {
+        // As D3DCompile and D3DCompileFromFile.
+        HRESULT (*compile)(const char* target, const CustomShader& shader, ID3DBlob** code, ID3DBlob** error) = nullptr;
+        // The pixels of a picture, premultiplied BGRA. Throws if there are none.
+        std::vector<std::byte> (*readPicture)(const wchar_t* path, u32x2& size) = nullptr;
+    };
+    inline CustomShaderHelpers customShaderHelpers;
+
     enum class ShaderAnimation : u8
     {
         Always,

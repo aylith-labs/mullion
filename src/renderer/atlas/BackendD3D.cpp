@@ -472,7 +472,7 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
         HRESULT hr = S_OK;
         if (shader.hlsl.empty())
         {
-            hr = D3DCompileFromFile(
+            hr = customShaderHelpers.compile ? customShaderHelpers.compile(target, shader, blob.addressof(), error.addressof()) : D3DCompileFromFile(
                 /* pFileName   */ shader.path.c_str(),
                 /* pDefines    */ nullptr,
                 /* pInclude    */ D3D_COMPILE_STANDARD_FILE_INCLUDE,
@@ -497,7 +497,7 @@ void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
             }
             else
             {
-                hr = D3DCompile(
+                hr = customShaderHelpers.compile ? customShaderHelpers.compile(target, shader, blob.addressof(), error.addressof()) : D3DCompile(
                     /* pSrcData    */ shader.hlsl.data(),
                     /* SrcDataSize */ shader.hlsl.size(),
                     /* pSourceName */ nullptr,

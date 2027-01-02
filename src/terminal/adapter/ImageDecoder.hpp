@@ -15,6 +15,11 @@ Abstract:
 
 #include "../../buffer/out/GraphicsImage.hpp"
 
+namespace Microsoft::Console::VirtualTerminal
+{
+    class ITerminalApi;
+}
+
 namespace Microsoft::Console::VirtualTerminal::ImageDecoder
 {
     // The largest file, and the largest width and height.
@@ -31,6 +36,8 @@ namespace Microsoft::Console::VirtualTerminal::ImageDecoder
     // Fills in the size and the pixels. With dimensionsOnly the pixels stay empty,
     // which is all that ConPTY needs to know where the cursor goes.
     bool Decode(std::span<const uint8_t> data, Formats formats, bool dimensionsOnly, GraphicsImage& image);
+    // The same, but the pixels are read in another process if the terminal has one for it.
+    bool Decode(ITerminalApi& api, std::span<const uint8_t> data, Formats formats, bool dimensionsOnly, GraphicsImage& image);
 
     int Base64Value(wchar_t ch) noexcept;
 

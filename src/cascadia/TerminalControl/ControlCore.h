@@ -444,6 +444,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _terminalPlayMidiNote(const int noteNumber,
                                    const int velocity,
                                    const std::chrono::microseconds duration);
+        bool _readPicture(std::span<const uint8_t> data, bool onlyPng, GraphicsImage& image);
+        std::unique_lock<til::recursive_ticket_lock> _lockBetweenWrites();
         void _terminalSearchMissingCommand(std::wstring_view missingCommand, const til::CoordType& bufferRow);
         void _terminalShowNotification(std::wstring_view title, std::wstring_view body);
         void _terminalCommandFinished(std::wstring_view command, std::chrono::steady_clock::duration duration, std::optional<unsigned int> exitCode);
@@ -460,6 +462,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         std::mutex _persistMutex;
         std::optional<uint64_t> _persistedMutationId;
         std::vector<::Microsoft::Console::Render::Atlas::CustomShader> _loadShaders(const IControlAppearance& appearance);
+        static void _compileShadersElsewhere();
         void _applyShadersUnderLock(std::vector<::Microsoft::Console::Render::Atlas::CustomShader> shaders, const IControlAppearance& appearance);
         safe_void_coroutine _renderEngineSwapChainChanged(const HANDLE handle);
         void _rendererBackgroundColorChanged();
@@ -533,6 +536,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Audio stuff.
         MidiAudio _midiAudio;
         wil::unique_threadpool_timer _midiAudioSkipTimer{}; // destroyed before _midiAudio
+
+        // A picture that is being read. The flag belongs to the terminal's lock.
+        bool _readingPicture{ false };
+        wil::unique_event _pictureCancel{ wil::EventOptions::ManualReset };
 
         // Other stuff.
         winrt::Windows::System::DispatcherQueue _dispatcher{ nullptr };

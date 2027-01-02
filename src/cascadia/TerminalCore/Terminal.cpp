@@ -1477,6 +1477,11 @@ void Terminal::SetPlayMidiNoteCallback(std::function<void(const int, const int, 
     _pfnPlayMidiNote.swap(pfn);
 }
 
+void Terminal::SetReadPictureCallback(std::function<bool(std::span<const uint8_t>, bool, GraphicsImage&)> pfn) noexcept
+{
+    _pfnReadPicture.swap(pfn);
+}
+
 // Method Description:
 // - Update our internal knowledge about where regex patterns are on the screen
 // - This is called by TerminalControl (through a throttled function) when the visible
