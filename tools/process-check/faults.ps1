@@ -115,20 +115,45 @@ Test-Card 'again' -Words 'The page after that'
 '--- The browser behind a page'
 Write-Settings ($web + @{ 'hyperlink.openAs' = 'fullCard' }) $profiles
 Start-Sleep 3
-function Get-Browser { @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' -and $_.CommandLine -like "*$copy*" }) }
+# The browser itself, or the part of it that has the page.
+function Get-Browser([switch]$Page)
+{
+    @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$copy*" -and ($Page ? $_.CommandLine -match '--type=renderer' : $_.CommandLine -notmatch '--type=') })
+}
+function Stop-Browser([switch]$Page)
+{
+    [void](Wait-For 20 { Get-Browser -Page })
+    Start-Sleep 3
+    $script:stopped = @(Get-Browser -Page:$Page)
+    Say "ends $($stopped.ProcessId -join ', ')"
+    foreach ($one in $stopped) { Stop-Process -Id $one.ProcessId -Force }
+}
+# A card with a page has the keyboard, and stays for it.
+function Close-Card
+{
+    [void][TestInput]::SetForegroundWindow($app.MainWindowHandle)
+    [TestInput]::Press(27)
+    Start-Sleep 1
+}
+$gone = "This page can.t be shown in the card"
 Test-Card 'good' -Words 'A page like any other'
-[void](Wait-For 20 { Get-Browser })
-Start-Sleep 3
-$browser = @(Get-Browser)
-Test-That 'the page is in a browser of its own' ($browser.Count -eq 1)
-Save-Screen 'page-before'
-foreach ($one in $browser) { Say "$($one.ProcessId): $($one.CommandLine)"; Stop-Process -Id $one.ProcessId -Force }
-Start-Sleep 1
-Say "left: $((Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ForEach-Object { "$($_.ProcessId) of $($_.ParentProcessId) $($_.CommandLine -replace '^.*?(--type=\S+|--embedded).*$', '$1')" }) -join ', ')"
-Test-That 'the card says so when the browser ends' ([bool](Wait-For 15 { (Get-Names) -match "This page can.t be shown in the card" }))
-Save-Screen 'page-after'
-Test-Card 'again' -Words 'The page after that'
-Test-That 'and the next page has a browser again' ([bool](Wait-For 20 { Get-Browser }))
+Stop-Browser -Page
+Test-That 'the card says so when the process of its page ends' ([bool](Wait-For 15 { (Get-Names) -match $gone }))
+Save-Screen 'page-ended'
+Close-Card
+Test-Card 'again' -Words 'The page after that' -Not $gone
+Test-That 'and the next page is there' ([bool](Wait-For 20 { Get-Browser -Page }))
+Stop-Browser
+# Newer versions of WebView2 start it again by themselves, with the page.
+$how = Wait-For 20 { if ((Get-Names) -match $gone) { 'says so' } elseif (Get-Browser -Page | Where-Object ProcessId -notin $stopped.ProcessId) { 'has its page again' } }
+Save-Screen 'browser-ended'
+Test-That "a card whose whole browser ends $how" ([bool]$how)
+Close-Card
+Test-Card 'good' -Words 'A page like any other' -Not $gone
+Test-That 'and the next page is there' ([bool](Wait-For 20 { Get-Browser -Page }))
+Start-Sleep 2
+Save-Screen 'page-in-the-end'
+Close-Card
 [void](Send-Request @{ op = 'hover-cell'; pane = (Get-Pane $first)[0].id; leave = $true })
 
 '--- Background pictures'
