@@ -45,6 +45,7 @@ $TaefSources = @(
     "$Tests\ViewerInputTests.cpp"
     "$Tests\PublicProxyTests.cpp"
     "$Tests\RichPlacementTests.cpp"
+    "$Tests\OrzmaTests.cpp"
     "$Tests\ShellIntegrationTests.cpp"
     "$Tests\ViModeTests.cpp"
     "$Tests\FontRangesTests.cpp"
