@@ -259,6 +259,8 @@ jobs:
           $want = @(
             'TerminalApp.pdb'
             'mullion.pdb'
+            'mullion-keeper.pdb'
+            'OpenConsole.pdb'
             'Microsoft.Terminal.Control.pdb'
             'Microsoft.Terminal.Settings.Model.pdb'
             'Microsoft.Terminal.Settings.Editor.pdb'
@@ -288,3 +290,11 @@ jobs:
           path: C:\TerminalSlots\symbols
           if-no-files-found: warn
           retention-days: 5
+
+  # Starts what was just built and goes through it. A build that ends, hangs or
+  # leaves a dump fails the run, and Fetch-CIBuild.ps1 only stages successful ones.
+  crash-check:
+    needs: build
+    uses: ./.github/workflows/crash-check.yml
+    with:
+      build: ${{ github.run_id }}
